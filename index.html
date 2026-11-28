@@ -41,7 +41,7 @@
       </ul>
 
       <div class="nav-actions">
-        <div class="db-status-pill" id="dbStatusPill" title="연동 Firebase 프로젝트: jumper-b15aa">
+        <div class="db-status-pill" id="dbStatusPill" title="ONETORIA 전용 Supabase PostgreSQL">
           <span class="db-status-dot"></span>
           <span id="dbStatusText">DB 연결중...</span>
         </div>
@@ -492,7 +492,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
           <div class="card">
             <h3 style="margin-bottom: 6px;">🎮 게임 개발자 · 스튜디오 파트너 신청</h3>
             <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
-              신청 내역은 연결된 Firebase DB(<code class="text-cyan">onetoria_dev_applications</code>)에 실시간 저장됩니다.
+              신청 내역은 ONETORIA 전용 Supabase PostgreSQL(<code class="text-cyan">onetoria_dev_applications</code>)에 저장됩니다.
             </p>
             <form id="devPartnerForm">
               <div class="form-group">
@@ -570,7 +570,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <div>
               <h3 style="margin-bottom: 4px;">🗳️ 실시간 DAO 거버넌스 제안</h3>
               <p style="font-size: 0.84rem; color: var(--text-secondary);" id="daoSourceNote">
-                Firebase DB (<code>dao_proposals</code>) 실시간 연동 중...
+                Supabase PostgreSQL (<code>dao_proposals</code>) 연동 중...
               </p>
             </div>
             <button class="btn btn-ghost btn-sm" id="refreshDaoBtn" type="button">↻ 새로고침</button>
@@ -677,7 +677,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 ONETORIA. All rights reserved. Connected DB: <code class="text-cyan">jumper-b15aa</code></span>
+        <span>© 2026 ONETORIA. All rights reserved. Powered by <code class="text-cyan">Supabase PostgreSQL</code></span>
         <span>※ 메인넷 USDT 지급 기능은 스마트 컨트랙트 독립 감사 및 각 관할권 법률 검토 완료 후 활성화됩니다.</span>
       </div>
     </div>
@@ -694,7 +694,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
       <div id="authGuestView">
         <h3 style="font-size: 1.35rem; margin-bottom: 4px;">ONETORIA 통합 계정</h3>
         <p style="font-size: 0.84rem; color: var(--text-secondary);">
-          연동된 Firebase 인증(<code>jumper-b15aa</code>)으로 로그인하세요.
+          ONETORIA 전용 Supabase 인증으로 로그인하세요.
         </p>
 
         <div class="auth-tabs">

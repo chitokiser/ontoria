@@ -4,5 +4,5 @@
 
 ## Stack
 - Static HTML / CSS / Vanilla ES Modules
-- Firebase Auth & Firestore (`jumper-b15aa`)
-- Netlify Auto-Deploy Ready (`netlify.toml`)
+- **Supabase** (PostgreSQL + Auth + RLS) — Schema in `supabase/schema.sql`
+- **Netlify** Auto-Deploy (`https://onetoria.netlify.app/`)

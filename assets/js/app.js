@@ -1,29 +1,8 @@
-// ONETORIA Landing Page — Interactive Logic & Firebase DB Sync (jumper-b15aa)
-import {
-  auth,
-  db,
-  googleProvider,
-  signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  updateProfile,
-  signOut,
-  onAuthStateChanged,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  setDoc,
-  query,
-  orderBy,
-  limit,
-  serverTimestamp,
-  getCountFromServer
-} from "./firebase-init.js";
+// ONETORIA Landing Page — Interactive Logic & Supabase (PostgreSQL + Auth) Sync
+import { supabase, isConfigured } from "./supabase-init.js";
 
 /* ============================================================
-   1. Constants & Domain Data (from ONETORIA Spec)
+   1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
 const LEVEL_POLICIES = [
   { level: 1, name: "Rookie",   exp: 0,      rate: 1500, bonus: "기준",   bonusPct: 0 },
@@ -44,8 +23,8 @@ const FALLBACK_GAMES = [
     icon: "⚔️",
     gradient: "linear-gradient(135deg, #2d1b4e 0%, #5b21b6 55%, #0f172a 100%)",
     summary: "오픈월드 보스 레이드와 일일 퀘스트를 통해 UGP와 EXP를 획득하는 액션 RPG.",
-    dailyPool: "2,400 UGP / 일",
-    expBonus: "+20 EXP / 승리"
+    daily_pool: "2,400 UGP / 일",
+    exp_bonus: "+20 EXP / 승리"
   },
   {
     id: "GAME_FPS_002",
@@ -55,8 +34,8 @@ const FALLBACK_GAMES = [
     icon: "🎯",
     gradient: "linear-gradient(135deg, #082f49 0%, #0284c7 55%, #0f172a 100%)",
     summary: "실시간 5vs5 전술 슈팅. 매치 승리 및 주간 랭킹 토너먼트 보상 지원.",
-    dailyPool: "3,000 UGP / 일",
-    expBonus: "+50 EXP / 대회"
+    daily_pool: "3,000 UGP / 일",
+    exp_bonus: "+50 EXP / 대회"
   },
   {
     id: "GAME_RAC_003",
@@ -66,8 +45,8 @@ const FALLBACK_GAMES = [
     icon: "🏎️",
     gradient: "linear-gradient(135deg, #450a0a 0%, #dc2626 55%, #0f172a 100%)",
     summary: "네온 시티 서킷 타임어택과 멀티플레이어 드리프트 레이싱.",
-    dailyPool: "1,800 UGP / 일",
-    expBonus: "+15 EXP / 완주"
+    daily_pool: "1,800 UGP / 일",
+    exp_bonus: "+15 EXP / 완주"
   },
   {
     id: "GAME_STR_004",
@@ -77,8 +56,8 @@ const FALLBACK_GAMES = [
     icon: "♟️",
     gradient: "linear-gradient(135deg, #422006 0%, #d97706 55%, #0f172a 100%)",
     summary: "헥사곤 영토 점령과 자원 경영 기반의 턴제 전략 게임.",
-    dailyPool: "2,100 UGP / 일",
-    expBonus: "+25 EXP / 점령"
+    daily_pool: "2,100 UGP / 일",
+    exp_bonus: "+25 EXP / 점령"
   },
   {
     id: "GAME_CAS_005",
@@ -88,8 +67,8 @@ const FALLBACK_GAMES = [
     icon: "🏝️",
     gradient: "linear-gradient(135deg, #064e3b 0%, #059669 55%, #0f172a 100%)",
     summary: "가볍게 즐기는 아일랜드 꾸미기와 데일리 미션 클리어 캐주얼 타이틀.",
-    dailyPool: "1,200 UGP / 일",
-    expBonus: "+10 EXP / 미션"
+    daily_pool: "1,200 UGP / 일",
+    exp_bonus: "+10 EXP / 미션"
   },
   {
     id: "GAME_SRV_006",
@@ -99,8 +78,8 @@ const FALLBACK_GAMES = [
     icon: "🔥",
     gradient: "linear-gradient(135deg, #1e293b 0%, #475569 55%, #090d16 100%)",
     summary: "극한 환경에서 기지를 건설하고 협동 생존하는 오픈소스 개조 서바이벌.",
-    dailyPool: "2,600 UGP / 일",
-    expBonus: "+30 EXP / 생존"
+    daily_pool: "2,600 UGP / 일",
+    exp_bonus: "+30 EXP / 생존"
   }
 ];
 
@@ -179,7 +158,6 @@ function initCalculator() {
   const rateBody = document.getElementById("rateTableBody");
   const ugpInput = document.getElementById("ugpInput");
 
-  // Render level selector buttons
   lvGrid.innerHTML = LEVEL_POLICIES.map((p) => `
     <button type="button" class="lv-btn ${p.level === selectedLevel ? "active" : ""}" data-level="${p.level}">
       <strong>Lv.${p.level}</strong>
@@ -187,7 +165,6 @@ function initCalculator() {
     </button>
   `).join("");
 
-  // Render full table
   rateBody.innerHTML = LEVEL_POLICIES.map((p) => `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
       <td class="font-display">Lv.${p.level}</td>
@@ -222,7 +199,6 @@ function updateCalculator() {
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
   const baseRate = LEVEL_POLICIES[0].rate;
 
-  // Floor to 4 decimals per spec (내림 처리)
   const usdt = Math.floor((ugpVal / policy.rate) * 10000) / 10000;
   const baseUsdt = Math.floor((ugpVal / baseRate) * 10000) / 10000;
   const extraUsdt = Math.max(0, Math.floor((usdt - baseUsdt) * 10000) / 10000);
@@ -269,10 +245,10 @@ function renderGames() {
         <h3 class="game-title">${escapeHtml(g.name)}</h3>
         <p class="game-summary">${escapeHtml(g.summary)}</p>
         <div class="game-reward-bar">
-          <span class="text-gold font-mono">${escapeHtml(g.dailyPool || "UGP Reward")}</span>
-          <span class="text-cyan font-mono">${escapeHtml(g.expBonus || "+EXP")}</span>
+          <span class="text-gold font-mono">${escapeHtml(g.daily_pool || g.dailyPool || "UGP Reward")}</span>
+          <span class="text-cyan font-mono">${escapeHtml(g.exp_bonus || g.expBonus || "+EXP")}</span>
         </div>
-        <a href="#waitlist" class="btn btn-ghost btn-sm" style="width: 100%;" data-game-notify="${escapeHtml(g.name)}">
+        <a href="#waitlist" class="btn btn-ghost btn-sm" style="width: 100%;">
           🔔 테스트넷 오픈 알림 신청
         </a>
       </div>
@@ -292,113 +268,96 @@ function initGameHub() {
 }
 
 /* ============================================================
-   6. Firestore Live DB Sync (jumper-b15aa)
+   6. Supabase PostgreSQL Live Sync
    ============================================================ */
-async function syncWithFirestore() {
+async function syncWithSupabase() {
   const pill = document.getElementById("dbStatusPill");
   const statusText = document.getElementById("dbStatusText");
 
-  try {
-    // 1) Read public dao_proposals (already open in jumper-b15aa firestore.rules!)
-    await loadDaoProposals();
+  if (!isConfigured || !supabase) {
+    pill.classList.add("offline");
+    statusText.textContent = "DB: Supabase 키 설정 대기";
+    renderDaoProposals(FALLBACK_DAO_PROPOSALS, false);
+    return;
+  }
 
-    // 2) Try reading onetoria_games (if collection exists & rules deployed)
-    try {
-      const gamesSnap = await getDocs(query(collection(db, "onetoria_games"), limit(12)));
-      if (!gamesSnap.empty) {
-        loadedGames = gamesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderGames();
-        document.getElementById("statGamesCount").textContent = `${loadedGames.length}+`;
-      }
-    } catch (_) {
-      // Fallback seed games remain active
+  try {
+    // 1) Load Games from PostgreSQL
+    const { data: gamesData, error: gamesErr } = await supabase
+      .from("onetoria_games")
+      .select("*")
+      .order("id", { ascending: true });
+
+    if (!gamesErr && gamesData && gamesData.length > 0) {
+      loadedGames = gamesData;
+      renderGames();
+      document.getElementById("statGamesCount").textContent = `${loadedGames.length}+`;
     }
 
-    // 3) Try counting waitlist entries
-    try {
-      const countSnap = await getCountFromServer(collection(db, "onetoria_waitlist"));
-      const count = countSnap.data().count;
-      if (count > 0) {
-        document.getElementById("statWaitlistCount").textContent = `${(1240 + count).toLocaleString()}+`;
-      }
-    } catch (_) {
-      // Rules not yet deployed or empty; keep baseline metric
+    // 2) Load DAO Proposals
+    await loadDaoProposals();
+
+    // 3) Waitlist live count via safe RPC
+    const { data: wlCount, error: countErr } = await supabase.rpc("get_onetoria_waitlist_count");
+    if (!countErr && typeof wlCount === "number") {
+      document.getElementById("statWaitlistCount").textContent = `${(1240 + wlCount).toLocaleString()}+`;
     }
 
     pill.classList.remove("offline");
-    statusText.textContent = "DB: jumper-b15aa 연결됨";
+    statusText.textContent = "DB: Supabase 연결됨";
   } catch (err) {
-    console.warn("[ONETORIA] Firestore sync warning:", err);
+    console.warn("[ONETORIA] Supabase sync warning:", err);
     pill.classList.add("offline");
-    statusText.textContent = "DB: jumper-b15aa (로컬 모드)";
+    statusText.textContent = "DB: Supabase 연결 확인 필요";
+    renderDaoProposals(FALLBACK_DAO_PROPOSALS, false);
   }
 }
 
 async function loadDaoProposals() {
-  const listEl = document.getElementById("daoProposalsList");
-  const noteEl = document.getElementById("daoSourceNote");
-  let proposals = [];
-  let fromLiveDb = false;
+  if (!isConfigured || !supabase) {
+    renderDaoProposals(FALLBACK_DAO_PROPOSALS, false);
+    return;
+  }
 
   try {
-    const q = query(collection(db, "dao_proposals"), orderBy("createdAt", "desc"), limit(3));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      proposals = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id.slice(0, 8).toUpperCase(),
-          title: data.title || data.subject || "DAO 거버넌스 제안",
-          status: (data.status || "ACTIVE").toUpperCase(),
-          summary: data.description || data.summary || data.content || "연동된 jumper-b15aa DAO 제안입니다.",
-          votes: data.voteCount || data.supporterCount || data.yesCount || 0
-        };
-      });
-      fromLiveDb = true;
-    }
-  } catch (err) {
-    // Fallback if orderBy index or permissions differ
-    try {
-      const snap = await getDocs(query(collection(db, "dao_proposals"), limit(3)));
-      if (!snap.empty) {
-        proposals = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id.slice(0, 8).toUpperCase(),
-            title: data.title || data.subject || "DAO 거버넌스 제안",
-            status: (data.status || "ACTIVE").toUpperCase(),
-            summary: data.description || data.summary || data.content || "연동된 jumper-b15aa DAO 제안입니다.",
-            votes: data.voteCount || data.supporterCount || data.yesCount || 0
-          };
-        });
-        fromLiveDb = true;
-      }
-    } catch (_) { /* use fallback */ }
-  }
+    const { data, error } = await supabase
+      .from("dao_proposals")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(3);
 
-  if (!proposals.length) {
-    proposals = FALLBACK_DAO_PROPOSALS;
-  }
+    if (!error && data && data.length > 0) {
+      renderDaoProposals(data, true);
+      return;
+    }
+  } catch (_) { /* fallback */ }
+
+  renderDaoProposals(FALLBACK_DAO_PROPOSALS, false);
+}
+
+function renderDaoProposals(proposals, fromLiveDb) {
+  const listEl = document.getElementById("daoProposalsList");
+  const noteEl = document.getElementById("daoSourceNote");
 
   noteEl.innerHTML = fromLiveDb
-    ? `✅ Firebase DB (<code>jumper-b15aa / dao_proposals</code>)에서 실시간 불러옴`
-    : `Firebase DB (<code>jumper-b15aa</code>) 연결 완료 · ONETORIA 초기 거버넌스 안건 표시 중`;
+    ? `✅ Supabase PostgreSQL (<code>dao_proposals</code>) 실시간 연동 완료`
+    : `ONETORIA 초기 거버넌스 안건 (Supabase 프로젝트 키 입력 시 실시간 DB 자동 전환)`;
 
   listEl.innerHTML = proposals.map((p) => `
     <div class="proposal-item">
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <span class="font-mono" style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(p.id)}</span>
-        <span class="proposal-status">● ${escapeHtml(p.status)}</span>
+        <span class="proposal-status">● ${escapeHtml((p.status || "ACTIVE").toUpperCase())}</span>
       </div>
       <h4 style="font-size: 1rem; line-height: 1.35;">${escapeHtml(p.title)}</h4>
-      <p style="font-size: 0.84rem; color: var(--text-secondary); flex: 1;">${escapeHtml(String(p.summary).slice(0, 110))}</p>
-      <div class="font-mono" style="font-size: 0.78rem; color: var(--gold);">참여 투표: ${Number(p.votes).toLocaleString()}표</div>
+      <p style="font-size: 0.84rem; color: var(--text-secondary); flex: 1;">${escapeHtml(String(p.summary || "").slice(0, 120))}</p>
+      <div class="font-mono" style="font-size: 0.78rem; color: var(--gold);">참여 투표: ${Number(p.votes || 0).toLocaleString()}표</div>
     </div>
   `).join("");
 }
 
 /* ============================================================
-   7. Forms -> Firestore (Waitlist & Developer Partner)
+   7. Forms -> Supabase PostgreSQL (Waitlist & Dev Partner)
    ============================================================ */
 function initForms() {
   // Waitlist Form
@@ -416,39 +375,37 @@ function initForms() {
       return;
     }
 
+    if (!isConfigured || !supabase) {
+      setFeedback("wlFeedback", "error", "⚙️ Supabase 프로젝트 URL과 anon key 설정 후 사전등록 저장이 활성화됩니다.");
+      return;
+    }
+
     btn.disabled = true;
     btn.textContent = "DB 저장 중...";
 
     try {
-      const docRef = await addDoc(collection(db, "onetoria_waitlist"), {
+      const { error } = await supabase.from("onetoria_waitlist").insert({
         nickname,
         email,
         role,
-        walletAddress,
-        uid: currentUser?.uid || null,
-        source: "onetoria_landing",
-        createdAt: serverTimestamp()
+        wallet_address: walletAddress,
+        user_id: currentUser?.id || null,
+        source: "onetoria_landing"
       });
+
+      if (error) throw error;
 
       setFeedback(
         "wlFeedback",
         "success",
-        `🎉 사전등록이 완료되었습니다! (접수 ID: ${docRef.id.slice(0, 8).toUpperCase()}) 테스트넷 오픈 시 이메일로 안내드립니다.`
+        "🎉 사전등록이 완료되었습니다! 테스트넷 오픈 시 입력하신 이메일로 가장 먼저 안내해 드립니다."
       );
-      showToast("✅ ONETORIA 사전등록이 Firestore DB에 저장되었습니다!");
+      showToast("✅ ONETORIA 사전등록이 Supabase PostgreSQL에 저장되었습니다!");
       wlForm.reset();
-      syncWithFirestore();
+      syncWithSupabase();
     } catch (err) {
       console.error("[Waitlist Error]", err);
-      if (err.code === "permission-denied") {
-        setFeedback(
-          "wlFeedback",
-          "error",
-          "⚠️ Firestore 보안 규칙(onetoria_waitlist)이 아직 Firebase에 배포되지 않았습니다. jumper_v10에서 `firebase deploy --only firestore:rules` 실행 후 다시 시도해 주세요."
-        );
-      } else {
-        setFeedback("wlFeedback", "error", `저장 중 오류가 발생했습니다: ${err.message}`);
-      }
+      setFeedback("wlFeedback", "error", `저장 중 오류가 발생했습니다: ${err.message}`);
     } finally {
       btn.disabled = false;
       btn.textContent = "⚡ 사전등록 완료하고 대기번호 받기";
@@ -465,38 +422,32 @@ function initForms() {
     const engine = document.getElementById("devEngine").value;
     const repoOrDesc = document.getElementById("devRepo").value.trim();
 
+    if (!isConfigured || !supabase) {
+      setFeedback("devFeedback", "error", "⚙️ Supabase 프로젝트 URL과 anon key 설정 후 파트너 신청 저장이 활성화됩니다.");
+      return;
+    }
+
     btn.disabled = true;
     btn.textContent = "제출 중...";
 
     try {
-      const docRef = await addDoc(collection(db, "onetoria_dev_applications"), {
-        studioName,
+      const { error } = await supabase.from("onetoria_dev_applications").insert({
+        studio_name: studioName,
         email,
         engine,
-        repoOrDesc,
-        uid: currentUser?.uid || null,
-        status: "PENDING_REVIEW",
-        createdAt: serverTimestamp()
+        repo_or_desc: repoOrDesc,
+        user_id: currentUser?.id || null,
+        status: "PENDING_REVIEW"
       });
 
-      setFeedback(
-        "devFeedback",
-        "success",
-        `✅ 개발자 파트너 신청이 접수되었습니다! (ID: ${docRef.id.slice(0, 8).toUpperCase()})`
-      );
-      showToast("🎮 게임 개발자 파트너 신청이 DB에 저장되었습니다!");
+      if (error) throw error;
+
+      setFeedback("devFeedback", "success", "✅ 개발자 파트너 신청이 Supabase DB에 정상 접수되었습니다!");
+      showToast("🎮 게임 개발자 파트너 신청이 저장되었습니다!");
       devForm.reset();
     } catch (err) {
       console.error("[Dev Form Error]", err);
-      if (err.code === "permission-denied") {
-        setFeedback(
-          "devFeedback",
-          "error",
-          "⚠️ Firestore 보안 규칙(onetoria_dev_applications) 배포가 필요합니다. jumper_v10에서 `firebase deploy --only firestore:rules` 실행 후 다시 시도해 주세요."
-        );
-      } else {
-        setFeedback("devFeedback", "error", `제출 중 오류가 발생했습니다: ${err.message}`);
-      }
+      setFeedback("devFeedback", "error", `제출 중 오류가 발생했습니다: ${err.message}`);
     } finally {
       btn.disabled = false;
       btn.textContent = "SDK 파트너 신청서 제출하기";
@@ -537,25 +488,21 @@ function initWallet() {
         updateWalletUI();
         showToast(`✅ BSC 지갑 연결 완료: ${shortenAddress(connectedWallet)}`);
 
-        // If user is signed in, sync wallet address to onetoria_users
-        if (currentUser) {
-          try {
-            await setDoc(
-              doc(db, "onetoria_users", currentUser.uid),
-              { walletAddress: connectedWallet, updatedAt: serverTimestamp() },
-              { merge: true }
-            );
-          } catch (_) { /* ignore if rules not deployed */ }
+        if (currentUser && isConfigured && supabase) {
+          await supabase
+            .from("onetoria_users")
+            .update({ wallet_address: connectedWallet, updated_at: new Date().toISOString() })
+            .eq("id", currentUser.id);
         }
       }
-    } catch (err) {
-      showToast(`지갑 연결이 취소되었습니다.`);
+    } catch (_) {
+      showToast("지갑 연결이 취소되었습니다.");
     }
   });
 }
 
 /* ============================================================
-   9. Firebase Auth (Unified Account synced with jumper-b15aa)
+   9. Supabase Auth (Unified Account)
    ============================================================ */
 function initAuth() {
   const modal = document.getElementById("authModal");
@@ -596,22 +543,32 @@ function initAuth() {
 
   emailForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!isConfigured || !supabase) {
+      setFeedback("authFeedback", "error", "⚙️ Supabase 프로젝트 설정 후 로그인/회원가입이 활성화됩니다.");
+      return;
+    }
+
     const email = document.getElementById("authEmail").value.trim();
     const password = document.getElementById("authPassword").value;
-    const name = document.getElementById("authName").value.trim();
+    const nickname = document.getElementById("authName").value.trim();
 
     submitBtn.disabled = true;
     try {
       if (authMode === "signup") {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        if (name) await updateProfile(cred.user, { displayName: name });
-        await ensureOnetoriaProfile(cred.user, name);
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { nickname: nickname || email.split("@")[0] } }
+        });
+        if (error) throw error;
+        setFeedback("authFeedback", "success", "🎉 회원가입이 완료되었습니다! 이메일 인증 설정 시 메일함을 확인해 주세요.");
         showToast("🎉 ONETORIA 통합 계정이 생성되었습니다!");
       } else {
-        await signInWithEmailAndPassword(auth, email, password);
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
         showToast("✅ ONETORIA 통합 계정으로 로그인되었습니다.");
+        closeModal();
       }
-      closeModal();
     } catch (err) {
       setFeedback("authFeedback", "error", `인증 오류: ${err.message}`);
     } finally {
@@ -620,94 +577,81 @@ function initAuth() {
   });
 
   document.getElementById("googleLoginBtn").addEventListener("click", async () => {
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      await ensureOnetoriaProfile(cred.user, cred.user.displayName);
-      showToast("✅ Google 계정으로 로그인되었습니다.");
-      closeModal();
-    } catch (err) {
-      setFeedback("authFeedback", "error", `Google 로그인 오류: ${err.message}`);
+    if (!isConfigured || !supabase) {
+      setFeedback("authFeedback", "error", "⚙️ Supabase 프로젝트 설정 후 Google 로그인이 활성화됩니다.");
+      return;
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) {
+      setFeedback("authFeedback", "error", `Google 로그인 오류: ${error.message}`);
     }
   });
 
   document.getElementById("logoutBtn").addEventListener("click", async () => {
-    await signOut(auth);
+    if (supabase) await supabase.auth.signOut();
     showToast("로그아웃되었습니다.");
     closeModal();
   });
 
-  onAuthStateChanged(auth, async (user) => {
-    currentUser = user;
-    const guestView = document.getElementById("authGuestView");
-    const userView = document.getElementById("authUserView");
-
-    if (user) {
-      openBtn.textContent = `👤 ${user.displayName || user.email.split("@")[0]}`;
-      guestView.style.display = "none";
-      userView.style.display = "block";
-      document.getElementById("userDisplayName").textContent = user.displayName || "ONETORIA Player";
-      document.getElementById("userEmailText").textContent = user.email || "";
-
-      // Autofill waitlist email/nickname
-      const wlEmail = document.getElementById("wlEmail");
-      const wlNick = document.getElementById("wlNickname");
-      if (wlEmail && !wlEmail.value && user.email) wlEmail.value = user.email;
-      if (wlNick && !wlNick.value && user.displayName) wlNick.value = user.displayName;
-
-      // Load UGP / Level from Firestore (onetoria_users or users)
-      await loadUserAccountStats(user.uid);
-    } else {
-      openBtn.textContent = "로그인";
-      guestView.style.display = "block";
-      userView.style.display = "none";
-    }
-  });
-}
-
-async function ensureOnetoriaProfile(user, displayName) {
-  try {
-    const ref = doc(db, "onetoria_users", user.uid);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        uid: user.uid,
-        email: user.email || "",
-        nickname: displayName || user.displayName || "Player",
-        availableUGP: 0,
-        lockedUGP: 0,
-        totalEXP: 0,
-        level: 1,
-        walletAddress: connectedWallet || null,
-        accountStatus: "ACTIVE",
-        createdAt: serverTimestamp()
-      });
-    }
-  } catch (_) {
-    // Graceful fallback if rules not yet deployed
+  if (isConfigured && supabase) {
+    supabase.auth.getSession().then(({ data }) => handleAuthUser(data?.session?.user || null));
+    supabase.auth.onAuthStateChange((_event, session) => {
+      handleAuthUser(session?.user || null);
+    });
   }
 }
 
-async function loadUserAccountStats(uid) {
+async function handleAuthUser(user) {
+  currentUser = user;
+  const openBtn = document.getElementById("authOpenBtn");
+  const guestView = document.getElementById("authGuestView");
+  const userView = document.getElementById("authUserView");
+
+  if (user) {
+    const nickname = user.user_metadata?.nickname || user.user_metadata?.full_name || user.email?.split("@")[0] || "Player";
+    openBtn.textContent = `👤 ${nickname}`;
+    guestView.style.display = "none";
+    userView.style.display = "block";
+    document.getElementById("userDisplayName").textContent = nickname;
+    document.getElementById("userEmailText").textContent = user.email || "";
+
+    const wlEmail = document.getElementById("wlEmail");
+    const wlNick = document.getElementById("wlNickname");
+    if (wlEmail && !wlEmail.value && user.email) wlEmail.value = user.email;
+    if (wlNick && !wlNick.value && nickname) wlNick.value = nickname;
+
+    await loadUserAccountStats(user.id);
+  } else {
+    openBtn.textContent = "로그인";
+    guestView.style.display = "block";
+    userView.style.display = "none";
+  }
+}
+
+async function loadUserAccountStats(userId) {
   let ugp = 0;
   let level = 1;
   let wallet = connectedWallet;
 
-  try {
-    const snap = await getDoc(doc(db, "onetoria_users", uid));
-    if (snap.exists()) {
-      const d = snap.data();
-      ugp = Number(d.availableUGP || 0);
-      level = Number(d.level || 1);
-      if (d.walletAddress) wallet = d.walletAddress;
-    } else {
-      // Fallback: check existing jumper_v10 users/{uid}
-      const jumperSnap = await getDoc(doc(db, "users", uid));
-      if (jumperSnap.exists()) {
-        const jd = jumperSnap.data();
-        ugp = Number(jd.points || jd.ugp || 0);
+  if (isConfigured && supabase) {
+    try {
+      const [{ data: profile }, { data: account }] = await Promise.all([
+        supabase.from("onetoria_users").select("level, wallet_address, nickname").eq("id", userId).single(),
+        supabase.from("ugp_accounts").select("available_balance").eq("user_id", userId).single()
+      ]);
+      if (profile) {
+        level = Number(profile.level || 1);
+        if (profile.wallet_address) wallet = profile.wallet_address;
+        if (profile.nickname) document.getElementById("userDisplayName").textContent = profile.nickname;
       }
-    }
-  } catch (_) { /* ignore */ }
+      if (account) {
+        ugp = Number(account.available_balance || 0);
+      }
+    } catch (_) { /* ignore */ }
+  }
 
   const policy = LEVEL_POLICIES.find((p) => p.level === level) || LEVEL_POLICIES[0];
   document.getElementById("userUgpVal").textContent = `${ugp.toLocaleString()} UGP`;
@@ -718,7 +662,7 @@ async function loadUserAccountStats(uid) {
 }
 
 /* ============================================================
-   10. Misc UI (Mobile Menu, SDK Copy, DAO Refresh)
+   10. Misc UI
    ============================================================ */
 function initMiscUI() {
   document.getElementById("mobileMenuBtn").addEventListener("click", () => {
@@ -757,5 +701,5 @@ document.addEventListener("DOMContentLoaded", () => {
   initWallet();
   initAuth();
   initMiscUI();
-  syncWithFirestore();
+  syncWithSupabase();
 });
