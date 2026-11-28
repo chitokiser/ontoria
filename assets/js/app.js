@@ -305,10 +305,12 @@ async function syncWithSupabase() {
 
     pill.classList.remove("offline");
     statusText.textContent = "DB: Supabase 연결됨";
+    pill.title = "DB: Supabase 연결됨";
   } catch (err) {
     console.warn("[ONETORIA] Supabase sync warning:", err);
     pill.classList.add("offline");
     statusText.textContent = "DB: Supabase 연결 확인 필요";
+    pill.title = "DB: Supabase 연결 확인 필요";
     renderDaoProposals(FALLBACK_DAO_PROPOSALS, false);
   }
 }
