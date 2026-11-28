@@ -2,6 +2,16 @@
   publish = "."
   command = ""
 
+[[redirects]]
+  from = "/games"
+  to = "/games.html"
+  status = 200
+
+[[redirects]]
+  from = "/mypage"
+  to = "/mypage.html"
+  status = 200
+
 [[headers]]
   for = "/assets/js/*"
   [headers.values]
