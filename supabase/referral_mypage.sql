@@ -214,21 +214,30 @@ begin
       updated_at = now()
   where user_id = v_uid;
 
-  -- Credit mentor bonus (+300 UGP + 10 DAO Contribution) if referred by an existing user
+  -- Credit mentor bonus (+1,000 UGP + 1,000 EXP + 10 DAO Contribution) if referred by an existing user
   if v_ref_id is not null then
     insert into public.ugp_ledger (user_id, transaction_type, amount, reference_id, idempotency_key)
-    values (v_ref_id, 'REFERRAL_MENTOR_BONUS', 300, v_uid::text, 'mentor:' || v_ref_id::text || ':' || v_uid::text)
+    values (v_ref_id, 'REFERRAL_MENTOR_BONUS', 1000, v_uid::text, 'mentor:' || v_ref_id::text || ':' || v_uid::text)
     on conflict (idempotency_key) do nothing;
 
     update public.ugp_accounts
-    set total_earned = total_earned + 300,
-        available_balance = available_balance + 300,
+    set total_earned = total_earned + 1000,
+        available_balance = available_balance + 1000,
         updated_at = now()
     where user_id = v_ref_id;
 
     update public.onetoria_users
     set dao_contribution_score = dao_contribution_score + 10,
-        total_exp = total_exp + 30,
+        total_exp = total_exp + 1000,
+        level = case
+          when (total_exp + 1000) >= 250000 then 7
+          when (total_exp + 1000) >= 100000 then 6
+          when (total_exp + 1000) >= 40000  then 5
+          when (total_exp + 1000) >= 15000  then 4
+          when (total_exp + 1000) >= 5000   then 3
+          when (total_exp + 1000) >= 1000   then 2
+          else 1
+        end,
         updated_at = now()
     where id = v_ref_id;
   end if;
