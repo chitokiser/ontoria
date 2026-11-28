@@ -702,8 +702,18 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
 
         <form id="emailAuthForm">
           <div class="form-group" id="signupNameGroup" style="display: none;">
-            <label for="authName">닉네임</label>
+            <label for="authName">닉네임 *</label>
             <input class="form-control" id="authName" type="text" placeholder="ONETORIA 닉네임" />
+          </div>
+          <div class="form-group" id="signupRefGroup" style="display: none;">
+            <label for="authReferrer">추천인 코드 또는 이메일 * <span class="text-gold" style="font-size:0.75rem;">(필수 · +500 UGP)</span></label>
+            <div style="display:flex; gap:8px;">
+              <input class="form-control font-mono" id="authReferrer" type="text" placeholder="ONT-XXXXXX 또는 추천인 이메일" />
+              <button class="btn btn-cyan-outline btn-sm" id="verifyRefBtn" type="button">확인</button>
+            </div>
+            <small id="refVerifyHint" style="font-size:0.75rem; color:var(--text-muted);">
+              추천인이 있어야 회원가입이 가능합니다. (초기 공식 코드: <code class="text-gold">ONETORIA</code>)
+            </small>
           </div>
           <div class="form-group">
             <label for="authEmail">이메일</label>
@@ -719,10 +729,37 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
         <div class="divider-text">또는 소셜 계정으로 계속</div>
 
         <button class="btn btn-ghost" id="googleLoginBtn" type="button" style="width: 100%;">
-          <span>G</span> Google 계정으로 로그인
+          <span>G</span> Google 계정으로 로그인 / 가입
         </button>
 
         <div class="form-feedback" id="authFeedback"></div>
+      </div>
+
+      <!-- Mandatory Referrer Onboarding View (for newly signed-in Google / incomplete users) -->
+      <div id="authReferrerView" style="display: none;">
+        <span class="section-badge gold" style="margin-bottom: 10px;">필수 가입 절차</span>
+        <h3 style="font-size: 1.3rem; margin-bottom: 6px;">추천인 등록을 완료해 주세요</h3>
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 18px;">
+          ONETORIA는 <strong>추천인 필수 가입제</strong>로 운영됩니다. 추천인 확인 시 <strong>웰컴 +500 UGP</strong>가 즉시 지급됩니다.
+        </p>
+        <form id="completeRefForm">
+          <div class="form-group">
+            <label for="onboardNickname">닉네임 *</label>
+            <input class="form-control" id="onboardNickname" type="text" required placeholder="사용할 닉네임" />
+          </div>
+          <div class="form-group">
+            <label for="onboardReferrer">추천인 코드 또는 이메일 *</label>
+            <input class="form-control font-mono" id="onboardReferrer" type="text" required placeholder="ONT-XXXXXX 또는 추천인 이메일" />
+            <small style="font-size:0.75rem; color:var(--text-muted);">
+              초대 링크로 오신 경우 자동 입력됩니다. (초기 공식 코드: <code class="text-gold">ONETORIA</code>)
+            </small>
+          </div>
+          <button class="btn btn-gold" type="submit" style="width: 100%;" id="completeRefBtn">
+            ✅ 추천인 확인 및 가입 완료 (+500 UGP)
+          </button>
+          <div class="form-feedback" id="onboardFeedback"></div>
+        </form>
+        <button class="btn btn-ghost btn-sm" id="onboardLogoutBtn" type="button" style="width: 100%; margin-top: 10px;">다른 계정으로 로그인</button>
       </div>
 
       <!-- Signed-in Account Dashboard View -->
@@ -742,12 +779,16 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
           </div>
         </div>
 
-        <div style="padding: 14px; border-radius: 12px; background: rgba(4,8,18,0.7); border: 1px solid var(--border-subtle); margin-bottom: 18px;">
-          <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px;">연결된 BSC 지갑 주소</div>
-          <div class="font-mono" style="font-size: 0.82rem; word-break: break-all;" id="userWalletVal">미연결 (상단 지갑 연결 버튼 이용)</div>
+        <div style="padding: 14px; border-radius: 12px; background: rgba(4,8,18,0.7); border: 1px solid var(--border-subtle); margin-bottom: 16px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px;">내 추천인 코드</div>
+          <div class="font-mono text-gold" style="font-size: 0.95rem; font-weight: 700;" id="userRefCodeVal">-</div>
         </div>
 
-        <button class="btn btn-ghost" id="logoutBtn" type="button" style="width: 100%;">로그아웃</button>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <a href="./mypage.html" class="btn btn-gold" style="width: 100%;">👤 마이페이지 (환전 · 추천인 · 내역)</a>
+          <a href="./games.html" class="btn btn-cyan-outline" style="width: 100%;">🎮 게임 허브 바로가기</a>
+          <button class="btn btn-ghost" id="logoutBtn" type="button" style="width: 100%;">로그아웃</button>
+        </div>
       </div>
     </div>
   </div>

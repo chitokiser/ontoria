@@ -504,17 +504,35 @@ function initWallet() {
 }
 
 /* ============================================================
-   9. Supabase Auth (Unified Account)
+   9. Supabase Auth (Unified Account + Mandatory Referrer)
    ============================================================ */
+function captureUrlReferral() {
+  const params = new URLSearchParams(window.location.search);
+  const ref = (params.get("ref") || "").trim();
+  if (ref) {
+    localStorage.setItem("onetoria_pending_ref", ref);
+  }
+  const saved = localStorage.getItem("onetoria_pending_ref") || "";
+  const authRefEl = document.getElementById("authReferrer");
+  const onboardRefEl = document.getElementById("onboardReferrer");
+  if (authRefEl && saved && !authRefEl.value) authRefEl.value = saved;
+  if (onboardRefEl && saved && !onboardRefEl.value) onboardRefEl.value = saved;
+}
+
 function initAuth() {
+  captureUrlReferral();
+
   const modal = document.getElementById("authModal");
   const openBtn = document.getElementById("authOpenBtn");
   const closeBtn = document.getElementById("authCloseBtn");
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
   const signupNameGroup = document.getElementById("signupNameGroup");
+  const signupRefGroup = document.getElementById("signupRefGroup");
   const submitBtn = document.getElementById("emailAuthSubmitBtn");
   const emailForm = document.getElementById("emailAuthForm");
+  const verifyRefBtn = document.getElementById("verifyRefBtn");
+  const refVerifyHint = document.getElementById("refVerifyHint");
 
   const openModal = () => {
     modal.classList.add("open");
@@ -536,12 +554,31 @@ function initAuth() {
     tabLogin.classList.toggle("active", mode === "login");
     tabSignup.classList.toggle("active", mode === "signup");
     signupNameGroup.style.display = mode === "signup" ? "flex" : "none";
-    submitBtn.textContent = mode === "signup" ? "통합 계정 생성하기" : "로그인";
+    signupRefGroup.style.display = mode === "signup" ? "flex" : "none";
+    submitBtn.textContent = mode === "signup" ? "추천인 확인 후 회원가입 (+500 UGP)" : "로그인";
     document.getElementById("authFeedback").className = "form-feedback";
   };
 
   tabLogin.addEventListener("click", () => switchMode("login"));
   tabSignup.addEventListener("click", () => switchMode("signup"));
+
+  // Real-time Referrer Verify Button
+  verifyRefBtn?.addEventListener("click", async () => {
+    const refInput = document.getElementById("authReferrer").value.trim();
+    if (!refInput) {
+      refVerifyHint.style.color = "#fda4af";
+      refVerifyHint.textContent = "❌ 추천인 코드 또는 이메일을 입력해 주세요.";
+      return;
+    }
+    const { data, error } = await supabase.rpc("verify_onetoria_referrer", { p_ref_input: refInput });
+    if (error || !data?.valid) {
+      refVerifyHint.style.color = "#fda4af";
+      refVerifyHint.textContent = `❌ ${data?.error || "유효하지 않은 추천인입니다."}`;
+    } else {
+      refVerifyHint.style.color = "#6ee7b7";
+      refVerifyHint.textContent = `✅ 확인됨! 추천인: ${data.referrerNickname} (${data.referrerCode})`;
+    }
+  });
 
   emailForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -553,18 +590,43 @@ function initAuth() {
     const email = document.getElementById("authEmail").value.trim();
     const password = document.getElementById("authPassword").value;
     const nickname = document.getElementById("authName").value.trim();
+    const refInput = document.getElementById("authReferrer").value.trim();
 
     submitBtn.disabled = true;
     try {
       if (authMode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        // Mandatory Referrer Validation BEFORE signup!
+        if (!refInput) {
+          throw new Error("회원가입을 위해 추천인 코드 또는 이메일을 반드시 입력해 주세요.");
+        }
+        const { data: verifyData, error: verifyErr } = await supabase.rpc("verify_onetoria_referrer", {
+          p_ref_input: refInput
+        });
+        if (verifyErr || !verifyData?.valid) {
+          throw new Error(verifyData?.error || "유효하지 않은 추천인입니다. 추천인 코드를 다시 확인해 주세요.");
+        }
+
+        localStorage.setItem("onetoria_pending_ref", refInput);
+        const { data: signData, error } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { nickname: nickname || email.split("@")[0] } }
         });
         if (error) throw error;
-        setFeedback("authFeedback", "success", "🎉 회원가입이 완료되었습니다! 이메일 인증 설정 시 메일함을 확인해 주세요.");
-        showToast("🎉 ONETORIA 통합 계정이 생성되었습니다!");
+
+        // If session immediately active, complete referral registration right away
+        if (signData?.session) {
+          await supabase.rpc("complete_onetoria_registration", {
+            p_nickname: nickname || email.split("@")[0],
+            p_ref_input: refInput,
+            p_wallet: connectedWallet || null
+          });
+          localStorage.removeItem("onetoria_pending_ref");
+          showToast("🎉 추천인 가입 완료! +500 UGP 웰컴 보너스가 지급되었습니다!");
+          closeModal();
+        } else {
+          setFeedback("authFeedback", "success", "🎉 가입 메일을 발송했습니다! 이메일 인증 후 로그인하면 추천인 보너스 +500 UGP가 자동 지급됩니다.");
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -572,9 +634,44 @@ function initAuth() {
         closeModal();
       }
     } catch (err) {
-      setFeedback("authFeedback", "error", `인증 오류: ${err.message}`);
+      setFeedback("authFeedback", "error", err.message);
     } finally {
       submitBtn.disabled = false;
+    }
+  });
+
+  // Complete Mandatory Referrer Onboarding Form (for Google / incomplete signups)
+  document.getElementById("completeRefForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("completeRefBtn");
+    const nick = document.getElementById("onboardNickname").value.trim();
+    const refInput = document.getElementById("onboardReferrer").value.trim();
+
+    if (!refInput) {
+      setFeedback("onboardFeedback", "error", "추천인 코드 또는 이메일은 필수입니다.");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "추천인 검증 중...";
+    try {
+      const { data, error } = await supabase.rpc("complete_onetoria_registration", {
+        p_nickname: nick || currentUser?.email?.split("@")[0] || "Player",
+        p_ref_input: refInput,
+        p_wallet: connectedWallet || null
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "추천인 등록에 실패했습니다.");
+
+      localStorage.removeItem("onetoria_pending_ref");
+      showToast("🎉 추천인 등록 및 가입 완료! 웰컴 +500 UGP가 지급되었습니다!");
+      await handleAuthUser(currentUser);
+      closeModal();
+    } catch (err) {
+      setFeedback("onboardFeedback", "error", err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✅ 추천인 확인 및 가입 완료 (+500 UGP)";
     }
   });
 
@@ -592,11 +689,13 @@ function initAuth() {
     }
   });
 
-  document.getElementById("logoutBtn").addEventListener("click", async () => {
+  const doLogout = async () => {
     if (supabase) await supabase.auth.signOut();
     showToast("로그아웃되었습니다.");
     closeModal();
-  });
+  };
+  document.getElementById("logoutBtn")?.addEventListener("click", doLogout);
+  document.getElementById("onboardLogoutBtn")?.addEventListener("click", doLogout);
 
   if (isConfigured && supabase) {
     supabase.auth.getSession().then(({ data }) => handleAuthUser(data?.session?.user || null));
@@ -610,25 +709,45 @@ async function handleAuthUser(user) {
   currentUser = user;
   const openBtn = document.getElementById("authOpenBtn");
   const guestView = document.getElementById("authGuestView");
+  const refView = document.getElementById("authReferrerView");
   const userView = document.getElementById("authUserView");
+  const modal = document.getElementById("authModal");
 
   if (user) {
     const nickname = user.user_metadata?.nickname || user.user_metadata?.full_name || user.email?.split("@")[0] || "Player";
     openBtn.textContent = `👤 ${nickname}`;
     guestView.style.display = "none";
+
+    // Check if mandatory referral registration is completed
+    const profile = await loadUserAccountStats(user.id);
+    if (profile && profile.registration_completed === false) {
+      refView.style.display = "block";
+      userView.style.display = "none";
+      const nickInput = document.getElementById("onboardNickname");
+      if (nickInput && !nickInput.value) nickInput.value = nickname;
+      const savedRef = localStorage.getItem("onetoria_pending_ref") || "";
+      const refInput = document.getElementById("onboardReferrer");
+      if (refInput && savedRef && !refInput.value) refInput.value = savedRef;
+
+      // Auto-open modal to complete mandatory referrer step
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      return;
+    }
+
+    refView.style.display = "none";
     userView.style.display = "block";
-    document.getElementById("userDisplayName").textContent = nickname;
+    document.getElementById("userDisplayName").textContent = profile?.nickname || nickname;
     document.getElementById("userEmailText").textContent = user.email || "";
 
     const wlEmail = document.getElementById("wlEmail");
     const wlNick = document.getElementById("wlNickname");
     if (wlEmail && !wlEmail.value && user.email) wlEmail.value = user.email;
     if (wlNick && !wlNick.value && nickname) wlNick.value = nickname;
-
-    await loadUserAccountStats(user.id);
   } else {
     openBtn.textContent = "로그인";
     guestView.style.display = "block";
+    refView.style.display = "none";
     userView.style.display = "none";
   }
 }
@@ -636,18 +755,20 @@ async function handleAuthUser(user) {
 async function loadUserAccountStats(userId) {
   let ugp = 0;
   let level = 1;
-  let wallet = connectedWallet;
+  let profileData = null;
 
   if (isConfigured && supabase) {
     try {
       const [{ data: profile }, { data: account }] = await Promise.all([
-        supabase.from("onetoria_users").select("level, wallet_address, nickname").eq("id", userId).single(),
+        supabase.from("onetoria_users").select("level, wallet_address, nickname, referral_code, registration_completed").eq("id", userId).single(),
         supabase.from("ugp_accounts").select("available_balance").eq("user_id", userId).single()
       ]);
       if (profile) {
+        profileData = profile;
         level = Number(profile.level || 1);
-        if (profile.wallet_address) wallet = profile.wallet_address;
         if (profile.nickname) document.getElementById("userDisplayName").textContent = profile.nickname;
+        const refCodeEl = document.getElementById("userRefCodeVal");
+        if (refCodeEl) refCodeEl.textContent = profile.referral_code || "-";
       }
       if (account) {
         ugp = Number(account.available_balance || 0);
@@ -658,9 +779,7 @@ async function loadUserAccountStats(userId) {
   const policy = LEVEL_POLICIES.find((p) => p.level === level) || LEVEL_POLICIES[0];
   document.getElementById("userUgpVal").textContent = `${ugp.toLocaleString()} UGP`;
   document.getElementById("userLevelVal").textContent = `Lv.${policy.level} ${policy.name}`;
-  if (wallet) {
-    document.getElementById("userWalletVal").textContent = wallet;
-  }
+  return profileData;
 }
 
 /* ============================================================
