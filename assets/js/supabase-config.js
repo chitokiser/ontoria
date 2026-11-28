@@ -1,6 +1,6 @@
 // ONETORIA — Supabase Configuration (PostgreSQL + Auth)
-// Supabase Dashboard -> Project Settings -> API 에서 URL과 anon public key를 복사해 입력하세요.
+// Project: onetoria (ap-southeast-1, Singapore)
 export const supabaseConfig = {
-  url: "YOUR_SUPABASE_PROJECT_URL",
-  anonKey: "YOUR_SUPABASE_ANON_KEY"
+  url: "https://uxnrwmaxkatdfpxloirq.supabase.co",
+  anonKey: "sb_publishable_5Cgaw-H7k7yM6FDTr4bujQ_4rI8k8dS"
 };
