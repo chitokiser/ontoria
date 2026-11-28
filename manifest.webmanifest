@@ -1,0 +1,17 @@
+{
+  "name": "ONETORIA",
+  "short_name": "ONETORIA",
+  "description": "PLAY · EARN · WITH ONE TOKEN — Global Web3 Multi-Game P2E Platform & DAO",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040812",
+  "theme_color": "#050a18",
+  "icons": [
+    {
+      "src": "/logo/onetoria_logo_1795838569874.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
