@@ -295,8 +295,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
   end if;
 
-  if p_ugp_amount is null or p_ugp_amount < 1500 then
-    return jsonb_build_object('ok', false, 'error', '최소 환전 신청 수량은 1,500 UGP입니다.');
+  if p_ugp_amount is null or p_ugp_amount < 1000000 then
+    return jsonb_build_object('ok', false, 'error', '최소 환전 신청 수량은 1,000,000 UGP(1,000,000p)입니다.');
   end if;
 
   if length(trim(coalesce(p_wallet_address, ''))) < 10 then
@@ -316,17 +316,9 @@ begin
   from public.onetoria_users
   where id = v_uid;
 
-  v_rate := case coalesce(v_level, 1)
-    when 7 then 900
-    when 6 then 1000
-    when 5 then 1100
-    when 4 then 1200
-    when 3 then 1300
-    when 2 then 1400
-    else 1500
-  end;
-
-  v_usdt := trunc((p_ugp_amount::numeric / v_rate), 4);
+  -- Policy: USDT = (points * level) / 1e7
+  v_rate := trunc(10000000.0 / greatest(1, coalesce(v_level, 1)), 4);
+  v_usdt := trunc((p_ugp_amount::numeric * greatest(1, coalesce(v_level, 1))) / 10000000.0, 4);
 
   -- Lock UGP
   update public.ugp_accounts

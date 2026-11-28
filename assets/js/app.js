@@ -4,14 +4,15 @@ import { supabase, isConfigured } from "./supabase-init.js";
 /* ============================================================
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
+const MIN_EXCHANGE_UGP = 1000000;
 const LEVEL_POLICIES = [
-  { level: 1, name: "Rookie",   exp: 0,      rate: 1500, bonus: "기준",   bonusPct: 0 },
-  { level: 2, name: "Bronze",   exp: 1000,   rate: 1400, bonus: "+7.1%",  bonusPct: 7.1 },
-  { level: 3, name: "Silver",   exp: 5000,   rate: 1300, bonus: "+15.4%", bonusPct: 15.4 },
-  { level: 4, name: "Gold",     exp: 15000,  rate: 1200, bonus: "+25.0%", bonusPct: 25.0 },
-  { level: 5, name: "Platinum", exp: 40000,  rate: 1100, bonus: "+36.4%", bonusPct: 36.4 },
-  { level: 6, name: "Diamond",  exp: 100000, rate: 1000, bonus: "+50.0%", bonusPct: 50.0 },
-  { level: 7, name: "Master",   exp: 250000, rate: 900,  bonus: "+66.7%", bonusPct: 66.7 }
+  { level: 1, name: "Rookie",   exp: 0,      mult: "×1.0 (기준)" },
+  { level: 2, name: "Bronze",   exp: 1000,   mult: "×2.0 (+100%)" },
+  { level: 3, name: "Silver",   exp: 5000,   mult: "×3.0 (+200%)" },
+  { level: 4, name: "Gold",     exp: 15000,  mult: "×4.0 (+300%)" },
+  { level: 5, name: "Platinum", exp: 40000,  mult: "×5.0 (+400%)" },
+  { level: 6, name: "Diamond",  exp: 100000, mult: "×6.0 (+500%)" },
+  { level: 7, name: "Master",   exp: 250000, mult: "×7.0 (+600%)" }
 ];
 
 const FALLBACK_GAMES = [
@@ -165,15 +166,18 @@ function initCalculator() {
     </button>
   `).join("");
 
-  rateBody.innerHTML = LEVEL_POLICIES.map((p) => `
+  rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
+    const perMillion = ((1000000 * p.level) / 1e7).toFixed(2);
+    return `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
       <td class="font-display">Lv.${p.level}</td>
       <td>${p.name}</td>
       <td class="font-mono">${p.exp.toLocaleString()}</td>
-      <td class="font-mono">${p.rate.toLocaleString()} UGP</td>
-      <td><span class="bonus-pill">${p.bonus}</span></td>
+      <td class="font-mono text-emerald">${perMillion} USDT</td>
+      <td><span class="bonus-pill">${p.mult}</span></td>
     </tr>
-  `).join("");
+  `;
+  }).join("");
 
   lvGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".lv-btn");
@@ -197,18 +201,29 @@ function initCalculator() {
 function updateCalculator() {
   const ugpVal = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
-  const baseRate = LEVEL_POLICIES[0].rate;
 
-  const usdt = Math.floor((ugpVal / policy.rate) * 10000) / 10000;
-  const baseUsdt = Math.floor((ugpVal / baseRate) * 10000) / 10000;
+  // Formula: USDT = (points * level) / 1e7
+  const usdt = Math.floor(((ugpVal * policy.level) / 1e7) * 10000) / 10000;
+  const baseUsdt = Math.floor(((ugpVal * 1) / 1e7) * 10000) / 10000;
   const extraUsdt = Math.max(0, Math.floor((usdt - baseUsdt) * 10000) / 10000);
 
   document.getElementById("selectedLevelLabel").textContent =
     `Lv.${policy.level} ${policy.name} (${policy.exp.toLocaleString()}+ EXP)`;
   document.getElementById("calcUsdtOutput").textContent = `${usdt.toFixed(4)} USDT`;
-  document.getElementById("calcRateOutput").textContent = `${policy.rate.toLocaleString()} UGP / 1 USDT`;
-  document.getElementById("calcBonusOutput").textContent = policy.bonus;
+  document.getElementById("calcRateOutput").textContent = `(포인트 × Lv.${policy.level}) / 1e7`;
+  document.getElementById("calcBonusOutput").textContent = policy.mult;
   document.getElementById("calcExtraUsdt").textContent = `+${extraUsdt.toFixed(4)} USDT`;
+
+  const noticeEl = document.getElementById("calcMinNotice");
+  if (noticeEl) {
+    if (ugpVal < MIN_EXCHANGE_UGP) {
+      noticeEl.style.color = "#fda4af";
+      noticeEl.innerHTML = `⚠️ 최소 환전 가능 수량은 <strong>1,000,000p (UGP)</strong>입니다. (현재 ${(MIN_EXCHANGE_UGP - ugpVal).toLocaleString()}p 부족)`;
+    } else {
+      noticeEl.style.color = "var(--text-muted)";
+      noticeEl.innerHTML = `✅ 환전 가능 수량입니다. 공식 <code>(포인트 × 레벨) / 1e7</code>로 정산됩니다.`;
+    }
+  }
 
   document.querySelectorAll(".lv-btn").forEach((b) => {
     b.classList.toggle("active", Number(b.dataset.level) === selectedLevel);

@@ -195,12 +195,12 @@
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>💵 UGP → USDT 환전 신청</span>
-          <span style="font-size:0.78rem; color:var(--text-muted);">최소 1,500 UGP부터 신청 가능</span>
+          <span style="font-size:0.78rem; color:var(--text-muted);">1,000,000p부터 가능 · 공식: (포인트 × 레벨) / 1e7</span>
         </div>
         <form id="mpExchangeForm" class="mp-inline-form">
           <div class="form-group" style="margin-bottom:0;">
-            <label for="exUgpAmount">신청 UGP 수량</label>
-            <input class="form-control font-mono" id="exUgpAmount" type="number" min="1500" step="100" placeholder="예: 1500" required />
+            <label for="exUgpAmount">신청 UGP 수량 (최소 1,000,000p)</label>
+            <input class="form-control font-mono" id="exUgpAmount" type="number" min="1000000" step="100000" placeholder="예: 1000000" required />
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label for="exWalletAddr">수취 BSC 지갑 주소</label>
@@ -348,13 +348,13 @@
       document.getElementById("mpEditWallet").value = profile.wallet_address || "";
       if (profile.wallet_address) document.getElementById("exWalletAddr").value = profile.wallet_address;
 
-      // Wallet
+      // Wallet (Formula: points * level / 1e7)
       const avail = Number(account?.available_balance || 0);
       const locked = Number(account?.locked_balance || 0);
       const total = Number(account?.total_earned || 0);
-      const estUsdt = Math.floor((avail / lvInfo.rate) * 10000) / 10000;
+      const estUsdt = Math.floor(((avail * lvInfo.level) / 1e7) * 10000) / 10000;
 
-      document.getElementById("mpRateInfo").textContent = `적용 환율: ${lvInfo.rate.toLocaleString()} UGP / 1 USDT`;
+      document.getElementById("mpRateInfo").textContent = `공식: (포인트 × Lv.${lvInfo.level}) / 1e7 · 1,000,000p부터 환전`;
       document.getElementById("mpAvailUgp").textContent = `${avail.toLocaleString()} UGP`;
       document.getElementById("mpLockedUgp").textContent = `${locked.toLocaleString()} UGP`;
       document.getElementById("mpTotalUgp").textContent = `${total.toLocaleString()} UGP`;

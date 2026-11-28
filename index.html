@@ -90,8 +90,8 @@
               <span class="metric-label">연동 예정 게임 타이틀</span>
             </div>
             <div class="metric-item">
-              <span class="metric-value text-emerald" id="statMaxBonus">+66.7%</span>
-              <span class="metric-label">Lv.7 Master 환전 보너스</span>
+              <span class="metric-value text-emerald" id="statMaxBonus">×7.0배</span>
+              <span class="metric-label">Lv.7 Master 환전 배율</span>
             </div>
           </div>
         </div>
@@ -275,19 +275,19 @@
           <div class="card calc-panel">
             <div class="calc-input-group">
               <div class="calc-label-row">
-                <label for="ugpInput">환전할 UGP 수량</label>
-                <span class="font-mono text-muted" style="font-size: 0.8rem;">공식: USDT = UGP / ExchangeRate(Level)</span>
+                <label for="ugpInput">환전할 UGP 수량 <span class="text-gold" style="font-size:0.78rem;">(1,000,000p부터 가능)</span></label>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">USDT = (포인트 × 레벨) / 1e7</span>
               </div>
               <div class="ugp-input-wrap">
-                <input type="number" id="ugpInput" value="10000" min="100" max="10000000" step="100" />
+                <input type="number" id="ugpInput" value="1000000" min="1000000" max="1000000000" step="100000" />
                 <span class="ugp-unit">UGP</span>
               </div>
               <div class="quick-amounts">
-                <button class="quick-btn" data-ugp="1500" type="button">1,500</button>
-                <button class="quick-btn" data-ugp="5000" type="button">5,000</button>
-                <button class="quick-btn" data-ugp="10000" type="button">10,000</button>
-                <button class="quick-btn" data-ugp="50000" type="button">50,000</button>
-                <button class="quick-btn" data-ugp="100000" type="button">100,000</button>
+                <button class="quick-btn" data-ugp="1000000" type="button">1,000,000</button>
+                <button class="quick-btn" data-ugp="2000000" type="button">2,000,000</button>
+                <button class="quick-btn" data-ugp="5000000" type="button">5,000,000</button>
+                <button class="quick-btn" data-ugp="10000000" type="button">10,000,000</button>
+                <button class="quick-btn" data-ugp="50000000" type="button">50,000,000</button>
               </div>
             </div>
 
@@ -303,31 +303,31 @@
             <div class="calc-result-box">
               <div class="result-main">
                 <span style="color: var(--text-secondary); font-weight: 600;">예상 정산 금액</span>
-                <span class="result-usdt" id="calcUsdtOutput">9.0909 USDT</span>
+                <span class="result-usdt" id="calcUsdtOutput">0.5000 USDT</span>
               </div>
               <div class="result-meta-grid">
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">적용 교환율</div>
-                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">1,100 UGP / 1 USDT</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">적용 공식</div>
+                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">(포인트 × Lv.5) / 1e7</div>
                 </div>
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">Lv.1 대비 보너스</div>
-                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">+36.4%</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">Lv.1 대비 배율</div>
+                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">×5.0배 (+400%)</div>
                 </div>
                 <div>
                   <div style="color: var(--text-muted); font-size: 0.74rem;">추가 획득분</div>
-                  <div class="font-mono text-cyan" style="font-weight: 700;" id="calcExtraUsdt">+2.4242 USDT</div>
+                  <div class="font-mono text-cyan" style="font-weight: 700;" id="calcExtraUsdt">+0.4000 USDT</div>
                 </div>
               </div>
             </div>
 
-            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ 위 교환율은 ONETORIA 시스템 설계서 기반 초기 파라미터 예시이며, 실제 운영 시 DAO 승인 파라미터 및 보상 금고 커버리지에 따라 적용됩니다.
+            <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
+              ※ 환전은 최소 <strong>1,000,000p (UGP)</strong>부터 신청 가능하며, 공식 <code>(포인트 × 레벨) / 1e7</code>로 정산됩니다.
             </p>
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 14px;">Lv.1 ~ Lv.7 등급 및 환전율 정책표</h3>
+            <h3 style="margin-bottom: 14px;">Lv.1 ~ Lv.7 게임포인트 환전 정책표</h3>
             <div style="overflow-x: auto;">
               <table class="rate-table">
                 <thead>
@@ -335,8 +335,8 @@
                     <th>레벨</th>
                     <th>등급명</th>
                     <th>누적 EXP</th>
-                    <th>UGP / 1 USDT</th>
-                    <th>보너스</th>
+                    <th>1,000,000p 환전</th>
+                    <th>배율</th>
                   </tr>
                 </thead>
                 <tbody id="rateTableBody">
