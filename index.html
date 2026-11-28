@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONETORIA — PLAY · EARN · WITH ONE TOKEN | 통합 P2E 게임 플랫폼 & DAO</title>
+  <meta name="description" content="게임은 여러 개, 계정은 하나, 포인트는 하나, DAO는 하나. BNB Chain 기반 글로벌 멀티게임 P2E 플랫폼 ONETORIA." />
+  <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <div class="bg-grid"></div>
+
+  <!-- ============================================================
+       Navigation
+       ============================================================ -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="nav-brand">
+        <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Logo" class="nav-logo-img" />
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">ONETORIA</span>
+          <span class="nav-brand-sub">BNB CHAIN · P2E &amp; DAO</span>
+        </div>
+      </a>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#ecosystem">생태계</a></li>
+        <li><a href="#games">게임 허브</a></li>
+        <li><a href="#calculator">UGP 환전율</a></li>
+        <li><a href="#treasury">재무·보안</a></li>
+        <li><a href="#developers">개발자 SDK</a></li>
+        <li><a href="#dao">DAO</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <div class="db-status-pill" id="dbStatusPill" title="연동 Firebase 프로젝트: jumper-b15aa">
+          <span class="db-status-dot"></span>
+          <span id="dbStatusText">DB 연결중...</span>
+        </div>
+        <button class="btn btn-cyan-outline btn-sm" id="walletConnectBtn" type="button">지갑 연결</button>
+        <button class="btn btn-ghost btn-sm" id="authOpenBtn" type="button">로그인</button>
+        <a href="#waitlist" class="btn btn-gold btn-sm">사전등록</a>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="메뉴 열기">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       Hero Section
+       ============================================================ -->
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-tag-row">
+            <span class="hero-pill">⚡ BNB Smart Chain</span>
+            <span class="hero-pill cyan">🎮 Open Source + External SDK</span>
+          </div>
+
+          <p class="hero-slogan">PLAY · EARN · WITH ONE TOKEN</p>
+          <h1 class="hero-title">
+            게임은 여러 개,<br />
+            <span class="gradient-text-gold">계정·포인트·DAO</span>는<br />
+            오직 <span class="gradient-text-cyan">하나로</span>.
+          </h1>
+          <p class="hero-desc">
+            ONETORIA는 RPG, FPS, 레이싱, 전략, 캐주얼 게임을 하나의 통합 계정과
+            <strong>UGP(Universal Game Point)</strong> 내부 원장으로 연결하고,
+            사용자 레벨에 따라 차등 교환율로 <strong>USDT</strong>를 정산하는 글로벌 Web3 게임 플랫폼입니다.
+          </p>
+
+          <div class="hero-cta-group">
+            <a href="#waitlist" class="btn btn-gold btn-lg">🚀 얼리액세스 사전등록</a>
+            <a href="#calculator" class="btn btn-cyan-outline btn-lg">💎 레벨별 USDT 환전 계산기</a>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric-item">
+              <span class="metric-value text-gold" id="statWaitlistCount">1,240+</span>
+              <span class="metric-label">사전등록 게이머 (Live DB)</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-value text-cyan" id="statGamesCount">6+</span>
+              <span class="metric-label">연동 예정 게임 타이틀</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-value text-emerald" id="statMaxBonus">+66.7%</span>
+              <span class="metric-label">Lv.7 Master 환전 보너스</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="emblem-frame">
+            <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Emblem" />
+          </div>
+
+          <div class="floating-stat top-left">
+            <div class="floating-icon">UGP</div>
+            <div>
+              <div style="font-weight: 800; font-size: 0.9rem;">가스비 0원 내부 원장</div>
+              <div style="font-size: 0.75rem; color: var(--text-secondary);">이중 분개 · Anti-Cheat 검증</div>
+            </div>
+          </div>
+
+          <div class="floating-stat bottom-right">
+            <div class="floating-icon">DAO</div>
+            <div>
+              <div style="font-weight: 800; font-size: 0.9rem;">USDT 온체인 금고</div>
+              <div style="font-size: 0.75rem; color: var(--text-secondary);">멀티시그 · 중복 지급 차단</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         3-Asset Economy & 8 Core Modules
+         ============================================================ -->
+    <section id="ecosystem">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge gold">UNIFIED ARCHITECTURE</span>
+          <h2 class="section-title">지속 가능한 P2E를 위한 <span class="gradient-text-gold">3대 자산 분리</span> 설계</h2>
+          <p class="section-desc">
+            게임 플레이마다 가스비가 발생하지 않도록 포인트 원장과 온체인 정산 금고를 명확히 분리했습니다.
+          </p>
+        </div>
+
+        <div class="assets-grid">
+          <div class="card card-gold asset-card">
+            <div class="asset-badge-row">
+              <span class="asset-symbol text-gold">UGP</span>
+              <span class="asset-layer">OFF-CHAIN LEDGER</span>
+            </div>
+            <h3 style="margin-bottom: 8px;">Universal Game Point</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              모든 연동 게임에서 공통으로 획득하는 유일한 통합 보상 포인트입니다. (ICO·사전판매 없음)
+            </p>
+            <ul class="asset-list">
+              <li>플레이 시 가스비 0원, 초고속 적립</li>
+              <li>이중 기록 원장 + 멱등성 키(Idempotency)</li>
+              <li>부정행위 감지 시 환전 전 자동 보류</li>
+            </ul>
+          </div>
+
+          <div class="card card-cyan asset-card cyan">
+            <div class="asset-badge-row">
+              <span class="asset-symbol text-cyan">OTG</span>
+              <span class="asset-layer">GOVERNANCE (PHASED)</span>
+            </div>
+            <h3 style="margin-bottom: 8px;">ONETORIA Governance</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              플랫폼 보상 정책, 레벨별 교환율, 신규 게임 승인을 의결하는 DAO 거버넌스 체계입니다.
+            </p>
+            <ul class="asset-list">
+              <li>초기 멀티시그 → 단계적 DAO 완전 전환</li>
+              <li>TimelockController 기반 지연 실행 보안</li>
+              <li>법률 적합성 검증 후 토큰 거버넌스 확장</li>
+            </ul>
+          </div>
+
+          <div class="card asset-card emerald">
+            <div class="asset-badge-row">
+              <span class="asset-symbol text-emerald">USDT</span>
+              <span class="asset-layer">BNB SMART CHAIN</span>
+            </div>
+            <h3 style="margin-bottom: 8px;">On-Chain Settlement</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              승인된 환전 요청에 대해 BNB Smart Chain 스마트 컨트랙트 금고에서 투명하게 정산합니다.
+            </p>
+            <ul class="asset-list">
+              <li>레벨별 차등 교환율 적용 (최대 +66.7%)</li>
+              <li>금고 커버리지(Coverage) 실시간 연동</li>
+              <li>요청 ID 온체인 기록으로 중복 지급 원천 차단</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 8 Core Modules -->
+        <div class="modules-grid">
+          <div class="module-box">
+            <div class="module-num">MODULE 01</div>
+            <div class="module-name">Account</div>
+            <p class="module-desc">통합 회원 ID, 소셜/이메일 인증, 멀티 게임 프로필 연동</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 02</div>
+            <div class="module-name">Wallet</div>
+            <p class="module-desc">내장형 + 외부 지갑(MetaMask/WalletConnect) 소유권 서명 검증</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 03</div>
+            <div class="module-name">Game Hub</div>
+            <p class="module-desc">웹 브라우저 즉시 실행, 전용 서버 및 외부 클라이언트 통합 허브</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 04</div>
+            <div class="module-name">Game Adapter</div>
+            <p class="module-desc">서로 다른 게임의 점수·미션 이벤트를 표준 규격으로 수집</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 05</div>
+            <div class="module-name">Reward Engine</div>
+            <p class="module-desc">서버 검증 및 Anti-Cheat 통과 시에만 UGP 안전 발행</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 06</div>
+            <div class="module-name">Level Engine</div>
+            <p class="module-desc">누적 EXP 기반 Lv.1~Lv.7 성장 및 환전 보너스 티어 산정</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 07</div>
+            <div class="module-name">Exchange</div>
+            <p class="module-desc">견적 확정, UGP 잠금, 리스크 심사 및 온체인 USDT 지급</p>
+          </div>
+          <div class="module-box">
+            <div class="module-num">MODULE 08</div>
+            <div class="module-name">DAO Governance</div>
+            <p class="module-desc">제안 등록, 커뮤니티 투표, 재무 예산 승인 및 감사 로그</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         Game Hub Section
+         ============================================================ -->
+    <section id="games">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge">MULTI-GAME HUB</span>
+          <h2 class="section-title">하나의 계정으로 즐기는 <span class="gradient-text-cyan">글로벌 게임 허브</span></h2>
+          <p class="section-desc">
+            자체 개조 오픈소스 게임과 외부 개발자 SDK 연동 타이틀에서 획득한 모든 보상이 하나의 UGP 지갑으로 모입니다.
+          </p>
+        </div>
+
+        <div class="filter-tabs" id="genreTabs">
+          <button class="filter-tab active" data-genre="ALL" type="button">All Genres</button>
+          <button class="filter-tab" data-genre="RPG" type="button">RPG</button>
+          <button class="filter-tab" data-genre="FPS" type="button">FPS</button>
+          <button class="filter-tab" data-genre="RACING" type="button">Racing</button>
+          <button class="filter-tab" data-genre="STRATEGY" type="button">Strategy</button>
+          <button class="filter-tab" data-genre="CASUAL" type="button">Casual</button>
+          <button class="filter-tab" data-genre="SURVIVAL" type="button">Survival</button>
+        </div>
+
+        <div class="games-grid" id="gamesGrid">
+          <!-- Rendered dynamically by app.js (Firestore + fallback seed) -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         Interactive UGP -> USDT Level Exchange Calculator
+         ============================================================ -->
+    <section id="calculator">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge gold">LEVEL-BASED EXCHANGE RATE</span>
+          <h2 class="section-title">레벨이 높을수록 커지는 <span class="gradient-text-gold">USDT 환전 보너스</span></h2>
+          <p class="section-desc">
+            장기 플레이어에게 더 큰 보상을 제공합니다. 보유 UGP와 레벨을 선택해 예상 정산액을 시뮬레이션해 보세요.
+          </p>
+        </div>
+
+        <div class="calc-layout">
+          <div class="card calc-panel">
+            <div class="calc-input-group">
+              <div class="calc-label-row">
+                <label for="ugpInput">환전할 UGP 수량</label>
+                <span class="font-mono text-muted" style="font-size: 0.8rem;">공식: USDT = UGP / ExchangeRate(Level)</span>
+              </div>
+              <div class="ugp-input-wrap">
+                <input type="number" id="ugpInput" value="10000" min="100" max="10000000" step="100" />
+                <span class="ugp-unit">UGP</span>
+              </div>
+              <div class="quick-amounts">
+                <button class="quick-btn" data-ugp="1500" type="button">1,500</button>
+                <button class="quick-btn" data-ugp="5000" type="button">5,000</button>
+                <button class="quick-btn" data-ugp="10000" type="button">10,000</button>
+                <button class="quick-btn" data-ugp="50000" type="button">50,000</button>
+                <button class="quick-btn" data-ugp="100000" type="button">100,000</button>
+              </div>
+            </div>
+
+            <div class="calc-label-row" style="margin-bottom: 10px;">
+              <span>사용자 레벨 선택</span>
+              <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5 Platinum (40,000+ EXP)</span>
+            </div>
+
+            <div class="level-selector-grid" id="levelSelectorGrid">
+              <!-- Generated by JS -->
+            </div>
+
+            <div class="calc-result-box">
+              <div class="result-main">
+                <span style="color: var(--text-secondary); font-weight: 600;">예상 정산 금액</span>
+                <span class="result-usdt" id="calcUsdtOutput">9.0909 USDT</span>
+              </div>
+              <div class="result-meta-grid">
+                <div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">적용 교환율</div>
+                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">1,100 UGP / 1 USDT</div>
+                </div>
+                <div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">Lv.1 대비 보너스</div>
+                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">+36.4%</div>
+                </div>
+                <div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">추가 획득분</div>
+                  <div class="font-mono text-cyan" style="font-weight: 700;" id="calcExtraUsdt">+2.4242 USDT</div>
+                </div>
+              </div>
+            </div>
+
+            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
+              ※ 위 교환율은 ONETORIA 시스템 설계서 기반 초기 파라미터 예시이며, 실제 운영 시 DAO 승인 파라미터 및 보상 금고 커버리지에 따라 적용됩니다.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom: 14px;">Lv.1 ~ Lv.7 등급 및 환전율 정책표</h3>
+            <div style="overflow-x: auto;">
+              <table class="rate-table">
+                <thead>
+                  <tr>
+                    <th>레벨</th>
+                    <th>등급명</th>
+                    <th>누적 EXP</th>
+                    <th>UGP / 1 USDT</th>
+                    <th>보너스</th>
+                  </tr>
+                </thead>
+                <tbody id="rateTableBody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         Treasury, Smart Contracts & Anti-Cheat
+         ============================================================ -->
+    <section id="treasury">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge">TREASURY &amp; SECURITY</span>
+          <h2 class="section-title">투명한 <span class="gradient-text-cyan">USDT 보상 금고</span>와 온체인 보안</h2>
+          <p class="section-desc">
+            보상 금고 잔액이 지급 부채를 항상 상회하도록 커버리지 비율을 관리하며, 5개의 분리된 스마트 컨트랙트로 권한을 통제합니다.
+          </p>
+        </div>
+
+        <div class="treasury-grid">
+          <div class="card">
+            <h3 style="margin-bottom: 6px;">월간 보상 예산 배분 모델</h3>
+            <p style="font-size: 0.88rem; color: var(--text-secondary);">
+              게임 광고·스폰서 미션·개발자 제휴·아이템·대회 수익을 기반으로 DAO가 매월 예산을 승인합니다.
+            </p>
+            <div class="budget-bars">
+              <div>
+                <div class="budget-row-top"><span>일반 게임 플레이 보상</span><strong class="font-mono text-gold">45%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 45%"></div></div>
+              </div>
+              <div>
+                <div class="budget-row-top"><span>글로벌 랭킹 및 토너먼트 대회</span><strong class="font-mono text-cyan">15%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 15%"></div></div>
+              </div>
+              <div>
+                <div class="budget-row-top"><span>신규 사용자 웰컴 이벤트</span><strong class="font-mono">10%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 10%"></div></div>
+              </div>
+              <div>
+                <div class="budget-row-top"><span>장기 활동 및 레벨업 보상</span><strong class="font-mono">10%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 10%"></div></div>
+              </div>
+              <div>
+                <div class="budget-row-top"><span>외부 게임 개발자 생태계 지원</span><strong class="font-mono">10%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 10%"></div></div>
+              </div>
+              <div>
+                <div class="budget-row-top"><span>리스크 대응 예비금 (Reserve)</span><strong class="font-mono text-emerald">10%</strong></div>
+                <div class="budget-track"><div class="budget-fill" style="width: 10%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom: 6px;">BNB Smart Chain 5대 컨트랙트</h3>
+            <p style="font-size: 0.88rem; color: var(--text-secondary);">
+              OpenZeppelin AccessControl, ReentrancyGuard, SafeERC20 및 멀티시그·타임락 보안 기준을 준수합니다.
+            </p>
+            <div class="contract-list">
+              <div class="contract-item">
+                <span class="contract-name">ONETORIATreasury.sol</span>
+                <span class="contract-role">USDT 금고 보관 및 출금 통제</span>
+              </div>
+              <div class="contract-item">
+                <span class="contract-name">PayoutManager.sol</span>
+                <span class="contract-role">지급 요청 ID 검증 &amp; 중복 출금 차단</span>
+              </div>
+              <div class="contract-item">
+                <span class="contract-name">ExchangePolicy.sol</span>
+                <span class="contract-role">Lv.1~7 환전율 및 일일 한도 관리</span>
+              </div>
+              <div class="contract-item">
+                <span class="contract-name">GameRegistry.sol</span>
+                <span class="contract-role">신규 게임 등록 · 승인 · 긴급 중단</span>
+              </div>
+              <div class="contract-item">
+                <span class="contract-name">DAOController.sol</span>
+                <span class="contract-role">멀티시그 정책 변경 및 긴급 정지</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pipeline-bar">
+          <span style="font-size: 0.84rem; color: var(--text-secondary); font-weight: 700; margin-right: 6px;">🛡️ Anti-Cheat 보상 검증 파이프라인:</span>
+          <span class="pipe-step">RECEIVED</span>
+          <span class="pipe-arrow">→</span>
+          <span class="pipe-step">VALIDATING (봇·매크로·패턴 분석)</span>
+          <span class="pipe-arrow">→</span>
+          <span class="pipe-step">APPROVED</span>
+          <span class="pipe-arrow">→</span>
+          <span class="pipe-step gold">CREDITED (UGP 원장 기록)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         Developer SDK & Partner Application
+         ============================================================ -->
+    <section id="developers">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge gold">ONETORIA GAME SDK</span>
+          <h2 class="section-title">단 몇 줄의 코드로 <span class="gradient-text-gold">당신의 게임을 P2E로</span></h2>
+          <p class="section-desc">
+            Godot, WebGL, TypeScript 기반 게임에 ONETORIA SDK를 연동하세요. 보안 검증과 보상 정산은 플랫폼이 책임집니다.
+          </p>
+        </div>
+
+        <div class="sdk-grid">
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span style="background: #f43f5e;"></span>
+                <span style="background: #f59e0b;"></span>
+                <span style="background: #10b981;"></span>
+              </div>
+              <span class="font-mono" style="font-size: 0.78rem; color: var(--text-secondary);">onetoria-sdk-example.ts</span>
+              <button class="btn btn-ghost btn-sm" id="copySdkBtn" type="button">복사</button>
+            </div>
+            <pre class="code-pre" id="sdkCodeBlock"><span class="cm">// 1. ONETORIA Game SDK 초기화</span>
+<span class="kw">import</span> { ONETORIA } <span class="kw">from</span> <span class="str">"@onetoria/game-sdk"</span>;
+
+<span class="kw">await</span> ONETORIA.<span class="fn">init</span>({
+  gameId: <span class="str">"GAME_RPG_001"</span>,
+  apiKey: process.env.ONETORIA_PUBLIC_KEY,
+  environment: <span class="str">"production"</span>
+});
+
+<span class="cm">// 2. 통합 계정 인증 및 세션 시작</span>
+<span class="kw">const</span> player = <span class="kw">await</span> ONETORIA.<span class="fn">authenticate</span>();
+<span class="kw">const</span> session = <span class="kw">await</span> ONETORIA.<span class="fn">startSession</span>();
+
+<span class="cm">// 3. 표준 게임 이벤트 제출 (서버 Reward Engine 검증)</span>
+<span class="kw">const</span> reward = <span class="kw">await</span> ONETORIA.<span class="fn">submitGameResult</span>({
+  sessionId: session.id,
+  eventType: <span class="str">"MISSION_COMPLETE"</span>,
+  missionId: <span class="str">"BOSS_RAID_07"</span>,
+  score: <span class="num">48200</span>
+});
+
+console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP & ${reward.exp} EXP`</span>);</pre>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom: 6px;">🎮 게임 개발자 · 스튜디오 파트너 신청</h3>
+            <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
+              신청 내역은 연결된 Firebase DB(<code class="text-cyan">onetoria_dev_applications</code>)에 실시간 저장됩니다.
+            </p>
+            <form id="devPartnerForm">
+              <div class="form-group">
+                <label for="devStudio">스튜디오 / 개발자명 *</label>
+                <input class="form-control" id="devStudio" type="text" required placeholder="예: PixelForge Studio" />
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="devEmail">연락처 이메일 *</label>
+                  <input class="form-control" id="devEmail" type="email" required placeholder="dev@studio.io" />
+                </div>
+                <div class="form-group">
+                  <label for="devEngine">게임 엔진</label>
+                  <select class="form-control" id="devEngine">
+                    <option value="Godot">Godot Engine</option>
+                    <option value="WebGL / HTML5">WebGL / HTML5</option>
+                    <option value="Unity">Unity</option>
+                    <option value="Unreal">Unreal Engine</option>
+                    <option value="Custom">기타 / 자체 엔진</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="devRepo">게임 소개 / GitHub 또는 데모 URL</label>
+                <input class="form-control" id="devRepo" type="text" placeholder="https://github.com/... 또는 게임 간단 설명" />
+              </div>
+              <button class="btn btn-cyan-outline" type="submit" style="width: 100%;" id="devSubmitBtn">
+                SDK 파트너 신청서 제출하기
+              </button>
+              <div class="form-feedback" id="devFeedback"></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         DAO Governance & Live Proposals (Synced with jumper_v10 DB)
+         ============================================================ -->
+    <section id="dao">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge">PHASED DECENTRALIZATION</span>
+          <h2 class="section-title">단계적 <span class="gradient-text-cyan">ONETORIA DAO</span> 거버넌스</h2>
+          <p class="section-desc">
+            안정적인 초기 운영에서 출발해 멀티시그, 커뮤니티 투표, 온체인 Governor 및 타임락으로 권한을 투명하게 이양합니다.
+          </p>
+        </div>
+
+        <div class="dao-stages">
+          <div class="card stage-card">
+            <div class="stage-tag">STAGE 01 · CURRENT</div>
+            <h4 style="margin-bottom: 6px;">개발팀 멀티시그</h4>
+            <p style="font-size: 0.84rem; color: var(--text-secondary);">단일 관리자 단독 승인 금지, 핵심 보안·보상 정책 기반 구축</p>
+          </div>
+          <div class="card stage-card">
+            <div class="stage-tag">STAGE 02</div>
+            <h4 style="margin-bottom: 6px;">멀티시그 + 커뮤니티</h4>
+            <p style="font-size: 0.84rem; color: var(--text-secondary);">신규 게임 온보딩 및 시즌 이벤트 예산 커뮤니티 투표 반영</p>
+          </div>
+          <div class="card stage-card">
+            <div class="stage-tag">STAGE 03</div>
+            <h4 style="margin-bottom: 6px;">DAO Governor</h4>
+            <p style="font-size: 0.84rem; color: var(--text-secondary);">레벨별 환전율 및 보상 예산 배분안 온체인 거버넌스 의결</p>
+          </div>
+          <div class="card stage-card">
+            <div class="stage-tag">STAGE 04</div>
+            <h4 style="margin-bottom: 6px;">DAO + Timelock</h4>
+            <p style="font-size: 0.84rem; color: var(--text-secondary);">완전 탈중앙화 온체인 실행 및 타임락 기반 자동 재무 집행</p>
+          </div>
+        </div>
+
+        <div class="proposals-box">
+          <div class="proposals-header">
+            <div>
+              <h3 style="margin-bottom: 4px;">🗳️ 실시간 DAO 거버넌스 제안</h3>
+              <p style="font-size: 0.84rem; color: var(--text-secondary);" id="daoSourceNote">
+                Firebase DB (<code>dao_proposals</code>) 실시간 연동 중...
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refreshDaoBtn" type="button">↻ 새로고침</button>
+          </div>
+          <div class="proposals-list" id="daoProposalsList">
+            <!-- Populated from Firestore dao_proposals or ONETORIA default proposals -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         Early Access Waitlist CTA
+         ============================================================ -->
+    <section id="waitlist" class="waitlist-section">
+      <div class="container">
+        <div class="card waitlist-card">
+          <div style="text-align: center; margin-bottom: 28px;">
+            <span class="section-badge gold">EARLY ACCESS WAITLIST</span>
+            <h2 class="section-title" style="margin-bottom: 10px;">
+              ONETORIA <span class="gradient-text-gold">초기 창립 멤버</span>로 합류하세요
+            </h2>
+            <p style="color: var(--text-secondary); font-size: 0.96rem;">
+              사전등록 시 테스트넷 오픈 알림과 초기 부스터 EXP 및 웰컴 UGP 이벤트 참여 자격을 드립니다.
+            </p>
+          </div>
+
+          <form id="waitlistForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="wlNickname">닉네임 *</label>
+                <input class="form-control" id="wlNickname" type="text" required placeholder="게이머 닉네임" />
+              </div>
+              <div class="form-group">
+                <label for="wlEmail">이메일 주소 *</label>
+                <input class="form-control" id="wlEmail" type="email" required placeholder="player@onetoria.io" />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="wlRole">참여 분야</label>
+                <select class="form-control" id="wlRole">
+                  <option value="gamer">게이머 (Play &amp; Earn)</option>
+                  <option value="developer">게임 개발자 (SDK 연동)</option>
+                  <option value="dao">DAO 거버넌스 참여자</option>
+                  <option value="partner">스폰서 / 비즈니스 파트너</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="wlWallet">BSC 지갑 주소 (선택)</label>
+                <input class="form-control font-mono" id="wlWallet" type="text" placeholder="0x... (선택 입력)" />
+              </div>
+            </div>
+
+            <button class="btn btn-gold btn-lg" type="submit" style="width: 100%; margin-top: 6px;" id="wlSubmitBtn">
+              ⚡ 사전등록 완료하고 대기번호 받기
+            </button>
+            <div class="form-feedback" id="wlFeedback"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       Footer
+       ============================================================ -->
+  <footer>
+    <div class="container">
+      <div class="footer-top">
+        <div style="max-width: 380px;">
+          <div class="nav-brand" style="margin-bottom: 14px;">
+            <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA" class="nav-logo-img" />
+            <div class="nav-brand-text">
+              <span class="nav-brand-name">ONETORIA</span>
+              <span class="nav-brand-sub">PLAY · EARN · WITH ONE TOKEN</span>
+            </div>
+          </div>
+          <p style="font-size: 0.85rem; color: var(--text-secondary);">
+            여러 게임을 하나의 통합 계정, 하나의 UGP 포인트 원장, 하나의 DAO 거버넌스로 연결하는 BNB Smart Chain 기반 글로벌 Web3 게임 플랫폼.
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 48px; flex-wrap: wrap;">
+          <div>
+            <h4 style="margin-bottom: 12px; font-size: 0.9rem; color: var(--gold);">Platform</h4>
+            <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: var(--text-secondary);">
+              <li><a href="#ecosystem">3대 자산 아키텍처</a></li>
+              <li><a href="#games">통합 게임 허브</a></li>
+              <li><a href="#calculator">레벨별 환전 시뮬레이터</a></li>
+              <li><a href="#treasury">USDT 금고 및 보안</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4 style="margin-bottom: 12px; font-size: 0.9rem; color: var(--cyan);">Ecosystem</h4>
+            <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: var(--text-secondary);">
+              <li><a href="#developers">ONETORIA Game SDK</a></li>
+              <li><a href="#dao">DAO 거버넌스</a></li>
+              <li><a href="#waitlist">얼리액세스 사전등록</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 ONETORIA. All rights reserved. Connected DB: <code class="text-cyan">jumper-b15aa</code></span>
+        <span>※ 메인넷 USDT 지급 기능은 스마트 컨트랙트 독립 감사 및 각 관할권 법률 검토 완료 후 활성화됩니다.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============================================================
+       Auth & Unified Account Modal
+       ============================================================ -->
+  <div class="modal-backdrop" id="authModal" aria-hidden="true">
+    <div class="modal-box">
+      <button class="modal-close" id="authCloseBtn" type="button" aria-label="닫기">✕</button>
+
+      <!-- Guest View -->
+      <div id="authGuestView">
+        <h3 style="font-size: 1.35rem; margin-bottom: 4px;">ONETORIA 통합 계정</h3>
+        <p style="font-size: 0.84rem; color: var(--text-secondary);">
+          연동된 Firebase 인증(<code>jumper-b15aa</code>)으로 로그인하세요.
+        </p>
+
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tabLogin" type="button">로그인</button>
+          <button class="auth-tab" id="tabSignup" type="button">회원가입</button>
+        </div>
+
+        <form id="emailAuthForm">
+          <div class="form-group" id="signupNameGroup" style="display: none;">
+            <label for="authName">닉네임</label>
+            <input class="form-control" id="authName" type="text" placeholder="ONETORIA 닉네임" />
+          </div>
+          <div class="form-group">
+            <label for="authEmail">이메일</label>
+            <input class="form-control" id="authEmail" type="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="authPassword">비밀번호</label>
+            <input class="form-control" id="authPassword" type="password" required minlength="6" placeholder="6자 이상 입력" />
+          </div>
+          <button class="btn btn-gold" type="submit" style="width: 100%;" id="emailAuthSubmitBtn">로그인</button>
+        </form>
+
+        <div class="divider-text">또는 소셜 계정으로 계속</div>
+
+        <button class="btn btn-ghost" id="googleLoginBtn" type="button" style="width: 100%;">
+          <span>G</span> Google 계정으로 로그인
+        </button>
+
+        <div class="form-feedback" id="authFeedback"></div>
+      </div>
+
+      <!-- Signed-in Account Dashboard View -->
+      <div id="authUserView" style="display: none;">
+        <span class="section-badge gold" style="margin-bottom: 12px;">UNIFIED ACCOUNT ACTIVE</span>
+        <h3 id="userDisplayName" style="font-size: 1.35rem; margin-bottom: 4px;">Player</h3>
+        <p id="userEmailText" style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 18px;"></p>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+          <div style="padding: 14px; border-radius: 12px; background: rgba(4,8,18,0.7); border: 1px solid var(--border-gold);">
+            <div style="font-size: 0.75rem; color: var(--text-muted);">보유 UGP</div>
+            <div class="font-display text-gold" style="font-size: 1.25rem; font-weight: 800;" id="userUgpVal">0 UGP</div>
+          </div>
+          <div style="padding: 14px; border-radius: 12px; background: rgba(4,8,18,0.7); border: 1px solid var(--border-cyan);">
+            <div style="font-size: 0.75rem; color: var(--text-muted);">현재 레벨</div>
+            <div class="font-display text-cyan" style="font-size: 1.25rem; font-weight: 800;" id="userLevelVal">Lv.1 Rookie</div>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border-radius: 12px; background: rgba(4,8,18,0.7); border: 1px solid var(--border-subtle); margin-bottom: 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px;">연결된 BSC 지갑 주소</div>
+          <div class="font-mono" style="font-size: 0.82rem; word-break: break-all;" id="userWalletVal">미연결 (상단 지갑 연결 버튼 이용)</div>
+        </div>
+
+        <button class="btn btn-ghost" id="logoutBtn" type="button" style="width: 100%;">로그아웃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>

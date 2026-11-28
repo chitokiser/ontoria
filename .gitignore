@@ -1,0 +1,14 @@
+# OS / Google Drive metadata
+desktop.ini
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Internal documents (keep in Google Drive, exclude from public web deploy)
+*.docx
+
+# Local env / logs / dependencies
+.env
+.env.local
+node_modules/
+*.log
