@@ -2,12 +2,31 @@
 
 `Julian-adv/OpenMMO` (상업용 라이선스 협의 완료)를 **ONETORIA Supabase UGP 원장**과 연동하여 VPS/클라우드 서버에 배포하는 패키지입니다.
 
-## 1. 권장 서버 사양
-- **무료 추천**: Oracle Cloud Always Free (ARM Ampere 4vCPU / 24GB RAM — 평생 무료)
-- **유료 추천**: Hetzner Cloud / Vultr / DigitalOcean Ubuntu 24.04 LTS (2vCPU / 4GB RAM 이상, 월 $5~$10)
-- **에셋 분리**: 대용량 3D 모델(`.glb`) 및 BGM(`.mp3`)은 `nginx/nginx.conf`에서 Hugging Face 데이터셋 또는 **Cloudflare R2**로 리다이렉트하여 VPS 디스크/트래픽 부담 제거
+## 1. Windows에서 바로 실행하기 (Docker Desktop)
 
-## 2. VPS 5분 배포 순서
+### 방법 A: 더블클릭 원클릭 실행 (추천)
+1. **Docker Desktop** 실행
+2. `openmmo-deploy` 폴더 안의 **`start-windows.bat`** 더블클릭
+   - 처음 실행 시 `.env` 파일이 메모장으로 자동 열립니다 → `SUPABASE_SERVICE_ROLE_KEY`와 `BRIDGE_SECRET` 입력 후 저장
+3. **`start-windows.bat`** 한 번 더 더블클릭 → `openmmo-login`, `openmmo-game`, `ugp-bridge`, `nginx` 4개 컨테이너 자동 기동!
+4. 종료할 때는 **`stop-windows.bat`** 더블클릭
+
+### 방법 B: PowerShell 명령어
+```powershell
+cd "g:\내 드라이브\공유문서\onetoria\openmmo-deploy"
+Copy-Item .env.example .env
+notepad .env   # SUPABASE_SERVICE_ROLE_KEY, BRIDGE_SECRET 입력 후 저장
+New-Item -ItemType Directory -Force terrain, certs | Out-Null
+docker compose up -d --build
+docker compose ps
+```
+
+### 외부 접속(공인 도메인) 연결 팁 (Windows PC / Windows 서버)
+- **Cloudflare Tunnel (`cloudflared`)**을 쓰면 공유기 포트포워딩이나 고정 IP 없이도 무료 HTTPS 도메인(`https://mmo.onetoria.io`)으로 Windows의 `http://localhost:80`을 안전하게 외부 공개할 수 있습니다.
+
+---
+
+## 2. Linux VPS (Oracle Cloud / Hetzner / Vultr) 배포 순서
 
 ```bash
 # 1) Docker & Compose 설치 (Ubuntu)
