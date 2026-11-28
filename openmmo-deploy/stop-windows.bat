@@ -1,8 +1,7 @@
 @echo off
-chcp 65001 >nul
 cd /d "%~dp0"
 
-echo [INFO] ONETORIA x OpenMMO 서버를 종료합니다...
+echo [INFO] Stopping ONETORIA x OpenMMO services ...
 docker compose down
-echo [OK] 종료 완료.
+echo [OK] Stopped.
 pause
