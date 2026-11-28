@@ -579,12 +579,7 @@ function initAuth() {
 
   // Real-time Referrer Verify Button
   verifyRefBtn?.addEventListener("click", async () => {
-    const refInput = document.getElementById("authReferrer").value.trim();
-    if (!refInput) {
-      refVerifyHint.style.color = "#fda4af";
-      refVerifyHint.textContent = "❌ 추천인 코드 또는 이메일을 입력해 주세요.";
-      return;
-    }
+    const refInput = document.getElementById("authReferrer").value.trim() || "bestwinner167@gmail.com";
     const { data, error } = await supabase.rpc("verify_onetoria_referrer", { p_ref_input: refInput });
     if (error || !data?.valid) {
       refVerifyHint.style.color = "#fda4af";
@@ -605,15 +600,13 @@ function initAuth() {
     const email = document.getElementById("authEmail").value.trim();
     const password = document.getElementById("authPassword").value;
     const nickname = document.getElementById("authName").value.trim();
-    const refInput = document.getElementById("authReferrer").value.trim();
+    const rawRef = document.getElementById("authReferrer").value.trim();
+    const refInput = rawRef || "bestwinner167@gmail.com";
 
     submitBtn.disabled = true;
     try {
       if (authMode === "signup") {
-        // Mandatory Referrer Validation BEFORE signup!
-        if (!refInput) {
-          throw new Error("회원가입을 위해 추천인 코드 또는 이메일을 반드시 입력해 주세요.");
-        }
+        // Validate Referrer (empty automatically defaults to bestwinner167@gmail.com)
         const { data: verifyData, error: verifyErr } = await supabase.rpc("verify_onetoria_referrer", {
           p_ref_input: refInput
         });
@@ -655,17 +648,12 @@ function initAuth() {
     }
   });
 
-  // Complete Mandatory Referrer Onboarding Form (for Google / incomplete signups)
+  // Complete Mandatory Referrer Onboarding Form (empty defaults to bestwinner167@gmail.com)
   document.getElementById("completeRefForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("completeRefBtn");
     const nick = document.getElementById("onboardNickname").value.trim();
-    const refInput = document.getElementById("onboardReferrer").value.trim();
-
-    if (!refInput) {
-      setFeedback("onboardFeedback", "error", "추천인 코드 또는 이메일은 필수입니다.");
-      return;
-    }
+    const refInput = document.getElementById("onboardReferrer").value.trim() || "bestwinner167@gmail.com";
 
     btn.disabled = true;
     btn.textContent = "추천인 검증 중...";

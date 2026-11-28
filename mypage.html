@@ -117,9 +117,9 @@
           <input class="form-control" id="mpOnboardNick" type="text" required placeholder="사용할 닉네임" />
         </div>
         <div class="form-group">
-          <label for="mpOnboardRef">추천인 코드 또는 이메일 *</label>
-          <input class="form-control font-mono" id="mpOnboardRef" type="text" required placeholder="ONT-XXXXXX 또는 추천인 이메일" />
-          <small style="font-size:0.76rem; color:var(--text-muted);">초기 공식 창립 코드: <code class="text-gold">ONETORIA</code></small>
+          <label for="mpOnboardRef">추천인 코드 또는 이메일 (비워두면 자동 지정)</label>
+          <input class="form-control font-mono" id="mpOnboardRef" type="text" placeholder="없으면 bestwinner167@gmail.com 자동 지정" />
+          <small style="font-size:0.76rem; color:var(--text-muted);">추천인이 없으면 <code class="text-gold">bestwinner167@gmail.com</code>이 자동 추천인으로 연결됩니다.</small>
         </div>
         <button class="btn btn-gold" type="submit" style="width:100%;" id="mpRefSubmitBtn">✅ 추천인 등록 완료 (+500 UGP)</button>
         <div class="form-feedback" id="mpRefFeedback"></div>
@@ -244,10 +244,21 @@
         </div>
       </section>
 
-      <!-- 5. UGP Ledger History -->
+      <!-- 5. Game Play Score & UGP Earned History -->
+      <section class="mp-card cyan">
+        <div class="mp-sec-title">
+          <span>🎮 게임별 포인트 확보 내역</span>
+          <span class="font-mono text-cyan" style="font-size:0.76rem;">최근 20건</span>
+        </div>
+        <div class="mp-list" id="mpGameScoresList">
+          <div style="color:var(--text-muted); font-size:0.84rem;">게임 플레이 기록이 없습니다. <a href="./games.html" class="text-gold" style="text-decoration:underline;">게임 허브</a>에서 플레이해 보세요!</div>
+        </div>
+      </section>
+
+      <!-- 6. UGP Ledger History -->
       <section class="mp-card">
         <div class="mp-sec-title">
-          <span>📜 UGP 원장 거래 내역</span>
+          <span>📜 전체 UGP 원장 거래 내역</span>
           <span class="font-mono" style="font-size:0.76rem; color:var(--text-muted);">최근 20건</span>
         </div>
         <div class="mp-list" id="mpLedgerList">
@@ -364,12 +375,32 @@
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
       document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "ONETORIA";
 
-      // Load Mentees, Exchange Requests, Ledger in parallel
-      const [{ data: mentees }, { data: exList }, { data: ledger }] = await Promise.all([
+      // Load Mentees, Exchange Requests, Game Scores, Ledger in parallel
+      const [{ data: mentees }, { data: exList }, { data: gameScores }, { data: ledger }] = await Promise.all([
         supabase.rpc("get_my_referrals"),
-        supabase.from("exchange_requests").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(10),
+        supabase.from("exchange_requests").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(15),
+        supabase.from("onetoria_game_scores").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(20),
         supabase.from("ugp_ledger").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(20)
       ]);
+
+      // Render Game Play Scores & UGP Earned
+      const gList = Array.isArray(gameScores) ? gameScores : [];
+      const gameNames = { openmmo: "⚔️ ONETORIA OpenMMO", tetris: "🧱 네온 테트리스", game2048: "🔢 2048", memory: "🧠 스피드 기억력" };
+      document.getElementById("mpGameScoresList").innerHTML = gList.length
+        ? gList.map((g) => `
+            <div class="mp-row">
+              <div>
+                <strong>${esc(gameNames[g.game_id] || g.game_id)}</strong>
+                <span style="color:var(--text-muted); font-size:0.76rem; margin-left:6px;">점수 ${Number(g.score || 0).toLocaleString()}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="mp-badge plus">+${Number(g.ugp_earned || 0).toLocaleString()} UGP</span>
+                <span class="mp-badge">+${Number(g.exp_earned || 0).toLocaleString()} EXP</span>
+                <span style="color:var(--text-muted); font-size:0.74rem;">${fmtDate(g.created_at)}</span>
+              </div>
+            </div>
+          `).join("")
+        : `<div style="color:var(--text-muted); font-size:0.84rem;">게임 플레이 기록이 없습니다. <a href="./games.html" class="text-gold" style="text-decoration:underline;">게임 허브</a>에서 플레이해 보세요!</div>`;
 
       // Render Mentees
       const mList = Array.isArray(mentees) ? mentees : [];
@@ -427,7 +458,7 @@
       const btn = document.getElementById("mpRefSubmitBtn");
       const fb = document.getElementById("mpRefFeedback");
       const nick = document.getElementById("mpOnboardNick").value.trim();
-      const ref = document.getElementById("mpOnboardRef").value.trim();
+      const ref = document.getElementById("mpOnboardRef").value.trim() || "bestwinner167@gmail.com";
 
       btn.disabled = true;
       const { data, error } = await supabase.rpc("complete_onetoria_registration", {

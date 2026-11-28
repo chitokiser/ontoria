@@ -706,13 +706,13 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <input class="form-control" id="authName" type="text" placeholder="ONETORIA 닉네임" />
           </div>
           <div class="form-group" id="signupRefGroup" style="display: none;">
-            <label for="authReferrer">추천인 코드 또는 이메일 * <span class="text-gold" style="font-size:0.75rem;">(필수 · +500 UGP)</span></label>
+            <label for="authReferrer">추천인 코드 또는 이메일 <span class="text-gold" style="font-size:0.75rem;">(+500 UGP)</span></label>
             <div style="display:flex; gap:8px;">
-              <input class="form-control font-mono" id="authReferrer" type="text" placeholder="ONT-XXXXXX 또는 추천인 이메일" />
+              <input class="form-control font-mono" id="authReferrer" type="text" placeholder="없으면 bestwinner167@gmail.com 자동 지정" />
               <button class="btn btn-cyan-outline btn-sm" id="verifyRefBtn" type="button">확인</button>
             </div>
             <small id="refVerifyHint" style="font-size:0.75rem; color:var(--text-muted);">
-              추천인이 있어야 회원가입이 가능합니다. (초기 공식 코드: <code class="text-gold">ONETORIA</code>)
+              추천인이 없으면 기본 추천인(<code class="text-gold">bestwinner167@gmail.com</code>)이 자동 연결됩니다.
             </small>
           </div>
           <div class="form-group">
@@ -748,10 +748,10 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <input class="form-control" id="onboardNickname" type="text" required placeholder="사용할 닉네임" />
           </div>
           <div class="form-group">
-            <label for="onboardReferrer">추천인 코드 또는 이메일 *</label>
-            <input class="form-control font-mono" id="onboardReferrer" type="text" required placeholder="ONT-XXXXXX 또는 추천인 이메일" />
+            <label for="onboardReferrer">추천인 코드 또는 이메일 (비워두면 자동 지정)</label>
+            <input class="form-control font-mono" id="onboardReferrer" type="text" placeholder="없으면 bestwinner167@gmail.com 자동 지정" />
             <small style="font-size:0.75rem; color:var(--text-muted);">
-              초대 링크로 오신 경우 자동 입력됩니다. (초기 공식 코드: <code class="text-gold">ONETORIA</code>)
+              초대 링크가 없으면 기본 추천인(<code class="text-gold">bestwinner167@gmail.com</code>)으로 자동 연결됩니다.
             </small>
           </div>
           <button class="btn btn-gold" type="submit" style="width: 100%;" id="completeRefBtn">
