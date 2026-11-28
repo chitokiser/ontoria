@@ -264,6 +264,15 @@ button, input, select, textarea {
   color: var(--gold-light) !important;
 }
 
+.nav-links a.btn-gold {
+  color: #060b16 !important;
+  font-weight: 800;
+}
+
+.nav-links a.btn-gold:hover {
+  color: #060b16 !important;
+}
+
 .mobile-only-nav {
   display: none;
 }
@@ -828,6 +837,14 @@ section {
   grid-template-columns: 1.05fr 0.95fr;
   gap: 28px;
   align-items: start;
+}
+
+.hero-grid > *,
+.calc-layout > *,
+.treasury-grid > *,
+.sdk-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .calc-panel {
@@ -1488,16 +1505,15 @@ footer {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 12px;
     position: absolute;
     top: 70px;
     left: 0;
     right: 0;
-    background: rgba(5, 10, 22, 0.98);
-    backdrop-filter: blur(20px);
+    background: #050a16;
     padding: 20px 24px 24px;
     border-bottom: 1px solid var(--border-gold);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
   }
   .nav-links.mobile-open a {
     display: block;
@@ -1599,5 +1615,19 @@ footer {
   .code-pre {
     font-size: 0.76rem;
     padding: 16px;
+  }
+  .rate-table {
+    font-size: 0.78rem;
+  }
+  .rate-table th, .rate-table td {
+    padding: 9px 6px;
+    white-space: nowrap;
+  }
+  .ugp-input-wrap input {
+    font-size: 1.25rem;
+    min-width: 0;
+  }
+  .result-usdt {
+    font-size: 1.7rem;
   }
 }
