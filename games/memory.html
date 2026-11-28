@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONETORIA 스피드 기억력 — UGP 보상 게임</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 480px; margin: 0 auto; padding: 20px 16px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.7rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 1.05rem; }
+    .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .mem-card {
+      aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--border-cyan);
+      background: linear-gradient(145deg, #0d1d3a, #060e1f);
+      display: grid; place-items: center; font-size: 2rem; cursor: pointer;
+      transition: transform 0.2s, background 0.2s, border-color 0.2s;
+      user-select: none;
+    }
+    .mem-card.open { background: #142b52; border-color: var(--gold); transform: scale(1.03); }
+    .mem-card.matched { background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); opacity: 0.78; cursor: default; }
+    .reward-msg { margin-top: 16px; padding: 14px; border-radius: 12px; font-size: 0.88rem; display: none; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-gold" style="font-weight: 800;">SPEED MEMORY</span>
+      <button id="restartBtn" class="btn btn-cyan-outline btn-sm" type="button">새 게임</button>
+    </div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>TIME</small><strong id="timeVal">0.0s</strong></div>
+      <div class="g-stat"><small>MATCHED</small><strong id="matchVal" class="text-gold">0 / 8</strong></div>
+    </div>
+
+    <div class="mem-grid" id="memGrid"></div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const ICONS = ["🛡️", "💎", "⚔️", "🚀", "🪙", "🎮", "👑", "⚡"];
+    let deck = [], opened = [], matched = 0, score = 0, combo = 0, lock = false;
+    let startTime = 0, timerId = null;
+
+    const gridEl = document.getElementById("memGrid");
+    const scoreEl = document.getElementById("scoreVal");
+    const timeEl = document.getElementById("timeVal");
+    const matchEl = document.getElementById("matchVal");
+    const rewardMsg = document.getElementById("rewardMsg");
+
+    function init() {
+      clearInterval(timerId);
+      deck = [...ICONS, ...ICONS].sort(() => Math.random() - 0.5);
+      opened = [];
+      matched = 0;
+      score = 0;
+      combo = 0;
+      lock = false;
+      startTime = 0;
+      scoreEl.textContent = "0";
+      timeEl.textContent = "0.0s";
+      matchEl.textContent = "0 / 8";
+      rewardMsg.className = "reward-msg";
+
+      gridEl.innerHTML = deck.map((_, i) => `<button type="button" class="mem-card" data-idx="${i}">❓</button>`).join("");
+    }
+
+    gridEl.addEventListener("click", (e) => {
+      const card = e.target.closest(".mem-card");
+      if (!card || lock || card.classList.contains("open") || card.classList.contains("matched")) return;
+
+      if (!startTime) {
+        startTime = Date.now();
+        timerId = setInterval(() => {
+          timeEl.textContent = `${((Date.now() - startTime) / 1000).toFixed(1)}s`;
+        }, 100);
+      }
+
+      const idx = Number(card.dataset.idx);
+      card.classList.add("open");
+      card.textContent = deck[idx];
+      opened.push({ card, idx });
+
+      if (opened.length === 2) {
+        lock = true;
+        const [a, b] = opened;
+        if (deck[a.idx] === deck[b.idx]) {
+          combo++;
+          score += 120 + combo * 40;
+          matched++;
+          a.card.classList.replace("open", "matched");
+          b.card.classList.replace("open", "matched");
+          opened = [];
+          lock = false;
+          scoreEl.textContent = score.toLocaleString();
+          matchEl.textContent = `${matched} / 8`;
+          if (matched === 8) finishGame();
+        } else {
+          combo = 0;
+          setTimeout(() => {
+            a.card.classList.remove("open");
+            b.card.classList.remove("open");
+            a.card.textContent = "❓";
+            b.card.textContent = "❓";
+            opened = [];
+            lock = false;
+          }, 550);
+        }
+      }
+    });
+
+    async function finishGame() {
+      clearInterval(timerId);
+      const elapsedSec = (Date.now() - startTime) / 1000;
+      const speedBonus = Math.max(0, Math.floor((60 - elapsedSec) * 15));
+      score += speedBonus;
+      scoreEl.textContent = score.toLocaleString();
+
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `🏁 클리어! (${elapsedSec.toFixed(1)}초, 총 ${score.toLocaleString()}점) — UGP 정산 중...`;
+
+      const res = await ONETORIA.submitGameResult("memory", score);
+      if (res.ok) {
+        rewardMsg.textContent = `🎉 클리어 완료! +${res.ugpEarned} UGP · +${res.expEarned} EXP 적립! (보유: ${Number(res.availableUGP).toLocaleString()} UGP / Lv.${res.level})`;
+      } else if (res.error === "AUTH_REQUIRED") {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = `🏁 클리어 (${score.toLocaleString()}점)! UGP를 저장하려면 <a href="../index.html" style="text-decoration:underline;color:#fff;">메인에서 로그인</a>해 주세요.`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `클리어 (${score.toLocaleString()}점) — 정산 응답: ${res.error}`;
+      }
+    }
+
+    document.getElementById("restartBtn").addEventListener("click", init);
+    init();
+  </script>
+</body>
+</html>

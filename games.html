@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>게임 허브 | ONETORIA — 플레이로 UGP 적립 · USDT 교환 · DAO 보너스</title>
+  <meta name="description" content="ONETORIA 게임모음 — 네온 테트리스, 2048, 스피드 기억력 및 파트너 게임. 게임에서 획득한 포인트(UGP)를 USDT로 교환하고 DAO 기여도에 따라 추가 포인트를 받으세요." />
+  <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/css/style.css" />
+  <style>
+    .hub-wrap { max-width: 1120px; margin: 0 auto; padding: 36px 20px 80px; }
+    .hub-hero {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92) 0%, rgba(28, 22, 68, 0.9) 55%, rgba(8, 28, 52, 0.92) 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 22px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow-gold);
+      margin-bottom: 32px;
+    }
+    .hub-hero h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 900; margin-bottom: 10px; }
+    .hub-hero p { color: var(--text-secondary); font-size: 0.98rem; max-width: 720px; }
+    .hub-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .hub-badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    }
+    .hub-badge.live { background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .hub-badge.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+    .hub-badge.usdt { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .hub-badge.dao { background: rgba(245, 197, 66, 0.14); border: 1px solid var(--border-gold); color: var(--gold-light); }
+
+    .my-ugp-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      margin-top: 22px; padding: 14px 20px; border-radius: 14px;
+      background: rgba(4, 8, 18, 0.72); border: 1px solid var(--border-cyan);
+    }
+    .my-ugp-stats { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; }
+    .my-ugp-item { display: flex; flex-direction: column; }
+    .my-ugp-item small { font-size: 0.72rem; color: var(--text-muted); }
+    .my-ugp-item strong { font-family: var(--font-display); font-size: 1.15rem; }
+
+    .hub-sec-title {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 1.25rem; font-weight: 800; margin: 36px 0 16px;
+    }
+    .hub-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px;
+    }
+    .g-card {
+      display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 16px;
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .g-card:hover { transform: translateY(-4px); border-color: var(--border-gold); box-shadow: var(--shadow-gold); }
+    .g-card.native { border-color: var(--border-cyan); background: linear-gradient(160deg, rgba(13, 28, 54, 0.88), rgba(7, 13, 28, 0.92)); }
+    .g-card-top { display: flex; justify-content: space-between; align-items: center; }
+    .g-card-icon { font-size: 2rem; }
+    .g-pill {
+      font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700;
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .g-pill.partner { background: rgba(245, 197, 66, 0.12); color: var(--gold-light); border-color: var(--border-gold); }
+    .g-card h3 { font-size: 1.08rem; font-weight: 800; margin-top: 4px; }
+    .g-card p { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5; flex: 1; }
+    .g-card-cta {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.82rem; font-weight: 800; color: var(--gold);
+    }
+
+    /* Leaderboard */
+    .rank-box {
+      margin-top: 42px; padding: 26px; border-radius: 18px;
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+    }
+    .rank-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+    .rank-tab {
+      padding: 8px 16px; border-radius: 999px; font-size: 0.84rem; font-weight: 700;
+      border: 1px solid var(--border-subtle); background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary); cursor: pointer; transition: all 0.2s;
+    }
+    .rank-tab.active { background: rgba(245, 197, 66, 0.2); border-color: var(--gold); color: var(--gold-light); }
+    .rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .rank-row {
+      display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px;
+      background: rgba(4, 8, 18, 0.65); border: 1px solid var(--border-subtle);
+    }
+    .rank-num { font-family: var(--font-display); font-weight: 800; width: 32px; text-align: center; color: var(--text-muted); }
+    .rank-num.top1 { color: #f5c542; font-size: 1.15rem; }
+    .rank-num.top2 { color: #cbd5e1; font-size: 1.08rem; }
+    .rank-num.top3 { color: #d97706; font-size: 1.04rem; }
+    .rank-name { flex: 1; font-weight: 700; }
+    .rank-lv { font-size: 0.76rem; font-family: var(--font-mono); color: var(--cyan); padding: 2px 8px; border-radius: 6px; background: rgba(0, 229, 255, 0.1); }
+    .rank-score { font-family: var(--font-display); font-weight: 800; color: var(--gold-light); }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <div class="bg-grid"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="./index.html" class="nav-brand">
+        <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA" class="nav-logo-img" />
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">ONETORIA</span>
+          <span class="nav-brand-sub">GAME HUB · PLAY TO UGP</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="./index.html" class="btn btn-ghost btn-sm">← 메인으로</a>
+        <a href="./index.html#calculator" class="btn btn-cyan-outline btn-sm">💵 USDT 환전 계산</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-wrap">
+    <section class="hub-hero">
+      <h1>🎮 ONETORIA 게임 허브</h1>
+      <p>
+        게임에서 획득한 통합 포인트(<strong>UGP</strong>)를 <strong>USDT로 교환</strong>하고,
+        <strong>DAO 기여도</strong>에 따라 추가 포인트 보너스를 받으세요.
+      </p>
+      <div class="hub-badges">
+        <span class="hub-badge live">LIVE UGP ARCADE</span>
+        <span class="hub-badge usdt">💵 획득 포인트(UGP) → USDT 교환</span>
+        <span class="hub-badge dao">🏛️ DAO 기여도에 따라 추가 UGP 제공</span>
+      </div>
+
+      <div class="my-ugp-bar">
+        <div class="my-ugp-stats">
+          <div class="my-ugp-item">
+            <small>내 보유 UGP</small>
+            <strong class="text-gold" id="hubMyUgp">로그인 시 실시간 표시</strong>
+          </div>
+          <div class="my-ugp-item">
+            <small>현재 등급</small>
+            <strong class="text-cyan" id="hubMyLevel">Guest</strong>
+          </div>
+          <div class="my-ugp-item">
+            <small>누적 EXP</small>
+            <strong id="hubMyExp">0 EXP</strong>
+          </div>
+        </div>
+        <a href="./index.html" class="btn btn-gold btn-sm" id="hubAuthBtn">통합 계정 로그인</a>
+      </div>
+    </section>
+
+    <!-- 1. ONETORIA Native UGP Games (Direct Supabase Reward Sync) -->
+    <div class="hub-sec-title">
+      <span>⚡ ONETORIA 공식 아케이드 (플레이 즉시 UGP · EXP 적립)</span>
+      <span class="font-mono text-cyan" style="font-size: 0.78rem;">Supabase Reward Engine 연동</span>
+    </div>
+
+    <div class="hub-grid">
+      <a class="g-card native" href="./games/tetris.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🧱</span>
+          <span class="g-pill">UGP 즉시 적립</span>
+        </div>
+        <h3>ONETORIA 네온 테트리스</h3>
+        <p>고스트 블록·회전·스피드 업 아케이드 테트리스. 라인 클리어 점수로 UGP와 EXP를 실시간 적립하세요.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan">최대 400 UGP</span>
+        </div>
+      </a>
+
+      <a class="g-card native" href="./games/2048.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🔢</span>
+          <span class="g-pill">UGP 즉시 적립</span>
+        </div>
+        <h3>ONETORIA 2048</h3>
+        <p>같은 숫자를 합쳐 2048에 도전하는 클래식 퍼즐. 높은 타일을 만들수록 UGP와 EXP가 커집니다.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan">최대 300 UGP</span>
+        </div>
+      </a>
+
+      <a class="g-card native" href="./games/memory.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🧠</span>
+          <span class="g-pill">UGP 즉시 적립</span>
+        </div>
+        <h3>ONETORIA 스피드 기억력</h3>
+        <p>4×4 Web3 아이콘 카드를 빠르게 매칭하고 콤보 보너스로 UGP를 획득하세요.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan">최대 250 UGP</span>
+        </div>
+      </a>
+    </div>
+
+    <!-- 2. BestClubVN Partner Arcade Ecosystem -->
+    <div class="hub-sec-title">
+      <span>🌐 파트너 게임 에코시스템 (BestClubVN 연동)</span>
+      <span class="font-mono text-gold" style="font-size: 0.78rem;">외부 게임 허브</span>
+    </div>
+
+    <div class="hub-grid">
+      <a class="g-card" href="https://bestclubvn.netlify.app/merchants.html" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🗺️</span>
+          <span class="g-pill partner">GPS RPG</span>
+        </div>
+        <h3>GPS 보물찾기 월드맵</h3>
+        <p>실제 위치를 탐험하며 몬스터를 사냥하고 보물 상자를 여는 위치기반 RPG.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+
+      <a class="g-card" href="https://bestclubvn.netlify.app/billiards.html" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🎱</span>
+          <span class="g-pill partner">S티어</span>
+        </div>
+        <h3>베스트당구장</h3>
+        <p>3쿠션·사구·리브레·9볼·8볼·스누커·15볼 리얼 물리 당구 토너먼트.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+
+      <a class="g-card" href="https://bestclubvn.netlify.app/suika.html" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🍉</span>
+          <span class="g-pill partner">퍼즐</span>
+        </div>
+        <h3>수이카 과일 합치기</h3>
+        <p>물리 엔진 기반 과일 드롭 머지 게임. 수박을 완성해 고득점에 도전하세요.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+
+      <a class="g-card" href="https://bestclubvn.netlify.app/bankpanic.html" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🤠</span>
+          <span class="g-pill partner">아케이드</span>
+        </div>
+        <h3>뱅크 패닉 (Bank Panic)</h3>
+        <p>서부 은행 문이 열리면 무법자는 즉시 사격하고 시민의 금화 입금은 보호하세요.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+
+      <a class="g-card" href="https://bestclubvn.netlify.app/relay.html" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🏃</span>
+          <span class="g-pill partner">레이싱</span>
+        </div>
+        <h3>이어달리기 400m</h3>
+        <p>4명 팀을 꾸려 6팀이 겨루는 박진감 넘치는 400m 릴레이 경주.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+
+      <a class="g-card" href="https://sniper-web-gtsh.netlify.app/?map=mountain" target="_blank" rel="noopener">
+        <div class="g-card-top">
+          <span class="g-card-icon">🎯</span>
+          <span class="g-pill partner">FPS TEST</span>
+        </div>
+        <h3>스나이퍼 (Mountain Map)</h3>
+        <p>모바일·웹 테스트용 3D 스나이퍼 슈팅 게임.</p>
+        <div class="g-card-cta"><span>▶ 플레이하기 (새 창)</span><span>↗</span></div>
+      </a>
+    </div>
+
+    <!-- 3. Live Global Leaderboard (Supabase PostgreSQL) -->
+    <section class="rank-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h2 style="font-size: 1.3rem;">🏆 ONETORIA 실시간 통합 랭킹</h2>
+          <p style="font-size: 0.84rem; color: var(--text-secondary);">Supabase PostgreSQL 원장 및 게임 최고점 기준</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="refreshRankBtn" type="button">↻ 새로고침</button>
+      </div>
+
+      <div class="rank-tabs" id="rankTabs">
+        <button class="rank-tab active" data-board="ugp" type="button">💰 UGP 보유량</button>
+        <button class="rank-tab" data-board="tetris" type="button">🧱 네온 테트리스</button>
+        <button class="rank-tab" data-board="game2048" type="button">🔢 2048</button>
+        <button class="rank-tab" data-board="memory" type="button">🧠 스피드 기억력</button>
+      </div>
+
+      <div class="rank-list" id="rankList">
+        <div style="color: var(--text-secondary); padding: 12px 0;">랭킹 불러오는 중...</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "./assets/js/onetoria-sdk.js";
+
+    let activeBoard = "ugp";
+
+    async function loadProfile() {
+      const p = await ONETORIA.getPlayerProfile();
+      if (p) {
+        document.getElementById("hubMyUgp").textContent = `${p.availableUGP.toLocaleString()} UGP`;
+        document.getElementById("hubMyLevel").textContent = `Lv.${p.level} ${p.levelName}`;
+        document.getElementById("hubMyExp").textContent = `${p.totalEXP.toLocaleString()} EXP`;
+        const btn = document.getElementById("hubAuthBtn");
+        btn.textContent = `👤 ${p.nickname}`;
+      }
+    }
+
+    async function loadLeaderboard(board) {
+      const listEl = document.getElementById("rankList");
+      listEl.innerHTML = `<div style="color: var(--text-secondary); padding: 12px 0;">불러오는 중...</div>`;
+
+      const rows = await ONETORIA.getLeaderboard(board);
+      if (!rows.length) {
+        listEl.innerHTML = `
+          <div style="padding: 18px; border-radius: 12px; background: rgba(4,8,18,0.5); color: var(--text-secondary); text-align: center;">
+            아직 등록된 기록이 없습니다. 첫 번째 랭커가 되어 UGP를 획득해 보세요! 🚀
+          </div>
+        `;
+        return;
+      }
+
+      const unit = board === "ugp" ? "UGP" : "점";
+      listEl.innerHTML = rows.map((r) => {
+        const n = Number(r.rank_num);
+        const cls = n === 1 ? "top1" : n === 2 ? "top2" : n === 3 ? "top3" : "";
+        const medal = n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : n;
+        return `
+          <div class="rank-row">
+            <span class="rank-num ${cls}">${medal}</span>
+            <span class="rank-name">${String(r.nickname || "Player").replace(/</g, "&lt;")}</span>
+            <span class="rank-lv">Lv.${Number(r.level || 1)}</span>
+            <span class="rank-score">${Number(r.score || 0).toLocaleString()} ${unit}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("rankTabs").addEventListener("click", (e) => {
+      const tab = e.target.closest(".rank-tab");
+      if (!tab) return;
+      activeBoard = tab.dataset.board;
+      document.querySelectorAll(".rank-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      loadLeaderboard(activeBoard);
+    });
+
+    document.getElementById("refreshRankBtn").addEventListener("click", () => loadLeaderboard(activeBoard));
+
+    loadProfile();
+    loadLeaderboard(activeBoard);
+  </script>
+</body>
+</html>

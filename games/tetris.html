@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 네온 테트리스 — UGP 보상 게임</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 440px; margin: 0 auto; padding: 18px 14px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.68rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 1rem; }
+    .canvas-wrap {
+      display: flex; justify-content: center;
+      background: #060d1f; border: 1px solid var(--border-cyan); border-radius: 16px; padding: 10px;
+    }
+    canvas { background: #040814; border-radius: 10px; display: block; }
+    .touch-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .touch-pad button { padding: 12px 0; font-size: 1.05rem; }
+    .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.85rem; display: none; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-cyan" style="font-weight: 800;">NEON TETRIS</span>
+      <button id="restartBtn" class="btn btn-gold btn-sm" type="button">시작/재시작</button>
+    </div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>LINES</small><strong id="linesVal">0</strong></div>
+      <div class="g-stat"><small>예상 UGP</small><strong id="ugpVal" class="text-gold">0</strong></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="tetrisCanvas" width="240" height="440"></canvas>
+    </div>
+
+    <div class="touch-pad">
+      <button id="btnLeft" class="btn btn-ghost" type="button">◀</button>
+      <button id="btnRotate" class="btn btn-cyan-outline" type="button">↻</button>
+      <button id="btnRight" class="btn btn-ghost" type="button">▶</button>
+      <button id="btnDrop" class="btn btn-gold" type="button">⤓</button>
+    </div>
+    <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 8px; text-align: center;">
+      ← → 이동 · ↑ 회전 · ↓ 소프트 드롭 · Space 하드 드롭
+    </p>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const COLS = 10, ROWS = 18, BLOCK = 24;
+    const canvas = document.getElementById("tetrisCanvas");
+    canvas.width = COLS * BLOCK;
+    canvas.height = ROWS * BLOCK;
+    const ctx = canvas.getContext("2d");
+
+    const SHAPES = [
+      [[1,1,1,1]],
+      [[1,1],[1,1]],
+      [[0,1,0],[1,1,1]],
+      [[1,0,0],[1,1,1]],
+      [[0,0,1],[1,1,1]],
+      [[0,1,1],[1,1,0]],
+      [[1,1,0],[0,1,1]]
+    ];
+    const COLORS = ["#00e5ff", "#f5c542", "#a855f7", "#3b82f6", "#f97316", "#10b981", "#f43f5e"];
+
+    let board = [], cur = null, score = 0, lines = 0, running = false, dropTimer = null;
+    const scoreEl = document.getElementById("scoreVal");
+    const linesEl = document.getElementById("linesVal");
+    const ugpEl = document.getElementById("ugpVal");
+    const rewardMsg = document.getElementById("rewardMsg");
+
+    function newPiece() {
+      const idx = Math.floor(Math.random() * SHAPES.length);
+      return {
+        shape: SHAPES[idx].map((r) => [...r]),
+        color: COLORS[idx],
+        x: Math.floor(COLS / 2) - 1,
+        y: 0
+      };
+    }
+
+    function collide(p, dx = 0, dy = 0, shape = p.shape) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (!shape[r][c]) continue;
+          const nx = p.x + c + dx;
+          const ny = p.y + r + dy;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && board[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function merge() {
+      cur.shape.forEach((row, r) => row.forEach((v, c) => {
+        if (v && cur.y + r >= 0) board[cur.y + r][cur.x + c] = cur.color;
+      }));
+    }
+
+    function clearLines() {
+      let cleared = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r].every(Boolean)) {
+          board.splice(r, 1);
+          board.unshift(Array(COLS).fill(null));
+          cleared++;
+          r++;
+        }
+      }
+      if (cleared) {
+        const pts = [0, 100, 300, 600, 1000][cleared] || 1000;
+        score += pts;
+        lines += cleared;
+        updateStats();
+      }
+    }
+
+    function updateStats() {
+      scoreEl.textContent = score.toLocaleString();
+      linesEl.textContent = lines;
+      const est = score > 0 ? Math.min(400, Math.max(5, Math.floor(score / 25))) : 0;
+      ugpEl.textContent = `${est} UGP`;
+    }
+
+    function draw() {
+      ctx.fillStyle = "#040814";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Grid lines
+      ctx.strokeStyle = "rgba(255,255,255,0.04)";
+      for (let x = 0; x <= COLS; x++) {
+        ctx.beginPath(); ctx.moveTo(x * BLOCK, 0); ctx.lineTo(x * BLOCK, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= ROWS; y++) {
+        ctx.beginPath(); ctx.moveTo(0, y * BLOCK); ctx.lineTo(canvas.width, y * BLOCK); ctx.stroke();
+      }
+
+      // Placed blocks
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c]) drawBlock(c, r, board[r][c]);
+        }
+      }
+
+      // Ghost & current piece
+      if (cur) {
+        let gy = 0;
+        while (!collide(cur, 0, gy + 1)) gy++;
+        cur.shape.forEach((row, r) => row.forEach((v, c) => {
+          if (v) drawBlock(cur.x + c, cur.y + r + gy, "rgba(255,255,255,0.12)");
+        }));
+        cur.shape.forEach((row, r) => row.forEach((v, c) => {
+          if (v) drawBlock(cur.x + c, cur.y + r, cur.color);
+        }));
+      }
+    }
+
+    function drawBlock(x, y, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x * BLOCK + 1, y * BLOCK + 1, BLOCK - 2, BLOCK - 2);
+    }
+
+    function step() {
+      if (!running) return;
+      if (!collide(cur, 0, 1)) {
+        cur.y++;
+      } else {
+        merge();
+        clearLines();
+        cur = newPiece();
+        if (collide(cur, 0, 0)) {
+          gameOver();
+          return;
+        }
+      }
+      draw();
+    }
+
+    function rotate() {
+      if (!running || !cur) return;
+      const rotated = cur.shape[0].map((_, i) => cur.shape.map((row) => row[i]).reverse());
+      if (!collide(cur, 0, 0, rotated)) {
+        cur.shape = rotated;
+        draw();
+      }
+    }
+
+    function hardDrop() {
+      if (!running || !cur) return;
+      while (!collide(cur, 0, 1)) {
+        cur.y++;
+        score += 2;
+      }
+      updateStats();
+      step();
+    }
+
+    async function gameOver() {
+      running = false;
+      clearInterval(dropTimer);
+      draw();
+
+      if (score <= 0) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "게임 오버! 점수를 획득하면 UGP가 자동 적립됩니다.";
+        return;
+      }
+
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `게임 오버 (${score.toLocaleString()}점)! Supabase 원장에 UGP 정산 중...`;
+
+      const res = await ONETORIA.submitGameResult("tetris", score);
+      if (res.ok) {
+        rewardMsg.textContent = `🎉 +${res.ugpEarned} UGP · +${res.expEarned} EXP 적립 완료! (보유: ${Number(res.availableUGP).toLocaleString()} UGP / Lv.${res.level})`;
+      } else if (res.error === "AUTH_REQUIRED") {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = `게임 오버 (${score.toLocaleString()}점)! UGP를 적립하려면 <a href="../index.html" style="text-decoration:underline;color:#fff;">메인에서 로그인</a>해 주세요.`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `게임 오버 (${score.toLocaleString()}점) — ${res.error}`;
+      }
+    }
+
+    function start() {
+      clearInterval(dropTimer);
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      score = 0;
+      lines = 0;
+      running = true;
+      cur = newPiece();
+      rewardMsg.className = "reward-msg";
+      updateStats();
+      draw();
+      dropTimer = setInterval(step, 520);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (e.key === "ArrowLeft" && !collide(cur, -1, 0)) { cur.x--; draw(); }
+      else if (e.key === "ArrowRight" && !collide(cur, 1, 0)) { cur.x++; draw(); }
+      else if (e.key === "ArrowDown") { step(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); rotate(); }
+      else if (e.key === " ") { e.preventDefault(); hardDrop(); }
+    });
+
+    document.getElementById("btnLeft").addEventListener("click", () => { if (running && !collide(cur, -1, 0)) { cur.x--; draw(); } });
+    document.getElementById("btnRight").addEventListener("click", () => { if (running && !collide(cur, 1, 0)) { cur.x++; draw(); } });
+    document.getElementById("btnRotate").addEventListener("click", rotate);
+    document.getElementById("btnDrop").addEventListener("click", hardDrop);
+    document.getElementById("restartBtn").addEventListener("click", start);
+
+    start();
+  </script>
+</body>
+</html>

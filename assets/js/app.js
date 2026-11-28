@@ -248,8 +248,8 @@ function renderGames() {
           <span class="text-gold font-mono">${escapeHtml(g.daily_pool || g.dailyPool || "UGP Reward")}</span>
           <span class="text-cyan font-mono">${escapeHtml(g.exp_bonus || g.expBonus || "+EXP")}</span>
         </div>
-        <a href="#waitlist" class="btn btn-ghost btn-sm" style="width: 100%;">
-          🔔 테스트넷 오픈 알림 신청
+        <a href="./games.html" class="btn btn-cyan-outline btn-sm" style="width: 100%;">
+          🎮 게임 허브에서 플레이하기
         </a>
       </div>
     </article>
