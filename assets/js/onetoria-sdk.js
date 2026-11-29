@@ -9,7 +9,8 @@ const TARGET_SCORES = {
   bankpanic: 3000,
   relay: 3000,
   billiards: 3000,
-  worldmap: 3000
+  worldmap: 3000,
+  shmup: 6000
 };
 
 export const ONETORIA = {
