@@ -37,7 +37,7 @@
     .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
     .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
 
-    .char-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 7px; }
+    .char-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px; }
     .c-btn {
       padding: 6px 5px; border-radius: 9px; border: 1px solid var(--border-subtle);
       background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.69rem; font-weight: 800;
@@ -112,11 +112,13 @@
 
     <div class="char-bar" id="charBar">
       <button class="c-btn active" data-char="subzero" type="button">❄️ SUB-ZERO<small>밸런스 · 아이스</small></button>
+      <button class="c-btn" data-char="raiden" type="button">⚡ RAIDEN<small>천둥의 신 · 번개</small></button>
+      <button class="c-btn" data-char="liukang" type="button">🐉 LIU KANG<small>쿵푸 챔피언 · 연타</small></button>
+      <button class="c-btn" data-char="kitana" type="button">🪭 KITANA<small>초고속 암살 · 킥</small></button>
       <button class="c-btn" data-char="scorpion" type="button">🦂 SCORPION<small>고속 러시 · 화염</small></button>
       <button class="c-btn" data-char="reptile" type="button">🦎 REPTILE<small>스피드 · 산성</small></button>
-      <button class="c-btn" data-char="noob" type="button">🌑 SHADOW<small>가드/반격 · 암흑</small></button>
       <button class="c-btn" data-char="kano" type="button">🔥 KANO<small>파워 · 어퍼컷</small></button>
-      <button class="c-btn" data-char="titan" type="button">⚡ TITAN<small>거대 보스 · 번개</small></button>
+      <button class="c-btn" data-char="titan" type="button">👑 TITAN<small>거대 보스 · 최강</small></button>
     </div>
 
     <div class="g-scores">
@@ -163,15 +165,19 @@
     const ASSET = "../assets/games/fighter/";
     const FRAME_COUNTS = {
       subzero: { stand: 9, walking: 9, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 8, "low-kick": 6, "high-kick": 7, uppercut: 5, "spin-kick": 8, endure: 3, fall: 7, win: 10 },
-      kano:    { stand: 9, walking: 9, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 8, "low-kick": 6, "high-kick": 7, uppercut: 6, "spin-kick": 8, endure: 3, fall: 7, win: 10 }
+      kano:    { stand: 9, walking: 9, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 8, "low-kick": 6, "high-kick": 7, uppercut: 6, "spin-kick": 8, endure: 3, fall: 7, win: 10 },
+      raiden:  { stand: 8, walking: 8, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 6, "low-kick": 5, "high-kick": 6, uppercut: 5, "spin-kick": 6, endure: 3, fall: 6, win: 8 },
+      liukang: { stand: 8, walking: 8, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 6, "low-kick": 5, "high-kick": 6, uppercut: 5, "spin-kick": 6, endure: 3, fall: 6, win: 8 },
+      kitana:  { stand: 8, walking: 8, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 6, "low-kick": 5, "high-kick": 6, uppercut: 5, "spin-kick": 6, endure: 3, fall: 6, win: 8 }
     };
 
     const arenas = [new Image(), new Image()];
     arenas[0].src = ASSET + "arenas/arena0.png";
     arenas[1].src = ASSET + "arenas/arena1.png";
 
-    const sprites = { subzero: {}, kano: {} };
-    for (const f of ["subzero", "kano"]) {
+    const sprites = {};
+    for (const f of Object.keys(FRAME_COUNTS)) {
+      sprites[f] = {};
       for (const [mv, cnt] of Object.entries(FRAME_COUNTS[f])) {
         sprites[f][mv] = [];
         for (let i = 0; i < cnt; i++) {
@@ -285,14 +291,16 @@
     };
 
     const ROSTER = {
-      subzero:  { name: "SUB-ZERO", base: "subzero", spd: 195, dmgMult: 1.0,  hpBase: 100, scale: 1.65, spark: "#38bdf8", filter: "", aiStyle: "balanced" },
-      scorpion: { name: "SCORPION", base: "subzero", spd: 225, dmgMult: 1.08, hpBase: 96,  scale: 1.65, spark: "#f97316", filter: "hue-rotate(175deg) saturate(1.85) brightness(1.12)", aiStyle: "rush" },
-      reptile:  { name: "REPTILE",  base: "subzero", spd: 235, dmgMult: 0.96, hpBase: 94,  scale: 1.63, spark: "#4ade80", filter: "hue-rotate(-95deg) saturate(1.75)", aiStyle: "kick" },
-      noob:     { name: "SHADOW",   base: "subzero", spd: 210, dmgMult: 1.05, hpBase: 102, scale: 1.66, spark: "#c084fc", filter: "saturate(0.18) brightness(0.48) contrast(1.45) drop-shadow(0 0 6px #a855f7)", aiStyle: "counter" },
-      kano:     { name: "KANO",     base: "kano",    spd: 185, dmgMult: 1.15, hpBase: 112, scale: 1.68, spark: "#f43f5e", filter: "", aiStyle: "power" },
-      titan:    { name: "CYBER TITAN", base: "kano", spd: 175, dmgMult: 1.25, hpBase: 128, scale: 1.84, spark: "#fde047", filter: "hue-rotate(195deg) saturate(1.55) contrast(1.2) drop-shadow(0 0 7px #facc15)", aiStyle: "boss" }
+      subzero:  { name: "SUB-ZERO",    base: "subzero", nativeRight: false, spd: 195, dmgMult: 1.0,  hpBase: 100, scale: 1.65, spark: "#38bdf8", filter: "", aiStyle: "balanced" },
+      raiden:   { name: "RAIDEN",      base: "raiden",  nativeRight: true,  spd: 205, dmgMult: 1.12, hpBase: 108, scale: 1.62, spark: "#60a5fa", filter: "drop-shadow(0 0 6px #38bdf8)", aiStyle: "power" },
+      liukang:  { name: "LIU KANG",    base: "liukang", nativeRight: true,  spd: 230, dmgMult: 1.06, hpBase: 102, scale: 1.64, spark: "#fb923c", filter: "", aiStyle: "rush" },
+      kitana:   { name: "KITANA",      base: "kitana",  nativeRight: true,  spd: 242, dmgMult: 1.0,  hpBase: 96,  scale: 1.66, spark: "#a855f7", filter: "", aiStyle: "kick" },
+      scorpion: { name: "SCORPION",    base: "subzero", nativeRight: false, spd: 225, dmgMult: 1.08, hpBase: 98,  scale: 1.65, spark: "#f97316", filter: "hue-rotate(175deg) saturate(1.85) brightness(1.12)", aiStyle: "rush" },
+      reptile:  { name: "REPTILE",     base: "subzero", nativeRight: false, spd: 235, dmgMult: 0.98, hpBase: 95,  scale: 1.63, spark: "#4ade80", filter: "hue-rotate(-95deg) saturate(1.75)", aiStyle: "kick" },
+      kano:     { name: "KANO",        base: "kano",    nativeRight: false, spd: 185, dmgMult: 1.15, hpBase: 112, scale: 1.68, spark: "#f43f5e", filter: "", aiStyle: "power" },
+      titan:    { name: "CYBER TITAN", base: "kano",    nativeRight: false, spd: 178, dmgMult: 1.25, hpBase: 130, scale: 1.84, spark: "#fde047", filter: "hue-rotate(195deg) saturate(1.55) contrast(1.2) drop-shadow(0 0 7px #facc15)", aiStyle: "boss" }
     };
-    const TOWER_ORDER = ["kano", "reptile", "scorpion", "noob", "subzero", "titan"];
+    const TOWER_ORDER = ["kano", "kitana", "liukang", "reptile", "scorpion", "raiden", "subzero", "titan"];
 
     let running = false, roundState = "fight"; // fight | ko | next
     let roundNum = 1, wins = 0, score = 0, maxCombo = 0;
@@ -611,8 +619,9 @@
 
       ctx.save();
       ctx.translate(f.x, f.y);
-      // Original mk.js right/ sprites face LEFT, so flip horizontally when facing RIGHT (> 0)
-      if (f.facing > 0) ctx.scale(-1, 1);
+      // Respect each sprite pack's native orientation (mk.js faces LEFT, WebMK faces RIGHT)
+      const shouldFlip = f.cfg?.nativeRight ? (f.facing < 0) : (f.facing > 0);
+      if (shouldFlip) ctx.scale(-1, 1);
       const baseFlt = f.cfg?.filter || "";
       if (f.isSuperMove) ctx.filter = `${baseFlt} drop-shadow(0 0 12px #fde047) brightness(1.3)`.trim();
       else if (f.hurtTimer > 0 && Math.floor(performance.now() / 45) % 2 === 0) ctx.filter = `${baseFlt} brightness(2.2)`.trim();
