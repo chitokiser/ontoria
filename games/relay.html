@@ -3,65 +3,110 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 이어달리기 400m — 6팀 릴레이 · 5대 스킬 · GP 보상</title>
+  <title>ONETORIA 이어달리기 400m — 15종 캐릭터 스프라이트 · 6팀 릴레이 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 720px; margin: 0 auto; padding: 16px 14px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
+    .g-shell { max-width: 480px; margin: 0 auto; padding: 14px 12px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .sfx-btn {
+      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.9); color: #fff; font-size: 0.95rem; cursor: pointer;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 8px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
     .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 7px; margin: 10px 0 12px; }
-    .runner-card {
-      padding: 8px 9px; border-radius: 10px; border: 1px solid var(--border-subtle);
-      background: rgba(7, 13, 28, 0.85); color: #fff; cursor: pointer; text-align: left;
-      font-size: 0.76rem; transition: all 0.15s;
+    .sec-label { font-size: 0.76rem; color: var(--gold-light); font-weight: 800; margin: 8px 0 6px; display: flex; justify-content: space-between; }
+    .char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .char-card {
+      background: rgba(12, 20, 38, 0.92); border: 1.5px solid var(--border-subtle); border-radius: 10px;
+      padding: 6px 4px; color: #fff; text-align: center; cursor: pointer; transition: all 0.14s;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
-    .runner-card:hover { border-color: var(--border-cyan); }
-    .runner-card.selected { border-color: var(--gold); background: rgba(245, 197, 66, 0.16); box-shadow: 0 0 10px rgba(245,197,66,0.25); }
-    .runner-card b { display: block; font-size: 0.82rem; }
-    .runner-card small { color: var(--cyan); font-family: var(--font-mono); }
+    .char-card:hover:not(:disabled) { border-color: var(--cyan); }
+    .char-card.selected { border-color: #f59e0b; background: rgba(245, 158, 11, 0.18); box-shadow: 0 0 12px rgba(245, 158, 11, 0.35); }
+    .char-card:disabled { opacity: 0.34; cursor: not-allowed; }
+    .char-thumb { width: 34px; height: 34px; object-fit: contain; image-rendering: auto; }
+    .char-grade { font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+    .g-S { color: #ffd700; } .g-A { color: #38bdf8; } .g-B { color: #4ade80; } .g-C { color: #fb923c; } .g-D { color: #94a3b8; }
+    .char-name { font-size: 0.72rem; font-weight: 700; }
+    .char-spd { font-size: 0.64rem; color: var(--text-muted); font-family: var(--font-mono); }
 
-    .team-bar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 14px; border-radius: 12px; background: rgba(4, 8, 18, 0.75); border: 1px solid var(--border-cyan);
-      margin-bottom: 12px; font-size: 0.82rem;
+    .team-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .team-slot {
+      background: rgba(15, 23, 42, 0.85); border: 1px dashed var(--border-subtle); border-radius: 9px;
+      padding: 6px 3px; text-align: center; font-size: 0.68rem; color: var(--text-muted); min-height: 40px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    .canvas-wrap {
-      background: #060d1f; border: 2px solid var(--border-cyan); border-radius: 14px; padding: 8px;
-      margin-bottom: 10px;
-    }
-    #trackCanvas { width: 100%; height: auto; display: block; border-radius: 8px; background: #0b2618; }
+    .team-slot.filled { border-style: solid; border-color: #f59e0b; color: #fde68a; background: rgba(245, 158, 11, 0.14); font-weight: 700; }
 
-    .skill-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
-    .skill-btn {
-      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border-gold);
-      background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 0.72rem; font-weight: 700;
-      cursor: pointer; text-align: center;
+    .skill-pick-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 10px; }
+    .sk-pick {
+      background: rgba(12, 20, 38, 0.9); border: 1.5px solid var(--border-subtle); border-radius: 9px;
+      padding: 6px 2px; color: #fff; font-size: 0.65rem; text-align: center; cursor: pointer;
     }
-    .skill-btn:disabled { opacity: 0.38; cursor: not-allowed; border-color: var(--border-subtle); }
-    .skill-btn small { display: block; font-size: 0.65rem; font-family: var(--font-mono); color: var(--gold-light); }
+    .sk-pick.selected { border-color: var(--cyan); background: rgba(0, 229, 255, 0.18); }
+    .sk-pick b { display: block; font-size: 1.05rem; margin-bottom: 2px; }
 
-    .tap-btn {
-      width: 100%; padding: 14px; font-size: 1rem; font-weight: 900; border-radius: 12px;
-      margin-bottom: 10px;
+    /* Race Stage */
+    #raceWrap { display: none; }
+    #raceWrap.show { display: block; }
+    .canvas-stage {
+      position: relative; background: #08112a; border: 2px solid var(--border-gold);
+      border-radius: 16px; overflow: hidden; margin-bottom: 8px;
     }
-    .event-log {
-      padding: 9px 12px; border-radius: 10px; background: rgba(4, 8, 18, 0.75);
-      border: 1px solid var(--border-subtle); font-size: 0.78rem; color: var(--gold-light);
-      min-height: 36px; font-family: var(--font-mono);
+    #raceCanvas { display: block; width: 100%; height: auto; touch-action: none; }
+    .race-hud {
+      position: absolute; top: 6px; left: 6px; right: 6px;
+      display: flex; justify-content: space-between; gap: 4px; pointer-events: none;
     }
-    .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.85rem; display: none; line-height: 1.5; }
+    .hud-chip {
+      background: rgba(8, 15, 32, 0.82); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px; padding: 3px 7px; font-size: 0.68rem; font-weight: 700;
+      text-align: center; backdrop-filter: blur(4px);
+    }
+    .hud-chip small { display: block; font-size: 0.56rem; color: #94a3b8; }
+
+    .spd-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+    .spd-btn {
+      padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.9); color: #94a3b8; font-size: 0.74rem; font-weight: 800; cursor: pointer;
+    }
+    .spd-btn.active { border-color: var(--gold); color: var(--gold-light); background: rgba(245, 197, 66, 0.18); }
+
+    .boost-meter { background: rgba(15, 23, 42, 0.9); border-radius: 8px; height: 10px; overflow: hidden; margin-bottom: 6px; border: 1px solid var(--border-subtle); }
+    .boost-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #fde047); transition: width 0.08s; }
+    #tapArea {
+      width: 100%; padding: 14px; border-radius: 14px; border: 2px solid #f59e0b;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 88, 12, 0.22));
+      color: #fde68a; font-size: 0.98rem; font-weight: 900; cursor: pointer; margin-bottom: 8px;
+      user-select: none; touch-action: manipulation;
+    }
+    #tapArea:active { transform: scale(0.97); background: rgba(245, 158, 11, 0.42); }
+
+    .skill-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .sk-use-btn {
+      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .sk-use-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
-    @media (max-width: 560px) { .skill-bar { grid-template-columns: repeat(3, 1fr); } }
   </style>
 </head>
 <body>
@@ -69,373 +114,320 @@
   <main class="g-shell">
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-gold" style="font-weight: 800;">🏃 RELAY 400M</span>
-      <a href="../mypage.html" class="btn btn-ghost btn-sm">내 지갑</a>
+      <span class="font-display text-gold" style="font-weight: 900;">🏃 RELAY 400M</span>
+      <button id="sfxBtn" class="sfx-btn" type="button" title="사운드 켜기/끄기">🔊</button>
     </div>
 
     <div class="entry-panel">
       <div class="entry-info">
         <span>보유 GP: <strong id="myGpVal">-</strong></span>
         <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
-        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
       </div>
       <div class="mode-btns">
-        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 출전 (50 GP)</button>
-        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습 경주</button>
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button" disabled>⚡ GP 보상 레이스 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button" disabled>🆓 무료 연습 레이스</button>
       </div>
     </div>
 
-    <!-- Runner Draft (4 runners, max 1 per class) -->
-    <div id="draftPanel">
-      <div class="team-bar">
-        <div>
-          <strong>내 4명 팀 구성</strong> (클래스별 최대 1명 · <span id="selCount" class="text-cyan">4/4</span>)
-          <div id="selNames" style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;"></div>
-        </div>
-        <div style="text-align:right;">
-          <span class="font-mono text-gold" id="teamGradeBadge">등급: A (1위 배수 ×2.0)</span>
-          <button id="randTeamBtn" class="btn btn-ghost btn-sm" style="margin-left:8px;" type="button">🎲 랜덤</button>
+    <div id="modeBadge" class="mode-badge">주자 4명(등급당 최대 1명) &amp; 스킬 3개를 선택하세요</div>
+
+    <!-- Roster & Skill Setup -->
+    <section id="setupWrap">
+      <div class="sec-label">
+        <span>👥 주자 선택 (4명 · S/A/B 등급별 최대 1명)</span>
+        <span id="teamGradeTxt" class="font-mono text-cyan">0/4</span>
+      </div>
+      <div class="char-grid" id="charGrid"></div>
+      <div class="team-slots" id="teamSlots"></div>
+
+      <div class="sec-label">
+        <span>🎒 액티브 스킬 선택 (3개)</span>
+        <span id="skCountTxt" class="font-mono text-cyan">0/3</span>
+      </div>
+      <div class="skill-pick-row" id="skillPickRow"></div>
+    </section>
+
+    <!-- Live 400m Race -->
+    <section id="raceWrap">
+      <div class="canvas-stage">
+        <canvas id="raceCanvas" width="360" height="380"></canvas>
+        <div class="race-hud">
+          <div class="hud-chip"><small>순위</small><span id="hudPos">-</span></div>
+          <div class="hud-chip"><small>구간</small><span id="hudLeg">1/4</span></div>
+          <div class="hud-chip"><small>주자</small><span id="hudRunner">-</span></div>
+          <div class="hud-chip"><small>속도</small><span id="hudSpd">-</span></div>
         </div>
       </div>
-      <div class="roster-grid" id="rosterGrid"></div>
-    </div>
 
-    <div class="canvas-wrap">
-      <canvas id="trackCanvas" width="680" height="270"></canvas>
-    </div>
+      <div class="spd-row">
+        <button class="spd-btn active" data-spd="1" type="button">1×</button>
+        <button class="spd-btn" data-spd="2" type="button">2×</button>
+        <button class="spd-btn" data-spd="4" type="button">4×</button>
+      </div>
 
-    <!-- 5 Active Race Skills -->
-    <div class="skill-bar">
-      <button class="skill-btn" data-skill="trip" type="button" disabled>🦵 걸기<small id="cd_trip">18s</small></button>
-      <button class="skill-btn" data-skill="apple" type="button" disabled>🍎 사과<small id="cd_apple">20s</small></button>
-      <button class="skill-btn" data-skill="boost" type="button" disabled>💨 부스트<small id="cd_boost">15s</small></button>
-      <button class="skill-btn" data-skill="sprint" type="button" disabled>⚡ 스퍼트<small id="cd_sprint">25s</small></button>
-      <button class="skill-btn" data-skill="iron" type="button" disabled>🛡️ 강철몸<small id="cd_iron">30s</small></button>
-    </div>
+      <div class="boost-meter"><div class="boost-fill" id="tapBar"></div></div>
+      <button id="tapArea" type="button">👆 연타해서 스퍼트 부스트! (<span id="tapPct">0%</span>)</button>
+      <div class="skill-bar" id="skillBar"></div>
+    </section>
 
-    <button id="tapBoostBtn" class="btn btn-gold tap-btn" type="button" disabled>⚡ 연타 부스트! (Space / 터치)</button>
-    <div class="event-log" id="eventLog">주자 4명을 선택한 뒤 [GP 보상 출전] 또는 [무료 연습 경주]를 눌러 400m 릴레이를 시작하세요!</div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+    import { CW, CH, renderRace, renderNextUp, renderLeaderCrown, renderBatonPass, renderCountdown, launchFireworks, launchBatonSpark, preloadAll, getPreviewSrc, trackPos } from "../assets/js/relay/relay.render.js";
+    import { LEGS, LEG_DIST, NUM_TEAMS, SKILL_DEFS, teamGrade, buildTeam, tickRace, playerTap, useSkill, GRADE_ODDS } from "../assets/js/relay/relay.race.js";
+    import { sfx, tickFootstep, setMuted, isMuted } from "../assets/js/relay/relay.sound.js";
 
-    const RUNNERS = [
-      { id: "knight3", name: "Knight III", cls: "Knight", emoji: "⚔️", speed: 94 },
-      { id: "knight2", name: "Knight II", cls: "Knight", emoji: "🛡️", speed: 86 },
-      { id: "knight1", name: "Knight I", cls: "Knight", emoji: "🗡️", speed: 78 },
-      { id: "pirate3", name: "Pirate III", cls: "Pirate", emoji: "🏴‍☠️", speed: 90 },
-      { id: "pirate2", name: "Pirate II", cls: "Pirate", emoji: "🦜", speed: 81 },
-      { id: "pirate1", name: "Pirate I", cls: "Pirate", emoji: "⚓", speed: 73 },
-      { id: "orc3", name: "Orc III", cls: "Orc", emoji: "👹", speed: 88 },
-      { id: "orc2", name: "Orc II", cls: "Orc", emoji: "🪓", speed: 79 },
-      { id: "orc1", name: "Orc I", cls: "Orc", emoji: "💪", speed: 70 },
-      { id: "troll", name: "Troll", cls: "Troll", emoji: "🧌", speed: 84 },
-      { id: "zombie3", name: "Zombie III", cls: "Zombie", emoji: "🧟", speed: 76 },
-      { id: "zombie1", name: "Zombie I", cls: "Zombie", emoji: "💀", speed: 64 },
-      { id: "villager3", name: "Villager III", cls: "Villager", emoji: "🧑‍🌾", speed: 68 },
-      { id: "villager1", name: "Villager I", cls: "Villager", emoji: "🧑", speed: 52 }
-    ];
-
-    const SKILLS = {
-      trip:   { cd: 18000, label: "🦵 걸기! 선두 감속 -20% (2초)" },
-      apple:  { cd: 20000, label: "🍎 사과 투척! 선두 혼란 (3초)" },
-      boost:  { cd: 15000, label: "💨 부스트! 속도 +40% (3초)" },
-      sprint: { cd: 25000, label: "⚡ 스퍼트! 스태미나 무시 (5초)" },
-      iron:   { cd: 30000, label: "🛡️ 강철몸! 피로 면역 (10초)" }
+    const CHARS = {
+      orc1:      { name: "Orc I",      grade: "B", type: "aggressive", color: "#5a8a3a", speed: 72, stamina: 68, frameCount: 6 },
+      orc2:      { name: "Orc II",     grade: "A", type: "aggressive", color: "#3a6a2a", speed: 82, stamina: 75, frameCount: 6 },
+      orc3:      { name: "Orc III",    grade: "S", type: "aggressive", color: "#2a5a1a", speed: 92, stamina: 82, frameCount: 6 },
+      zombie1:   { name: "Zombie I",   grade: "C", type: "balanced",   color: "#8aaa4a", speed: 62, stamina: 72, frameCount: 10 },
+      zombie3:   { name: "Zombie III", grade: "B", type: "balanced",   color: "#6a8a3a", speed: 74, stamina: 78, frameCount: 10 },
+      pirate1:   { name: "Pirate I",   grade: "C", type: "aggressive", color: "#8a5a2a", speed: 64, stamina: 60, frameCount: 6 },
+      pirate2:   { name: "Pirate II",  grade: "A", type: "aggressive", color: "#6a3a1a", speed: 84, stamina: 68, frameCount: 6 },
+      pirate3:   { name: "Pirate III", grade: "S", type: "aggressive", color: "#4a2a0a", speed: 90, stamina: 72, frameCount: 6 },
+      troll:     { name: "Troll",      grade: "D", type: "defensive",  color: "#7a6a5a", speed: 55, stamina: 95, frameCount: 10 },
+      villager1: { name: "Villager I", grade: "D", type: "defensive",  color: "#9a8a7a", speed: 52, stamina: 90, frameCount: 12 },
+      villager2: { name: "Villager II",grade: "D", type: "defensive",  color: "#8a7a6a", speed: 56, stamina: 92, frameCount: 12 },
+      villager3: { name: "Villager III",grade:"C", type: "defensive",  color: "#7a6a5a", speed: 65, stamina: 88, frameCount: 12 },
+      knight1:   { name: "Knight I",   grade: "B", type: "balanced",   color: "#7a8aaa", speed: 74, stamina: 76, frameCount: 10 },
+      knight2:   { name: "Knight II",  grade: "A", type: "balanced",   color: "#5a6a8a", speed: 85, stamina: 80, frameCount: 10 },
+      knight3:   { name: "Knight III", grade: "S", type: "balanced",   color: "#3a4a6a", speed: 94, stamina: 85, frameCount: 10 },
     };
+    const CHAR_IDS = Object.keys(CHARS);
+    const TEAM_LABELS = ["MY TEAM", "Team B", "Team C", "Team D", "Team E", "Team F"];
+    const TEAM_COLORS = ["#f59e0b", "#e67e22", "#38bdf8", "#22c55e", "#a855f7", "#ef4444"];
+    const GRADE_LIMIT = { S: 1, A: 1, B: 1 };
 
-    const GRADE_MULT = { S: 1.5, A: 2.0, B: 4.0, C: 8.0, D: 15.0 };
-
-    let selectedIds = ["knight2", "pirate2", "orc2", "troll"];
+    let selectedChars = ["knight3", "orc2", "knight1", "pirate1"];
+    let selectedSkills = ["boost", "trip", "sprint"];
     let teams = [];
-    let racing = false;
-    let tapBonus = 0;
-    let skillReadyAt = { trip: 0, apple: 0, boost: 0, sprint: 0, iron: 0 };
+    let phase = "setup"; // setup | countdown | race | done
+    let cdNum = 3;
+    let speedMult = 1;
+    let rafId = null;
+    let lastTs = 0;
+
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
-    let rafId = null, lastTs = 0, nextEventAt = 0;
 
-    const canvas = document.getElementById("trackCanvas");
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("raceCanvas");
     const ctx = canvas.getContext("2d");
-    const rosterGrid = document.getElementById("rosterGrid");
-    const eventLog = document.getElementById("eventLog");
-    const rewardMsg = document.getElementById("rewardMsg");
-    const startPaidBtn = document.getElementById("startPaidBtn");
-    const startFreeBtn = document.getElementById("startFreeBtn");
-    const tapBoostBtn = document.getElementById("tapBoostBtn");
-    const skillBtns = Array.from(document.querySelectorAll(".skill-btn"));
+    const setupWrap = $("setupWrap");
+    const raceWrap = $("raceWrap");
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
 
-    async function refreshStatus() {
-      const st = await ONETORIA.getDailyGameStatus();
-      const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 150);
-      const nextNo = Number(st?.nextPlayNo || 1);
-      document.getElementById("myGpVal").textContent = st?.authenticated
-        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
-        : "로그인 필요";
-      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
-      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
-      startPaidBtn.textContent = `⚡ GP 보상 출전 (${nextFee.toLocaleString()} GP)`;
+    preloadAll();
+
+    $("sfxBtn").addEventListener("click", () => {
+      setMuted(!isMuted());
+      $("sfxBtn").textContent = isMuted() ? "🔇" : "🔊";
+    });
+
+    function gradeCount(g) { return selectedChars.filter((id) => CHARS[id].grade === g).length; }
+    function isGradeLocked(id) {
+      const g = CHARS[id].grade;
+      if (!GRADE_LIMIT[g] || selectedChars.includes(id)) return false;
+      return gradeCount(g) >= GRADE_LIMIT[g];
     }
 
-    function getTeamGrade(runnerObjs) {
-      const avg = runnerObjs.reduce((s, r) => s + r.speed, 0) / Math.max(1, runnerObjs.length);
-      if (avg >= 86) return "S";
-      if (avg >= 80) return "A";
-      if (avg >= 74) return "B";
-      if (avg >= 67) return "C";
-      return "D";
-    }
-
-    function renderRoster() {
-      const selObjs = selectedIds.map((id) => RUNNERS.find((r) => r.id === id)).filter(Boolean);
-      const grade = getTeamGrade(selObjs);
-      document.getElementById("selCount").textContent = `${selObjs.length}/4`;
-      document.getElementById("selNames").textContent = selObjs.map((r, i) => `${i + 1}번 ${r.emoji}${r.name}`).join(" · ");
-      document.getElementById("teamGradeBadge").textContent = `등급: ${grade} (1위 언더독 보너스 ×${GRADE_MULT[grade]})`;
-
-      rosterGrid.innerHTML = RUNNERS.map((r) => {
-        const isSel = selectedIds.includes(r.id);
-        return `
-          <button type="button" class="runner-card ${isSel ? "selected" : ""}" data-id="${r.id}">
-            <b>${r.emoji} ${r.name}</b>
-            <small>⚡${r.speed} · ${r.cls}</small>
-          </button>
+    function renderSetup() {
+      const grid = $("charGrid");
+      grid.innerHTML = "";
+      CHAR_IDS.forEach((id) => {
+        const c = CHARS[id];
+        const sel = selectedChars.includes(id);
+        const locked = isGradeLocked(id) || (!sel && selectedChars.length >= 4);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `char-card${sel ? " selected" : ""}`;
+        btn.disabled = locked && !sel;
+        btn.innerHTML = `
+          <img class="char-thumb" src="${getPreviewSrc(id)}" alt="${c.name}" onerror="this.style.display='none'" />
+          <span class="char-grade g-${c.grade}">${c.grade}</span>
+          <span class="char-name">${c.name}</span>
+          <span class="char-spd">⚡${c.speed} · 💪${c.stamina}</span>
         `;
-      }).join("");
+        btn.addEventListener("click", () => {
+          if (sel) selectedChars = selectedChars.filter((x) => x !== id);
+          else if (selectedChars.length < 4 && !isGradeLocked(id)) selectedChars.push(id);
+          renderSetup();
+        });
+        grid.appendChild(btn);
+      });
+
+      const slots = $("teamSlots");
+      slots.innerHTML = "";
+      for (let i = 0; i < 4; i++) {
+        const id = selectedChars[i];
+        const div = document.createElement("div");
+        div.className = `team-slot${id ? " filled" : ""}`;
+        div.innerHTML = id ? `${i + 1}번 주자<br>${CHARS[id].name}` : `${i + 1}번 주자<br>미선택`;
+        slots.appendChild(div);
+      }
+
+      const skRow = $("skillPickRow");
+      skRow.innerHTML = "";
+      Object.entries(SKILL_DEFS).forEach(([sid, sk]) => {
+        const sel = selectedSkills.includes(sid);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `sk-pick${sel ? " selected" : ""}`;
+        btn.title = sk.desc;
+        btn.innerHTML = `<b>${sk.emoji}</b>${sk.name}`;
+        btn.addEventListener("click", () => {
+          if (sel) selectedSkills = selectedSkills.filter((x) => x !== sid);
+          else if (selectedSkills.length < 3) selectedSkills.push(sid);
+          renderSetup();
+        });
+        skRow.appendChild(btn);
+      });
+
+      const ready = selectedChars.length === 4 && selectedSkills.length === 3;
+      if (selectedChars.length === 4) {
+        const g = teamGrade(selectedChars, CHARS);
+        $("teamGradeTxt").textContent = `팀 등급 ${g} (배당 ×${GRADE_ODDS[g]})`;
+      } else {
+        $("teamGradeTxt").textContent = `${selectedChars.length}/4`;
+      }
+      $("skCountTxt").textContent = `${selectedSkills.length}/3`;
+      startPaidBtn.disabled = !ready || phase === "race" || phase === "countdown";
+      startFreeBtn.disabled = !ready || phase === "race" || phase === "countdown";
     }
 
-    rosterGrid.addEventListener("click", (e) => {
-      if (racing) return;
-      const btn = e.target.closest(".runner-card");
-      if (!btn) return;
-      const id = btn.dataset.id;
-      const runner = RUNNERS.find((r) => r.id === id);
-      if (!runner) return;
+    function renderSkillBar() {
+      const bar = $("skillBar");
+      bar.innerHTML = "";
+      const pTeam = teams[0];
+      selectedSkills.forEach((sid) => {
+        const sk = SKILL_DEFS[sid];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sk-use-btn";
+        btn.id = `skUse-${sid}`;
+        btn.textContent = `${sk.emoji} ${sk.name}`;
+        btn.addEventListener("click", () => {
+          if (phase !== "race" || !pTeam) return;
+          if (useSkill(sid, pTeam, teams, performance.now())) {
+            sfx(`skill_${sid}`);
+          }
+        });
+        bar.appendChild(btn);
+      });
+    }
 
-      if (selectedIds.includes(id)) {
-        selectedIds = selectedIds.filter((x) => x !== id);
-      } else {
-        // Max 1 per class
-        selectedIds = selectedIds.filter((x) => RUNNERS.find((r) => r.id === x)?.cls !== runner.cls);
-        if (selectedIds.length >= 4) selectedIds.shift();
-        selectedIds.push(id);
+    function startRace() {
+      setupWrap.style.display = "none";
+      raceWrap.classList.add("show");
+      rewardMsg.className = "reward-msg";
+
+      teams = [];
+      for (let i = 0; i < NUM_TEAMS; i++) {
+        const pool = i === 0
+          ? [...selectedChars]
+          : Array.from({ length: 4 }, () => CHAR_IDS[Math.floor(Math.random() * CHAR_IDS.length)]);
+        const t = buildTeam(pool, CHARS, TEAM_LABELS[i], TEAM_COLORS[i], i === 0);
+        t.onBaton = () => {
+          if (i === 0) {
+            sfx("baton");
+            const pos = trackPos(((t.legIdx + 1) * LEG_DIST) / (LEGS * LEG_DIST) % 1, 0);
+            launchBatonSpark(pos.x, pos.y);
+          }
+        };
+        t.onFinish = (rank) => {
+          if (i === 0) {
+            if (rank === 1) { sfx("finish_fanfare"); launchFireworks(); }
+            else sfx("finish");
+            finishRace(rank, t.grade);
+          }
+        };
+        teams.push(t);
       }
-      renderRoster();
-    });
 
-    document.getElementById("randTeamBtn").addEventListener("click", () => {
-      if (racing) return;
-      const byClass = {};
-      RUNNERS.forEach((r) => { (byClass[r.cls] ||= []).push(r); });
-      const classes = Object.keys(byClass).sort(() => Math.random() - 0.5).slice(0, 4);
-      selectedIds = classes.map((c) => byClass[c][Math.floor(Math.random() * byClass[c].length)].id);
-      renderRoster();
-    });
+      renderSkillBar();
+      phase = "countdown";
+      cdNum = 3;
+      lastTs = performance.now();
 
-    function buildTeams() {
-      const myRunners = selectedIds.map((id) => RUNNERS.find((r) => r.id === id));
-      const aiNames = ["RED VIPER", "CYAN FALCON", "GOLD TITAN", "SHADOW WOLF", "NEON NOVA"];
-      const aiColors = ["#f43f5e", "#38bdf8", "#a855f7", "#f97316", "#10b981"];
+      const cdTimer = setInterval(() => {
+        cdNum--;
+        if (cdNum === 0) {
+          sfx("start_gun");
+          phase = "race";
+        } else if (cdNum < 0) {
+          clearInterval(cdTimer);
+        }
+      }, 750);
 
-      const out = [{
-        name: "MY TEAM",
-        isPlayer: true,
-        color: "#f5c542",
-        runners: myRunners,
-        grade: getTeamGrade(myRunners),
-        dist: 0,
-        stamina: 100,
-        buffBoostUntil: 0,
-        buffSprintUntil: 0,
-        buffIronUntil: 0,
-        debuffUntil: 0,
-        finishedAt: 0
-      }];
+      if (!rafId) rafId = requestAnimationFrame(raceLoop);
+    }
 
-      for (let i = 0; i < 5; i++) {
-        const shuffled = [...RUNNERS].sort(() => Math.random() - 0.5).slice(0, 4);
-        out.push({
-          name: aiNames[i],
-          isPlayer: false,
-          color: aiColors[i],
-          runners: shuffled,
-          grade: getTeamGrade(shuffled),
-          dist: 0,
-          stamina: 100,
-          buffBoostUntil: 0,
-          buffSprintUntil: 0,
-          buffIronUntil: 0,
-          debuffUntil: 0,
-          finishedAt: 0
+    function raceLoop(now) {
+      const rawDt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (phase === "race") {
+        const dt = rawDt * speedMult;
+        tickRace(teams, dt, now, CHARS);
+        const pTeam = teams[0];
+        const runner = pTeam.runners[pTeam.legIdx];
+        if (runner) tickFootstep(now, runner.spd);
+
+        // Update HUD
+        const sorted = [...teams].sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.totDist - a.totDist);
+        const myRank = sorted.indexOf(pTeam) + 1;
+        $("hudPos").textContent = `${myRank}위 / 6`;
+        $("hudLeg").textContent = `${Math.min(4, pTeam.legIdx + 1)}/4`;
+        $("hudRunner").textContent = runner ? runner.name : "완료";
+        $("hudSpd").textContent = runner ? `${(runner.spd * 3.2).toFixed(1)}` : "-";
+        const pct = Math.round((pTeam.tapBonus || 0) * 100);
+        $("tapBar").style.width = `${pct}%`;
+        $("tapPct").textContent = `${pct}%`;
+
+        // Update skill cooldowns
+        selectedSkills.forEach((sid) => {
+          const btn = $(`skUse-${sid}`);
+          if (!btn) return;
+          const rem = Math.max(0, Math.ceil(((pTeam.skillCd[sid] || 0) - now) / 1000));
+          btn.disabled = rem > 0;
+          btn.textContent = rem > 0 ? `${SKILL_DEFS[sid].emoji} ${rem}s` : `${SKILL_DEFS[sid].emoji} ${SKILL_DEFS[sid].name}`;
         });
       }
-      return out;
+
+      renderRace(ctx, teams, now, rawDt);
+      renderLeaderCrown(ctx, teams);
+      renderBatonPass(ctx, teams, now);
+      if (teams[0]) renderNextUp(ctx, teams[0], now);
+      if (phase === "countdown") renderCountdown(ctx, cdNum, now);
+
+      rafId = requestAnimationFrame(raceLoop);
     }
 
-    function updateSkillButtons(now) {
-      skillBtns.forEach((b) => {
-        const k = b.dataset.skill;
-        const left = Math.max(0, skillReadyAt[k] - now);
-        b.disabled = !racing || left > 0;
-        document.getElementById(`cd_${k}`).textContent = left > 0 ? `${(left / 1000).toFixed(1)}s` : "READY";
-      });
-    }
+    async function finishRace(rank, grade) {
+      phase = "done";
+      setupWrap.style.display = "block";
+      renderSetup();
 
-    skillBtns.forEach((b) => {
-      b.addEventListener("click", () => {
-        if (!racing) return;
-        const k = b.dataset.skill;
-        const now = Date.now();
-        if (now < skillReadyAt[k]) return;
-        skillReadyAt[k] = now + SKILLS[k].cd;
-        const me = teams[0];
-        const leaderAI = [...teams.slice(1)].sort((a, b) => b.dist - a.dist)[0];
-
-        if (k === "trip" && leaderAI) leaderAI.debuffUntil = now + 2000;
-        else if (k === "apple" && leaderAI) leaderAI.debuffUntil = now + 3000;
-        else if (k === "boost") me.buffBoostUntil = now + 3000;
-        else if (k === "sprint") me.buffSprintUntil = now + 5000;
-        else if (k === "iron") me.buffIronUntil = now + 10000;
-
-        eventLog.textContent = SKILLS[k].label;
-      });
-    });
-
-    function triggerTap() {
-      if (!racing) return;
-      tapBonus = Math.min(28, tapBonus + 4.5);
-    }
-    tapBoostBtn.addEventListener("click", triggerTap);
-    window.addEventListener("keydown", (e) => {
-      if (e.code === "Space" && racing) { e.preventDefault(); triggerTap(); }
-    });
-
-    function drawTrack() {
-      const W = canvas.width, H = canvas.height;
-      ctx.fillStyle = "#0a2216";
-      ctx.fillRect(0, 0, W, H);
-
-      const padL = 78, padR = 32, trackW = W - padL - padR;
-      // 100m, 200m, 300m baton zones & 400m finish
-      [100, 200, 300, 400].forEach((m) => {
-        const x = padL + (m / 400) * trackW;
-        ctx.strokeStyle = m === 400 ? "#f5c542" : "rgba(255,255,255,0.18)";
-        ctx.lineWidth = m === 400 ? 3 : 1;
-        ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, H - 12); ctx.stroke();
-        ctx.fillStyle = m === 400 ? "#f5c542" : "rgba(255,255,255,0.5)";
-        ctx.font = "11px JetBrains Mono";
-        ctx.fillText(`${m}m`, x - 14, 11);
-      });
-
-      const laneH = (H - 28) / 6;
-      teams.forEach((t, i) => {
-        const y = 20 + i * laneH;
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.14)";
-        ctx.fillRect(0, y, W, laneH - 2);
-
-        ctx.fillStyle = t.isPlayer ? "#f5c542" : "#cbd5e1";
-        ctx.font = t.isPlayer ? "bold 11px Noto Sans KR" : "10px Noto Sans KR";
-        ctx.fillText(t.name, 8, y + laneH * 0.6);
-
-        const leg = Math.min(3, Math.floor(t.dist / 100));
-        const runner = t.runners[leg];
-        const x = padL + Math.min(1, t.dist / 400) * trackW;
-
-        ctx.fillStyle = t.color;
-        ctx.beginPath();
-        ctx.arc(x, y + laneH * 0.5, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = "14px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(runner.emoji, x, y + laneH * 0.5);
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-      });
-    }
-
-    function stepRace(ts) {
-      if (!racing) return;
-      const dt = Math.min(0.08, (ts - lastTs) / 1000);
-      lastTs = ts;
-      const now = Date.now();
-      tapBonus = Math.max(0, tapBonus - dt * 18);
-
-      if (now >= nextEventAt) {
-        nextEventAt = now + 4500 + Math.random() * 2500;
-        const target = teams[Math.floor(Math.random() * teams.length)];
-        const evts = [
-          { msg: `🍌 ${target.name} 미끄러짐!`, fn: () => { target.debuffUntil = now + 1500; } },
-          { msg: `📣 관중 응원! ${target.name} 가속!`, fn: () => { target.buffBoostUntil = now + 2000; } },
-          { msg: `🔥 ${target.name} 역전 스퍼트!`, fn: () => { target.buffBoostUntil = now + 2200; } }
-        ];
-        const ev = evts[Math.floor(Math.random() * evts.length)];
-        ev.fn();
-        eventLog.textContent = ev.msg;
-      }
-
-      let finishedCount = 0;
-      for (const t of teams) {
-        if (t.finishedAt) { finishedCount++; continue; }
-        const leg = Math.min(3, Math.floor(t.dist / 100));
-        const baseSpd = t.runners[leg].speed;
-        let spd = 11 + (baseSpd - 50) * 0.16;
-
-        if (now > t.buffIronUntil && now > t.buffSprintUntil) {
-          t.stamina = Math.max(45, t.stamina - dt * 4.5);
-          spd *= (0.72 + (t.stamina / 100) * 0.28);
-        }
-        if (now < t.buffBoostUntil) spd *= 1.4;
-        if (now < t.debuffUntil) spd *= 0.78;
-        if (t.isPlayer) spd += tapBonus * 0.14;
-        else spd *= (0.94 + Math.random() * 0.12);
-
-        const prevLeg = Math.floor(t.dist / 100);
-        t.dist = Math.min(400, t.dist + spd * dt);
-        if (Math.floor(t.dist / 100) > prevLeg) t.stamina = 100; // Baton handoff restores stamina!
-        if (t.dist >= 400) {
-          t.finishedAt = now;
-          finishedCount++;
-        }
-      }
-
-      updateSkillButtons(now);
-      drawTrack();
-
-      if (teams[0].finishedAt || finishedCount >= 6) {
-        finishRace();
-        return;
-      }
-      rafId = requestAnimationFrame(stepRace);
-    }
-
-    async function finishRace() {
-      racing = false;
-      cancelAnimationFrame(rafId);
-      tapBoostBtn.disabled = true;
-      updateSkillButtons(Date.now());
-
-      const ranked = [...teams].sort((a, b) => {
-        if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt;
-        return b.dist - a.dist;
-      });
-      const myRank = ranked.findIndex((t) => t.isPlayer) + 1;
-      const myGrade = teams[0].grade;
-      // Score: 1st place = 3000+ (scales with underdog grade), 2nd = 1800, 3rd = 1100, else 400
-      const baseRankScore = myRank === 1 ? Math.round(2200 + GRADE_MULT[myGrade] * 120) : myRank === 2 ? 1700 : myRank === 3 ? 1100 : 400;
-      eventLog.textContent = `🏁 결승선 통과! 내 팀 순위: ${myRank}위 / 6팀 (${myGrade}등급 · ${baseRankScore.toLocaleString()}점)`;
+      const baseByRank = { 1: 1000, 2: 650, 3: 400, 4: 220, 5: 120, 6: 60 }[rank] || 60;
+      const gradeMult = Math.min(2.5, (GRADE_ODDS[grade] || 2) / 2);
+      const score = Math.round(baseByRank * gradeMult);
+      const medal = rank === 1 ? "🥇 1위 우승!" : rank === 2 ? "🥈 2위" : rank === 3 ? "🥉 3위" : `${rank}위`;
 
       if (tournamentActive && tCtx) {
         tournamentActive = false;
         rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🏆 대회 기록 (${baseRankScore.toLocaleString()}점) 등록 중...`;
-        const res = await ONETORIA.submitTournamentScore(tCtx.id, baseRankScore);
+        rewardMsg.textContent = `🏆 ${medal} (${score.toLocaleString()}점) — 대회 점수 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
         if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (${myRank}위 · +${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> ${medal} 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
           rewardMsg.className = "reward-msg show warn";
           rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
@@ -445,85 +437,85 @@
 
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 경주 완료 — ${myRank}위! GP 보상을 받으려면 [GP 보상 출전]으로 시작하세요.`;
+        rewardMsg.textContent = `🆓 무료 레이스 완료! 결과: ${medal} (팀 등급 ${grade} · ${score.toLocaleString()}점). GP 보상을 받으려면 [GP 보상 레이스]로 도전하세요.`;
         return;
       }
 
       const sess = activeSession;
       activeSession = null;
       rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `🏁 ${myRank}위 기록 (${baseRankScore.toLocaleString()}점) — 비례 GP 보상 정산 중...`;
+      rewardMsg.textContent = `🏁 ${medal} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
 
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, baseRankScore);
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
       await refreshStatus();
       if (res.ok) {
         const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 ${myRank}위 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+        rewardMsg.textContent = `🎉 ${medal} 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
       } else {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `정산 오류: ${res.error}`;
       }
     }
 
-    function startRace() {
-      if (selectedIds.length !== 4) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "주자 4명을 모두 선택해 주세요!";
-        return false;
-      }
-      teams = buildTeams();
-      tapBonus = 0;
-      skillReadyAt = { trip: 0, apple: 0, boost: 0, sprint: 0, iron: 0 };
-      racing = true;
-      tapBoostBtn.disabled = false;
-      rewardMsg.className = "reward-msg";
-      eventLog.textContent = "🔫 출발! Space/터치로 부스트하고 스킬을 사용하세요!";
-      lastTs = performance.now();
-      nextEventAt = Date.now() + 3500;
-      rafId = requestAnimationFrame(stepRace);
-      return true;
+    $("tapArea").addEventListener("pointerdown", () => {
+      if (phase !== "race" || !teams[0]) return;
+      playerTap(teams[0]);
+      sfx("tap");
+    });
+
+    document.querySelectorAll(".spd-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        speedMult = Number(btn.dataset.spd) || 1;
+        document.querySelectorAll(".spd-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 레이스 (${nextFee.toLocaleString()} GP)`;
     }
 
     startPaidBtn.addEventListener("click", async () => {
-      if (racing) return;
-      if (selectedIds.length !== 4) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "주자 4명을 모두 선택해 주세요!";
-        return;
-      }
       startPaidBtn.disabled = true;
       const res = await ONETORIA.startPaidGame("relay");
       startPaidBtn.disabled = false;
       if (!res.ok) {
         rewardMsg.className = "reward-msg show warn";
         if (res.error === "AUTH_REQUIRED") {
-          rewardMsg.innerHTML = `🔒 GP 보상 출전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
         } else if (res.error === "INSUFFICIENT_GP") {
-          rewardMsg.textContent = `GP 잔액 부족 (필요: ${Number(res.requiredGp).toLocaleString()} GP / 보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
         } else {
           rewardMsg.textContent = `시작 오류: ${res.error}`;
         }
         return;
       }
       activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP)`;
       await refreshStatus();
       startRace();
     });
 
     startFreeBtn.addEventListener("click", () => {
-      if (racing) return;
       activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 레이스 진행 중";
       startRace();
     });
 
-    renderRoster();
-    teams = buildTeams();
-    drawTrack();
+    renderSetup();
     refreshStatus();
     if (tCtx) {
       tournamentActive = true;
-      eventLog.textContent = `🏆 대회 모드: ${tCtx.title} — 참가비 결제 완료! 릴레이 자동 시작!`;
-      startRace();
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (주자/스킬 선택 후 무료 연습 버튼으로 바로 출전)`;
     }
   </script>
 </body>

@@ -130,7 +130,37 @@
     .wm-marker { position: relative; display: flex; flex-direction: column; align-items: center; }
     .wm-hp-bar { width: 42px; height: 4px; background: rgba(0,0,0,0.75); border-radius: 99px; overflow: hidden; margin-bottom: 2px; border: 1px solid rgba(255,255,255,0.2); }
     .wm-hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); }
-    .wm-sprite-img { object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+    .wm-sprite-img { object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.65)); transition: filter 0.08s, transform 0.08s; }
+    .wm-sprite-img.hit-flash { filter: brightness(2.6) saturate(2) drop-shadow(0 0 12px #f43f5e) !important; transform: scale(1.16) rotate(-6deg); }
+    .wm-sprite-img.frozen { filter: hue-rotate(165deg) brightness(1.4) drop-shadow(0 0 10px #38bdf8) !important; }
+    .wm-name-plate.t1 { border-color: #94a3b8; color: #e2e8f0; }
+    .wm-name-plate.t2 { border-color: #22c55e; color: #86efac; }
+    .wm-name-plate.t3 { border-color: #a855f7; color: #d8b4fe; }
+    .wm-name-plate.t4 { border-color: #f97316; color: #fdba74; }
+    .wm-name-plate.t5 { border-color: #f43f5e; color: #fda4af; }
+    body.shake-sm #realMap { animation: mapShakeSm 0.16s ease-out; }
+    body.shake-lg #realMap { animation: mapShakeLg 0.28s ease-out; }
+    @keyframes mapShakeSm {
+      0%,100% { transform: translate(0,0); }
+      25% { transform: translate(-4px, 3px); }
+      75% { transform: translate(4px, -3px); }
+    }
+    @keyframes mapShakeLg {
+      0%,100% { transform: translate(0,0); }
+      20% { transform: translate(-8px, 6px); }
+      40% { transform: translate(8px, -6px); }
+      60% { transform: translate(-6px, -4px); }
+      80% { transform: translate(5px, 5px); }
+    }
+    .vfx-burst {
+      position: fixed; z-index: 1150; pointer-events: none; border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: burstPop 0.36s ease-out forwards;
+    }
+    @keyframes burstPop {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.65); }
+    }
     .wm-fallback-emoji { font-size: 28px; line-height: 1; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.7)); }
     .wm-name-plate {
       margin-top: 1px; padding: 1px 7px; border-radius: 6px;

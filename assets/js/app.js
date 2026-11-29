@@ -245,6 +245,7 @@ function updateCalculator() {
    ============================================================ */
 function renderGames() {
   const grid = document.getElementById("gamesGrid");
+  if (!grid) return;
   const filtered = currentGenre === "ALL"
     ? loadedGames
     : loadedGames.filter((g) => (g.category || "").toUpperCase() === currentGenre);
@@ -279,7 +280,9 @@ function renderGames() {
 }
 
 function initGameHub() {
-  document.getElementById("genreTabs").addEventListener("click", (e) => {
+  const tabs = document.getElementById("genreTabs");
+  if (!tabs) return;
+  tabs.addEventListener("click", (e) => {
     const tab = e.target.closest(".filter-tab");
     if (!tab) return;
     currentGenre = tab.dataset.genre;

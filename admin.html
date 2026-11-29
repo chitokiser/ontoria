@@ -66,11 +66,13 @@
     </div>
 
     <div id="adMain" style="display:none;">
-      <div class="ad-kpis">
+      <div class="ad-kpis" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));">
         <div class="ad-kpi"><small>총 가입 회원</small><strong class="text-cyan" id="kUsers">0</strong></div>
         <div class="ad-kpi"><small>총 GP 유통량</small><strong class="text-gold" id="kGp">0 GP</strong></div>
         <div class="ad-kpi"><small>총 P 잔액</small><strong id="kP">0 P</strong></div>
         <div class="ad-kpi"><small>공동 잭팟 잔액</small><strong class="text-emerald" id="kJp">0 GP</strong></div>
+        <div class="ad-kpi" style="border-color:var(--border-cyan);"><small>대회 에스크로 보관 중</small><strong class="text-cyan" id="kEscrow">0 GP</strong></div>
+        <div class="ad-kpi" style="border-color:var(--border-gold);"><small>🏦 서버 몰수·보관 금고</small><strong class="text-gold" id="kTreasury">0 GP</strong></div>
       </div>
 
       <!-- Member List & GP Charge -->
@@ -91,7 +93,10 @@
       <section class="card" style="margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <h2 style="font-size:1.15rem;">⚙️ 경제 정책 파라미터 설정 (감사 로그 자동 기록)</h2>
-          <button id="runWeeklySettleBtn" class="btn btn-gold btn-sm" type="button">🏆 주간 TOP5 랭킹 정산 실행</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="runWeeklySettleBtn" class="btn btn-gold btn-sm" type="button">🏆 주간 TOP5 랭킹 정산</button>
+            <button id="runTourneySettleBtn" class="btn btn-cyan-outline btn-sm" type="button">🏦 종료 대회 정산/몰수</button>
+          </div>
         </div>
         <div id="settingsList"></div>
       </section>
@@ -221,6 +226,8 @@
       document.getElementById("kGp").textContent = `${Number(data.totalGpCirculation || 0).toLocaleString()} GP`;
       document.getElementById("kP").textContent = `${Number(data.totalPCirculation || 0).toLocaleString()} P`;
       document.getElementById("kJp").textContent = `${Number(data.jackpotGp || 0).toLocaleString()} GP`;
+      document.getElementById("kEscrow").textContent = `${Number(data.escrowLockedGp || 0).toLocaleString()} GP`;
+      document.getElementById("kTreasury").textContent = `${Number(data.serverTreasuryGp || 0).toLocaleString()} GP`;
 
       await loadMembers(document.getElementById("memberSearchInput").value.trim());
 
@@ -295,6 +302,12 @@
       if (!confirm("지난 주간 TOP 5 랭킹 시상 정산을 지금 실행할까요? (이미 정산된 게임은 자동 건너뜁니다)")) return;
       const { data: r, error } = await supabase.rpc("admin_run_weekly_settlement", { p_week_start: null });
       showToast(r?.ok ? `✅ 정산 완료 (${r.weekStart} 주차 · ${r.settledGames}개 게임 시상)` : `❌ ${error?.message || r?.error || "오류"}`);
+      loadAdmin();
+    });
+    document.getElementById("runTourneySettleBtn").addEventListener("click", async () => {
+      if (!confirm("종료된 유저 대회의 에스크로 상금을 시상하고, 시상자 없음/잔여 상금을 서버 금고로 귀속(몰수) 정산할까요?")) return;
+      const { data: r, error } = await supabase.rpc("admin_settle_ended_tournaments", { p_force_tournament_id: null });
+      showToast(r?.ok ? `✅ 종료 대회 ${r.settledTournaments}건 정산 완료 (서버 금고 귀속: ${Number(r.totalServerForfeitedGp || 0).toLocaleString()} GP)` : `❌ ${error?.message || r?.error || "오류"}`);
       loadAdmin();
     });
 

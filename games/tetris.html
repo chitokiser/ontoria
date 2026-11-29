@@ -65,7 +65,10 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-cyan" style="font-weight: 800;">NEON TETRIS</span>
-      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>🏁 정산</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="sfxBtn" class="btn btn-ghost btn-sm" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>🏁 정산</button>
+      </div>
     </div>
 
     <div class="entry-panel">
@@ -146,6 +149,33 @@
       [[1,1,0],[0,1,1]]        // 6: Z
     ];
     const COLORS = ["#00e5ff", "#f5c542", "#a855f7", "#3b82f6", "#f97316", "#10b981", "#f43f5e"];
+
+    // Web Audio Neon Tetris SFX
+    let _ac = null, _muted = false;
+    function ac() {
+      if (!_ac) _ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (_ac.state === "suspended") _ac.resume().catch(() => {});
+      return _ac;
+    }
+    function beep(freq, dur = 0.08, type = "triangle", vol = 0.16) {
+      if (_muted) return;
+      try {
+        const c = ac(), o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, c.currentTime);
+        g.gain.setValueAtTime(vol, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(); o.stop(c.currentTime + dur);
+      } catch {}
+    }
+    const sndRotate = () => beep(520, 0.06, "triangle", 0.15);
+    const sndDrop = () => beep(180, 0.09, "sawtooth", 0.18);
+    const sndClear = (n) => (n === 4 ? [523, 659, 784, 1046] : [440, 554, 659]).forEach((f, i) => setTimeout(() => beep(f, 0.13, "triangle", 0.22), i * 50));
+    const sndGameOver = () => [300, 240, 180].forEach((f, i) => setTimeout(() => beep(f, 0.2, "sawtooth", 0.2), i * 150));
+    document.getElementById("sfxBtn").addEventListener("click", () => {
+      _muted = !_muted;
+      document.getElementById("sfxBtn").textContent = _muted ? "🔇" : "🔊";
+    });
 
     let board = [], cur = null, holdIdx = null, holdUsed = false;
     let bag = [], nextQueue = [];
@@ -264,6 +294,7 @@
         }
       }
       if (cleared > 0) {
+        sndClear(cleared);
         combo++;
         const base = [0, 100, 300, 500, 800][cleared] || 800;
         let pts = base * level;
@@ -349,8 +380,16 @@
     }
 
     function drawBlock(x, y, color) {
+      const px = x * BLOCK + 1, py = y * BLOCK + 1, sz = BLOCK - 2;
       ctx.fillStyle = color;
-      ctx.fillRect(x * BLOCK + 1, y * BLOCK + 1, BLOCK - 2, BLOCK - 2);
+      ctx.fillRect(px, py, sz, sz);
+      if (!color.startsWith("rgba")) {
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(px, py, sz, 3);
+        ctx.fillRect(px, py, 3, sz);
+        ctx.fillStyle = "rgba(0,0,0,0.25)";
+        ctx.fillRect(px, py + sz - 3, sz, 3);
+      }
     }
 
     function step() {
@@ -385,6 +424,7 @@
         if (!collide(cur, kick, 0, rotated)) {
           cur.x += kick;
           cur.shape = rotated;
+          sndRotate();
           draw();
           return;
         }
@@ -413,6 +453,7 @@
         cur.y++;
         score += 2;
       }
+      sndDrop();
       updateStats();
       step();
     }
@@ -450,6 +491,7 @@
     async function finishSession(isManualCashout) {
       running = false;
       clearInterval(dropTimer);
+      if (!isManualCashout) sndGameOver();
       draw();
       updateStats();
 

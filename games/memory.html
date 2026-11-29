@@ -3,13 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ONETORIA 스피드 기억력 — 4×6 2초 타이머 · GP 비례 보상</title>
+  <title>ONETORIA 스피드 기억력 — 4×6 RPG 아이템 카드 · 2초 타이머 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 500px; margin: 0 auto; padding: 18px 14px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .g-shell { max-width: 500px; margin: 0 auto; padding: 16px 14px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .g-top-right { display: flex; align-items: center; gap: 6px; }
+    .sfx-btn {
+      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.9); color: #fff; font-size: 0.95rem; cursor: pointer;
+    }
+
     .entry-panel {
       background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
       border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
@@ -29,22 +35,58 @@
     .g-stat strong { font-family: var(--font-display); font-size: 0.92rem; }
 
     .pick-bar-wrap {
-      height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08);
+      height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
       overflow: hidden; margin-bottom: 10px;
     }
-    .pick-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00e5ff, #f5c542, #f43f5e); transition: width 0.05s linear; }
+    .pick-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00e5ff, #f5c542, #f43f5e); transition: width 0.04s linear; }
+    .pick-bar-wrap.urgent .pick-bar { background: #ef4444; }
 
     .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .mem-card {
-      aspect-ratio: 1 / 1; border-radius: 12px; border: 1px solid var(--border-cyan);
-      background: linear-gradient(145deg, #0d1d3a, #060e1f);
-      display: grid; place-items: center; font-size: 1.65rem; cursor: pointer;
-      transition: transform 0.15s, background 0.15s, border-color 0.15s;
-      user-select: none;
+      aspect-ratio: 3 / 4; perspective: 700px; cursor: pointer;
+      background: transparent; border: none; padding: 0; user-select: none;
     }
-    .mem-card.open { background: #142b52; border-color: var(--gold); transform: scale(1.03); }
-    .mem-card.matched { background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); opacity: 0.72; cursor: default; }
-    .mem-card.wrong { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; }
+    .mem-card-inner {
+      position: relative; width: 100%; height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .mem-card.open .mem-card-inner,
+    .mem-card.matched .mem-card-inner { transform: rotateY(180deg); }
+
+    .mem-face {
+      position: absolute; inset: 0; border-radius: 12px;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .mem-back {
+      background: linear-gradient(145deg, #102347, #060e1f);
+      border: 1.5px solid var(--border-cyan);
+      box-shadow: inset 0 0 14px rgba(0, 229, 255, 0.14);
+    }
+    .mem-back::after {
+      content: "✦"; font-size: 1.35rem; color: rgba(245, 197, 66, 0.65);
+    }
+    .mem-front {
+      transform: rotateY(180deg);
+      background: linear-gradient(145deg, #1b2f58, #0c1730);
+      border: 2px solid var(--gold);
+      padding: 8px;
+    }
+    .mem-front img {
+      width: 82%; height: 82%; object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+      pointer-events: none;
+    }
+    .mem-front .fallback-ic { font-size: 1.7rem; display: none; }
+    .mem-card.matched .mem-front {
+      background: rgba(16, 185, 129, 0.22); border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .mem-card.wrong .mem-front {
+      background: rgba(244, 63, 94, 0.32); border-color: #f43f5e;
+    }
+
     .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
@@ -56,14 +98,17 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-gold" style="font-weight: 800;">SPEED MEMORY</span>
-      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      <div class="g-top-right">
+        <button id="sfxBtn" class="sfx-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
     </div>
 
     <div class="entry-panel">
       <div class="entry-info">
         <span>보유 GP: <strong id="myGpVal">-</strong></span>
         <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
-        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
       </div>
       <div class="mode-btns">
         <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
@@ -71,7 +116,7 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (4×6 24장 · 2초 타이머 · 20실수 게임오버)</div>
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (4×6 24장 RPG 아이템 · 2초 타이머 · 20실수 종료)</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
@@ -80,13 +125,13 @@
       <div class="g-stat"><small>MATCHED</small><strong id="matchVal" class="text-gold">0 / 12</strong></div>
     </div>
 
-    <div class="pick-bar-wrap" title="첫 카드 오픈 후 2초 제한 타이머">
+    <div class="pick-bar-wrap" id="pickWrap" title="첫 카드 오픈 후 2초 제한 타이머">
       <div class="pick-bar" id="pickBar"></div>
     </div>
 
     <div class="mem-grid" id="memGrid"></div>
     <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 8px; text-align: center;">
-      1장 오픈 후 <strong>2초 이내</strong> 2번째 카드 선택 · 연속 매칭 콤보(+20씩 최대 190점) · 실수 -15점 · <strong>20실수 시 0 GP 종료</strong> · 60초 이내 올클리어 보너스
+      1장 오픈 후 <strong>2초 이내</strong> 2번째 카드 선택 · 연속 매칭 콤보(+20씩) · 실수 -15점 · <strong>20실수 시 0 GP 종료</strong> · 60초 이내 올클리어 보너스
     </p>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -94,9 +139,53 @@
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    const ICONS = ["🛡️", "💎", "⚔️", "🚀", "🪙", "🎮", "👑", "⚡", "🔥", "🍉", "🎯", "🏆"];
+    // 44 Real RPG Item PNG Assets from chitokiser/jumper
+    const CARD_POOL = [
+      ...Array.from({ length: 21 }, (_, i) => `../assets/images/item/${i}.png`),
+      "../assets/images/item/armor.png", "../assets/images/item/axe.png",
+      "../assets/images/item/bag.png", "../assets/images/item/belts.png",
+      "../assets/images/item/boots.png", "../assets/images/item/box.png",
+      "../assets/images/item/coins.png", "../assets/images/item/frame.png",
+      "../assets/images/item/gem.png", "../assets/images/item/helmets.png",
+      "../assets/images/item/hp.png", "../assets/images/item/ingots.png",
+      "../assets/images/item/mp.png", "../assets/images/item/pants.png",
+      "../assets/images/item/scroll.png", "../assets/images/item/shield.png",
+      "../assets/images/item/shoulders.png", "../assets/images/item/sword.png",
+      "../assets/images/item/book.PNG", "../assets/images/item/bracers.PNG",
+      "../assets/images/item/cloaks.PNG", "../assets/images/item/gloves.PNG",
+      "../assets/images/item/necklace.PNG", "../assets/images/item/rings.PNG"
+    ];
+    const FALLBACK_EMOJIS = ["🛡️", "💎", "⚔️", "🧪", "🪙", "📜", "👑", "🪓", "💍", "🥾", "🧤", "🎒"];
+    const TOTAL_PAIRS = 12;
     const MAX_MISSES = 20;
     const PICK_LIMIT_MS = 2000;
+
+    // Web Audio Sound Engine
+    let _ac = null, _muted = false;
+    function ac() {
+      if (!_ac) _ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (_ac.state === "suspended") _ac.resume().catch(() => {});
+      return _ac;
+    }
+    function tone(freq, type, dur, vol = 0.16, st = 0) {
+      if (_muted) return;
+      try {
+        const a = ac(), o = a.createOscillator(), g = a.createGain();
+        o.connect(g); g.connect(a.destination); o.type = type;
+        if (st) { o.frequency.setValueAtTime(st, a.currentTime); o.frequency.linearRampToValueAtTime(freq, a.currentTime + dur * 0.8); }
+        else o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, a.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+        o.start(); o.stop(a.currentTime + dur);
+      } catch {}
+    }
+    const playFlip = () => tone(820, "sine", 0.05, 0.09);
+    const playMatch = () => { tone(523, "sine", 0.12, 0.2); setTimeout(() => tone(784, "sine", 0.18, 0.2), 100); };
+    const playCombo = (n) => tone(440 + Math.min(n, 8) * 80, "sine", 0.14, 0.22);
+    const playMiss = () => tone(300, "sawtooth", 0.26, 0.15, 180);
+    const playTimeout = () => tone(200, "sawtooth", 0.22, 0.15, 340);
+    const playClear = () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, "sine", 0.28, 0.24), i * 85));
+    const playGameOver = () => [220, 170, 110].forEach((f, i) => setTimeout(() => tone(f, "sawtooth", 0.32, 0.2), i * 160));
 
     let deck = [], opened = [], matched = 0, score = 0, combo = 0, misses = 0;
     let lock = false, finished = false;
@@ -111,6 +200,7 @@
     const timeEl = document.getElementById("timeVal");
     const missEl = document.getElementById("missVal");
     const matchEl = document.getElementById("matchVal");
+    const pickWrap = document.getElementById("pickWrap");
     const pickBar = document.getElementById("pickBar");
     const rewardMsg = document.getElementById("rewardMsg");
     const modeBadge = document.getElementById("modeBadge");
@@ -118,10 +208,15 @@
     const startFreeBtn = document.getElementById("startFreeBtn");
     const cashoutBtn = document.getElementById("cashoutBtn");
 
+    document.getElementById("sfxBtn").addEventListener("click", () => {
+      _muted = !_muted;
+      document.getElementById("sfxBtn").textContent = _muted ? "🔇" : "🔊";
+    });
+
     async function refreshStatus() {
       const st = await ONETORIA.getDailyGameStatus();
       const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 150);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
       const nextNo = Number(st?.nextPlayNo || 1);
       document.getElementById("myGpVal").textContent = st?.authenticated
         ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
@@ -135,6 +230,7 @@
       clearInterval(pickTimerId);
       pickTimerId = null;
       pickBar.style.width = "0%";
+      pickWrap.classList.remove("urgent");
     }
 
     function startPickTimer() {
@@ -148,6 +244,7 @@
           handleTimeoutMiss();
         } else {
           pickBar.style.width = `${(left / PICK_LIMIT_MS) * 100}%`;
+          pickWrap.classList.toggle("urgent", left < 700);
         }
       }, 40);
     }
@@ -155,12 +252,9 @@
     function handleTimeoutMiss() {
       if (opened.length !== 1 || finished) return;
       const [a] = opened;
-      a.card.classList.remove("open");
+      playTimeout();
       a.card.classList.add("wrong");
-      setTimeout(() => {
-        a.card.classList.remove("wrong");
-        a.card.textContent = "❓";
-      }, 300);
+      setTimeout(() => a.card.classList.remove("open", "wrong"), 320);
       opened = [];
       recordMiss("⏱️ 2초 초과!");
     }
@@ -171,30 +265,35 @@
       score = Math.max(0, score - 15);
       scoreEl.textContent = score.toLocaleString();
       missEl.textContent = `${misses} / ${MAX_MISSES}`;
-      if (misses >= MAX_MISSES) {
-        finishGame("FAILED", reason);
-      }
+      if (misses >= MAX_MISSES) finishGame("FAILED", reason);
     }
 
     function initBoard() {
       clearInterval(timerId);
       clearPickTimer();
-      deck = [...ICONS, ...ICONS].sort(() => Math.random() - 0.5);
-      opened = [];
-      matched = 0;
-      score = 0;
-      combo = 0;
-      misses = 0;
-      lock = false;
-      finished = false;
-      startTime = 0;
+      const chosen = [...CARD_POOL].sort(() => Math.random() - 0.5).slice(0, TOTAL_PAIRS);
+      const pairs = chosen.map((src, pairId) => ({ pairId, src, fallback: FALLBACK_EMOJIS[pairId % FALLBACK_EMOJIS.length] }));
+      deck = [...pairs, ...pairs].sort(() => Math.random() - 0.5);
+      opened = []; matched = 0; score = 0; combo = 0; misses = 0;
+      lock = false; finished = false; startTime = 0;
       scoreEl.textContent = "0";
       timeEl.textContent = "0.0s";
       missEl.textContent = `0 / ${MAX_MISSES}`;
-      matchEl.textContent = `0 / ${ICONS.length}`;
+      matchEl.textContent = `0 / ${TOTAL_PAIRS}`;
       rewardMsg.className = "reward-msg";
       cashoutBtn.disabled = !(activeSession || tournamentActive);
-      gridEl.innerHTML = deck.map((_, i) => `<button type="button" class="mem-card" data-idx="${i}">❓</button>`).join("");
+
+      gridEl.innerHTML = deck.map((item, i) => `
+        <button type="button" class="mem-card" data-idx="${i}">
+          <div class="mem-card-inner">
+            <div class="mem-face mem-back"></div>
+            <div class="mem-face mem-front">
+              <img src="${item.src}" alt="item" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+              <span class="fallback-ic">${item.fallback}</span>
+            </div>
+          </div>
+        </button>
+      `).join("");
     }
 
     gridEl.addEventListener("click", (e) => {
@@ -209,9 +308,9 @@
         }, 100);
       }
 
+      playFlip();
       const idx = Number(card.dataset.idx);
       card.classList.add("open");
-      card.textContent = deck[idx];
       opened.push({ card, idx });
 
       if (opened.length === 1) {
@@ -223,28 +322,27 @@
         clearPickTimer();
         lock = true;
         const [a, b] = opened;
-        if (deck[a.idx] === deck[b.idx]) {
+        if (deck[a.idx].pairId === deck[b.idx].pairId) {
           combo++;
+          if (combo >= 2) playCombo(combo);
+          else playMatch();
           const pairPts = 30 + Math.min(combo - 1, 8) * 20;
           score += pairPts;
           matched++;
           a.card.classList.replace("open", "matched");
           b.card.classList.replace("open", "matched");
-          opened = [];
-          lock = false;
+          opened = []; lock = false;
           scoreEl.textContent = score.toLocaleString();
-          matchEl.textContent = `${matched} / ${ICONS.length}`;
-          if (matched === ICONS.length) finishGame("CLEAR");
+          matchEl.textContent = `${matched} / ${TOTAL_PAIRS}`;
+          if (matched === TOTAL_PAIRS) finishGame("CLEAR");
         } else {
+          playMiss();
           a.card.classList.add("wrong");
           b.card.classList.add("wrong");
           setTimeout(() => {
             a.card.classList.remove("open", "wrong");
             b.card.classList.remove("open", "wrong");
-            a.card.textContent = "❓";
-            b.card.textContent = "❓";
-            opened = [];
-            lock = false;
+            opened = []; lock = false;
             recordMiss();
           }, 480);
         }
@@ -261,12 +359,13 @@
       const elapsedSec = startTime ? (Date.now() - startTime) / 1000 : 0;
       let finalScore = score;
       if (reason === "CLEAR") {
-        finalScore += 300; // All 12 pairs clear bonus
-        if (elapsedSec <= 60) finalScore += 200; // Under 60s speed clear bonus
+        playClear();
+        finalScore += 300;
+        if (elapsedSec <= 60) finalScore += 200;
         score = finalScore;
         scoreEl.textContent = score.toLocaleString();
       } else if (reason === "FAILED") {
-        // 20 mistakes = Game Over with 0 GP
+        playGameOver();
         finalScore = 0;
       }
 
@@ -307,7 +406,7 @@
       if (res.ok) {
         const netSign = res.netGp >= 0 ? "+" : "";
         rewardMsg.className = reason === "FAILED" ? "reward-msg show warn" : "reward-msg show";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
       } else {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `정산 오류: ${res.error}`;
@@ -328,7 +427,7 @@
         if (res.error === "AUTH_REQUIRED") {
           rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
         } else if (res.error === "INSUFFICIENT_GP") {
-          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP (보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
         } else {
           rewardMsg.textContent = `시작 오류: ${res.error}`;
         }
@@ -336,7 +435,7 @@
       }
       activeSession = res;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP)`;
       await refreshStatus();
       initBoard();
     });

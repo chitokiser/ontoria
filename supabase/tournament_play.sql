@@ -86,3 +86,47 @@ as $$
 $$;
 
 grant execute on function public.get_tournament_leaderboard(uuid) to anon, authenticated;
+
+-- 3. Public Active Tournaments RPC (Safely includes Creator Nickname & Level without exposing private fields)
+create or replace function public.get_active_tournaments()
+returns table (
+  id uuid,
+  creator_id uuid,
+  creator_nickname text,
+  creator_level integer,
+  game_id text,
+  title text,
+  prize_pool_gp bigint,
+  entry_fee_gp bigint,
+  participant_count integer,
+  status text,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  created_at timestamptz
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    t.id,
+    t.creator_id,
+    coalesce(u.nickname, 'Player') as creator_nickname,
+    coalesce(u.level, 1) as creator_level,
+    t.game_id,
+    t.title,
+    t.prize_pool_gp,
+    t.entry_fee_gp,
+    t.participant_count,
+    t.status,
+    t.starts_at,
+    t.ends_at,
+    t.created_at
+  from public.tournaments t
+  left join public.onetoria_users u on u.id = t.creator_id
+  where t.status = 'ACTIVE'
+  order by t.prize_pool_gp desc, t.created_at desc
+  limit 20;
+$$;
+
+grant execute on function public.get_active_tournaments() to anon, authenticated;

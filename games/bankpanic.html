@@ -2,66 +2,77 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 뱅크 패닉 — 서부 은행 방어 · GP 비례 보상</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>ONETORIA 뱅크 패닉 (Bank Panic) — Phaser 3 서부 은행 방어 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
   <style>
-    .g-shell { max-width: 520px; margin: 0 auto; padding: 16px 12px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+    .g-shell { max-width: 860px; margin: 0 auto; padding: 12px 12px 56px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .g-top-right { display: flex; align-items: center; gap: 6px; }
+    .sfx-btn {
+      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-gold);
+      background: rgba(28, 20, 13, 0.92); color: #fde047; font-size: 0.95rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 8px; }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(28, 20, 13, 0.94), rgba(18, 12, 28, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
     .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
     .mode-badge {
-      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      display: inline-block; margin-bottom: 8px; padding: 4px 11px; border-radius: 999px;
       font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
       background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.64rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.92rem; }
+    .bp-hud {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+      padding: 8px 10px; margin-bottom: 8px; border-radius: 12px;
+      background: rgba(28, 20, 13, 0.92); border: 1px solid #5c3a21;
+    }
+    .ghb {
+      background: rgba(255, 255, 255, 0.07); border-radius: 8px; padding: 4px 9px;
+      font-size: 0.78rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;
+      font-family: var(--font-mono);
+    }
+    #scoreBox { color: #fbbf24; }
+    #lvBox { color: #fb923c; }
+    #goalBox { color: #fde047; }
+    #gpBox { color: #86efac; }
+    #lifeBox { color: #f87171; }
+    #comboBox { color: #38bdf8; transition: transform 0.15s ease; }
+    #comboBox.is-fever {
+      background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.7);
+      animation: feverPulse 0.6s ease-in-out infinite alternate;
+    }
+    @keyframes feverPulse { from { transform: scale(1); } to { transform: scale(1.07); } }
 
-    .fever-banner {
-      text-align: center; padding: 6px 10px; border-radius: 10px; margin-bottom: 10px;
-      font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700;
-      background: rgba(4, 8, 18, 0.65); border: 1px solid var(--border-subtle); color: var(--text-secondary);
+    #phaserStage {
+      position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 620px;
+      background: #0e0805; border-radius: 14px; overflow: hidden;
+      border: 2px solid #5c3a21; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
     }
-    .fever-banner.fever {
-      background: linear-gradient(90deg, rgba(244, 63, 94, 0.28), rgba(245, 197, 66, 0.28));
-      border-color: var(--gold); color: var(--gold-light);
+    #phaserContainer { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    #phaserContainer canvas {
+      max-width: 100%; max-height: 100%; cursor: crosshair; display: block;
+      transition: box-shadow 0.2s ease;
     }
+    #phaserStage.is-fever { border-color: #fde047; box-shadow: 0 0 28px rgba(250, 204, 21, 0.75); }
+    #phaserStage.is-deadeye { border-color: #38bdf8; box-shadow: 0 0 28px rgba(56, 189, 248, 0.8); }
 
-    .doors-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .door {
-      position: relative; aspect-ratio: 3 / 4.2; border-radius: 14px;
-      border: 2px solid #475569; background: linear-gradient(180deg, #1e140c, #0f0a06);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      cursor: pointer; user-select: none; overflow: hidden; padding: 6px;
-      transition: transform 0.08s, border-color 0.15s;
+    .quick-guide {
+      margin-top: 8px; padding: 7px 12px; border-radius: 10px; text-align: center;
+      font-size: 0.74rem; color: #fcd34d; background: rgba(69, 44, 30, 0.45); border: 1px solid #3b2314;
     }
-    .door:active { transform: scale(0.97); }
-    .door.open-bandit { border-color: #f43f5e; background: linear-gradient(180deg, #3b0d18, #1a070d); }
-    .door.open-citizen { border-color: #10b981; background: linear-gradient(180deg, #0b2e23, #071914); }
-    .door.open-hat { border-color: #f5c542; background: linear-gradient(180deg, #3b2a09, #1b1305); }
-    .door-key { position: absolute; top: 6px; left: 8px; font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-muted); }
-    .door-emoji { font-size: 2.5rem; line-height: 1; }
-    .door-label { font-size: 0.72rem; font-weight: 800; margin-top: 6px; text-align: center; }
-    .door-gauge {
-      position: absolute; bottom: 0; left: 0; right: 0; height: 6px; background: rgba(255,255,255,0.1);
-    }
-    .door-gauge-fill { height: 100%; width: 0%; background: #f43f5e; transition: width 0.05s linear; }
-    .door.open-citizen .door-gauge-fill { background: #10b981; }
-    .door.open-hat .door-gauge-fill { background: #f5c542; }
-
-    .reward-msg { margin-top: 12px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
   </style>
@@ -71,15 +82,18 @@
   <main class="g-shell">
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-gold" style="font-weight: 800;">🤠 BANK PANIC</span>
-      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>🏁 정산</button>
+      <span class="font-display text-gold" style="font-weight: 900;">🤠 BANK PANIC</span>
+      <div class="g-top-right">
+        <button id="btnMute" class="sfx-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
     </div>
 
     <div class="entry-panel">
       <div class="entry-info">
         <span>보유 GP: <strong id="myGpVal">-</strong></span>
         <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
-        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
       </div>
       <div class="mode-btns">
         <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
@@ -87,216 +101,772 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">대기 중 — 모드를 선택해 서부 은행을 방어하세요!</div>
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (키보드 1·2·3·4 / A·S·D·F 또는 문 터치)</div>
 
-    <div class="g-scores">
-      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>LIVES</small><strong id="livesVal">❤️❤️❤️</strong></div>
-      <div class="g-stat"><small>COMBO</small><strong id="comboVal">0</strong></div>
-      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">0</strong></div>
+    <div class="bp-hud">
+      <div class="ghb" id="scoreBox">⭐ <span id="scoreVal">0</span></div>
+      <div class="ghb" id="lvBox">LV.<span id="lvVal">1</span></div>
+      <div class="ghb" id="goalBox">💰 <span id="goalVal">0</span>/12</div>
+      <div class="ghb" id="lifeBox">❤️❤️❤️</div>
+      <div class="ghb" id="comboBox">⚡ <span id="comboVal">0</span>콤보</div>
+      <div class="ghb" id="gpBox">예상 <span id="gpVal">연습</span></div>
     </div>
 
-    <div class="fever-banner" id="feverBanner">🤠 무법자 즉시 사격(+100 / 0.5초 퀵드로우 +50) · 👨‍💼 시민 보호(+150) · 🎩 모자 연타(+50)</div>
-
-    <div class="doors-grid" id="doorsGrid">
-      <button class="door" data-idx="0" type="button"><span class="door-key">1 / A</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
-      <button class="door" data-idx="1" type="button"><span class="door-key">2 / S</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
-      <button class="door" data-idx="2" type="button"><span class="door-key">3 / D</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
-      <button class="door" data-idx="3" type="button"><span class="door-key">4 / F</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
+    <div id="phaserStage">
+      <div id="phaserContainer"></div>
     </div>
 
-    <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 10px; text-align: center;">
-      키보드 <strong>1·2·3·4</strong> 또는 <strong>A·S·D·F</strong> / 문 터치 · 5콤보 달성 시 <strong>8초 FEVER TIME (점수 ×2)</strong>
-    </p>
+    <div class="quick-guide">
+      🔫 무법자 사격 (+100 · 0.5초 ⚡퀵드로우 +50 · 👑보스 3연타 +500) · 💰 시민 보호 (+150) · 🎩 모자 연타 (+50 · 🛡️라이프/⏱️슬로우) · 🔥 5콤보 FEVER ×2
+    </div>
+
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    const doorEls = Array.from(document.querySelectorAll(".door"));
-    let doors = [null, null, null, null];
-    let running = false, score = 0, lives = 3, combo = 0, feverUntil = 0;
-    let tickId = null, spawnId = null;
+    const $ = (id) => document.getElementById(id);
+
+    let _score = 0;
+    let _level = 1;
+    let _goalsComplete = 0;
+    let _banditsKilled = 0;
+    let _hatsShot = 0;
+    let _lives = 3;
+    let _combo = 0;
+    let _maxCombo = 0;
+    let _quickDraws = 0;
+    let _feverUntil = 0;
+    let _deadEyeUntil = 0;
+    let _bossesKilled = 0;
+    let _running = false;
+    let _settled = false;
+    let _muted = false;
+    let _phaserGame = null;
+    let _failReason = "";
+
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
 
-    const scoreEl = document.getElementById("scoreVal");
-    const livesEl = document.getElementById("livesVal");
-    const comboEl = document.getElementById("comboVal");
-    const gpEl = document.getElementById("gpVal");
-    const feverBanner = document.getElementById("feverBanner");
-    const rewardMsg = document.getElementById("rewardMsg");
-    const modeBadge = document.getElementById("modeBadge");
-    const startPaidBtn = document.getElementById("startPaidBtn");
-    const startFreeBtn = document.getElementById("startFreeBtn");
-    const cashoutBtn = document.getElementById("cashoutBtn");
+    const modeBadge = $("modeBadge");
+    const rewardMsg = $("rewardMsg");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+    const phaserStage = $("phaserStage");
 
-    async function refreshStatus() {
-      const st = await ONETORIA.getDailyGameStatus();
-      const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 150);
-      const nextNo = Number(st?.nextPlayNo || 1);
-      document.getElementById("myGpVal").textContent = st?.authenticated
-        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
-        : "로그인 필요";
-      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
-      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
-      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    function isFeverActive() { return Date.now() < _feverUntil; }
+    function isDeadEyeActive() { return Date.now() < _deadEyeUntil; }
+
+    function addScore(pts) {
+      if (!_running) return;
+      const mult = isFeverActive() ? 2 : 1;
+      _score += Math.round(pts * mult);
+      updateHud();
     }
 
-    function updateHUD(msg = "") {
-      scoreEl.textContent = score.toLocaleString();
-      livesEl.textContent = "❤️".repeat(Math.max(0, lives)) || "💀";
-      comboEl.textContent = combo;
-      const inFever = Date.now() < feverUntil;
-      feverBanner.classList.toggle("fever", inFever);
-      if (inFever) {
-        const left = ((feverUntil - Date.now()) / 1000).toFixed(1);
-        feverBanner.textContent = `🔥 FEVER TIME ×2 (${left}s)! ${msg}`;
-      } else if (msg) {
-        feverBanner.textContent = msg;
-      }
-      if (tournamentActive && tCtx) {
-        gpEl.textContent = "🏆대회";
-        cashoutBtn.disabled = !running;
-      } else if (activeSession) {
-        const est = ONETORIA.estimateReward("bankpanic", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
-        gpEl.textContent = `${est.toLocaleString()}`;
-        cashoutBtn.disabled = !running;
+    function updateHud() {
+      $("scoreVal").textContent = _score.toLocaleString();
+      $("lvVal").textContent = _level;
+      $("goalVal").textContent = _goalsComplete;
+      $("lifeBox").textContent = "❤️".repeat(Math.max(0, _lives)) + "🖤".repeat(Math.max(0, 3 - _lives));
+
+      const feverOn = isFeverActive();
+      const deadEyeOn = isDeadEyeActive();
+      const comboBox = $("comboBox");
+      comboBox.classList.toggle("is-fever", feverOn);
+      if (feverOn) {
+        const rem = Math.max(1, Math.ceil((_feverUntil - Date.now()) / 1000));
+        comboBox.innerHTML = `🔥 FEVER ×2 (${rem}s)`;
+      } else if (deadEyeOn) {
+        const rem = Math.max(1, Math.ceil((_deadEyeUntil - Date.now()) / 1000));
+        comboBox.innerHTML = `⏱️ SLOW (${rem}s)`;
       } else {
-        gpEl.textContent = "연습";
+        comboBox.innerHTML = `⚡ <span id="comboVal">${_combo}</span>콤보`;
+      }
+
+      phaserStage.classList.toggle("is-fever", feverOn);
+      phaserStage.classList.toggle("is-deadeye", !feverOn && deadEyeOn);
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !_running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("bankpanic", _score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !_running;
+      } else {
+        $("gpVal").textContent = "연습";
         cashoutBtn.disabled = true;
       }
     }
 
-    function renderDoor(i) {
-      const el = doorEls[i];
-      const d = doors[i];
-      const emojiEl = el.querySelector(".door-emoji");
-      const labelEl = el.querySelector(".door-label");
-      const fillEl = el.querySelector(".door-gauge-fill");
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated
+        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
+        : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    }
 
-      el.classList.remove("open-bandit", "open-citizen", "open-hat");
-      if (!d) {
-        emojiEl.textContent = "🚪";
-        labelEl.textContent = "닫힘";
-        fillEl.style.width = "0%";
-        return;
+    // =========================================================================
+    // Phaser 3 Bank Panic Classes (Direct Port from chitokiser/jumper)
+    // =========================================================================
+    class Door extends Phaser.GameObjects.Container {
+      constructor(name, scene, x, y, doorIndex = 1) {
+        super(scene, x, y);
+        this.name = name;
+        this.doorIndex = doorIndex;
+
+        this.background = scene.add.image(0, 0, "assets", "doorBackground");
+        this.door = scene.add.sprite(0, 0, "assets", "door1");
+        this.character = scene.add.image(0, 0, "assets", "bandit1");
+        this.characterFrame = "bandit1";
+
+        this.numBg = scene.add.rectangle(0, -186, 54, 28, 0x1c140d, 0.92).setStrokeStyle(2, 0xfbbf24);
+        this.numTxt = scene.add.text(0, -186, `[${doorIndex}]`, {
+          fontFamily: "sans-serif", fontSize: "16px", fontStyle: "900", color: "#fde047"
+        }).setOrigin(0.5);
+
+        this.specialBadge = scene.add.text(0, -152, "", {
+          fontFamily: "sans-serif", fontSize: "15px", fontStyle: "900", color: "#fde047",
+          backgroundColor: "#1c140d", padding: { x: 7, y: 3 }
+        }).setOrigin(0.5).setVisible(false);
+
+        this.warnBg = scene.add.rectangle(0, 184, 168, 12, 0x0f172a, 0.85).setStrokeStyle(1, 0xfbbf24).setVisible(false);
+        this.warnFill = scene.add.rectangle(-82, 184, 0, 8, 0xfacc15).setOrigin(0, 0.5).setVisible(false);
+
+        this.isOpen = false;
+        this.isBandit = false;
+        this.isBoss = false;
+        this.bossHp = 0;
+        this.specialItem = "";
+        this.isHats = false;
+        this.isDead = false;
+        this.wasBandit = (scene.doors.length % 2) ? true : false;
+
+        this.hats = 0;
+        this.openedAt = 0;
+        this.timeToOpen = Number.MAX_SAFE_INTEGER;
+        this.timeToClose = Number.MAX_SAFE_INTEGER;
+        this.timeToKill = 0;
+
+        this.characters = ["bandit1", "bandit2", "cowboy1", "cowboy2", "hat"];
+        this.add([this.background, this.character, this.door, this.numBg, this.numTxt, this.specialBadge, this.warnBg, this.warnFill]);
+
+        this.setSize(200, 400);
+        this.setInteractive();
+        this.on("pointerdown", this.shoot, this);
+        scene.add.existing(this);
       }
-      const pct = Math.min(100, ((Date.now() - d.openedAt) / d.duration) * 100);
-      fillEl.style.width = `${pct}%`;
-      if (d.type === "bandit") {
-        el.classList.add("open-bandit");
-        emojiEl.textContent = "🤠";
-        labelEl.textContent = "무법자! 사격!";
-      } else if (d.type === "citizen") {
-        el.classList.add("open-citizen");
-        emojiEl.textContent = "👨‍💼";
-        labelEl.textContent = "시민 보호";
-      } else {
-        el.classList.add("open-hat");
-        emojiEl.textContent = "🎩";
-        labelEl.textContent = `모자 연타!`;
+
+      destroy(fromScene) {
+        this.off("pointerdown");
+        super.destroy(fromScene);
       }
-    }
 
-    function spawnOne() {
-      if (!running) return;
-      const empty = doors.map((d, i) => (d ? -1 : i)).filter((i) => i >= 0);
-      if (!empty.length) return;
-      const idx = empty[Math.floor(Math.random() * empty.length)];
-      const r = Math.random();
-      const speedFactor = Math.max(0.55, 1 - score / 12000);
-      if (r < 0.56) {
-        doors[idx] = { type: "bandit", openedAt: Date.now(), duration: Math.round(1750 * speedFactor) };
-      } else if (r < 0.86) {
-        doors[idx] = { type: "citizen", openedAt: Date.now(), duration: Math.round(1900 * speedFactor) };
-      } else {
-        doors[idx] = { type: "hat", openedAt: Date.now(), duration: 2200, hits: 0 };
+      start(time) { this.timeToOpen = time + Phaser.Math.RND.between(500, 3200); }
+
+      hideWarning() {
+        if (this.warnBg) this.warnBg.setVisible(false);
+        if (this.warnFill) { this.warnFill.setVisible(false); this.warnFill.width = 0; }
+        if (this.specialBadge) this.specialBadge.setVisible(false);
       }
-      renderDoor(idx);
-    }
 
-    function addScore(pts, label) {
-      const mult = Date.now() < feverUntil ? 2 : 1;
-      score += pts * mult;
-      updateHUD(`${label} (+${pts * mult})`);
-    }
-
-    function loseLife(reason) {
-      lives--;
-      combo = 0;
-      updateHUD(`💥 ${reason} (남은 목숨 ${lives})`);
-      if (lives <= 0) finishSession(false);
-    }
-
-    function shootDoor(idx) {
-      if (!running) return;
-      const d = doors[idx];
-      if (!d) return;
-      const now = Date.now();
-
-      if (d.type === "bandit") {
-        const quick = now - d.openedAt <= 500;
-        doors[idx] = null;
-        combo++;
-        if (combo > 0 && combo % 5 === 0) feverUntil = now + 8000;
-        addScore(quick ? 150 : 100, quick ? "⚡ 퀵드로우!" : "🔫 명중!");
-        renderDoor(idx);
-      } else if (d.type === "citizen") {
-        doors[idx] = null;
-        renderDoor(idx);
-        loseLife("오발! 시민을 쐈습니다");
-      } else if (d.type === "hat") {
-        d.hits++;
-        addScore(50, `🎩 모자 보너스 x${d.hits}`);
-        if (d.hits >= 3) {
-          doors[idx] = null;
-          renderDoor(idx);
-        }
+      reset(time) {
+        this.isOpen = false; this.isBandit = false; this.isBoss = false;
+        this.bossHp = 0; this.specialItem = ""; this.isHats = false; this.isDead = false;
+        this.character.clearTint();
+        this.hideWarning();
+        this.door.play("doorClose");
+        this.timeToOpen = time + Phaser.Math.RND.between(500, 3200);
       }
-    }
 
-    function tick() {
-      if (!running) return;
-      const now = Date.now();
-      for (let i = 0; i < 4; i++) {
-        const d = doors[i];
-        if (!d) continue;
-        if (now - d.openedAt >= d.duration) {
-          doors[i] = null;
-          renderDoor(i);
-          if (d.type === "bandit") {
-            loseLife("무법자에게 피격!");
-          } else if (d.type === "citizen") {
-            combo++;
-            if (combo > 0 && combo % 5 === 0) feverUntil = now + 8000;
-            addScore(150, "🪙 시민 금화 입금 성공!");
+      openDoor(time) {
+        this.isOpen = true; this.isBandit = false; this.isBoss = false;
+        this.bossHp = 0; this.specialItem = ""; this.isHats = false; this.isDead = false;
+        this.openedAt = time;
+        this.character.clearTint();
+        this.hideWarning();
+
+        this.characterFrame = Phaser.Utils.Array.GetRandom(this.characters);
+        const duration = Phaser.Math.RND.between(this.scene.closeDurationLow, this.scene.closeDurationHigh);
+        this.timeToClose = time + duration;
+
+        if (this.characterFrame === "bandit1" || this.characterFrame === "bandit2") {
+          this.isBandit = true;
+        } else if (this.characterFrame === "hat") {
+          this.isHats = true;
+          this.hats = Phaser.Math.RND.between(2, 4);
+          this.characterFrame += this.hats.toString();
+          if (_lives < 3 && Math.random() < 0.45) {
+            this.specialItem = "vest";
+            this.specialBadge.setText("🛡️ 전부 맞추면 +1 ❤️").setColor("#86efac").setVisible(true);
+          } else if (Math.random() < 0.35) {
+            this.specialItem = "deadeye";
+            this.specialBadge.setText("⏱️ 전부 맞추면 슬로우!").setColor("#38bdf8").setVisible(true);
           }
         } else {
-          renderDoor(i);
+          this.timeToClose = time + (duration / 2);
+        }
+
+        if (!this.wasBandit && !this.isBandit) {
+          this.isHats = false; this.specialItem = ""; this.specialBadge.setVisible(false);
+          this.hats = 0; this.isBandit = true;
+          this.characterFrame = (Math.random() > 0.5) ? "bandit1" : "bandit2";
+          this.timeToClose = time + duration;
+        }
+
+        this.character.setFrame(this.characterFrame).setScale(1).setAlpha(1);
+
+        if (this.isBandit) {
+          const spawnBoss = (_banditsKilled > 0 && _banditsKilled % 7 === 0) || (this.scene.level >= 2 && Math.random() < 0.14);
+          if (spawnBoss) {
+            this.isBoss = true;
+            this.bossHp = 3;
+            this.character.setTint(0xfde047);
+            this.timeToKill = time + (duration * this.scene.killDelay * 1.65);
+            this.timeToClose = this.timeToKill + 400;
+            this.specialBadge.setText("👑 WANTED ❤️❤️❤️").setColor("#fde047").setVisible(true);
+          } else {
+            this.timeToKill = time + (duration * this.scene.killDelay);
+          }
+          this.warnBg.setVisible(true);
+          this.warnFill.setVisible(true);
+          this.warnFill.width = 2;
+          this.warnFill.setFillStyle(0xfacc15);
+        }
+
+        this.scene.sound.play("door");
+        this.door.play("doorOpen");
+      }
+
+      closeDoor(time) {
+        this.door.play("doorClose");
+        this.isOpen = false;
+        this.wasBandit = this.isBandit;
+        this.isBoss = false; this.bossHp = 0; this.specialItem = "";
+        this.character.clearTint();
+        this.hideWarning();
+
+        if (!this.isBandit && !this.isHats && !this.isDead) {
+          this.scene.addGold(this.x, this.y);
+        }
+        this.timeToOpen = time + Phaser.Math.RND.between(1400, 3200);
+      }
+
+      shoot() {
+        if (!this.isOpen || this.scene.isPaused) return;
+        this.scene.sound.play("shot");
+        this.scene.spawnMuzzleFlash(this.x, this.y);
+        if (this.isDead) return;
+
+        if (this.isBandit) {
+          if (this.isBoss && this.bossHp > 1) {
+            this.bossHp--;
+            this.specialBadge.setText(`👑 WANTED ${"❤️".repeat(this.bossHp)}`);
+            this.scene.spawnHitSparks(this.x, this.y - 20, 0xfde047);
+            this.scene.cameras.main.shake(80, 0.005);
+            this.scene.showFloatingScore(this.x, this.y - 50, "💥 HIT!", "#fde047");
+            this.character.setTintFill(0xffffff);
+            this.scene.time.delayedCall(90, () => {
+              if (this.isBoss && !this.isDead) this.character.setTint(0xfde047);
+            });
+            return;
+          }
+          this.shootCharacter(true);
+        } else if (this.isHats) {
+          this.shootHat();
+        } else {
+          this.shootCharacter(false);
         }
       }
-      updateHUD();
+
+      shootCharacter(isBanditTarget) {
+        this.isDead = true;
+        const wasBoss = this.isBoss;
+        this.isBoss = false; this.bossHp = 0;
+        this.character.clearTint();
+        this.hideWarning();
+        this.characterFrame += "Dead";
+        this.character.setFrame(this.characterFrame);
+        this.scene.sound.play("scream" + Phaser.Math.RND.between(1, 3));
+
+        if (isBanditTarget) {
+          _banditsKilled++;
+          _combo++;
+          if (_combo > _maxCombo) _maxCombo = _combo;
+
+          const reactionMs = this.scene.game.getTime() - this.openedAt;
+          const isQuickDraw = !wasBoss && reactionMs > 0 && reactionMs <= 500;
+          const comboBonus = Math.min(100, (_combo - 1) * 10);
+          let basePts = wasBoss ? 500 : (100 + comboBonus);
+          if (isQuickDraw) { _quickDraws++; basePts += 50; }
+          if (wasBoss) {
+            _bossesKilled++;
+            if (_lives < 3) _lives = Math.min(3, _lives + 1);
+          }
+
+          if (_combo >= 5 && !isFeverActive()) this.scene.activateFever();
+          const mult = isFeverActive() ? 2 : 1;
+          addScore(basePts);
+
+          this.scene.spawnHitSparks(this.x, this.y - 20, wasBoss ? 0xfde047 : (isQuickDraw ? 0xfde047 : 0xfb923c));
+          this.scene.cameras.main.shake(wasBoss ? 180 : 90, wasBoss ? 0.012 : 0.005);
+
+          const label = wasBoss
+            ? `👑 BOSS +${basePts * mult}!`
+            : (isQuickDraw ? `⚡ QUICK +${basePts * mult}` : (mult > 1 ? `🔥 +${basePts * mult}` : `+${basePts}`));
+          this.scene.showFloatingScore(this.x, this.y - 60, label, wasBoss || isQuickDraw ? "#fde047" : "#fb923c");
+
+          this.scene.tweens.add({
+            targets: this.character, scaleX: 0.5, scaleY: 0.5, duration: 260,
+            onComplete: () => this.closeDoor(this.scene.game.getTime())
+          });
+        } else {
+          this.scene.tweens.add({
+            targets: this.character, scaleX: 0.65, scaleY: 0.65, duration: 260,
+            onComplete: () => { if (_lives > 0 && _running) this.closeDoor(this.scene.game.getTime()); }
+          });
+          this.scene.takeDamage(this.x, this.y, "선량한 시민을 오발 사격했습니다!", false);
+        }
+      }
+
+      shootHat() {
+        if (this.hats > 0) {
+          this.scene.addHat(this.x, this.y, this.hats);
+          this.hats--;
+          this.characterFrame = "hat" + this.hats;
+          _hatsShot++;
+          _combo++;
+          if (_combo > _maxCombo) _maxCombo = _combo;
+          if (_combo >= 5 && !isFeverActive()) this.scene.activateFever();
+          const mult = isFeverActive() ? 2 : 1;
+          addScore(50);
+          this.scene.spawnHitSparks(this.x, this.y - 80, 0x38bdf8);
+          this.scene.cameras.main.shake(60, 0.003);
+          this.scene.showFloatingScore(this.x, this.y - 90, mult > 1 ? `🎩🔥 +${50 * mult}` : "🎩 +50", "#38bdf8");
+
+          if (this.hats === 0 && this.specialItem) {
+            const reward = this.specialItem;
+            this.specialItem = "";
+            this.specialBadge.setVisible(false);
+            if (reward === "vest") {
+              _lives = Math.min(3, _lives + 1);
+              updateHud();
+              this.scene.showFloatingScore(this.x, this.y - 130, "🛡️ 방탄조끼! +1 ❤️", "#86efac");
+            } else if (reward === "deadeye") {
+              this.scene.activateDeadEye();
+            }
+          }
+        }
+        this.character.setFrame(this.characterFrame);
+      }
+
+      shootYou() {
+        this.isDead = true; this.isBoss = false;
+        this.character.clearTint(); this.hideWarning();
+
+        const shot1 = this.scene.add.image(this.x, this.y, "assets", this.characterFrame + "shot1");
+        const shot2 = this.scene.add.image(this.x, this.y, "assets", this.characterFrame + "shot2");
+        this.scene.sound.play("banditShot");
+        this.scene.sound.play("banditShot", { delay: 0.2 });
+
+        this.scene.tweens.add({ targets: shot1, alpha: 0, duration: 200, ease: "Power2", onComplete: () => shot1.destroy() });
+        this.scene.tweens.add({
+          targets: shot2, alpha: 0, duration: 200, delay: 180, ease: "Power2",
+          onComplete: () => { shot2.destroy(); if (_lives > 0 && _running) this.closeDoor(this.scene.game.getTime()); }
+        });
+
+        const smoke1 = this.scene.add.image(this.x, this.y, "assets", this.characterFrame + "smoke1");
+        this.scene.tweens.add({
+          targets: smoke1,
+          props: {
+            y: { value: 150, duration: 850, ease: "Sine.easeInOut" },
+            alpha: { value: 0, duration: 250, ease: "Power2", delay: 600 }
+          },
+          onComplete: () => smoke1.destroy()
+        });
+
+        this.scene.takeDamage(this.x, this.y, "무법자의 총격에 당했습니다!", true);
+      }
+
+      update(time, delta = 16) {
+        if (!this.isOpen && time >= this.timeToOpen) {
+          this.openDoor(time);
+        } else if (this.isOpen && time >= this.timeToClose) {
+          this.closeDoor(time);
+        } else if (this.isOpen && this.isBandit && !this.isDead) {
+          if (isDeadEyeActive()) {
+            this.timeToKill += delta * 0.58;
+            this.timeToClose += delta * 0.58;
+          }
+          const total = Math.max(1, this.timeToKill - this.openedAt);
+          const ratio = Phaser.Math.Clamp((time - this.openedAt) / total, 0, 1);
+          this.warnFill.width = Math.max(2, Math.round(164 * ratio));
+          if (ratio >= 0.72) {
+            this.warnFill.setFillStyle(0xef4444);
+            this.numBg.setStrokeStyle(3, (Math.floor(time / 80) % 2 === 0) ? 0xef4444 : 0xfde047);
+          } else if (ratio >= 0.45) {
+            this.warnFill.setFillStyle(0xf97316);
+            this.numBg.setStrokeStyle(2, 0xf97316);
+          } else {
+            this.warnFill.setFillStyle(0xfacc15);
+            this.numBg.setStrokeStyle(2, 0xfbbf24);
+          }
+          if (time >= this.timeToKill) {
+            this.numBg.setStrokeStyle(2, 0xfbbf24);
+            this.shootYou();
+          }
+        } else {
+          this.numBg.setStrokeStyle(2, 0xfbbf24);
+        }
+      }
+    }
+
+    class Boot extends Phaser.Scene {
+      constructor() { super("Boot"); }
+      preload() { this.load.image("loading", "../assets/games/bank-panic/loading.png"); }
+      create() { this.scene.start("Preloader"); }
+    }
+
+    class Preloader extends Phaser.Scene {
+      constructor() { super("Preloader"); }
+      preload() {
+        this.loading = this.add.image(512, 384, "loading");
+        this.load.setPath("../assets/games/bank-panic/");
+        this.load.image("background");
+        this.load.image("bulletHole", "bullet-hole.png");
+        this.load.atlas("assets", "bank-panic.png", "bank-panic.json");
+
+        this.load.audio("shot", ["shot.ogg", "shot.mp3"]);
+        this.load.audio("banditShot", ["50cal.ogg", "50cal.mp3"]);
+        this.load.audio("money", ["money.ogg", "money.mp3"]);
+        this.load.audio("levelComplete", ["complete.ogg", "complete.mp3"]);
+        this.load.audio("gameOver", ["gameover.ogg", "gameover.mp3"]);
+        this.load.audio("music", ["music.ogg", "music.mp3"]);
+        this.load.audio("door", ["door.ogg", "door.mp3"]);
+        this.load.audio("scream1", ["scream1.ogg", "scream1.mp3"]);
+        this.load.audio("scream2", ["scream2.ogg", "scream2.mp3"]);
+        this.load.audio("scream3", ["scream3.ogg", "scream3.mp3"]);
+      }
+      create() {
+        if (!this.anims.exists("doorOpen")) {
+          this.anims.create({
+            key: "doorOpen",
+            frames: this.anims.generateFrameNames("assets", { prefix: "door", start: 1, end: 5 }),
+            frameRate: 20
+          });
+        }
+        if (!this.anims.exists("doorClose")) {
+          this.anims.create({
+            key: "doorClose",
+            frames: this.anims.generateFrameNames("assets", { prefix: "door", start: 5, end: 1 }),
+            frameRate: 20
+          });
+        }
+        this.scene.start("MainGame");
+      }
+    }
+
+    class MainGame extends Phaser.Scene {
+      constructor() {
+        super("MainGame");
+        this.hats = null; this.goals = []; this.gold = null; this.doors = [];
+        this.isPaused = false; this.goalsComplete = 0; this.sign = null;
+        this.level = 1; this.levelImage = null;
+        this.killDelay = 0.8; this.closeDurationLow = 2000; this.closeDurationHigh = 4000;
+      }
+
+      create() {
+        this.add.image(512, 384, "background");
+        this.add.image(450, 650, "assets", "levelText");
+        this.levelImage = this.add.image(600, 650, "assets", "1");
+
+        this.createGoals();
+        this.createDoors();
+
+        this.hats = this.add.group({
+          defaultKey: "assets", defaultFrame: "hat", key: "assets", frame: "hat",
+          active: false, visible: false, repeat: 32, maxSize: 32
+        });
+        this.gold = this.add.group({
+          defaultKey: "assets", defaultFrame: "gold", key: "assets", frame: "gold",
+          active: false, visible: false, repeat: 11, maxSize: 12
+        });
+
+        this.isPaused = false; this.isGameOver = false; this.level = 1;
+        this.killDelay = 0.8; this.closeDurationLow = 2000; this.closeDurationHigh = 4000;
+        this._lastFeverHudSec = -1;
+
+        if (!this.sound.get("music")) {
+          this.bgm = this.sound.add("music", { loop: true, volume: 0.24 });
+          this.bgm.play();
+        } else {
+          this.bgm = this.sound.get("music");
+          if (!this.bgm.isPlaying) this.bgm.play({ loop: true, volume: 0.24 });
+        }
+
+        if (this.input.keyboard) {
+          this.input.keyboard.removeAllListeners("keydown");
+          this.input.keyboard.on("keydown", (ev) => {
+            if (this.isPaused || !_running) return;
+            const map = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, s: 1, d: 2, f: 3, A: 0, S: 1, D: 2, F: 3 };
+            const idx = map[ev.key];
+            if (idx !== undefined && this.doors[idx]) this.doors[idx].shoot();
+          });
+        }
+
+        _level = 1; _goalsComplete = 0;
+        updateHud();
+        this.doors.forEach((door) => door.start(this.game.getTime()));
+      }
+
+      spawnMuzzleFlash(x, y) {
+        const flash = this.add.circle(x, y, 42, 0xfef08a, 0.85);
+        this.tweens.add({ targets: flash, scale: 1.8, alpha: 0, duration: 120, ease: "Cubic.easeOut", onComplete: () => flash.destroy() });
+      }
+
+      spawnHitSparks(x, y, color = 0xfde047) {
+        for (let i = 0; i < 10; i++) {
+          const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
+          const dist = Phaser.Math.Between(40, 110);
+          const spark = this.add.circle(x, y, Phaser.Math.Between(3, 6), color, 1);
+          this.tweens.add({
+            targets: spark, x: x + Math.cos(ang) * dist, y: y + Math.sin(ang) * dist,
+            alpha: 0, scale: 0.2, duration: Phaser.Math.Between(260, 420), ease: "Quad.easeOut",
+            onComplete: () => spark.destroy()
+          });
+        }
+      }
+
+      activateFever() {
+        _feverUntil = Date.now() + 8000;
+        updateHud();
+        this.cameras.main.flash(220, 250, 204, 21, false);
+        const banner = this.add.text(512, 220, "🔥 FEVER TIME! SCORE ×2 🔥", {
+          fontFamily: "sans-serif", fontSize: "42px", fontStyle: "900",
+          color: "#fde047", stroke: "#7c2d12", strokeThickness: 8
+        }).setOrigin(0.5).setScale(0.4);
+        this.tweens.add({
+          targets: banner, scale: 1.05, duration: 240, ease: "Back.easeOut",
+          onComplete: () => this.tweens.add({ targets: banner, y: 170, alpha: 0, delay: 900, duration: 380, onComplete: () => banner.destroy() })
+        });
+      }
+
+      activateDeadEye() {
+        _deadEyeUntil = Date.now() + 5000;
+        updateHud();
+        this.cameras.main.flash(220, 56, 189, 248, false);
+        const banner = this.add.text(512, 220, "⏱️ DEAD-EYE SLOW MOTION! (5s)", {
+          fontFamily: "sans-serif", fontSize: "36px", fontStyle: "900",
+          color: "#38bdf8", stroke: "#0f172a", strokeThickness: 8
+        }).setOrigin(0.5).setScale(0.4);
+        this.tweens.add({
+          targets: banner, scale: 1.05, duration: 240, ease: "Back.easeOut",
+          onComplete: () => this.tweens.add({ targets: banner, y: 170, alpha: 0, delay: 900, duration: 380, onComplete: () => banner.destroy() })
+        });
+      }
+
+      takeDamage(x, y, reason, withBullets = false) {
+        if (this.isGameOver || !_running) return;
+        _lives = Math.max(0, _lives - 1);
+        _combo = 0; _feverUntil = 0;
+        updateHud();
+        this.cameras.main.shake(260, 0.015);
+        this.cameras.main.flash(240, 220, 38, 38);
+        this.showFloatingScore(x, y - 40, "💔 -1 LIFE!", "#f87171");
+
+        if (_lives <= 0) {
+          _failReason = reason;
+          this.isPaused = true;
+          if (withBullets) this.killed(x, y);
+          else this.levelFail();
+        }
+      }
+
+      showFloatingScore(x, y, text, color = "#fde047") {
+        const txt = this.add.text(x, y, text, {
+          fontFamily: "sans-serif", fontSize: "30px", fontStyle: "900",
+          color, stroke: "#000000", strokeThickness: 6
+        }).setOrigin(0.5);
+        this.tweens.add({ targets: txt, y: y - 55, alpha: 0, duration: 650, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
+      }
+
+      createGoals() {
+        this.goals = []; this.goalsComplete = 0;
+        for (let i = 1; i <= 12; i++) this.goals.push(this.add.image(0, 0, "assets", i));
+        Phaser.Actions.GridAlign(this.goals, { width: 12, height: 1, cellWidth: 80, cellHeight: 36, x: 80, y: 86 });
+      }
+
+      createDoors() {
+        this.doors = [];
+        const doorWidth = 200;
+        const doorSpace = Math.floor((1024 - (doorWidth * 4)) / 5);
+        let x = 100 + doorSpace;
+        const y = 352;
+        for (let i = 1; i <= 4; i++) {
+          this.doors.push(new Door("Door" + i, this, x, y, i));
+          x += doorWidth + doorSpace;
+        }
+      }
+
+      addGold(x, y) {
+        const target = this.goals[this.goalsComplete];
+        if (!target) return;
+        const gold = this.gold.get(x + 50, y + 100);
+        if (!gold) return;
+        gold.setActive(true).setVisible(true);
+        this.sound.play("money");
+        addScore(150);
+        this.showFloatingScore(x, y + 40, "💰+150", "#86efac");
+        this.tweens.add({
+          targets: gold, x: target.x, y: target.y, duration: 600, ease: "Quad.easeOut",
+          onComplete: () => target.setVisible(false)
+        });
+        this.goalsComplete++;
+        _goalsComplete = this.goalsComplete;
+        updateHud();
+        if (this.goalsComplete === 12) this.levelComplete();
+      }
+
+      addHat(x, y, stackPosition) {
+        y = 180 + (30 * (5 - stackPosition));
+        const hat = this.hats.get(x, y);
+        if (!hat) return;
+        hat.setActive(true).setVisible(true).setScale(1).setAlpha(1);
+        this.tweens.add({
+          targets: hat, x: Phaser.Math.RND.between(x - 400, x + 400), y: y - 400, angle: 960,
+          duration: 1000, ease: "Quad.easeOut",
+          onComplete: () => hat.setActive(false).setVisible(false)
+        });
+      }
+
+      levelFail() {
+        if (this.isGameOver) return;
+        this.isGameOver = true; this.isPaused = true;
+        this.sign = this.add.image(512, -200, "assets", "gameOver");
+        this.sound.play("gameOver");
+        this.tweens.add({
+          targets: this.sign, y: 384, ease: "Bounce.easeOut", duration: 950,
+          onComplete: () => finishSession(false)
+        });
+        setTimeout(() => { if (!_settled) finishSession(false); }, 1050);
+      }
+
+      levelComplete() {
+        this.isPaused = true;
+        const bonus = 600 * this.level;
+        addScore(bonus);
+        this.showFloatingScore(512, 260, `🏦 LEVEL ${this.level} CLEAR! +${bonus}`, "#fde047");
+        this.sign = this.add.image(512, -200, "assets", "levelComplete");
+        this.sound.play("levelComplete");
+        this.tweens.add({
+          targets: this.sign, y: 384, ease: "Bounce.easeOut", duration: 1400,
+          onComplete: () => this.time.delayedCall(700, () => { if (_running) this.nextLevel(); })
+        });
+      }
+
+      nextLevel() {
+        this.goals.forEach((goal, index) => { goal.setFrame((index + 1).toString()); goal.setVisible(true); });
+        this.gold.getChildren().forEach((gold) => { gold.setVisible(false); gold.setActive(false); });
+        this.doors.forEach((door) => door.reset(this.game.getTime()));
+        this.goalsComplete = 0; _goalsComplete = 0;
+        if (this.level < 5) this.killDelay -= 0.1;
+        if (this.level < 10) { this.closeDurationLow -= 100; this.closeDurationHigh -= 200; }
+        this.level++; _level = this.level;
+        updateHud();
+        this.levelImage.setFrame(Math.min(12, this.level).toString());
+        this.sign.setVisible(false);
+        this.isPaused = false;
+      }
+
+      killed() {
+        let offsetX = 100;
+        for (let i = 0; i < 3; i++) {
+          const bx = Phaser.Math.RND.between(offsetX, offsetX + 200);
+          const by = Phaser.Math.RND.between(200, 600);
+          const hole = this.add.image(bx, by, "bulletHole").setAlpha(0);
+          this.tweens.add({ targets: hole, alpha: 1, duration: 30, delay: 200 * i });
+          offsetX += 340;
+        }
+        this.levelFail();
+      }
+
+      update(time, delta) {
+        if (!this.isPaused && _running) {
+          for (let i = 0; i < this.doors.length; i++) {
+            if (this.isPaused || !_running) break;
+            this.doors[i].update(time, delta);
+          }
+          const activeRem = Math.max(
+            _feverUntil > 0 ? Math.max(0, Math.ceil((_feverUntil - Date.now()) / 1000)) : 0,
+            _deadEyeUntil > 0 ? Math.max(0, Math.ceil((_deadEyeUntil - Date.now()) / 1000)) : 0
+          );
+          if (activeRem !== this._lastFeverHudSec) {
+            this._lastFeverHudSec = activeRem;
+            if (_feverUntil > 0 && Date.now() >= _feverUntil) _feverUntil = 0;
+            if (_deadEyeUntil > 0 && Date.now() >= _deadEyeUntil) _deadEyeUntil = 0;
+            updateHud();
+          }
+        }
+      }
+    }
+
+    function beginGame() {
+      _score = 0; _level = 1; _goalsComplete = 0;
+      _banditsKilled = 0; _hatsShot = 0; _lives = 3;
+      _combo = 0; _maxCombo = 0; _quickDraws = 0;
+      _feverUntil = 0; _deadEyeUntil = 0; _bossesKilled = 0;
+      _failReason = ""; _running = true; _settled = false;
+      rewardMsg.className = "reward-msg";
+      updateHud();
+
+      if (!_phaserGame) {
+        _phaserGame = new Phaser.Game({
+          type: Phaser.AUTO,
+          width: 1024,
+          height: 768,
+          backgroundColor: "#0e0805",
+          parent: "phaserContainer",
+          scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+          scene: [Boot, Preloader, MainGame]
+        });
+        _phaserGame.sound.mute = _muted;
+      } else {
+        _phaserGame.sound.mute = _muted;
+        const mainScene = _phaserGame.scene.getScene("MainGame");
+        if (mainScene && _phaserGame.scene.isActive("MainGame")) {
+          mainScene.scene.restart();
+        } else {
+          _phaserGame.scene.start("MainGame");
+        }
+      }
     }
 
     async function finishSession(isManual) {
-      running = false;
-      clearInterval(tickId);
-      clearInterval(spawnId);
-      doors = [null, null, null, null];
-      doorEls.forEach((_, i) => renderDoor(i));
+      if (_settled) return;
+      _settled = true;
+      _running = false;
       cashoutBtn.disabled = true;
+      updateHud();
+
+      const statsNote = `무법자 ${_banditsKilled}명 · 퀵드로우 ${_quickDraws}회 · 최대 ${_maxCombo}콤보`;
 
       if (tournamentActive && tCtx) {
         tournamentActive = false;
         rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
-        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        rewardMsg.textContent = `🏆 대회 점수 (${_score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, _score);
         if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · ${statsNote} · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
           rewardMsg.className = "reward-msg show warn";
           rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
@@ -306,55 +876,36 @@
 
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+        rewardMsg.textContent = `🆓 무료 연습 종료 (${_score.toLocaleString()}점 · ${statsNote})! ${_failReason || ""} GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
         return;
       }
+
       const sess = activeSession;
       activeSession = null;
       rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `${isManual ? "🏁 중도 정산" : "💀 게임 오버"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "🤠 임무 종료"} (${_score.toLocaleString()}점) — 비례 GP 정산 중...`;
 
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, _score);
       await refreshStatus();
       if (res.ok) {
         const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | ${statsNote} | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
       } else {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `정산 오류: ${res.error}`;
       }
     }
 
-    function beginGame() {
-      clearInterval(tickId);
-      clearInterval(spawnId);
-      doors = [null, null, null, null];
-      doorEls.forEach((_, i) => renderDoor(i));
-      score = 0;
-      lives = 3;
-      combo = 0;
-      feverUntil = 0;
-      running = true;
-      rewardMsg.className = "reward-msg";
-      updateHUD("서부 은행 방어 시작!");
-      spawnOne();
-      tickId = setInterval(tick, 60);
-      spawnId = setInterval(spawnOne, 950);
-    }
-
-    doorEls.forEach((el, i) => el.addEventListener("click", () => shootDoor(i)));
-    window.addEventListener("keydown", (e) => {
-      const k = e.key.toLowerCase();
-      if (k === "1" || k === "a") shootDoor(0);
-      else if (k === "2" || k === "s") shootDoor(1);
-      else if (k === "3" || k === "d") shootDoor(2);
-      else if (k === "4" || k === "f") shootDoor(3);
+    $("btnMute").addEventListener("click", () => {
+      _muted = !_muted;
+      $("btnMute").textContent = _muted ? "🔇" : "🔊";
+      if (_phaserGame) _phaserGame.sound.mute = _muted;
     });
 
     startPaidBtn.addEventListener("click", async () => {
-      if (running && activeSession) {
+      if (_running && activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 [🏁 정산]을 눌러주세요.";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
         return;
       }
       startPaidBtn.disabled = true;
@@ -379,19 +930,26 @@
     });
 
     startFreeBtn.addEventListener("click", () => {
-      if (running && activeSession) {
+      if (_running && activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 정산해 주세요.";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
         return;
       }
       activeSession = null;
       modeBadge.className = "mode-badge";
-      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      modeBadge.textContent = "🆓 무료 연습 모드 (키보드 1·2·3·4 / A·S·D·F 또는 문 터치)";
       beginGame();
     });
 
     cashoutBtn.addEventListener("click", () => {
-      if (running && (activeSession || tournamentActive)) finishSession(true);
+      if (_running && (activeSession || tournamentActive)) {
+        _failReason = "보안관 임무를 조기 종료하고 정산했습니다.";
+        if (_phaserGame) {
+          const mainScene = _phaserGame.scene.getScene("MainGame");
+          if (mainScene) mainScene.isPaused = true;
+        }
+        finishSession(true);
+      }
     });
 
     refreshStatus();
@@ -399,8 +957,8 @@
       tournamentActive = true;
       modeBadge.className = "mode-badge paid";
       modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
-      beginGame();
     }
+    beginGame();
   </script>
 </body>
 </html>
