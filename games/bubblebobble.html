@@ -1,81 +1,269 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>ONETORIA 버블보블 (Bubble Bobble) — 클래식 거품 포획 액션 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 520px; margin: 0 auto; padding: 12px 12px 58px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
-    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .g-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px 12px 58px;
+    }
+
+    .g-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .g-top-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .icon-btn {
-      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
-      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      width: 33px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92);
+      color: #fff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       transition: all 0.15s;
     }
-    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .icon-btn.on {
+      border-color: var(--gold);
+      background: rgba(245, 197, 66, 0.2);
+      color: var(--gold-light);
+    }
 
     .entry-panel {
       background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 7px; }
-    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
-    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
-    .mode-badge {
-      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
-      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45);
-    }
-    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.84rem; }
+    .entry-info {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      margin-bottom: 7px;
+    }
+
+    .entry-info strong {
+      color: var(--gold-light);
+      font-family: var(--font-mono);
+    }
+
+    .mode-btns {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-badge {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .mode-badge.paid {
+      background: rgba(245, 197, 66, 0.16);
+      color: var(--gold-light);
+      border-color: var(--border-gold);
+    }
+
+    .g-scores {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 7px;
+    }
+
+    .g-stat {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+
+    .g-stat small {
+      display: block;
+      font-size: 0.6rem;
+      color: var(--text-muted);
+    }
+
+    .g-stat strong {
+      font-family: var(--font-display);
+      font-size: 0.84rem;
+    }
 
     .stage-wrap {
-      position: relative; background: #05070e; border: 2px solid #10b981;
-      border-radius: 16px; overflow: hidden;
+      position: relative;
+      background: #05070e;
+      border: 2px solid #10b981;
+      border-radius: 16px;
+      overflow: hidden;
       box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 22px rgba(16, 185, 129, 0.16);
     }
-    #bbCanvas { display: block; width: 100%; height: auto; touch-action: none; image-rendering: pixelated; }
+
+    #bbCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
 
     .go-overlay {
-      position: absolute; inset: 0; background: rgba(5, 7, 16, 0.88); backdrop-filter: blur(5px);
-      display: none; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 20px; z-index: 10;
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 7, 16, 0.88);
+      backdrop-filter: blur(5px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
     }
-    .go-overlay.show { display: flex; }
-    .go-logo { width: 155px; image-rendering: pixelated; margin-bottom: 10px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }
-    .go-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
-    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
-    .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    .go-overlay.show {
+      display: flex;
+    }
+
+    .go-logo {
+      width: 155px;
+      image-rendering: pixelated;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
+    }
+
+    .go-title {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: #f43f5e;
+      margin-bottom: 6px;
+    }
+
+    .go-score {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+    }
+
+    .go-meta {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
 
     /* Arcade Touch Controls */
     .pad-bar {
-      display: grid; grid-template-columns: 1fr 1fr 1.25fr 1.25fr; gap: 7px; margin-top: 9px;
-      user-select: none; -webkit-user-select: none;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr 1.25fr;
+      gap: 7px;
+      margin-top: 9px;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    .pad-btn {
-      padding: 13px 6px; border-radius: 12px; border: 1px solid var(--border-cyan);
-      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.88rem; font-weight: 800;
-      cursor: pointer; touch-action: none; text-align: center; transition: transform 0.08s;
-    }
-    .pad-btn:active, .pad-btn.pressed { transform: scale(0.94); background: rgba(0, 229, 255, 0.28); border-color: #fff; }
-    .pad-btn.jump { border-color: #4ade80; background: rgba(16, 185, 129, 0.2); }
-    .pad-btn.fire { border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light); }
 
-    .ctrl-tip { text-align: center; font-size: 0.68rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
-    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
-    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
-    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    .pad-btn {
+      padding: 13px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92);
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: none;
+      text-align: center;
+      transition: transform 0.08s;
+    }
+
+    .pad-btn:active,
+    .pad-btn.pressed {
+      transform: scale(0.94);
+      background: rgba(0, 229, 255, 0.28);
+      border-color: #fff;
+    }
+
+    .pad-btn.jump {
+      border-color: #4ade80;
+      background: rgba(16, 185, 129, 0.2);
+    }
+
+    .pad-btn.fire {
+      border-color: var(--gold);
+      background: rgba(245, 197, 66, 0.22);
+      color: var(--gold-light);
+    }
+
+    .ctrl-tip {
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+
+    .reward-msg {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 0.83rem;
+      display: none;
+      line-height: 1.5;
+    }
+
+    .reward-msg.show {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+
+    .reward-msg.warn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
   </style>
 </head>
+
 <body>
   <div class="bg-ambient"></div>
   <main class="g-shell">
@@ -133,7 +321,8 @@
     </div>
 
     <div class="ctrl-tip">
-      🦖 <code>←/→</code>(또는 <code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>Space/Z</code> 거품 발사 · <code>P</code> 일시정지 · 🫧 <strong>거품에 갇힌 적을 점프로 터뜨려 연쇄 콤보 &amp; 과일 보너스 획득!</strong>
+      🦖 <code>←/→</code>(또는 <code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>Space/Z</code> 거품 발사 · <code>P</code>
+      일시정지 · 🫧 <strong>거품에 갇힌 적을 점프로 터뜨려 연쇄 콤보 &amp; 과일 보너스 획득!</strong>
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -188,7 +377,7 @@
       syncBgm() {
         if (!this.unlocked) return;
         if (!this.bgmMuted && running && !paused) {
-          if (this.bgm.paused) this.bgm.play().catch(() => {});
+          if (this.bgm.paused) this.bgm.play().catch(() => { });
         } else {
           if (!this.bgm.paused) this.bgm.pause();
         }
@@ -198,7 +387,7 @@
         const pool = this.pools[key];
         if (!pool) return;
         const a = pool.find((el) => el.paused || el.ended) || pool[0];
-        try { a.currentTime = 0; a.playbackRate = rate; a.play().catch(() => {}); } catch (_) {}
+        try { a.currentTime = 0; a.playbackRate = rate; a.play().catch(() => { }); } catch (_) { }
       }
     }
     const audio = new BBAudio();
@@ -219,9 +408,9 @@
     // 5 Classic Hand-Crafted Bubble Bobble Arena Layouts
     // '#' = solid wall/ceiling/floor, '=' = one-way jump-through platform
     const LEVEL_MAPS = [
-      // Round 1: Iconic Classic Bubble Bobble Stage 1
+      // Round 1: Iconic Classic Bubble Bobble Stage 1 (matching top & bottom warp holes)
       [
-        "################################",
+        "#############......#############",
         "##............................##",
         "##............................##",
         "##............................##",
@@ -564,9 +753,15 @@
         }
       }
 
-      // Classic Bubble Bobble Vertical Wrap-Around!
-      if (ent.y > H + 12) ent.y = -10;
-      else if (ent.y < -14) ent.y = H + 8;
+      // Classic Bubble Bobble Vertical Wrap-Around (spawn safely inside arena below ceiling!)
+      if (ent.y > H + 10) {
+        ent.y = T + ent.h * 0.5 + 2;
+        ent.vy = Math.min(ent.vy, 120);
+      } else if (ent.y < T * 0.5) {
+        ent.y = T + ent.h * 0.5 + 2;
+      }
+      // Keep horizontally inside arena walls
+      ent.x = Math.max(T * 2 + ent.w * 0.5, Math.min(W - T * 2 - ent.w * 0.5, ent.x));
     }
 
     function spawnFloatText(x, y, text, color = "#fde047", size = 11) {
@@ -1298,5 +1493,5 @@
     requestAnimationFrame(frame);
   </script>
 </body>
-</html>
 
+</html>
