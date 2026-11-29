@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+    <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#071e2b"/><stop offset="55%" stop-color="#0d2e29"/><stop offset="100%" stop-color="#21180b"/></linearGradient></defs>
+    <rect width="600" height="360" fill="url(#bg)"/>
+    <!-- Topographic map rings -->
+    <g fill="none" stroke="#10b981" stroke-opacity="0.22" stroke-width="2">
+      <ellipse cx="440" cy="160" rx="150" ry="100"/><ellipse cx="440" cy="160" rx="108" ry="70"/><ellipse cx="440" cy="160" rx="64" ry="42"/>
+    </g>
+    <!-- Compass & Treasure Pin -->
+    <g transform="translate(440,160)">
+      <polygon points="0,-68 14,-14 68,0 14,14 0,68 -14,14 -68,0 -14,-14" fill="#facc15" fill-opacity="0.22" stroke="#facc15" stroke-width="2"/>
+      <circle r="16" fill="#00e5ff" stroke="#fff" stroke-width="3"/>
+    </g>
+  </svg>

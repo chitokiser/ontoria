@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+    <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a1628"/><stop offset="60%" stop-color="#0d2b3e"/><stop offset="100%" stop-color="#1e1318"/></linearGradient></defs>
+    <rect width="600" height="360" fill="url(#bg)"/>
+    <!-- Pool tile perspective grid -->
+    <g stroke="#38bdf8" stroke-opacity="0.18" stroke-width="1.5">
+      <line x1="0" y1="220" x2="600" y2="220"/><line x1="0" y1="265" x2="600" y2="265"/><line x1="0" y1="320" x2="600" y2="320"/>
+      <line x1="300" y1="150" x2="40" y2="360"/><line x1="300" y1="150" x2="200" y2="360"/><line x1="300" y1="150" x2="400" y2="360"/><line x1="300" y1="150" x2="560" y2="360"/>
+    </g>
+    <!-- 8x Sniper Scope Reticle -->
+    <g transform="translate(430,145)" stroke="#00e5ff" fill="none">
+      <circle r="92" stroke-width="2.5" opacity="0.8"/>
+      <circle r="52" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.6"/>
+      <line x1="-120" y1="0" x2="-16" y2="0" stroke-width="2"/><line x1="16" y1="0" x2="120" y2="0" stroke-width="2"/>
+      <line x1="0" y1="-120" x2="0" y2="-16" stroke-width="2"/><line x1="0" y1="16" x2="0" y2="120" stroke-width="2"/>
+      <circle r="5" fill="#f43f5e" stroke="none"/>
+    </g>
+  </svg>

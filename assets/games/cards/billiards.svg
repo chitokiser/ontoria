@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+    <defs>
+      <radialGradient id="felt" cx="70%" cy="40%" r="70%"><stop offset="0%" stop-color="#0f766e"/><stop offset="65%" stop-color="#064e3b"/><stop offset="100%" stop-color="#04241d"/></radialGradient>
+    </defs>
+    <rect width="600" height="360" fill="url(#felt)"/>
+    <rect x="14" y="14" width="572" height="332" rx="22" fill="none" stroke="#78350f" stroke-width="18"/>
+    <circle cx="576" cy="24" r="20" fill="#020617"/><circle cx="576" cy="336" r="20" fill="#020617"/>
+    <!-- Pool balls -->
+    <circle cx="430" cy="145" r="36" fill="#0f172a"/><circle cx="430" cy="145" r="15" fill="#fff"/><text x="430" y="151" text-anchor="middle" fill="#0f172a" font-family="Orbitron,sans-serif" font-weight="900" font-size="16">8</text>
+    <circle cx="495" cy="185" r="34" fill="#ef4444"/><circle cx="484" cy="174" r="8" fill="#fff" opacity="0.45"/>
+    <circle cx="495" cy="108" r="34" fill="#facc15"/><circle cx="484" cy="97" r="8" fill="#fff" opacity="0.45"/>
+    <circle cx="355" cy="215" r="34" fill="#f8fafc"/><circle cx="345" cy="204" r="9" fill="#e2e8f0"/>
+    <!-- Cue stick -->
+    <line x1="170" y1="320" x2="322" y2="232" stroke="#d97706" stroke-width="10" stroke-linecap="round"/>
+    <line x1="308" y1="240" x2="325" y2="230" stroke="#38bdf8" stroke-width="10" stroke-linecap="round"/>
+  </svg>

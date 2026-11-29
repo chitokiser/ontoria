@@ -78,25 +78,73 @@
       display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
     }
     .g-card {
-      display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 16px;
-      background: var(--bg-card); border: 1px solid var(--border-subtle);
-      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      position: relative; overflow: hidden; isolation: isolate;
+      display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 18px;
+      background: #071024; border: 1px solid var(--border-subtle);
+      min-height: 224px;
+      transition: transform 0.28s cubic-bezier(.22,1,.36,1), border-color 0.25s, box-shadow 0.25s;
     }
-    .g-card:hover { transform: translateY(-4px); border-color: var(--border-gold); box-shadow: var(--shadow-gold); }
-    .g-card.native { border-color: var(--border-cyan); background: linear-gradient(160deg, rgba(13, 28, 54, 0.88), rgba(7, 13, 28, 0.92)); }
-    .g-card-top { display: flex; justify-content: space-between; align-items: center; }
-    .g-card-icon { font-size: 2rem; }
+    .g-card::before {
+      content: ""; position: absolute; inset: 0; z-index: -2;
+      background-image: var(--card-bg, none);
+      background-size: cover; background-position: center;
+      filter: brightness(0.62) saturate(1.18);
+      transform: scale(1.01);
+      transition: transform 0.55s cubic-bezier(.22,1,.36,1), filter 0.35s ease;
+    }
+    .g-card::after {
+      content: ""; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(
+        180deg,
+        rgba(6, 13, 30, 0.28) 0%,
+        rgba(6, 13, 30, 0.62) 45%,
+        rgba(4, 9, 22, 0.94) 100%
+      );
+      transition: background 0.3s ease;
+    }
+    .g-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--border-gold);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 197, 66, 0.22);
+    }
+    .g-card:hover::before {
+      transform: scale(1.09);
+      filter: brightness(0.76) saturate(1.3);
+    }
+    .g-card.native { border-color: rgba(0, 229, 255, 0.34); }
+    .g-card-accent {
+      position: absolute; right: 14px; top: 44px; height: 72px; width: auto;
+      z-index: -1; pointer-events: none; image-rendering: pixelated;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75));
+      opacity: 0.92; transition: transform 0.4s cubic-bezier(.22,1,.36,1);
+    }
+    .g-card:hover .g-card-accent { transform: translateY(-4px) scale(1.08); }
+    .g-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .g-card-icon {
+      font-size: 1.7rem; width: 42px; height: 42px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(6, 14, 34, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
     .g-pill {
-      font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700;
-      padding: 3px 9px; border-radius: 999px;
-      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+      font-size: 0.69rem; font-family: var(--font-mono); font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(5, 14, 34, 0.78); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.48);
+      backdrop-filter: blur(6px);
     }
-    .g-card h3 { font-size: 1.08rem; font-weight: 800; margin-top: 4px; }
-    .g-card p { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.55; flex: 1; }
+    .g-card h3 {
+      font-size: 1.1rem; font-weight: 900; margin-top: 12px; color: #f8fafc;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+    .g-card p {
+      font-size: 0.83rem; color: #dbeafe; line-height: 1.55; flex: 1;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
     .g-card-cta {
-      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle);
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.14);
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      font-size: 0.82rem; font-weight: 800; color: var(--gold);
+      font-size: 0.82rem; font-weight: 800; color: var(--gold-light);
     }
 
     .tourney-banner {
@@ -242,7 +290,7 @@
     </div>
 
     <div class="hub-grid">
-      <a class="g-card native" href="./games/tetris.html">
+      <a class="g-card native" href="./games/tetris.html" style="--card-bg: url('./assets/games/cards/tetris.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🧱</span>
           <span class="g-pill">💣폭파 · ❄️슬로우 · ⚡I</span>
@@ -255,7 +303,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/2048.html">
+      <a class="g-card native" href="./games/2048.html" style="--card-bg: url('./assets/games/cards/2048.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🔢</span>
           <span class="g-pill">🔨망치 · ↩️되돌리기 · 🔀섞기</span>
@@ -268,7 +316,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/suika.html">
+      <a class="g-card native" href="./games/suika.html" style="--card-bg: url('./assets/games/cards/suika.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🍉</span>
           <span class="g-pill">🔨망치 · 🌀섞기 · 🎲교체</span>
@@ -281,7 +329,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/memory.html">
+      <a class="g-card native" href="./games/memory.html" style="--card-bg: url('./assets/games/cards/memory.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🧠</span>
           <span class="g-pill">4×6 · 2초 타이머</span>
@@ -294,7 +342,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/bankpanic.html">
+      <a class="g-card native" href="./games/bankpanic.html" style="--card-bg: url('./assets/games/bank-panic/background.png');">
         <div class="g-card-top">
           <span class="g-card-icon">🤠</span>
           <span class="g-pill">⚡퀵드로우 · 🔥피버 ×2</span>
@@ -307,7 +355,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/relay.html">
+      <a class="g-card native" href="./games/relay.html" style="--card-bg: url('./assets/games/cards/relay.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🏃</span>
           <span class="g-pill">400m · 5대 스킬</span>
@@ -320,7 +368,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/billiards.html">
+      <a class="g-card native" href="./games/billiards.html" style="--card-bg: url('./assets/games/cards/billiards.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🎱</span>
           <span class="g-pill">S티어 · 7개 모드</span>
@@ -333,7 +381,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/shmup.html">
+      <a class="g-card native" href="./games/shmup.html" style="--card-bg: url('./assets/games/cards/shmup.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🚀</span>
           <span class="g-pill">🤖AI 오토 · 탄막 · 보스</span>
@@ -346,7 +394,8 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/1942.html">
+      <a class="g-card native" href="./games/1942.html" style="--card-bg: url('./assets/games/1942/images/pacific_bg.jpg');">
+        <img class="g-card-accent" src="./assets/games/1942/images/super_ace.png" alt="" aria-hidden="true" />
         <div class="g-card-top">
           <span class="g-card-icon">✈️</span>
           <span class="g-pill">클래식 1942 · 보스 폭격기</span>
@@ -359,20 +408,21 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/bubblebobble.html">
+      <a class="g-card native" href="./games/bubblebobble.html" style="--card-bg: url('./assets/games/cards/bubblebobble.svg');">
+        <img class="g-card-accent" src="./assets/games/bubblebobble/BubbleCharacter.png" alt="" aria-hidden="true" style="height:56px; top:52px;" />
         <div class="g-card-top">
           <span class="g-card-icon">🫧</span>
-          <span class="g-pill">클래식 버블보블 · 연쇄 콤보</span>
+          <span class="g-pill">클래식 버블보블 · 99라운드</span>
         </div>
         <h3>ONETORIA 버블보블</h3>
-        <p>버블룬·보블룬으로 거품을 쏴 몬스터를 가두고 연쇄 터뜨리기! 버블 점프·과일 보너스·5개 클래식 아레나 라운드 지원.</p>
+        <p>버블룬·보블룬으로 거품을 쏴 몬스터를 가두고 연쇄 터뜨리기! 버블 점프·과일 보너스·99개 클래식 아레나 라운드 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
           <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 500 GP</span>
         </div>
       </a>
 
-      <a class="g-card native" href="./games/wonderboy.html">
+      <a class="g-card native" href="./games/wonderboy.html" style="--card-bg: url('./assets/games/wonderboy/sprites/menu1.png');">
         <div class="g-card-top">
           <span class="g-card-icon">🪓</span>
           <span class="g-pill">클래식 원더보이 · 스케이트보드</span>
@@ -385,20 +435,21 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/fps.html">
+      <a class="g-card native" href="./games/fps.html" style="--card-bg: url('./assets/games/cards/fps.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🔫</span>
           <span class="g-pill">3D WebGL FPS · Pool Day</span>
         </div>
         <h3>ONETORIA 3D 택티컬 FPS</h3>
-        <p>카스 Pool Day 3D 아레나에서 Galil 돌격소총·8배 줌 AWP 저격총·M9 나이프로 매 라운드 AI 보스와 분대를 제압!</p>
+        <p>카스 Pool Day 3D 아레나에서 Galil 돌격소총·8배 줌 AWP 저격총·수류탄·레이더로 매 라운드 AI 보스와 분대를 제압!</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
           <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 500 GP</span>
         </div>
       </a>
 
-      <a class="g-card native" href="./games/fighter.html">
+      <a class="g-card native" href="./games/fighter.html" style="--card-bg: url('./assets/games/fighter/arenas/arena0.png');">
+        <img class="g-card-accent" src="./assets/games/fighter/raiden/stand/0.png" alt="" aria-hidden="true" style="height:90px; top:32px; right:16px;" />
         <div class="g-card-top">
           <span class="g-card-icon">🥊</span>
           <span class="g-pill">8인 실사 격투 · 14종 기술</span>
@@ -411,7 +462,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/hexgl.html">
+      <a class="g-card native" href="./games/hexgl.html" style="--card-bg: url('./assets/games/hexgl/cover.jpg');">
         <div class="g-card-top">
           <span class="g-card-icon">🏎️</span>
           <span class="g-pill">3D WebGL · AI 배틀 레이싱</span>
@@ -424,7 +475,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/dogfight.html">
+      <a class="g-card native" href="./games/dogfight.html" style="--card-bg: url('./assets/games/dogfight/preview.jpg');">
         <div class="g-card-top">
           <span class="g-card-icon">✈️</span>
           <span class="g-pill">3D F-22 · AIM-120C 미사일</span>
@@ -437,7 +488,7 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/worldmap.html">
+      <a class="g-card native" href="./games/worldmap.html" style="--card-bg: url('./assets/games/cards/worldmap.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🗺️</span>
           <span class="g-pill">GPS RPG · 마법 5종</span>
