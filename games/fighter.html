@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 아케이드 격투 (Mortal Combat Arena) — 실사 스프라이트 · 콤보 · 필살기 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 640px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(36, 12, 24, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
+
+    .char-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+    .c-btn {
+      padding: 6px 8px; border-radius: 9px; border: 1px solid var(--border-subtle);
+      background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.74rem; font-weight: 800;
+      cursor: pointer; text-align: center; transition: all 0.14s;
+    }
+    .c-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.2); box-shadow: 0 0 12px rgba(0, 229, 255, 0.24); }
+    .c-btn.kano.active { border-color: #f43f5e; background: rgba(244, 63, 94, 0.22); box-shadow: 0 0 12px rgba(244, 63, 94, 0.26); }
+
+    .stage-wrap {
+      position: relative; background: #09040c; border: 2px solid #f43f5e;
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 24px rgba(244, 63, 94, 0.18);
+    }
+    #fightCanvas { display: block; width: 100%; height: auto; touch-action: none; image-rendering: pixelated; }
+
+    .go-overlay {
+      position: absolute; inset: 0; background: rgba(5, 6, 14, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    .pad-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 9px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .pad-btn {
+      padding: 11px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.78rem; font-weight: 800;
+      cursor: pointer; touch-action: none; text-align: center;
+    }
+    .pad-btn:active, .pad-btn.pressed { transform: scale(0.94); background: rgba(0, 229, 255, 0.28); border-color: #fff; }
+    .pad-btn.atk { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+    .pad-btn.sup { border-color: #f43f5e; background: rgba(244, 63, 94, 0.24); color: #fda4af; }
+
+    .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #fda4af;">🥊 MORTAL ARENA</span>
+      <div class="g-top-right">
+        <button id="btnBgm" class="icon-btn on" type="button" title="BGM 켜기/끄기 (M)">🎵</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🥊 클래식 실사 아케이드 격투 · 콤보 · 가드 · 필살기 연승 도전!</div>
+
+    <div class="char-bar">
+      <button id="pickSubzero" class="c-btn active" type="button">❄️ SUB-ZERO (밸런스 · 빠른 킥)</button>
+      <button id="pickKano" class="c-btn kano" type="button">🔥 KANO (파워 · 강력한 어퍼컷)</button>
+    </div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>ROUND / WINS</small><strong id="roundVal">R1 · 0승</strong></div>
+      <div class="g-stat"><small>MAX COMBO</small><strong id="comboVal" class="text-gold">0 HIT</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="fightCanvas" width="600" height="360"></canvas>
+      <div class="go-overlay" id="goOverlay">
+        <div class="go-title" id="goTitle">K.O. — DEFEAT</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">0연승 · MAX COMBO 0</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad-grid">
+      <button class="pad-btn" id="padLeft" type="button">◀</button>
+      <button class="pad-btn" id="padRight" type="button">▶</button>
+      <button class="pad-btn" id="padGuard" type="button">🛡️가드</button>
+      <button class="pad-btn atk" id="padPunch" type="button">👊펀치</button>
+      <button class="pad-btn atk" id="padKick" type="button">🦵킥</button>
+      <button class="pad-btn sup" id="padSpecial" type="button">🔥필살</button>
+    </div>
+
+    <div class="ctrl-tip">
+      🕹️ <code>←/→</code>(<code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>↓/S</code> 가드 · <code>J/Z</code> 펀치 · <code>K/X</code> 킥 · <code>L/C/Space</code> 어퍼컷/초필살기 (게이지 100% 시 대폭발!)
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    // =========================================================================
+    // 1. REALISTIC ARCADE FIGHTER SPRITE LOADER (from mgechev/mk.js)
+    // =========================================================================
+    const ASSET = "../assets/games/fighter/";
+    const FRAME_COUNTS = {
+      subzero: { stand: 9, walking: 9, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 8, "low-kick": 6, "high-kick": 7, uppercut: 5, "spin-kick": 8, endure: 3, fall: 7, win: 10 },
+      kano:    { stand: 9, walking: 9, jumping: 6, blocking: 3, "low-punch": 5, "high-punch": 8, "low-kick": 6, "high-kick": 7, uppercut: 6, "spin-kick": 8, endure: 3, fall: 7, win: 10 }
+    };
+
+    const arenas = [new Image(), new Image()];
+    arenas[0].src = ASSET + "arenas/arena0.png";
+    arenas[1].src = ASSET + "arenas/arena1.png";
+
+    const sprites = { subzero: {}, kano: {} };
+    for (const f of ["subzero", "kano"]) {
+      for (const [mv, cnt] of Object.entries(FRAME_COUNTS[f])) {
+        sprites[f][mv] = [];
+        for (let i = 0; i < cnt; i++) {
+          const im = new Image();
+          im.src = `${ASSET}${f}/${mv}/${i}.png`;
+          sprites[f][mv].push(im);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 2. WEB AUDIO ARCADE FIGHTING SOUND & SYNTH BGM ENGINE
+    // =========================================================================
+    class FightAudio {
+      constructor() {
+        this.ctx = null; this.noiseBuf = null;
+        this.sfxMuted = false; this.bgmMuted = false;
+        this.bgmTimer = null; this.step = 0;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          const sr = this.ctx.sampleRate;
+          this.noiseBuf = this.ctx.createBuffer(1, sr, sr);
+          const d = this.noiseBuf.getChannelData(0);
+          for (let i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        if (!this.bgmTimer) this.startBgm();
+      }
+      tone(f1, f2, dur, type, vol) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(now); o.stop(now + dur + 0.02);
+      }
+      noise(dur, freq, q, vol, type = "bandpass") {
+        if (!this.ctx || !this.noiseBuf) return;
+        const now = this.ctx.currentTime;
+        const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+        const fl = this.ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(freq, now); fl.Q.value = q;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        s.connect(fl); fl.connect(g); g.connect(this.ctx.destination);
+        s.start(now); s.stop(now + dur + 0.02);
+      }
+      whoosh() { if (this.sfxMuted) return; this.noise(0.08, 1600, 1.4, 0.14); }
+      hit(heavy = false) {
+        if (this.sfxMuted) return;
+        this.tone(heavy ? 130 : 185, 34, heavy ? 0.2 : 0.11, "sawtooth", heavy ? 0.28 : 0.2);
+        this.noise(heavy ? 0.18 : 0.1, heavy ? 900 : 1400, 0.8, heavy ? 0.3 : 0.2, "lowpass");
+      }
+      block() {
+        if (this.sfxMuted) return;
+        this.tone(620, 280, 0.07, "square", 0.12);
+        this.noise(0.06, 2600, 2.0, 0.12);
+      }
+      superMove() {
+        if (this.sfxMuted) return;
+        [330, 440, 660, 880].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.15, 0.14, "sawtooth", 0.14), i * 40));
+      }
+      ko() {
+        if (this.sfxMuted) return;
+        this.tone(120, 28, 0.55, "sawtooth", 0.32);
+        this.noise(0.45, 700, 0.7, 0.28, "lowpass");
+      }
+      winFanfare() {
+        if (this.sfxMuted) return;
+        [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, f, 0.22, "triangle", 0.15), i * 95));
+      }
+      startBgm() {
+        // Intense 142 BPM arcade fighting bassline
+        const bass = [82.4, 82.4, 98, 82.4, 110, 82.4, 98, 73.4, 82.4, 82.4, 123.5, 110, 98, 82.4, 73.4, 65.4];
+        const tick = () => {
+          if (this.ctx && this.ctx.state === "running" && !this.bgmMuted && running) {
+            const s = this.step % bass.length;
+            this.tone(bass[s], bass[s] * 0.96, 0.12, "sawtooth", 0.045);
+            if (s % 4 === 0) this.tone(110, 36, 0.09, "sine", 0.09);
+            if (s % 4 === 2) this.noise(0.06, 2000, 1.0, 0.04);
+            this.step++;
+          }
+          this.bgmTimer = setTimeout(tick, 110);
+        };
+        tick();
+      }
+    }
+    const audio = new FightAudio();
+
+    // =========================================================================
+    // 3. CANVAS & FIGHTING MECHANICS
+    // =========================================================================
+    const W = 600, H = 360, FLOOR_Y = 318;
+    const canvas = document.getElementById("fightCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = false;
+
+    const MOVES = {
+      "high-punch": { dmg: 9,  reach: 74, dur: 0.32, hitAt: 0.14, knock: 14, heavy: false, spGain: 12 },
+      "low-punch":  { dmg: 8,  reach: 70, dur: 0.28, hitAt: 0.12, knock: 10, heavy: false, spGain: 10 },
+      "high-kick":  { dmg: 13, reach: 88, dur: 0.40, hitAt: 0.18, knock: 22, heavy: false, spGain: 15 },
+      "spin-kick":  { dmg: 17, reach: 96, dur: 0.48, hitAt: 0.22, knock: 34, heavy: true,  spGain: 18 },
+      "uppercut":   { dmg: 22, reach: 82, dur: 0.52, hitAt: 0.20, knock: 46, heavy: true,  spGain: 20 }
+    };
+
+    let running = false, roundState = "fight"; // fight | ko | next
+    let roundNum = 1, wins = 0, score = 0, maxCombo = 0;
+    let roundTimer = 60, stateTimer = 0, hitStop = 0, shake = 0;
+    let playerChar = "subzero";
+
+    function createFighter(charId, x, facing) {
+      return {
+        charId, x, y: FLOOR_Y, vx: 0, vy: 0, facing,
+        hp: 100, maxHp: 100, superGauge: 0,
+        state: "stand", animTime: 0,
+        moveName: null, moveTimer: 0, moveHitDone: false, isSuperMove: false,
+        hurtTimer: 0, blocking: false,
+        combo: 0, comboTimer: 0,
+        aiCd: 0.45
+      };
+    }
+
+    let p1 = createFighter("subzero", 170, 1);
+    let ai = createFighter("kano", 430, -1);
+    let particles = [];
+    let banners = [];
+
+    const keys = {};
+    const touch = { left: false, right: false, guard: false };
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    const $ = (id) => document.getElementById(id);
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+    const goOverlay = $("goOverlay");
+
+    function spawnSparks(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 210;
+        particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 40, r: 2.5 + Math.random() * 3, color, life: 0.32 + Math.random() * 0.22, maxLife: 0.54 });
+      }
+    }
+
+    function startAttack(f, moveName, isSuper = false) {
+      if (f.moveName || f.hurtTimer > 0 || f.state === "fall" || f.state === "win") return;
+      f.moveName = moveName;
+      f.state = moveName;
+      f.animTime = 0;
+      f.moveTimer = MOVES[moveName].dur;
+      f.moveHitDone = false;
+      f.isSuperMove = isSuper;
+      f.blocking = false;
+      if (isSuper) {
+        f.superGauge = 0;
+        audio.superMove();
+        shake = 8;
+        banners.push({ text: f === p1 ? "🔥 SUPER FINISHER!" : "⚡ ENEMY SUPER!", color: "#fde047", life: 0.9 });
+      } else {
+        audio.whoosh();
+      }
+    }
+
+    // =========================================================================
+    // 4. SMART FIGHTING AI (Distance, Guard, Punish, Round Scaling)
+    // =========================================================================
+    function updateAI(dt) {
+      if (roundState !== "fight" || ai.hurtTimer > 0 || ai.moveName) return;
+      const dx = p1.x - ai.x;
+      const dist = Math.abs(dx);
+      const diff = Math.min(1, 0.25 + (roundNum - 1) * 0.14);
+
+      ai.aiCd -= dt;
+      ai.blocking = false;
+
+      // Reactive guard when player attacks nearby
+      if (p1.moveName && dist < 105 && Math.random() < diff * 0.65) {
+        ai.blocking = true;
+        ai.state = "blocking";
+        ai.vx = 0;
+        return;
+      }
+
+      if (dist > 82) {
+        ai.vx = Math.sign(dx) * (125 + roundNum * 10);
+        if (ai.y >= FLOOR_Y) ai.state = "walking";
+      } else {
+        ai.vx = 0;
+        if (ai.y >= FLOOR_Y) ai.state = "stand";
+        if (ai.aiCd <= 0) {
+          const r = Math.random();
+          if (ai.superGauge >= 100 && r < 0.55) {
+            startAttack(ai, "uppercut", true);
+          } else if (r < 0.35) {
+            startAttack(ai, "high-punch");
+          } else if (r < 0.68) {
+            startAttack(ai, "high-kick");
+          } else if (r < 0.88) {
+            startAttack(ai, "spin-kick");
+          } else {
+            startAttack(ai, "uppercut");
+          }
+          ai.aiCd = Math.max(0.28, 0.92 - roundNum * 0.08) + Math.random() * 0.35;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. UPDATE LOOP
+    // =========================================================================
+    function updateFighter(f, opp, dt) {
+      f.animTime += dt;
+      if (f.comboTimer > 0) {
+        f.comboTimer -= dt;
+        if (f.comboTimer <= 0) f.combo = 0;
+      }
+
+      if (f.hurtTimer > 0) {
+        f.hurtTimer -= dt;
+        f.x += f.vx * dt;
+        f.vx *= 0.86;
+        if (f.hurtTimer <= 0 && f.hp > 0) f.state = "stand";
+      } else if (f.moveName) {
+        const m = MOVES[f.moveName];
+        f.moveTimer -= dt;
+        const elapsed = m.dur - f.moveTimer;
+        if (!f.moveHitDone && elapsed >= m.hitAt) {
+          f.moveHitDone = true;
+          const dist = Math.abs(f.x - opp.x);
+          const facingOpp = Math.sign(opp.x - f.x) === f.facing || dist < 24;
+          if (facingOpp && dist <= m.reach && Math.abs(f.y - opp.y) < 75 && opp.hp > 0) {
+            const mult = f.isSuperMove ? 1.85 : 1.0;
+            const rawDmg = Math.round(m.dmg * mult);
+            if (opp.blocking && !f.isSuperMove) {
+              const chip = Math.max(2, Math.round(rawDmg * 0.2));
+              opp.hp = Math.max(0, opp.hp - chip);
+              opp.x += f.facing * 12;
+              audio.block();
+              spawnSparks((f.x + opp.x) / 2, opp.y - 82, "#38bdf8", 8);
+            } else {
+              opp.hp = Math.max(0, opp.hp - rawDmg);
+              opp.moveName = null;
+              opp.hurtTimer = m.heavy || f.isSuperMove ? 0.38 : 0.24;
+              opp.state = opp.hp <= 0 ? "fall" : "endure";
+              opp.animTime = 0;
+              opp.vx = f.facing * (m.knock * (f.isSuperMove ? 5.5 : 4.2));
+              if (f.moveName === "uppercut") opp.vy = -210;
+
+              f.superGauge = Math.min(100, f.superGauge + m.spGain);
+              opp.superGauge = Math.min(100, opp.superGauge + 8);
+              f.combo++;
+              f.comboTimer = 1.8;
+              if (f === p1) {
+                maxCombo = Math.max(maxCombo, f.combo);
+                score += rawDmg * 15 + f.combo * 35;
+              }
+              hitStop = m.heavy || f.isSuperMove ? 0.065 : 0.03;
+              shake = m.heavy || f.isSuperMove ? 10 : 4.5;
+              audio.hit(m.heavy || f.isSuperMove);
+              spawnSparks((f.x + opp.x) / 2, opp.y - 86, f.isSuperMove ? "#fde047" : "#f43f5e", f.isSuperMove ? 24 : 13);
+
+              if (opp.hp <= 0) handleKO(f === p1);
+            }
+          }
+        }
+        if (f.moveTimer <= 0) {
+          f.moveName = null;
+          f.isSuperMove = false;
+          if (f.hp > 0) f.state = "stand";
+        }
+      } else {
+        f.x += f.vx * dt;
+      }
+
+      // Jump gravity
+      if (f.y < FLOOR_Y || f.vy < 0) {
+        f.vy += 980 * dt;
+        f.y += f.vy * dt;
+        if (f.y >= FLOOR_Y) {
+          f.y = FLOOR_Y; f.vy = 0;
+          if (!f.moveName && f.hurtTimer <= 0 && f.hp > 0) f.state = "stand";
+        }
+      }
+
+      // Arena bounds & auto-face opponent
+      f.x = Math.max(46, Math.min(W - 46, f.x));
+      if (!f.moveName && f.hurtTimer <= 0 && f.hp > 0 && opp.hp > 0) {
+        f.facing = opp.x >= f.x ? 1 : -1;
+      }
+    }
+
+    function handleKO(playerWon) {
+      if (roundState !== "fight") return;
+      roundState = "ko";
+      stateTimer = 2.4;
+      audio.ko();
+      shake = 14;
+      if (playerWon) {
+        wins++;
+        const bonus = 1000 * roundNum + Math.round(p1.hp * 12);
+        score += bonus;
+        p1.state = "win"; p1.animTime = 0;
+        ai.state = "fall"; ai.animTime = 0;
+        audio.winFanfare();
+        banners.push({ text: p1.hp === p1.maxHp ? `👑 PERFECT K.O.! +${bonus}` : `🏆 K.O. VICTORY! +${bonus}`, color: "#fde047", life: 2.3 });
+      } else {
+        ai.state = "win"; ai.animTime = 0;
+        p1.state = "fall"; p1.animTime = 0;
+        banners.push({ text: "💀 K.O. — DEFEAT!", color: "#f43f5e", life: 2.3 });
+      }
+      updateHud();
+    }
+
+    function update(dt) {
+      if (!running) return;
+      if (hitStop > 0) { hitStop -= dt; return; }
+
+      // Particles & banners
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 380 * dt; p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = banners.length - 1; i >= 0; i--) {
+        banners[i].life -= dt;
+        if (banners[i].life <= 0) banners.splice(i, 1);
+      }
+
+      if (roundState === "ko") {
+        p1.animTime += dt; ai.animTime += dt;
+        stateTimer -= dt;
+        if (stateTimer <= 0) {
+          if (p1.hp > 0) {
+            roundNum++;
+            startRound();
+          } else {
+            finishSession(false);
+          }
+        }
+        return;
+      }
+
+      roundTimer = Math.max(0, roundTimer - dt);
+      if (roundTimer <= 0) { handleKO(p1.hp >= ai.hp); return; }
+
+      // Player Controls (e.code + e.key for Korean IME safety)
+      const left = keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"] || touch.left;
+      const right = keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"] || touch.right;
+      const jump = keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"];
+      const guard = keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"] || touch.guard;
+
+      if (!p1.moveName && p1.hurtTimer <= 0) {
+        p1.blocking = !!guard && p1.y >= FLOOR_Y;
+        if (p1.blocking) {
+          p1.vx = 0; p1.state = "blocking";
+        } else {
+          if (left && !right) { p1.vx = -195; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+          else if (right && !left) { p1.vx = 195; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+          else { p1.vx = 0; if (p1.y >= FLOOR_Y) p1.state = "stand"; }
+          if (jump && p1.y >= FLOOR_Y) { p1.vy = -440; p1.state = "jumping"; p1.animTime = 0; }
+        }
+      }
+
+      updateAI(dt);
+      updateFighter(p1, ai, dt);
+      updateFighter(ai, p1, dt);
+      updateHud();
+    }
+
+    // =========================================================================
+    // 6. RENDERER
+    // =========================================================================
+    function drawFighter(f) {
+      const frames = sprites[f.charId][f.state] || sprites[f.charId].stand;
+      const fps = f.moveName ? 18 : (f.state === "fall" || f.state === "win" ? 9 : 11);
+      const rawIdx = Math.floor(f.animTime * fps);
+      const idx = (f.state === "fall" || f.state === "win" || f.state === "blocking" || f.moveName)
+        ? Math.min(frames.length - 1, rawIdx)
+        : (rawIdx % frames.length);
+      const im = frames[idx];
+
+      // Floor shadow
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath();
+      ctx.ellipse(f.x, FLOOR_Y + 4, 34, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (!im || !im.complete || !im.naturalWidth) return;
+      const scale = 1.65;
+      const dw = im.naturalWidth * scale;
+      const dh = im.naturalHeight * scale;
+
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      if (f.facing < 0) ctx.scale(-1, 1);
+      if (f.isSuperMove) ctx.filter = "drop-shadow(0 0 12px #fde047) brightness(1.3)";
+      else if (f.hurtTimer > 0 && Math.floor(performance.now() / 45) % 2 === 0) ctx.filter = "brightness(2.2)";
+      ctx.drawImage(im, -dw / 2, -dh, dw, dh);
+      ctx.filter = "none";
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+      if (shake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        shake *= 0.84;
+      } else shake = 0;
+
+      // 1) Arena Background
+      const ar = arenas[(roundNum - 1) % arenas.length];
+      if (ar.complete && ar.naturalWidth) {
+        ctx.drawImage(ar, 0, 0, W, H);
+      } else {
+        ctx.fillStyle = "#180a24"; ctx.fillRect(0, 0, W, H);
+      }
+
+      // 2) Fighters
+      drawFighter(ai);
+      drawFighter(p1);
+
+      // 3) Hit Sparks
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 4) Classic Arcade Top Health & Super Bars
+      ctx.save();
+      // P1 HP
+      ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(16, 14, 232, 18);
+      ctx.fillStyle = p1.hp > 30 ? "#22c55e" : "#ef4444";
+      ctx.fillRect(18, 16, 228 * (p1.hp / p1.maxHp), 14);
+      ctx.fillStyle = "#fff"; ctx.font = "900 10px 'Orbitron', sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(p1.charId.toUpperCase(), 22, 26.5);
+      // P1 Super
+      ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(16, 35, 160, 7);
+      ctx.fillStyle = p1.superGauge >= 100 ? "#fde047" : "#38bdf8";
+      ctx.fillRect(17, 36, 158 * (p1.superGauge / 100), 5);
+
+      // Timer
+      ctx.fillStyle = "#fde047"; ctx.font = "900 22px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
+      ctx.strokeText(String(Math.ceil(roundTimer)).padStart(2, "0"), W / 2, 31);
+      ctx.fillText(String(Math.ceil(roundTimer)).padStart(2, "0"), W / 2, 31);
+
+      // AI HP
+      ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(W - 248, 14, 232, 18);
+      const aiW = 228 * (ai.hp / ai.maxHp);
+      ctx.fillStyle = ai.hp > 30 ? "#f43f5e" : "#fb923c";
+      ctx.fillRect(W - 18 - aiW, 16, aiW, 14);
+      ctx.fillStyle = "#fff"; ctx.font = "900 10px 'Orbitron', sans-serif"; ctx.textAlign = "right";
+      ctx.fillText(`AI ${ai.charId.toUpperCase()} (R${roundNum})`, W - 22, 26.5);
+
+      // Combo badge
+      if (p1.combo >= 2) {
+        ctx.font = "900 18px 'Orbitron', sans-serif"; ctx.textAlign = "left";
+        ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
+        ctx.strokeText(`${p1.combo} HIT COMBO!`, 20, 74);
+        ctx.fillStyle = "#fde047"; ctx.fillText(`${p1.combo} HIT COMBO!`, 20, 74);
+      }
+      ctx.restore();
+
+      // 5) Center Banners
+      for (const bn of banners) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, bn.life);
+        ctx.font = "900 24px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.strokeStyle = "#000"; ctx.lineWidth = 5;
+        ctx.strokeText(bn.text, W / 2, H * 0.44);
+        ctx.fillStyle = bn.color; ctx.fillText(bn.text, W / 2, H * 0.44);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. HUD, CONTROLS & ONETORIA INTEGRATION
+    // =========================================================================
+    function updateHud() {
+      $("scoreVal").textContent = score.toLocaleString();
+      $("roundVal").textContent = `R${roundNum} · ${wins}승`;
+      $("comboVal").textContent = `${maxCombo} HIT`;
+      $("padSpecial").textContent = p1.superGauge >= 100 ? "⚡초필살!" : "🔥필살";
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("fighter", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function startRound() {
+      const oppChar = playerChar === "subzero" ? "kano" : "subzero";
+      const prevGauge = p1 ? p1.superGauge : 0;
+      p1 = createFighter(playerChar, 165, 1);
+      p1.superGauge = Math.min(100, prevGauge);
+      ai = createFighter(oppChar, 435, -1);
+      ai.maxHp = 100 + (roundNum - 1) * 18;
+      ai.hp = ai.maxHp;
+      roundTimer = 60;
+      roundState = "fight";
+      banners.push({ text: `ROUND ${roundNum} — FIGHT!`, color: "#fde047", life: 1.5 });
+      updateHud();
+    }
+
+    function triggerSpecial() {
+      if (!running || roundState !== "fight") return;
+      if (p1.superGauge >= 100) startAttack(p1, "uppercut", true);
+      else startAttack(p1, "spin-kick", false);
+    }
+
+    // Bind Mobile Pad
+    const bindHold = (id, prop) => {
+      const el = $(id);
+      const on = (e) => { e.preventDefault(); audio.unlock(); touch[prop] = true; el.classList.add("pressed"); };
+      const off = (e) => { e.preventDefault(); touch[prop] = false; el.classList.remove("pressed"); };
+      el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off);
+    };
+    bindHold("padLeft", "left"); bindHold("padRight", "right"); bindHold("padGuard", "guard");
+    $("padPunch").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); startAttack(p1, Math.random() < 0.5 ? "high-punch" : "low-punch"); });
+    $("padKick").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); startAttack(p1, "high-kick"); });
+    $("padSpecial").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); triggerSpecial(); });
+
+    $("pickSubzero").addEventListener("click", () => { playerChar = "subzero"; $("pickSubzero").classList.add("active"); $("pickKano").classList.remove("active"); if (running && !activeSession) beginGame(); });
+    $("pickKano").addEventListener("click", () => { playerChar = "kano"; $("pickKano").classList.add("active"); $("pickSubzero").classList.remove("active"); if (running && !activeSession) beginGame(); });
+
+    $("btnSfx").addEventListener("click", () => { audio.unlock(); audio.sfxMuted = !audio.sfxMuted; $("btnSfx").textContent = audio.sfxMuted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !audio.sfxMuted); });
+    $("btnBgm").addEventListener("click", () => { audio.unlock(); audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); });
+
+    window.addEventListener("keydown", (e) => {
+      audio.unlock();
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code) || e.key === " ") e.preventDefault();
+      keys[e.code] = true; keys[e.key] = true;
+      if (!running || roundState !== "fight") return;
+      if (e.code === "KeyJ" || e.code === "KeyZ") startAttack(p1, p1.combo % 2 === 0 ? "high-punch" : "low-punch");
+      if (e.code === "KeyK" || e.code === "KeyX") startAttack(p1, "high-kick");
+      if (e.code === "KeyL" || e.code === "KeyC" || e.code === "Space") triggerSpecial();
+      if (e.code === "KeyM") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
+    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+    function beginGame() {
+      roundNum = 1; wins = 0; score = 0; maxCombo = 0;
+      particles = []; banners = [];
+      running = true;
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      startRound();
+    }
+
+    async function finishSession(isManual) {
+      if (!running) return;
+      running = false;
+      cashoutBtn.disabled = true;
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : "K.O. — DEFEAT";
+      $("goTitle").style.color = isManual ? "#f5c542" : "#f43f5e";
+      $("goScore").textContent = `${score.toLocaleString()} PTS`;
+      $("goMeta").textContent = `${wins}연승 (ROUND ${roundNum}) · MAX COMBO ${maxCombo}`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (${wins}연승 · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "🥊 경기 종료"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      $("goRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    async function startPaid() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("fighter");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    }
+
+    function startFree() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🥊 무료 연습 모드 (Sub-Zero / Kano · 콤보 · 가드 · 초필살기)";
+      beginGame();
+    }
+
+    startPaidBtn.addEventListener("click", startPaid);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+
+    let lastTs = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+    }
+    beginGame();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
