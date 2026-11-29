@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
+  <title>HexGL 3D Runner</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #040814; font-family: 'Orbitron', 'Segoe UI', sans-serif; color: #fff;
+    }
+    #main, #overlay {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+    }
+    #overlay { z-index: 5; pointer-events: none; }
+    canvas { display: block; width: 100% !important; height: 100% !important; }
+    #loader {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #0c1f3d 0%, #040814 75%);
+      gap: 14px; padding: 20px; text-align: center;
+    }
+    #loaderTitle { font-size: 1.15rem; font-weight: 900; color: #38bdf8; letter-spacing: 0.08em; }
+    #barWrap {
+      width: min(320px, 80%); height: 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12); overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    #barFill {
+      width: 0%; height: 100%;
+      background: linear-gradient(90deg, #00e5ff, #fde047);
+      transition: width 0.12s linear;
+    }
+    #loaderSub { font-size: 0.78rem; color: #94a3b8; }
+    #gameover { display: none; }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div id="loaderTitle">🚀 LOADING 3D CITYSCAPE...</div>
+    <div id="barWrap"><div id="barFill"></div></div>
+    <div id="loaderSub">WebGL 3D 모델 및 텍스처 로딩 중 (0%)</div>
+  </div>
+  <div id="step-4">
+    <div id="overlay"></div>
+    <div id="main"></div>
+  </div>
+  <div id="gameover"><div></div></div>
+
+  <script src="libs/Three.dev.js"></script>
+  <script src="libs/ShaderExtras.js"></script>
+  <script src="libs/postprocessing/EffectComposer.js"></script>
+  <script src="libs/postprocessing/RenderPass.js"></script>
+  <script src="libs/postprocessing/BloomPass.js"></script>
+  <script src="libs/postprocessing/ShaderPass.js"></script>
+  <script src="libs/postprocessing/MaskPass.js"></script>
+  <script src="libs/Detector.js"></script>
+
+  <script src="bkcore.coffee/controllers/TouchController.js"></script>
+  <script src="bkcore.coffee/controllers/OrientationController.js"></script>
+  <script src="bkcore.coffee/controllers/GamepadController.js"></script>
+  <script src="bkcore.coffee/Timer.js"></script>
+  <script src="bkcore.coffee/ImageData.js"></script>
+  <script src="bkcore.coffee/Utils.js"></script>
+
+  <script src="bkcore/threejs/RenderManager.js"></script>
+  <script src="bkcore/threejs/Shaders.js"></script>
+  <script src="bkcore/threejs/Particles.js"></script>
+  <script src="bkcore/threejs/Loader.js"></script>
+  <script src="bkcore/Audio.js"></script>
+
+  <script src="bkcore/hexgl/HUD.js"></script>
+  <script src="bkcore/hexgl/RaceData.js"></script>
+  <script src="bkcore/hexgl/ShipControls.js"></script>
+  <script src="bkcore/hexgl/ShipEffects.js"></script>
+  <script src="bkcore/hexgl/CameraChase.js"></script>
+  <script src="bkcore/hexgl/Gameplay.js"></script>
+  <script src="bkcore/hexgl/tracks/Cityscape.js"></script>
+  <script src="bkcore/hexgl/HexGL.js"></script>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var quality = Math.max(0, Math.min(3, parseInt(params.get("quality") || "2", 10) || 0));
+      var muted = params.get("muted") === "1";
+      bkcore.Audio.setMuted(muted);
+
+      var barFill = document.getElementById("barFill");
+      var loaderSub = document.getElementById("loaderSub");
+      var loader = document.getElementById("loader");
+
+      // Check WebGL support
+      var testCvs = document.createElement("canvas");
+      var gl = null;
+      try { gl = testCvs.getContext("webgl") || testCvs.getContext("experimental-webgl"); } catch (_) {}
+      if (!gl) {
+        document.getElementById("loaderTitle").textContent = "⚠️ WebGL을 지원하지 않는 브라우저입니다";
+        loaderSub.textContent = "Chrome, Edge, Safari 최신 버전에서 플레이해 주세요.";
+        return;
+      }
+
+      var hexGL = new bkcore.hexgl.HexGL({
+        document: document,
+        width: window.innerWidth || 760,
+        height: window.innerHeight || 475,
+        container: document.getElementById("main"),
+        overlay: document.getElementById("overlay"),
+        gameover: document.getElementById("gameover"),
+        quality: quality,
+        difficulty: 0,
+        hud: true,
+        controlType: 0,
+        godmode: false,
+        track: "Cityscape"
+      });
+      window.hexGL = hexGL;
+
+      var raceScore = 0;
+      var lastLap = 1;
+      var boostCooldown = 0;
+      var finishedReported = false;
+      var lastTick = performance.now();
+
+      function formatMs(ms) {
+        var t = bkcore.Timer.msToTimeString(Math.max(0, ms || 0));
+        return t.m + "'" + t.s + "''" + t.ms;
+      }
+
+      // Override displayScore to notify ONETORIA parent cleanly
+      hexGL.displayScore = function (finishTimeMs, lapTimes) {
+        this.active = false;
+        if (finishedReported) return;
+        finishedReported = true;
+
+        var isComplete = this.gameplay && this.gameplay.result === this.gameplay.results.FINISH;
+        if (isComplete) {
+          var timeBonus = Math.max(0, Math.round((240000 - (finishTimeMs || 180000)) / 40));
+          raceScore += 2500 + timeBonus;
+        }
+
+        var lapSummary = "";
+        if (lapTimes && lapTimes.length) {
+          lapSummary = lapTimes.map(function (lt, idx) { return "L" + (idx + 1) + " " + formatMs(lt); }).join(" / ");
+        }
+
+        try {
+          bkcore.Audio.stop("bg");
+          bkcore.Audio.stop("wind");
+        } catch (_) {}
+
+        window.parent.postMessage({
+          source: "onetoria-hexgl",
+          type: "finish",
+          reason: isComplete ? "FINISH" : "DESTROYED",
+          score: Math.floor(raceScore),
+          timeStr: formatMs(finishTimeMs),
+          lapSummary: lapSummary
+        }, "*");
+      };
+
+      // Keyboard IME safety + scroll lock
+      var codeMap = {
+        ArrowUp: "forward", KeyW: "forward",
+        ArrowDown: "backward", KeyS: "backward",
+        ArrowLeft: "left", KeyA: "left",
+        ArrowRight: "right", KeyD: "right",
+        KeyQ: "ltrigger", KeyE: "rtrigger"
+      };
+      window.addEventListener("keydown", function (e) {
+        bkcore.Audio.resume();
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) !== -1) e.preventDefault();
+        var sc = hexGL && hexGL.components && hexGL.components.shipControls;
+        if (sc && codeMap[e.code]) sc.key[codeMap[e.code]] = true;
+      });
+      window.addEventListener("keyup", function (e) {
+        var sc = hexGL && hexGL.components && hexGL.components.shipControls;
+        if (sc && codeMap[e.code]) sc.key[codeMap[e.code]] = false;
+      });
+      window.addEventListener("pointerdown", function () { bkcore.Audio.resume(); });
+
+      // Receive parent commands (touch pad, mute, stop)
+      window.addEventListener("message", function (ev) {
+        var d = ev.data;
+        if (!d || d.target !== "onetoria-hexgl") return;
+        if (d.cmd === "key") {
+          bkcore.Audio.resume();
+          var sc = hexGL && hexGL.components && hexGL.components.shipControls;
+          if (sc && sc.key && (d.key in sc.key)) sc.key[d.key] = !!d.down;
+        } else if (d.cmd === "mute") {
+          bkcore.Audio.setMuted(!!d.muted);
+        } else if (d.cmd === "stop") {
+          hexGL.active = false;
+          try { bkcore.Audio.stop("bg"); bkcore.Audio.stop("wind"); } catch (_) {}
+        }
+      });
+
+      // Stream telemetry & compute score at 15Hz
+      setInterval(function () {
+        if (!hexGL || !hexGL.active || !hexGL.gameplay || !hexGL.components || !hexGL.components.shipControls) return;
+        var now = performance.now();
+        var dt = Math.min(0.2, (now - lastTick) / 1000);
+        lastTick = now;
+
+        var gp = hexGL.gameplay;
+        var sc = hexGL.components.shipControls;
+
+        if (gp.step === 4 && sc.active) {
+          var sr = Math.max(0, Math.min(1.5, sc.speedRatio || 0));
+          raceScore += sr * 48 * dt;
+          if (boostCooldown > 0) boostCooldown -= dt;
+          if ((sc.boost || 0) > 0.35 && boostCooldown <= 0) {
+            raceScore += 250;
+            boostCooldown = 1.6;
+          }
+          if (gp.lap > lastLap) {
+            raceScore += 1200 * (gp.lap - lastLap);
+            lastLap = gp.lap;
+          }
+        }
+
+        window.parent.postMessage({
+          source: "onetoria-hexgl",
+          type: "telemetry",
+          score: Math.floor(raceScore),
+          lap: gp.lap || 1,
+          maxLaps: gp.maxLaps || 3,
+          speedKmh: Math.round((sc.speedRatio || 0) * 1450),
+          shieldPct: Math.max(0, Math.min(100, Math.round((sc.shield || 0) * 100))),
+          timeStr: gp.step === 4 ? formatMs(gp.timer.time.elapsed) : "READY"
+        }, "*");
+      }, 66);
+
+      hexGL.load({
+        onLoad: function () {
+          hexGL.init();
+          loader.style.display = "none";
+          hexGL.start();
+        },
+        onError: function (s) {
+          console.error("HexGL asset error:", s);
+          loaderSub.textContent = "에셋 로드 경고: " + s;
+        },
+        onProgress: function (p) {
+          var pct = p.total ? Math.round((p.loaded / p.total) * 100) : 0;
+          barFill.style.width = pct + "%";
+          loaderSub.textContent = "WebGL 3D 모델 및 텍스처 로딩 중 (" + pct + "%)";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

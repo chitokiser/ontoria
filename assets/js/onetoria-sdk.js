@@ -15,7 +15,8 @@ const TARGET_SCORES = {
   bubblebobble: 6000,
   wonderboy: 6000,
   fps3d: 6000,
-  fighter: 6000
+  fighter: 6000,
+  hexgl: 6000
 };
 
 export const ONETORIA = {

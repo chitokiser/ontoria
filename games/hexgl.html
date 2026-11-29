@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA HexGL 3D 레이싱 — WebGL 반중력 초고속 레이싱 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 780px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(10, 22, 46, 0.94), rgba(14, 34, 62, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: #67e8f9; border: 1px solid rgba(0, 229, 255, 0.42);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .q-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    .q-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; }
+    .q-btn {
+      padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-subtle);
+      background: rgba(10, 18, 36, 0.9); color: #94a3b8; font-size: 0.69rem; font-weight: 800; cursor: pointer;
+    }
+    .q-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.2); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
+
+    .stage-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 300px;
+      background: #040814; border: 2px solid #00e5ff; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 26px rgba(0, 229, 255, 0.2);
+    }
+    #hexFrame {
+      display: block; width: 100%; height: 100%; border: 0; background: #040814;
+    }
+
+    .idle-overlay, .go-overlay {
+      position: absolute; inset: 0; background: rgba(5, 10, 24, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .idle-overlay.show, .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: #38bdf8; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
+
+    .pad-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 9px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .pad-btn {
+      padding: 12px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.76rem; font-weight: 800;
+      cursor: pointer; touch-action: none; text-align: center;
+    }
+    .pad-btn:active, .pad-btn.pressed { transform: scale(0.95); background: rgba(0, 229, 255, 0.3); border-color: #fff; }
+    .pad-btn.acc { border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light); }
+
+    .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #38bdf8;">🚀 HEXGL 3D RACING</span>
+      <div class="g-top-right">
+        <button id="btnSfx" class="icon-btn on" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🚀 풀 3D WebGL 미래형 반중력 레이싱 · 부스터 패드 · 3랩 타임어택</div>
+
+    <div class="q-bar" id="qualityBar">
+      <span class="q-label">🖥️ 그래픽 품질:</span>
+      <button class="q-btn" data-q="0" type="button">LOW</button>
+      <button class="q-btn" data-q="1" type="button">MID</button>
+      <button class="q-btn active" data-q="2" type="button">HIGH (추천)</button>
+      <button class="q-btn" data-q="3" type="button">ULTRA</button>
+    </div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>LAP / TIME</small><strong id="lapVal">LAP 1/3</strong></div>
+      <div class="g-stat"><small>SPEED / SHIELD</small><strong id="speedVal" class="text-gold">0 KM/H</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="stage-wrap">
+      <iframe id="hexFrame" title="HexGL 3D WebGL Racing" allow="autoplay"></iframe>
+      <div class="idle-overlay show" id="idleOverlay">
+        <div class="go-title">🚀 HEXGL 3D CITYSCAPE</div>
+        <div class="go-meta">
+          미래형 반중력 우주선으로 3랩 네온 시티 서킷을 돌파하세요!<br/>
+          부스터 패드(+250) · 랩 완주(+1,200) · 3랩 완주 타임 보너스!
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="idleStartFree" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습 시작</button>
+          <button id="idleStartPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전</button>
+        </div>
+      </div>
+
+      <div class="go-overlay" id="goOverlay">
+        <div class="go-title" id="goTitle">🏁 RACE FINISHED!</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">완주 기록 0'00''00</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad-grid">
+      <button class="pad-btn" id="padLBrake" type="button">↙드리프트</button>
+      <button class="pad-btn" id="padLeft" type="button">◀ 좌</button>
+      <button class="pad-btn acc" id="padForward" type="button">🚀 가속</button>
+      <button class="pad-btn" id="padRight" type="button">▶ 우</button>
+      <button class="pad-btn" id="padRBrake" type="button">↘드리프트</button>
+    </div>
+
+    <div class="ctrl-tip">
+      🕹️ <code>↑/W</code> 가속 · <code>←/→</code>(<code>A/D</code>) 조향 · <code>Q/E</code> 좌/우 에어브레이크(급커브 드리프트) · <code>ESC</code> 트랙 재시작<br/>
+      ⚡ 오픈소스 <a href="https://github.com/BKcore/HexGL" target="_blank" rel="noopener" style="color:#38bdf8;">BKcore/HexGL (MIT)</a> WebGL 3D 엔진 기반 · 게임 화면을 클릭하면 키보드 조작이 활성화됩니다.
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const $ = (id) => document.getElementById(id);
+    const hexFrame = $("hexFrame");
+    const idleOverlay = $("idleOverlay");
+    const goOverlay = $("goOverlay");
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+
+    let running = false;
+    let score = 0;
+    let lap = 1;
+    let maxLaps = 3;
+    let speedKmh = 0;
+    let shieldPct = 100;
+    let elapsedStr = "0'00''00";
+    let quality = 2;
+    let muted = false;
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    function updateHud() {
+      $("scoreVal").textContent = Math.floor(score).toLocaleString();
+      $("lapVal").textContent = `LAP ${lap}/${maxLaps} · ${elapsedStr}`;
+      $("speedVal").textContent = `${speedKmh} KM/H · 🛡️${shieldPct}%`;
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("hexgl", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function sendToRunner(msg) {
+      try {
+        if (hexFrame.contentWindow) hexFrame.contentWindow.postMessage(msg, "*");
+      } catch (_) {}
+    }
+
+    function beginRace() {
+      score = 0;
+      lap = 1;
+      maxLaps = 3;
+      speedKmh = 0;
+      shieldPct = 100;
+      elapsedStr = "0'00''00";
+      running = true;
+      idleOverlay.classList.remove("show");
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      updateHud();
+
+      const ts = Date.now();
+      hexFrame.src = `../assets/games/hexgl/runner.html?quality=${quality}&muted=${muted ? 1 : 0}&t=${ts}`;
+      hexFrame.onload = () => {
+        try { hexFrame.contentWindow.focus(); } catch (_) {}
+      };
+    }
+
+    window.addEventListener("message", (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== "onetoria-hexgl") return;
+
+      if (d.type === "telemetry" && running) {
+        score = Math.max(score, Math.floor(d.score || 0));
+        lap = d.lap || 1;
+        maxLaps = d.maxLaps || 3;
+        speedKmh = Math.round(d.speedKmh || 0);
+        shieldPct = Math.round(d.shieldPct ?? 100);
+        if (d.timeStr) elapsedStr = d.timeStr;
+        updateHud();
+      } else if (d.type === "finish" && running) {
+        score = Math.max(score, Math.floor(d.score || 0));
+        elapsedStr = d.timeStr || elapsedStr;
+        finishSession(false, d.reason === "FINISH", d.lapSummary || "");
+      }
+    });
+
+    async function finishSession(isManual, completed = false, lapSummary = "") {
+      if (!running) return;
+      running = false;
+      cashoutBtn.disabled = true;
+      sendToRunner({ target: "onetoria-hexgl", cmd: "stop" });
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : (completed ? "🏁 3-LAP FINISH!" : "💥 SHIP DESTROYED");
+      $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
+      $("goMeta").textContent = completed
+        ? `완주 기록 ${elapsedStr}${lapSummary ? " · " + lapSummary : ""}`
+        : `도달 LAP ${lap}/${maxLaps} · 주행 시간 ${elapsedStr}`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, Math.floor(score));
+        tournamentActive = false;
+        rewardMsg.className = res.ok ? "reward-msg show" : "reward-msg show warn";
+        rewardMsg.innerHTML = res.ok
+          ? `🏆 <strong>대회 기록 등록 완료!</strong> ${Math.floor(score).toLocaleString()}점 반영.`
+          : `⚠️ 대회 기록 등록 실패: ${res.error || "알 수 없는 오류"}`;
+        return;
+      }
+
+      if (!activeSession) return;
+      const sess = activeSession;
+      activeSession = null;
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, Math.floor(score));
+      await refreshDailyStatus();
+      if (res.ok) {
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.innerHTML = `🎉 <strong>GP 정산 완료!</strong> 점수 ${Math.floor(score).toLocaleString()}점 → <strong>+${Number(res.rewardGp || 0).toLocaleString()} GP</strong> · <strong>+${Number(res.rewardExp || 0).toLocaleString()} EXP</strong> 지급! (보유 GP: ${Number(res.newGpBalance || 0).toLocaleString()} GP)`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = `⚠️ 정산 처리 오류: ${res.error || "네트워크 오류"}`;
+      }
+    }
+
+    async function refreshDailyStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      if (st.authenticated) {
+        $("myGpVal").textContent = `${Number(st.gpBalance || 0).toLocaleString()} GP`;
+        $("todayNoVal").textContent = `${st.nextPlayNo}회차`;
+        $("maxRewardVal").textContent = `${Number(st.maxExpectedRewardGp || 500).toLocaleString()} GP`;
+        startPaidBtn.textContent = `⚡ GP 보상 도전 (${Number(st.nextEntryFeeGp || 50).toLocaleString()} GP)`;
+      } else {
+        $("myGpVal").textContent = "로그인 필요";
+        startPaidBtn.textContent = "⚡ GP 보상 도전 (로그인)";
+      }
+    }
+
+    async function startPaid() {
+      if (tCtx) {
+        tournamentActive = true; activeSession = null;
+        modeBadge.className = "mode-badge paid";
+        modeBadge.textContent = `🏆 대회 모드 — ${tCtx.title} 기록 도전`;
+        beginRace();
+        return;
+      }
+      const res = await ONETORIA.startPaidGame("hexgl");
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = res.error === "AUTH_REQUIRED"
+          ? `🔒 GP 보상 모드는 <a href="../mypage.html" style="color:var(--gold-light);text-decoration:underline;">로그인</a> 후 이용할 수 있습니다.`
+          : `⚠️ 입장 실패: ${res.error || "GP 부족 또는 서버 오류"}`;
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 진행 중 (입장료 ${res.entryFeeGp} GP · 최대 ${res.maxExpectedRewardGp} GP)`;
+      await refreshDailyStatus();
+      beginRace();
+    }
+
+    function startFree() {
+      activeSession = null; tournamentActive = false;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 — HexGL 3D Cityscape 서킷";
+      beginRace();
+    }
+
+    // Quality selector
+    document.querySelectorAll("#qualityBar .q-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        quality = Number(btn.dataset.q || 2);
+        document.querySelectorAll("#qualityBar .q-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (running && !activeSession) beginRace();
+      });
+    });
+
+    // Sound mute toggle
+    $("btnSfx").addEventListener("click", () => {
+      muted = !muted;
+      $("btnSfx").textContent = muted ? "🔇" : "🔊";
+      $("btnSfx").classList.toggle("on", !muted);
+      sendToRunner({ target: "onetoria-hexgl", cmd: "mute", muted });
+    });
+
+    // Mobile touch pad -> forward to HexGL ShipControls.key
+    const bindPad = (id, keyName) => {
+      const el = $(id);
+      const on = (e) => { e.preventDefault(); el.classList.add("pressed"); sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyName, down: true }); };
+      const off = (e) => { e.preventDefault(); el.classList.remove("pressed"); sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyName, down: false }); };
+      el.addEventListener("pointerdown", on);
+      el.addEventListener("pointerup", off);
+      el.addEventListener("pointerleave", off);
+      el.addEventListener("pointercancel", off);
+    };
+    bindPad("padLeft", "left");
+    bindPad("padRight", "right");
+    bindPad("padForward", "forward");
+    bindPad("padLBrake", "ltrigger");
+    bindPad("padRBrake", "rtrigger");
+
+    // Forward parent window arrow/WASD keys if focus is outside iframe
+    const keyMap = {
+      ArrowUp: "forward", KeyW: "forward",
+      ArrowDown: "backward", KeyS: "backward",
+      ArrowLeft: "left", KeyA: "left",
+      ArrowRight: "right", KeyD: "right",
+      KeyQ: "ltrigger", KeyE: "rtrigger"
+    };
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      if (keyMap[e.code]) sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyMap[e.code], down: true });
+    });
+    window.addEventListener("keyup", (e) => {
+      if (keyMap[e.code]) sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyMap[e.code], down: false });
+    });
+    window.addEventListener("blur", () => {
+      for (const k of ["forward", "backward", "left", "right", "ltrigger", "rtrigger"]) {
+        sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: k, down: false });
+      }
+    });
+
+    startPaidBtn.addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("idleStartPaid").addEventListener("click", startPaid);
+    $("idleStartFree").addEventListener("click", startFree);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => finishSession(true, false));
+
+    refreshDailyStatus();
+    if (tCtx) {
+      startPaidBtn.textContent = `🏆 대회 도전 (${tCtx.title})`;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 토너먼트 모드 — ${tCtx.title}`;
+    }
+  </script>
+</body>
+</html>
+
