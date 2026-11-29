@@ -4,7 +4,9 @@ import { supabase, isConfigured } from "./supabase-init.js";
 const TARGET_SCORES = {
   tetris: 4000,
   game2048: 4000,
-  memory: 1800
+  memory: 1800,
+  suika: 3000,
+  bankpanic: 3000
 };
 
 export const ONETORIA = {

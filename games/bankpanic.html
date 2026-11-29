@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 뱅크 패닉 — 서부 은행 방어 · GP 비례 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 520px; margin: 0 auto; padding: 16px 12px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 8px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.64rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.92rem; }
+
+    .fever-banner {
+      text-align: center; padding: 6px 10px; border-radius: 10px; margin-bottom: 10px;
+      font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700;
+      background: rgba(4, 8, 18, 0.65); border: 1px solid var(--border-subtle); color: var(--text-secondary);
+    }
+    .fever-banner.fever {
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.28), rgba(245, 197, 66, 0.28));
+      border-color: var(--gold); color: var(--gold-light);
+    }
+
+    .doors-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .door {
+      position: relative; aspect-ratio: 3 / 4.2; border-radius: 14px;
+      border: 2px solid #475569; background: linear-gradient(180deg, #1e140c, #0f0a06);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; user-select: none; overflow: hidden; padding: 6px;
+      transition: transform 0.08s, border-color 0.15s;
+    }
+    .door:active { transform: scale(0.97); }
+    .door.open-bandit { border-color: #f43f5e; background: linear-gradient(180deg, #3b0d18, #1a070d); }
+    .door.open-citizen { border-color: #10b981; background: linear-gradient(180deg, #0b2e23, #071914); }
+    .door.open-hat { border-color: #f5c542; background: linear-gradient(180deg, #3b2a09, #1b1305); }
+    .door-key { position: absolute; top: 6px; left: 8px; font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-muted); }
+    .door-emoji { font-size: 2.5rem; line-height: 1; }
+    .door-label { font-size: 0.72rem; font-weight: 800; margin-top: 6px; text-align: center; }
+    .door-gauge {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 6px; background: rgba(255,255,255,0.1);
+    }
+    .door-gauge-fill { height: 100%; width: 0%; background: #f43f5e; transition: width 0.05s linear; }
+    .door.open-citizen .door-gauge-fill { background: #10b981; }
+    .door.open-hat .door-gauge-fill { background: #f5c542; }
+
+    .reward-msg { margin-top: 12px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-gold" style="font-weight: 800;">🤠 BANK PANIC</span>
+      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>🏁 정산</button>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">대기 중 — 모드를 선택해 서부 은행을 방어하세요!</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>LIVES</small><strong id="livesVal">❤️❤️❤️</strong></div>
+      <div class="g-stat"><small>COMBO</small><strong id="comboVal">0</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">0</strong></div>
+    </div>
+
+    <div class="fever-banner" id="feverBanner">🤠 무법자 즉시 사격(+100 / 0.5초 퀵드로우 +50) · 👨‍💼 시민 보호(+150) · 🎩 모자 연타(+50)</div>
+
+    <div class="doors-grid" id="doorsGrid">
+      <button class="door" data-idx="0" type="button"><span class="door-key">1 / A</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
+      <button class="door" data-idx="1" type="button"><span class="door-key">2 / S</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
+      <button class="door" data-idx="2" type="button"><span class="door-key">3 / D</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
+      <button class="door" data-idx="3" type="button"><span class="door-key">4 / F</span><div class="door-emoji">🚪</div><div class="door-label">대기</div><div class="door-gauge"><div class="door-gauge-fill"></div></div></button>
+    </div>
+
+    <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 10px; text-align: center;">
+      키보드 <strong>1·2·3·4</strong> 또는 <strong>A·S·D·F</strong> / 문 터치 · 5콤보 달성 시 <strong>8초 FEVER TIME (점수 ×2)</strong>
+    </p>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const doorEls = Array.from(document.querySelectorAll(".door"));
+    let doors = [null, null, null, null];
+    let running = false, score = 0, lives = 3, combo = 0, feverUntil = 0;
+    let tickId = null, spawnId = null;
+    let activeSession = null;
+
+    const scoreEl = document.getElementById("scoreVal");
+    const livesEl = document.getElementById("livesVal");
+    const comboEl = document.getElementById("comboVal");
+    const gpEl = document.getElementById("gpVal");
+    const feverBanner = document.getElementById("feverBanner");
+    const rewardMsg = document.getElementById("rewardMsg");
+    const modeBadge = document.getElementById("modeBadge");
+    const startPaidBtn = document.getElementById("startPaidBtn");
+    const startFreeBtn = document.getElementById("startFreeBtn");
+    const cashoutBtn = document.getElementById("cashoutBtn");
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 150);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      document.getElementById("myGpVal").textContent = st?.authenticated
+        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
+        : "로그인 필요";
+      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
+      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    function updateHUD(msg = "") {
+      scoreEl.textContent = score.toLocaleString();
+      livesEl.textContent = "❤️".repeat(Math.max(0, lives)) || "💀";
+      comboEl.textContent = combo;
+      const inFever = Date.now() < feverUntil;
+      feverBanner.classList.toggle("fever", inFever);
+      if (inFever) {
+        const left = ((feverUntil - Date.now()) / 1000).toFixed(1);
+        feverBanner.textContent = `🔥 FEVER TIME ×2 (${left}s)! ${msg}`;
+      } else if (msg) {
+        feverBanner.textContent = msg;
+      }
+      if (activeSession) {
+        const est = ONETORIA.estimateReward("bankpanic", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        gpEl.textContent = `${est.toLocaleString()}`;
+        cashoutBtn.disabled = !running;
+      } else {
+        gpEl.textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function renderDoor(i) {
+      const el = doorEls[i];
+      const d = doors[i];
+      const emojiEl = el.querySelector(".door-emoji");
+      const labelEl = el.querySelector(".door-label");
+      const fillEl = el.querySelector(".door-gauge-fill");
+
+      el.classList.remove("open-bandit", "open-citizen", "open-hat");
+      if (!d) {
+        emojiEl.textContent = "🚪";
+        labelEl.textContent = "닫힘";
+        fillEl.style.width = "0%";
+        return;
+      }
+      const pct = Math.min(100, ((Date.now() - d.openedAt) / d.duration) * 100);
+      fillEl.style.width = `${pct}%`;
+      if (d.type === "bandit") {
+        el.classList.add("open-bandit");
+        emojiEl.textContent = "🤠";
+        labelEl.textContent = "무법자! 사격!";
+      } else if (d.type === "citizen") {
+        el.classList.add("open-citizen");
+        emojiEl.textContent = "👨‍💼";
+        labelEl.textContent = "시민 보호";
+      } else {
+        el.classList.add("open-hat");
+        emojiEl.textContent = "🎩";
+        labelEl.textContent = `모자 연타!`;
+      }
+    }
+
+    function spawnOne() {
+      if (!running) return;
+      const empty = doors.map((d, i) => (d ? -1 : i)).filter((i) => i >= 0);
+      if (!empty.length) return;
+      const idx = empty[Math.floor(Math.random() * empty.length)];
+      const r = Math.random();
+      const speedFactor = Math.max(0.55, 1 - score / 12000);
+      if (r < 0.56) {
+        doors[idx] = { type: "bandit", openedAt: Date.now(), duration: Math.round(1750 * speedFactor) };
+      } else if (r < 0.86) {
+        doors[idx] = { type: "citizen", openedAt: Date.now(), duration: Math.round(1900 * speedFactor) };
+      } else {
+        doors[idx] = { type: "hat", openedAt: Date.now(), duration: 2200, hits: 0 };
+      }
+      renderDoor(idx);
+    }
+
+    function addScore(pts, label) {
+      const mult = Date.now() < feverUntil ? 2 : 1;
+      score += pts * mult;
+      updateHUD(`${label} (+${pts * mult})`);
+    }
+
+    function loseLife(reason) {
+      lives--;
+      combo = 0;
+      updateHUD(`💥 ${reason} (남은 목숨 ${lives})`);
+      if (lives <= 0) finishSession(false);
+    }
+
+    function shootDoor(idx) {
+      if (!running) return;
+      const d = doors[idx];
+      if (!d) return;
+      const now = Date.now();
+
+      if (d.type === "bandit") {
+        const quick = now - d.openedAt <= 500;
+        doors[idx] = null;
+        combo++;
+        if (combo > 0 && combo % 5 === 0) feverUntil = now + 8000;
+        addScore(quick ? 150 : 100, quick ? "⚡ 퀵드로우!" : "🔫 명중!");
+        renderDoor(idx);
+      } else if (d.type === "citizen") {
+        doors[idx] = null;
+        renderDoor(idx);
+        loseLife("오발! 시민을 쐈습니다");
+      } else if (d.type === "hat") {
+        d.hits++;
+        addScore(50, `🎩 모자 보너스 x${d.hits}`);
+        if (d.hits >= 3) {
+          doors[idx] = null;
+          renderDoor(idx);
+        }
+      }
+    }
+
+    function tick() {
+      if (!running) return;
+      const now = Date.now();
+      for (let i = 0; i < 4; i++) {
+        const d = doors[i];
+        if (!d) continue;
+        if (now - d.openedAt >= d.duration) {
+          doors[i] = null;
+          renderDoor(i);
+          if (d.type === "bandit") {
+            loseLife("무법자에게 피격!");
+          } else if (d.type === "citizen") {
+            combo++;
+            if (combo > 0 && combo % 5 === 0) feverUntil = now + 8000;
+            addScore(150, "🪙 시민 금화 입금 성공!");
+          }
+        } else {
+          renderDoor(i);
+        }
+      }
+      updateHUD();
+    }
+
+    async function finishSession(isManual) {
+      running = false;
+      clearInterval(tickId);
+      clearInterval(spawnId);
+      doors = [null, null, null, null];
+      doorEls.forEach((_, i) => renderDoor(i));
+      cashoutBtn.disabled = true;
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+        return;
+      }
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "🏁 중도 정산" : "💀 게임 오버"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    function beginGame() {
+      clearInterval(tickId);
+      clearInterval(spawnId);
+      doors = [null, null, null, null];
+      doorEls.forEach((_, i) => renderDoor(i));
+      score = 0;
+      lives = 3;
+      combo = 0;
+      feverUntil = 0;
+      running = true;
+      rewardMsg.className = "reward-msg";
+      updateHUD("서부 은행 방어 시작!");
+      spawnOne();
+      tickId = setInterval(tick, 60);
+      spawnId = setInterval(spawnOne, 950);
+    }
+
+    doorEls.forEach((el, i) => el.addEventListener("click", () => shootDoor(i)));
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "1" || k === "a") shootDoor(0);
+      else if (k === "2" || k === "s") shootDoor(1);
+      else if (k === "3" || k === "d") shootDoor(2);
+      else if (k === "4" || k === "f") shootDoor(3);
+    });
+
+    startPaidBtn.addEventListener("click", async () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 [🏁 정산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("bankpanic");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP (보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    });
+
+    startFreeBtn.addEventListener("click", () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 정산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      beginGame();
+    });
+
+    cashoutBtn.addEventListener("click", () => {
+      if (running && activeSession) finishSession(true);
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>

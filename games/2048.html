@@ -3,39 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 2048 — 일일 GP 비례 보상 게임</title>
+  <title>ONETORIA 2048 — 망치·되돌리기·섞기 · GP 비례 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 460px; margin: 0 auto; padding: 20px 16px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .g-shell { max-width: 460px; margin: 0 auto; padding: 18px 14px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .entry-panel {
       background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 10px; }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
     .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
     .mode-badge {
-      display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.74rem; font-weight: 700; font-family: var(--font-mono);
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.73rem; font-weight: 700; font-family: var(--font-mono);
       background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
-    .g-scores { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.7rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 1.05rem; }
-    .board {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-      background: #0a1529; border: 1px solid var(--border-gold); border-radius: 18px;
-      padding: 12px; aspect-ratio: 1 / 1; touch-action: none; user-select: none;
+    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.68rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 1rem; }
+
+    .status-strip {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      min-height: 24px; margin-bottom: 8px; font-size: 0.76rem; font-family: var(--font-mono);
     }
+    .combo-pill { padding: 2px 9px; border-radius: 999px; background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); display: none; }
+    .combo-pill.show { display: inline-block; }
+    .party-pill { padding: 2px 9px; border-radius: 999px; background: rgba(245, 197, 66, 0.22); color: var(--gold-light); border: 1px solid var(--gold); display: none; }
+    .party-pill.show { display: inline-block; }
+
+    .item-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .item-btn {
+      padding: 8px 6px; border-radius: 11px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.9); color: #fff; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 0.15s;
+    }
+    .item-btn:disabled { opacity: 0.4; cursor: not-allowed; border-color: var(--border-subtle); }
+    .item-btn.armed { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45); }
+    .item-cnt { font-family: var(--font-mono); color: var(--gold-light); }
+
+    .board {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
+      background: #0a1529; border: 1px solid var(--border-gold); border-radius: 18px;
+      padding: 11px; aspect-ratio: 1 / 1; touch-action: none; user-select: none;
+    }
+    .board.hammer-mode .cell:not(:empty) { cursor: crosshair; outline: 2px dashed #f43f5e; }
     .cell {
-      border-radius: 12px; display: grid; place-items: center;
-      font-family: var(--font-display); font-weight: 900; font-size: 1.45rem;
+      position: relative; border-radius: 12px; display: grid; place-items: center;
+      font-family: var(--font-display); font-weight: 900; font-size: 1.4rem;
       background: rgba(255,255,255,0.04); color: #fff; transition: transform 0.1s;
+    }
+    .cell.lucky { box-shadow: inset 0 0 0 2px #f5c542, 0 0 12px rgba(245, 197, 66, 0.35); }
+    .cell.lucky::after {
+      content: "✨"; position: absolute; top: 3px; right: 5px; font-size: 0.72rem;
     }
     .v2 { background: #1e293b; color: #e2e8f0; }
     .v4 { background: #1e3a5f; color: #bae6fd; }
@@ -43,13 +69,14 @@
     .v16 { background: #0891b2; color: #fff; }
     .v32 { background: #0d9488; color: #fff; }
     .v64 { background: #059669; color: #fff; }
-    .v128 { background: #ca8a04; color: #fff; font-size: 1.25rem; }
-    .v256 { background: #d97706; color: #fff; font-size: 1.25rem; }
-    .v512 { background: #ea580c; color: #fff; font-size: 1.25rem; }
-    .v1024 { background: #dc2626; color: #fff; font-size: 1.05rem; }
-    .v2048 { background: linear-gradient(135deg, #ffe07d, #f5c542); color: #050a14; font-size: 1.05rem; box-shadow: 0 0 20px rgba(245,197,66,0.6); }
-    .g-actions { display: flex; gap: 10px; margin-top: 14px; }
-    .reward-msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 0.85rem; display: none; line-height: 1.5; }
+    .v128 { background: #ca8a04; color: #fff; font-size: 1.2rem; }
+    .v256 { background: #d97706; color: #fff; font-size: 1.2rem; }
+    .v512 { background: #ea580c; color: #fff; font-size: 1.2rem; }
+    .v1024 { background: #dc2626; color: #fff; font-size: 1rem; }
+    .v2048 { background: linear-gradient(135deg, #ffe07d, #f5c542); color: #050a14; font-size: 1rem; box-shadow: 0 0 20px rgba(245,197,66,0.6); }
+
+    .g-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .reward-msg { margin-top: 12px; padding: 11px 13px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
   </style>
@@ -75,7 +102,7 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (GP 보상을 받으려면 위에서 도전 시작)</div>
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (아이템은 점수 달성 시 자동 획득)</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
@@ -83,13 +110,28 @@
       <div class="g-stat"><small>예상 보상 GP</small><strong id="gpEstVal" class="text-gold">0 GP</strong></div>
     </div>
 
+    <div class="status-strip">
+      <div>
+        <span id="comboPill" class="combo-pill">COMBO x1</span>
+        <span id="partyPill" class="party-pill">🎉 파티 ×2!</span>
+      </div>
+      <span id="hintMsg" style="color: var(--text-muted);">✨ 행운 칸 합치기 보너스</span>
+    </div>
+
+    <!-- Items: Hammer, Undo, Shuffle (earned in-game via score milestones) -->
+    <div class="item-bar">
+      <button id="itHammer" class="item-btn" type="button" disabled>🔨 망치 <span class="item-cnt" id="cntHammer">0</span></button>
+      <button id="itUndo" class="item-btn" type="button" disabled>↩️ 되돌리기 <span class="item-cnt" id="cntUndo">0</span></button>
+      <button id="itShuffle" class="item-btn" type="button" disabled>🔀 섞기 <span class="item-cnt" id="cntShuffle">0</span></button>
+    </div>
+
     <div class="board" id="board"></div>
 
     <div class="g-actions">
-      <button id="claimBtn" class="btn btn-gold" style="flex: 1;" type="button" disabled>💰 현재 점수로 GP 정산하기</button>
+      <button id="claimBtn" class="btn btn-gold" style="flex: 1;" type="button" disabled>🏁 여기서 끝내고 보상 받기</button>
     </div>
-    <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 10px; text-align: center;">
-      키보드 방향키(↑↓←→) 또는 화면 스와이프로 타일을 합치세요.
+    <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 8px; text-align: center;">
+      방향키(↑↓←→) 또는 스와이프 · 350점마다 되돌리기/섞기, 1000점마다 🔨 망치 획득 · 512/1024/2048 달성 시 파티 ×2
     </p>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -102,6 +144,17 @@
     let best = Number(localStorage.getItem("onetoria_2048_best") || 0);
     let activeSession = null;
 
+    // BestClub-parity rules: combo, lucky cell, 512/1024/2048 party x2, items (hammer/undo/shuffle)
+    let combo = 0;
+    let partyMovesLeft = 0;
+    let partyUnlocked = new Set();
+    let luckyCell = [1, 1];
+    let items = { hammer: 0, undo: 0, shuffle: 0 };
+    let nextUtilityAt = 350;
+    let nextHammerAt = 1000;
+    let hammerArmed = false;
+    let prevState = null;
+
     const boardEl = document.getElementById("board");
     const scoreEl = document.getElementById("scoreVal");
     const bestEl = document.getElementById("bestVal");
@@ -111,7 +164,22 @@
     const startPaidBtn = document.getElementById("startPaidBtn");
     const startFreeBtn = document.getElementById("startFreeBtn");
     const claimBtn = document.getElementById("claimBtn");
+    const comboPill = document.getElementById("comboPill");
+    const partyPill = document.getElementById("partyPill");
+    const hintMsg = document.getElementById("hintMsg");
+    const itHammer = document.getElementById("itHammer");
+    const itUndo = document.getElementById("itUndo");
+    const itShuffle = document.getElementById("itShuffle");
     bestEl.textContent = best.toLocaleString();
+
+    function flashHint(msg) {
+      hintMsg.textContent = msg;
+      hintMsg.style.color = "var(--gold-light)";
+    }
+
+    function pickLuckyCell() {
+      luckyCell = [Math.floor(Math.random() * 4), Math.floor(Math.random() * 4)];
+    }
 
     async function refreshStatus() {
       const st = await ONETORIA.getDailyGameStatus();
@@ -129,7 +197,17 @@
     function initBoard() {
       grid = Array.from({ length: 4 }, () => Array(4).fill(0));
       score = 0;
+      combo = 0;
+      partyMovesLeft = 0;
+      partyUnlocked = new Set();
+      items = { hammer: 0, undo: 0, shuffle: 0 };
+      nextUtilityAt = 350;
+      nextHammerAt = 1000;
+      hammerArmed = false;
+      prevState = null;
+      pickLuckyCell();
       rewardMsg.className = "reward-msg";
+      flashHint("✨ 행운 칸 합치기 보너스");
       spawn();
       spawn();
       render();
@@ -145,13 +223,45 @@
       grid[r][c] = Math.random() < 0.9 ? 2 : 4;
     }
 
+    function checkItemMilestones() {
+      while (score >= nextUtilityAt) {
+        if ((nextUtilityAt / 350) % 2 === 1) {
+          items.undo++;
+          flashHint("🎁 ↩️ 되돌리기 +1 획득!");
+        } else {
+          items.shuffle++;
+          flashHint("🎁 🔀 섞기 +1 획득!");
+        }
+        nextUtilityAt += 350;
+      }
+      while (score >= nextHammerAt) {
+        items.hammer++;
+        flashHint("🎁 🔨 망치 +1 획득!");
+        nextHammerAt += 1000;
+      }
+    }
+
+    function updateItemsUI() {
+      document.getElementById("cntHammer").textContent = items.hammer;
+      document.getElementById("cntUndo").textContent = items.undo;
+      document.getElementById("cntShuffle").textContent = items.shuffle;
+      itHammer.disabled = items.hammer <= 0;
+      itUndo.disabled = items.undo <= 0 || !prevState;
+      itShuffle.disabled = items.shuffle <= 0;
+      itHammer.classList.toggle("armed", hammerArmed);
+      boardEl.classList.toggle("hammer-mode", hammerArmed);
+    }
+
     function render() {
       boardEl.innerHTML = "";
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
           const v = grid[r][c];
           const div = document.createElement("div");
-          div.className = "cell" + (v ? ` v${Math.min(v, 2048)}` : "");
+          const isLucky = luckyCell[0] === r && luckyCell[1] === c;
+          div.className = "cell" + (v ? ` v${Math.min(v, 2048)}` : "") + (isLucky ? " lucky" : "");
+          div.dataset.r = r;
+          div.dataset.c = c;
           div.textContent = v || "";
           boardEl.appendChild(div);
         }
@@ -162,6 +272,12 @@
         localStorage.setItem("onetoria_2048_best", String(best));
         bestEl.textContent = best.toLocaleString();
       }
+      comboPill.textContent = `COMBO x${combo}`;
+      comboPill.classList.toggle("show", combo >= 2);
+      partyPill.textContent = `🎉 파티 ×2 (${partyMovesLeft}턴)`;
+      partyPill.classList.toggle("show", partyMovesLeft > 0);
+      updateItemsUI();
+
       if (activeSession) {
         const est = ONETORIA.estimateReward("game2048", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
         gpEstEl.textContent = `${est.toLocaleString()} GP`;
@@ -172,42 +288,179 @@
       }
     }
 
-    function slideRow(row) {
-      const arr = row.filter((v) => v !== 0);
-      for (let i = 0; i < arr.length - 1; i++) {
-        if (arr[i] === arr[i + 1]) {
-          arr[i] *= 2;
-          score += arr[i];
-          arr[i + 1] = 0;
+    function slideLine(line, coords) {
+      const vals = line.filter((v) => v !== 0);
+      let gained = 0;
+      let mergedCount = 0;
+      let hitLucky = false;
+      let maxMergedTile = 0;
+
+      for (let i = 0; i < vals.length - 1; i++) {
+        if (vals[i] === vals[i + 1]) {
+          vals[i] *= 2;
+          gained += vals[i];
+          mergedCount++;
+          maxMergedTile = Math.max(maxMergedTile, vals[i]);
+          vals[i + 1] = 0;
         }
       }
-      const res = arr.filter((v) => v !== 0);
+      const res = vals.filter((v) => v !== 0);
       while (res.length < 4) res.push(0);
-      return res;
+
+      if (mergedCount > 0) {
+        for (let i = 0; i < 4; i++) {
+          const [rr, cc] = coords[i];
+          if (rr === luckyCell[0] && cc === luckyCell[1] && res[i] > 0) {
+            hitLucky = true;
+          }
+        }
+      }
+      return { res, gained, mergedCount, hitLucky, maxMergedTile };
+    }
+
+    function hasMoves() {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (grid[r][c] === 0) return true;
+          if (r < 3 && grid[r][c] === grid[r + 1][c]) return true;
+          if (c < 3 && grid[r][c] === grid[r][c + 1]) return true;
+        }
+      }
+      return false;
     }
 
     function move(dir) {
-      const prev = JSON.stringify(grid);
+      if (hammerArmed) return;
+      const snapshot = grid.map((row) => [...row]);
+      const prevScore = score;
+      const prevCombo = combo;
+      let totalGained = 0;
+      let totalMerged = 0;
+      let anyLucky = false;
+      let maxTile = 0;
+
       if (dir === "left") {
-        for (let r = 0; r < 4; r++) grid[r] = slideRow(grid[r]);
+        for (let r = 0; r < 4; r++) {
+          const out = slideLine(grid[r], [[r,0],[r,1],[r,2],[r,3]]);
+          grid[r] = out.res; totalGained += out.gained; totalMerged += out.mergedCount; anyLucky ||= out.hitLucky; maxTile = Math.max(maxTile, out.maxMergedTile);
+        }
       } else if (dir === "right") {
-        for (let r = 0; r < 4; r++) grid[r] = slideRow([...grid[r]].reverse()).reverse();
+        for (let r = 0; r < 4; r++) {
+          const out = slideLine([...grid[r]].reverse(), [[r,3],[r,2],[r,1],[r,0]]);
+          grid[r] = out.res.reverse(); totalGained += out.gained; totalMerged += out.mergedCount; anyLucky ||= out.hitLucky; maxTile = Math.max(maxTile, out.maxMergedTile);
+        }
       } else if (dir === "up") {
         for (let c = 0; c < 4; c++) {
-          const col = slideRow([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
-          for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+          const out = slideLine([grid[0][c],grid[1][c],grid[2][c],grid[3][c]], [[0,c],[1,c],[2,c],[3,c]]);
+          for (let r = 0; r < 4; r++) grid[r][c] = out.res[r];
+          totalGained += out.gained; totalMerged += out.mergedCount; anyLucky ||= out.hitLucky; maxTile = Math.max(maxTile, out.maxMergedTile);
         }
       } else if (dir === "down") {
         for (let c = 0; c < 4; c++) {
-          const col = slideRow([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]).reverse();
-          for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+          const out = slideLine([grid[3][c],grid[2][c],grid[1][c],grid[0][c]], [[3,c],[2,c],[1,c],[0,c]]);
+          const rev = out.res.reverse();
+          for (let r = 0; r < 4; r++) grid[r][c] = rev[r];
+          totalGained += out.gained; totalMerged += out.mergedCount; anyLucky ||= out.hitLucky; maxTile = Math.max(maxTile, out.maxMergedTile);
         }
       }
-      if (JSON.stringify(grid) !== prev) {
+
+      if (JSON.stringify(grid) !== JSON.stringify(snapshot)) {
+        prevState = { grid: snapshot, score: prevScore, combo: prevCombo };
+
+        if (totalMerged > 0) {
+          combo++;
+          const comboMult = 1 + Math.min(combo - 1, 8) * 0.15;
+          const partyMult = partyMovesLeft > 0 ? 2 : 1;
+          let pts = Math.round(totalGained * comboMult * partyMult);
+          if (anyLucky) {
+            pts += Math.max(50, Math.round(totalGained * 0.5));
+            flashHint("✨ 행운 칸 보너스 발동!");
+            pickLuckyCell();
+          }
+          score += pts;
+
+          for (const milestone of [512, 1024, 2048]) {
+            if (maxTile >= milestone && !partyUnlocked.has(milestone)) {
+              partyUnlocked.add(milestone);
+              partyMovesLeft += 12;
+              items.hammer++;
+              flashHint(`🎉 ${milestone} 파티 발동! 12턴 점수 ×2 + 🔨 망치 +1!`);
+            }
+          }
+          checkItemMilestones();
+        } else {
+          combo = 0;
+        }
+
+        if (partyMovesLeft > 0) partyMovesLeft--;
         spawn();
         render();
+
+        if (!hasMoves() && items.hammer <= 0 && items.shuffle <= 0) {
+          flashHint("더 이상 이동할 수 없습니다! 정산 버튼을 눌러주세요.");
+        }
       }
     }
+
+    // Item handlers: Hammer, Undo, Shuffle
+    itHammer.addEventListener("click", () => {
+      if (items.hammer <= 0) return;
+      hammerArmed = !hammerArmed;
+      flashHint(hammerArmed ? "🔨 부술 숫자 타일을 터치하세요 (다시 누르면 취소)" : "망치 취소");
+      updateItemsUI();
+    });
+
+    boardEl.addEventListener("click", (e) => {
+      if (!hammerArmed) return;
+      const cell = e.target.closest(".cell");
+      if (!cell) return;
+      const r = Number(cell.dataset.r), c = Number(cell.dataset.c);
+      if (!grid[r][c]) return;
+      prevState = { grid: grid.map((row) => [...row]), score, combo };
+      grid[r][c] = 0;
+      items.hammer--;
+      hammerArmed = false;
+      flashHint("🔨 쾅! 타일을 제거했습니다.");
+      render();
+    });
+
+    itUndo.addEventListener("click", () => {
+      if (items.undo <= 0 || !prevState) return;
+      grid = prevState.grid;
+      score = prevState.score;
+      combo = prevState.combo;
+      prevState = null;
+      items.undo--;
+      hammerArmed = false;
+      flashHint("↩️ 되돌렸어요!");
+      render();
+    });
+
+    itShuffle.addEventListener("click", () => {
+      if (items.shuffle <= 0) return;
+      const nonEmpty = [];
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++)
+          if (grid[r][c] > 0) nonEmpty.push(grid[r][c]);
+      if (nonEmpty.length < 2) return;
+      for (let i = nonEmpty.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [nonEmpty[i], nonEmpty[j]] = [nonEmpty[j], nonEmpty[i]];
+      }
+      const flat = [...nonEmpty, ...Array(16 - nonEmpty.length).fill(0)];
+      for (let i = flat.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [flat[i], flat[j]] = [flat[j], flat[i]];
+      }
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++)
+          grid[r][c] = flat[r * 4 + c];
+      prevState = null; // Same rule as BestClub: undo disabled right after shuffle
+      items.shuffle--;
+      hammerArmed = false;
+      flashHint("🔀 섞었어요!");
+      render();
+    });
 
     window.addEventListener("keydown", (e) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
@@ -222,6 +475,7 @@
       sy = e.touches[0].clientY;
     }, { passive: true });
     boardEl.addEventListener("touchend", (e) => {
+      if (hammerArmed) return;
       const dx = e.changedTouches[0].clientX - sx;
       const dy = e.changedTouches[0].clientY - sy;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
@@ -278,7 +532,7 @@
       claimBtn.disabled = true;
       claimBtn.textContent = "Supabase 원장 정산 중...";
       const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
-      claimBtn.textContent = "💰 현재 점수로 GP 정산하기";
+      claimBtn.textContent = "🏁 여기서 끝내고 보상 받기";
 
       if (res.ok) {
         activeSession = null;

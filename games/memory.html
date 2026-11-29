@@ -3,41 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ONETORIA 스피드 기억력 — 일일 GP 비례 보상 게임</title>
+  <title>ONETORIA 스피드 기억력 — 4×6 2초 타이머 · GP 비례 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 480px; margin: 0 auto; padding: 20px 16px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .g-shell { max-width: 500px; margin: 0 auto; padding: 18px 14px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .entry-panel {
       background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 10px; }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
     .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
     .mode-badge {
-      display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.74rem; font-weight: 700; font-family: var(--font-mono);
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
       background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
-    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.7rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 1.02rem; }
-    .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px 6px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.65rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.92rem; }
+
+    .pick-bar-wrap {
+      height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08);
+      overflow: hidden; margin-bottom: 10px;
+    }
+    .pick-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00e5ff, #f5c542, #f43f5e); transition: width 0.05s linear; }
+
+    .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .mem-card {
-      aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--border-cyan);
+      aspect-ratio: 1 / 1; border-radius: 12px; border: 1px solid var(--border-cyan);
       background: linear-gradient(145deg, #0d1d3a, #060e1f);
-      display: grid; place-items: center; font-size: 2rem; cursor: pointer;
-      transition: transform 0.2s, background 0.2s, border-color 0.2s;
+      display: grid; place-items: center; font-size: 1.65rem; cursor: pointer;
+      transition: transform 0.15s, background 0.15s, border-color 0.15s;
       user-select: none;
     }
     .mem-card.open { background: #142b52; border-color: var(--gold); transform: scale(1.03); }
-    .mem-card.matched { background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); opacity: 0.78; cursor: default; }
-    .reward-msg { margin-top: 16px; padding: 14px; border-radius: 12px; font-size: 0.85rem; display: none; line-height: 1.5; }
+    .mem-card.matched { background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); opacity: 0.72; cursor: default; }
+    .mem-card.wrong { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; }
+    .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
   </style>
@@ -48,7 +56,7 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-gold" style="font-weight: 800;">SPEED MEMORY</span>
-      <a href="../mypage.html" class="btn btn-ghost btn-sm">내 지갑</a>
+      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
     </div>
 
     <div class="entry-panel">
@@ -63,34 +71,50 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (GP 보상을 받으려면 위에서 도전 시작)</div>
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (4×6 24장 · 2초 타이머 · 20실수 게임오버)</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
       <div class="g-stat"><small>TIME</small><strong id="timeVal">0.0s</strong></div>
-      <div class="g-stat"><small>MATCHED</small><strong id="matchVal" class="text-gold">0 / 8</strong></div>
+      <div class="g-stat"><small>MISS</small><strong id="missVal" style="color:#fda4af;">0 / 20</strong></div>
+      <div class="g-stat"><small>MATCHED</small><strong id="matchVal" class="text-gold">0 / 12</strong></div>
+    </div>
+
+    <div class="pick-bar-wrap" title="첫 카드 오픈 후 2초 제한 타이머">
+      <div class="pick-bar" id="pickBar"></div>
     </div>
 
     <div class="mem-grid" id="memGrid"></div>
+    <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 8px; text-align: center;">
+      1장 오픈 후 <strong>2초 이내</strong> 2번째 카드 선택 · 연속 매칭 콤보(+20씩 최대 190점) · 실수 -15점 · <strong>20실수 시 0 GP 종료</strong> · 60초 이내 올클리어 보너스
+    </p>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    const ICONS = ["🛡️", "💎", "⚔️", "🚀", "🪙", "🎮", "👑", "⚡"];
-    let deck = [], opened = [], matched = 0, score = 0, combo = 0, lock = false;
+    const ICONS = ["🛡️", "💎", "⚔️", "🚀", "🪙", "🎮", "👑", "⚡", "🔥", "🍉", "🎯", "🏆"];
+    const MAX_MISSES = 20;
+    const PICK_LIMIT_MS = 2000;
+
+    let deck = [], opened = [], matched = 0, score = 0, combo = 0, misses = 0;
+    let lock = false, finished = false;
     let startTime = 0, timerId = null;
+    let pickTimerId = null, pickDeadline = 0;
     let activeSession = null;
 
     const gridEl = document.getElementById("memGrid");
     const scoreEl = document.getElementById("scoreVal");
     const timeEl = document.getElementById("timeVal");
+    const missEl = document.getElementById("missVal");
     const matchEl = document.getElementById("matchVal");
+    const pickBar = document.getElementById("pickBar");
     const rewardMsg = document.getElementById("rewardMsg");
     const modeBadge = document.getElementById("modeBadge");
     const startPaidBtn = document.getElementById("startPaidBtn");
     const startFreeBtn = document.getElementById("startFreeBtn");
+    const cashoutBtn = document.getElementById("cashoutBtn");
 
     async function refreshStatus() {
       const st = await ONETORIA.getDailyGameStatus();
@@ -105,23 +129,74 @@
       startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
     }
 
+    function clearPickTimer() {
+      clearInterval(pickTimerId);
+      pickTimerId = null;
+      pickBar.style.width = "0%";
+    }
+
+    function startPickTimer() {
+      clearPickTimer();
+      pickDeadline = Date.now() + PICK_LIMIT_MS;
+      pickBar.style.width = "100%";
+      pickTimerId = setInterval(() => {
+        const left = pickDeadline - Date.now();
+        if (left <= 0) {
+          clearPickTimer();
+          handleTimeoutMiss();
+        } else {
+          pickBar.style.width = `${(left / PICK_LIMIT_MS) * 100}%`;
+        }
+      }, 40);
+    }
+
+    function handleTimeoutMiss() {
+      if (opened.length !== 1 || finished) return;
+      const [a] = opened;
+      a.card.classList.remove("open");
+      a.card.classList.add("wrong");
+      setTimeout(() => {
+        a.card.classList.remove("wrong");
+        a.card.textContent = "❓";
+      }, 300);
+      opened = [];
+      recordMiss("⏱️ 2초 초과!");
+    }
+
+    function recordMiss(reason = "") {
+      combo = 0;
+      misses++;
+      score = Math.max(0, score - 15);
+      scoreEl.textContent = score.toLocaleString();
+      missEl.textContent = `${misses} / ${MAX_MISSES}`;
+      if (misses >= MAX_MISSES) {
+        finishGame("FAILED", reason);
+      }
+    }
+
     function initBoard() {
       clearInterval(timerId);
+      clearPickTimer();
       deck = [...ICONS, ...ICONS].sort(() => Math.random() - 0.5);
       opened = [];
       matched = 0;
       score = 0;
       combo = 0;
+      misses = 0;
       lock = false;
+      finished = false;
       startTime = 0;
       scoreEl.textContent = "0";
       timeEl.textContent = "0.0s";
-      matchEl.textContent = "0 / 8";
+      missEl.textContent = `0 / ${MAX_MISSES}`;
+      matchEl.textContent = `0 / ${ICONS.length}`;
       rewardMsg.className = "reward-msg";
+      cashoutBtn.disabled = !activeSession;
       gridEl.innerHTML = deck.map((_, i) => `<button type="button" class="mem-card" data-idx="${i}">❓</button>`).join("");
     }
 
     gridEl.addEventListener("click", (e) => {
+      if (finished) return;
       const card = e.target.closest(".mem-card");
       if (!card || lock || card.classList.contains("open") || card.classList.contains("matched")) return;
 
@@ -137,70 +212,96 @@
       card.textContent = deck[idx];
       opened.push({ card, idx });
 
+      if (opened.length === 1) {
+        startPickTimer();
+        return;
+      }
+
       if (opened.length === 2) {
+        clearPickTimer();
         lock = true;
         const [a, b] = opened;
         if (deck[a.idx] === deck[b.idx]) {
           combo++;
-          score += 120 + combo * 40;
+          const pairPts = 30 + Math.min(combo - 1, 8) * 20;
+          score += pairPts;
           matched++;
           a.card.classList.replace("open", "matched");
           b.card.classList.replace("open", "matched");
           opened = [];
           lock = false;
           scoreEl.textContent = score.toLocaleString();
-          matchEl.textContent = `${matched} / 8`;
-          if (matched === 8) finishGame();
+          matchEl.textContent = `${matched} / ${ICONS.length}`;
+          if (matched === ICONS.length) finishGame("CLEAR");
         } else {
-          combo = 0;
+          a.card.classList.add("wrong");
+          b.card.classList.add("wrong");
           setTimeout(() => {
-            a.card.classList.remove("open");
-            b.card.classList.remove("open");
+            a.card.classList.remove("open", "wrong");
+            b.card.classList.remove("open", "wrong");
             a.card.textContent = "❓";
             b.card.textContent = "❓";
             opened = [];
             lock = false;
-          }, 550);
+            recordMiss();
+          }, 480);
         }
       }
     });
 
-    async function finishGame() {
+    async function finishGame(reason) {
+      if (finished) return;
+      finished = true;
       clearInterval(timerId);
-      const elapsedSec = (Date.now() - startTime) / 1000;
-      const speedBonus = Math.max(0, Math.floor((60 - elapsedSec) * 15));
-      score += speedBonus;
-      scoreEl.textContent = score.toLocaleString();
+      clearPickTimer();
+      cashoutBtn.disabled = true;
+
+      const elapsedSec = startTime ? (Date.now() - startTime) / 1000 : 0;
+      let finalScore = score;
+      if (reason === "CLEAR") {
+        finalScore += 300; // All 12 pairs clear bonus
+        if (elapsedSec <= 60) finalScore += 200; // Under 60s speed clear bonus
+        score = finalScore;
+        scoreEl.textContent = score.toLocaleString();
+      } else if (reason === "FAILED") {
+        // 20 mistakes = Game Over with 0 GP
+        finalScore = 0;
+      }
 
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 클리어! (${elapsedSec.toFixed(1)}초, ${score.toLocaleString()}점) — GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+        rewardMsg.textContent = reason === "FAILED"
+          ? `💥 실수 ${MAX_MISSES}회 초과로 게임 오버! (무료 연습)`
+          : `🆓 무료 연습 종료! (${elapsedSec.toFixed(1)}초, ${finalScore.toLocaleString()}점) — GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
         return;
       }
 
       const sess = activeSession;
       activeSession = null;
       rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `🏁 클리어! (${elapsedSec.toFixed(1)}초, 총 ${score.toLocaleString()}점) — 입장료 ${sess.entryFeeGp.toLocaleString()} GP 비례 보상 정산 중...`;
+      rewardMsg.textContent = reason === "FAILED"
+        ? `💥 실수 ${MAX_MISSES}회 초과 (0 GP 정산 처리 중)...`
+        : `🏁 ${reason === "CLEAR" ? "올클리어!" : "중도 결산"} (${elapsedSec.toFixed(1)}초, ${finalScore.toLocaleString()}점) — 비례 GP 정산 중...`;
 
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, finalScore);
       modeBadge.className = "mode-badge";
       modeBadge.textContent = "정산 완료 — 새 도전 또는 무료 연습을 시작하세요";
       await refreshStatus();
 
       if (res.ok) {
         const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 클리어 정산! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+        rewardMsg.className = reason === "FAILED" ? "reward-msg show warn" : "reward-msg show";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
       } else {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `정산 오류 (${score.toLocaleString()}점): ${res.error}`;
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
       }
     }
 
     startPaidBtn.addEventListener("click", async () => {
-      if (activeSession) {
+      if (activeSession && !finished) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 모든 카드를 매칭해 완료해 주세요.";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
         return;
       }
       startPaidBtn.disabled = true;
@@ -225,14 +326,19 @@
     });
 
     startFreeBtn.addEventListener("click", () => {
-      if (activeSession) {
+      if (activeSession && !finished) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 마쳐주세요.";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
         return;
       }
+      activeSession = null;
       modeBadge.className = "mode-badge";
       modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
       initBoard();
+    });
+
+    cashoutBtn.addEventListener("click", () => {
+      if (activeSession && !finished) finishGame("CASHOUT");
     });
 
     initBoard();

@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 수이카 과일 합치기 — 망치·섞기·교체 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 460px; margin: 0 auto; padding: 16px 12px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 8px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.64rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.9rem; }
+
+    .item-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .item-btn {
+      padding: 8px 6px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .item-btn:disabled { opacity: 0.38; cursor: not-allowed; border-color: var(--border-subtle); }
+    .item-btn.armed { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; box-shadow: 0 0 12px rgba(244, 63, 94, 0.45); }
+    .item-cnt { font-family: var(--font-mono); color: var(--gold-light); }
+
+    .hint-bar { font-size: 0.75rem; color: var(--gold-light); text-align: center; min-height: 20px; margin-bottom: 6px; font-family: var(--font-mono); }
+    .canvas-wrap {
+      display: flex; justify-content: center;
+      background: #060d1f; border: 2px solid var(--border-gold); border-radius: 16px; padding: 8px;
+    }
+    #suikaCanvas { background: linear-gradient(180deg, #071226 0%, #0b1a36 100%); border-radius: 10px; touch-action: none; cursor: pointer; display: block; max-width: 100%; }
+    .evo-strip { font-size: 0.85rem; text-align: center; margin-top: 8px; letter-spacing: 2px; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-gold" style="font-weight: 800;">🍉 SUIKA MERGE</span>
+      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (터치/드래그로 과일 드롭)</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>다음 과일</small><strong id="nextFruitVal">🍒</strong></div>
+      <div class="g-stat"><small>COMBO</small><strong id="comboVal">x1</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">0</strong></div>
+    </div>
+
+    <!-- Items: Hammer, Shuffle, Swap (earned via score/combo & Watermelon Party) -->
+    <div class="item-bar">
+      <button id="itHammer" class="item-btn" type="button" disabled>🔨 망치 <span class="item-cnt" id="cntHammer">0</span></button>
+      <button id="itShuffle" class="item-btn" type="button" disabled>🌀 섞기 <span class="item-cnt" id="cntShuffle">0</span></button>
+      <button id="itSwap" class="item-btn" type="button" disabled>🎲 교체 <span class="item-cnt" id="cntSwap">0</span></button>
+    </div>
+
+    <div class="hint-bar" id="hintBar">2초 내 연속 합체 시 콤보 최대 ×3 · 🍉+🍉 수박 파티 ×2!</div>
+
+    <div class="canvas-wrap">
+      <canvas id="suikaCanvas" width="340" height="460"></canvas>
+    </div>
+
+    <div class="evo-strip">🍒→🍓→🍇→🍊→🍋→🍎→🍐→🍑→🍍→🍈→🍉</div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const FRUITS = [
+      { emoji: "🍒", r: 14, color: "#ef4444", pts: 10 },
+      { emoji: "🍓", r: 18, color: "#f43f5e", pts: 20 },
+      { emoji: "🍇", r: 23, color: "#a855f7", pts: 35 },
+      { emoji: "🍊", r: 27, color: "#f97316", pts: 55 },
+      { emoji: "🍋", r: 31, color: "#eab308", pts: 80 },
+      { emoji: "🍎", r: 36, color: "#dc2626", pts: 110 },
+      { emoji: "🍐", r: 41, color: "#84cc16", pts: 150 },
+      { emoji: "🍑", r: 46, color: "#fb7185", pts: 200 },
+      { emoji: "🍍", r: 52, color: "#facc15", pts: 260 },
+      { emoji: "🍈", r: 58, color: "#4ade80", pts: 340 },
+      { emoji: "🍉", r: 66, color: "#16a34a", pts: 500 }
+    ];
+
+    const W = 340, H = 460, DANGER_Y = 78;
+    const canvas = document.getElementById("suikaCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let bodies = [];
+    let aimX = W / 2;
+    let curTier = 0, nextTier = 1;
+    let canDrop = true, running = false;
+    let score = 0, combo = 0, lastMergeAt = 0, partyUntil = 0;
+    let items = { hammer: 0, shuffle: 0, swap: 0 };
+    let nextItemScore = 250;
+    let hammerArmed = false;
+    let dangerFrames = 0;
+    let activeSession = null;
+    let rafId = null;
+
+    const scoreEl = document.getElementById("scoreVal");
+    const nextFruitEl = document.getElementById("nextFruitVal");
+    const comboEl = document.getElementById("comboVal");
+    const gpEl = document.getElementById("gpVal");
+    const hintBar = document.getElementById("hintBar");
+    const rewardMsg = document.getElementById("rewardMsg");
+    const modeBadge = document.getElementById("modeBadge");
+    const startPaidBtn = document.getElementById("startPaidBtn");
+    const startFreeBtn = document.getElementById("startFreeBtn");
+    const cashoutBtn = document.getElementById("cashoutBtn");
+    const itHammer = document.getElementById("itHammer");
+    const itShuffle = document.getElementById("itShuffle");
+    const itSwap = document.getElementById("itSwap");
+
+    const randDropTier = () => Math.floor(Math.random() * 5);
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 150);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      document.getElementById("myGpVal").textContent = st?.authenticated
+        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
+        : "로그인 필요";
+      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
+      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    function updateUI() {
+      scoreEl.textContent = score.toLocaleString();
+      nextFruitEl.textContent = FRUITS[nextTier].emoji;
+      const mult = Math.min(3, 1 + Math.max(0, combo - 1) * 0.25);
+      comboEl.textContent = Date.now() < partyUntil ? `🎉×2` : `x${mult.toFixed(1)}`;
+      document.getElementById("cntHammer").textContent = items.hammer;
+      document.getElementById("cntShuffle").textContent = items.shuffle;
+      document.getElementById("cntSwap").textContent = items.swap;
+      itHammer.disabled = !running || items.hammer <= 0;
+      itShuffle.disabled = !running || items.shuffle <= 0;
+      itSwap.disabled = !running || items.swap <= 0;
+      itHammer.classList.toggle("armed", hammerArmed);
+
+      if (activeSession) {
+        const est = ONETORIA.estimateReward("suika", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        gpEl.textContent = `${est.toLocaleString()}`;
+        cashoutBtn.disabled = !running;
+      } else {
+        gpEl.textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function checkItemGrants() {
+      while (score >= nextItemScore) {
+        const roll = (nextItemScore / 250) % 3;
+        if (roll === 1) { items.swap++; hintBar.textContent = "🎁 🎲 교체 +1 획득!"; }
+        else if (roll === 2) { items.shuffle++; hintBar.textContent = "🎁 🌀 섞기 +1 획득!"; }
+        else { items.hammer++; hintBar.textContent = "🎁 🔨 망치 +1 획득!"; }
+        nextItemScore += 250;
+      }
+    }
+
+    function dropFruit() {
+      if (!running || !canDrop || hammerArmed) return;
+      const f = FRUITS[curTier];
+      const x = Math.max(f.r + 4, Math.min(W - f.r - 4, aimX));
+      bodies.push({ id: Math.random(), tier: curTier, x, y: 42, vx: 0, vy: 1.5, r: f.r, age: 0 });
+      curTier = nextTier;
+      nextTier = randDropTier();
+      canDrop = false;
+      setTimeout(() => { canDrop = true; }, 380);
+      updateUI();
+    }
+
+    function stepPhysics() {
+      const gravity = 0.38;
+      for (const b of bodies) {
+        b.vy += gravity;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= 0.99;
+        b.age++;
+
+        if (b.x - b.r < 0) { b.x = b.r; b.vx *= -0.35; }
+        if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -0.35; }
+        if (b.y + b.r > H) { b.y = H - b.r; b.vy *= -0.25; b.vx *= 0.92; }
+      }
+
+      // Pairwise collision & merge
+      const toRemove = new Set();
+      const toAdd = [];
+      for (let iter = 0; iter < 3; iter++) {
+        for (let i = 0; i < bodies.length; i++) {
+          const a = bodies[i];
+          if (toRemove.has(a.id)) continue;
+          for (let j = i + 1; j < bodies.length; j++) {
+            const b = bodies[j];
+            if (toRemove.has(b.id)) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.r + b.r;
+            if (dist < minDist) {
+              if (iter === 0 && a.tier === b.tier) {
+                toRemove.add(a.id);
+                toRemove.add(b.id);
+                const now = Date.now();
+                combo = (now - lastMergeAt <= 2000) ? combo + 1 : 1;
+                lastMergeAt = now;
+                const comboMult = Math.min(3, 1 + (combo - 1) * 0.25);
+                const partyMult = now < partyUntil ? 2 : 1;
+
+                if (a.tier === FRUITS.length - 1) {
+                  // Watermelon + Watermelon Party!
+                  score += Math.round(1000 * comboMult * partyMult);
+                  partyUntil = now + 10000;
+                  items.hammer++; items.shuffle++; items.swap++;
+                  hintBar.textContent = "🍉+🍉 수박 파티! 10초 점수 ×2 + 모든 아이템 +1!";
+                } else {
+                  const nt = a.tier + 1;
+                  const nf = FRUITS[nt];
+                  toAdd.push({
+                    id: Math.random(), tier: nt,
+                    x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+                    vx: (a.vx + b.vx) * 0.3, vy: -1.2, r: nf.r, age: 0
+                  });
+                  score += Math.round(nf.pts * comboMult * partyMult);
+                  if (combo >= 3) hintBar.textContent = `🔥 COMBO x${combo} (${comboMult.toFixed(1)}배)!`;
+                }
+                checkItemGrants();
+                updateUI();
+                break;
+              } else if (dist > 0.001) {
+                const nx = dx / dist, ny = dy / dist;
+                const overlap = (minDist - dist) * 0.5;
+                a.x -= nx * overlap; a.y -= ny * overlap;
+                b.x += nx * overlap; b.y += ny * overlap;
+                const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+                const vn = rvx * nx + rvy * ny;
+                if (vn < 0) {
+                  const imp = -vn * 0.55;
+                  a.vx -= imp * nx; a.vy -= imp * ny;
+                  b.vx += imp * nx; b.vy += imp * ny;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (toRemove.size) {
+        bodies = bodies.filter((b) => !toRemove.has(b.id));
+        bodies.push(...toAdd);
+      }
+
+      // Danger line check
+      const overDanger = bodies.some((b) => b.age > 90 && (b.y - b.r) < DANGER_Y);
+      if (overDanger) {
+        dangerFrames++;
+        if (dangerFrames > 140) {
+          finishSession(false);
+        }
+      } else {
+        dangerFrames = Math.max(0, dangerFrames - 2);
+      }
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Danger line
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = dangerFrames > 20 ? "#f43f5e" : "rgba(244, 63, 94, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, DANGER_Y); ctx.lineTo(W, DANGER_Y); ctx.stroke();
+      ctx.restore();
+
+      // Aim guide & current fruit preview
+      if (running && canDrop && !hammerArmed) {
+        const f = FRUITS[curTier];
+        const px = Math.max(f.r + 4, Math.min(W - f.r - 4, aimX));
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.25)";
+        ctx.beginPath(); ctx.moveTo(px, 42); ctx.lineTo(px, H); ctx.stroke();
+        drawFruitCircle(px, 38, f.r, f.color, f.emoji, false);
+      }
+
+      for (const b of bodies) {
+        const f = FRUITS[b.tier];
+        drawFruitCircle(b.x, b.y, b.r, f.color, f.emoji, hammerArmed);
+      }
+    }
+
+    function drawFruitCircle(x, y, r, color, emoji, highlight) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.26;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = highlight ? 2.5 : 2;
+      ctx.strokeStyle = highlight ? "#f43f5e" : color;
+      ctx.stroke();
+      ctx.font = `${Math.round(r * 1.25)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(emoji, x, y + 1);
+      ctx.restore();
+    }
+
+    function loop() {
+      if (running) stepPhysics();
+      drawScene();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener("mousemove", (e) => { aimX = getCanvasPos(e).x; });
+    canvas.addEventListener("touchmove", (e) => { aimX = getCanvasPos(e).x; }, { passive: true });
+    canvas.addEventListener("click", (e) => {
+      if (!running) return;
+      const pos = getCanvasPos(e);
+      if (hammerArmed) {
+        const idx = bodies.findIndex((b) => Math.hypot(b.x - pos.x, b.y - pos.y) <= b.r + 6);
+        if (idx >= 0) {
+          bodies.splice(idx, 1);
+          items.hammer--;
+          hammerArmed = false;
+          hintBar.textContent = "🔨 쾅! 과일을 제거했습니다.";
+          updateUI();
+        }
+        return;
+      }
+      aimX = pos.x;
+      dropFruit();
+    });
+
+    // Item buttons
+    itHammer.addEventListener("click", () => {
+      if (!running || items.hammer <= 0) return;
+      hammerArmed = !hammerArmed;
+      hintBar.textContent = hammerArmed ? "🔨 부술 과일을 터치하세요 (다시 누르면 취소)" : "망치 취소";
+      updateUI();
+    });
+
+    itShuffle.addEventListener("click", () => {
+      if (!running || items.shuffle <= 0) return;
+      items.shuffle--;
+      for (const b of bodies) {
+        b.vx = (Math.random() - 0.5) * 14;
+        b.vy = -5 - Math.random() * 6;
+      }
+      hintBar.textContent = "🌀 섞었어요!";
+      updateUI();
+    });
+
+    itSwap.addEventListener("click", () => {
+      if (!running || items.swap <= 0) return;
+      items.swap--;
+      let nt = randDropTier();
+      if (nt === nextTier) nt = (nt + 1) % 5;
+      nextTier = nt;
+      hintBar.textContent = `🎲 다음 과일 교체! (${FRUITS[nextTier].emoji})`;
+      updateUI();
+    });
+
+    async function finishSession(isManual) {
+      running = false;
+      cashoutBtn.disabled = true;
+      updateUI();
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+        return;
+      }
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "⚠️ 위험선 초과 게임 오버"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    function beginGame() {
+      bodies = [];
+      curTier = randDropTier();
+      nextTier = randDropTier();
+      canDrop = true;
+      score = 0;
+      combo = 0;
+      lastMergeAt = 0;
+      partyUntil = 0;
+      items = { hammer: 0, shuffle: 0, swap: 0 };
+      nextItemScore = 250;
+      hammerArmed = false;
+      dangerFrames = 0;
+      running = true;
+      rewardMsg.className = "reward-msg";
+      hintBar.textContent = "250점마다 🎲교체 · 🌀섞기 · 🔨망치 자동 획득!";
+      updateUI();
+    }
+
+    startPaidBtn.addEventListener("click", async () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("suika");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP (보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    });
+
+    startFreeBtn.addEventListener("click", () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      beginGame();
+    });
+
+    cashoutBtn.addEventListener("click", () => {
+      if (running && activeSession) finishSession(true);
+    });
+
+    beginGame();
+    refreshStatus();
+    if (!rafId) loop();
+  </script>
+</body>
+</html>
