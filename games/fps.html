@@ -149,6 +149,25 @@
       border: 1px solid rgba(56, 189, 248, 0.45);
     }
 
+    /* Tactical Radar Minimap (Top-Left) */
+    .minimap-wrap {
+      position: absolute; left: 12px; top: 12px; z-index: 7; pointer-events: none;
+      width: 132px; height: 132px; border-radius: 12px; overflow: hidden;
+      background: rgba(4, 10, 24, 0.82); border: 1.5px solid rgba(0, 229, 255, 0.55);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    }
+    #minimapCanvas { display: block; width: 100%; height: 100%; }
+    .nade-warn {
+      position: absolute; left: 50%; top: 68%; transform: translateX(-50%);
+      z-index: 8; pointer-events: none; font-family: var(--font-display);
+      font-size: 0.92rem; font-weight: 900; color: #fecdd3;
+      background: rgba(220, 38, 38, 0.85); border: 1px solid #fde047;
+      padding: 4px 12px; border-radius: 8px; display: none;
+      animation: pulseNade 0.35s infinite alternate;
+    }
+    .nade-warn.show { display: block; }
+    @keyframes pulseNade { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+
     .fps-overlay {
       position: absolute; inset: 0; background: rgba(4, 8, 20, 0.84); backdrop-filter: blur(5px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -208,6 +227,8 @@
         <div class="scope-dot"></div>
         <div class="scope-zoom-tag" id="scopeZoomTag">ZOOM 2x (우클릭 / 휠)</div>
       </div>
+      <div class="minimap-wrap"><canvas id="minimapCanvas" width="132" height="132"></canvas></div>
+      <div class="nade-warn" id="nadeWarn">⚠️ GRENADE NEARBY!</div>
       <div class="boss-hud" id="bossHud">
         <div class="boss-hud-title" id="bossHudTitle">🎯 MISSION: BOSS STANDBY</div>
         <div class="boss-hp-bg"><div class="boss-hp-fill" id="bossHpFill"></div></div>
@@ -228,6 +249,7 @@
             <span class="weap-slot active" id="slot1">[1] GALIL</span>
             <span class="weap-slot" id="slot2">[2] AWP 8x</span>
             <span class="weap-slot" id="slot3">[3] M9</span>
+            <span class="weap-slot" id="slotNade" style="color:#fde047;">[G] 💣3</span>
           </div>
         </div>
       </div>
@@ -245,7 +267,7 @@
     </div>
 
     <div class="ctrl-tip">
-      🖱️ <strong>화면 클릭</strong> 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <strong>우클릭 / 휠</strong> 저격총 2x·4x·8x 줌 · <code>R</code> 재장전 · <code>1/2/3</code> 무기 교체
+      🖱️ <strong>화면 클릭</strong> 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <strong>우클릭/휠</strong> 8x 저격 줌 · <code>G</code> 수류탄 투척 · <code>R</code> 재장전 · <code>1/2/3</code> 무기 교체
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -328,6 +350,12 @@
         }
       }
       enemyDown() { this.noise(0.24, 950, 0.8, 0.2, "lowpass"); this.tone(140, 36, 0.22, "sawtooth", 0.16); }
+      nadeThrow() { this.unlock(); this.tone(360, 180, 0.08, "sine", 0.12); this.noise(0.06, 1800, 1.4, 0.08); }
+      nadeBoom() {
+        this.unlock();
+        this.noise(0.45, 720, 0.55, 0.42, "lowpass");
+        this.tone(110, 22, 0.42, "sawtooth", 0.34);
+      }
       hurt() { this.tone(140, 48, 0.2, "sawtooth", 0.22); this.noise(0.14, 600, 0.9, 0.18, "lowpass"); }
       medkit() { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.05, 0.11, "triangle", 0.12), i * 55)); }
     }
@@ -546,8 +574,13 @@
     let tracers = [];
     let medkits = [];
     let barrels = [];
+    let grenades = [];
+    let coverRects = [];
     let fxParticles = [];
+    let playerNades = 3;
     let activeSession = null;
+    const mmCanvas = document.getElementById("minimapCanvas");
+    const mmCtx = mmCanvas.getContext("2d");
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
 
@@ -645,8 +678,8 @@
 
     function spawnWave(wNum) {
       wave = wNum;
-      const guards = Math.min(10, 3 + wNum);
-      const total = guards + 1; // EVERY ROUND has 1 Boss Mission target + squad guards!
+        const guards = Math.min(12, 4 + wNum * 2); // Escalating Deathmatch squad size
+        const total = guards + 1; // EVERY ROUND has 1 Boss Mission target + escalating Deathmatch squad!
       const baseH = window.__robotBaseHeight || 4.0;
       const baseMinY = window.__robotMinY || 0;
       const bossName = BOSS_TITLES[(wNum - 1) % BOSS_TITLES.length];
@@ -703,29 +736,30 @@
         const runAction = runClip ? mixer.clipAction(runClip) : null;
         if (walkAction) walkAction.play();
 
-        const maxHpE = Math.round((isBoss ? 420 : 90) * (1 + (wNum - 1) * 0.2));
+        const maxHpE = Math.round((isBoss ? 440 : 95) * (1 + (wNum - 1) * 0.24));
         enemies.push({
           mesh, mixer, walkAction, runAction, hpGroup, hpBarFill, isBoss,
           bossName: isBoss ? `R${wNum} ${bossName}` : null,
           hp: maxHpE, maxHp: maxHpE,
-          spd: (isBoss ? 3.5 : 4.2) + Math.min(2.4, wNum * 0.22),
-          patrolSpd: isBoss ? 2.2 : 1.9,
+          spd: (isBoss ? 3.6 : 4.3) + Math.min(3.2, wNum * 0.32),
+          patrolSpd: isBoss ? 2.3 : 2.0,
           patrolAngle: Math.random() * Math.PI * 2,
           patrolTimer: 1.5 + Math.random() * 2.5,
           strafeDir: Math.random() < 0.5 ? 1 : -1,
-          strafeTimer: 1.1 + Math.random() * 1.4,
+          strafeTimer: 1.0 + Math.random() * 1.4,
           evadeTimer: 0,
           burstLeft: 0, burstCd: 0,
+          nadeCd: Math.max(3.5, 9.5 - wNum * 0.7) + Math.random() * 4.5,
           lastKnownPos: null,
           alerted: false,
           footOffset,
-          atkCd: 1.1 + Math.random() * 1.0,
+          atkCd: Math.max(0.55, 1.25 - wNum * 0.08) + Math.random() * 0.8,
           radius: isBoss ? 1.4 : 0.85,
           height: targetH,
           dead: false, deadTimer: 0
         });
       }
-      showBanner(`🎯 ROUND ${wNum} MISSION: ELIMINATE ${bossName}!`, "#f43f5e");
+      showBanner(`💀 DEATHMATCH ROUND ${wNum} · ELIMINATE ALL ${total} HOSTILES!`, "#f43f5e");
       updateHud();
     }
 
@@ -790,6 +824,7 @@
         m.frustumCulled = false;
         scene.add(m);
         mapMeshes.push(m);
+        if (yOff === 0) coverRects.push({ x, z, w, d });
       };
 
       // 4 Large Tactical Shipping Containers (creating lanes & flank routes)
@@ -872,6 +907,144 @@
           }
         }
       }
+    }
+
+    function throwGrenade(fromPos, dirVec, isEnemy = false) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: isEnemy ? 0xdc2626 : 0x16a34a, emissive: isEnemy ? 0xef4444 : 0x22c55e, emissiveIntensity: 0.7 })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.3, 4.8, 24),
+        new THREE.MeshBasicMaterial({ color: isEnemy ? 0xf43f5e : 0xfde047, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      grp.add(body);
+      scene.add(grp);
+      scene.add(ring);
+      grp.position.copy(fromPos);
+
+      const spd = isEnemy ? 16 : 21;
+      const vel = dirVec.clone().normalize().multiplyScalar(spd);
+      vel.y += isEnemy ? 6.5 : 5.2;
+      sfx.nadeThrow();
+      grenades.push({ mesh: grp, body, ring, vel, fuse: isEnemy ? 2.1 : 1.7, isEnemy, bounced: false });
+    }
+
+    function explodeGrenade(gr) {
+      const pos = gr.mesh.position.clone();
+      scene.remove(gr.mesh);
+      scene.remove(gr.ring);
+      sfx.nadeBoom();
+      spawnBurstFx(pos, gr.isEnemy ? 0xf43f5e : 0xf97316, 26);
+      recoilPitch = Math.min(0.16, recoilPitch + 0.06);
+
+      // Damage enemies within 6.5m
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const d = e.mesh.position.distanceTo(pos);
+        if (d < 6.5) {
+          alertEnemy(e, pPos);
+          const dmg = Math.round((gr.isEnemy ? 45 : 190) * (1 - d / 7.5));
+          e.hp -= dmg;
+          if (e.hpBarFill) e.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
+          if (e.hp <= 0) {
+            e.dead = true; e.deadTimer = 0.75;
+            kills++;
+            const pts = e.isBoss ? 1000 * wave : 240;
+            score += pts;
+            addKillfeed(`💣 GRENADE KILL +${pts}`, true);
+            if (e.isBoss) showBanner(`👑 BOSS ELIMINATED! +${pts.toLocaleString()}`, "#4ade80");
+          }
+        }
+      }
+
+      // Damage player if caught in blast radius (5.8m)
+      const pd = pPos.distanceTo(pos);
+      if (pd < 5.8) {
+        const dmg = Math.round((gr.isEnemy ? 34 : 18) * (1 - pd / 6.2));
+        if (dmg > 0) {
+          hp = Math.max(0, hp - dmg);
+          sfx.hurt();
+          const vig = $("dmgVignette"); vig.style.opacity = "1";
+          clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 300);
+          updateHud();
+          if (hp <= 0) finishSession(false);
+        }
+      }
+    }
+
+    function drawMinimap() {
+      const S = 132;
+      mmCtx.fillStyle = "rgba(4, 10, 24, 0.92)";
+      mmCtx.fillRect(0, 0, S, S);
+
+      // Radar grid rings
+      mmCtx.strokeStyle = "rgba(0, 229, 255, 0.14)";
+      mmCtx.lineWidth = 1;
+      mmCtx.beginPath();
+      mmCtx.arc(S / 2, S / 2, 26, 0, Math.PI * 2);
+      mmCtx.arc(S / 2, S / 2, 52, 0, Math.PI * 2);
+      mmCtx.stroke();
+
+      const spanX = Math.max(1, mapBounds.maxX - mapBounds.minX);
+      const spanZ = Math.max(1, mapBounds.maxZ - mapBounds.minZ);
+      const toX = (wx) => 8 + ((wx - mapBounds.minX) / spanX) * (S - 16);
+      const toY = (wz) => 8 + ((wz - mapBounds.minZ) / spanZ) * (S - 16);
+
+      // Cover props on minimap
+      mmCtx.fillStyle = "rgba(148, 163, 184, 0.45)";
+      for (const c of coverRects) {
+        const rw = Math.max(3, (c.w / spanX) * (S - 16));
+        const rh = Math.max(3, (c.d / spanZ) * (S - 16));
+        mmCtx.fillRect(toX(c.x) - rw / 2, toY(c.z) - rh / 2, rw, rh);
+      }
+
+      // Medkits (green cross)
+      mmCtx.fillStyle = "#4ade80";
+      for (const mk of medkits) {
+        mmCtx.fillRect(toX(mk.mesh.position.x) - 2, toY(mk.mesh.position.z) - 2, 4, 4);
+      }
+
+      // Active Grenades (blinking yellow)
+      for (const gr of grenades) {
+        mmCtx.strokeStyle = "#fde047"; mmCtx.lineWidth = 1.5;
+        mmCtx.beginPath(); mmCtx.arc(toX(gr.mesh.position.x), toY(gr.mesh.position.z), 4.5, 0, Math.PI * 2); mmCtx.stroke();
+      }
+
+      // Enemies (Cyan=Patrol, Orange=Combat, Big Red Diamond=Boss)
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = toX(e.mesh.position.x), ey = toY(e.mesh.position.z);
+        if (e.isBoss) {
+          mmCtx.fillStyle = "#f43f5e";
+          mmCtx.beginPath(); mmCtx.moveTo(ex, ey - 5.5); mmCtx.lineTo(ex + 5.5, ey); mmCtx.lineTo(ex, ey + 5.5); mmCtx.lineTo(ex - 5.5, ey); mmCtx.closePath(); mmCtx.fill();
+          mmCtx.strokeStyle = "#fde047"; mmCtx.lineWidth = 1; mmCtx.stroke();
+        } else {
+          mmCtx.fillStyle = e.alerted ? "#f97316" : "#38bdf8";
+          mmCtx.beginPath(); mmCtx.arc(ex, ey, 3.2, 0, Math.PI * 2); mmCtx.fill();
+        }
+      }
+
+      // Player + FOV Sight Cone
+      const px = toX(pPos.x), py = toY(pPos.z);
+      const lookAng = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+      mmCtx.fillStyle = "rgba(74, 222, 128, 0.22)";
+      mmCtx.beginPath();
+      mmCtx.moveTo(px, py);
+      mmCtx.arc(px, py, 24, lookAng - 0.55, lookAng + 0.55);
+      mmCtx.closePath(); mmCtx.fill();
+
+      mmCtx.fillStyle = "#4ade80";
+      mmCtx.beginPath(); mmCtx.arc(px, py, 3.8, 0, Math.PI * 2); mmCtx.fill();
+      mmCtx.strokeStyle = "#ffffff"; mmCtx.lineWidth = 1.2; mmCtx.stroke();
+
+      // Radar label
+      mmCtx.fillStyle = "rgba(0, 229, 255, 0.85)";
+      mmCtx.font = "700 8px 'Orbitron', sans-serif";
+      mmCtx.fillText(`RADAR · R${wave}`, 6, 11);
     }
 
     function spawnMedkit(pos) {
@@ -1122,6 +1295,30 @@
       vmHolder.position.set(bobX, -bobY - (reloadTimer > 0 ? 0.12 : 0), recoilPitch * 0.7);
       vmHolder.rotation.x = recoilPitch * 1.4 - (reloadTimer > 0 ? 0.45 : 0);
 
+      // Update Grenades (arc physics, ground bounce, fuse countdown, nearby danger alert)
+      let dangerNear = false;
+      for (let i = grenades.length - 1; i >= 0; i--) {
+        const gr = grenades[i];
+        gr.fuse -= dt;
+        gr.vel.y -= 18 * dt;
+        gr.mesh.position.addScaledVector(gr.vel, dt);
+        const gy = getFloorYAt(gr.mesh.position.x, gr.mesh.position.z, gr.mesh.position.y);
+        if (gr.mesh.position.y <= gy + 0.22) {
+          gr.mesh.position.y = gy + 0.22;
+          gr.vel.y = Math.abs(gr.vel.y) * 0.35;
+          gr.vel.x *= 0.65; gr.vel.z *= 0.65;
+          gr.ring.position.set(gr.mesh.position.x, gy + 0.08, gr.mesh.position.z);
+          gr.ring.visible = true;
+        }
+        gr.body.material.emissiveIntensity = Math.floor(gr.fuse * 14) % 2 === 0 ? 1.4 : 0.3;
+        if (gr.mesh.position.distanceTo(pPos) < 6.8) dangerNear = true;
+        if (gr.fuse <= 0) {
+          explodeGrenade(gr);
+          grenades.splice(i, 1);
+        }
+      }
+      $("nadeWarn").classList.toggle("show", dangerNear);
+
       // Update Medkits
       for (let i = medkits.length - 1; i >= 0; i--) {
         const mk = medkits[i];
@@ -1249,17 +1446,28 @@
         }
         if (e.hpGroup) e.hpGroup.lookAt(camera.position);
 
-        // Combat firing (Boss uses 3-round burst!)
+        // Combat firing + Tactical Frag Grenade throwing!
         if (e.alerted) {
+          // Bot / Boss throws grenade to flush player out of cover or at mid-range!
+          e.nadeCd -= dt;
+          if (e.nadeCd <= 0 && dist > 8 && dist < 26 && grenades.length < 4) {
+            e.nadeCd = Math.max(3.6, (e.isBoss ? 6.5 : 10.5) - wave * 0.5) + Math.random() * 3.5;
+            const aimPos = (hasLOS ? pPos : (e.lastKnownPos || pPos)).clone();
+            const throwDir = aimPos.sub(fromE);
+            throwGrenade(fromE, throwDir, true);
+            addKillfeed(`⚠️ ${e.isBoss ? "BOSS" : "BOT"} THREW A GRENADE!`, true);
+          }
+
           e.atkCd -= dt;
+          const waveDmgBoost = Math.min(6, Math.floor((wave - 1) * 1.2));
           if (e.burstLeft > 0) {
             e.burstCd -= dt;
             if (e.burstCd <= 0) {
               e.burstLeft--;
-              e.burstCd = 0.16;
-              if (hasLOS && dist < 30) {
+              e.burstCd = 0.15;
+              if (hasLOS && dist < 32) {
                 spawnTracer(fromE, toEye.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.2, 0)), 0xff2a5f);
-                hp = Math.max(0, hp - (enraged ? 9 : 7));
+                hp = Math.max(0, hp - ((enraged ? 9 : 7) + waveDmgBoost));
                 sfx.hurt();
                 const vig = $("dmgVignette"); vig.style.opacity = "1";
                 clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 200);
@@ -1267,8 +1475,9 @@
                 if (hp <= 0) { finishSession(false); return; }
               }
             }
-          } else if (e.atkCd <= 0 && dist < 28) {
-            e.atkCd = e.isBoss ? (enraged ? 1.15 : 1.55) : 1.7;
+          } else if (e.atkCd <= 0 && dist < 30) {
+            const rateScale = Math.max(0.55, 1 - (wave - 1) * 0.06);
+            e.atkCd = (e.isBoss ? (enraged ? 1.1 : 1.45) : 1.65) * rateScale;
             if (e.isBoss && hasLOS) {
               e.burstLeft = 3; e.burstCd = 0;
             } else if (!hasLOS) {
@@ -1281,7 +1490,7 @@
               }
             } else {
               spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
-              hp = Math.max(0, hp - 8);
+              hp = Math.max(0, hp - (8 + waveDmgBoost));
               sfx.hurt();
               const vig = $("dmgVignette"); vig.style.opacity = "1";
               clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
@@ -1292,10 +1501,12 @@
         }
       }
 
-      // Next round when Boss & squad are all eliminated!
+      // Next Deathmatch round when ALL enemies & Boss are eliminated!
       if (aliveCount === 0 && enemies.length === 0) {
-        score += 500 * wave;
-        WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 45);
+        score += 700 * wave;
+        hp = Math.min(maxHp, hp + 40);
+        playerNades = Math.min(4, playerNades + 2);
+        WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 60);
         WEAPONS.sniper.reserve = Math.min(45, WEAPONS.sniper.reserve + 10);
         respawnBarrels();
         spawnWave(wave + 1);
@@ -1307,6 +1518,7 @@
       renderer.render(scene, camera);
       renderer.clearDepth();
       renderer.render(vmScene, vmCamera);
+      if (assetsReady) drawMinimap();
     }
 
     // =========================================================================
@@ -1323,6 +1535,7 @@
 
       const w = WEAPONS[curWeaponKey];
       $("ammoText").textContent = curWeaponKey === "m9" ? "MELEE ∞" : (reloadTimer > 0 ? "RELOADING..." : `${w.ammo} / ${w.reserve}`);
+      $("slotNade").textContent = `[G] 💣${playerNades}`;
 
       // Update Boss Mission Top HUD
       const bossObj = enemies.find((e) => e.isBoss && !e.dead);
@@ -1403,6 +1616,13 @@
       if (e.code === "Digit3") switchWeapon("m9");
       if (e.code === "KeyR") startReload();
       if (e.code === "KeyE" && curWeaponKey === "sniper") { setZoomIndex((zoomIdx + 1) % ZOOM_LEVELS.length); sfx.zoomClick(); }
+      if (e.code === "KeyG" && pointerLocked && playerNades > 0) {
+        playerNades--;
+        const lookDir = new THREE.Vector3();
+        camera.getWorldDirection(lookDir);
+        throwGrenade(camera.position.clone().addScaledVector(lookDir, 0.9), lookDir, false);
+        updateHud();
+      }
     });
     window.addEventListener("keyup", (e) => { keys[e.code] = false; });
     $("btnSfx").addEventListener("click", () => { sfx.muted = !sfx.muted; $("btnSfx").textContent = sfx.muted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !sfx.muted); });
@@ -1411,8 +1631,9 @@
       if (!assetsReady) return;
       for (const e of enemies) scene.remove(e.mesh);
       for (const m of medkits) scene.remove(m.mesh);
-      enemies = []; medkits = [];
-      score = 0; kills = 0; headshots = 0; wave = 1; hp = 100;
+      for (const g of grenades) { scene.remove(g.mesh); scene.remove(g.ring); }
+      enemies = []; medkits = []; grenades = [];
+      score = 0; kills = 0; headshots = 0; wave = 1; hp = 100; playerNades = 3;
       WEAPONS.galil.ammo = 30; WEAPONS.galil.reserve = 150;
       WEAPONS.sniper.ammo = 5; WEAPONS.sniper.reserve = 35;
       reloadTimer = 0; setZoomIndex(0);
