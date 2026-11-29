@@ -65,12 +65,12 @@
     .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; }
 
     .pad-grid {
-      display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 9px;
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 9px;
       user-select: none; -webkit-user-select: none;
     }
     .pad-btn {
-      padding: 11px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
-      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.78rem; font-weight: 800;
+      padding: 10px 2px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.72rem; font-weight: 800;
       cursor: pointer; touch-action: none; text-align: center;
     }
     .pad-btn:active, .pad-btn.pressed { transform: scale(0.94); background: rgba(0, 229, 255, 0.28); border-color: #fff; }
@@ -144,14 +144,16 @@
     <div class="pad-grid">
       <button class="pad-btn" id="padLeft" type="button">◀</button>
       <button class="pad-btn" id="padRight" type="button">▶</button>
-      <button class="pad-btn" id="padGuard" type="button">🛡️가드</button>
+      <button class="pad-btn" id="padJump" type="button">▲점프</button>
+      <button class="pad-btn" id="padGuard" type="button">▼앉기</button>
       <button class="pad-btn atk" id="padPunch" type="button">👊펀치</button>
       <button class="pad-btn atk" id="padKick" type="button">🦵킥</button>
       <button class="pad-btn sup" id="padSpecial" type="button">🔥필살</button>
     </div>
 
     <div class="ctrl-tip">
-      🕹️ <code>←/→</code>(<code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>↓/S</code> 가드 · <code>J/Z</code> 펀치 · <code>K/X</code> 킥 · <code>L/C/Space</code> 어퍼컷/초필살기 (게이지 100% 시 대폭발!)
+      🕹️ <code>←/→</code>(<code>A/D</code>) 이동·더블탭 대시 · <code>↑/W</code> 점프 · <code>↓/S</code> 앉기/가드 · <code>J/Z</code> 펀치 · <code>K/X</code> 킥 · <code>L/C/Space</code> 필살기<br/>
+      ⚡ <strong>기술표:</strong> 앉아공격 <code>↓+J/K/L</code>(하단킥·어퍼컷) · 공중공격 <code>점프+J/K/L</code>(오버헤드·날아차기) · 돌진/장풍 <code>앞+J/K/L</code>
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -244,6 +246,15 @@
         if (this.sfxMuted) return;
         [330, 440, 660, 880].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.15, 0.14, "sawtooth", 0.14), i * 40));
       }
+      projectile() {
+        if (this.sfxMuted) return;
+        this.tone(520, 190, 0.16, "sawtooth", 0.16);
+        this.noise(0.12, 2200, 1.5, 0.12);
+      }
+      dash() {
+        if (this.sfxMuted) return;
+        this.noise(0.07, 1100, 1.2, 0.11);
+      }
       ko() {
         if (this.sfxMuted) return;
         this.tone(120, 28, 0.55, "sawtooth", 0.32);
@@ -283,22 +294,35 @@
     ctx.imageSmoothingEnabled = false;
 
     const MOVES = {
-      "high-punch": { dmg: 9,  reach: 74, dur: 0.32, hitAt: 0.14, knock: 14, heavy: false, spGain: 12 },
-      "low-punch":  { dmg: 8,  reach: 70, dur: 0.28, hitAt: 0.12, knock: 10, heavy: false, spGain: 10 },
-      "high-kick":  { dmg: 13, reach: 88, dur: 0.40, hitAt: 0.18, knock: 22, heavy: false, spGain: 15 },
-      "spin-kick":  { dmg: 17, reach: 96, dur: 0.48, hitAt: 0.22, knock: 34, heavy: true,  spGain: 18 },
-      "uppercut":   { dmg: 22, reach: 82, dur: 0.52, hitAt: 0.20, knock: 46, heavy: true,  spGain: 20 }
+      // Standing attacks
+      "high-punch":      { sprite: "high-punch", dmg: 9,  reach: 74, dur: 0.30, hitAt: 0.13, knock: 14, heavy: false, spGain: 12, hitLevel: "high" },
+      "low-punch":       { sprite: "low-punch",  dmg: 8,  reach: 70, dur: 0.26, hitAt: 0.11, knock: 10, heavy: false, spGain: 10, hitLevel: "mid" },
+      "dash-punch":      { sprite: "high-punch", dmg: 14, reach: 84, dur: 0.36, hitAt: 0.15, knock: 28, heavy: true,  spGain: 15, hitLevel: "mid", lunge: 250, label: "DASH PUNCH!" },
+      "high-kick":       { sprite: "high-kick",  dmg: 13, reach: 88, dur: 0.38, hitAt: 0.17, knock: 22, heavy: false, spGain: 15, hitLevel: "high" },
+      "low-kick":        { sprite: "low-kick",   dmg: 11, reach: 84, dur: 0.34, hitAt: 0.15, knock: 16, heavy: false, spGain: 13, hitLevel: "low", label: "LOW KICK!" },
+      "spin-kick":       { sprite: "spin-kick",  dmg: 17, reach: 96, dur: 0.46, hitAt: 0.21, knock: 34, heavy: true,  spGain: 18, hitLevel: "mid", lunge: 110 },
+      "uppercut":        { sprite: "uppercut",   dmg: 22, reach: 82, dur: 0.50, hitAt: 0.19, knock: 44, heavy: true,  spGain: 20, hitLevel: "mid", launch: -260, label: "UPPERCUT!" },
+      // Crouching attacks (↓ + Attack)
+      "crouch-punch":    { sprite: "low-punch",  dmg: 8,  reach: 74, dur: 0.25, hitAt: 0.10, knock: 12, heavy: false, spGain: 11, hitLevel: "low", crouch: true, label: "LOW JAB!" },
+      "sweep-kick":      { sprite: "low-kick",   dmg: 15, reach: 96, dur: 0.42, hitAt: 0.16, knock: 36, heavy: true,  spGain: 16, hitLevel: "low", crouch: true, lunge: 230, trip: true, label: "SWEEP KICK!" },
+      "crouch-uppercut": { sprite: "uppercut",   dmg: 24, reach: 84, dur: 0.52, hitAt: 0.17, knock: 48, heavy: true,  spGain: 22, hitLevel: "mid", launch: -310, label: "ANTI-AIR UPPERCUT!" },
+      // Aerial attacks (Jump + Attack)
+      "jump-punch":      { sprite: "high-punch", dmg: 12, reach: 82, dur: 0.30, hitAt: 0.10, knock: 20, heavy: false, spGain: 14, hitLevel: "overhead", air: true, label: "AIR PUNCH!" },
+      "jump-kick":       { sprite: "high-kick",  dmg: 16, reach: 96, dur: 0.36, hitAt: 0.12, knock: 30, heavy: true,  spGain: 17, hitLevel: "overhead", air: true, label: "FLYING KICK!" },
+      "air-spin":        { sprite: "spin-kick",  dmg: 19, reach: 102, dur: 0.42, hitAt: 0.14, knock: 38, heavy: true, spGain: 20, hitLevel: "overhead", air: true, label: "AIR HURRICANE!" },
+      // Projectile special (Forward + Special, costs 35 super gauge)
+      "fireball":        { sprite: "high-punch", dmg: 16, reach: 0,  dur: 0.36, hitAt: 0.14, knock: 26, heavy: true,  spGain: 0,  hitLevel: "mid", projectile: true }
     };
 
     const ROSTER = {
-      subzero:  { name: "SUB-ZERO",    base: "subzero", nativeRight: false, spd: 195, dmgMult: 1.0,  hpBase: 100, scale: 1.65, spark: "#38bdf8", filter: "", aiStyle: "balanced" },
-      raiden:   { name: "RAIDEN",      base: "raiden",  nativeRight: true,  spd: 205, dmgMult: 1.12, hpBase: 108, scale: 1.62, spark: "#60a5fa", filter: "drop-shadow(0 0 6px #38bdf8)", aiStyle: "power" },
-      liukang:  { name: "LIU KANG",    base: "liukang", nativeRight: true,  spd: 230, dmgMult: 1.06, hpBase: 102, scale: 1.64, spark: "#fb923c", filter: "", aiStyle: "rush" },
-      kitana:   { name: "KITANA",      base: "kitana",  nativeRight: true,  spd: 242, dmgMult: 1.0,  hpBase: 96,  scale: 1.66, spark: "#a855f7", filter: "", aiStyle: "kick" },
-      scorpion: { name: "SCORPION",    base: "subzero", nativeRight: false, spd: 225, dmgMult: 1.08, hpBase: 98,  scale: 1.65, spark: "#f97316", filter: "hue-rotate(175deg) saturate(1.85) brightness(1.12)", aiStyle: "rush" },
-      reptile:  { name: "REPTILE",     base: "subzero", nativeRight: false, spd: 235, dmgMult: 0.98, hpBase: 95,  scale: 1.63, spark: "#4ade80", filter: "hue-rotate(-95deg) saturate(1.75)", aiStyle: "kick" },
-      kano:     { name: "KANO",        base: "kano",    nativeRight: false, spd: 185, dmgMult: 1.15, hpBase: 112, scale: 1.68, spark: "#f43f5e", filter: "", aiStyle: "power" },
-      titan:    { name: "CYBER TITAN", base: "kano",    nativeRight: false, spd: 178, dmgMult: 1.25, hpBase: 130, scale: 1.84, spark: "#fde047", filter: "hue-rotate(195deg) saturate(1.55) contrast(1.2) drop-shadow(0 0 7px #facc15)", aiStyle: "boss" }
+      subzero:  { name: "SUB-ZERO",    base: "subzero", nativeRight: false, spd: 195, dmgMult: 1.0,  hpBase: 100, scale: 1.65, spark: "#38bdf8", filter: "", aiStyle: "balanced", proj: { name: "ICE BALL!", color: "#38bdf8", core: "#e0f2fe", spd: 370, freeze: 0.9 } },
+      raiden:   { name: "RAIDEN",      base: "raiden",  nativeRight: true,  spd: 205, dmgMult: 1.12, hpBase: 108, scale: 1.62, spark: "#60a5fa", filter: "drop-shadow(0 0 6px #38bdf8)", aiStyle: "power", proj: { name: "LIGHTNING!", color: "#60a5fa", core: "#ffffff", spd: 460 } },
+      liukang:  { name: "LIU KANG",    base: "liukang", nativeRight: true,  spd: 230, dmgMult: 1.06, hpBase: 102, scale: 1.64, spark: "#fb923c", filter: "", aiStyle: "rush", proj: { name: "DRAGON FIRE!", color: "#f97316", core: "#fef08a", spd: 410 } },
+      kitana:   { name: "KITANA",      base: "kitana",  nativeRight: true,  spd: 242, dmgMult: 1.0,  hpBase: 96,  scale: 1.66, spark: "#a855f7", filter: "", aiStyle: "kick", proj: { name: "FAN TOSS!", color: "#c084fc", core: "#f5d0fe", spd: 450, spin: true } },
+      scorpion: { name: "SCORPION",    base: "subzero", nativeRight: false, spd: 225, dmgMult: 1.08, hpBase: 98,  scale: 1.65, spark: "#f97316", filter: "hue-rotate(175deg) saturate(1.85) brightness(1.12)", aiStyle: "rush", proj: { name: "HELLFIRE!", color: "#fb923c", core: "#fef08a", spd: 420 } },
+      reptile:  { name: "REPTILE",     base: "subzero", nativeRight: false, spd: 235, dmgMult: 0.98, hpBase: 95,  scale: 1.63, spark: "#4ade80", filter: "hue-rotate(-95deg) saturate(1.75)", aiStyle: "kick", proj: { name: "ACID SPIT!", color: "#4ade80", core: "#dcfce7", spd: 390 } },
+      kano:     { name: "KANO",        base: "kano",    nativeRight: false, spd: 185, dmgMult: 1.15, hpBase: 112, scale: 1.68, spark: "#f43f5e", filter: "", aiStyle: "power", proj: { name: "LASER BEAM!", color: "#f43f5e", core: "#ffe4e6", spd: 480 } },
+      titan:    { name: "CYBER TITAN", base: "kano",    nativeRight: false, spd: 178, dmgMult: 1.25, hpBase: 130, scale: 1.84, spark: "#fde047", filter: "hue-rotate(195deg) saturate(1.55) contrast(1.2) drop-shadow(0 0 7px #facc15)", aiStyle: "boss", proj: { name: "PLASMA BLAST!", color: "#facc15", core: "#ffffff", spd: 400, big: true } }
     };
     const TOWER_ORDER = ["kano", "kitana", "liukang", "reptile", "scorpion", "raiden", "subzero", "titan"];
 
@@ -315,7 +339,8 @@
         hp: cfg.hpBase, maxHp: cfg.hpBase, superGauge: 0,
         state: "stand", animTime: 0,
         moveName: null, moveTimer: 0, moveHitDone: false, isSuperMove: false,
-        hurtTimer: 0, blocking: false,
+        hurtTimer: 0, blocking: false, crouching: false,
+        dashTimer: 0, frozenTimer: 0,
         combo: 0, comboTimer: 0,
         aiCd: 0.45
       };
@@ -324,10 +349,12 @@
     let p1 = createFighter("subzero", 170, 1);
     let ai = createFighter("kano", 430, -1);
     let particles = [];
+    let projectiles = [];
     let banners = [];
 
     const keys = {};
-    const touch = { left: false, right: false, guard: false };
+    const touch = { left: false, right: false, jump: false, guard: false };
+    let lastTapDir = 0, lastTapTime = 0;
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
@@ -348,16 +375,32 @@
       }
     }
 
+    let callouts = [];
+    function spawnCallout(x, y, text, color = "#fde047") {
+      callouts.push({ x, y, text, color, life: 0.72, maxLife: 0.72 });
+    }
+
     function startAttack(f, moveName, isSuper = false) {
-      if (f.moveName || f.hurtTimer > 0 || f.state === "fall" || f.state === "win") return;
+      if (f.moveName || f.hurtTimer > 0 || f.frozenTimer > 0 || f.state === "fall" || f.state === "win") return;
+      const m = MOVES[moveName];
+      if (!m) return;
       f.moveName = moveName;
-      f.state = moveName;
+      f.state = m.sprite;
       f.animTime = 0;
-      f.moveTimer = MOVES[moveName].dur;
+      f.moveTimer = m.dur;
       f.moveHitDone = false;
       f.isSuperMove = isSuper;
       f.blocking = false;
-      if (isSuper) {
+      f.crouching = !!m.crouch;
+      if (m.lunge && f.y >= FLOOR_Y) {
+        f.vx = f.facing * m.lunge;
+      } else if (!m.air && f.y >= FLOOR_Y) {
+        f.vx = 0;
+      }
+      if (m.projectile) {
+        f.superGauge = Math.max(0, f.superGauge - 35);
+        audio.projectile();
+      } else if (isSuper) {
         f.superGauge = 0;
         audio.superMove();
         shake = 8;
@@ -367,32 +410,84 @@
       }
     }
 
+    function spawnProjectile(owner) {
+      const pCfg = owner.cfg?.proj || { name: "ENERGY BLAST!", color: "#38bdf8", core: "#fff", spd: 400 };
+      projectiles.push({
+        owner,
+        x: owner.x + owner.facing * 42,
+        y: owner.y - 84,
+        vx: owner.facing * pCfg.spd,
+        facing: owner.facing,
+        r: pCfg.big ? 16 : 11,
+        cfg: pCfg,
+        dmg: Math.round(16 * (owner.cfg?.dmgMult || 1.0)),
+        age: 0,
+        life: 1.8
+      });
+      spawnCallout(owner.x, owner.y - 125, pCfg.name, pCfg.color);
+    }
+
     // =========================================================================
-    // 4. SMART FIGHTING AI (Distance, Guard, Punish, Round Scaling)
+    // 4. SMART FIGHTING AI (Distance, Guard, Anti-Air, Crouch Sweep, Jump-in, Projectiles)
     // =========================================================================
     function updateAI(dt) {
-      if (roundState !== "fight" || ai.hurtTimer > 0 || ai.moveName) return;
+      if (roundState !== "fight" || ai.hurtTimer > 0 || ai.frozenTimer > 0 || ai.moveName) return;
       const dx = p1.x - ai.x;
       const dist = Math.abs(dx);
       const diff = Math.min(1, 0.25 + (roundNum - 1) * 0.14);
 
       ai.aiCd -= dt;
       ai.blocking = false;
+      ai.crouching = false;
 
       const style = ai.cfg.aiStyle;
-      // Reactive guard (Shadow & Boss guard much more aggressively!)
-      const guardChance = style === "counter" ? 0.78 : (style === "boss" ? 0.65 : diff * 0.55);
-      if (p1.moveName && dist < 105 && Math.random() < guardChance) {
+      // Anti-air uppercut when player jumps in close!
+      if (p1.y < FLOOR_Y - 35 && dist < 92 && ai.y >= FLOOR_Y && ai.aiCd <= 0.15 && Math.random() < diff * 0.65) {
+        startAttack(ai, "crouch-uppercut");
+        ai.aiCd = 0.7;
+        return;
+      }
+
+      // Reactive guard (crouch-guard low moves, stand-guard overheads/mids)
+      const guardChance = style === "counter" ? 0.78 : (style === "boss" ? 0.65 : diff * 0.52);
+      if (p1.moveName && dist < 110 && ai.y >= FLOOR_Y && Math.random() < guardChance) {
+        const pMove = MOVES[p1.moveName];
         ai.blocking = true;
+        ai.crouching = pMove?.hitLevel === "low" && Math.random() < 0.75;
         ai.state = "blocking";
         ai.vx = 0;
         return;
       }
 
-      const engageDist = style === "kick" ? 90 : (style === "rush" ? 72 : 82);
+      // Airborne AI attack during jump-in
+      if (ai.y < FLOOR_Y - 22) {
+        if (dist < 105 && !ai.moveName) {
+          startAttack(ai, Math.random() < 0.65 ? "jump-kick" : "jump-punch");
+        }
+        return;
+      }
+
+      // Long-range projectile or jump-in!
+      if (dist > 175 && ai.aiCd <= 0) {
+        if (ai.superGauge >= 35 && Math.random() < 0.45) {
+          startAttack(ai, "fireball");
+          ai.aiCd = 1.05;
+          return;
+        }
+        if (Math.random() < 0.18 + diff * 0.15) {
+          ai.vy = -440;
+          ai.vx = Math.sign(dx) * (ai.cfg.spd * 1.12);
+          ai.state = "jumping";
+          ai.animTime = 0;
+          ai.aiCd = 0.6;
+          return;
+        }
+      }
+
+      const engageDist = style === "kick" ? 94 : (style === "rush" ? 76 : 86);
       if (dist > engageDist) {
         const rushBoost = style === "rush" ? 30 : 0;
-        ai.vx = Math.sign(dx) * (ai.cfg.spd * 0.72 + roundNum * 8 + rushBoost);
+        ai.vx = Math.sign(dx) * (ai.cfg.spd * 0.74 + roundNum * 8 + rushBoost);
         if (ai.y >= FLOOR_Y) ai.state = "walking";
       } else {
         ai.vx = 0;
@@ -401,17 +496,20 @@
           const r = Math.random();
           if (ai.superGauge >= 100 && r < 0.6) {
             startAttack(ai, "uppercut", true);
+          } else if (p1.blocking && !p1.crouching && r < 0.55) {
+            // Punish standing guard with sweep kick!
+            startAttack(ai, "sweep-kick");
           } else if (style === "power" || style === "boss") {
-            startAttack(ai, r < 0.45 ? "uppercut" : (r < 0.75 ? "spin-kick" : "high-punch"));
+            startAttack(ai, r < 0.32 ? "crouch-uppercut" : (r < 0.58 ? "spin-kick" : (r < 0.8 ? "dash-punch" : "sweep-kick")));
           } else if (style === "kick") {
-            startAttack(ai, r < 0.5 ? "spin-kick" : "high-kick");
+            startAttack(ai, r < 0.35 ? "sweep-kick" : (r < 0.7 ? "spin-kick" : "low-kick"));
           } else if (style === "rush") {
-            startAttack(ai, r < 0.55 ? "high-punch" : (r < 0.8 ? "low-punch" : "high-kick"));
+            startAttack(ai, r < 0.35 ? "crouch-punch" : (r < 0.65 ? "dash-punch" : (r < 0.85 ? "low-kick" : "high-punch")));
           } else {
-            startAttack(ai, r < 0.35 ? "high-punch" : (r < 0.68 ? "high-kick" : (r < 0.88 ? "spin-kick" : "uppercut")));
+            startAttack(ai, r < 0.25 ? "high-punch" : (r < 0.45 ? "low-kick" : (r < 0.65 ? "sweep-kick" : (r < 0.85 ? "spin-kick" : "crouch-uppercut"))));
           }
-          const cdBase = style === "rush" ? 0.68 : (style === "boss" ? 0.72 : 0.9);
-          ai.aiCd = Math.max(0.24, cdBase - roundNum * 0.07) + Math.random() * 0.3;
+          const cdBase = style === "rush" ? 0.66 : (style === "boss" ? 0.70 : 0.88);
+          ai.aiCd = Math.max(0.24, cdBase - roundNum * 0.07) + Math.random() * 0.28;
         }
       }
     }
@@ -419,11 +517,74 @@
     // =========================================================================
     // 5. UPDATE LOOP
     // =========================================================================
+    function applyHit(attacker, opp, rawDmg, knock, opts = {}) {
+      const { heavy = false, isSuper = false, hitLevel = "mid", launch = 0, trip = false, spGain = 10, label = null, freeze = 0, sparkColor = null } = opts;
+      // Guard rules: low breaks standing guard, overhead breaks crouching guard!
+      const blockedByStand = opp.blocking && !opp.crouching && hitLevel !== "low";
+      const blockedByCrouch = opp.blocking && opp.crouching && hitLevel !== "overhead";
+      const guarded = (blockedByStand || blockedByCrouch) && !isSuper;
+
+      if (guarded) {
+        const chip = Math.max(2, Math.round(rawDmg * 0.18));
+        opp.hp = Math.max(0, opp.hp - chip);
+        opp.x += attacker.facing * 12;
+        audio.block();
+        spawnSparks((attacker.x + opp.x) / 2, opp.y - (opp.crouching ? 56 : 82), "#38bdf8", 8);
+        spawnCallout(opp.x, opp.y - 115, "GUARD!", "#38bdf8");
+        return;
+      }
+
+      const brokeGuard = opp.blocking && !isSuper;
+      opp.hp = Math.max(0, opp.hp - rawDmg);
+      opp.moveName = null;
+      opp.blocking = false;
+      opp.crouching = false;
+      opp.hurtTimer = trip ? 0.52 : (heavy || isSuper ? 0.38 : 0.24);
+      opp.state = opp.hp <= 0 ? "fall" : (trip ? "fall" : "endure");
+      opp.animTime = 0;
+      opp.vx = attacker.facing * (knock * (isSuper ? 5.5 : 4.2));
+      if (launch) opp.vy = launch;
+      else if (trip) opp.vy = -125;
+      if (freeze > 0 && opp.hp > 0) {
+        opp.frozenTimer = freeze;
+        spawnCallout(opp.x, opp.y - 135, "❄️ FROZEN!", "#38bdf8");
+      }
+
+      attacker.superGauge = Math.min(100, attacker.superGauge + spGain);
+      opp.superGauge = Math.min(100, opp.superGauge + 8);
+      attacker.combo++;
+      attacker.comboTimer = 1.85;
+      if (attacker === p1) {
+        maxCombo = Math.max(maxCombo, attacker.combo);
+        score += rawDmg * 15 + attacker.combo * 35 + (brokeGuard ? 60 : 0);
+      }
+      hitStop = heavy || isSuper ? 0.065 : 0.03;
+      shake = heavy || isSuper ? 10 : 4.5;
+      audio.hit(heavy || isSuper);
+      const hitY = opp.y - (hitLevel === "low" ? 42 : 86);
+      spawnSparks((attacker.x + opp.x) / 2, hitY, isSuper ? "#fde047" : (sparkColor || attacker.cfg?.spark || "#f43f5e"), isSuper ? 24 : 13);
+
+      if (brokeGuard) {
+        spawnCallout(opp.x, opp.y - 130, hitLevel === "low" ? "💥 LOW BREAK!" : "💥 OVERHEAD!", "#fb923c");
+      } else if (label) {
+        spawnCallout(opp.x, opp.y - 122, label, isSuper ? "#fde047" : "#f8fafc");
+      }
+
+      if (opp.hp <= 0) handleKO(attacker === p1);
+    }
+
     function updateFighter(f, opp, dt) {
       f.animTime += dt;
       if (f.comboTimer > 0) {
         f.comboTimer -= dt;
         if (f.comboTimer <= 0) f.combo = 0;
+      }
+      if (f.dashTimer > 0) f.dashTimer -= dt;
+
+      if (f.frozenTimer > 0) {
+        f.frozenTimer -= dt;
+        f.vx *= 0.8;
+        return;
       }
 
       if (f.hurtTimer > 0) {
@@ -434,50 +595,40 @@
       } else if (f.moveName) {
         const m = MOVES[f.moveName];
         f.moveTimer -= dt;
+        // Allow horizontal momentum during airborne attacks or lunge/sweep moves
+        if (f.y < FLOOR_Y || m.lunge) {
+          f.x += f.vx * dt;
+          if (f.y >= FLOOR_Y) f.vx *= 0.88;
+        }
         const elapsed = m.dur - f.moveTimer;
         if (!f.moveHitDone && elapsed >= m.hitAt) {
           f.moveHitDone = true;
-          const dist = Math.abs(f.x - opp.x);
-          const facingOpp = Math.sign(opp.x - f.x) === f.facing || dist < 24;
-          if (facingOpp && dist <= m.reach && Math.abs(f.y - opp.y) < 75 && opp.hp > 0) {
-            const mult = (f.isSuperMove ? 1.85 : 1.0) * (f.cfg?.dmgMult || 1.0);
-            const rawDmg = Math.round(m.dmg * mult);
-            if (opp.blocking && !f.isSuperMove) {
-              const chip = Math.max(2, Math.round(rawDmg * 0.2));
-              opp.hp = Math.max(0, opp.hp - chip);
-              opp.x += f.facing * 12;
-              audio.block();
-              spawnSparks((f.x + opp.x) / 2, opp.y - 82, "#38bdf8", 8);
-            } else {
-              opp.hp = Math.max(0, opp.hp - rawDmg);
-              opp.moveName = null;
-              opp.hurtTimer = m.heavy || f.isSuperMove ? 0.38 : 0.24;
-              opp.state = opp.hp <= 0 ? "fall" : "endure";
-              opp.animTime = 0;
-              opp.vx = f.facing * (m.knock * (f.isSuperMove ? 5.5 : 4.2));
-              if (f.moveName === "uppercut") opp.vy = -210;
-
-              f.superGauge = Math.min(100, f.superGauge + m.spGain);
-              opp.superGauge = Math.min(100, opp.superGauge + 8);
-              f.combo++;
-              f.comboTimer = 1.8;
-              if (f === p1) {
-                maxCombo = Math.max(maxCombo, f.combo);
-                score += rawDmg * 15 + f.combo * 35;
-              }
-              hitStop = m.heavy || f.isSuperMove ? 0.065 : 0.03;
-              shake = m.heavy || f.isSuperMove ? 10 : 4.5;
-              audio.hit(m.heavy || f.isSuperMove);
-              spawnSparks((f.x + opp.x) / 2, opp.y - 86, f.isSuperMove ? "#fde047" : (f.cfg?.spark || "#f43f5e"), f.isSuperMove ? 24 : 13);
-
-              if (opp.hp <= 0) handleKO(f === p1);
+          if (m.projectile) {
+            spawnProjectile(f);
+          } else {
+            const dist = Math.abs(f.x - opp.x);
+            const facingOpp = Math.sign(opp.x - f.x) === f.facing || dist < 24;
+            const yDiff = Math.abs(f.y - opp.y);
+            const yRange = m.air ? 105 : (m.launch ? 115 : 75);
+            if (facingOpp && dist <= m.reach && yDiff < yRange && opp.hp > 0) {
+              const mult = (f.isSuperMove ? 1.85 : 1.0) * (f.cfg?.dmgMult || 1.0);
+              const rawDmg = Math.round(m.dmg * mult);
+              applyHit(f, opp, rawDmg, m.knock, {
+                heavy: m.heavy,
+                isSuper: f.isSuperMove,
+                hitLevel: m.hitLevel,
+                launch: m.launch || 0,
+                trip: !!m.trip,
+                spGain: m.spGain,
+                label: m.label
+              });
             }
           }
         }
         if (f.moveTimer <= 0) {
           f.moveName = null;
           f.isSuperMove = false;
-          if (f.hp > 0) f.state = "stand";
+          if (f.hp > 0) f.state = f.y < FLOOR_Y ? "jumping" : "stand";
         }
       } else {
         f.x += f.vx * dt;
@@ -489,6 +640,11 @@
         f.y += f.vy * dt;
         if (f.y >= FLOOR_Y) {
           f.y = FLOOR_Y; f.vy = 0;
+          // Cancel aerial move cleanly on landing for smooth jump-in -> ground combos!
+          if (f.moveName && MOVES[f.moveName]?.air) {
+            f.moveName = null;
+            f.isSuperMove = false;
+          }
           if (!f.moveName && f.hurtTimer <= 0 && f.hp > 0) f.state = "stand";
         }
       }
@@ -536,6 +692,11 @@
         banners[i].life -= dt;
         if (banners[i].life <= 0) banners.splice(i, 1);
       }
+      for (let i = callouts.length - 1; i >= 0; i--) {
+        callouts[i].y -= 34 * dt;
+        callouts[i].life -= dt;
+        if (callouts[i].life <= 0) callouts.splice(i, 1);
+      }
 
       if (roundState === "ko") {
         p1.animTime += dt; ai.animTime += dt;
@@ -554,22 +715,67 @@
       roundTimer = Math.max(0, roundTimer - dt);
       if (roundTimer <= 0) { handleKO(p1.hp >= ai.hp); return; }
 
+      // Update Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.age += dt;
+        pr.life -= dt;
+        const target = pr.owner === p1 ? ai : p1;
+        // Crouching can duck under small high projectiles? No, projectiles hit mid (can be jumped over!)
+        const hitX = Math.abs(pr.x - target.x) < (pr.r + 24);
+        const hitY = pr.y > (target.y - (target.crouching ? 110 : 155)) && pr.y < (target.y - 12);
+        if (target.hp > 0 && hitX && hitY) {
+          applyHit(pr.owner, target, pr.dmg, 24, {
+            heavy: true,
+            hitLevel: "mid",
+            spGain: 6,
+            freeze: pr.cfg.freeze || 0,
+            sparkColor: pr.cfg.color
+          });
+          projectiles.splice(i, 1);
+          continue;
+        }
+        if (pr.life <= 0 || pr.x < -30 || pr.x > W + 30) {
+          projectiles.splice(i, 1);
+        }
+      }
+
       // Player Controls (e.code + e.key for Korean IME safety)
       const left = keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"] || touch.left;
       const right = keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"] || touch.right;
-      const jump = keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"];
-      const guard = keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"] || touch.guard;
+      const jump = keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"] || touch.jump;
+      const down = keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"] || touch.guard;
 
-      if (!p1.moveName && p1.hurtTimer <= 0) {
-        p1.blocking = !!guard && p1.y >= FLOOR_Y;
-        if (p1.blocking) {
-          p1.vx = 0; p1.state = "blocking";
+      if (!p1.moveName && p1.hurtTimer <= 0 && p1.frozenTimer <= 0) {
+        const holdingBack = (p1.facing === 1 && left && !right) || (p1.facing === -1 && right && !left);
+        const aiThreat = (ai.moveName && Math.abs(ai.x - p1.x) < 125) || projectiles.some((pr) => pr.owner === ai && Math.abs(pr.x - p1.x) < 120);
+
+        p1.crouching = !!down && p1.y >= FLOOR_Y;
+        if (p1.crouching) {
+          p1.blocking = true;
+          p1.vx = 0;
+          p1.state = "blocking";
+        } else if (holdingBack && aiThreat && p1.y >= FLOOR_Y) {
+          // Classic arcade back-to-block!
+          p1.blocking = true;
+          p1.vx = 0;
+          p1.state = "blocking";
         } else {
-          const pSpd = p1.cfg?.spd || 195;
-          if (left && !right) { p1.vx = -pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
-          else if (right && !left) { p1.vx = pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
-          else { p1.vx = 0; if (p1.y >= FLOOR_Y) p1.state = "stand"; }
-          if (jump && p1.y >= FLOOR_Y) { p1.vy = -440; p1.state = "jumping"; p1.animTime = 0; }
+          p1.blocking = false;
+          const pSpd = (p1.cfg?.spd || 195) * (p1.dashTimer > 0 ? 1.85 : 1.0);
+          if (p1.dashTimer <= 0) {
+            if (left && !right) { p1.vx = -pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+            else if (right && !left) { p1.vx = pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+            else { p1.vx = 0; if (p1.y >= FLOOR_Y) p1.state = "stand"; }
+          }
+          if (jump && p1.y >= FLOOR_Y) {
+            p1.vy = -455;
+            p1.state = "jumping";
+            p1.animTime = 0;
+            if (left && !right) p1.vx = -(p1.cfg?.spd || 195) * 1.15;
+            else if (right && !left) p1.vx = (p1.cfg?.spd || 195) * 1.15;
+          }
         }
       }
 
@@ -622,8 +828,21 @@
       // Respect each sprite pack's native orientation (mk.js faces LEFT, WebMK faces RIGHT)
       const shouldFlip = f.cfg?.nativeRight ? (f.facing < 0) : (f.facing > 0);
       if (shouldFlip) ctx.scale(-1, 1);
+
+      // Visual crouch posture (lowered center of gravity) & aerial dive tilt
+      const mv = f.moveName ? MOVES[f.moveName] : null;
+      if (f.crouching || mv?.crouch) {
+        ctx.scale(1.06, 0.74);
+      } else if (mv?.air && f.y < FLOOR_Y - 6) {
+        const tiltDir = shouldFlip ? -1 : 1;
+        ctx.translate(0, -dh * 0.45);
+        ctx.rotate(0.18 * tiltDir);
+        ctx.translate(0, dh * 0.45);
+      }
+
       const baseFlt = f.cfg?.filter || "";
-      if (f.isSuperMove) ctx.filter = `${baseFlt} drop-shadow(0 0 12px #fde047) brightness(1.3)`.trim();
+      if (f.frozenTimer > 0) ctx.filter = `hue-rotate(170deg) saturate(1.8) brightness(1.45) drop-shadow(0 0 10px #38bdf8)`;
+      else if (f.isSuperMove) ctx.filter = `${baseFlt} drop-shadow(0 0 12px #fde047) brightness(1.3)`.trim();
       else if (f.hurtTimer > 0 && Math.floor(performance.now() / 45) % 2 === 0) ctx.filter = `${baseFlt} brightness(2.2)`.trim();
       else if (baseFlt) ctx.filter = baseFlt;
       ctx.drawImage(im, -dw / 2, -dh, dw, dh);
@@ -650,12 +869,56 @@
       drawFighter(ai);
       drawFighter(p1);
 
+      // 2.5) Energy Projectiles (Ice Ball, Lightning, Fireball, Steel Fan, Acid, Laser)
+      for (const pr of projectiles) {
+        ctx.save();
+        ctx.translate(pr.x, pr.y);
+        // Glowing trail
+        const grad = ctx.createLinearGradient(-pr.facing * 36, 0, pr.facing * pr.r, 0);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, pr.cfg.color);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(-pr.facing * 12, 0, pr.r * 2.1, pr.r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (pr.cfg.spin) {
+          ctx.rotate(pr.age * 22 * pr.facing);
+          ctx.fillStyle = pr.cfg.color;
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.arc(0, 0, pr.r * 1.25, -0.7, 0.7); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.arc(0, 0, pr.r * 1.25, Math.PI - 0.7, Math.PI + 0.7); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.shadowColor = pr.cfg.color;
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = pr.cfg.color;
+          ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pr.cfg.core;
+          ctx.beginPath(); ctx.arc(0, 0, pr.r * 0.52, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // 3) Hit Sparks
       for (const p of particles) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 3.5) Move Callouts (SWEEP!, OVERHEAD!, UPPERCUT!, GUARD BREAK!)
+      for (const co of callouts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, co.life / co.maxLife * 1.4);
+        ctx.font = "900 13px 'Orbitron', sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#000"; ctx.lineWidth = 3.5;
+        ctx.strokeText(co.text, co.x, co.y);
+        ctx.fillStyle = co.color;
+        ctx.fillText(co.text, co.x, co.y);
         ctx.restore();
       }
 
@@ -715,7 +978,7 @@
       $("scoreVal").textContent = score.toLocaleString();
       $("roundVal").textContent = `R${roundNum} · ${wins}승`;
       $("comboVal").textContent = `${maxCombo} HIT`;
-      $("padSpecial").textContent = p1.superGauge >= 100 ? "⚡초필살!" : "🔥필살";
+      $("padSpecial").textContent = p1.superGauge >= 100 ? "⚡초필살!" : (p1.superGauge >= 35 ? "🌀장풍/필살" : "🔥필살");
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -740,16 +1003,72 @@
       ai = createFighter(oppChar, 435, -1);
       ai.maxHp = Math.round(ai.cfg.hpBase + (roundNum - 1) * 18);
       ai.hp = ai.maxHp;
+      projectiles = [];
+      callouts = [];
       roundTimer = 60;
       roundState = "fight";
       banners.push({ text: `R${roundNum} VS ${ai.name} — FIGHT!`, color: "#fde047", life: 1.6 });
       updateHud();
     }
 
+    function getP1DirState() {
+      const left = keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"] || touch.left;
+      const right = keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"] || touch.right;
+      const down = keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"] || touch.guard;
+      const air = p1.y < FLOOR_Y - 8;
+      const fwd = (p1.facing === 1 && right && !left) || (p1.facing === -1 && left && !right);
+      return { left, right, down, air, fwd };
+    }
+
+    function triggerPunch() {
+      if (!running || roundState !== "fight") return;
+      const { down, air, fwd } = getP1DirState();
+      if (air) startAttack(p1, "jump-punch");
+      else if (down) startAttack(p1, "crouch-punch");
+      else if (fwd) startAttack(p1, "dash-punch");
+      else startAttack(p1, p1.combo % 2 === 0 ? "high-punch" : "low-punch");
+    }
+
+    function triggerKick() {
+      if (!running || roundState !== "fight") return;
+      const { down, air, fwd } = getP1DirState();
+      if (air) startAttack(p1, "jump-kick");
+      else if (down) startAttack(p1, "sweep-kick");
+      else if (fwd) startAttack(p1, "low-kick");
+      else startAttack(p1, "high-kick");
+    }
+
     function triggerSpecial() {
       if (!running || roundState !== "fight") return;
-      if (p1.superGauge >= 100) startAttack(p1, "uppercut", true);
-      else startAttack(p1, "spin-kick", false);
+      const { down, air, fwd } = getP1DirState();
+      if (air) {
+        startAttack(p1, "air-spin", false);
+      } else if (p1.superGauge >= 100) {
+        startAttack(p1, "uppercut", true);
+      } else if (down) {
+        startAttack(p1, "crouch-uppercut", false);
+      } else if (fwd && p1.superGauge >= 35) {
+        startAttack(p1, "fireball", false);
+      } else {
+        startAttack(p1, "spin-kick", false);
+      }
+    }
+
+    function tryDash(dir) {
+      if (!running || roundState !== "fight" || p1.moveName || p1.hurtTimer > 0 || p1.frozenTimer > 0 || p1.y < FLOOR_Y) return;
+      const now = performance.now();
+      if (lastTapDir === dir && now - lastTapTime < 240) {
+        p1.dashTimer = 0.16;
+        p1.vx = dir * (p1.cfg?.spd || 195) * 2.15;
+        p1.state = "walking";
+        audio.dash();
+        spawnSparks(p1.x - dir * 18, FLOOR_Y - 10, "#cbd5e1", 6);
+        spawnCallout(p1.x, p1.y - 110, dir === p1.facing ? "DASH!" : "BACKSTEP!", "#38bdf8");
+        lastTapDir = 0;
+      } else {
+        lastTapDir = dir;
+        lastTapTime = now;
+      }
     }
 
     // Bind Mobile Pad
@@ -759,9 +1078,9 @@
       const off = (e) => { e.preventDefault(); touch[prop] = false; el.classList.remove("pressed"); };
       el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off);
     };
-    bindHold("padLeft", "left"); bindHold("padRight", "right"); bindHold("padGuard", "guard");
-    $("padPunch").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); startAttack(p1, Math.random() < 0.5 ? "high-punch" : "low-punch"); });
-    $("padKick").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); startAttack(p1, "high-kick"); });
+    bindHold("padLeft", "left"); bindHold("padRight", "right"); bindHold("padJump", "jump"); bindHold("padGuard", "guard");
+    $("padPunch").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); triggerPunch(); });
+    $("padKick").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); triggerKick(); });
     $("padSpecial").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); triggerSpecial(); });
 
     document.querySelectorAll("#charBar .c-btn").forEach((btn) => {
@@ -779,19 +1098,25 @@
     window.addEventListener("keydown", (e) => {
       audio.unlock();
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code) || e.key === " ") e.preventDefault();
+      if (!e.repeat) {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") tryDash(-1);
+        if (e.code === "ArrowRight" || e.code === "KeyD") tryDash(1);
+      }
       keys[e.code] = true; keys[e.key] = true;
       if (!running || roundState !== "fight") return;
-      if (e.code === "KeyJ" || e.code === "KeyZ") startAttack(p1, p1.combo % 2 === 0 ? "high-punch" : "low-punch");
-      if (e.code === "KeyK" || e.code === "KeyX") startAttack(p1, "high-kick");
-      if (e.code === "KeyL" || e.code === "KeyC" || e.code === "Space") triggerSpecial();
-      if (e.code === "KeyM") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); }
+      if (!e.repeat) {
+        if (e.code === "KeyJ" || e.code === "KeyZ") triggerPunch();
+        if (e.code === "KeyK" || e.code === "KeyX") triggerKick();
+        if (e.code === "KeyL" || e.code === "KeyC" || e.code === "Space") triggerSpecial();
+        if (e.code === "KeyM") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); }
+      }
     });
     window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
     window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 
     function beginGame() {
       roundNum = 1; wins = 0; score = 0; maxCombo = 0;
-      particles = []; banners = [];
+      particles = []; projectiles = []; banners = []; callouts = [];
       running = true;
       goOverlay.classList.remove("show");
       rewardMsg.className = "reward-msg";
