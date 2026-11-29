@@ -143,6 +143,7 @@
 
     const imgMap = {};
     const IMG_LIST = {
+      pacificBg: "pacific_bg.jpg",
       superAce: "super_ace.png",
       carrier: "carrier.png",
       logo: "logo.png",
@@ -275,11 +276,11 @@
     // =========================================================================
     const W = 420, H = 560;
     const STAGES = [
-      { name: "MIDWAY",   sea1: "#0a4275", sea2: "#0d5594", wave: "rgba(186,230,253,0.18)" },
-      { name: "MARSHALL", sea1: "#0a4d68", sea2: "#086375", wave: "rgba(153,246,228,0.18)" },
-      { name: "ATTU",     sea1: "#163554", sea2: "#1e486e", wave: "rgba(226,232,240,0.20)" },
-      { name: "RABAUL",   sea1: "#0c356a", sea2: "#164e87", wave: "rgba(186,230,253,0.18)" },
-      { name: "OKINAWA",  sea1: "#1e2952", sea2: "#2c3e73", wave: "rgba(253,224,71,0.16)" }
+      { name: "MIDWAY",   sea1: "#0a4275", sea2: "#0d5594", tint: "rgba(0, 0, 0, 0.08)" },
+      { name: "MARSHALL", sea1: "#0a4d68", sea2: "#086375", tint: "rgba(6, 78, 59, 0.14)" },
+      { name: "ATTU",     sea1: "#163554", sea2: "#1e486e", tint: "rgba(15, 23, 42, 0.22)" },
+      { name: "RABAUL",   sea1: "#0c356a", sea2: "#164e87", tint: "rgba(154, 52, 18, 0.18)" },
+      { name: "OKINAWA",  sea1: "#1e2952", sea2: "#2c3e73", tint: "rgba(30, 27, 75, 0.28)" }
     ];
 
     const canvas = document.getElementById("gameCanvas");
@@ -814,43 +815,50 @@
 
       const st = STAGES[(stage - 1) % STAGES.length];
 
-      // 1) Pacific Ocean Gradient & Rolling Waves
-      const seaGrad = ctx.createLinearGradient(0, 0, 0, H);
-      seaGrad.addColorStop(0, st.sea1);
-      seaGrad.addColorStop(1, st.sea2);
-      ctx.fillStyle = seaGrad;
-      ctx.fillRect(0, 0, W, H);
+      // 1) Realistic Top-Down Pacific Ocean & Tropical Islands Seamless Scroll
+      if (imgMap.pacificBg && imgMap.pacificBg.complete && imgMap.pacificBg.naturalWidth > 0) {
+        const bgH = Math.round(W * (imgMap.pacificBg.naturalHeight / imgMap.pacificBg.naturalWidth));
+        const scrollPx = seaScroll * 0.58;
+        const tileIdx = Math.floor(scrollPx / bgH);
+        const offset = scrollPx % bgH;
 
-      ctx.strokeStyle = st.wave;
-      ctx.lineWidth = 2;
-      const wStep = 44;
-      const offY = seaScroll % wStep;
-      for (let y = offY - wStep; y < H + wStep; y += wStep) {
-        ctx.beginPath();
-        for (let x = 0; x <= W; x += 28) {
-          const wy = y + Math.sin((x + seaScroll * 0.4) * 0.04) * 4;
-          if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
-        }
-        ctx.stroke();
-      }
-
-      // 2) Tropical Pacific Islands
-      for (const isl of islands) {
         ctx.save();
-        ctx.translate(isl.x, isl.y);
-        ctx.rotate(isl.rot);
-        // Shallow turquoise reef
-        ctx.fillStyle = "rgba(45, 212, 191, 0.28)";
-        ctx.beginPath(); ctx.ellipse(0, 0, isl.rx * 1.32, isl.ry * 1.32, 0, 0, Math.PI * 2); ctx.fill();
-        // Sandy beach
-        ctx.fillStyle = "#d4b483";
-        ctx.beginPath(); ctx.ellipse(0, 0, isl.rx, isl.ry, 0, 0, Math.PI * 2); ctx.fill();
-        // Lush jungle center
-        ctx.fillStyle = "#2d6a4f";
-        ctx.beginPath(); ctx.ellipse(2, -1, isl.rx * 0.72, isl.ry * 0.72, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#40916c";
-        ctx.beginPath(); ctx.ellipse(-4, -3, isl.rx * 0.42, isl.ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.imageSmoothingEnabled = true;
+        for (let k = -1; k <= 1; k++) {
+          const y = offset + k * bgH;
+          if (y > H || y + bgH < 0) continue;
+          const idx = tileIdx - k;
+          const flipX = Math.abs(idx) % 2 === 1;
+          ctx.save();
+          if (flipX) {
+            ctx.translate(W, y);
+            ctx.scale(-1, 1);
+            ctx.drawImage(imgMap.pacificBg, 0, 0, W, bgH);
+          } else {
+            ctx.drawImage(imgMap.pacificBg, 0, y, W, bgH);
+          }
+          ctx.restore();
+        }
+        // Subtle stage atmospheric tint (Midway sunlit -> Rabaul sunset -> Okinawa twilight)
+        ctx.fillStyle = st.tint;
+        ctx.fillRect(0, 0, W, H);
+
+        // Animated sunlight shimmer glints across ocean surface
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        for (let i = 0; i < 18; i++) {
+          const gx = ((i * 79 + Math.sin(seaScroll * 0.02 + i) * 18) % W + W) % W;
+          const gy = ((i * 97 + seaScroll * 0.65) % H + H) % H;
+          const gw = 8 + Math.sin(seaScroll * 0.06 + i * 2) * 5;
+          ctx.fillRect(gx, gy, gw, 1.4);
+        }
         ctx.restore();
+        ctx.imageSmoothingEnabled = false;
+      } else {
+        const seaGrad = ctx.createLinearGradient(0, 0, 0, H);
+        seaGrad.addColorStop(0, st.sea1);
+        seaGrad.addColorStop(1, st.sea2);
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, 0, W, H);
       }
 
       // 3) Aircraft Carrier (Takeoff Deck)
@@ -1257,3 +1265,4 @@
   </script>
 </body>
 </html>
+
