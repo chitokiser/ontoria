@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
     .mp-wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
     .mp-stack { display: flex; flex-direction: column; gap: 20px; }
@@ -31,6 +32,23 @@
     .mp-inline-2 { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
     .mp-ref-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; border-radius: 14px; background: rgba(245,197,66,0.08); border: 1px solid var(--border-gold); margin-bottom: 14px; }
     .mp-ref-code { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; color: var(--gold-light); letter-spacing: 0.06em; }
+    .mp-qr-panel {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 18px;
+      padding: 16px; border-radius: 14px; margin-bottom: 14px;
+      background: rgba(4, 8, 18, 0.72); border: 1px solid var(--border-cyan);
+    }
+    .mp-qr-frame {
+      padding: 10px; border-radius: 14px; background: #ffffff;
+      box-shadow: 0 6px 20px rgba(0, 229, 255, 0.18); flex-shrink: 0;
+    }
+    .mp-qr-frame canvas, .mp-qr-frame img { display: block; width: 168px; height: 168px; border-radius: 6px; }
+    .mp-qr-info { flex: 1; min-width: 200px; }
+    .mp-qr-url {
+      font-family: var(--font-mono); font-size: 0.76rem; color: var(--cyan);
+      word-break: break-all; padding: 7px 10px; border-radius: 8px;
+      background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.2);
+      margin: 8px 0 12px;
+    }
     .mp-list { display: flex; flex-direction: column; gap: 8px; }
     .mp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 14px; border-radius: 12px; background: rgba(4,8,18,0.62); border: 1px solid var(--border-subtle); font-size: 0.85rem; }
     .mp-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono); background: rgba(0,229,255,0.14); color: var(--cyan); }
@@ -217,6 +235,26 @@
           </div>
           <button class="btn btn-cyan-outline btn-sm" id="copyCodeBtn" type="button">코드 복사</button>
           <button class="btn btn-gold btn-sm" id="copyInviteLinkBtn" type="button">🔗 초대 링크 복사</button>
+          <button class="btn btn-ghost btn-sm" id="toggleQrBtn" type="button">📱 초대 QR 보기</button>
+        </div>
+
+        <!-- Friend Invite QR Panel -->
+        <div class="mp-qr-panel" id="mpQrPanel" style="display:none;">
+          <div class="mp-qr-frame">
+            <canvas id="mpQrCanvas" width="168" height="168"></canvas>
+            <img id="mpQrFallbackImg" alt="ONETORIA 초대 QR" style="display:none;" />
+          </div>
+          <div class="mp-qr-info">
+            <div style="font-weight:800; font-size:0.96rem; color:var(--gold-light);">📱 내 전용 친구 초대 QR 코드</div>
+            <p style="font-size:0.8rem; color:var(--text-secondary); margin-top:4px; line-height:1.5;">
+              친구가 스마트폰 카메라로 스캔하면 추천인 코드가 자동 입력된 가입 페이지로 바로 이동합니다. (가입 완료 시 <strong>+5,000 EXP</strong>)
+            </p>
+            <div class="mp-qr-url" id="mpQrUrlText">-</div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="btn btn-gold btn-sm" id="downloadQrBtn" type="button">💾 QR 이미지 저장 (PNG)</button>
+              <button class="btn btn-cyan-outline btn-sm" id="shareInviteBtn" type="button">📤 친구에게 공유</button>
+            </div>
+          </div>
         </div>
         <div style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:10px;">
           나의 추천인: <strong class="text-gold font-mono" id="mpMyMentor">-</strong> · 내가 초대한 회원: <strong class="text-cyan" id="mpMenteeCount">0명</strong>
@@ -337,6 +375,7 @@
 
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
       document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "bestwinner167@gmail.com";
+      renderInviteQr(profile.referral_code || "");
 
       const [{ data: mentees }, { data: orders }, { data: ledger }] = await Promise.all([
         supabase.rpc("get_my_referrals"),
@@ -461,12 +500,118 @@
       loadMyPage();
     });
 
+    function getInviteUrl() {
+      const code = currentProfile?.referral_code || "";
+      return `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
+    }
+
+    function renderInviteQr(code) {
+      if (!code) return;
+      const url = getInviteUrl();
+      const panel = document.getElementById("mpQrPanel");
+      const canvas = document.getElementById("mpQrCanvas");
+      const fallbackImg = document.getElementById("mpQrFallbackImg");
+      document.getElementById("mpQrUrlText").textContent = url;
+      panel.style.display = "flex";
+
+      if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
+        canvas.style.display = "block";
+        fallbackImg.style.display = "none";
+        window.QRCode.toCanvas(canvas, url, {
+          width: 168,
+          margin: 1,
+          color: { dark: "#050a18", light: "#ffffff" }
+        }, (err) => {
+          if (err) {
+            canvas.style.display = "none";
+            fallbackImg.style.display = "block";
+            fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+          }
+        });
+      } else {
+        canvas.style.display = "none";
+        fallbackImg.style.display = "block";
+        fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+      }
+    }
+
+    document.getElementById("toggleQrBtn").addEventListener("click", () => {
+      const panel = document.getElementById("mpQrPanel");
+      const show = panel.style.display === "none";
+      panel.style.display = show ? "flex" : "none";
+      if (show && currentProfile?.referral_code) renderInviteQr(currentProfile.referral_code);
+    });
+
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      const code = currentProfile?.referral_code || "ONETORIA";
+      const qrCanvas = document.getElementById("mpQrCanvas");
+      if (qrCanvas.style.display === "none") {
+        window.open(document.getElementById("mpQrFallbackImg").src, "_blank");
+        return;
+      }
+      // Export branded ONETORIA invite card PNG
+      const out = document.createElement("canvas");
+      out.width = 420;
+      out.height = 520;
+      const g = out.getContext("2d");
+      g.fillStyle = "#060e20";
+      g.fillRect(0, 0, out.width, out.height);
+      g.strokeStyle = "#f5c542";
+      g.lineWidth = 6;
+      g.strokeRect(8, 8, out.width - 16, out.height - 16);
+
+      g.fillStyle = "#f5c542";
+      g.font = "bold 28px Orbitron, sans-serif";
+      g.textAlign = "center";
+      g.fillText("ONETORIA", 210, 56);
+      g.fillStyle = "#67e8f9";
+      g.font = "bold 14px sans-serif";
+      g.fillText("친구 초대 QR · 가입 즉시 5,000 GP 지급", 210, 84);
+
+      g.fillStyle = "#ffffff";
+      g.fillRect(85, 108, 250, 250);
+      g.drawImage(qrCanvas, 99, 122, 222, 222);
+
+      g.fillStyle = "#e2e8f0";
+      g.font = "bold 14px monospace";
+      g.fillText(`추천인 코드: ${code}`, 210, 405);
+      g.fillStyle = "#94a3b8";
+      g.font = "12px monospace";
+      g.fillText("https://onetoria.netlify.app", 210, 434);
+      g.fillStyle = "#4ade80";
+      g.font = "bold 13px sans-serif";
+      g.fillText("스캔해서 바로 시작하세요!", 210, 474);
+
+      const link = document.createElement("a");
+      link.download = `ONETORIA_Invite_${code}.png`;
+      link.href = out.toDataURL("image/png");
+      link.click();
+      showToast("💾 초대 QR 카드 이미지가 저장되었습니다!");
+    });
+
+    document.getElementById("shareInviteBtn").addEventListener("click", async () => {
+      const url = getInviteUrl();
+      const code = currentProfile?.referral_code || "";
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "ONETORIA 친구 초대",
+            text: `ONETORIA에 가입하고 5,000 GP를 받으세요! (추천인 코드: ${code})`,
+            url
+          });
+          return;
+        } catch (_) {}
+      }
+      await navigator.clipboard.writeText(url);
+      showToast("🔗 초대 링크가 복사되었습니다! 메신저에 붙여넣어 공유하세요.");
+    });
+
     document.getElementById("copyCodeBtn").addEventListener("click", async () => {
       await navigator.clipboard.writeText(currentProfile?.referral_code || "");
       showToast("📋 추천인 코드 복사 완료!");
     });
     document.getElementById("copyInviteLinkBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(`${window.location.origin}/?ref=${encodeURIComponent(currentProfile?.referral_code || "")}`);
+      await navigator.clipboard.writeText(getInviteUrl());
       showToast("🔗 친구 초대 링크 복사 완료!");
     });
     document.getElementById("mpLogoutBtn").addEventListener("click", async () => {
