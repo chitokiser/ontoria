@@ -253,7 +253,7 @@
 
     const player = {
       x: 90, y: GROUND_Y, vx: 0, vy: 0,
-      w: 28, h: 42, dir: 1, onGround: true,
+      w: 28, h: 42, dir: 1, onGround: true, coyote: 0,
       lives: 3, invuln: 0, tripTimer: 0,
       hasAxe: true, hasSkate: false, angelTimer: 0,
       throwCd: 0, throwAnim: 0, walkAnim: 0
@@ -306,23 +306,23 @@
       enemies = []; axes = []; pickups = [];
 
       // Create jumpable pits (gaps) & elevated platforms
-      for (let gx = 680; gx < AREA_LEN - 360; gx += 460 + Math.floor(Math.random() * 180)) {
-        const gw = 66 + Math.min(34, rNum * 6);
+      for (let gx = 680; gx < AREA_LEN - 360; gx += 480 + Math.floor(Math.random() * 180)) {
+        const gw = 58 + Math.min(24, rNum * 4);
         gaps.push({ x: gx, w: gw });
-        if (Math.random() < 0.72) {
-          platforms.push({ x: gx - 24, y: GROUND_Y - 68, w: gw + 48, h: 18 });
+        if (Math.random() < 0.78) {
+          platforms.push({ x: gx - 26, y: GROUND_Y - 64, w: gw + 52, h: 18 });
         }
       }
       // Extra mid-air platforms with fruits
       for (let px = 340; px < AREA_LEN - 260; px += 380) {
-        const py = GROUND_Y - 62 - (px % 2) * 28;
-        platforms.push({ x: px, y: py, w: 96, h: 18 });
+        const py = GROUND_Y - 62 - (px % 2) * 24;
+        platforms.push({ x: px, y: py, w: 100, h: 18 });
         fruits.push({ x: px + 26, y: py - 24, kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
-        fruits.push({ x: px + 68, y: py - 24, kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
+        fruits.push({ x: px + 72, y: py - 24, kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
       }
 
       // Ground fruits spaced regularly to refill vitality
-      for (let fx = 230; fx < AREA_LEN - 140; fx += 155) {
+      for (let fx = 230; fx < AREA_LEN - 140; fx += 150) {
         if (gaps.some((g) => fx > g.x - 16 && fx < g.x + g.w + 16)) continue;
         fruits.push({ x: fx, y: GROUND_Y - 26 - (Math.random() < 0.45 ? 42 : 0), kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
       }
@@ -330,25 +330,26 @@
       // Eggs containing Skateboard / Axe / Angel!
       const eggSpots = [420, 1120, 1880, 2640, 3180];
       eggSpots.forEach((ex, i) => {
+        if (gaps.some((g) => ex > g.x - 50 && ex < g.x + g.w + 50)) ex += 90;
         const reward = i % 3 === 0 ? "skate" : (i % 3 === 1 ? "angel" : "skate");
         eggs.push({ x: ex, y: GROUND_Y, cracked: false, crackTimer: 0, reward });
       });
 
-      // Enemies & Obstacles (Snails, Cobras, Campfires, Rolling Boulders, Trip Rocks)
-      const step = Math.max(155, 245 - rNum * 16);
+      // Enemies & Obstacles (safe 105px landing margin around every pit!)
+      const step = Math.max(175, 255 - rNum * 14);
       for (let ex = 480; ex < AREA_LEN - 220; ex += step) {
-        if (gaps.some((g) => ex > g.x - 36 && ex < g.x + g.w + 36)) continue;
+        if (gaps.some((g) => ex > g.x - 105 && ex < g.x + g.w + 105)) continue;
         const roll = Math.random();
-        if (roll < 0.28) {
+        if (roll < 0.30) {
           enemies.push({ kind: "snail", x: ex, y: GROUND_Y, vx: -36 - rNum * 4, w: 32, h: 30, hp: 1, pts: 150, age: 0 });
-        } else if (roll < 0.52) {
-          enemies.push({ kind: "snake", x: ex, y: GROUND_Y, vx: -48 - rNum * 6, w: 34, h: 40, hp: 1, pts: 200, age: 0 });
+        } else if (roll < 0.56) {
+          enemies.push({ kind: "snake", x: ex, y: GROUND_Y, vx: -48 - rNum * 5, w: 34, h: 40, hp: 1, pts: 200, age: 0 });
         } else if (roll < 0.72) {
-          enemies.push({ kind: "fire", x: ex, y: GROUND_Y, vx: 0, w: 30, h: 42, hp: 99, pts: 0, age: 0 });
+          enemies.push({ kind: "fire", x: ex, y: GROUND_Y, vx: 0, w: 24, h: 34, hp: 2, pts: 100, age: 0 });
         } else if (roll < 0.86) {
-          enemies.push({ kind: "rock", x: ex, y: GROUND_Y, vx: 0, w: 28, h: 24, hp: 99, pts: 0, age: 0 });
+          enemies.push({ kind: "rock", x: ex, y: GROUND_Y, vx: 0, w: 26, h: 22, hp: 99, pts: 0, age: 0 });
         } else {
-          enemies.push({ kind: "boulder", x: ex, y: GROUND_Y, vx: -92 - rNum * 10, w: 36, h: 36, hp: 2, pts: 250, age: 0 });
+          enemies.push({ kind: "boulder", x: ex, y: GROUND_Y, vx: -88 - rNum * 8, w: 34, h: 34, hp: 2, pts: 250, age: 0 });
         }
       }
 
@@ -423,37 +424,40 @@
       if (player.tripTimer > 0) {
         player.vx *= 0.88;
       } else if (player.hasSkate) {
-        // Skateboard auto-cruises forward with speed control!
-        const spd = right ? 235 : (left ? 110 : 185);
+        const spd = right ? 250 : (left ? 115 : 195);
         player.vx = spd;
         player.dir = 1;
         player.walkAnim += dt * 11;
       } else {
-        if (right && !left) { player.vx = 165; player.dir = 1; player.walkAnim += dt * 9; }
-        else if (left && !right) { player.vx = -140; player.dir = -1; player.walkAnim += dt * 9; }
+        if (right && !left) { player.vx = 200; player.dir = 1; player.walkAnim += dt * 9; }
+        else if (left && !right) { player.vx = -165; player.dir = -1; player.walkAnim += dt * 9; }
         else { player.vx = 0; }
       }
 
-      if (jumpNow && !jumpPrev && player.onGround) {
-        player.vy = player.hasSkate ? -415 : -385;
+      if (player.onGround) player.coyote = 0.13;
+      else if (player.coyote > 0) player.coyote -= dt;
+
+      if (jumpNow && !jumpPrev && (player.onGround || player.coyote > 0)) {
+        player.vy = player.hasSkate ? -445 : -425;
         player.onGround = false;
+        player.coyote = 0;
         audio.play("jump");
       }
       jumpPrev = jumpNow;
 
       if (fireNow) throwAxe();
 
-      // Player Physics
+      // Player Physics (allow backing up slightly for run-up jumps!)
       const prevY = player.y;
-      player.vy += 940 * dt;
-      player.x = Math.max(camX + 20, player.x + player.vx * dt);
+      player.vy += 900 * dt;
+      player.x = Math.max(24, player.x + player.vx * dt);
       player.y += player.vy * dt;
       player.onGround = false;
 
       // Platform landing (one-way)
       if (player.vy >= 0) {
         for (const pl of platforms) {
-          if (player.x > pl.x - 10 && player.x < pl.x + pl.w + 10 && prevY <= pl.y + 6 && player.y >= pl.y) {
+          if (player.x > pl.x - 10 && player.x < pl.x + pl.w + 10 && prevY <= pl.y + 8 && player.y >= pl.y) {
             player.y = pl.y;
             player.vy = 0;
             player.onGround = true;
@@ -474,8 +478,8 @@
         return;
       }
 
-      // Camera forward tracking
-      const targetCam = Math.max(camX, Math.min(AREA_LEN - W + 120, player.x - 140));
+      // Smooth bidirectional camera tracking (lets player step back for run-up jumps)
+      const targetCam = Math.max(0, Math.min(AREA_LEN - W + 120, player.x - 140));
       camX += (targetCam - camX) * Math.min(1, dt * 10);
       area = Math.min(4, 1 + Math.floor(player.x / 900));
 
@@ -511,14 +515,14 @@
         if (!hit) {
           for (let j = enemies.length - 1; j >= 0; j--) {
             const e = enemies[j];
-            if (e.kind === "fire" || e.kind === "rock") continue;
+            if (e.kind === "rock") continue;
             if (Math.hypot(ax.x - e.x, ax.y - (e.y - e.h * 0.5)) < 26) {
               e.hp--;
               hit = true;
               audio.play("hit");
               if (e.hp <= 0) {
-                score += e.pts;
-                spawnFloatText(e.x, e.y - 36, `+${e.pts}`, "#fde047", 12);
+                score += e.pts || 100;
+                spawnFloatText(e.x, e.y - 36, `+${e.pts || 100}`, "#fde047", 12);
                 enemies.splice(j, 1);
               }
               break;
@@ -582,8 +586,9 @@
         }
         if (e.x < camX - 90) { enemies.splice(i, 1); continue; }
 
-        const dist = Math.hypot(player.x - e.x, (player.y - 18) - (e.y - e.h * 0.45));
-        if (dist < 24) {
+        const hitR = e.kind === "fire" ? 17 : 21;
+        const dist = Math.hypot(player.x - e.x, (player.y - 18) - (e.y - e.h * 0.42));
+        if (dist < hitR) {
           if (player.angelTimer > 0) {
             if (e.kind !== "fire" && e.kind !== "rock") {
               score += e.pts || 200;
@@ -648,8 +653,9 @@
         player.invuln = 2.4;
         player.vy = 0;
         player.y = GROUND_Y;
-        // Place safely before any gap
-        if (isOverGap(player.x)) player.x = Math.max(camX + 40, player.x - 65);
+        // Place safely before any gap and push camera back smoothly
+        if (isOverGap(player.x)) player.x = Math.max(40, player.x - 95);
+        camX = Math.max(0, player.x - 140);
         banners.push({ text: `💥 ${reason} (${player.lives} UP LEFT)`, color: "#f43f5e", life: 1.5 });
         updateHud();
       }
@@ -1049,3 +1055,4 @@
   </script>
 </body>
 </html>
+
