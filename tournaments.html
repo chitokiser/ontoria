@@ -92,6 +92,41 @@
     .prize-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
     .prize-cell { padding: 10px 6px; border-radius: 10px; background: rgba(4,8,18,0.68); border: 1px solid var(--border-subtle); text-align: center; font-size: 0.78rem; }
     .prize-cell strong { display: block; font-family: var(--font-display); color: var(--gold); font-size: 0.92rem; }
+    .t-recur-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+    .week-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .wk-btn {
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-subtle);
+      background: rgba(10, 18, 36, 0.9); color: #cbd5e1; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wk-btn.active {
+      border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light);
+    }
+    .deposit-summary {
+      margin: 12px 0 14px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(4, 8, 18, 0.78); border: 1px solid var(--border-gold);
+      font-size: 0.8rem; line-height: 1.65;
+    }
+    .deposit-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .deposit-summary-total {
+      margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(245, 197, 66, 0.35);
+      display: flex; justify-content: space-between; align-items: center; font-size: 0.92rem; font-weight: 800;
+    }
+    .sched-card {
+      margin-top: 18px; padding: 16px 18px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(24, 17, 52, 0.92), rgba(10, 22, 46, 0.94));
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+    .sched-row {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 10px 12px; margin-top: 8px; border-radius: 10px;
+      background: rgba(4, 8, 18, 0.68); border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.8rem;
+    }
     @media (max-width: 820px) {
       .t-grid { grid-template-columns: 1fr; }
       .t-stats-grid { grid-template-columns: 1fr; }
@@ -147,6 +182,13 @@
           <div class="card" style="color:var(--text-secondary);">대회 목록 불러오는 중...</div>
         </div>
 
+        <!-- My Recurring Weekly Schedules (shown if logged in & has active schedules) -->
+        <div class="sched-card" id="mySchedulesBox" style="display:none;">
+          <h3 style="font-size:1rem; color:#e9d5ff; margin-bottom:4px;">📅 내 매주 자동 개설 예약 현황</h3>
+          <p style="font-size:0.78rem; color:var(--text-secondary);">매주 일요일 24:01(UTC+7)에 서버 에스크로 예치금으로 다음 주차 대회가 자동 개설됩니다.</p>
+          <div id="mySchedulesList"></div>
+        </div>
+
         <!-- Weekly Prize Distribution Table -->
         <div class="card" style="margin-top:20px;">
           <h3 style="font-size:1.05rem; margin-bottom:6px;">🏅 주말 랭킹 고정 상금 배분표 (상위 10명 74% + 잭팟 26%)</h3>
@@ -171,8 +213,9 @@
         <span class="section-badge gold" style="margin-bottom:10px;">CREATE TOURNAMENT</span>
         <h2 style="font-size:1.25rem; margin-bottom:8px;">내 GP로 직접 대회 개설하기</h2>
         <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.55;">
-          최소 <strong>1,000,000 GP</strong> 예치 시 독립 주간 대회를 열 수 있으며, <strong>예치 상금은 대회 종료 시까지 서버가 보관 후 시상</strong>합니다.<br />
-          참가비(<code>총상금 ÷ 1,000</code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
+          주당 최소 <strong>1,000,000 GP</strong> 예치 시 독립 주간 대회를 열 수 있으며, <strong>연속 개설(최대 52주)</strong> 선택 시 매주 일요일 24:00에 다음 주차 대회가 자동 개설됩니다.<br />
+          예: <strong>4주 연속 개설</strong> 시 주당 100만 GP 이상 → <strong>총 4,000,000 GP 이상 일괄 예치</strong>가 필요합니다.<br />
+          참가비(<code>주당 상금 ÷ 1,000</code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
           <span style="color:#fda4af;">※ 시상자가 없거나 미지급 잔여 상금이 남는 경우 잔액은 전액 서버 금고에 몰수·저장됩니다.</span>
         </p>
 
@@ -187,18 +230,54 @@
               <option value="bankpanic">🤠 ONETORIA 뱅크 패닉</option>
               <option value="relay">🏃 ONETORIA 이어달리기 400m</option>
               <option value="billiards">🎱 ONETORIA 3D 당구장</option>
+              <option value="shmup">🚀 ONETORIA 아이들 탄막 슈팅</option>
+              <option value="arcade1942">✈️ ONETORIA 1942 아케이드</option>
+              <option value="bubblebobble">🫧 ONETORIA 버블보블</option>
+              <option value="wonderboy">🪓 ONETORIA 원더보이</option>
+              <option value="fps3d">🔫 ONETORIA 3D 택티컬 FPS</option>
+              <option value="fighter">🥊 ONETORIA 모탈 아레나 격투</option>
+              <option value="hexgl">🏎️ ONETORIA HexGL 3D 레이싱</option>
             </select>
           </div>
           <div class="form-group">
             <label for="tTitle">대회 이름 *</label>
-            <input class="form-control" id="tTitle" type="text" required placeholder="예: 제1회 테트리스 주말 챌린지" />
+            <input class="form-control" id="tTitle" type="text" required placeholder="예: 제1회 주말 챌린지" />
           </div>
           <div class="form-group">
-            <label for="tPrize">예치 총상금 GP (최소 1,000,000 GP)</label>
-            <input class="form-control font-mono" id="tPrize" type="number" min="1000000" step="500000" value="1000000" required />
-            <small class="font-mono text-cyan" id="tFeePreview" style="font-size:0.78rem;">자동 산정 참가비: 1,000 GP (개설자 700 GP / 잭팟 300 GP)</small>
+            <label for="tWeeks">🔁 매주 자동 연속 개설 기간 (1주~52주)</label>
+            <div class="week-presets" id="weekPresets">
+              <button class="wk-btn active" type="button" data-weeks="1">1주 (단회)</button>
+              <button class="wk-btn" type="button" data-weeks="2">2주 연속</button>
+              <button class="wk-btn" type="button" data-weeks="4">4주 연속 (1개월)</button>
+              <button class="wk-btn" type="button" data-weeks="8">8주 연속</button>
+              <button class="wk-btn" type="button" data-weeks="12">12주 연속</button>
+            </div>
+            <input class="form-control font-mono" id="tWeeks" type="number" min="1" max="52" step="1" value="1" required />
+            <small style="font-size:0.74rem; color:var(--text-muted);">2주 이상 선택 시 1주차는 즉시 열리고, 2주차부터 매주 일요일 24:00 자동 개설됩니다.</small>
           </div>
-          <button class="btn btn-gold" type="submit" style="width:100%;" id="createTBtn">🏆 GP 예치하고 대회 개설</button>
+          <div class="form-group">
+            <label for="tPrize">주당 예치 상금 GP (매주 최소 1,000,000 GP)</label>
+            <input class="form-control font-mono" id="tPrize" type="number" min="1000000" step="500000" value="1000000" required />
+          </div>
+          <div class="deposit-summary" id="tSummaryBox">
+            <div class="deposit-summary-row">
+              <span style="color:var(--text-secondary);">주당 예치 상금</span>
+              <strong class="font-mono text-gold" id="sumWeeklyVal">1,000,000 GP</strong>
+            </div>
+            <div class="deposit-summary-row">
+              <span style="color:var(--text-secondary);">연속 개설 기간</span>
+              <strong class="font-mono text-cyan" id="sumWeeksVal">1주 (단회)</strong>
+            </div>
+            <div class="deposit-summary-row">
+              <span style="color:var(--text-secondary);">자동 산정 참가비</span>
+              <strong class="font-mono" id="tFeePreview">1,000 GP (개설자 700 / 잭팟 300)</strong>
+            </div>
+            <div class="deposit-summary-total">
+              <span style="color:#f8fafc;">💰 총 필요 예치금</span>
+              <strong class="font-mono text-gold" id="sumTotalVal" style="font-size:1.05rem;">1,000,000 GP</strong>
+            </div>
+          </div>
+          <button class="btn btn-gold" type="submit" style="width:100%;" id="createTBtn">🏆 1,000,000 GP 예치하고 대회 개설</button>
           <div class="form-feedback" id="createTFeedback"></div>
         </form>
       </div>
@@ -217,7 +296,14 @@
       memory: "🧠 스피드 기억력",
       bankpanic: "🤠 뱅크 패닉",
       relay: "🏃 이어달리기 400m",
-      billiards: "🎱 3D 당구장"
+      billiards: "🎱 3D 당구장",
+      shmup: "🚀 아이들 탄막 슈팅",
+      arcade1942: "✈️ 1942 아케이드",
+      bubblebobble: "🫧 버블보블",
+      wonderboy: "🪓 원더보이",
+      fps3d: "🔫 3D 택티컬 FPS",
+      fighter: "🥊 모탈 아레나 격투",
+      hexgl: "🏎️ HexGL 3D 레이싱"
     };
     const GAME_URLS = {
       tetris: "./games/tetris.html",
@@ -226,7 +312,14 @@
       memory: "./games/memory.html",
       bankpanic: "./games/bankpanic.html",
       relay: "./games/relay.html",
-      billiards: "./games/billiards.html"
+      billiards: "./games/billiards.html",
+      shmup: "./games/shmup.html",
+      arcade1942: "./games/1942.html",
+      bubblebobble: "./games/bubblebobble.html",
+      wonderboy: "./games/wonderboy.html",
+      fps3d: "./games/fps.html",
+      fighter: "./games/fighter.html",
+      hexgl: "./games/hexgl.html"
     };
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     let toastTimer = null;
@@ -258,10 +351,16 @@
         const hostName = esc(t.creator_nickname || "ONETORIA Host");
         const hostLv = Number(t.creator_level || 1);
         const endStr = t.ends_at ? new Date(t.ends_at).toLocaleDateString("ko-KR", { month: "short", day: "numeric" }) + " 마감" : "일요일 24:00 마감";
+        const totalWks = Number(t.total_weeks || 1);
+        const wkIdx = Number(t.week_index || 1);
+        const recurBadge = totalWks > 1 ? `<span class="t-recur-pill">🔁 ${wkIdx}/${totalWks}주차 자동연속</span>` : "";
         return `
         <div class="t-card">
           <div class="t-card-head">
-            <span class="t-game-pill">${esc(GAME_NAMES[t.game_id] || t.game_id)}</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <span class="t-game-pill">${esc(GAME_NAMES[t.game_id] || t.game_id)}</span>
+              ${recurBadge}
+            </div>
             <span class="t-live-pill"><span class="t-live-dot"></span>진행 중 · 참가 ${Number(t.participant_count || 0)}회</span>
           </div>
           <h3 class="t-title">${esc(t.title)}</h3>
@@ -338,34 +437,130 @@
           }
         });
       });
+      loadMySchedules();
     }
 
-    document.getElementById("tPrize").addEventListener("input", (e) => {
-      const p = Math.max(1000000, Number(e.target.value) || 1000000);
-      const fee = Math.floor(p / 1000);
-      document.getElementById("tFeePreview").textContent =
-        `자동 산정 참가비: ${fee.toLocaleString()} GP (개설자 ${Math.floor(fee * 0.7).toLocaleString()} GP / 잭팟 ${(fee - Math.floor(fee * 0.7)).toLocaleString()} GP)`;
+    async function loadMySchedules() {
+      const box = document.getElementById("mySchedulesBox");
+      const listEl = document.getElementById("mySchedulesList");
+      if (!isConfigured || !supabase || !box || !listEl) return;
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData?.session?.user) { box.style.display = "none"; return; }
+      const { data, error } = await supabase.rpc("get_my_tournament_schedules");
+      if (error || !Array.isArray(data) || !data.length) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      listEl.innerHTML = data.map((s) => {
+        const nextStr = s.next_launch_at ? new Date(s.next_launch_at).toLocaleDateString("ko-KR", { month: "short", day: "numeric", weekday: "short" }) : "매주 일요일 24:00";
+        const leftWeeks = Math.max(0, Number(s.total_weeks || 1) - Number(s.weeks_launched || 1));
+        return `
+          <div class="sched-row">
+            <div>
+              <strong>${esc(s.base_title)}</strong>
+              <span style="color:var(--cyan); font-size:0.74rem; margin-left:6px;">${esc(GAME_NAMES[s.game_id] || s.game_id)}</span>
+              <div style="color:var(--text-muted); font-size:0.72rem; margin-top:2px;">
+                진행 ${s.weeks_launched}/${s.total_weeks}주차 · 남은 자동개설 ${leftWeeks}회 · 다음 개설: ${nextStr}
+              </div>
+            </div>
+            <div style="text-align:right;" class="font-mono">
+              <div class="text-gold" style="font-weight:700;">잔여 예치 ${Number(s.remaining_escrow_gp || 0).toLocaleString()} GP</div>
+              <div style="font-size:0.71rem; color:var(--text-muted);">주당 ${Number(s.weekly_prize_pool_gp || 0).toLocaleString()} GP</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateDepositPreview() {
+      const weekly = Math.max(1000000, Number(document.getElementById("tPrize").value) || 1000000);
+      const weeks = Math.max(1, Math.min(52, Math.floor(Number(document.getElementById("tWeeks").value) || 1)));
+      const total = weekly * weeks;
+      const fee = Math.floor(weekly / 1000);
+      const hostFee = Math.floor(fee * 0.7);
+      const jpFee = fee - hostFee;
+
+      document.getElementById("sumWeeklyVal").textContent = `${weekly.toLocaleString()} GP`;
+      document.getElementById("sumWeeksVal").textContent = weeks > 1 ? `${weeks}주 연속 (매주 자동 개설)` : "1주 (단회)";
+      document.getElementById("tFeePreview").textContent = `${fee.toLocaleString()} GP (개설자 ${hostFee.toLocaleString()} / 잭팟 ${jpFee.toLocaleString()})`;
+      document.getElementById("sumTotalVal").textContent = `${total.toLocaleString()} GP`;
+      document.getElementById("createTBtn").textContent = weeks > 1
+        ? `🔁 ${total.toLocaleString()} GP 예치하고 ${weeks}주 연속 자동 개설`
+        : `🏆 ${total.toLocaleString()} GP 예치하고 대회 개설`;
+
+      document.querySelectorAll("#weekPresets .wk-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.weeks) === weeks);
+      });
+    }
+
+    document.getElementById("tPrize").addEventListener("input", updateDepositPreview);
+    document.getElementById("tWeeks").addEventListener("input", updateDepositPreview);
+    document.querySelectorAll("#weekPresets .wk-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("tWeeks").value = btn.dataset.weeks;
+        updateDepositPreview();
+      });
     });
 
     document.getElementById("createTForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const fb = document.getElementById("createTFeedback");
-      const { data, error } = await supabase.rpc("create_tournament", {
-        p_game_id: document.getElementById("tGameId").value,
-        p_title: document.getElementById("tTitle").value.trim(),
-        p_prize_pool_gp: Number(document.getElementById("tPrize").value)
+      const btn = document.getElementById("createTBtn");
+      const gameId = document.getElementById("tGameId").value;
+      const title = document.getElementById("tTitle").value.trim();
+      const weeklyPrize = Number(document.getElementById("tPrize").value);
+      const weeks = Math.max(1, Math.min(52, Math.floor(Number(document.getElementById("tWeeks").value) || 1)));
+
+      if (weeklyPrize < 1000000) {
+        fb.className = "form-feedback show error";
+        fb.textContent = "주당 최소 예치금은 1,000,000 GP입니다.";
+        return;
+      }
+
+      btn.disabled = true;
+      let res = await supabase.rpc("create_recurring_tournament", {
+        p_game_id: gameId,
+        p_title: title,
+        p_weekly_prize_pool_gp: weeklyPrize,
+        p_weeks: weeks
       });
+
+      // Fallback to legacy single-week RPC if SQL migration not yet applied
+      if (res.error && /create_recurring_tournament/i.test(res.error.message || "")) {
+        if (weeks === 1) {
+          res = await supabase.rpc("create_tournament", {
+            p_game_id: gameId,
+            p_title: title,
+            p_prize_pool_gp: weeklyPrize
+          });
+        } else {
+          btn.disabled = false;
+          fb.className = "form-feedback show error";
+          fb.textContent = "매주 자동 개설 DB 마이그레이션(supabase/tournament_recurring_weekly.sql)을 Supabase SQL Editor에서 먼저 실행해 주세요.";
+          return;
+        }
+      }
+
+      btn.disabled = false;
+      const { data, error } = res;
       if (error || !data?.ok) {
         fb.className = "form-feedback show error";
         fb.textContent = data?.error || error?.message || "로그인 후 이용해 주세요.";
         return;
       }
+
       fb.className = "form-feedback show success";
-      fb.textContent = `🏆 대회가 개설되었습니다! (참가비: ${Number(data.entryFeeGp).toLocaleString()} GP)`;
+      fb.textContent = weeks > 1
+        ? `🔁 ${weeks}주 연속 자동 대회가 개설되었습니다! (총 예치: ${Number(data.totalDepositGp || weeklyPrize * weeks).toLocaleString()} GP · 참가비: ${Number(data.entryFeeGp).toLocaleString()} GP)`
+        : `🏆 대회가 개설되었습니다! (참가비: ${Number(data.entryFeeGp).toLocaleString()} GP)`;
       document.getElementById("tTitle").value = "";
+      document.getElementById("tWeeks").value = "1";
+      updateDepositPreview();
       loadAll();
     });
 
+    updateDepositPreview();
     document.getElementById("refreshTBtn").addEventListener("click", loadAll);
     loadAll();
   </script>
