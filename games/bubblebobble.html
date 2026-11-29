@@ -106,8 +106,8 @@
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>STAGE / LIFE</small><strong id="stageVal">S1 · ❤️❤️❤️</strong></div>
-      <div class="g-stat"><small>ENEMIES</small><strong id="enemyVal" class="text-gold">0</strong></div>
+      <div class="g-stat"><small>ROUND (1~99)</small><strong id="stageVal" class="text-gold">R01 / 99</strong></div>
+      <div class="g-stat"><small>LIFE / ENEMY</small><strong id="enemyVal">❤️❤️❤️ · 0</strong></div>
       <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
 
@@ -376,12 +376,91 @@
       ]
     ];
 
+    const MAX_ROUND = 99;
+    const ROUND_THEMES = [
+      { bg: "#040814", tint: "#10b981", name: "EMERALD CAVERN" },
+      { bg: "#08061a", tint: "#38bdf8", name: "SAPPHIRE GROTTO" },
+      { bg: "#140612", tint: "#f43f5e", name: "CRIMSON RUINS" },
+      { bg: "#120c04", tint: "#f59e0b", name: "GOLDEN TEMPLE" },
+      { bg: "#0b0618", tint: "#c084fc", name: "MYSTIC TOWER" }
+    ];
+
+    // Deterministic generator for Rounds 1..99 (hand-crafted 1..5 + unique symmetrical arenas 6..99)
+    function getRoundMap(roundNum) {
+      const r = Math.max(1, Math.min(MAX_ROUND, roundNum));
+      if (r <= LEVEL_MAPS.length) return LEVEL_MAPS[r - 1];
+
+      // Seeded PRNG per round number so every round 6..99 has its own distinct layout
+      let seed = (r * 2654435761) >>> 0;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+      const grid = Array.from({ length: ROWS }, () => Array(COLS).fill("."));
+
+      // Top & bottom border with symmetric warp holes (classic Bubble Bobble wrap-around)
+      const holeHalf = 2 + Math.floor(rand() * 3); // 2..4 tiles half-width
+      const holeCenter = Math.floor(COLS / 2);
+      const twinHoles = rand() < 0.4;
+      for (let c = 0; c < COLS; c++) {
+        const inCenterHole = !twinHoles && Math.abs(c - holeCenter) < holeHalf;
+        const inTwinHole = twinHoles && (Math.abs(c - 8) < 2 || Math.abs(c - (COLS - 9)) < 2);
+        const open = inCenterHole || inTwinHole;
+        grid[0][c] = open ? "." : "#";
+        grid[ROWS - 2][c] = open ? "." : "#";
+        grid[ROWS - 1][c] = open ? "." : "#";
+      }
+      // Left & right walls (2 tiles thick)
+      for (let row = 0; row < ROWS; row++) {
+        grid[row][0] = "#"; grid[row][1] = "#";
+        grid[row][COLS - 2] = "#"; grid[row][COLS - 1] = "#";
+      }
+
+      // Generate 4 to 6 symmetrical jump-through platform tiers
+      const tierRows = r === MAX_ROUND
+        ? [5, 9, 13, 17, 21]
+        : [5, 9, 13, 17, 21].filter((_, idx) => idx === 4 || rand() < 0.82);
+
+      for (const tr of tierRows) {
+        const style = Math.floor(rand() * 4);
+        if (style === 0) {
+          // Center span + side ledges
+          const sideW = 3 + Math.floor(rand() * 3);
+          const centerHalf = 4 + Math.floor(rand() * 4);
+          for (let c = 3; c < 3 + sideW; c++) { grid[tr][c] = "="; grid[tr][COLS - 1 - c] = "="; }
+          for (let c = holeCenter - centerHalf; c < holeCenter + centerHalf; c++) grid[tr][c] = "=";
+        } else if (style === 1) {
+          // Twin wide wings with center gap
+          const gapH = 2 + Math.floor(rand() * 3);
+          const startC = 3 + Math.floor(rand() * 3);
+          for (let c = startC; c < holeCenter - gapH; c++) { grid[tr][c] = "="; grid[tr][COLS - 1 - c] = "="; }
+        } else if (style === 2) {
+          // 3 evenly spaced islands
+          for (let c = 4; c <= 9; c++) { grid[tr][c] = "="; grid[tr][COLS - 1 - c] = "="; }
+          for (let c = 13; c <= 18; c++) grid[tr][c] = "=";
+        } else {
+          // Continuous bridge with side openings
+          const margin = 4 + Math.floor(rand() * 3);
+          for (let c = margin; c < COLS - margin; c++) grid[tr][c] = "=";
+        }
+      }
+
+      // Optional vertical accent pillars on higher rounds (every 4th round)
+      if (r % 4 === 0 && r < MAX_ROUND) {
+        const pc = 8 + (r % 4);
+        for (let row = 9; row <= 17; row++) {
+          grid[row][pc] = "#";
+          grid[row][COLS - 1 - pc] = "#";
+        }
+      }
+
+      return grid.map((row) => row.join(""));
+    }
+
     // State
     let running = false, paused = false;
     let useBob = false; // false = Bub (green), true = Bob (blue)
     let score = 0, stage = 1, totalCleared = 0;
-    let clearTimer = 0;
-    let currentMap = LEVEL_MAPS[0];
+    let stageClearing = false, clearTimer = 0;
+    let currentMap = getRoundMap(1);
     let animTime = 0;
 
     const player = {
@@ -498,35 +577,49 @@
     // 4. STAGE SETUP & ENEMY SPAWNING
     // =========================================================================
     function loadStage(stNum) {
-      stage = stNum;
-      currentMap = LEVEL_MAPS[(stage - 1) % LEVEL_MAPS.length];
+      stage = Math.max(1, Math.min(MAX_ROUND, stNum));
+      currentMap = getRoundMap(stage);
       enemies = [];
       bubbles = [];
       boulders = [];
       pickups = [];
       deadAnims = [];
+      stageClearing = false;
       clearTimer = 0;
 
       player.x = 56; player.y = H - 46; player.vx = 0; player.vy = 0; player.dir = 1;
       player.invuln = 1.8;
 
-      const count = Math.min(8, 3 + stage);
+      const count = stage === MAX_ROUND ? 9 : Math.min(8, 3 + Math.floor((stage + 1) / 2));
       for (let i = 0; i < count; i++) {
         const isMaita = i % 3 === 2 || (stage >= 2 && i % 2 === 1);
-        const col = 6 + ((i * 5) % 20);
-        const row = 3 + (i % 4) * 4;
+        let col = 5 + ((i * 5 + stage * 3) % 22);
+        let row = 3 + (i % 4) * 4;
+        // Ensure enemy never spawns inside a solid wall
+        let tries = 0;
+        while ((isSolid(col, row) || isSolid(col, row + 1)) && tries < 20) {
+          col = 4 + ((col + 3) % (COLS - 8));
+          tries++;
+        }
+        const speedBoost = Math.min(55, stage * 1.6);
         enemies.push({
           kind: isMaita ? "maita" : "zenchan",
-          x: col * T, y: row * T,
-          vx: (i % 2 === 0 ? 1 : -1) * (58 + stage * 5), vy: 0,
+          x: col * T + T * 0.5, y: row * T + T * 0.5,
+          vx: (i % 2 === 0 ? 1 : -1) * (58 + speedBoost), vy: 0,
           w: 22, h: 24, dir: i % 2 === 0 ? 1 : -1,
-          onGround: false, angry: false,
-          jumpCd: 1.5 + Math.random() * 2.5,
-          throwCd: 2.2 + Math.random() * 2.5,
+          onGround: false, angry: stage >= 50 && i % 4 === 0,
+          jumpCd: 1.4 + Math.random() * 2.2,
+          throwCd: 2.0 + Math.random() * 2.2,
           anim: Math.random() * 4
         });
       }
-      banners.push({ text: `ROUND ${stage}`, color: "#6ee7b7", life: 1.6 });
+      const theme = ROUND_THEMES[(stage - 1) % ROUND_THEMES.length];
+      const rStr = String(stage).padStart(2, "0");
+      banners.push({
+        text: stage === MAX_ROUND ? `👑 FINAL ROUND 99 — ${theme.name}` : `ROUND ${rStr} / 99 — ${theme.name}`,
+        color: stage === MAX_ROUND ? "#fde047" : "#6ee7b7",
+        life: 2.0
+      });
       updateHud();
     }
 
@@ -713,7 +806,7 @@
         const e = enemies[i];
         e.anim += dt * (e.angry ? 9 : 5);
         e.hitWall = 0;
-        const spd = (e.angry ? 98 : 60) + stage * 5;
+        const spd = (e.angry ? 98 : 60) + Math.min(75, stage * 1.4);
         e.vx = e.dir * spd;
 
         e.jumpCd -= dt;
@@ -775,7 +868,7 @@
           const pts = 200 + (itemCol % 5) * 150;
           pickups.push({ x: d.x, y: footR * T - 11, col: itemCol, row: itemRow, pts, life: 12, age: 0 });
           deadAnims.splice(i, 1);
-        } else if (d.y > H + 20) {
+        } else if (d.y > H + 20 || d.age > 3.0) {
           deadAnims.splice(i, 1);
         }
       }
@@ -806,19 +899,31 @@
         if (banners[i].life <= 0) banners.splice(i, 1);
       }
 
-      // Check Stage Clear (no active enemies and no captured bubbles)
+      // Check Stage Clear (no active enemies, no captured bubbles, no spinning dead enemies)
       const trappedCount = bubbles.filter((b) => b.captured).length;
       if (enemies.length === 0 && trappedCount === 0 && deadAnims.length === 0) {
-        if (clearTimer === 0) {
-          clearTimer = 2.0;
-          const bonus = 800 * stage;
+        if (!stageClearing) {
+          stageClearing = true;
+          clearTimer = 1.9;
+          const bonus = stage === MAX_ROUND ? 50000 : 800 * stage;
           score += bonus;
           audio.play("clear");
-          banners.push({ text: `🎉 ROUND ${stage} CLEAR! +${bonus}`, color: "#fde047", life: 1.9 });
+          const rStr = String(stage).padStart(2, "0");
+          banners.push({
+            text: stage === MAX_ROUND ? `🏆 ALL 99 ROUNDS CLEAR! +${bonus.toLocaleString()}` : `🎉 ROUND ${rStr} CLEAR! +${bonus.toLocaleString()}`,
+            color: "#fde047",
+            life: 1.85
+          });
           updateHud();
         } else {
           clearTimer -= dt;
-          if (clearTimer <= 0) loadStage(stage + 1);
+          if (clearTimer <= 0) {
+            if (stage >= MAX_ROUND) {
+              finishSession(true);
+              return;
+            }
+            loadStage(stage + 1);
+          }
         }
       }
 
@@ -842,11 +947,12 @@
     // 7. PIXEL-PERFECT SPRITE RENDERER
     // =========================================================================
     function draw() {
-      ctx.fillStyle = "#04060d";
+      const theme = ROUND_THEMES[(stage - 1) % ROUND_THEMES.length];
+      ctx.fillStyle = theme.bg;
       ctx.fillRect(0, 0, W, H);
 
       // Subtle retro cavern background stars
-      ctx.fillStyle = "rgba(100, 140, 220, 0.14)";
+      ctx.fillStyle = "rgba(180, 210, 255, 0.16)";
       for (let i = 0; i < 24; i++) {
         const sx = ((i * 73 + stage * 29) % (W - 40)) + 20;
         const sy = ((i * 59 + stage * 17) % (H - 40)) + 20;
@@ -949,7 +1055,21 @@
         ctx.restore();
       }
 
-      // 8) Float Texts & Banners
+      // 8) Persistent In-Canvas Arcade Round Header (ROUND 01 / 99)
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 6, 16, 0.72)";
+      ctx.fillRect(T * 2, 0, W - T * 4, 18);
+      ctx.font = "900 11px 'Orbitron', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(`ROUND ${String(stage).padStart(2, "0")} / 99`, T * 2 + 8, 13);
+      ctx.textAlign = "right";
+      const remDraw = enemies.length + bubbles.filter((b) => b.captured).length;
+      ctx.fillStyle = stageClearing ? "#4ade80" : "#67e8f9";
+      ctx.fillText(stageClearing ? `NEXT ROUND...` : `ENEMIES: ${remDraw}`, W - T * 2 - 8, 13);
+      ctx.restore();
+
+      // 9) Float Texts & Banners
       for (const ft of floatTexts) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
@@ -981,9 +1101,9 @@
     // =========================================================================
     function updateHud() {
       $("scoreVal").textContent = score.toLocaleString();
-      $("stageVal").textContent = `R${stage} · ${"❤️".repeat(Math.max(0, player.lives))}`;
+      $("stageVal").textContent = `R${String(stage).padStart(2, "0")} / 99`;
       const rem = enemies.length + bubbles.filter((b) => b.captured).length;
-      $("enemyVal").textContent = `${rem}마리`;
+      $("enemyVal").textContent = `${"❤️".repeat(Math.max(0, player.lives))} · ${rem}마리`;
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -1179,3 +1299,4 @@
   </script>
 </body>
 </html>
+
