@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 1942 아케이드 — 클래식 태평양 공중전 · 보스 폭격기 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 520px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.84rem; }
+
+    .action-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+    .a-btn {
+      padding: 6px 6px; border-radius: 9px; border: 1px solid var(--border-subtle);
+      background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.72rem; font-weight: 700;
+      cursor: pointer; text-align: center; transition: all 0.14s;
+    }
+    .a-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.18); }
+    .a-btn.loop-ready { border-color: var(--gold); color: var(--gold-light); background: rgba(245, 197, 66, 0.18); }
+    .a-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .stage-wrap {
+      position: relative; background: #0c3b6e; border: 2px solid var(--border-gold);
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.72), 0 0 22px rgba(245, 197, 66, 0.14);
+    }
+    #gameCanvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; image-rendering: pixelated; }
+
+    .go-overlay {
+      position: absolute; inset: 0; background: rgba(4, 10, 24, 0.86); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .go-overlay.show { display: flex; }
+    .go-logo { max-width: 190px; margin-bottom: 10px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6)); }
+    .go-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    .ctrl-tip { text-align: center; font-size: 0.68rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-gold" style="font-weight: 900; font-size: 0.92rem;">✈️ 1942 ARCADE</span>
+      <div class="g-top-right">
+        <button id="btnBgm" class="icon-btn on" type="button" title="BGM 켜기/끄기 (M)">🎵</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">✈️ 클래식 1942 태평양 공중전 (드래그·WASD 조작 · Space 공중제비 회피)</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>STAGE / LIFE</small><strong id="stageVal">S1 · ✈️✈️✈️</strong></div>
+      <div class="g-stat"><small>LOOPS / WING</small><strong id="loopVal" class="text-gold">🔄3 · 0</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="action-bar">
+      <button id="btnLoop" class="a-btn loop-ready" type="button">🔄 공중제비 (Space)</button>
+      <button id="btnAutoFire" class="a-btn active" type="button">🔫 자동사격 ON</button>
+      <button id="btnPause" class="a-btn" type="button">⏸️ 일시정지 (P)</button>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="gameCanvas" width="420" height="560"></canvas>
+      <div class="go-overlay" id="goOverlay">
+        <img src="../assets/games/1942/images/logo.png" alt="1942" class="go-logo" />
+        <div class="go-title" id="goTitle">MISSION OVER</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">STAGE 1 · 격추 0기</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-tip">
+      ✈️ <strong>P-38 라이트닝</strong> 조종 · 터치/마우스 드래그 또는 <code>WASD / 방향키</code> · <code>Space</code> 무적 공중제비(Loop) · 🔴 <strong>빨간 편대 전멸 시 POW 파워업 드롭!</strong> (쿼드건 · 윙맨 · 폭탄 · 1UP)
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    // =========================================================================
+    // 1. ASSET LOADER (Authentic 1942 Arcade Sprites from kavros/1942-Arcade-Game)
+    // =========================================================================
+    const IMG_ROOT = "../assets/games/1942/images/";
+    const SND_ROOT = "../assets/games/1942/sounds/";
+
+    const imgMap = {};
+    const IMG_LIST = {
+      superAce: "super_ace.png",
+      carrier: "carrier.png",
+      logo: "logo.png",
+      sideFighters: "sideFighters.png",
+      redPlane: "red_plane.png",
+      bigGreen: "bigGreen.png",
+      bigGrey: "bigGrey.png",
+      medTriple: "med_green_triple_eng.png",
+      powOrange: "pow/orange_pow.png",
+      powYellow: "pow/yellow_pow.png",
+      powBomb: "pow/bomb.png",
+      dualFire: "fire/dual_fire_up.png",
+      bigFire: "fire/big_fire_up.png",
+      eBulletSm: "fire/small_enemy_fire.png",
+      eBulletMd: "fire/medium_enemy_fire.png",
+      eBulletLg: "fire/big_enemy_fire.png",
+      exp1: "explosions/explosion_phase1.png",
+      exp2: "explosions/explosion_phase2.png",
+      exp3: "explosions/explosion_phase3.png",
+      exp4: "explosions/explosion_phase4.png",
+      exp5: "explosions/explosion_phase5.png",
+      exp6: "explosions/explosion_phase6.png",
+      blue_down: "blue_plane/blue_down.png",
+      blue_down_left: "blue_plane/blue_down_left.png",
+      blue_down_right: "blue_plane/blue_down_right.png",
+      blue_left: "blue_plane/blue_left.png",
+      blue_right: "blue_plane/blue_right.png",
+      blue_up: "blue_plane/blue_up.png",
+      white_down: "white_plane/white_down.png",
+      white_down_left: "white_plane/white_down_left.png",
+      white_down_right: "white_plane/white_down_right.png",
+      white_left: "white_plane/white_left.png",
+      white_right: "white_plane/white_right.png",
+      white_up: "white_plane/white_up.png",
+      xaki_down: "xaki_plane/xaki_down.png",
+      xaki_down_left: "xaki_plane/xaki_down_left.png",
+      xaki_down_right: "xaki_plane/xaki_down_right.png",
+      xaki_left: "xaki_plane/xaki_left.png",
+      xaki_right: "xaki_plane/xaki_right.png",
+      xaki_up: "xaki_plane/xaki_up.png",
+      yellow_down: "yellow_plane/yellow_down.png",
+      yellow_down_left: "yellow_plane/yellow_down_left.png",
+      yellow_down_right: "yellow_plane/yellow_down_right.png",
+      yellow_left: "yellow_plane/yellow_left.png",
+      yellow_right: "yellow_plane/yellow_right.png",
+      yellow_up: "yellow_plane/yellow_up.png"
+    };
+
+    for (const [k, rel] of Object.entries(IMG_LIST)) {
+      const im = new Image();
+      im.src = IMG_ROOT + rel;
+      imgMap[k] = im;
+    }
+
+    const RED_RECTS = [
+      [1,0,22,21],[24,0,21,21],[44,0,21,21],[66,0,20,21],
+      [86,0,20,21],[108,0,20,21],[128,0,21,21],[149,0,21,21],
+      [169,0,21,21],[189,0,22,21],[211,0,21,21],[232,0,21,21],
+      [254,0,20,21],[274,0,21,21],[295,0,20,21],[316,0,20,21]
+    ];
+
+    // =========================================================================
+    // 2. AUDIO ENGINE (Authentic 1942 WAV/OGG Pool + Web Audio Fallback)
+    // =========================================================================
+    class Arcade1942Audio {
+      constructor() {
+        this.sfxMuted = false;
+        this.bgmMuted = false;
+        this.unlocked = false;
+        this.lastShot = 0;
+        this.bgm = new Audio(SND_ROOT + "gameplay.ogg");
+        this.bgm.loop = true;
+        this.bgm.volume = 0.28;
+        this.pools = {
+          shot: this.makePool(SND_ROOT + "gunshot.wav", 6, 0.22),
+          boom: this.makePool(SND_ROOT + "explosion.wav", 5, 0.34),
+          pow: this.makePool(SND_ROOT + "PowerUp.ogg", 3, 0.45),
+          blip: this.makePool(SND_ROOT + "blip.wav", 4, 0.3)
+        };
+      }
+      makePool(src, count, vol) {
+        return Array.from({ length: count }, () => {
+          const a = new Audio(src);
+          a.volume = vol;
+          a.preload = "auto";
+          return a;
+        });
+      }
+      unlock() {
+        if (!this.unlocked) {
+          this.unlocked = true;
+          if (!this.bgmMuted && running && !paused) {
+            this.bgm.play().catch(() => {});
+          }
+        }
+      }
+      syncBgm() {
+        if (!this.unlocked) return;
+        if (!this.bgmMuted && running && !paused) {
+          if (this.bgm.paused) this.bgm.play().catch(() => {});
+        } else {
+          if (!this.bgm.paused) this.bgm.pause();
+        }
+      }
+      play(key, rate = 1) {
+        if (this.sfxMuted) return;
+        const pool = this.pools[key];
+        if (!pool) return;
+        const a = pool.find((el) => el.paused || el.ended) || pool[0];
+        try {
+          a.currentTime = 0;
+          a.playbackRate = rate;
+          a.play().catch(() => {});
+        } catch (_) {}
+      }
+      shot() {
+        const t = performance.now();
+        if (t - this.lastShot < 95) return;
+        this.lastShot = t;
+        this.play("shot", 0.96 + Math.random() * 0.08);
+      }
+      boom(big = false) { this.play("boom", big ? 0.78 : 1.05); }
+      pow() { this.play("pow", 1.0); }
+      blip() { this.play("blip", 1.15); }
+    }
+    const audio = new Arcade1942Audio();
+
+    // =========================================================================
+    // 3. CANVAS & GAME CONSTANTS
+    // =========================================================================
+    const W = 420, H = 560;
+    const STAGES = [
+      { name: "MIDWAY",   sea1: "#0a4275", sea2: "#0d5594", wave: "rgba(186,230,253,0.18)" },
+      { name: "MARSHALL", sea1: "#0a4d68", sea2: "#086375", wave: "rgba(153,246,228,0.18)" },
+      { name: "ATTU",     sea1: "#163554", sea2: "#1e486e", wave: "rgba(226,232,240,0.20)" },
+      { name: "RABAUL",   sea1: "#0c356a", sea2: "#164e87", wave: "rgba(186,230,253,0.18)" },
+      { name: "OKINAWA",  sea1: "#1e2952", sea2: "#2c3e73", wave: "rgba(253,224,71,0.16)" }
+    ];
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = false;
+
+    // Game State
+    let running = false, paused = false, autoFire = true;
+    let score = 0, kills = 0, stage = 1, stageTime = 0;
+    let bossActive = false, boss = null;
+    let seaScroll = 0, shake = 0, flashAlpha = 0, flashColor = "#ffffff";
+    let carrierY = H - 150;
+    let takeoffTimer = 0;
+    let redSquadId = 1;
+    let redSquadCounts = {};
+
+    const player = {
+      x: W / 2, y: H - 120,
+      lives: 3, maxLives: 5,
+      loops: 3, loopTimer: 0,
+      invuln: 0, fireCd: 0,
+      weaponLv: 1, // 1=dual, 2=heavy dual, 3=quad spread
+      wingmen: 0,  // 0..2
+      bank: 0
+    };
+
+    const keys = {};
+    let dragging = false, dragTarget = { x: W / 2, y: H * 0.78 };
+
+    // Environment pools
+    const islands = Array.from({ length: 4 }, (_, i) => ({
+      x: 55 + ((i * 115) % (W - 110)),
+      y: i * 165 - 60,
+      rx: 32 + (i % 3) * 16,
+      ry: 24 + ((i + 1) % 3) * 14,
+      rot: i * 0.8,
+      spd: 34
+    }));
+    const clouds = Array.from({ length: 6 }, (_, i) => ({
+      x: (i * 83) % W, y: (i * 107) % H,
+      r: 34 + (i % 3) * 18, spd: 86 + (i % 3) * 24, alpha: 0.14 + (i % 2) * 0.07
+    }));
+
+    // Gameplay pools
+    let pBullets = [];
+    let eBullets = [];
+    let enemies = [];
+    let pows = [];
+    let explosions = [];
+    let particles = [];
+    let floatTexts = [];
+    let banners = [];
+    let waveTimer = 0;
+    let redSquadTimer = 9;
+
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    const $ = (id) => document.getElementById(id);
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+    const goOverlay = $("goOverlay");
+
+    // =========================================================================
+    // 4. HELPERS & EFFECTS
+    // =========================================================================
+    function spawnExplosion(x, y, scale = 1.4, big = false) {
+      explosions.push({ x, y, frame: 0, timer: 0, scale });
+      const count = big ? 28 : 10;
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (big ? 90 : 45) + Math.random() * (big ? 160 : 85);
+        particles.push({
+          x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          r: (big ? 3.2 : 2.2) + Math.random() * 2,
+          color: i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? "#fde047" : "#f97316"),
+          life: 0.35 + Math.random() * 0.35, maxLife: 0.7
+        });
+      }
+    }
+
+    function spawnFloatText(x, y, text, color = "#fde047", size = 12) {
+      floatTexts.push({ x, y, vy: -40, text, color, size, life: 0.95, maxLife: 0.95 });
+    }
+
+    function dirKeyFromVel(vx, vy) {
+      const a = Math.atan2(vy, vx); // rad
+      if (Math.abs(vx) < 22) return vy >= 0 ? "down" : "up";
+      if (Math.abs(vy) < 22) return vx >= 0 ? "right" : "left";
+      if (vy > 0) return vx > 0 ? "down_right" : "down_left";
+      return "up";
+    }
+
+    // =========================================================================
+    // 5. ENEMY WAVES, RED SQUADRON (POW), & GIANT BOMBER BOSSES
+    // =========================================================================
+    function spawnFormation() {
+      const roll = Math.random();
+      const hpScale = 1 + (stage - 1) * 0.35;
+
+      if (roll < 0.22) {
+        // Medium Triple-Engine Bomber
+        enemies.push({
+          kind: "medTriple", colorKey: "xaki",
+          x: 60 + Math.random() * (W - 120), y: -55,
+          vx: (Math.random() - 0.5) * 35, vy: 62,
+          r: 28, hp: Math.round(95 * hpScale), maxHp: Math.round(95 * hpScale),
+          pts: 450, fireCd: 0.9, baseCd: 1.35, age: 0, phase: Math.random() * 6, hitFlash: 0
+        });
+        return;
+      }
+
+      // Squadron of 3~5 fighters
+      const colors = ["blue", "white", "xaki", "yellow"];
+      const colorKey = colors[Math.floor(Math.random() * colors.length)];
+      const count = 3 + Math.min(2, Math.floor(stage / 2));
+      const baseX = 55 + Math.random() * (W - 110);
+      const pattern = Math.random() < 0.5 ? "v" : "sine";
+
+      for (let i = 0; i < count; i++) {
+        const offset = (i - (count - 1) / 2);
+        enemies.push({
+          kind: "fighter", colorKey, pattern,
+          x: Math.max(24, Math.min(W - 24, baseX + offset * 34)),
+          y: -24 - Math.abs(offset) * 26 - (pattern === "sine" ? i * 24 : 0),
+          vx: 0, vy: 115 + stage * 10,
+          r: 15, hp: Math.round(20 * hpScale), maxHp: Math.round(20 * hpScale),
+          pts: 120, fireCd: 0.7 + Math.random() * 1.1, baseCd: 1.5,
+          age: 0, phase: i * 0.5, hitFlash: 0
+        });
+      }
+    }
+
+    function spawnRedSquadron() {
+      const sid = redSquadId++;
+      const count = 5;
+      redSquadCounts[sid] = count;
+      const fromLeft = Math.random() < 0.5;
+      const startX = fromLeft ? 48 : W - 48;
+      for (let i = 0; i < count; i++) {
+        enemies.push({
+          kind: "red", squadId: sid, fromLeft,
+          x: startX, y: -26 - i * 32,
+          vx: fromLeft ? 55 : -55, vy: 118,
+          r: 15, hp: 18, maxHp: 18,
+          pts: 150, fireCd: 1.1 + i * 0.25, baseCd: 1.8,
+          age: -i * 0.22, phase: 0, hitFlash: 0
+        });
+      }
+      banners.push({ text: "🔴 RED SQUADRON — 전멸 시 POW!", color: "#fb7185", life: 1.5 });
+    }
+
+    function spawnBoss() {
+      bossActive = true;
+      const isGreen = stage % 2 === 1;
+      const maxHp = Math.round(950 * Math.pow(1.42, stage - 1));
+      boss = {
+        name: isGreen ? `AYAKO HEAVY BOMBER (S${stage})` : `DAI-HIRYU DREADNOUGHT (S${stage})`,
+        isGreen,
+        x: W / 2, y: -110, targetY: 108,
+        w: 196, h: 148, r: 62,
+        hp: maxHp, maxHp,
+        age: 0, fireCd: 1.1, spreadCd: 2.2, hitFlash: 0
+      };
+      audio.blip();
+      banners.push({ text: `⚠️ BOSS APPROACH: ${boss.name}`, color: "#fde047", life: 2.2 });
+    }
+
+    function dropPow(x, y) {
+      const types = ["weapon", "wingman", "bomb", "life"];
+      const weights = [0.42, 0.30, 0.18, 0.10];
+      let r = Math.random(), acc = 0, kind = "weapon";
+      for (let i = 0; i < types.length; i++) {
+        acc += weights[i];
+        if (r <= acc) { kind = types[i]; break; }
+      }
+      if (kind === "wingman" && player.wingmen >= 2) kind = "weapon";
+      if (kind === "life" && player.lives >= player.maxLives) kind = "bomb";
+      pows.push({ x, y, kind, age: 0 });
+    }
+
+    // =========================================================================
+    // 6. PLAYER ACTIONS (Fire, Loop/Roll)
+    // =========================================================================
+    function firePlayerWeapon() {
+      const spd = -580;
+      const dmg = player.weaponLv >= 2 ? 18 : 13;
+      const imgKey = player.weaponLv >= 2 ? "bigFire" : "dualFire";
+      pBullets.push({ x: player.x, y: player.y - 22, vx: 0, vy: spd, dmg, r: 7, imgKey });
+
+      if (player.weaponLv >= 3) {
+        pBullets.push({ x: player.x - 14, y: player.y - 12, vx: -75, vy: spd * 0.96, dmg: dmg * 0.78, r: 6, imgKey: "bigFire" });
+        pBullets.push({ x: player.x + 14, y: player.y - 12, vx: 75, vy: spd * 0.96, dmg: dmg * 0.78, r: 6, imgKey: "bigFire" });
+      }
+      // Side Fighter Wingmen
+      for (let i = 0; i < player.wingmen; i++) {
+        const side = i === 0 ? -34 : 34;
+        pBullets.push({ x: player.x + side, y: player.y - 4, vx: 0, vy: spd, dmg: 11, r: 5, imgKey: "dualFire" });
+      }
+      audio.shot();
+    }
+
+    function triggerLoop() {
+      if (!running || paused || player.loops <= 0 || player.loopTimer > 0) return;
+      player.loops--;
+      player.loopTimer = 1.05;
+      player.invuln = Math.max(player.invuln, 1.25);
+      audio.blip();
+      spawnFloatText(player.x, player.y - 28, "🔄 BARREL LOOP!", "#00e5ff", 13);
+      updateHud();
+    }
+
+    // =========================================================================
+    // 7. UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      const scrollSpd = takeoffTimer > 0 ? 185 : 108;
+      seaScroll += dt * scrollSpd;
+      if (carrierY < H + 260) carrierY += dt * scrollSpd * 0.95;
+
+      for (const isl of islands) {
+        isl.y += isl.spd * dt;
+        if (isl.y - isl.ry > H + 40) { isl.y = -isl.ry - 40; isl.x = 45 + Math.random() * (W - 90); }
+      }
+      for (const cl of clouds) {
+        cl.y += cl.spd * dt;
+        if (cl.y - cl.r > H + 20) { cl.y = -cl.r - 20; cl.x = Math.random() * W; }
+      }
+
+      if (!running || paused) return;
+
+      stageTime += dt;
+      if (takeoffTimer > 0) takeoffTimer -= dt;
+      if (player.invuln > 0) player.invuln -= dt;
+      if (player.loopTimer > 0) player.loopTimer -= dt;
+      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.5);
+
+      // Player Movement (Keyboard or Touch/Mouse Drag)
+      const prevX = player.x;
+      let mx = 0, my = 0;
+      if (keys["ArrowLeft"] || keys["a"] || keys["A"]) mx -= 1;
+      if (keys["ArrowRight"] || keys["d"] || keys["D"]) mx += 1;
+      if (keys["ArrowUp"] || keys["w"] || keys["W"]) my -= 1;
+      if (keys["ArrowDown"] || keys["s"] || keys["S"]) my += 1;
+
+      if (mx || my) {
+        const m = Math.hypot(mx, my);
+        player.x += (mx / m) * 285 * dt;
+        player.y += (my / m) * 285 * dt;
+      } else if (dragging) {
+        player.x += (dragTarget.x - player.x) * Math.min(1, dt * 15);
+        player.y += (dragTarget.y - player.y) * Math.min(1, dt * 15);
+      }
+
+      player.x = Math.max(22, Math.min(W - 22, player.x));
+      player.y = Math.max(36, Math.min(H - 26, player.y));
+      const targetBank = Math.max(-1, Math.min(1, ((player.x - prevX) / Math.max(0.008, dt)) / 240));
+      player.bank += (targetBank - player.bank) * Math.min(1, dt * 14);
+
+      // Firing (Disabled while doing aerial loop)
+      player.fireCd -= dt;
+      if (player.loopTimer <= 0 && (autoFire || keys["z"] || keys["Z"] || dragging) && player.fireCd <= 0) {
+        firePlayerWeapon();
+        player.fireCd = player.weaponLv >= 2 ? 0.135 : 0.165;
+      }
+
+      // Waves & Boss
+      if (!bossActive) {
+        waveTimer -= dt;
+        if (waveTimer <= 0 && takeoffTimer <= 0.3) {
+          spawnFormation();
+          waveTimer = Math.max(1.25, 2.3 - stage * 0.16);
+        }
+        redSquadTimer -= dt;
+        if (redSquadTimer <= 0) {
+          spawnRedSquadron();
+          redSquadTimer = 11.5;
+        }
+        if (stageTime >= 26) spawnBoss();
+      } else if (boss) {
+        boss.age += dt;
+        if (boss.hitFlash > 0) boss.hitFlash -= dt;
+        if (boss.y < boss.targetY) {
+          boss.y += 65 * dt;
+        } else {
+          boss.x = W / 2 + Math.sin(boss.age * 0.75) * (W * 0.25);
+          boss.fireCd -= dt;
+          if (boss.fireCd <= 0) {
+            // Aimed twin turret shots
+            const ang = Math.atan2(player.y - boss.y, player.x - boss.x);
+            const spd = 165 + stage * 15;
+            for (const ox of [-48, 48]) {
+              eBullets.push({ x: boss.x + ox, y: boss.y + 34, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 5.5, imgKey: "eBulletMd" });
+            }
+            boss.fireCd = Math.max(0.55, 1.05 - stage * 0.08);
+          }
+          boss.spreadCd -= dt;
+          if (boss.spreadCd <= 0) {
+            // Radial cannon fan
+            const n = 7 + Math.min(5, stage);
+            const spd = 145 + stage * 12;
+            for (let k = 0; k < n; k++) {
+              const a = Math.PI * 0.2 + (Math.PI * 0.6 * k) / (n - 1);
+              eBullets.push({ x: boss.x, y: boss.y + 42, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 6.5, imgKey: "eBulletLg" });
+            }
+            boss.spreadCd = Math.max(1.4, 2.3 - stage * 0.14);
+          }
+        }
+      }
+
+      // Player Bullets
+      for (let i = pBullets.length - 1; i >= 0; i--) {
+        const b = pBullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.y < -30 || b.x < -30 || b.x > W + 30) { pBullets.splice(i, 1); continue; }
+
+        let hit = false;
+        if (boss && Math.abs(b.x - boss.x) < boss.w * 0.44 && Math.abs(b.y - boss.y) < boss.h * 0.36) {
+          boss.hp -= b.dmg;
+          boss.hitFlash = 0.06;
+          spawnExplosion(b.x, b.y, 0.55, false);
+          hit = true;
+          if (boss.hp <= 0) {
+            audio.boom(true);
+            shake = 16;
+            flashAlpha = 0.6; flashColor = "#fde047";
+            for (let k = 0; k < 5; k++) {
+              spawnExplosion(boss.x + (Math.random() - 0.5) * 110, boss.y + (Math.random() - 0.5) * 70, 2.6, true);
+            }
+            const bonus = 1500 * stage;
+            score += bonus;
+            kills++;
+            spawnFloatText(boss.x, boss.y, `+${bonus.toLocaleString()}`, "#fde047", 18);
+            dropPow(boss.x, boss.y);
+            eBullets = [];
+            boss = null; bossActive = false;
+            stage++; stageTime = 0;
+            player.loops = Math.min(5, player.loops + 1);
+            carrierY = -180;
+            banners.push({ text: `🏆 STAGE ${stage - 1} CLEAR! +${bonus.toLocaleString()}`, color: "#4ade80", life: 2.3 });
+            updateHud();
+          }
+        }
+        if (!hit) {
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (Math.hypot(b.x - e.x, b.y - e.y) <= e.r + b.r) {
+              e.hp -= b.dmg;
+              e.hitFlash = 0.07;
+              hit = true;
+              if (e.hp <= 0) destroyEnemy(j);
+              break;
+            }
+          }
+        }
+        if (hit) pBullets.splice(i, 1);
+      }
+
+      // Enemies
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.age += dt;
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+
+        if (e.kind === "red") {
+          e.vx = (e.fromLeft ? 1 : -1) * Math.cos(Math.max(0, e.age) * 2.2) * 135;
+          e.vy = 95 + Math.sin(Math.max(0, e.age) * 2.2) * 55;
+        } else if (e.pattern === "sine") {
+          e.vx = Math.sin(e.age * 3.2 + e.phase) * 105;
+        }
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if (e.x < e.r + 6 || e.x > W - e.r - 6) e.vx *= -1;
+
+        e.fireCd -= dt;
+        if (e.fireCd <= 0 && e.y > 16 && e.y < H * 0.72) {
+          const ang = Math.atan2(player.y - e.y, player.x - e.x);
+          const spd = 160 + stage * 12;
+          if (e.kind === "medTriple") {
+            for (const off of [-0.22, 0, 0.22]) {
+              eBullets.push({ x: e.x, y: e.y + 18, vx: Math.cos(ang + off) * spd, vy: Math.sin(ang + off) * spd, r: 5.5, imgKey: "eBulletMd" });
+            }
+          } else {
+            eBullets.push({ x: e.x, y: e.y + 10, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4.5, imgKey: "eBulletSm" });
+          }
+          e.fireCd = e.baseCd / (1 + (stage - 1) * 0.08);
+        }
+
+        // Collision with player
+        if (player.invuln <= 0 && player.loopTimer <= 0 && Math.hypot(e.x - player.x, e.y - player.y) < e.r + 12) {
+          destroyEnemy(i);
+          damagePlayer();
+          continue;
+        }
+        if (e.y > H + 55) { enemies.splice(i, 1); continue; }
+      }
+
+      // Enemy Bullets
+      for (let i = eBullets.length - 1; i >= 0; i--) {
+        const b = eBullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) { eBullets.splice(i, 1); continue; }
+        if (player.invuln <= 0 && player.loopTimer <= 0 && Math.hypot(b.x - player.x, b.y - player.y) < b.r + 9) {
+          eBullets.splice(i, 1);
+          damagePlayer();
+        }
+      }
+
+      // POW Powerups
+      for (let i = pows.length - 1; i >= 0; i--) {
+        const p = pows[i];
+        p.age += dt;
+        p.y += 58 * dt;
+        const dist = Math.hypot(p.x - player.x, p.y - player.y);
+        if (dist < 28) {
+          audio.pow();
+          if (p.kind === "weapon") {
+            player.weaponLv = Math.min(3, player.weaponLv + 1);
+            score += 300;
+            spawnFloatText(player.x, player.y - 24, `🔫 WEAPON LV.${player.weaponLv}!`, "#fde047", 13);
+          } else if (p.kind === "wingman") {
+            player.wingmen = Math.min(2, player.wingmen + 1);
+            score += 350;
+            spawnFloatText(player.x, player.y - 24, "✈️ WINGMAN JOINED!", "#00e5ff", 13);
+          } else if (p.kind === "bomb") {
+            flashAlpha = 0.55; flashColor = "#ffffff"; shake = 12;
+            audio.boom(true);
+            for (const e of enemies) {
+              spawnExplosion(e.x, e.y, 1.5, false);
+              score += e.pts; kills++;
+            }
+            enemies = []; eBullets = [];
+            if (boss) boss.hp -= 220;
+            spawnFloatText(player.x, player.y - 24, "💥 AIRSTRIKE CLEAR!", "#f97316", 14);
+          } else if (p.kind === "life") {
+            player.lives = Math.min(player.maxLives, player.lives + 1);
+            spawnFloatText(player.x, player.y - 24, "❤️ 1UP!", "#4ade80", 14);
+          }
+          pows.splice(i, 1);
+          updateHud();
+        } else if (p.y > H + 30) pows.splice(i, 1);
+      }
+
+      // Explosions, Particles, Texts, Banners
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        const ex = explosions[i];
+        ex.timer += dt;
+        if (ex.timer >= 0.065) {
+          ex.timer = 0; ex.frame++;
+          if (ex.frame >= 6) explosions.splice(i, 1);
+        }
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= 0.95; p.vy *= 0.95;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y += ft.vy * dt; ft.life -= dt;
+        if (ft.life <= 0) floatTexts.splice(i, 1);
+      }
+      for (let i = banners.length - 1; i >= 0; i--) {
+        banners[i].life -= dt;
+        if (banners[i].life <= 0) banners.splice(i, 1);
+      }
+
+      updateHud();
+    }
+
+    function destroyEnemy(idx) {
+      const e = enemies[idx];
+      enemies.splice(idx, 1);
+      const big = e.kind === "medTriple";
+      audio.boom(big);
+      if (big) shake = Math.max(shake, 6);
+      score += e.pts;
+      kills++;
+      spawnExplosion(e.x, e.y, big ? 2.1 : 1.35, big);
+      spawnFloatText(e.x, e.y - 4, `+${e.pts}`, "#fde047", big ? 13 : 10);
+
+      if (big && Math.random() < 0.45) dropPow(e.x, e.y);
+      if (e.kind === "red" && e.squadId) {
+        redSquadCounts[e.squadId] = (redSquadCounts[e.squadId] || 1) - 1;
+        if (redSquadCounts[e.squadId] <= 0) {
+          dropPow(e.x, e.y);
+          score += 500;
+          spawnFloatText(e.x, e.y - 20, "RED CLEAR! +500", "#fb7185", 13);
+        }
+      }
+    }
+
+    function damagePlayer() {
+      if (player.wingmen > 0) {
+        // Wingman absorbs a hit!
+        player.wingmen--;
+        player.invuln = 1.6;
+        shake = 8;
+        audio.boom(false);
+        spawnExplosion(player.x + 28, player.y, 1.4, false);
+        spawnFloatText(player.x, player.y - 24, "WINGMAN LOST!", "#fb923c", 12);
+        return;
+      }
+      player.lives--;
+      player.invuln = 2.4;
+      player.weaponLv = Math.max(1, player.weaponLv - 1);
+      shake = 12;
+      flashAlpha = 0.48; flashColor = "#f43f5e";
+      audio.boom(true);
+      spawnExplosion(player.x, player.y, 2.0, true);
+      eBullets = eBullets.filter((b) => Math.hypot(b.x - player.x, b.y - player.y) > 120);
+      if (player.lives <= 0) finishSession(false);
+    }
+
+    // =========================================================================
+    // 8. RENDERER (Pacific Ocean, Carrier, Authentic 1942 Sprites)
+    // =========================================================================
+    function draw() {
+      ctx.save();
+      if (shake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        shake *= 0.85;
+      } else shake = 0;
+
+      const st = STAGES[(stage - 1) % STAGES.length];
+
+      // 1) Pacific Ocean Gradient & Rolling Waves
+      const seaGrad = ctx.createLinearGradient(0, 0, 0, H);
+      seaGrad.addColorStop(0, st.sea1);
+      seaGrad.addColorStop(1, st.sea2);
+      ctx.fillStyle = seaGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = st.wave;
+      ctx.lineWidth = 2;
+      const wStep = 44;
+      const offY = seaScroll % wStep;
+      for (let y = offY - wStep; y < H + wStep; y += wStep) {
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 28) {
+          const wy = y + Math.sin((x + seaScroll * 0.4) * 0.04) * 4;
+          if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+
+      // 2) Tropical Pacific Islands
+      for (const isl of islands) {
+        ctx.save();
+        ctx.translate(isl.x, isl.y);
+        ctx.rotate(isl.rot);
+        // Shallow turquoise reef
+        ctx.fillStyle = "rgba(45, 212, 191, 0.28)";
+        ctx.beginPath(); ctx.ellipse(0, 0, isl.rx * 1.32, isl.ry * 1.32, 0, 0, Math.PI * 2); ctx.fill();
+        // Sandy beach
+        ctx.fillStyle = "#d4b483";
+        ctx.beginPath(); ctx.ellipse(0, 0, isl.rx, isl.ry, 0, 0, Math.PI * 2); ctx.fill();
+        // Lush jungle center
+        ctx.fillStyle = "#2d6a4f";
+        ctx.beginPath(); ctx.ellipse(2, -1, isl.rx * 0.72, isl.ry * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#40916c";
+        ctx.beginPath(); ctx.ellipse(-4, -3, isl.rx * 0.42, isl.ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 3) Aircraft Carrier (Takeoff Deck)
+      if (imgMap.carrier.complete && carrierY < H + 220) {
+        const cw = 112, ch = 248;
+        ctx.drawImage(imgMap.carrier, W / 2 - cw / 2, carrierY - ch / 2, cw, ch);
+      }
+
+      // 4) POW Powerups
+      for (const p of pows) {
+        const im = p.kind === "bomb" ? imgMap.powBomb : (p.kind === "wingman" ? imgMap.powYellow : imgMap.powOrange);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        const pulse = 1 + Math.sin(p.age * 10) * 0.12;
+        ctx.scale(pulse, pulse);
+        if (im && im.complete) {
+          ctx.drawImage(im, -14, -14, 28, 28);
+        } else {
+          ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 5) Player Bullets
+      for (const b of pBullets) {
+        const im = imgMap[b.imgKey];
+        if (im && im.complete) {
+          const w = b.imgKey === "bigFire" ? 11 : 18;
+          const h = b.imgKey === "bigFire" ? 22 : 18;
+          ctx.drawImage(im, b.x - w / 2, b.y - h / 2, w, h);
+        } else {
+          ctx.fillStyle = "#fde047"; ctx.fillRect(b.x - 2, b.y - 8, 4, 14);
+        }
+      }
+
+      // 6) Enemies
+      for (const e of enemies) {
+        ctx.save();
+        // Ocean shadow offset
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = "#020617";
+        ctx.beginPath(); ctx.ellipse(e.x + 12, e.y + 18, e.r * 0.85, e.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        if (e.hitFlash > 0) ctx.filter = "brightness(2.5)";
+        if (e.kind === "medTriple" && imgMap.medTriple.complete) {
+          ctx.drawImage(imgMap.medTriple, 0, 0, 85, 104, -32, -39, 64, 78);
+        } else if (e.kind === "red" && imgMap.redPlane.complete) {
+          const idx = Math.floor(((Math.atan2(e.vy, e.vx) + Math.PI * 2) / (Math.PI * 2)) * 16) % 16;
+          const r = RED_RECTS[idx];
+          ctx.drawImage(imgMap.redPlane, r[0], r[1], r[2], r[3], -16, -16, 32, 32);
+        } else {
+          const dk = dirKeyFromVel(e.vx, e.vy);
+          const im = imgMap[`${e.colorKey}_${dk}`] || imgMap[`${e.colorKey}_down`];
+          if (im && im.complete) ctx.drawImage(im, -18, -18, 36, 36);
+        }
+        ctx.filter = "none";
+        if (e.hp < e.maxHp) {
+          ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(-e.r, -e.r - 8, e.r * 2, 4);
+          ctx.fillStyle = "#4ade80"; ctx.fillRect(-e.r, -e.r - 8, e.r * 2 * Math.max(0, e.hp / e.maxHp), 4);
+        }
+        ctx.restore();
+      }
+
+      // 7) Giant Bomber Boss
+      if (boss) {
+        ctx.save();
+        ctx.translate(boss.x, boss.y);
+        if (boss.hitFlash > 0) ctx.filter = "brightness(2.2)";
+        if (boss.isGreen && imgMap.bigGreen.complete) {
+          const sx = Math.floor(boss.age * 16) % 2 === 0 ? 1 : 342;
+          ctx.drawImage(imgMap.bigGreen, sx, 0, 295, 227, -boss.w / 2, -boss.h / 2, boss.w, boss.h);
+        } else if (imgMap.bigGrey.complete) {
+          ctx.drawImage(imgMap.bigGrey, 0, 0, 300, 227, -boss.w / 2, -boss.h / 2, boss.w, boss.h);
+        }
+        ctx.filter = "none";
+        ctx.restore();
+
+        // Boss HP Bar
+        ctx.fillStyle = "rgba(4,10,24,0.85)"; ctx.fillRect(14, 10, W - 28, 17);
+        ctx.fillStyle = "#ef4444"; ctx.fillRect(16, 12, (W - 32) * Math.max(0, boss.hp / boss.maxHp), 13);
+        ctx.fillStyle = "#fff"; ctx.font = "800 10px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(boss.name, W / 2, 22);
+      }
+
+      // 8) Player P-38 Lightning + Wingmen + Loop Animation
+      const loopProgress = player.loopTimer > 0 ? (1 - player.loopTimer / 1.05) : 0;
+      const loopScale = player.loopTimer > 0 ? (1 + Math.sin(loopProgress * Math.PI) * 0.58) : 1;
+
+      // Shadow on ocean
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = "#020617";
+      ctx.beginPath();
+      ctx.ellipse(player.x + 14 * loopScale, player.y + 22 * loopScale, 18, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (player.invuln <= 0 || player.loopTimer > 0 || Math.floor(performance.now() / 60) % 2 === 0) {
+        // Wingmen
+        if (imgMap.sideFighters.complete) {
+          for (let i = 0; i < player.wingmen; i++) {
+            const sx = player.x + (i === 0 ? -34 : 34);
+            ctx.drawImage(imgMap.sideFighters, 1, 0, 14, 15, sx - 11, player.y - 4, 22, 24);
+          }
+        }
+        // Main P-38
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.scale(loopScale * (1 - Math.abs(player.bank) * 0.14), loopScale * (player.loopTimer > 0 ? Math.cos(loopProgress * Math.PI * 2) : 1));
+        ctx.rotate(player.bank * 0.12);
+        if (imgMap.superAce.complete) {
+          ctx.drawImage(imgMap.superAce, -26, -20, 52, 40);
+        } else {
+          ctx.fillStyle = "#e2e8f0"; ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(-16, 14); ctx.lineTo(16, 14); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 9) Enemy Bullets
+      for (const b of eBullets) {
+        const im = imgMap[b.imgKey];
+        if (im && im.complete) {
+          const sz = b.r * 2.2;
+          ctx.drawImage(im, b.x - sz / 2, b.y - sz / 2, sz, sz);
+        } else {
+          ctx.fillStyle = "#fb7185"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 10) Explosions & Particles
+      for (const ex of explosions) {
+        const im = imgMap[`exp${Math.min(6, ex.frame + 1)}`];
+        if (im && im.complete) {
+          const w = 29 * ex.scale, h = 27 * ex.scale;
+          ctx.drawImage(im, ex.x - w / 2, ex.y - h / 2, w, h);
+        }
+      }
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 11) Passing High-Altitude Clouds
+      for (const cl of clouds) {
+        ctx.save();
+        ctx.globalAlpha = cl.alpha;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+        ctx.arc(cl.x + cl.r * 0.6, cl.y + 8, cl.r * 0.72, 0, Math.PI * 2);
+        ctx.arc(cl.x - cl.r * 0.55, cl.y + 10, cl.r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 12) Float Texts, Flash, Banners
+      for (const ft of floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.font = `900 ${ft.size}px 'Orbitron', sans-serif`; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      if (flashAlpha > 0.01) {
+        ctx.save(); ctx.globalAlpha = flashAlpha; ctx.fillStyle = flashColor; ctx.fillRect(0, 0, W, H); ctx.restore();
+      }
+
+      for (const bn of banners) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, bn.life);
+        ctx.font = "900 15px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 4;
+        ctx.strokeText(bn.text, W / 2, H * 0.36);
+        ctx.fillStyle = bn.color; ctx.fillText(bn.text, W / 2, H * 0.36);
+        ctx.restore();
+      }
+
+      if (paused) {
+        ctx.fillStyle = "rgba(4, 10, 24, 0.7)"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fde047"; ctx.font = "900 24px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("PAUSED (P)", W / 2, H / 2);
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 9. HUD, CONTROLS & ONETORIA INTEGRATION
+    // =========================================================================
+    function updateHud() {
+      $("scoreVal").textContent = score.toLocaleString();
+      $("stageVal").textContent = `S${stage} · ${"✈️".repeat(Math.max(0, player.lives))}`;
+      $("loopVal").textContent = `🔄${player.loops} · 🛸${player.wingmen}`;
+      const lb = $("btnLoop");
+      lb.textContent = `🔄 공중제비 (${player.loops})`;
+      lb.disabled = !running || player.loops <= 0 || player.loopTimer > 0;
+      lb.classList.toggle("loop-ready", running && player.loops > 0 && player.loopTimer <= 0);
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("arcade1942", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    $("btnLoop").addEventListener("click", () => { audio.unlock(); triggerLoop(); });
+    $("btnAutoFire").addEventListener("click", () => {
+      audio.unlock();
+      autoFire = !autoFire;
+      $("btnAutoFire").classList.toggle("active", autoFire);
+      $("btnAutoFire").textContent = autoFire ? "🔫 자동사격 ON" : "🔫 수동사격 (Z)";
+    });
+    $("btnPause").addEventListener("click", () => { paused = !paused; audio.syncBgm(); });
+    $("btnSfx").addEventListener("click", () => {
+      audio.unlock();
+      audio.sfxMuted = !audio.sfxMuted;
+      $("btnSfx").textContent = audio.sfxMuted ? "🔇" : "🔊";
+      $("btnSfx").classList.toggle("on", !audio.sfxMuted);
+    });
+    $("btnBgm").addEventListener("click", () => {
+      audio.unlock();
+      audio.bgmMuted = !audio.bgmMuted;
+      $("btnBgm").classList.toggle("on", !audio.bgmMuted);
+      audio.syncBgm();
+    });
+
+    function toCanvas(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    }
+    canvas.addEventListener("pointerdown", (e) => { audio.unlock(); dragging = true; dragTarget = toCanvas(e); });
+    canvas.addEventListener("pointermove", (e) => { if (dragging) dragTarget = toCanvas(e); });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    window.addEventListener("keydown", (e) => {
+      audio.unlock();
+      keys[e.key] = true;
+      if (e.key === " ") { e.preventDefault(); triggerLoop(); }
+      if (e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
+      if (e.key === "m" || e.key === "M") {
+        audio.bgmMuted = !audio.bgmMuted;
+        $("btnBgm").classList.toggle("on", !audio.bgmMuted);
+        audio.syncBgm();
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+
+    function beginGame() {
+      score = 0; kills = 0; stage = 1; stageTime = 0;
+      bossActive = false; boss = null;
+      carrierY = H - 130; takeoffTimer = 1.6;
+      waveTimer = 1.2; redSquadTimer = 8.5;
+      pBullets = []; eBullets = []; enemies = []; pows = [];
+      explosions = []; particles = []; floatTexts = []; banners = [];
+      player.x = W / 2; player.y = H - 125; player.lives = 3; player.loops = 3;
+      player.loopTimer = 0; player.invuln = 2.0; player.weaponLv = 1; player.wingmen = 0; player.bank = 0;
+      running = true; paused = false;
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      banners.push({ text: "✈️ STAGE 1 — MIDWAY TAKEOFF!", color: "#fde047", life: 1.8 });
+      audio.syncBgm();
+      updateHud();
+    }
+
+    async function finishSession(isManual) {
+      if (!running) return;
+      running = false;
+      audio.syncBgm();
+      cashoutBtn.disabled = true;
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : "MISSION OVER";
+      $("goTitle").style.color = isManual ? "#f5c542" : "#f43f5e";
+      $("goScore").textContent = `${score.toLocaleString()} PTS`;
+      $("goMeta").textContent = `STAGE ${stage} · 격추 ${kills}기`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (STAGE ${stage} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "💥 기체 격추"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      $("goRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    async function startPaid() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("arcade1942");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    }
+
+    function startFree() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "✈️ 무료 연습 모드 (드래그·WASD 조작 · Space 공중제비 회피)";
+      beginGame();
+    }
+
+    startPaidBtn.addEventListener("click", startPaid);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+
+    let lastTs = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+    }
+    beginGame();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

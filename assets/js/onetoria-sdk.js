@@ -10,7 +10,8 @@ const TARGET_SCORES = {
   relay: 3000,
   billiards: 3000,
   worldmap: 3000,
-  shmup: 6000
+  shmup: 6000,
+  arcade1942: 6000
 };
 
 export const ONETORIA = {
