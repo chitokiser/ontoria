@@ -65,16 +65,17 @@
     .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
 
     .pad-grid {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 9px;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 9px;
       user-select: none; -webkit-user-select: none;
     }
     .pad-btn {
-      padding: 12px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
-      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.76rem; font-weight: 800;
+      padding: 12px 3px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.72rem; font-weight: 800;
       cursor: pointer; touch-action: none; text-align: center;
     }
     .pad-btn:active, .pad-btn.pressed { transform: scale(0.95); background: rgba(0, 229, 255, 0.3); border-color: #fff; }
     .pad-btn.acc { border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light); }
+    .pad-btn.fire { border-color: #f43f5e; background: rgba(244, 63, 94, 0.28); color: #fecdd3; }
 
     .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
     .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
@@ -89,7 +90,8 @@
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #38bdf8;">🚀 HEXGL 3D RACING</span>
       <div class="g-top-right">
-        <button id="btnSfx" class="icon-btn on" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="btnBgm" class="icon-btn on" type="button" title="신스웨이브 BGM 켜기/끄기 (M)">🎵</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
         <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
       </div>
     </div>
@@ -106,7 +108,7 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🚀 풀 3D WebGL 미래형 반중력 레이싱 · 부스터 패드 · 3랩 타임어택</div>
+    <div id="modeBadge" class="mode-badge">🚀 3D AI 5대 배틀 레이싱 · 락온 미사일 · 니트로/아이템 · 신스웨이브 BGM</div>
 
     <div class="q-bar" id="qualityBar">
       <span class="q-label">🖥️ 그래픽 품질:</span>
@@ -118,18 +120,19 @@
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>LAP / TIME</small><strong id="lapVal">LAP 1/3</strong></div>
-      <div class="g-stat"><small>SPEED / SHIELD</small><strong id="speedVal" class="text-gold">0 KM/H</strong></div>
+      <div class="g-stat"><small>RANK / LAP</small><strong id="lapVal">6위 · L1/3</strong></div>
+      <div class="g-stat"><small>WEAPON / SPEED</small><strong id="speedVal" class="text-gold">🚀3 · 0 KM/H</strong></div>
       <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
 
     <div class="stage-wrap">
       <iframe id="hexFrame" title="HexGL 3D WebGL Racing" allow="autoplay"></iframe>
       <div class="idle-overlay show" id="idleOverlay">
-        <div class="go-title">🚀 HEXGL 3D CITYSCAPE</div>
+        <div class="go-title">🚀 HEXGL 3D COMBAT RACING</div>
         <div class="go-meta">
-          미래형 반중력 우주선으로 3랩 네온 시티 서킷을 돌파하세요!<br/>
-          부스터 패드(+250) · 랩 완주(+1,200) · 3랩 완주 타임 보너스!
+          5대의 AI 라이벌과 3랩 네온 시티 서킷을 질주하며<br/>
+          <strong>🎯 락온 유도 미사일(Space/F)</strong>로 앞선 적을 격파하고<br/>
+          <strong>⚡니트로 · 🚀미사일 · 🛡️실드 · 💎보너스</strong> 아이템을 확보하세요!
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
           <button id="idleStartFree" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습 시작</button>
@@ -149,16 +152,17 @@
     </div>
 
     <div class="pad-grid">
-      <button class="pad-btn" id="padLBrake" type="button">↙드리프트</button>
+      <button class="pad-btn" id="padLBrake" type="button">↙좌브</button>
       <button class="pad-btn" id="padLeft" type="button">◀ 좌</button>
       <button class="pad-btn acc" id="padForward" type="button">🚀 가속</button>
       <button class="pad-btn" id="padRight" type="button">▶ 우</button>
-      <button class="pad-btn" id="padRBrake" type="button">↘드리프트</button>
+      <button class="pad-btn" id="padRBrake" type="button">↘우브</button>
+      <button class="pad-btn fire" id="padFire" type="button">🔫 발사</button>
     </div>
 
     <div class="ctrl-tip">
-      🕹️ <code>↑/W</code> 가속 · <code>←/→</code>(<code>A/D</code>) 조향 · <code>Q/E</code> 좌/우 에어브레이크(급커브 드리프트) · <code>ESC</code> 트랙 재시작<br/>
-      ⚡ 오픈소스 <a href="https://github.com/BKcore/HexGL" target="_blank" rel="noopener" style="color:#38bdf8;">BKcore/HexGL (MIT)</a> WebGL 3D 엔진 기반 · 게임 화면을 클릭하면 키보드 조작이 활성화됩니다.
+      🕹️ <code>↑/W</code> 가속 · <code>←/→</code>(<code>A/D</code>) 조향 · <code>Q/E</code> 좌/우 드리프트 · <code>Space/F</code> <strong>락온 미사일·플라즈마 발사</strong> · <code>M</code> BGM<br/>
+      🎁 트랙 아이템: ⚡니트로 터보(+200) · 🚀미사일 3발(+150) · 🛡️실드 회복(+150) · 💎골드 셀(+400) · 💥AI 격파(+450)
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -180,19 +184,23 @@
     let score = 0;
     let lap = 1;
     let maxLaps = 3;
+    let rank = 6;
+    let missiles = 3;
+    let takedowns = 0;
     let speedKmh = 0;
     let shieldPct = 100;
     let elapsedStr = "0'00''00";
     let quality = 2;
     let muted = false;
+    let bgmMuted = false;
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
 
     function updateHud() {
       $("scoreVal").textContent = Math.floor(score).toLocaleString();
-      $("lapVal").textContent = `LAP ${lap}/${maxLaps} · ${elapsedStr}`;
-      $("speedVal").textContent = `${speedKmh} KM/H · 🛡️${shieldPct}%`;
+      $("lapVal").textContent = `${rank}위/6 · L${lap}/${maxLaps}`;
+      $("speedVal").textContent = `🚀${missiles} · 💥${takedowns} · ${speedKmh}`;
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -217,6 +225,9 @@
       score = 0;
       lap = 1;
       maxLaps = 3;
+      rank = 6;
+      missiles = 3;
+      takedowns = 0;
       speedKmh = 0;
       shieldPct = 100;
       elapsedStr = "0'00''00";
@@ -227,7 +238,7 @@
       updateHud();
 
       const ts = Date.now();
-      hexFrame.src = `../assets/games/hexgl/runner.html?quality=${quality}&muted=${muted ? 1 : 0}&t=${ts}`;
+      hexFrame.src = `../assets/games/hexgl/runner.html?quality=${quality}&muted=${muted ? 1 : 0}&bgmMuted=${bgmMuted ? 1 : 0}&t=${ts}`;
       hexFrame.onload = () => {
         try { hexFrame.contentWindow.focus(); } catch (_) {}
       };
@@ -241,12 +252,17 @@
         score = Math.max(score, Math.floor(d.score || 0));
         lap = d.lap || 1;
         maxLaps = d.maxLaps || 3;
+        rank = d.rank || rank;
+        missiles = d.missiles ?? missiles;
+        takedowns = d.takedowns ?? takedowns;
         speedKmh = Math.round(d.speedKmh || 0);
         shieldPct = Math.round(d.shieldPct ?? 100);
         if (d.timeStr) elapsedStr = d.timeStr;
         updateHud();
       } else if (d.type === "finish" && running) {
         score = Math.max(score, Math.floor(d.score || 0));
+        rank = d.rank || rank;
+        takedowns = d.takedowns ?? takedowns;
         elapsedStr = d.timeStr || elapsedStr;
         finishSession(false, d.reason === "FINISH", d.lapSummary || "");
       }
@@ -259,11 +275,11 @@
       sendToRunner({ target: "onetoria-hexgl", cmd: "stop" });
       updateHud();
 
-      $("goTitle").textContent = isManual ? "MISSION SETTLED" : (completed ? "🏁 3-LAP FINISH!" : "💥 SHIP DESTROYED");
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : (completed ? `🏁 ${rank}위 완주! FINISH!` : "💥 SHIP DESTROYED");
       $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
       $("goMeta").textContent = completed
-        ? `완주 기록 ${elapsedStr}${lapSummary ? " · " + lapSummary : ""}`
-        : `도달 LAP ${lap}/${maxLaps} · 주행 시간 ${elapsedStr}`;
+        ? `최종 ${rank}위/6 · AI 격파 ${takedowns}대 · 완주 ${elapsedStr}${lapSummary ? " · " + lapSummary : ""}`
+        : `순위 ${rank}위/6 · AI 격파 ${takedowns}대 · LAP ${lap}/${maxLaps} (${elapsedStr})`;
       goOverlay.classList.add("show");
 
       if (tournamentActive && tCtx) {
@@ -342,7 +358,12 @@
       });
     });
 
-    // Sound mute toggle
+    // BGM & SFX mute toggles
+    $("btnBgm").addEventListener("click", () => {
+      bgmMuted = !bgmMuted;
+      $("btnBgm").classList.toggle("on", !bgmMuted);
+      sendToRunner({ target: "onetoria-hexgl", cmd: "bgmMute", muted: bgmMuted });
+    });
     $("btnSfx").addEventListener("click", () => {
       muted = !muted;
       $("btnSfx").textContent = muted ? "🔇" : "🔊";
@@ -350,7 +371,7 @@
       sendToRunner({ target: "onetoria-hexgl", cmd: "mute", muted });
     });
 
-    // Mobile touch pad -> forward to HexGL ShipControls.key
+    // Mobile touch pad -> forward to HexGL ShipControls.key & Fire
     const bindPad = (id, keyName) => {
       const el = $(id);
       const on = (e) => { e.preventDefault(); el.classList.add("pressed"); sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyName, down: true }); };
@@ -365,8 +386,14 @@
     bindPad("padForward", "forward");
     bindPad("padLBrake", "ltrigger");
     bindPad("padRBrake", "rtrigger");
+    $("padFire").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      $("padFire").classList.add("pressed");
+      sendToRunner({ target: "onetoria-hexgl", cmd: "fire" });
+      setTimeout(() => $("padFire").classList.remove("pressed"), 140);
+    });
 
-    // Forward parent window arrow/WASD keys if focus is outside iframe
+    // Forward parent window arrow/WASD/Fire/BGM keys if focus is outside iframe
     const keyMap = {
       ArrowUp: "forward", KeyW: "forward",
       ArrowDown: "backward", KeyS: "backward",
@@ -377,6 +404,8 @@
     window.addEventListener("keydown", (e) => {
       if (!running) return;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      if (e.code === "Space" || e.code === "KeyF") { sendToRunner({ target: "onetoria-hexgl", cmd: "fire" }); return; }
+      if (e.code === "KeyM") { $("btnBgm").click(); return; }
       if (keyMap[e.code]) sendToRunner({ target: "onetoria-hexgl", cmd: "key", key: keyMap[e.code], down: true });
     });
     window.addEventListener("keyup", (e) => {

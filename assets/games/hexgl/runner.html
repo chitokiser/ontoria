@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
-  <title>HexGL 3D Runner</title>
+  <title>HexGL 3D Combat Racing Runner</title>
   <style>
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
@@ -15,7 +15,7 @@
     #overlay { z-index: 5; pointer-events: none; }
     canvas { display: block; width: 100% !important; height: 100% !important; }
     #loader {
-      position: absolute; inset: 0; z-index: 20;
+      position: absolute; inset: 0; z-index: 30;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at 50% 45%, #0c1f3d 0%, #040814 75%);
       gap: 14px; padding: 20px; text-align: center;
@@ -32,6 +32,41 @@
     }
     #loaderSub { font-size: 0.78rem; color: #94a3b8; }
     #gameover { display: none; }
+
+    /* Combat & Race Overlay HUD */
+    #combatHud {
+      position: absolute; inset: 0; z-index: 12; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 10px 14px;
+    }
+    .ch-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .pos-pill {
+      padding: 5px 12px; border-radius: 10px;
+      background: rgba(4, 10, 26, 0.78); border: 1px solid rgba(56, 189, 248, 0.55);
+      font-size: 0.92rem; font-weight: 900; color: #fde047;
+      text-shadow: 0 0 10px rgba(253, 224, 71, 0.5);
+    }
+    .wep-pill {
+      padding: 5px 12px; border-radius: 10px;
+      background: rgba(4, 10, 26, 0.78); border: 1px solid rgba(244, 63, 94, 0.55);
+      font-size: 0.78rem; font-weight: 800; color: #fda4af;
+    }
+    #lockBox {
+      align-self: center; padding: 4px 12px; border-radius: 999px;
+      background: rgba(244, 63, 94, 0.25); border: 1px solid #f43f5e;
+      color: #fecdd3; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.06em;
+      opacity: 0; transition: opacity 0.12s;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+    }
+    #lockBox.on { opacity: 1; }
+    #eventBanner {
+      align-self: center; margin-bottom: 18%;
+      padding: 6px 16px; border-radius: 10px;
+      background: rgba(4, 10, 26, 0.82); border: 1px solid #fde047;
+      color: #fde047; font-size: 0.96rem; font-weight: 900; letter-spacing: 0.04em;
+      opacity: 0; transform: scale(0.92); transition: all 0.16s;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+    #eventBanner.show { opacity: 1; transform: scale(1); }
   </style>
 </head>
 <body>
@@ -43,6 +78,14 @@
   <div id="step-4">
     <div id="overlay"></div>
     <div id="main"></div>
+  </div>
+  <div id="combatHud">
+    <div class="ch-top">
+      <div class="pos-pill" id="posPill">🏁 6TH / 6</div>
+      <div id="lockBox">🎯 LOCK-ON</div>
+      <div class="wep-pill" id="wepPill">🚀 MISSILE ×3 · 💥 0</div>
+    </div>
+    <div id="eventBanner">⚡ NITRO TURBO!</div>
   </div>
   <div id="gameover"><div></div></div>
 
@@ -76,19 +119,108 @@
   <script src="bkcore/hexgl/Gameplay.js"></script>
   <script src="bkcore/hexgl/tracks/Cityscape.js"></script>
   <script src="bkcore/hexgl/HexGL.js"></script>
+  <script src="waypoints.js"></script>
 
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search);
       var quality = Math.max(0, Math.min(3, parseInt(params.get("quality") || "2", 10) || 0));
-      var muted = params.get("muted") === "1";
-      bkcore.Audio.setMuted(muted);
+      var sfxMuted = params.get("muted") === "1";
+      var bgmMuted = params.get("bgmMuted") === "1";
+      bkcore.Audio.setMuted(sfxMuted);
+
+      // =========================================================================
+      // 1. SYNTHWAVE RACING BGM & COMBAT SFX ENGINE (100% Web Audio)
+      // =========================================================================
+      var RaceSynth = (function () {
+        var ctx = null, noiseBuf = null, timer = null, step = 0;
+        var active = true;
+        function ensure() {
+          if (!ctx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+            var sr = ctx.sampleRate;
+            noiseBuf = ctx.createBuffer(1, sr, sr);
+            var d = noiseBuf.getChannelData(0);
+            for (var i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
+          }
+          if (ctx.state === "suspended") ctx.resume().catch(function () {});
+          return ctx;
+        }
+        function tone(f1, f2, dur, type, vol) {
+          var c = ensure(); if (!c) return;
+          var now = c.currentTime;
+          var o = c.createOscillator(), g = c.createGain();
+          o.type = type; o.frequency.setValueAtTime(f1, now);
+          if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+          g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g); g.connect(c.destination);
+          o.start(now); o.stop(now + dur + 0.02);
+        }
+        function noise(dur, freq, q, vol, type) {
+          var c = ensure(); if (!c || !noiseBuf) return;
+          var now = c.currentTime;
+          var s = c.createBufferSource(); s.buffer = noiseBuf;
+          var fl = c.createBiquadFilter(); fl.type = type || "bandpass";
+          fl.frequency.setValueAtTime(freq, now); fl.Q.value = q;
+          var g = c.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          s.connect(fl); fl.connect(g); g.connect(c.destination);
+          s.start(now); s.stop(now + dur + 0.02);
+        }
+        function startBgm() {
+          if (timer) return;
+          // 148 BPM futuristic outrun/cyberpunk synthwave bass + arp
+          var bass = [65.4, 65.4, 77.8, 65.4, 98.0, 65.4, 87.3, 77.8, 58.3, 58.3, 65.4, 77.8, 87.3, 98.0, 77.8, 65.4];
+          var arp  = [523.3, 622.3, 784.0, 622.3, 587.3, 784.0, 932.3, 784.0, 523.3, 622.3, 698.5, 784.0, 1046.5, 932.3, 784.0, 622.3];
+          function tick() {
+            if (active && ctx && ctx.state === "running" && !bgmMuted) {
+              var i = step % 16;
+              tone(bass[i], bass[i] * 0.98, 0.11, "sawtooth", 0.055);
+              if (i % 4 === 0) tone(120, 34, 0.09, "sine", 0.11);
+              if (i % 4 === 2) noise(0.055, 2400, 1.1, 0.045, "highpass");
+              if (step % 2 === 0) tone(arp[i], arp[i], 0.08, "triangle", 0.028);
+              step++;
+            }
+            timer = setTimeout(tick, 101);
+          }
+          tick();
+        }
+        return {
+          unlock: function () { ensure(); startBgm(); },
+          stop: function () { active = false; if (timer) { clearTimeout(timer); timer = null; } },
+          plasma: function () { if (sfxMuted) return; tone(920, 240, 0.11, "sawtooth", 0.16); },
+          missile: function () { if (sfxMuted) return; tone(320, 880, 0.18, "sawtooth", 0.15); noise(0.22, 1600, 0.9, 0.18, "bandpass"); },
+          lock: function () { if (sfxMuted) return; tone(1480, 1480, 0.045, "square", 0.055); },
+          explosion: function () { if (sfxMuted) return; tone(140, 28, 0.42, "sawtooth", 0.28); noise(0.38, 650, 0.7, 0.28, "lowpass"); },
+          pickup: function () {
+            if (sfxMuted) return;
+            tone(587, 880, 0.09, "triangle", 0.14);
+            setTimeout(function () { tone(880, 1175, 0.12, "triangle", 0.14); }, 65);
+          },
+          nitro: function () { if (sfxMuted) return; tone(220, 1100, 0.28, "sawtooth", 0.18); noise(0.26, 2200, 1.0, 0.16, "bandpass"); },
+          hitWarn: function () { if (sfxMuted) return; tone(180, 70, 0.18, "square", 0.16); }
+        };
+      })();
 
       var barFill = document.getElementById("barFill");
       var loaderSub = document.getElementById("loaderSub");
       var loader = document.getElementById("loader");
+      var posPill = document.getElementById("posPill");
+      var wepPill = document.getElementById("wepPill");
+      var lockBox = document.getElementById("lockBox");
+      var eventBanner = document.getElementById("eventBanner");
+      var bannerTimer = null;
 
-      // Check WebGL support
+      function showBanner(text, color) {
+        eventBanner.textContent = text;
+        eventBanner.style.color = color || "#fde047";
+        eventBanner.style.borderColor = color || "#fde047";
+        eventBanner.classList.add("show");
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(function () { eventBanner.classList.remove("show"); }, 1400);
+      }
+
       var testCvs = document.createElement("canvas");
       var gl = null;
       try { gl = testCvs.getContext("webgl") || testCvs.getContext("experimental-webgl"); } catch (_) {}
@@ -114,18 +246,424 @@
       });
       window.hexGL = hexGL;
 
+      // =========================================================================
+      // 2. 3D AI RIVALS, WEAPONS, HOMING MISSILES & TRACK PICKUP ITEMS
+      // =========================================================================
+      var WPs = window.HEXGL_WAYPOINTS || [];
+      var WP_N = WPs.length;
+      var aiShips = [];
+      var projectiles = [];
+      var pickups = [];
+      var explosions = [];
+      var combatReady = false;
+
       var raceScore = 0;
       var lastLap = 1;
       var boostCooldown = 0;
       var finishedReported = false;
+      var missiles = 3;
+      var takedowns = 0;
+      var fireCooldown = 0;
+      var lockedAi = null;
+      var lastLockedId = null;
+      var playerWpIdx = 0;
+      var playerRank = 6;
       var lastTick = performance.now();
+
+      function getTrackY(sc, x, z) {
+        if (!sc || !sc.heightMap || !sc.heightMap.loaded) return 387;
+        var hx = sc.heightMap.pixels.width / 2 + x * sc.heightPixelRatio;
+        var hz = sc.heightMap.pixels.height / 2 + z * sc.heightPixelRatio;
+        var h = sc.heightMap.getPixelFBilinear(hx, hz) / sc.heightScale + sc.heightBias;
+        return (h && h < 16777) ? h : 387;
+      }
+
+      function sampleTrack(fIdx, laneOffset) {
+        var n = WP_N;
+        var wIdx = ((fIdx % n) + n) % n;
+        var i0 = Math.floor(wIdx);
+        var i1 = (i0 + 1) % n;
+        var i2 = (i0 + 2) % n;
+        var frac = wIdx - i0;
+        var p0 = WPs[i0], p1 = WPs[i1], p2 = WPs[i2];
+        var cx = p0[0] + (p1[0] - p0[0]) * frac;
+        var cz = p0[1] + (p1[1] - p0[1]) * frac;
+        var tx = p2[0] - p0[0];
+        var tz = p2[1] - p0[1];
+        var len = Math.hypot(tx, tz) || 1;
+        tx /= len; tz /= len;
+        var rx = -tz, rz = tx; // perpendicular right vector
+        return { x: cx + rx * laneOffset, z: cz + rz * laneOffset, tx: tx, tz: tz, yaw: Math.atan2(tx, tz) };
+      }
+
+      function initCombatWorld() {
+        if (combatReady || !WP_N) return;
+        combatReady = true;
+        var scene = hexGL.manager.get("game").scene;
+        var sc = hexGL.components.shipControls;
+        var shipGeo = hexGL.track.lib.get("geometries", "ship.feisar");
+        var boosterGeo = hexGL.track.lib.get("geometries", "booster");
+        var shipTex = hexGL.track.lib.get("textures", "ship.feisar.diffuse");
+
+        // 1) Spawn 5 AI Rival Ships staggered on the starting grid
+        var rivals = [
+          { id: "CRIMSON-X", color: 0xf43f5e, speed: 6.2, lane: -12, startWp: 1.4 },
+          { id: "VENOM-V",   color: 0x22c55e, speed: 6.6, lane:  12, startWp: 2.2 },
+          { id: "PHANTOM-7", color: 0xa855f7, speed: 7.0, lane:  -8, startWp: 3.0 },
+          { id: "SOLARIS-9", color: 0xf97316, speed: 7.3, lane:   9, startWp: 3.8 },
+          { id: "APEX-PRO",  color: 0xfacc15, speed: 7.7, lane:   0, startWp: 4.6 }
+        ];
+
+        for (var i = 0; i < rivals.length; i++) {
+          var rv = rivals[i];
+          var mat = new THREE.MeshLambertMaterial({ map: shipTex, color: rv.color, ambient: rv.color });
+          var mesh = new THREE.Mesh(shipGeo, mat);
+          mesh.scale.set(1.05, 1.05, 1.05);
+          if (boosterGeo) {
+            var bMat = new THREE.MeshBasicMaterial({ color: rv.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+            var bMesh = new THREE.Mesh(boosterGeo, bMat);
+            bMesh.position.set(0, 0.665, -3.8);
+            mesh.add(bMesh);
+          }
+          // Overhead neon beacon ring so AI rivals are super easy to spot at high speed!
+          var beacon = new THREE.Mesh(
+            new THREE.SphereGeometry(1.15, 8, 8),
+            new THREE.MeshBasicMaterial({ color: rv.color })
+          );
+          beacon.position.set(0, 4.4, 0);
+          mesh.add(beacon);
+
+          var pt = sampleTrack(rv.startWp, rv.lane);
+          var py = getTrackY(sc, pt.x, pt.z) + 2;
+          mesh.position.set(pt.x, py, pt.z);
+          mesh.rotation.y = pt.yaw;
+          scene.add(mesh);
+
+          aiShips.push({
+            id: rv.id, color: rv.color, mesh: mesh, mat: mat,
+            wp: rv.startWp, lap: 1, baseSpeed: rv.speed, curSpeed: rv.speed,
+            lane: rv.lane, targetLane: rv.lane, laneTimer: 2 + Math.random() * 3,
+            hp: 100, maxHp: 100, alive: true, respawnTimer: 0, flashTimer: 0,
+            fireCd: 4 + Math.random() * 4
+          });
+        }
+
+        // 2) Spawn 18 Floating 3D Pickup Items around the track
+        var itemTypes = [
+          { type: "nitro",   color: 0x00e5ff, label: "⚡ NITRO TURBO! +200" },
+          { type: "missile", color: 0xf43f5e, label: "🚀 +3 MISSILES! +150" },
+          { type: "shield",  color: 0x22c55e, label: "🛡️ SHIELD +35%! +150" },
+          { type: "bonus",   color: 0xfacc15, label: "💎 GOLDEN CELL! +400" }
+        ];
+        var itemGeo = new THREE.OctahedronGeometry(3.4, 0);
+        for (var k = 0; k < 18; k++) {
+          var wpIdx = (10 + Math.floor(k * (WP_N / 18))) % WP_N;
+          var it = itemTypes[k % itemTypes.length];
+          var lane = ((k % 3) - 1) * 10;
+          var pos = sampleTrack(wpIdx, lane);
+          var iy = getTrackY(sc, pos.x, pos.z) + 5.2;
+          var iMesh = new THREE.Mesh(
+            itemGeo,
+            new THREE.MeshBasicMaterial({ color: it.color, wireframe: false, transparent: true, opacity: 0.92 })
+          );
+          iMesh.position.set(pos.x, iy, pos.z);
+          scene.add(iMesh);
+          pickups.push({
+            type: it.type, color: it.color, label: it.label,
+            mesh: iMesh, x: pos.x, y: iy, z: pos.z, active: true, respawn: 0
+          });
+        }
+      }
+
+      function spawnExplosion(x, y, z, color) {
+        var scene = hexGL.manager.get("game").scene;
+        var sp = new THREE.Mesh(
+          new THREE.SphereGeometry(2.5, 10, 10),
+          new THREE.MeshBasicMaterial({ color: color || 0xf97316, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+        );
+        sp.position.set(x, y, z);
+        scene.add(sp);
+        explosions.push({ mesh: sp, life: 0.48, maxLife: 0.48 });
+      }
+
+      function firePlayerWeapon() {
+        if (!combatReady || !hexGL.active || !hexGL.gameplay || hexGL.gameplay.step !== 4) return;
+        if (fireCooldown > 0) return;
+        var sc = hexGL.components.shipControls;
+        if (!sc || !sc.active) return;
+
+        RaceSynth.unlock();
+        var scene = hexGL.manager.get("game").scene;
+        var pos = sc.getPosition();
+        var q = sc.getQuaternion();
+        var fwd = new THREE.Vector3(0, 0, 1);
+        q.multiplyVector3(fwd);
+        fwd.normalize();
+
+        var isMissile = missiles > 0;
+        if (isMissile) {
+          missiles--;
+          fireCooldown = 0.42;
+          RaceSynth.missile();
+          showBanner(lockedAi ? ("🚀 HOMING MISSILE -> " + lockedAi.id) : "🚀 PLASMA MISSILE!", "#fb7185");
+        } else {
+          fireCooldown = 0.28;
+          RaceSynth.plasma();
+        }
+
+        var pColor = isMissile ? 0xf97316 : 0x38bdf8;
+        var pMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(isMissile ? 2.0 : 1.35, 8, 8),
+          new THREE.MeshBasicMaterial({ color: pColor, blending: THREE.AdditiveBlending })
+        );
+        pMesh.position.set(pos.x + fwd.x * 12, pos.y + 3, pos.z + fwd.z * 12);
+        scene.add(pMesh);
+
+        projectiles.push({
+          owner: "player",
+          isMissile: isMissile,
+          target: isMissile ? lockedAi : null,
+          mesh: pMesh,
+          vx: fwd.x * (isMissile ? 460 : 540),
+          vy: fwd.y * 120,
+          vz: fwd.z * (isMissile ? 460 : 540),
+          dmg: isMissile ? 65 : 36,
+          life: 2.2
+        });
+      }
+
+      function updateCombat(dt) {
+        if (!combatReady || !hexGL || !hexGL.active || !hexGL.gameplay) return;
+        var gp = hexGL.gameplay;
+        var sc = hexGL.components.shipControls;
+        var scene = hexGL.manager.get("game").scene;
+        if (!sc) return;
+
+        var pPos = sc.getPosition();
+        var pQuat = sc.getQuaternion();
+        var pFwd = new THREE.Vector3(0, 0, 1);
+        pQuat.multiplyVector3(pFwd);
+        pFwd.normalize();
+
+        if (fireCooldown > 0) fireCooldown -= dt;
+
+        // Track player's closest waypoint for race rank calculation
+        var bestD = Infinity, bestW = playerWpIdx;
+        for (var offset = -12; offset <= 18; offset++) {
+          var idx = ((playerWpIdx + offset) % WP_N + WP_N) % WP_N;
+          var dx = WPs[idx][0] - pPos.x, dz = WPs[idx][1] - pPos.z;
+          var d2 = dx * dx + dz * dz;
+          if (d2 < bestD) { bestD = d2; bestW = idx; }
+        }
+        playerWpIdx = bestW;
+        var playerProg = (gp.lap - 1) * WP_N + playerWpIdx;
+
+        // 1) Update AI Rival Ships & Lock-On Detection
+        var rank = 1;
+        var bestLock = null, bestLockScore = Infinity;
+
+        for (var i = 0; i < aiShips.length; i++) {
+          var ai = aiShips[i];
+          if (!ai.alive) {
+            ai.respawnTimer -= dt;
+            if (ai.respawnTimer <= 0) {
+              ai.alive = true;
+              ai.hp = ai.maxHp;
+              ai.mesh.visible = true;
+              ai.curSpeed = ai.baseSpeed * 0.7;
+            }
+            continue;
+          }
+
+          if (gp.step === 4) {
+            // Smooth rubber-banding so AI rivals stay competitive & exciting
+            var aiProg = (ai.lap - 1) * WP_N + ai.wp;
+            var gap = aiProg - playerProg;
+            var targetSpd = ai.baseSpeed;
+            if (gap > 26) targetSpd *= 0.84;
+            else if (gap < -22) targetSpd *= 1.18;
+            ai.curSpeed += (targetSpd - ai.curSpeed) * Math.min(1, dt * 1.8);
+
+            ai.wp += ai.curSpeed * dt;
+            if (ai.wp >= WP_N) {
+              ai.wp -= WP_N;
+              ai.lap++;
+            }
+
+            // Gentle lane weaving
+            ai.laneTimer -= dt;
+            if (ai.laneTimer <= 0) {
+              ai.targetLane = (Math.random() - 0.5) * 26;
+              ai.laneTimer = 2.4 + Math.random() * 2.8;
+            }
+            ai.lane += (ai.targetLane - ai.lane) * Math.min(1, dt * 1.6);
+          }
+
+          var sample = sampleTrack(ai.wp, ai.lane);
+          var ay = getTrackY(sc, sample.x, sample.z) + 2;
+          ai.mesh.position.set(sample.x, ay, sample.z);
+          ai.mesh.rotation.y = sample.yaw;
+
+          if (ai.flashTimer > 0) {
+            ai.flashTimer -= dt;
+            ai.mat.color.setHex(ai.flashTimer > 0 ? 0xffffff : ai.color);
+          }
+
+          if (((ai.lap - 1) * WP_N + ai.wp) > playerProg) rank++;
+
+          // Ship-to-ship collision bump
+          var cdx = ai.mesh.position.x - pPos.x;
+          var cdz = ai.mesh.position.z - pPos.z;
+          var cdist = Math.hypot(cdx, cdz);
+          if (cdist < 14 && gp.step === 4) {
+            sc.shield = Math.max(0.05, sc.shield - 0.04 * dt * 10);
+            ai.lane += (ai.lane >= 0 ? 6 : -6) * dt;
+          }
+
+          // Forward Lock-On check (within 420 units ahead inside forward cone)
+          if (cdist > 15 && cdist < 420) {
+            var dot = (cdx * pFwd.x + cdz * pFwd.z) / cdist;
+            if (dot > 0.82 && cdist < bestLockScore) {
+              bestLockScore = cdist;
+              bestLock = ai;
+            }
+          }
+        }
+
+        playerRank = rank;
+        lockedAi = bestLock;
+        if (lockedAi) {
+          lockBox.textContent = "🎯 LOCK-ON: " + lockedAi.id + " (" + Math.round(bestLockScore) + "m)";
+          lockBox.classList.add("on");
+          if (lastLockedId !== lockedAi.id) {
+            lastLockedId = lockedAi.id;
+            RaceSynth.lock();
+          }
+        } else {
+          lockBox.classList.remove("on");
+          lastLockedId = null;
+        }
+
+        // 2) Update Projectiles (Plasma & Homing Missiles)
+        for (var j = projectiles.length - 1; j >= 0; j--) {
+          var pr = projectiles[j];
+          pr.life -= dt;
+          if (pr.isMissile && pr.target && pr.target.alive) {
+            var tPos = pr.target.mesh.position;
+            var tx = tPos.x - pr.mesh.position.x;
+            var ty = (tPos.y + 2) - pr.mesh.position.y;
+            var tz = tPos.z - pr.mesh.position.z;
+            var tl = Math.hypot(tx, ty, tz) || 1;
+            var desiredVx = (tx / tl) * 520;
+            var desiredVy = (ty / tl) * 520;
+            var desiredVz = (tz / tl) * 520;
+            pr.vx += (desiredVx - pr.vx) * Math.min(1, dt * 8.5);
+            pr.vy += (desiredVy - pr.vy) * Math.min(1, dt * 8.5);
+            pr.vz += (desiredVz - pr.vz) * Math.min(1, dt * 8.5);
+          }
+
+          pr.mesh.position.x += pr.vx * dt;
+          pr.mesh.position.y += pr.vy * dt;
+          pr.mesh.position.z += pr.vz * dt;
+
+          var hit = false;
+          if (pr.owner === "player") {
+            for (var a = 0; a < aiShips.length; a++) {
+              var rv = aiShips[a];
+              if (!rv.alive) continue;
+              var hdx = rv.mesh.position.x - pr.mesh.position.x;
+              var hdz = rv.mesh.position.z - pr.mesh.position.z;
+              if (hdx * hdx + hdz * hdz < 225) { // 15-unit hit radius
+                hit = true;
+                rv.hp -= pr.dmg;
+                rv.flashTimer = 0.16;
+                rv.curSpeed *= 0.55;
+                spawnExplosion(rv.mesh.position.x, rv.mesh.position.y + 2, rv.mesh.position.z, rv.color);
+                if (rv.hp <= 0) {
+                  rv.alive = false;
+                  rv.mesh.visible = false;
+                  rv.respawnTimer = 3.5;
+                  takedowns++;
+                  raceScore += 450;
+                  RaceSynth.explosion();
+                  showBanner("💥 TAKEDOWN " + rv.id + "! +450 PTS", "#f43f5e");
+                } else {
+                  raceScore += 120;
+                  RaceSynth.hitWarn();
+                  showBanner("🔥 HIT " + rv.id + "! +120", "#fb923c");
+                }
+                break;
+              }
+            }
+          }
+
+          if (hit || pr.life <= 0) {
+            scene.remove(pr.mesh);
+            projectiles.splice(j, 1);
+          }
+        }
+
+        // 3) Update 3D Track Pickups (Rotate + Collect)
+        for (var p = 0; p < pickups.length; p++) {
+          var pk = pickups[p];
+          if (!pk.active) {
+            pk.respawn -= dt;
+            if (pk.respawn <= 0) { pk.active = true; pk.mesh.visible = true; }
+            continue;
+          }
+          pk.mesh.rotation.y += 2.6 * dt;
+          pk.mesh.rotation.x += 1.4 * dt;
+          var pdx = pk.x - pPos.x, pdz = pk.z - pPos.z;
+          if (gp.step === 4 && (pdx * pdx + pdz * pdz) < 360) {
+            pk.active = false;
+            pk.mesh.visible = false;
+            pk.respawn = 10.0;
+            if (pk.type === "nitro") {
+              sc.boost = Math.max(sc.boost || 0, 1.45);
+              raceScore += 200;
+              RaceSynth.nitro();
+              showBanner(pk.label, "#00e5ff");
+            } else if (pk.type === "missile") {
+              missiles = Math.min(9, missiles + 3);
+              raceScore += 150;
+              RaceSynth.pickup();
+              showBanner(pk.label, "#fb7185");
+            } else if (pk.type === "shield") {
+              sc.shield = Math.min(1.0, (sc.shield || 0) + 0.35);
+              raceScore += 150;
+              RaceSynth.pickup();
+              showBanner(pk.label, "#4ade80");
+            } else {
+              raceScore += 400;
+              RaceSynth.pickup();
+              showBanner(pk.label, "#fde047");
+            }
+          }
+        }
+
+        // 4) Update Explosion Flashes
+        for (var e = explosions.length - 1; e >= 0; e--) {
+          var ex = explosions[e];
+          ex.life -= dt;
+          var s = 1 + (1 - ex.life / ex.maxLife) * 4.5;
+          ex.mesh.scale.set(s, s, s);
+          ex.mesh.material.opacity = Math.max(0, ex.life / ex.maxLife);
+          if (ex.life <= 0) {
+            scene.remove(ex.mesh);
+            explosions.splice(e, 1);
+          }
+        }
+
+        var suf = playerRank === 1 ? "ST" : (playerRank === 2 ? "ND" : (playerRank === 3 ? "RD" : "TH"));
+        posPill.textContent = "🏁 " + playerRank + suf + " / 6";
+        wepPill.textContent = (missiles > 0 ? "🚀 MISSILE ×" + missiles : "⚡ PLASMA") + " · 💥 " + takedowns;
+      }
 
       function formatMs(ms) {
         var t = bkcore.Timer.msToTimeString(Math.max(0, ms || 0));
         return t.m + "'" + t.s + "''" + t.ms;
       }
 
-      // Override displayScore to notify ONETORIA parent cleanly
       hexGL.displayScore = function (finishTimeMs, lapTimes) {
         this.active = false;
         if (finishedReported) return;
@@ -134,7 +672,8 @@
         var isComplete = this.gameplay && this.gameplay.result === this.gameplay.results.FINISH;
         if (isComplete) {
           var timeBonus = Math.max(0, Math.round((240000 - (finishTimeMs || 180000)) / 40));
-          raceScore += 2500 + timeBonus;
+          var rankBonus = playerRank === 1 ? 1500 : (playerRank === 2 ? 900 : (playerRank === 3 ? 500 : 200));
+          raceScore += 2500 + timeBonus + rankBonus;
         }
 
         var lapSummary = "";
@@ -142,22 +681,21 @@
           lapSummary = lapTimes.map(function (lt, idx) { return "L" + (idx + 1) + " " + formatMs(lt); }).join(" / ");
         }
 
-        try {
-          bkcore.Audio.stop("bg");
-          bkcore.Audio.stop("wind");
-        } catch (_) {}
+        RaceSynth.stop();
+        try { bkcore.Audio.stop("bg"); bkcore.Audio.stop("wind"); } catch (_) {}
 
         window.parent.postMessage({
           source: "onetoria-hexgl",
           type: "finish",
           reason: isComplete ? "FINISH" : "DESTROYED",
           score: Math.floor(raceScore),
+          rank: playerRank,
+          takedowns: takedowns,
           timeStr: formatMs(finishTimeMs),
           lapSummary: lapSummary
         }, "*");
       };
 
-      // Keyboard IME safety + scroll lock
       var codeMap = {
         ArrowUp: "forward", KeyW: "forward",
         ArrowDown: "backward", KeyS: "backward",
@@ -167,7 +705,12 @@
       };
       window.addEventListener("keydown", function (e) {
         bkcore.Audio.resume();
+        RaceSynth.unlock();
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) !== -1) e.preventDefault();
+        if (e.code === "Space" || e.code === "KeyF") {
+          firePlayerWeapon();
+          return;
+        }
         var sc = hexGL && hexGL.components && hexGL.components.shipControls;
         if (sc && codeMap[e.code]) sc.key[codeMap[e.code]] = true;
       });
@@ -175,25 +718,42 @@
         var sc = hexGL && hexGL.components && hexGL.components.shipControls;
         if (sc && codeMap[e.code]) sc.key[codeMap[e.code]] = false;
       });
-      window.addEventListener("pointerdown", function () { bkcore.Audio.resume(); });
+      window.addEventListener("pointerdown", function () { bkcore.Audio.resume(); RaceSynth.unlock(); });
 
-      // Receive parent commands (touch pad, mute, stop)
       window.addEventListener("message", function (ev) {
         var d = ev.data;
         if (!d || d.target !== "onetoria-hexgl") return;
         if (d.cmd === "key") {
-          bkcore.Audio.resume();
+          bkcore.Audio.resume(); RaceSynth.unlock();
           var sc = hexGL && hexGL.components && hexGL.components.shipControls;
           if (sc && sc.key && (d.key in sc.key)) sc.key[d.key] = !!d.down;
+        } else if (d.cmd === "fire") {
+          bkcore.Audio.resume(); RaceSynth.unlock();
+          firePlayerWeapon();
         } else if (d.cmd === "mute") {
-          bkcore.Audio.setMuted(!!d.muted);
+          sfxMuted = !!d.muted;
+          bkcore.Audio.setMuted(sfxMuted);
+        } else if (d.cmd === "bgmMute") {
+          bgmMuted = !!d.muted;
         } else if (d.cmd === "stop") {
           hexGL.active = false;
+          RaceSynth.stop();
           try { bkcore.Audio.stop("bg"); bkcore.Audio.stop("wind"); } catch (_) {}
         }
       });
 
-      // Stream telemetry & compute score at 15Hz
+      // Hook into HexGL's own 60FPS update loop for silky-smooth AI/weapons/pickups!
+      var origUpdate = hexGL.update.bind(hexGL);
+      var lastFrame = performance.now();
+      hexGL.update = function () {
+        var now = performance.now();
+        var dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+        updateCombat(dt);
+        origUpdate();
+      };
+
+      // Stream telemetry to parent HUD at 15Hz
       setInterval(function () {
         if (!hexGL || !hexGL.active || !hexGL.gameplay || !hexGL.components || !hexGL.components.shipControls) return;
         var now = performance.now();
@@ -214,6 +774,7 @@
           if (gp.lap > lastLap) {
             raceScore += 1200 * (gp.lap - lastLap);
             lastLap = gp.lap;
+            showBanner("🏁 LAP " + gp.lap + " / " + gp.maxLaps + "! +1,200", "#38bdf8");
           }
         }
 
@@ -223,6 +784,9 @@
           score: Math.floor(raceScore),
           lap: gp.lap || 1,
           maxLaps: gp.maxLaps || 3,
+          rank: playerRank,
+          missiles: missiles,
+          takedowns: takedowns,
           speedKmh: Math.round((sc.speedRatio || 0) * 1450),
           shieldPct: Math.max(0, Math.min(100, Math.round((sc.shield || 0) * 100))),
           timeStr: gp.step === 4 ? formatMs(gp.timer.time.elapsed) : "READY"
@@ -232,8 +796,10 @@
       hexGL.load({
         onLoad: function () {
           hexGL.init();
+          initCombatWorld();
           loader.style.display = "none";
           hexGL.start();
+          RaceSynth.unlock();
         },
         onError: function (s) {
           console.error("HexGL asset error:", s);
