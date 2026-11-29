@@ -402,11 +402,12 @@
         const robGltf = await loadGltf("../assets/games/fps/models/robot.glb");
         robotTemplate = robGltf.scene;
         robotAnims = robGltf.animations || [];
-        // Measure exact robot height so we can normalize every enemy to 2.1m (boss 3.3m)
+        // Measure exact robot height & foot offset so feet always rest cleanly on the floor
         const robBox = new THREE.Box3().setFromObject(robotTemplate);
         const robSize = new THREE.Vector3();
         robBox.getSize(robSize);
         window.__robotBaseHeight = Math.max(0.01, robSize.y);
+        window.__robotMinY = robBox.min.y;
 
         $("ovSub").textContent = "3/4 Galil 돌격소총 · USP 권총 · M9 나이프 로딩 중...";
         const [galilGltf, uspGltf, m9Gltf] = await Promise.all([
@@ -530,52 +531,69 @@
       updateHud();
     }
 
+    function getFloorYAt(x, z, curY) {
+      downRay.set(new THREE.Vector3(x, curY + 2.2, z), new THREE.Vector3(0, -1, 0));
+      downRay.far = 7.0;
+      const hits = downRay.intersectObjects(mapMeshes, false);
+      if (!hits.length) return mapBounds.floorY;
+      // Pick the highest walkable surface not higher than step-up height (curY + 1.35)
+      for (const h of hits) {
+        if (h.point.y <= curY + 1.35) return h.point.y;
+      }
+      return hits[0].point.y;
+    }
+
+    function alertEnemy(e) {
+      if (e.dead || e.alerted) return;
+      e.alerted = true;
+      if (e.hpBarFill) e.hpBarFill.material.color.setHex(e.isBoss ? 0xf43f5e : 0xf97316);
+      if (e.runAction && e.walkAction) {
+        e.walkAction.fadeOut(0.2);
+        e.runAction.reset().fadeIn(0.2).play();
+      }
+    }
+
     function spawnWave(wNum) {
       wave = wNum;
       const count = Math.min(12, 4 + wNum * 2);
       const isBossWave = wNum % 3 === 0;
       const total = count + (isBossWave ? 1 : 0);
       const baseH = window.__robotBaseHeight || 4.0;
+      const baseMinY = window.__robotMinY || 0;
 
       for (let i = 0; i < total; i++) {
         const isBoss = isBossWave && i === total - 1;
         const mesh = SkeletonUtils.clone(robotTemplate);
         const targetH = isBoss ? 3.3 : 2.1;
-        mesh.scale.setScalar(targetH / baseH);
+        const scaleVal = targetH / baseH;
+        const footOffset = -baseMinY * scaleVal;
+        mesh.scale.setScalar(scaleVal);
 
-        // Spawn visibly inside the indoor arena (8m..22m from player, favoring forward arc on first enemies)
-        let sx = mapBounds.centerX, sz = mapBounds.centerZ - 12;
-        for (let tries = 0; tries < 20; tries++) {
-          const ang = (i < 3)
-            ? (yaw + (i - 1) * 0.45 + (Math.random() - 0.5) * 0.25)
-            : (Math.random() * Math.PI * 2);
-          const dist = 9 + Math.random() * 11;
-          sx = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, pPos.x - Math.sin(ang) * dist));
-          sz = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, pPos.z - Math.cos(ang) * dist));
-          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 7.5) break;
+        // Spawn across tactical zones (not clustered on top of player)
+        let sx = mapBounds.centerX, sz = mapBounds.centerZ - 14;
+        for (let tries = 0; tries < 25; tries++) {
+          sx = mapBounds.minX + 3 + Math.random() * (mapBounds.maxX - mapBounds.minX - 6);
+          sz = mapBounds.minZ + 3 + Math.random() * (mapBounds.maxZ - mapBounds.minZ - 6);
+          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 13) break;
         }
-        // Indoor floor snap (raycast from floorY + 3.0, never from roof)
-        downRay.set(new THREE.Vector3(sx, mapBounds.floorY + 3.0, sz), new THREE.Vector3(0, -1, 0));
-        downRay.far = 6;
-        const fh = downRay.intersectObjects(mapMeshes, false);
-        const sy = fh.length ? fh[0].point.y : mapBounds.floorY;
-        mesh.position.set(sx, sy, sz);
+        const sy = getFloorYAt(sx, sz, mapBounds.floorY + 1.5);
+        mesh.position.set(sx, sy + footOffset, sz);
 
-        // Add bright floating 3D HP bar above each robot for clear combat visibility
+        // Floating 3D HP bar (Cyan/Green = Patrol, Orange/Red = Alerted Combat)
         const hpBarBg = new THREE.Mesh(
           new THREE.PlaneGeometry(1.3, 0.16),
           new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
         );
         const hpBarFill = new THREE.Mesh(
           new THREE.PlaneGeometry(1.24, 0.11),
-          new THREE.MeshBasicMaterial({ color: isBoss ? 0xf43f5e : 0x4ade80, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: isBoss ? 0xf43f5e : 0x38bdf8, side: THREE.DoubleSide })
         );
         hpBarFill.position.z = 0.01;
         const hpGroup = new THREE.Group();
         hpGroup.add(hpBarBg);
         hpGroup.add(hpBarFill);
-        hpGroup.position.set(0, (targetH + 0.45) / (targetH / baseH), 0);
-        hpGroup.scale.setScalar(baseH / targetH);
+        hpGroup.position.set(0, (targetH + 0.48) / scaleVal, 0);
+        hpGroup.scale.setScalar(1 / scaleVal);
         mesh.add(hpGroup);
 
         if (isBoss) {
@@ -590,21 +608,31 @@
 
         scene.add(mesh);
         const mixer = new THREE.AnimationMixer(mesh);
-        const runClip = robotAnims.find((a) => /Running|Walking/i.test(a.name)) || robotAnims[0];
-        if (runClip) mixer.clipAction(runClip).play();
+        const walkClip = robotAnims.find((a) => /Walking/i.test(a.name)) || robotAnims[0];
+        const runClip = robotAnims.find((a) => /Running/i.test(a.name)) || walkClip;
+        const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+        const runAction = runClip ? mixer.clipAction(runClip) : null;
+        if (walkAction) walkAction.play();
 
         const maxHpE = Math.round((isBoss ? 360 : 85) * (1 + (wNum - 1) * 0.18));
         enemies.push({
-          mesh, mixer, hpGroup, hpBarFill, isBoss,
+          mesh, mixer, walkAction, runAction, hpGroup, hpBarFill, isBoss,
           hp: maxHpE, maxHp: maxHpE,
-          spd: (isBoss ? 3.2 : 4.2) + Math.min(2.5, wNum * 0.25),
-          atkCd: 1.2 + Math.random() * 1.4,
+          spd: (isBoss ? 3.2 : 4.1) + Math.min(2.2, wNum * 0.22),
+          patrolSpd: 1.9,
+          patrolAngle: Math.random() * Math.PI * 2,
+          patrolTimer: 1.5 + Math.random() * 2.5,
+          strafeDir: Math.random() < 0.5 ? 1 : -1,
+          strafeTimer: 1.2 + Math.random() * 1.8,
+          alerted: false,
+          footOffset,
+          atkCd: 1.2 + Math.random() * 1.2,
           radius: isBoss ? 1.35 : 0.85,
           height: targetH,
           dead: false, deadTimer: 0
         });
       }
-      showBanner(isBossWave ? `⚠️ WAVE ${wNum} — BOSS ROBOT!` : `🎯 WAVE ${wNum} START`, isBossWave ? "#f43f5e" : "#fde047");
+      showBanner(isBossWave ? `⚠️ WAVE ${wNum} — BOSS PATROL DETECTED!` : `🎯 WAVE ${wNum} — CLEAR THE ARENA`, isBossWave ? "#f43f5e" : "#fde047");
       updateHud();
     }
 
@@ -785,6 +813,16 @@
       muzzleTimer = curWeaponKey === "m9" ? 0 : 0.05;
       sfx.shoot(curWeaponKey);
 
+      // Nearby bots hear gunfire (Galil louder than suppressed USP; M9 silent)
+      const hearRadius = curWeaponKey === "galil" ? 16 : (curWeaponKey === "usp" ? 9 : 0);
+      if (hearRadius > 0) {
+        for (const e of enemies) {
+          if (!e.dead && !e.alerted && e.mesh.position.distanceTo(pPos) < hearRadius) {
+            alertEnemy(e);
+          }
+        }
+      }
+
       // Raycast from camera center with slight weapon spread
       const sx = (Math.random() - 0.5) * w.spread;
       const sy = (Math.random() - 0.5) * w.spread;
@@ -853,6 +891,13 @@
       }
 
       if (hitEnemy) {
+        alertEnemy(hitEnemy);
+        // Alert squadmates very close to the shot bot
+        for (const mate of enemies) {
+          if (!mate.dead && !mate.alerted && mate.mesh.position.distanceTo(hitEnemy.mesh.position) < 9) {
+            alertEnemy(mate);
+          }
+        }
         const dmg = Math.round(w.dmg * (isHeadshot ? 2.2 : 1));
         hitEnemy.hp -= dmg;
         if (hitEnemy.hpBarFill) {
@@ -992,7 +1037,7 @@
         }
       }
 
-      // Update Enemies
+      // Update Enemies (Tactical Patrol -> Alert/Combat AI + Real-Time Floor Tracking)
       let aliveCount = 0;
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
@@ -1003,43 +1048,113 @@
           continue;
         }
         aliveCount++;
+
         const toP = new THREE.Vector3(pPos.x - e.mesh.position.x, 0, pPos.z - e.mesh.position.z);
         const dist = toP.length();
-        if (dist > 0.1) {
-          e.mesh.lookAt(pPos.x, e.mesh.position.y, pPos.z);
-          if (dist > 2.4) {
-            toP.normalize();
-            e.mesh.position.addScaledVector(toP, e.spd * dt);
-            e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
-            e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
+        const fromE = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.72, e.mesh.position.z);
+        const toEye = new THREE.Vector3(pPos.x, pPos.y + EYE_H * 0.85, pPos.z);
+
+        // Check Line-of-Sight to player
+        let hasLOS = false;
+        if (dist < 26) {
+          const dirToP = toEye.clone().sub(fromE);
+          moveRay.set(fromE, dirToP.normalize());
+          moveRay.far = dist;
+          hasLOS = moveRay.intersectObjects(mapMeshes, false).length === 0;
+        }
+
+        // Trigger alert only when player approaches within 16m with LOS (or very close 6m)
+        if (!e.alerted && ((dist < 16 && hasLOS) || dist < 5.5)) {
+          alertEnemy(e);
+        }
+
+        // Compute horizontal movement vector based on AI state
+        let moveDir = new THREE.Vector3();
+        let spd = e.patrolSpd;
+        if (!e.alerted) {
+          // PATROL MODE: wander calmly around area
+          e.patrolTimer -= dt;
+          if (e.patrolTimer <= 0) {
+            e.patrolAngle += (Math.random() - 0.5) * 2.2;
+            e.patrolTimer = 1.8 + Math.random() * 2.5;
+          }
+          moveDir.set(Math.sin(e.patrolAngle), 0, Math.cos(e.patrolAngle));
+        } else {
+          // COMBAT MODE: engage at tactical range (advance if >11m, strafe if 6~11m, back off if <4.5m)
+          spd = e.spd;
+          const normToP = dist > 0.1 ? toP.clone().normalize() : new THREE.Vector3(0, 0, 1);
+          const rightV = new THREE.Vector3(-normToP.z, 0, normToP.x);
+          e.strafeTimer -= dt;
+          if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = 1.2 + Math.random() * 1.6; }
+
+          if (!hasLOS || dist > 11.5) {
+            moveDir.copy(normToP).addScaledVector(rightV, e.strafeDir * 0.35).normalize();
+          } else if (dist > 5.0) {
+            moveDir.copy(rightV).multiplyScalar(e.strafeDir);
+          } else {
+            moveDir.copy(normToP).multiplyScalar(-0.6).addScaledVector(rightV, e.strafeDir * 0.6).normalize();
           }
         }
-        e.atkCd -= dt;
-        if (e.atkCd <= 0 && dist < 24) {
-          // Check Line-of-Sight so player can genuinely hide behind cover!
-          const fromE = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.72, e.mesh.position.z);
-          const toEye = new THREE.Vector3(pPos.x, pPos.y + EYE_H * 0.85, pPos.z);
-          const dirToP = toEye.clone().sub(fromE);
-          const dToP = dirToP.length();
-          moveRay.set(fromE, dirToP.normalize());
-          moveRay.far = dToP;
-          const coverHits = moveRay.intersectObjects(mapMeshes, false);
-          e.atkCd = e.isBoss ? 1.25 : 1.75;
-          if (coverHits.length) {
-            // Shot blocked by tactical cover!
-            spawnTracer(fromE, coverHits[0].point, 0xff2a5f);
-            spawnBurstFx(coverHits[0].point, 0xff2a5f, 4);
-          } else {
-            spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
-            const dmg = e.isBoss ? 14 : 8;
-            hp = Math.max(0, hp - dmg);
-            sfx.hurt();
-            const vig = $("dmgVignette");
-            vig.style.opacity = "1";
-            clearTimeout(vig._t);
-            vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
-            updateHud();
-            if (hp <= 0) { finishSession(false); return; }
+
+        // Wall / Cover avoidance raycast so bots don't clip through containers or crates
+        if (moveDir.lengthSq() > 0.01) {
+          moveRay.set(new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + 0.9, e.mesh.position.z), moveDir);
+          moveRay.far = 1.45;
+          if (moveRay.intersectObjects(mapMeshes, false).length > 0) {
+            if (!e.alerted) {
+              e.patrolAngle += Math.PI * 0.75;
+              moveDir.set(Math.sin(e.patrolAngle), 0, Math.cos(e.patrolAngle));
+            } else {
+              // Sidestep around cover
+              const perp = new THREE.Vector3(-moveDir.z * e.strafeDir, 0, moveDir.x * e.strafeDir);
+              moveDir.copy(perp);
+            }
+          }
+          e.mesh.position.addScaledVector(moveDir, spd * dt);
+          e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
+          e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
+        }
+
+        // Real-Time Ground Height Tracking (fixes legs sinking into stairs/pool/floor!)
+        const curFootY = e.mesh.position.y - e.footOffset;
+        const groundAtBot = getFloorYAt(e.mesh.position.x, e.mesh.position.z, curFootY);
+        const targetY = groundAtBot + e.footOffset;
+        e.mesh.position.y = THREE.MathUtils.lerp(e.mesh.position.y, targetY, Math.min(1, dt * 14));
+
+        // Facing direction: look at player in combat, look along patrol path when patrolling
+        if (e.alerted) {
+          e.mesh.lookAt(pPos.x, e.mesh.position.y, pPos.z);
+        } else if (moveDir.lengthSq() > 0.01) {
+          e.mesh.lookAt(e.mesh.position.x + moveDir.x * 5, e.mesh.position.y, e.mesh.position.z + moveDir.z * 5);
+        }
+        // Keep HP bar facing camera
+        if (e.hpGroup) e.hpGroup.lookAt(camera.position);
+
+        // Only fire when alerted AND within 24m!
+        if (e.alerted) {
+          e.atkCd -= dt;
+          if (e.atkCd <= 0 && dist < 24) {
+            e.atkCd = e.isBoss ? 1.25 : 1.75;
+            if (!hasLOS) {
+              const dirToP = toEye.clone().sub(fromE).normalize();
+              moveRay.set(fromE, dirToP); moveRay.far = dist;
+              const coverHits = moveRay.intersectObjects(mapMeshes, false);
+              if (coverHits.length) {
+                spawnTracer(fromE, coverHits[0].point, 0xff2a5f);
+                spawnBurstFx(coverHits[0].point, 0xff2a5f, 4);
+              }
+            } else {
+              spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
+              const dmg = e.isBoss ? 14 : 8;
+              hp = Math.max(0, hp - dmg);
+              sfx.hurt();
+              const vig = $("dmgVignette");
+              vig.style.opacity = "1";
+              clearTimeout(vig._t);
+              vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
+              updateHud();
+              if (hp <= 0) { finishSession(false); return; }
+            }
           }
         }
       }
