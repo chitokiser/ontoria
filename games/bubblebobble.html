@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 버블보블 (Bubble Bobble) — 클래식 거품 포획 액션 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 520px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.84rem; }
+
+    .stage-wrap {
+      position: relative; background: #05070e; border: 2px solid #10b981;
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 22px rgba(16, 185, 129, 0.16);
+    }
+    #bbCanvas { display: block; width: 100%; height: auto; touch-action: none; image-rendering: pixelated; }
+
+    .go-overlay {
+      position: absolute; inset: 0; background: rgba(5, 7, 16, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .go-overlay.show { display: flex; }
+    .go-logo { width: 155px; image-rendering: pixelated; margin-bottom: 10px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }
+    .go-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    /* Arcade Touch Controls */
+    .pad-bar {
+      display: grid; grid-template-columns: 1fr 1fr 1.25fr 1.25fr; gap: 7px; margin-top: 9px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .pad-btn {
+      padding: 13px 6px; border-radius: 12px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.88rem; font-weight: 800;
+      cursor: pointer; touch-action: none; text-align: center; transition: transform 0.08s;
+    }
+    .pad-btn:active, .pad-btn.pressed { transform: scale(0.94); background: rgba(0, 229, 255, 0.28); border-color: #fff; }
+    .pad-btn.jump { border-color: #4ade80; background: rgba(16, 185, 129, 0.2); }
+    .pad-btn.fire { border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light); }
+
+    .ctrl-tip { text-align: center; font-size: 0.68rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display" style="font-weight: 900; font-size: 0.9rem; color: #6ee7b7;">🫧 BUBBLE BOBBLE</span>
+      <div class="g-top-right">
+        <button id="btnChar" class="icon-btn on" type="button" title="버블룬(초록) / 보블룬(파랑) 캐릭터 전환">🦖</button>
+        <button id="btnBgm" class="icon-btn on" type="button" title="BGM 켜기/끄기 (M)">🎵</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🫧 거품으로 적을 가두고 연쇄 터뜨리기! (←→ 이동 · ↑ 점프 · Space 거품)</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>STAGE / LIFE</small><strong id="stageVal">S1 · ❤️❤️❤️</strong></div>
+      <div class="g-stat"><small>ENEMIES</small><strong id="enemyVal" class="text-gold">0</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="bbCanvas" width="448" height="392"></canvas>
+      <div class="go-overlay" id="goOverlay">
+        <img src="../assets/games/bubblebobble/Logo.png" alt="Bubble Bobble" class="go-logo" />
+        <div class="go-title" id="goTitle">GAME OVER</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">ROUND 1</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad-bar">
+      <button class="pad-btn" id="padLeft" type="button">◀</button>
+      <button class="pad-btn" id="padRight" type="button">▶</button>
+      <button class="pad-btn jump" id="padJump" type="button">⬆️ 점프</button>
+      <button class="pad-btn fire" id="padFire" type="button">🫧 거품</button>
+    </div>
+
+    <div class="ctrl-tip">
+      🦖 <code>←/→</code>(또는 <code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>Space/Z</code> 거품 발사 · <code>P</code> 일시정지 · 🫧 <strong>거품에 갇힌 적을 점프로 터뜨려 연쇄 콤보 &amp; 과일 보너스 획득!</strong>
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    // =========================================================================
+    // 1. AUTHENTIC BUBBLE BOBBLE SPRITES & AUDIO (from JulianRijken/BubbleBobble)
+    // =========================================================================
+    const ASSET = "../assets/games/bubblebobble/";
+    const imgs = {};
+    for (const [k, f] of Object.entries({
+      bub: "BubbleCharacter.png",
+      bob: "BobbleCharacter.png",
+      enemys: "Enemys.png",
+      items: "Items.png",
+      bubble: "AttackBubble.png",
+      tiles: "LevelTiles.png"
+    })) {
+      const im = new Image();
+      im.src = ASSET + f;
+      imgs[k] = im;
+    }
+
+    class BBAudio {
+      constructor() {
+        this.sfxMuted = false;
+        this.bgmMuted = false;
+        this.unlocked = false;
+        this.bgm = new Audio(ASSET + "sfx/bgm.ogg");
+        this.bgm.loop = true;
+        this.bgm.volume = 0.25;
+        this.pools = {
+          jump: this.makePool(ASSET + "sfx/jump.wav", 4, 0.26),
+          fire: this.makePool(ASSET + "sfx/fire.wav", 6, 0.24),
+          pop: this.makePool(ASSET + "sfx/pop.wav", 6, 0.34),
+          pickup: this.makePool(ASSET + "sfx/pickup.wav", 5, 0.32),
+          death: this.makePool(ASSET + "sfx/death.wav", 2, 0.35),
+          clear: this.makePool(ASSET + "sfx/clear.wav", 2, 0.35)
+        };
+      }
+      makePool(src, n, vol) {
+        return Array.from({ length: n }, () => { const a = new Audio(src); a.volume = vol; a.preload = "auto"; return a; });
+      }
+      unlock() {
+        if (!this.unlocked) {
+          this.unlocked = true;
+          this.syncBgm();
+        }
+      }
+      syncBgm() {
+        if (!this.unlocked) return;
+        if (!this.bgmMuted && running && !paused) {
+          if (this.bgm.paused) this.bgm.play().catch(() => {});
+        } else {
+          if (!this.bgm.paused) this.bgm.pause();
+        }
+      }
+      play(key, rate = 1) {
+        if (this.sfxMuted) return;
+        const pool = this.pools[key];
+        if (!pool) return;
+        const a = pool.find((el) => el.paused || el.ended) || pool[0];
+        try { a.currentTime = 0; a.playbackRate = rate; a.play().catch(() => {}); } catch (_) {}
+      }
+    }
+    const audio = new BBAudio();
+
+    // =========================================================================
+    // 2. GRID & CLASSIC BUBBLE BOBBLE LEVEL MAPS (32 x 28 tiles, 14px/tile = 448x392)
+    // =========================================================================
+    const COLS = 32, ROWS = 28, T = 14;
+    const W = COLS * T, H = ROWS * T; // 448 x 392
+
+    const canvas = document.getElementById("bbCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = false;
+
+    // 5 Classic Hand-Crafted Bubble Bobble Arena Layouts
+    // '#' = solid wall/ceiling/floor, '=' = one-way jump-through platform
+    const LEVEL_MAPS = [
+      // Round 1: Iconic Classic Bubble Bobble Stage 1
+      [
+        "################################",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##....======........======....##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##..====..============..====..##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##..====..============..====..##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##..====..============..====..##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "#############......#############",
+        "#############......#############"
+      ],
+      // Round 2: Twin Towers
+      [
+        "############........############",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##......====........====......##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##........============........##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "############........############",
+        "############........############"
+      ],
+      // Round 3: Staircase Cavern
+      [
+        "##########............##########",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##....========....========....##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##......================......##",
+        "##............................##",
+        "##............................##",
+        "##..========........========..##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##########............##########",
+        "##########............##########"
+      ],
+      // Round 4: Diamond Fortress
+      [
+        "##############....##############",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##......======....======......##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##........============........##",
+        "##............................##",
+        "##............................##",
+        "##..======............======..##",
+        "##............................##",
+        "##............................##",
+        "##......======....======......##",
+        "##............................##",
+        "##............................##",
+        "##..........========..........##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##############....##############",
+        "##############....##############"
+      ],
+      // Round 5: Open Sky Arena
+      [
+        "########................########",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "##..=====....======....=====..##",
+        "##............................##",
+        "##............................##",
+        "##......=====......=====......##",
+        "##............................##",
+        "##............................##",
+        "##..=====....======....=====..##",
+        "##............................##",
+        "##............................##",
+        "##......=====......=====......##",
+        "##............................##",
+        "##............................##",
+        "##..=====....======....=====..##",
+        "##............................##",
+        "##............................##",
+        "##......=====......=====......##",
+        "##............................##",
+        "##............................##",
+        "##..========================..##",
+        "##............................##",
+        "##............................##",
+        "##............................##",
+        "########................########",
+        "########................########"
+      ]
+    ];
+
+    // State
+    let running = false, paused = false;
+    let useBob = false; // false = Bub (green), true = Bob (blue)
+    let score = 0, stage = 1, totalCleared = 0;
+    let clearTimer = 0;
+    let currentMap = LEVEL_MAPS[0];
+    let animTime = 0;
+
+    const player = {
+      x: 56, y: H - 46, vx: 0, vy: 0,
+      w: 22, h: 24, dir: 1,
+      onGround: false, lives: 3, invuln: 0,
+      fireCd: 0, attackAnim: 0, walkAnim: 0
+    };
+
+    let enemies = [];
+    let bubbles = [];
+    let boulders = [];
+    let pickups = [];
+    let deadAnims = [];
+    let floatTexts = [];
+    let banners = [];
+
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false, fire: false };
+    let jumpPressedPrev = false;
+
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    const $ = (id) => document.getElementById(id);
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+    const goOverlay = $("goOverlay");
+
+    // =========================================================================
+    // 3. TILE COLLISION & PHYSICS HELPERS
+    // =========================================================================
+    function tileAt(c, r) {
+      if (r < 0 || r >= ROWS) return ".";
+      if (c < 0 || c >= COLS) return "#";
+      return currentMap[r][c];
+    }
+
+    function isSolid(c, r) { return tileAt(c, r) === "#"; }
+    function isPlatform(c, r) { return tileAt(c, r) === "="; }
+
+    function moveEntity(ent, dt, gravity = 640) {
+      ent.vy = Math.min(340, ent.vy + gravity * dt);
+
+      // Horizontal
+      ent.x += ent.vx * dt;
+      const topR = Math.floor((ent.y - ent.h * 0.45) / T);
+      const botR = Math.floor((ent.y + ent.h * 0.45) / T);
+      if (ent.vx > 0) {
+        const rightC = Math.floor((ent.x + ent.w * 0.48) / T);
+        for (let r = topR; r <= botR; r++) {
+          if (isSolid(rightC, r)) {
+            ent.x = rightC * T - ent.w * 0.48 - 0.1;
+            ent.hitWall = 1;
+            break;
+          }
+        }
+      } else if (ent.vx < 0) {
+        const leftC = Math.floor((ent.x - ent.w * 0.48) / T);
+        for (let r = topR; r <= botR; r++) {
+          if (isSolid(leftC, r)) {
+            ent.x = (leftC + 1) * T + ent.w * 0.48 + 0.1;
+            ent.hitWall = -1;
+            break;
+          }
+        }
+      }
+
+      // Vertical (with One-Way Jump-Through Platforms!)
+      const prevBot = ent.y + ent.h * 0.5;
+      ent.y += ent.vy * dt;
+      ent.onGround = false;
+
+      const leftC = Math.floor((ent.x - ent.w * 0.42) / T);
+      const rightC = Math.floor((ent.x + ent.w * 0.42) / T);
+
+      if (ent.vy >= 0) {
+        const footR = Math.floor((ent.y + ent.h * 0.5) / T);
+        for (let c = leftC; c <= rightC; c++) {
+          const ch = tileAt(c, footR);
+          const tileTop = footR * T;
+          if (ch === "#" || (ch === "=" && prevBot <= tileTop + 5)) {
+            ent.y = tileTop - ent.h * 0.5;
+            ent.vy = 0;
+            ent.onGround = true;
+            break;
+          }
+        }
+      } else {
+        const headR = Math.floor((ent.y - ent.h * 0.5) / T);
+        for (let c = leftC; c <= rightC; c++) {
+          if (isSolid(c, headR)) {
+            ent.y = (headR + 1) * T + ent.h * 0.5 + 0.1;
+            ent.vy = 0;
+            break;
+          }
+        }
+      }
+
+      // Classic Bubble Bobble Vertical Wrap-Around!
+      if (ent.y > H + 12) ent.y = -10;
+      else if (ent.y < -14) ent.y = H + 8;
+    }
+
+    function spawnFloatText(x, y, text, color = "#fde047", size = 11) {
+      floatTexts.push({ x, y, vy: -32, text, color, size, life: 0.9, maxLife: 0.9 });
+    }
+
+    // =========================================================================
+    // 4. STAGE SETUP & ENEMY SPAWNING
+    // =========================================================================
+    function loadStage(stNum) {
+      stage = stNum;
+      currentMap = LEVEL_MAPS[(stage - 1) % LEVEL_MAPS.length];
+      enemies = [];
+      bubbles = [];
+      boulders = [];
+      pickups = [];
+      deadAnims = [];
+      clearTimer = 0;
+
+      player.x = 56; player.y = H - 46; player.vx = 0; player.vy = 0; player.dir = 1;
+      player.invuln = 1.8;
+
+      const count = Math.min(8, 3 + stage);
+      for (let i = 0; i < count; i++) {
+        const isMaita = i % 3 === 2 || (stage >= 2 && i % 2 === 1);
+        const col = 6 + ((i * 5) % 20);
+        const row = 3 + (i % 4) * 4;
+        enemies.push({
+          kind: isMaita ? "maita" : "zenchan",
+          x: col * T, y: row * T,
+          vx: (i % 2 === 0 ? 1 : -1) * (58 + stage * 5), vy: 0,
+          w: 22, h: 24, dir: i % 2 === 0 ? 1 : -1,
+          onGround: false, angry: false,
+          jumpCd: 1.5 + Math.random() * 2.5,
+          throwCd: 2.2 + Math.random() * 2.5,
+          anim: Math.random() * 4
+        });
+      }
+      banners.push({ text: `ROUND ${stage}`, color: "#6ee7b7", life: 1.6 });
+      updateHud();
+    }
+
+    // =========================================================================
+    // 5. BUBBLE SHOOTING, CAPTURE & CHAIN POP!
+    // =========================================================================
+    function fireBubble() {
+      if (player.fireCd > 0) return;
+      player.fireCd = 0.23;
+      player.attackAnim = 0.16;
+      audio.play("fire", 0.96 + Math.random() * 0.08);
+      bubbles.push({
+        x: player.x + player.dir * 16,
+        y: player.y - 2,
+        vx: player.dir * 260,
+        vy: 0,
+        age: 0,
+        shootTime: 0.34,
+        life: 9.0,
+        captured: null, // null or enemy kind ("zenchan" | "maita")
+        popAnim: 0
+      });
+    }
+
+    function popBubbleChain(startIdx) {
+      const startB = bubbles[startIdx];
+      if (!startB || startB.popAnim > 0) return;
+
+      // BFS to find all adjacent bubbles for authentic Bubble Bobble Chain Pop!
+      const queue = [startIdx];
+      const visited = new Set([startIdx]);
+      while (queue.length) {
+        const idx = queue.shift();
+        const b = bubbles[idx];
+        for (let j = 0; j < bubbles.length; j++) {
+          if (visited.has(j) || bubbles[j].popAnim > 0) continue;
+          if (Math.hypot(bubbles[j].x - b.x, bubbles[j].y - b.y) < 34) {
+            visited.add(j);
+            queue.push(j);
+          }
+        }
+      }
+
+      let enemyPopped = 0;
+      for (const idx of visited) {
+        if (bubbles[idx].captured) enemyPopped++;
+      }
+
+      const comboPts = enemyPopped > 0 ? [0, 500, 1200, 2200, 3500, 5000][Math.min(5, enemyPopped)] : 20;
+      audio.play("pop", enemyPopped > 1 ? 1.18 : 1.0);
+
+      for (const idx of visited) {
+        const b = bubbles[idx];
+        b.popAnim = 0.18;
+        if (b.captured) {
+          deadAnims.push({
+            kind: b.captured,
+            x: b.x, y: b.y,
+            vx: (Math.random() - 0.5) * 160,
+            vy: -195 - Math.random() * 55,
+            age: 0, bounces: 0
+          });
+          b.captured = null;
+        }
+      }
+
+      if (enemyPopped > 0) {
+        score += comboPts;
+        totalCleared += enemyPopped;
+        spawnFloatText(startB.x, startB.y - 10, enemyPopped > 1 ? `${enemyPopped} CHAIN! +${comboPts}` : `+${comboPts}`, "#fde047", enemyPopped > 1 ? 13 : 11);
+      } else {
+        score += 10;
+      }
+      updateHud();
+    }
+
+    // =========================================================================
+    // 6. UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      if (!running || paused) return;
+      animTime += dt;
+
+      if (player.invuln > 0) player.invuln -= dt;
+      if (player.fireCd > 0) player.fireCd -= dt;
+      if (player.attackAnim > 0) player.attackAnim -= dt;
+
+      // Player Controls
+      const left = keys["ArrowLeft"] || keys["a"] || keys["A"] || touchState.left;
+      const right = keys["ArrowRight"] || keys["d"] || keys["D"] || touchState.right;
+      const jumpNow = keys["ArrowUp"] || keys["w"] || keys["W"] || touchState.jump;
+      const fireNow = keys[" "] || keys["z"] || keys["Z"] || touchState.fire;
+
+      if (left && !right) { player.vx = -148; player.dir = -1; player.walkAnim += dt * 9; }
+      else if (right && !left) { player.vx = 148; player.dir = 1; player.walkAnim += dt * 9; }
+      else { player.vx = 0; }
+
+      if (jumpNow && !jumpPressedPrev && player.onGround) {
+        player.vy = -295;
+        player.onGround = false;
+        audio.play("jump");
+      }
+      jumpPressedPrev = jumpNow;
+
+      if (fireNow) fireBubble();
+
+      moveEntity(player, dt);
+
+      // Update Bubbles
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        b.age += dt;
+        if (b.popAnim > 0) {
+          b.popAnim -= dt;
+          if (b.popAnim <= 0) bubbles.splice(i, 1);
+          continue;
+        }
+
+        if (b.shootTime > 0 && !b.captured) {
+          b.shootTime -= dt;
+          b.x += b.vx * dt;
+          const c = Math.floor(b.x / T), r = Math.floor(b.y / T);
+          if (isSolid(c, r)) { b.shootTime = 0; b.vx = 0; }
+
+          // Capture enemy!
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (Math.hypot(b.x - e.x, b.y - e.y) < 20) {
+              b.captured = e.kind;
+              b.shootTime = 0;
+              b.vx = 0;
+              b.life = 8.5;
+              enemies.splice(j, 1);
+              audio.play("pop", 1.35);
+              break;
+            }
+          }
+        } else {
+          // Gentle float upward toward top center (classic Bubble Bobble air current)
+          b.life -= dt;
+          const targetY = 36;
+          if (b.y > targetY) {
+            b.y -= 34 * dt;
+            b.x += Math.sin(b.age * 3 + i) * 14 * dt;
+          } else {
+            b.x += (W / 2 - b.x) * 0.45 * dt;
+          }
+          b.x = Math.max(T * 2 + 12, Math.min(W - T * 2 - 12, b.x));
+
+          // Player interacts with floating bubble
+          const dist = Math.hypot(player.x - b.x, player.y - b.y);
+          if (dist < 22) {
+            if (b.captured) {
+              popBubbleChain(i);
+              continue;
+            } else if (player.vy > 20 && player.y < b.y - 4) {
+              // Classic Bubble Bounce!
+              player.vy = -270;
+              audio.play("jump", 1.25);
+            } else if (b.age > 0.45) {
+              popBubbleChain(i);
+              continue;
+            }
+          }
+
+          // Timeout: captured enemy escapes angry!
+          if (b.life <= 0) {
+            if (b.captured) {
+              enemies.push({
+                kind: b.captured, x: b.x, y: b.y,
+                vx: (Math.random() < 0.5 ? -1 : 1) * (95 + stage * 8), vy: -120,
+                w: 22, h: 24, dir: 1, onGround: false, angry: true,
+                jumpCd: 1.0, throwCd: 1.8, anim: 0
+              });
+              spawnFloatText(b.x, b.y, "ANGRY!", "#f43f5e", 10);
+            }
+            bubbles.splice(i, 1);
+          }
+        }
+      }
+
+      // Update Enemies
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.anim += dt * (e.angry ? 9 : 5);
+        e.hitWall = 0;
+        const spd = (e.angry ? 98 : 60) + stage * 5;
+        e.vx = e.dir * spd;
+
+        e.jumpCd -= dt;
+        if (e.onGround && e.jumpCd <= 0) {
+          if (player.y < e.y - 24 || Math.random() < 0.45) {
+            e.vy = -285;
+            e.onGround = false;
+          }
+          e.jumpCd = (e.angry ? 1.1 : 2.1) + Math.random() * 1.4;
+        }
+
+        // Maita throws rolling boulders!
+        if (e.kind === "maita") {
+          e.throwCd -= dt;
+          if (e.throwCd <= 0 && Math.abs(player.y - e.y) < 42) {
+            const dir = player.x >= e.x ? 1 : -1;
+            e.dir = dir;
+            boulders.push({ x: e.x + dir * 14, y: e.y, vx: dir * (135 + stage * 8), age: 0, life: 3.5 });
+            e.throwCd = (e.angry ? 1.8 : 2.9) + Math.random() * 1.2;
+          }
+        }
+
+        moveEntity(e, dt);
+        if (e.hitWall) e.dir = -e.hitWall;
+
+        // Player contact damage
+        if (player.invuln <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < 18) {
+          damagePlayer();
+        }
+      }
+
+      // Update Maita Boulders
+      for (let i = boulders.length - 1; i >= 0; i--) {
+        const bd = boulders[i];
+        bd.age += dt; bd.life -= dt;
+        bd.x += bd.vx * dt;
+        const c = Math.floor(bd.x / T), r = Math.floor(bd.y / T);
+        if (isSolid(c, r) || bd.life <= 0) { boulders.splice(i, 1); continue; }
+        if (player.invuln <= 0 && Math.hypot(player.x - bd.x, player.y - bd.y) < 15) {
+          boulders.splice(i, 1);
+          damagePlayer();
+        }
+      }
+
+      // Update Popped Enemy Arc -> Turns into Fruit/Gem Pickup on landing!
+      for (let i = deadAnims.length - 1; i >= 0; i--) {
+        const d = deadAnims[i];
+        d.age += dt;
+        d.vy += 520 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.x < T * 2 + 12 || d.x > W - T * 2 - 12) d.vx *= -1;
+
+        const footR = Math.floor((d.y + 12) / T);
+        const col = Math.floor(d.x / T);
+        if (d.vy > 0 && (isSolid(col, footR) || isPlatform(col, footR))) {
+          const itemCol = Math.floor(Math.random() * 12);
+          const itemRow = Math.floor(Math.random() * 2);
+          const pts = 200 + (itemCol % 5) * 150;
+          pickups.push({ x: d.x, y: footR * T - 11, col: itemCol, row: itemRow, pts, life: 12, age: 0 });
+          deadAnims.splice(i, 1);
+        } else if (d.y > H + 20) {
+          deadAnims.splice(i, 1);
+        }
+      }
+
+      // Update Fruit/Gem Pickups
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.age += dt; pk.life -= dt;
+        if (Math.hypot(player.x - pk.x, player.y - pk.y) < 22) {
+          score += pk.pts;
+          audio.play("pickup");
+          spawnFloatText(pk.x, pk.y - 8, `+${pk.pts}`, "#6ee7b7", 12);
+          pickups.splice(i, 1);
+          updateHud();
+          continue;
+        }
+        if (pk.life <= 0) pickups.splice(i, 1);
+      }
+
+      // Float texts & Banners
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        floatTexts[i].y += floatTexts[i].vy * dt;
+        floatTexts[i].life -= dt;
+        if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+      }
+      for (let i = banners.length - 1; i >= 0; i--) {
+        banners[i].life -= dt;
+        if (banners[i].life <= 0) banners.splice(i, 1);
+      }
+
+      // Check Stage Clear (no active enemies and no captured bubbles)
+      const trappedCount = bubbles.filter((b) => b.captured).length;
+      if (enemies.length === 0 && trappedCount === 0 && deadAnims.length === 0) {
+        if (clearTimer === 0) {
+          clearTimer = 2.0;
+          const bonus = 800 * stage;
+          score += bonus;
+          audio.play("clear");
+          banners.push({ text: `🎉 ROUND ${stage} CLEAR! +${bonus}`, color: "#fde047", life: 1.9 });
+          updateHud();
+        } else {
+          clearTimer -= dt;
+          if (clearTimer <= 0) loadStage(stage + 1);
+        }
+      }
+
+      updateHud();
+    }
+
+    function damagePlayer() {
+      player.lives--;
+      player.invuln = 2.4;
+      audio.play("death");
+      spawnFloatText(player.x, player.y - 16, "OUCH!", "#f43f5e", 13);
+      if (player.lives <= 0) {
+        finishSession(false);
+      } else {
+        player.x = 56; player.y = H - 46; player.vx = 0; player.vy = 0;
+      }
+      updateHud();
+    }
+
+    // =========================================================================
+    // 7. PIXEL-PERFECT SPRITE RENDERER
+    // =========================================================================
+    function draw() {
+      ctx.fillStyle = "#04060d";
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle retro cavern background stars
+      ctx.fillStyle = "rgba(100, 140, 220, 0.14)";
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 73 + stage * 29) % (W - 40)) + 20;
+        const sy = ((i * 59 + stage * 17) % (H - 40)) + 20;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // 1) Level Tiles (LevelTiles.png: 5 cols x 25 rows, 8x8 each)
+      const tileRow = (stage - 1) % 25;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = currentMap[r][c];
+          if (ch === ".") continue;
+          const x = c * T, y = r * T;
+          if (imgs.tiles.complete) {
+            const tileCol = ch === "#" ? 1 : 0;
+            ctx.drawImage(imgs.tiles, tileCol * 8, tileRow * 8, 8, 8, x, y, T, T);
+          } else {
+            ctx.fillStyle = ch === "#" ? "#10b981" : "#38bdf8";
+            ctx.fillRect(x, y, T - 1, T - 1);
+          }
+        }
+      }
+
+      // 2) Fruit / Gem Pickups (Items.png: 36 cols x 4 rows, 16x16 each)
+      for (const pk of pickups) {
+        const bob = Math.sin(pk.age * 7) * 2;
+        if (imgs.items.complete) {
+          ctx.drawImage(imgs.items, pk.col * 16, pk.row * 16, 16, 16, pk.x - 11, pk.y - 11 + bob, 22, 22);
+        } else {
+          ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(pk.x, pk.y, 8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 3) Enemies (Enemys.png: 16 cols x 12 rows, 16x16 each)
+      for (const e of enemies) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        if (e.dir < 0) ctx.scale(-1, 1);
+        const row = e.kind === "maita" ? 1 : 0;
+        const col = (e.angry ? 2 : 0) + (Math.floor(e.anim) % 2);
+        if (imgs.enemys.complete) {
+          if (e.angry) ctx.filter = "hue-rotate(-40deg) saturate(2)";
+          ctx.drawImage(imgs.enemys, col * 16, row * 16, 16, 16, -14, -14, 28, 28);
+          ctx.filter = "none";
+        }
+        ctx.restore();
+      }
+
+      // 4) Boulders (Enemys.png row 2, cols 0..5)
+      for (const bd of boulders) {
+        const col = Math.floor(bd.age * 12) % 6;
+        if (imgs.enemys.complete) {
+          ctx.drawImage(imgs.enemys, col * 16, 2 * 16, 16, 16, bd.x - 10, bd.y - 10, 20, 20);
+        }
+      }
+
+      // 5) Popped Enemies Spinning
+      for (const d of deadAnims) {
+        const row = d.kind === "maita" ? 1 : 0;
+        const col = 12 + (Math.floor(d.age * 14) % 4);
+        if (imgs.enemys.complete) {
+          ctx.drawImage(imgs.enemys, col * 16, row * 16, 16, 16, d.x - 14, d.y - 14, 28, 28);
+        }
+      }
+
+      // 6) Bubbles (AttackBubble.png: 7x1, 16x16 / Captured: Enemys.png col 6..7)
+      for (const b of bubbles) {
+        ctx.save();
+        if (b.popAnim > 0) {
+          const col = b.popAnim > 0.09 ? 5 : 6;
+          if (imgs.bubble.complete) ctx.drawImage(imgs.bubble, col * 16, 0, 16, 16, b.x - 15, b.y - 15, 30, 30);
+        } else if (b.captured) {
+          const row = b.captured === "maita" ? 1 : 0;
+          const col = 6 + (Math.floor(b.age * 5) % 2);
+          if (b.life < 2.2 && Math.floor(b.age * 12) % 2 === 0) ctx.filter = "hue-rotate(-50deg) brightness(1.4)";
+          if (imgs.enemys.complete) ctx.drawImage(imgs.enemys, col * 16, row * 16, 16, 16, b.x - 15, b.y - 15, 30, 30);
+          ctx.filter = "none";
+        } else {
+          const col = b.shootTime > 0 ? Math.min(3, Math.floor((1 - b.shootTime / 0.34) * 4)) : (3 + (Math.floor(b.age * 6) % 2));
+          if (imgs.bubble.complete) ctx.drawImage(imgs.bubble, col * 16, 0, 16, 16, b.x - 14, b.y - 14, 28, 28);
+        }
+        ctx.restore();
+      }
+
+      // 7) Player Character (BubbleCharacter / BobbleCharacter: 6x4, 16x16)
+      if (player.invuln <= 0 || Math.floor(performance.now() / 60) % 2 === 0) {
+        const sheet = useBob ? imgs.bob : imgs.bub;
+        let col = 0, row = 0;
+        if (player.attackAnim > 0) { col = 0; row = 2; }
+        else if (!player.onGround) { col = player.vy < 0 ? 0 : 2; row = 1; }
+        else if (Math.abs(player.vx) > 5) { col = Math.floor(player.walkAnim) % 4; row = 0; }
+        else { col = Math.floor(animTime * 4) % 2; row = 0; }
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        if (player.dir < 0) ctx.scale(-1, 1);
+        if (sheet.complete) {
+          ctx.drawImage(sheet, col * 16, row * 16, 16, 16, -15, -15, 30, 30);
+        }
+        ctx.restore();
+      }
+
+      // 8) Float Texts & Banners
+      for (const ft of floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.font = `900 ${ft.size}px 'Orbitron', sans-serif`; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+      for (const bn of banners) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, bn.life);
+        ctx.font = "900 18px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 4;
+        ctx.strokeText(bn.text, W / 2, H * 0.44);
+        ctx.fillStyle = bn.color; ctx.fillText(bn.text, W / 2, H * 0.44);
+        ctx.restore();
+      }
+
+      if (paused) {
+        ctx.fillStyle = "rgba(4, 6, 14, 0.72)"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fde047"; ctx.font = "900 22px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("PAUSED (P)", W / 2, H / 2);
+      }
+    }
+
+    // =========================================================================
+    // 8. HUD, CONTROLS & ONETORIA INTEGRATION
+    // =========================================================================
+    function updateHud() {
+      $("scoreVal").textContent = score.toLocaleString();
+      $("stageVal").textContent = `R${stage} · ${"❤️".repeat(Math.max(0, player.lives))}`;
+      const rem = enemies.length + bubbles.filter((b) => b.captured).length;
+      $("enemyVal").textContent = `${rem}마리`;
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("bubblebobble", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function bindPad(id, prop) {
+      const el = $(id);
+      const on = (e) => { e.preventDefault(); audio.unlock(); touchState[prop] = true; el.classList.add("pressed"); };
+      const off = (e) => { e.preventDefault(); touchState[prop] = false; el.classList.remove("pressed"); };
+      el.addEventListener("pointerdown", on);
+      el.addEventListener("pointerup", off);
+      el.addEventListener("pointerleave", off);
+      el.addEventListener("pointercancel", off);
+    }
+    bindPad("padLeft", "left");
+    bindPad("padRight", "right");
+    bindPad("padJump", "jump");
+    bindPad("padFire", "fire");
+
+    $("btnChar").addEventListener("click", () => {
+      audio.unlock();
+      useBob = !useBob;
+      $("btnChar").textContent = useBob ? "🦕" : "🦖";
+      spawnFloatText(player.x, player.y - 20, useBob ? "BOB (2P)" : "BUB (1P)", useBob ? "#38bdf8" : "#4ade80", 11);
+    });
+    $("btnSfx").addEventListener("click", () => {
+      audio.unlock();
+      audio.sfxMuted = !audio.sfxMuted;
+      $("btnSfx").textContent = audio.sfxMuted ? "🔇" : "🔊";
+      $("btnSfx").classList.toggle("on", !audio.sfxMuted);
+    });
+    $("btnBgm").addEventListener("click", () => {
+      audio.unlock();
+      audio.bgmMuted = !audio.bgmMuted;
+      $("btnBgm").classList.toggle("on", !audio.bgmMuted);
+      audio.syncBgm();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      audio.unlock();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+      keys[e.key] = true;
+      if (e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
+      if (e.key === "m" || e.key === "M") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); audio.syncBgm(); }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+
+    function beginGame() {
+      score = 0; totalCleared = 0;
+      player.lives = 3;
+      floatTexts = []; banners = [];
+      running = true; paused = false;
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      loadStage(1);
+      audio.syncBgm();
+    }
+
+    async function finishSession(isManual) {
+      if (!running) return;
+      running = false;
+      audio.syncBgm();
+      cashoutBtn.disabled = true;
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : "GAME OVER";
+      $("goTitle").style.color = isManual ? "#f5c542" : "#f43f5e";
+      $("goScore").textContent = `${score.toLocaleString()} PTS`;
+      $("goMeta").textContent = `ROUND ${stage} · 처치 ${totalCleared}마리`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (ROUND ${stage} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "🫧 게임 종료"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      $("goRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    async function startPaid() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("bubblebobble");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    }
+
+    function startFree() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🫧 무료 연습 모드 (거품 포획 · 연쇄 콤보 · 과일 보너스)";
+      beginGame();
+    }
+
+    startPaidBtn.addEventListener("click", startPaid);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+
+    let lastTs = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+    }
+    beginGame();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

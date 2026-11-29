@@ -11,7 +11,8 @@ const TARGET_SCORES = {
   billiards: 3000,
   worldmap: 3000,
   shmup: 6000,
-  arcade1942: 6000
+  arcade1942: 6000,
+  bubblebobble: 6000
 };
 
 export const ONETORIA = {
