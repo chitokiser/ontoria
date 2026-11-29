@@ -4,16 +4,21 @@ import { supabase, isConfigured } from "./supabase-init.js";
 /* ============================================================
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
-const MIN_EXCHANGE_UGP = 1000000;
+const MIN_GP_RESERVE = 5000;
+const P_TO_USDT_DIVISOR = 10000;
 const LEVEL_POLICIES = [
-  { level: 1, name: "Rookie",   exp: 0,      mult: "×1.0 (기준)" },
-  { level: 2, name: "Bronze",   exp: 1000,   mult: "×2.0 (+100%)" },
-  { level: 3, name: "Silver",   exp: 5000,   mult: "×3.0 (+200%)" },
-  { level: 4, name: "Gold",     exp: 15000,  mult: "×4.0 (+300%)" },
-  { level: 5, name: "Platinum", exp: 40000,  mult: "×5.0 (+400%)" },
-  { level: 6, name: "Diamond",  exp: 100000, mult: "×6.0 (+500%)" },
-  { level: 7, name: "Master",   exp: 250000, mult: "×7.0 (+600%)" }
+  { level: 1,  label: "Lv.1",  dao: false },
+  { level: 2,  label: "Lv.2",  dao: false },
+  { level: 3,  label: "Lv.3",  dao: false },
+  { level: 5,  label: "Lv.5",  dao: true },
+  { level: 10, label: "Lv.10", dao: true },
+  { level: 20, label: "Lv.20", dao: true },
+  { level: 30, label: "Lv.30", dao: true }
 ];
+
+function requiredExpForNext(level) {
+  return Math.pow(2, level) * 10000;
+}
 
 const FALLBACK_GAMES = [
   {
@@ -162,19 +167,21 @@ function initCalculator() {
   lvGrid.innerHTML = LEVEL_POLICIES.map((p) => `
     <button type="button" class="lv-btn ${p.level === selectedLevel ? "active" : ""}" data-level="${p.level}">
       <strong>Lv.${p.level}</strong>
-      <span>${p.name}</span>
+      <span>${p.dao ? "DAO ✓" : "일반"}</span>
     </button>
   `).join("");
 
   rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
-    const perMillion = ((1000000 * p.level) / 1e7).toFixed(2);
+    const ratio = (p.level / 2000).toFixed(4).replace(/0+$/, "");
+    const pPer100k = Math.floor((100000 * p.level) / 2000);
+    const reqExp = p.level <= 10 ? requiredExpForNext(p.level).toLocaleString() : `2^${p.level}×10k`;
     return `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
       <td class="font-display">Lv.${p.level}</td>
-      <td>${p.name}</td>
-      <td class="font-mono">${p.exp.toLocaleString()}</td>
-      <td class="font-mono text-emerald">${perMillion} USDT</td>
-      <td><span class="bonus-pill">${p.mult}</span></td>
+      <td class="font-mono">${reqExp}</td>
+      <td class="font-mono">${ratio}</td>
+      <td class="font-mono text-emerald">${pPer100k.toLocaleString()} P</td>
+      <td><span class="bonus-pill">${p.dao ? "DAO 참여" : "준비중"}</span></td>
     </tr>
   `;
   }).join("");
@@ -199,29 +206,29 @@ function initCalculator() {
 }
 
 function updateCalculator() {
-  const ugpVal = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
+  const gpBalance = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
-
-  // Formula: USDT = (points * level) / 1e7
-  const usdt = Math.floor(((ugpVal * policy.level) / 1e7) * 10000) / 10000;
-  const baseUsdt = Math.floor(((ugpVal * 1) / 1e7) * 10000) / 10000;
-  const extraUsdt = Math.max(0, Math.floor((usdt - baseUsdt) * 10000) / 10000);
+  const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
+  const pEarned = Math.floor((exchangeableGp * policy.level) / 2000);
+  const usdt = pEarned / P_TO_USDT_DIVISOR;
+  const ratio = (policy.level / 2000).toFixed(4).replace(/0+$/, "");
+  const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =
-    `Lv.${policy.level} ${policy.name} (${policy.exp.toLocaleString()}+ EXP)`;
-  document.getElementById("calcUsdtOutput").textContent = `${usdt.toFixed(4)} USDT`;
-  document.getElementById("calcRateOutput").textContent = `(포인트 × Lv.${policy.level}) / 1e7`;
-  document.getElementById("calcBonusOutput").textContent = policy.mult;
-  document.getElementById("calcExtraUsdt").textContent = `+${extraUsdt.toFixed(4)} USDT`;
+    `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : "(Lv.5부터 DAO 참여)"}`;
+  document.getElementById("calcUsdtOutput").textContent = `${pEarned.toLocaleString()} P (${usdt.toFixed(4)} USDT)`;
+  document.getElementById("calcRateOutput").textContent = `${exchangeableGp.toLocaleString()} GP`;
+  document.getElementById("calcBonusOutput").textContent = `${ratio} (×${policy.level}배)`;
+  document.getElementById("calcExtraUsdt").textContent = nextExp;
 
   const noticeEl = document.getElementById("calcMinNotice");
   if (noticeEl) {
-    if (ugpVal < MIN_EXCHANGE_UGP) {
+    if (gpBalance <= MIN_GP_RESERVE) {
       noticeEl.style.color = "#fda4af";
-      noticeEl.innerHTML = `⚠️ 최소 환전 가능 수량은 <strong>1,000,000p (UGP)</strong>입니다. (현재 ${(MIN_EXCHANGE_UGP - ugpVal).toLocaleString()}p 부족)`;
+      noticeEl.innerHTML = `⚠️ 최소 <strong>5,000 GP</strong>는 반드시 남겨야 합니다. 5,000 GP를 초과한 잔액부터 P로 교환 가능합니다.`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 환전 가능 수량입니다. 공식 <code>(포인트 × 레벨) / 1e7</code>로 정산됩니다.`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (기본 비율 10,000 P = 1 USDT)`;
     }
   }
 
@@ -312,10 +319,11 @@ async function syncWithSupabase() {
     // 2) Load DAO Proposals
     await loadDaoProposals();
 
-    // 3) Waitlist live count via safe RPC
-    const { data: wlCount, error: countErr } = await supabase.rpc("get_onetoria_waitlist_count");
-    if (!countErr && typeof wlCount === "number") {
-      document.getElementById("statWaitlistCount").textContent = `${(1240 + wlCount).toLocaleString()}+`;
+    // 3) Live Jackpot total for hero metric
+    const { data: jp } = await supabase.rpc("get_jackpot_summary");
+    const jpEl = document.getElementById("statJackpotGp");
+    if (jpEl && jp && typeof jp.totalBalanceGp === "number") {
+      jpEl.textContent = `${Number(jp.totalBalanceGp).toLocaleString()} GP`;
     }
 
     pill.classList.remove("offline");
@@ -481,18 +489,18 @@ function updateWalletUI() {
   const wlWalletInput = document.getElementById("wlWallet");
 
   if (connectedWallet) {
-    btn.textContent = `🦊 ${shortenAddress(connectedWallet)}`;
+    if (btn) btn.textContent = `🦊 ${shortenAddress(connectedWallet)}`;
     if (modalWallet) modalWallet.textContent = connectedWallet;
     if (wlWalletInput && !wlWalletInput.value) wlWalletInput.value = connectedWallet;
   } else {
-    btn.textContent = "지갑 연결";
+    if (btn) btn.textContent = "지갑 연결";
     if (modalWallet) modalWallet.textContent = "미연결 (상단 지갑 연결 버튼 이용)";
   }
 }
 
 function initWallet() {
   updateWalletUI();
-  document.getElementById("walletConnectBtn").addEventListener("click", async () => {
+  document.getElementById("walletConnectBtn")?.addEventListener("click", async () => {
     if (typeof window.ethereum === "undefined") {
       showToast("🦊 MetaMask 등 Web3 지갑 확장이 설치되어 있지 않습니다. 사전등록 폼에 주소를 직접 입력할 수 있습니다.");
       return;

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>시스템 관리자 | ONETORIA Economy &amp; DAO Admin</title>
+  <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/css/style.css" />
+  <style>
+    .ad-wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 80px; }
+    .ad-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .ad-kpi { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 18px; }
+    .ad-kpi small { display: block; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 4px; }
+    .ad-kpi strong { font-family: var(--font-display); font-size: 1.3rem; }
+    .ad-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: rgba(4,8,18,0.65); border: 1px solid var(--border-subtle); margin-bottom: 8px; font-size: 0.85rem; }
+    @media (max-width: 760px) { .ad-kpis { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="./index.html" class="nav-brand">
+        <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA" class="nav-logo-img" />
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">ONETORIA ADMIN</span>
+          <span class="nav-brand-sub">ECONOMY · EXCHANGE · AUDIT</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="./mypage.html" class="btn btn-cyan-outline btn-sm">마이페이지</a>
+        <a href="./index.html" class="btn btn-ghost btn-sm">메인</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="ad-wrap">
+    <div id="adDenied" class="card" style="display:none; text-align:center; padding:48px 20px;">
+      <h2>🔒 관리자 권한이 필요합니다</h2>
+      <p style="color:var(--text-secondary); margin: 10px 0 20px;">운영자 계정(<code>daguri75@gmail.com</code>)으로 로그인한 뒤 접속해 주세요.</p>
+      <a href="./index.html" class="btn btn-gold">메인으로 이동</a>
+    </div>
+
+    <div id="adMain" style="display:none;">
+      <div class="ad-kpis">
+        <div class="ad-kpi"><small>총 가입 회원</small><strong class="text-cyan" id="kUsers">0</strong></div>
+        <div class="ad-kpi"><small>총 GP 유통량</small><strong class="text-gold" id="kGp">0 GP</strong></div>
+        <div class="ad-kpi"><small>총 P 잔액</small><strong id="kP">0 P</strong></div>
+        <div class="ad-kpi"><small>공동 잭팟 잔액</small><strong class="text-emerald" id="kJp">0 GP</strong></div>
+      </div>
+
+      <!-- Policy Settings -->
+      <section class="card card-gold" style="margin-bottom:20px;">
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">⚙️ 경제 정책 파라미터 설정 (감사 로그 자동 기록)</h2>
+        <div id="settingsList"></div>
+      </section>
+
+      <!-- USDT Withdrawal Orders -->
+      <section class="card" style="margin-bottom:20px;">
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">💵 P → USDT 출금 정산 신청 관리</h2>
+        <div id="ordersList"></div>
+      </section>
+
+      <!-- Audit Logs -->
+      <section class="card">
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">📜 관리자 감사 로그 (Audit Logs)</h2>
+        <div id="auditList"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { supabase } from "./assets/js/supabase-init.js";
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const showToast = (m) => { const el = document.getElementById("toast"); el.textContent = m; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3200); };
+
+    async function loadAdmin() {
+      const { data, error } = await supabase.rpc("admin_get_overview");
+      if (error || !data?.ok) {
+        document.getElementById("adDenied").style.display = "block";
+        document.getElementById("adMain").style.display = "none";
+        return;
+      }
+      document.getElementById("adDenied").style.display = "none";
+      document.getElementById("adMain").style.display = "block";
+
+      document.getElementById("kUsers").textContent = `${Number(data.totalUsers || 0).toLocaleString()}명`;
+      document.getElementById("kGp").textContent = `${Number(data.totalGpCirculation || 0).toLocaleString()} GP`;
+      document.getElementById("kP").textContent = `${Number(data.totalPCirculation || 0).toLocaleString()} P`;
+      document.getElementById("kJp").textContent = `${Number(data.jackpotGp || 0).toLocaleString()} GP`;
+
+      const settings = data.settings || [];
+      document.getElementById("settingsList").innerHTML = settings.map((s) => `
+        <div class="ad-row">
+          <div><strong>${esc(s.key)}</strong><div style="font-size:0.76rem; color:var(--text-muted);">${esc(s.description)}</div></div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input class="form-control font-mono" style="width:140px; padding:6px 10px;" id="set_${esc(s.key)}" type="number" step="any" value="${s.value_num}" />
+            <button class="btn btn-cyan-outline btn-sm save-set-btn" data-key="${esc(s.key)}" type="button">변경</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".save-set-btn").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const key = b.dataset.key;
+          const val = Number(document.getElementById(`set_${key}`).value);
+          const { data: r } = await supabase.rpc("admin_update_setting", { p_key: key, p_val: val, p_memo: "Admin UI update" });
+          showToast(r?.ok ? `✅ ${key} = ${val} 저장 완료` : `❌ ${r?.error || "오류"}`);
+          loadAdmin();
+        });
+      });
+
+      const orders = data.pendingOrders || [];
+      document.getElementById("ordersList").innerHTML = orders.length ? orders.map((o) => `
+        <div class="ad-row">
+          <div>
+            <strong>${esc(o.nickname)} (${esc(o.email)})</strong> —
+            <span class="text-cyan font-mono">${Number(o.p_amount).toLocaleString()} P</span> →
+            <span class="text-emerald font-mono">${Number(o.net_usdt).toFixed(4)} USDT</span>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(o.wallet_address)} · 상태: <strong>${esc(o.status)}</strong></div>
+          </div>
+          ${o.status === "PENDING" ? `
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-gold btn-sm proc-btn" data-id="${esc(o.id)}" data-act="APPROVE" type="button">승인(지급)</button>
+              <button class="btn btn-ghost btn-sm proc-btn" data-id="${esc(o.id)}" data-act="CANCEL" type="button">취소(복구)</button>
+            </div>
+          ` : `<span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);">${esc(o.status)}</span>`}
+        </div>
+      `).join("") : `<div style="color:var(--text-muted);">출금 신청이 없습니다.</div>`;
+
+      document.querySelectorAll(".proc-btn").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const { data: r } = await supabase.rpc("admin_process_exchange_order", { p_order_id: b.dataset.id, p_action: b.dataset.act, p_memo: "Admin processed" });
+          showToast(r?.ok ? `✅ 처리 완료 (${r.status})` : `❌ ${r?.error || "오류"}`);
+          loadAdmin();
+        });
+      });
+
+      const logs = data.auditLogs || [];
+      document.getElementById("auditList").innerHTML = logs.length ? logs.map((l) => `
+        <div class="ad-row">
+          <div><strong>${esc(l.action)}</strong> <span class="font-mono text-cyan">${esc(l.target_id || "")}</span></div>
+          <span style="font-size:0.74rem; color:var(--text-muted);">${new Date(l.created_at).toLocaleString("ko-KR")}</span>
+        </div>
+      `).join("") : `<div style="color:var(--text-muted);">감사 로그가 없습니다.</div>`;
+    }
+
+    loadAdmin();
+  </script>
+</body>
+</html>

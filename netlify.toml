@@ -12,6 +12,16 @@
   to = "/mypage.html"
   status = 200
 
+[[redirects]]
+  from = "/tournaments"
+  to = "/tournaments.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200
+
 [[headers]]
   for = "/assets/js/*"
   [headers.values]

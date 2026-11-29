@@ -31,17 +31,17 @@
         <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Logo" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="nav-brand-name">ONETORIA</span>
-          <span class="nav-brand-sub">BNB CHAIN · P2E &amp; DAO</span>
+          <span class="nav-brand-sub">opBNB CHAIN · GP → P → USDT</span>
         </div>
       </a>
 
       <ul class="nav-links" id="navLinks">
         <li><a href="./games.html" class="nav-link-highlight">🎮 게임</a></li>
-        <li><a href="#calculator">환전율</a></li>
+        <li><a href="./tournaments.html">🏆 대회·잭팟</a></li>
+        <li><a href="#calculator">GP→P→USDT</a></li>
         <li><a href="#dao">DAO</a></li>
-        <li><a href="#developers">SDK</a></li>
-        <li class="mobile-only-nav"><button class="btn btn-cyan-outline btn-sm" id="walletConnectBtn" type="button" style="width:100%;">🦊 지갑 연결</button></li>
-        <li class="mobile-only-nav"><a href="#waitlist" class="btn btn-gold btn-sm" style="width:100%;">⚡ 사전등록</a></li>
+        <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤 마이페이지</a></li>
+        <li class="mobile-only-nav"><a href="./tournaments.html" class="btn btn-gold btn-sm" style="width:100%;">🏆 주간 대회·잭팟</a></li>
       </ul>
 
       <div class="nav-actions">
@@ -64,38 +64,38 @@
       <div class="container hero-grid">
         <div>
           <div class="hero-tag-row">
-            <span class="hero-pill">⚡ BNB Smart Chain</span>
-            <span class="hero-pill cyan">🎮 Open Source + External SDK</span>
+            <span class="hero-pill">⚡ opBNB Chain · Economy v1.0</span>
+            <span class="hero-pill cyan">🎁 가입 즉시 5,000 GP 지급</span>
           </div>
 
-          <p class="hero-slogan">PLAY · EARN · WITH ONE TOKEN</p>
+          <p class="hero-slogan">PLAY · GP → P → USDT · DAO</p>
           <h1 class="hero-title">
-            게임 포인트는 <span class="gradient-text-gold">USDT로</span>,<br />
-            <span class="gradient-text-cyan">DAO 기여도</span>는<br />
-            더 큰 포인트 보상으로.
+            게임으로 <span class="gradient-text-gold">GP</span>를 모으고,<br />
+            레벨업해 <span class="gradient-text-cyan">P · USDT</span>로,<br />
+            Lv.5부터 <span class="gradient-text-gold">DAO</span>로.
           </h1>
           <p class="hero-desc">
-            어떤 게임을 플레이하든 하나의 통합 포인트(<strong>UGP</strong>)로 쌓여 <strong>USDT로 직접 교환</strong>할 수 있습니다.
-            단순 플레이에 그치지 않고 <strong>DAO 투표·제안·생태계 기여</strong>에 참여할수록 <strong>추가 포인트 보너스</strong>가 더해집니다.
+            모든 게임의 경제적 가치를 하나로 통합합니다. 게임 참여와 유저 개설 대회로 <strong>GP</strong>를 획득하고,
+            <strong>EXP</strong>로 레벨을 올려 더 유리한 비율로 <strong>P → USDT</strong>로 정산하세요.
           </p>
 
           <div class="hero-cta-group">
-            <a href="./games.html" class="btn btn-gold btn-lg">🎮 지금 바로 게임 플레이 (UGP 적립)</a>
-            <a href="#calculator" class="btn btn-cyan-outline btn-lg">💎 레벨별 USDT 환전 계산기</a>
+            <a href="./games.html" class="btn btn-gold btn-lg">🎮 지금 바로 게임 플레이</a>
+            <a href="./tournaments.html" class="btn btn-cyan-outline btn-lg">🏆 유저 대회 · 잭팟 보기</a>
           </div>
 
           <div class="hero-metrics">
             <div class="metric-item">
-              <span class="metric-value text-gold" id="statWaitlistCount">1,240+</span>
-              <span class="metric-label">사전등록 게이머 (Live DB)</span>
+              <span class="metric-value text-gold" id="statJackpotGp">1,000,000+ GP</span>
+              <span class="metric-label">실시간 공동 잭팟 풀 (Live)</span>
             </div>
             <div class="metric-item">
-              <span class="metric-value text-cyan" id="statGamesCount">6+</span>
-              <span class="metric-label">연동 예정 게임 타이틀</span>
+              <span class="metric-value text-cyan">5,000 GP</span>
+              <span class="metric-label">최초 가입 기본 준비금</span>
             </div>
             <div class="metric-item">
-              <span class="metric-value text-emerald" id="statMaxBonus">×7.0배</span>
-              <span class="metric-label">Lv.7 Master 환전 배율</span>
+              <span class="metric-value text-emerald">Lv.5+</span>
+              <span class="metric-label">DAO 투표 · 잭팟 집행 자격</span>
             </div>
           </div>
         </div>
@@ -130,59 +130,59 @@
     <section id="ecosystem">
       <div class="container">
         <div class="section-header">
-          <span class="section-badge gold">UNIFIED ARCHITECTURE</span>
-          <h2 class="section-title">지속 가능한 P2E를 위한 <span class="gradient-text-gold">3대 자산 분리</span> 설계</h2>
+          <span class="section-badge gold">ONETORIA ECONOMY v1.0</span>
+          <h2 class="section-title">게임 → <span class="gradient-text-gold">GP → P → USDT</span> 통합 경제 순환</h2>
           <p class="section-desc">
-            게임 플레이마다 가스비가 발생하지 않도록 포인트 원장과 온체인 정산 금고를 명확히 분리했습니다.
+            GP(게임), P(교환), USDT(opBNB 정산), EXP(레벨 성장)를 별도 원장으로 분리하여 게임이 1,000개로 늘어나도 안정적인 경제를 유지합니다.
           </p>
         </div>
 
         <div class="assets-grid">
           <div class="card card-gold asset-card">
             <div class="asset-badge-row">
-              <span class="asset-symbol text-gold">UGP</span>
-              <span class="asset-layer">OFF-CHAIN LEDGER</span>
+              <span class="asset-symbol text-gold">GP</span>
+              <span class="asset-layer">GAME POINT</span>
             </div>
-            <h3 style="margin-bottom: 8px;">Universal Game Point</h3>
+            <h3 style="margin-bottom: 8px;">통합 게임 화폐</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              모든 연동 게임에서 공통으로 획득하는 유일한 통합 보상 포인트입니다. (ICO·사전판매 없음)
+              가입 시 5,000 GP 지급. 모든 게임 입장료(총상금의 1/1000)와 유저 대회 개설·보상에 공통 사용합니다.
             </p>
             <ul class="asset-list">
-              <li>플레이 시 가스비 0원, 초고속 적립</li>
-              <li>이중 기록 원장 + 멱등성 키(Idempotency)</li>
-              <li>부정행위 감지 시 환전 전 자동 보류</li>
+              <li>최초 가입 5,000 GP (최소 보유 의무)</li>
+              <li>유저 대회 개설 최소 1,000,000 GP 예치</li>
+              <li>참가비 70% 개설자 수익 · 30% 잭팟 적립</li>
             </ul>
           </div>
 
           <div class="card card-cyan asset-card cyan">
             <div class="asset-badge-row">
-              <span class="asset-symbol text-cyan">OTG</span>
-              <span class="asset-layer">GOVERNANCE (PHASED)</span>
+              <span class="asset-symbol text-cyan">P</span>
+              <span class="asset-layer">EXCHANGE POINT</span>
             </div>
-            <h3 style="margin-bottom: 8px;">ONETORIA Governance</h3>
+            <h3 style="margin-bottom: 8px;">레벨 차등 교환 포인트</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              플랫폼 보상 정책, 레벨별 교환율, 신규 게임 승인을 의결하는 DAO 거버넌스 체계입니다.
+              보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 더 많은 P를 받습니다.
             </p>
             <ul class="asset-list">
-              <li>초기 멀티시그 → 단계적 DAO 완전 전환</li>
-              <li>TimelockController 기반 지연 실행 보안</li>
-              <li>법률 적합성 검증 후 토큰 거버넌스 확장</li>
+              <li>공식: P = ⌊(GP - 5,000) × Level / 2,000⌋</li>
+              <li>Lv.1(0.0005) → Lv.10(0.005) → Lv.30(0.015)</li>
+              <li>GP 차감 및 P 지급 원자적 이중 원장 기록</li>
             </ul>
           </div>
 
           <div class="card asset-card emerald">
             <div class="asset-badge-row">
               <span class="asset-symbol text-emerald">USDT</span>
-              <span class="asset-layer">BNB SMART CHAIN</span>
+              <span class="asset-layer">opBNB CHAIN</span>
             </div>
-            <h3 style="margin-bottom: 8px;">On-Chain Settlement</h3>
+            <h3 style="margin-bottom: 8px;">외부 정산 &amp; Lv.5+ DAO</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              승인된 환전 요청에 대해 BNB Smart Chain 스마트 컨트랙트 금고에서 투명하게 정산합니다.
+              교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.5(누적 30만 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
             </p>
             <ul class="asset-list">
-              <li>레벨별 차등 교환율 적용 (최대 +66.7%)</li>
-              <li>금고 커버리지(Coverage) 실시간 연동</li>
-              <li>요청 ID 온체인 기록으로 중복 지급 원천 차단</li>
+              <li>기본 공식: USDT = P / 10,000 (10만 P = 10 USDT)</li>
+              <li>EXP 레벨업: 2^현재레벨 × 10,000 (초과분 이월)</li>
+              <li>신규 추천 성공 시 +5,000 EXP 지급</li>
             </ul>
           </div>
         </div>
@@ -268,10 +268,10 @@
     <section id="calculator">
       <div class="container">
         <div class="section-header">
-          <span class="section-badge gold">LEVEL-BASED EXCHANGE RATE</span>
-          <h2 class="section-title">레벨이 높을수록 커지는 <span class="gradient-text-gold">USDT 환전 보너스</span></h2>
+          <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
+          <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
           <p class="section-desc">
-            장기 플레이어에게 더 큰 보상을 제공합니다. 보유 UGP와 레벨을 선택해 예상 정산액을 시뮬레이션해 보세요.
+            최소 5,000 GP를 남긴 나머지 GP를 <code>GP × Level / 2,000</code> 공식으로 P로 교환하고, <code>P / 10,000</code>으로 USDT를 정산합니다.
           </p>
         </div>
 
@@ -279,68 +279,67 @@
           <div class="card calc-panel">
             <div class="calc-input-group">
               <div class="calc-label-row">
-                <label for="ugpInput">환전할 UGP 수량 <span class="text-gold" style="font-size:0.78rem;">(1,000,000p부터 가능)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">USDT = (포인트 × 레벨) / 1e7</span>
+                <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(5,000 GP 보유 의무)</span></label>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5000) × Lv / 2000⌋</span>
               </div>
               <div class="ugp-input-wrap">
-                <input type="number" id="ugpInput" value="1000000" min="1000000" max="1000000000" step="100000" />
-                <span class="ugp-unit">UGP</span>
+                <input type="number" id="ugpInput" value="105000" min="5000" max="1000000000" step="10000" />
+                <span class="ugp-unit">GP</span>
               </div>
               <div class="quick-amounts">
-                <button class="quick-btn" data-ugp="1000000" type="button">1,000,000</button>
-                <button class="quick-btn" data-ugp="2000000" type="button">2,000,000</button>
-                <button class="quick-btn" data-ugp="5000000" type="button">5,000,000</button>
-                <button class="quick-btn" data-ugp="10000000" type="button">10,000,000</button>
-                <button class="quick-btn" data-ugp="50000000" type="button">50,000,000</button>
+                <button class="quick-btn" data-ugp="105000" type="button">105,000 GP</button>
+                <button class="quick-btn" data-ugp="505000" type="button">505,000 GP</button>
+                <button class="quick-btn" data-ugp="1005000" type="button">1,005,000 GP</button>
+                <button class="quick-btn" data-ugp="10005000" type="button">10,005,000 GP</button>
               </div>
             </div>
 
             <div class="calc-label-row" style="margin-bottom: 10px;">
-              <span>사용자 레벨 선택</span>
-              <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5 Platinum (40,000+ EXP)</span>
+              <span>회원 레벨 선택 (상한 없음)</span>
+              <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5 (DAO 참여 자격)</span>
             </div>
 
             <div class="level-selector-grid" id="levelSelectorGrid">
-              <!-- Generated by JS -->
+              <!-- Generated by JS: Lv.1, 2, 3, 5, 10, 20, 30 -->
             </div>
 
             <div class="calc-result-box">
               <div class="result-main">
-                <span style="color: var(--text-secondary); font-weight: 600;">예상 정산 금액</span>
-                <span class="result-usdt" id="calcUsdtOutput">0.5000 USDT</span>
+                <span style="color: var(--text-secondary); font-weight: 600;">지급 P / 예상 USDT</span>
+                <span class="result-usdt" id="calcUsdtOutput">250 P (0.0250 USDT)</span>
               </div>
               <div class="result-meta-grid">
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">적용 공식</div>
-                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">(포인트 × Lv.5) / 1e7</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">실제 교환 가능 GP</div>
+                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">100,000 GP</div>
                 </div>
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">Lv.1 대비 배율</div>
-                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">×5.0배 (+400%)</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">GP → P 비율</div>
+                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">0.0025 (×5배)</div>
                 </div>
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">추가 획득분</div>
-                  <div class="font-mono text-cyan" style="font-weight: 700;" id="calcExtraUsdt">+0.4000 USDT</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">다음 레벨 필요 EXP</div>
+                  <div class="font-mono text-cyan" style="font-weight: 700;" id="calcExtraUsdt">320,000 EXP</div>
                 </div>
               </div>
             </div>
 
             <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ 환전은 최소 <strong>1,000,000p (UGP)</strong>부터 신청 가능하며, 공식 <code>(포인트 × 레벨) / 1e7</code>로 정산됩니다.
+              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P → USDT 비율(기본 <code>10,000 P = 1 USDT</code>)은 관리자 모드에서 설정 가능합니다.
             </p>
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 14px;">Lv.1 ~ Lv.7 게임포인트 환전 정책표</h3>
+            <h3 style="margin-bottom: 14px;">레벨별 필요 EXP (2<sup>Lv</sup>×10,000) &amp; 100,000 GP 교환표</h3>
             <div style="overflow-x: auto;">
               <table class="rate-table">
                 <thead>
                   <tr>
                     <th>레벨</th>
-                    <th>등급명</th>
-                    <th>누적 EXP</th>
-                    <th>1,000,000p 환전</th>
-                    <th>배율</th>
+                    <th>다음 레벨 EXP</th>
+                    <th>GP→P 비율</th>
+                    <th>10만 GP → P</th>
+                    <th>DAO</th>
                   </tr>
                 </thead>
                 <tbody id="rateTableBody">

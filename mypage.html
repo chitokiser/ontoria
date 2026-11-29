@@ -3,78 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>마이페이지 | ONETORIA — 내 UGP 지갑 · USDT 환전 · 추천인 네트워크</title>
-  <meta name="description" content="ONETORIA 마이페이지 — 내 UGP 잔액, 레벨/EXP, DAO 기여도, USDT 환전 신청, 친구 초대 코드 및 거래 원장 확인." />
+  <title>마이페이지 | ONETORIA — GP · P · USDT 지갑 &amp; 추천인</title>
   <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
   <link rel="apple-touch-icon" href="./logo/onetoria_logo_1795838569874.jpg" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <meta name="theme-color" content="#050a18" />
   <meta name="apple-mobile-web-app-title" content="ONETORIA" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <style>
-    .mp-wrap { max-width: 980px; margin: 0 auto; padding: 28px 16px 80px; }
+    .mp-wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
     .mp-stack { display: flex; flex-direction: column; gap: 20px; }
-    .mp-card {
-      background: var(--bg-card); border: 1px solid var(--border-subtle);
-      border-radius: 18px; padding: 24px; backdrop-filter: blur(12px);
-    }
+    .mp-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 18px; padding: 24px; backdrop-filter: blur(12px); }
     .mp-card.gold { border-color: var(--border-gold); box-shadow: var(--shadow-gold); }
     .mp-card.cyan { border-color: var(--border-cyan); }
-    .mp-sec-title { font-size: 1.15rem; font-weight: 800; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-
-    .mp-profile-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-    .mp-avatar-row { display: flex; align-items: center; gap: 14px; }
-    .mp-avatar {
-      width: 54px; height: 54px; border-radius: 16px;
-      background: linear-gradient(135deg, var(--gold), var(--cyan));
-      color: #050a14; font-family: var(--font-display); font-weight: 900; font-size: 1.4rem;
-      display: grid; place-items: center; flex-shrink: 0;
-    }
+    .mp-sec-title { font-size: 1.12rem; font-weight: 800; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .mp-profile-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .mp-avatar-row { display: flex; align-items: center; gap: 12px; }
+    .mp-avatar { width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(135deg, var(--gold), var(--cyan)); color: #050a14; font-family: var(--font-display); font-weight: 900; font-size: 1.35rem; display: grid; place-items: center; }
     .mp-exp-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 8px; }
     .mp-exp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--gold)); transition: width 0.4s; }
-
     .mp-wallet-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-    .mp-stat-box {
-      padding: 16px; border-radius: 14px;
-      background: rgba(4, 8, 18, 0.72); border: 1px solid var(--border-subtle);
-    }
-    .mp-stat-box small { display: block; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 4px; }
-    .mp-stat-box strong { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; }
-
-    .mp-ref-box {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-      padding: 14px 16px; border-radius: 14px;
-      background: rgba(245, 197, 66, 0.08); border: 1px solid var(--border-gold);
-      margin-bottom: 16px;
-    }
-    .mp-ref-code { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: var(--gold-light); letter-spacing: 0.06em; }
-
-    .mp-list { display: flex; flex-direction: column; gap: 8px; }
-    .mp-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      padding: 12px 14px; border-radius: 12px;
-      background: rgba(4, 8, 18, 0.6); border: 1px solid var(--border-subtle);
-      font-size: 0.86rem;
-    }
-    .mp-badge {
-      padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
-      background: rgba(0, 229, 255, 0.14); color: var(--cyan);
-    }
-    .mp-badge.pending { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); }
-    .mp-badge.plus { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
-    .mp-badge.minus { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
-
+    .mp-stat-box { padding: 15px; border-radius: 14px; background: rgba(4,8,18,0.72); border: 1px solid var(--border-subtle); }
+    .mp-stat-box small { display: block; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 4px; }
+    .mp-stat-box strong { font-family: var(--font-display); font-size: 1.12rem; font-weight: 800; }
     .mp-inline-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
-
+    .mp-inline-2 { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+    .mp-ref-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; border-radius: 14px; background: rgba(245,197,66,0.08); border: 1px solid var(--border-gold); margin-bottom: 14px; }
+    .mp-ref-code { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; color: var(--gold-light); letter-spacing: 0.06em; }
+    .mp-list { display: flex; flex-direction: column; gap: 8px; }
+    .mp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 14px; border-radius: 12px; background: rgba(4,8,18,0.62); border: 1px solid var(--border-subtle); font-size: 0.85rem; }
+    .mp-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono); background: rgba(0,229,255,0.14); color: var(--cyan); }
+    .mp-badge.pending { background: rgba(245,197,66,0.16); color: var(--gold-light); }
+    .mp-badge.plus { background: rgba(16,185,129,0.16); color: #6ee7b7; }
+    .mp-badge.minus { background: rgba(244,63,94,0.16); color: #fda4af; }
     @media (max-width: 760px) {
       .mp-wallet-grid { grid-template-columns: repeat(2, 1fr); }
-      .mp-inline-form { grid-template-columns: 1fr; }
-      .mp-card { padding: 18px 16px; }
-      .mp-stat-box strong { font-size: 1.05rem; }
+      .mp-inline-form, .mp-inline-2 { grid-template-columns: 1fr; }
+      .mp-card { padding: 18px 15px; }
     }
   </style>
 </head>
@@ -88,11 +54,12 @@
         <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="nav-brand-name">ONETORIA</span>
-          <span class="nav-brand-sub">MY PAGE · WALLET &amp; REFERRAL</span>
+          <span class="nav-brand-sub">MY PAGE · GP → P → USDT</span>
         </div>
       </a>
       <div class="nav-actions">
         <a href="./games.html" class="btn btn-gold btn-sm">🎮 게임</a>
+        <a href="./tournaments.html" class="btn btn-cyan-outline btn-sm">🏆 대회</a>
         <a href="./index.html" class="btn btn-ghost btn-sm">메인</a>
       </div>
     </div>
@@ -103,17 +70,17 @@
     <section id="mpGuest" class="mp-card gold" style="display:none; text-align:center; padding: 48px 20px;">
       <h2 style="margin-bottom: 10px;">로그인이 필요합니다</h2>
       <p style="color: var(--text-secondary); margin-bottom: 22px;">
-        ONETORIA 통합 계정으로 로그인하면 내 UGP 지갑, USDT 환전 신청, 추천인 네트워크를 이용할 수 있습니다.
+        ONETORIA 통합 계정으로 로그인하면 가입 즉시 <strong>5,000 GP</strong>가 지급되며 GP → P → USDT 교환과 대회·DAO에 참여할 수 있습니다.
       </p>
       <a href="./index.html" class="btn btn-gold">메인 페이지에서 로그인 / 회원가입</a>
     </section>
 
-    <!-- Mandatory Referrer Completion View -->
+    <!-- Onboarding View -->
     <section id="mpNeedRef" class="mp-card gold" style="display:none; max-width: 520px; margin: 0 auto;">
-      <span class="section-badge gold" style="margin-bottom: 10px;">필수 가입 절차</span>
-      <h2 style="margin-bottom: 8px;">추천인 등록 후 마이페이지가 열립니다</h2>
+      <span class="section-badge gold" style="margin-bottom: 10px;">가입 완료 절차</span>
+      <h2 style="margin-bottom: 8px;">추천인 확인 후 5,000 GP를 받으세요</h2>
       <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 18px;">
-        ONETORIA는 <strong>추천인 필수 가입제</strong>입니다. 추천인 코드 확인 시 <strong>웰컴 +500 UGP</strong>가 즉시 지급됩니다.
+        추천인이 없으면 기본 추천인(<code>bestwinner167@gmail.com</code>)이 자동 연결됩니다. 가입 완료 시 <strong>5,000 GP</strong> 지급, 추천인에게 <strong>+5,000 EXP</strong>가 적립됩니다.
       </p>
       <form id="mpRefForm">
         <div class="form-group">
@@ -123,16 +90,15 @@
         <div class="form-group">
           <label for="mpOnboardRef">추천인 코드 또는 이메일 (비워두면 자동 지정)</label>
           <input class="form-control font-mono" id="mpOnboardRef" type="text" placeholder="없으면 bestwinner167@gmail.com 자동 지정" />
-          <small style="font-size:0.76rem; color:var(--text-muted);">추천인이 없으면 <code class="text-gold">bestwinner167@gmail.com</code>이 자동 추천인으로 연결됩니다.</small>
         </div>
-        <button class="btn btn-gold" type="submit" style="width:100%;" id="mpRefSubmitBtn">✅ 추천인 등록 완료 (+500 UGP)</button>
+        <button class="btn btn-gold" type="submit" style="width:100%;" id="mpRefSubmitBtn">✅ 가입 완료하고 5,000 GP 받기</button>
         <div class="form-feedback" id="mpRefFeedback"></div>
       </form>
     </section>
 
-    <!-- Main Signed-in Dashboard -->
+    <!-- Signed-in Dashboard -->
     <div id="mpDashboard" class="mp-stack" style="display:none;">
-      <!-- 1. Profile & Level / DAO Contribution -->
+      <!-- 1. Profile & Level / EXP -->
       <section class="mp-card gold">
         <div class="mp-profile-top">
           <div class="mp-avatar-row">
@@ -140,130 +106,129 @@
             <div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <h1 id="mpNickname" style="font-size: 1.35rem; font-weight: 900;">Player</h1>
-                <span class="mp-badge" id="mpLevelBadge">Lv.1 Rookie</span>
+                <span class="mp-badge" id="mpLevelBadge">Lv.1</span>
+                <span class="mp-badge plus" id="mpDaoBadge" style="display:none;">🏛️ DAO 참여 가능</span>
               </div>
               <div id="mpEmail" style="font-size: 0.82rem; color: var(--text-secondary);"></div>
             </div>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="./admin.html" class="btn btn-cyan-outline btn-sm" id="mpAdminBtn" style="display:none;">⚙️ 관리자 모드</a>
             <button class="btn btn-ghost btn-sm" id="mpLogoutBtn" type="button">로그아웃</button>
           </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary);">
-          <span id="mpExpText">누적 EXP: 0</span>
-          <span class="text-gold" id="mpDaoScore">🏛️ DAO 기여도: 0점</span>
+        <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary); flex-wrap:wrap; gap:6px;">
+          <span id="mpExpText">현재 EXP: 0 / 다음 레벨 필요: 20,000 EXP</span>
+          <span class="text-gold" id="mpTotalExpText">총 누적 EXP: 0</span>
         </div>
-        <div class="mp-exp-bar"><div class="mp-exp-fill" id="mpExpFill" style="width: 5%;"></div></div>
+        <div class="mp-exp-bar"><div class="mp-exp-fill" id="mpExpFill" style="width: 3%;"></div></div>
 
         <form id="mpProfileForm" class="mp-inline-form" style="margin-top: 18px;">
           <div class="form-group" style="margin-bottom:0;">
-            <label for="mpEditNick">닉네임 변경</label>
-            <input class="form-control" id="mpEditNick" type="text" placeholder="새 닉네임" />
+            <label for="mpEditNick">닉네임</label>
+            <input class="form-control" id="mpEditNick" type="text" placeholder="닉네임" />
           </div>
           <div class="form-group" style="margin-bottom:0;">
-            <label for="mpEditWallet">BSC (USDT) 수취 지갑 주소</label>
+            <label for="mpEditWallet">opBNB / BSC 수취 지갑 주소</label>
             <input class="form-control font-mono" id="mpEditWallet" type="text" placeholder="0x..." />
           </div>
-          <button class="btn btn-cyan-outline" type="submit" id="mpSaveProfileBtn">저장</button>
+          <button class="btn btn-cyan-outline" type="submit">저장</button>
         </form>
       </section>
 
-      <!-- 2. Wallet Summary -->
+      <!-- 2. Economy Balances (GP / P / Locked P / Est USDT) -->
       <section class="mp-card cyan">
         <div class="mp-sec-title">
-          <span>💎 내 자산 지갑 (UGP → USDT)</span>
-          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">적용 환율: 1,500 UGP / 1 USDT</span>
+          <span>💎 ONETORIA 통합 지갑 (GP · P · USDT)</span>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">GP→P: Lv.1/2000 · P→USDT: 1/10,000</span>
         </div>
         <div class="mp-wallet-grid">
           <div class="mp-stat-box">
-            <small>사용 가능 UGP</small>
-            <strong class="text-gold" id="mpAvailUgp">0 UGP</strong>
+            <small>보유 GP (최소 5,000 유지)</small>
+            <strong class="text-gold" id="mpGpBal">5,000 GP</strong>
           </div>
           <div class="mp-stat-box">
-            <small>환전 심사 중 (Locked)</small>
-            <strong class="text-cyan" id="mpLockedUgp">0 UGP</strong>
+            <small>교환 가능 GP</small>
+            <strong id="mpExchGp">0 GP</strong>
           </div>
           <div class="mp-stat-box">
-            <small>누적 획득 UGP</small>
-            <strong id="mpTotalUgp">0 UGP</strong>
+            <small>보유 P (교환 포인트)</small>
+            <strong class="text-cyan" id="mpPBal">0 P</strong>
           </div>
           <div class="mp-stat-box">
-            <small>예상 교환 USDT</small>
+            <small>출금 대기 P / 예상 USDT</small>
             <strong class="text-emerald" id="mpEstUsdt">0.0000 USDT</strong>
           </div>
         </div>
       </section>
 
-      <!-- 3. USDT Exchange Request -->
+      <!-- 3. Step 1: GP -> P Instant Exchange -->
       <section class="mp-card">
         <div class="mp-sec-title">
-          <span>💵 UGP → USDT 환전 신청</span>
-          <span style="font-size:0.78rem; color:var(--text-muted);">1,000,000p부터 가능 · 공식: (포인트 × 레벨) / 1e7</span>
+          <span>🔄 1단계: GP → P 즉시 교환</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);">공식: ⌊교환GP × 레벨 / 2,000⌋ (5,000 GP 유지 의무)</span>
         </div>
-        <form id="mpExchangeForm" class="mp-inline-form">
+        <form id="gpToPForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
-            <label for="exUgpAmount">신청 UGP 수량 (최소 1,000,000p)</label>
-            <input class="form-control font-mono" id="exUgpAmount" type="number" min="1000000" step="100000" placeholder="예: 1000000" required />
+            <label for="gpToPInput">교환할 GP 수량 (예상 지급: <strong id="gpToPPreview" class="text-cyan">0 P</strong>)</label>
+            <input class="form-control font-mono" id="gpToPInput" type="number" min="1" step="1000" placeholder="교환할 GP 입력" required />
           </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="exWalletAddr">수취 BSC 지갑 주소</label>
-            <input class="form-control font-mono" id="exWalletAddr" type="text" placeholder="0x..." required />
-          </div>
-          <button class="btn btn-gold" type="submit" id="exSubmitBtn">환전 신청</button>
+          <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn">GP → P 즉시 교환</button>
         </form>
-        <div class="form-feedback" id="exFeedback"></div>
+        <div class="form-feedback" id="gpToPFeedback"></div>
+      </section>
 
-        <h3 style="font-size:0.94rem; margin: 18px 0 10px; color: var(--text-secondary);">최근 환전 신청 내역</h3>
-        <div class="mp-list" id="mpExchangeList">
-          <div style="color:var(--text-muted); font-size:0.84rem;">환전 신청 내역이 없습니다.</div>
+      <!-- 4. Step 2: P -> USDT Withdrawal -->
+      <section class="mp-card">
+        <div class="mp-sec-title">
+          <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 10,000 P = 1 USDT</span>
+        </div>
+        <form id="pToUsdtForm" class="mp-inline-form">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="pWithdrawInput">신청 P 수량 (예상: <strong id="pWithdrawPreview" class="text-emerald">0.0000 USDT</strong>)</label>
+            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="10000" step="1000" placeholder="예: 100000" required />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="pWalletAddr">수취 opBNB 지갑 주소</label>
+            <input class="form-control font-mono" id="pWalletAddr" type="text" placeholder="0x..." required />
+          </div>
+          <button class="btn btn-gold" type="submit" id="pWithdrawBtn">USDT 출금 신청</button>
+        </form>
+        <div class="form-feedback" id="pWithdrawFeedback"></div>
+
+        <h3 style="font-size:0.92rem; margin: 18px 0 10px; color: var(--text-secondary);">USDT 출금 정산 내역</h3>
+        <div class="mp-list" id="mpOrderList">
+          <div style="color:var(--text-muted); font-size:0.84rem;">출금 신청 내역이 없습니다.</div>
         </div>
       </section>
 
-      <!-- 4. Referral & Mentee Network (inspired by jumper_v10) -->
+      <!-- 5. Referral Network -->
       <section class="mp-card gold">
         <div class="mp-sec-title">
-          <span>🤝 친구 초대 &amp; 나의 멘티 네트워크</span>
-          <span class="mp-badge plus">추천 1회당 +1,000 UGP &amp; +1,000 EXP</span>
+          <span>🤝 친구 초대 &amp; 추천 보상</span>
+          <span class="mp-badge plus">신규 회원 추천 성공 시 +5,000 EXP</span>
         </div>
-        <p style="font-size:0.84rem; color:var(--text-secondary); margin-bottom: 14px;">
-          내 초대 링크로 친구가 가입하면 <strong>친구에게 +500 UGP</strong>, <strong>나에게 +1,000 UGP · +1,000 EXP · DAO 기여도 +10</strong>이 즉시 적립됩니다.
-        </p>
-
         <div class="mp-ref-box">
-          <div style="flex:1; min-width:180px;">
+          <div style="flex:1; min-width:160px;">
             <div style="font-size:0.72rem; color:var(--text-muted);">내 전용 추천인 코드</div>
             <div class="mp-ref-code" id="mpMyRefCode">-</div>
           </div>
           <button class="btn btn-cyan-outline btn-sm" id="copyCodeBtn" type="button">코드 복사</button>
           <button class="btn btn-gold btn-sm" id="copyInviteLinkBtn" type="button">🔗 초대 링크 복사</button>
         </div>
-
-        <div style="font-size:0.84rem; color:var(--text-secondary); margin-bottom: 10px;">
-          나의 추천인(멘토): <strong class="text-gold font-mono" id="mpMyMentor">-</strong> · 내가 초대한 멘티: <strong class="text-cyan" id="mpMenteeCount">0명</strong>
+        <div style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:10px;">
+          나의 추천인: <strong class="text-gold font-mono" id="mpMyMentor">-</strong> · 내가 초대한 회원: <strong class="text-cyan" id="mpMenteeCount">0명</strong>
         </div>
-
-        <div class="mp-list" id="mpMenteeList">
-          <div style="color:var(--text-muted); font-size:0.84rem;">아직 초대한 멘티가 없습니다. 초대 링크를 공유해 보세요!</div>
-        </div>
+        <div class="mp-list" id="mpMenteeList"></div>
       </section>
 
-      <!-- 5. Game Play Score & UGP Earned History -->
-      <section class="mp-card cyan">
-        <div class="mp-sec-title">
-          <span>🎮 게임별 포인트 확보 내역</span>
-          <span class="font-mono text-cyan" style="font-size:0.76rem;">최근 20건</span>
-        </div>
-        <div class="mp-list" id="mpGameScoresList">
-          <div style="color:var(--text-muted); font-size:0.84rem;">게임 플레이 기록이 없습니다. <a href="./games.html" class="text-gold" style="text-decoration:underline;">게임 허브</a>에서 플레이해 보세요!</div>
-        </div>
-      </section>
-
-      <!-- 6. UGP Ledger History -->
+      <!-- 6. Economy Ledger & Game History -->
       <section class="mp-card">
         <div class="mp-sec-title">
-          <span>📜 전체 UGP 원장 거래 내역</span>
-          <span class="font-mono" style="font-size:0.76rem; color:var(--text-muted);">최근 20건</span>
+          <span>📜 GP · P · USDT 원장 거래 내역</span>
+          <span class="font-mono" style="font-size:0.76rem; color:var(--text-muted);">최근 25건</span>
         </div>
         <div class="mp-list" id="mpLedgerList">
           <div style="color:var(--text-muted); font-size:0.84rem;">거래 내역이 없습니다.</div>
@@ -277,36 +242,22 @@
   <script type="module">
     import { supabase, isConfigured } from "./assets/js/supabase-init.js";
 
-    const LEVELS = [
-      { level: 1, name: "Rookie",   exp: 0,      rate: 1500 },
-      { level: 2, name: "Bronze",   exp: 1000,   rate: 1400 },
-      { level: 3, name: "Silver",   exp: 5000,   rate: 1300 },
-      { level: 4, name: "Gold",     exp: 15000,  rate: 1200 },
-      { level: 5, name: "Platinum", exp: 40000,  rate: 1100 },
-      { level: 6, name: "Diamond",  exp: 100000, rate: 1000 },
-      { level: 7, name: "Master",   exp: 250000, rate: 900 }
-    ];
-
     let currentUser = null;
     let currentProfile = null;
+    let currentLevel = 1;
+    let pDivisor = 10000;
+    let minPWithdraw = 10000;
     let toastTimer = null;
 
-    function showToast(msg) {
+    const showToast = (msg) => {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
-    }
-
-    function esc(s) {
-      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
-
-    function fmtDate(iso) {
-      if (!iso) return "-";
-      return new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
-    }
+    };
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
 
     async function loadMyPage() {
       if (!isConfigured || !supabase) return;
@@ -320,19 +271,25 @@
         return;
       }
 
-      const [{ data: profile }, { data: account }] = await Promise.all([
+      const [{ data: profile }, { data: econ }, { data: settings }] = await Promise.all([
         supabase.from("onetoria_users").select("*").eq("id", currentUser.id).single(),
-        supabase.from("ugp_accounts").select("*").eq("user_id", currentUser.id).single()
+        supabase.from("economy_accounts").select("*").eq("user_id", currentUser.id).single(),
+        supabase.from("economy_settings").select("*")
       ]);
 
       currentProfile = profile;
+      if (Array.isArray(settings)) {
+        const div = settings.find((s) => s.key === "p_to_usdt_divisor");
+        const minW = settings.find((s) => s.key === "min_p_withdraw");
+        if (div) pDivisor = Number(div.value_num || 10000);
+        if (minW) minPWithdraw = Number(minW.value_num || 10000);
+      }
 
       if (!profile || profile.registration_completed === false) {
         document.getElementById("mpGuest").style.display = "none";
         document.getElementById("mpNeedRef").style.display = "block";
         document.getElementById("mpDashboard").style.display = "none";
-        const defaultNick = profile?.nickname || currentUser.user_metadata?.nickname || currentUser.email?.split("@")[0] || "";
-        document.getElementById("mpOnboardNick").value = defaultNick;
+        document.getElementById("mpOnboardNick").value = profile?.nickname || currentUser.email?.split("@")[0] || "";
         const savedRef = localStorage.getItem("onetoria_pending_ref") || "";
         if (savedRef) document.getElementById("mpOnboardRef").value = savedRef;
         return;
@@ -342,112 +299,84 @@
       document.getElementById("mpNeedRef").style.display = "none";
       document.getElementById("mpDashboard").style.display = "flex";
 
-      // Profile & Level
-      const lv = Number(profile.level || 1);
-      const lvInfo = LEVELS.find((l) => l.level === lv) || LEVELS[0];
-      const nextLv = LEVELS.find((l) => l.level === lv + 1);
-      const exp = Number(profile.total_exp || 0);
-      const pct = nextLv ? Math.min(100, Math.max(4, Math.floor(((exp - lvInfo.exp) / (nextLv.exp - lvInfo.exp)) * 100))) : 100;
+      currentLevel = Math.max(1, Number(profile.level || 1));
+      const curExp = Number(profile.current_exp || 0);
+      const totalExp = Number(profile.total_exp || 0);
+      const needExp = Math.pow(2, currentLevel) * 10000;
+      const pct = Math.min(100, Math.max(2, (curExp / needExp) * 100));
 
       document.getElementById("mpAvatar").textContent = (profile.nickname || "O").slice(0, 1).toUpperCase();
       document.getElementById("mpNickname").textContent = profile.nickname || "Player";
       document.getElementById("mpEmail").textContent = profile.email || currentUser.email || "";
-      document.getElementById("mpLevelBadge").textContent = `Lv.${lvInfo.level} ${lvInfo.name}`;
-      document.getElementById("mpExpText").textContent = nextLv
-        ? `누적 EXP: ${exp.toLocaleString()} / 다음 등급(${nextLv.exp.toLocaleString()})`
-        : `누적 EXP: ${exp.toLocaleString()} (MAX LEVEL)`;
+      document.getElementById("mpLevelBadge").textContent = `Lv.${currentLevel}`;
+      document.getElementById("mpDaoBadge").style.display = currentLevel >= 5 ? "inline-block" : "none";
+      document.getElementById("mpAdminBtn").style.display = profile.is_admin ? "inline-flex" : "none";
+
+      document.getElementById("mpExpText").textContent = `현재 EXP: ${curExp.toLocaleString(undefined, { maximumFractionDigits: 2 })} / 다음 레벨 필요: ${needExp.toLocaleString()} EXP`;
+      document.getElementById("mpTotalExpText").textContent = `총 누적 EXP: ${totalExp.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
       document.getElementById("mpExpFill").style.width = `${pct}%`;
-      document.getElementById("mpDaoScore").textContent = `🏛️ DAO 기여도: ${Number(profile.dao_contribution_score || 0).toLocaleString()}점`;
 
       document.getElementById("mpEditNick").value = profile.nickname || "";
       document.getElementById("mpEditWallet").value = profile.wallet_address || "";
-      if (profile.wallet_address) document.getElementById("exWalletAddr").value = profile.wallet_address;
+      if (profile.wallet_address) document.getElementById("pWalletAddr").value = profile.wallet_address;
 
-      // Wallet (Formula: points * level / 1e7)
-      const avail = Number(account?.available_balance || 0);
-      const locked = Number(account?.locked_balance || 0);
-      const total = Number(account?.total_earned || 0);
-      const estUsdt = Math.floor(((avail * lvInfo.level) / 1e7) * 10000) / 10000;
+      const gpBal = Number(econ?.gp_balance ?? 5000);
+      const exchGp = Math.max(0, gpBal - 5000);
+      const pBal = Number(econ?.p_balance ?? 0);
+      const pLocked = Number(econ?.p_locked ?? 0);
+      const estUsdt = pBal / pDivisor;
 
-      document.getElementById("mpRateInfo").textContent = `공식: (포인트 × Lv.${lvInfo.level}) / 1e7 · 1,000,000p부터 환전`;
-      document.getElementById("mpAvailUgp").textContent = `${avail.toLocaleString()} UGP`;
-      document.getElementById("mpLockedUgp").textContent = `${locked.toLocaleString()} UGP`;
-      document.getElementById("mpTotalUgp").textContent = `${total.toLocaleString()} UGP`;
-      document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT`;
+      document.getElementById("mpRateInfo").textContent = `GP→P: ${(currentLevel / 2000).toFixed(4)} · P→USDT: 1/${pDivisor.toLocaleString()}`;
+      document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
+      document.getElementById("pWithdrawInput").min = String(minPWithdraw);
 
-      // Referral Info
+      document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
+      document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
+      document.getElementById("mpPBal").textContent = `${pBal.toLocaleString()} P`;
+      document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT` + (pLocked > 0 ? ` (잠금 ${pLocked.toLocaleString()} P)` : "");
+
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
-      document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "ONETORIA";
+      document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "bestwinner167@gmail.com";
 
-      // Load Mentees, Exchange Requests, Game Scores, Ledger in parallel
-      const [{ data: mentees }, { data: exList }, { data: gameScores }, { data: ledger }] = await Promise.all([
+      const [{ data: mentees }, { data: orders }, { data: ledger }] = await Promise.all([
         supabase.rpc("get_my_referrals"),
-        supabase.from("exchange_requests").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(15),
-        supabase.from("onetoria_game_scores").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(20),
-        supabase.from("ugp_ledger").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(20)
+        supabase.from("exchange_orders").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(15),
+        supabase.from("economy_transactions").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(25)
       ]);
 
-      // Render Game Play Scores & UGP Earned
-      const gList = Array.isArray(gameScores) ? gameScores : [];
-      const gameNames = { openmmo: "⚔️ ONETORIA OpenMMO", tetris: "🧱 네온 테트리스", game2048: "🔢 2048", memory: "🧠 스피드 기억력" };
-      document.getElementById("mpGameScoresList").innerHTML = gList.length
-        ? gList.map((g) => `
-            <div class="mp-row">
-              <div>
-                <strong>${esc(gameNames[g.game_id] || g.game_id)}</strong>
-                <span style="color:var(--text-muted); font-size:0.76rem; margin-left:6px;">점수 ${Number(g.score || 0).toLocaleString()}</span>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span class="mp-badge plus">+${Number(g.ugp_earned || 0).toLocaleString()} UGP</span>
-                <span class="mp-badge">+${Number(g.exp_earned || 0).toLocaleString()} EXP</span>
-                <span style="color:var(--text-muted); font-size:0.74rem;">${fmtDate(g.created_at)}</span>
-              </div>
-            </div>
-          `).join("")
-        : `<div style="color:var(--text-muted); font-size:0.84rem;">게임 플레이 기록이 없습니다. <a href="./games.html" class="text-gold" style="text-decoration:underline;">게임 허브</a>에서 플레이해 보세요!</div>`;
-
-      // Render Mentees
       const mList = Array.isArray(mentees) ? mentees : [];
       document.getElementById("mpMenteeCount").textContent = `${mList.length}명`;
       document.getElementById("mpMenteeList").innerHTML = mList.length
-        ? mList.map((m) => `
-            <div class="mp-row">
-              <strong>${esc(m.nickname)}</strong>
-              <span class="mp-badge">Lv.${Number(m.level || 1)} · ${Number(m.total_exp || 0).toLocaleString()} EXP</span>
-              <span style="color:var(--text-muted); font-size:0.76rem;">${fmtDate(m.created_at)}</span>
-            </div>
-          `).join("")
-        : `<div style="color:var(--text-muted); font-size:0.84rem;">아직 초대한 멘티가 없습니다. 초대 링크를 공유해 보세요!</div>`;
+        ? mList.map((m) => `<div class="mp-row"><strong>${esc(m.nickname)}</strong><span class="mp-badge">Lv.${Number(m.level || 1)} · ${Number(m.total_exp || 0).toLocaleString()} EXP</span><span style="color:var(--text-muted); font-size:0.76rem;">${fmtDate(m.created_at)}</span></div>`).join("")
+        : `<div style="color:var(--text-muted); font-size:0.84rem;">아직 초대한 회원이 없습니다.</div>`;
 
-      // Render Exchange Requests
-      const eList = Array.isArray(exList) ? exList : [];
-      document.getElementById("mpExchangeList").innerHTML = eList.length
-        ? eList.map((r) => `
-            <div class="mp-row">
-              <div>
-                <strong class="font-mono text-gold">${Number(r.ugp_amount).toLocaleString()} UGP</strong>
-                → <strong class="font-mono text-emerald">${Number(r.net_usdt).toFixed(4)} USDT</strong>
-                <div style="font-size:0.74rem; color:var(--text-muted);">${esc(r.wallet_address.slice(0, 12))}... · ${fmtDate(r.created_at)}</div>
-              </div>
-              <span class="mp-badge pending">${esc(r.status)}</span>
+      const oList = Array.isArray(orders) ? orders : [];
+      document.getElementById("mpOrderList").innerHTML = oList.length
+        ? oList.map((o) => `
+          <div class="mp-row">
+            <div>
+              <strong class="font-mono text-cyan">${Number(o.p_amount).toLocaleString()} P</strong> →
+              <strong class="font-mono text-emerald">${Number(o.net_usdt).toFixed(4)} USDT</strong>
+              <div style="font-size:0.74rem; color:var(--text-muted);">${esc(o.wallet_address.slice(0, 14))}... · ${fmtDate(o.created_at)}</div>
             </div>
-          `).join("")
-        : `<div style="color:var(--text-muted); font-size:0.84rem;">환전 신청 내역이 없습니다.</div>`;
+            <span class="mp-badge ${o.status === 'PAID' ? 'plus' : o.status === 'CANCELLED' ? 'minus' : 'pending'}">${esc(o.status)}</span>
+          </div>
+        `).join("")
+        : `<div style="color:var(--text-muted); font-size:0.84rem;">출금 신청 내역이 없습니다.</div>`;
 
-      // Render Ledger
       const lList = Array.isArray(ledger) ? ledger : [];
       document.getElementById("mpLedgerList").innerHTML = lList.length
         ? lList.map((t) => {
             const amt = Number(t.amount || 0);
-            const cls = amt >= 0 ? "plus" : "minus";
             return `
               <div class="mp-row">
                 <div>
-                  <strong>${esc(t.transaction_type)}</strong>
-                  <span style="color:var(--text-muted); font-size:0.76rem; margin-left:6px;">${esc(t.source_game_id || t.reference_id || "")}</span>
+                  <span class="mp-badge" style="margin-right:6px;">${esc(t.asset)}</span>
+                  <strong>${esc(t.tx_type)}</strong>
+                  <span style="color:var(--text-muted); font-size:0.76rem; margin-left:6px;">${esc(t.memo || "")}</span>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span class="mp-badge ${cls}">${amt >= 0 ? "+" : ""}${amt.toLocaleString()} UGP</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="mp-badge ${amt >= 0 ? 'plus' : 'minus'}">${amt >= 0 ? '+' : ''}${amt.toLocaleString()} ${esc(t.asset)}</span>
                   <span style="color:var(--text-muted); font-size:0.74rem;">${fmtDate(t.created_at)}</span>
                 </div>
               </div>
@@ -456,28 +385,69 @@
         : `<div style="color:var(--text-muted); font-size:0.84rem;">거래 내역이 없습니다.</div>`;
     }
 
-    // Complete Referrer Form
+    // Live previews
+    document.getElementById("gpToPInput").addEventListener("input", (e) => {
+      const gp = Math.max(0, Number(e.target.value) || 0);
+      const pOut = Math.floor((gp * currentLevel) / 2000);
+      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P`;
+    });
+
+    document.getElementById("pWithdrawInput").addEventListener("input", (e) => {
+      const p = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById("pWithdrawPreview").textContent = `${(p / pDivisor).toFixed(4)} USDT`;
+    });
+
+    // GP -> P Submit
+    document.getElementById("gpToPForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById("gpToPFeedback");
+      const gp = Number(document.getElementById("gpToPInput").value);
+      const { data, error } = await supabase.rpc("exchange_gp_to_p", { p_gp_amount: gp });
+      if (error || !data?.ok) {
+        fb.className = "form-feedback show error";
+        fb.textContent = data?.error || error?.message || "교환 오류";
+        return;
+      }
+      fb.className = "form-feedback show success";
+      fb.textContent = `✅ ${Number(data.gpSpent).toLocaleString()} GP → +${Number(data.pEarned).toLocaleString()} P 즉시 교환 완료!`;
+      document.getElementById("gpToPInput").value = "";
+      showToast(`🔄 +${Number(data.pEarned).toLocaleString()} P 지급 완료!`);
+      loadMyPage();
+    });
+
+    // P -> USDT Submit
+    document.getElementById("pToUsdtForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById("pWithdrawFeedback");
+      const pAmt = Number(document.getElementById("pWithdrawInput").value);
+      const wallet = document.getElementById("pWalletAddr").value.trim();
+      const { data, error } = await supabase.rpc("request_p_to_usdt", { p_amount: pAmt, p_wallet_address: wallet });
+      if (error || !data?.ok) {
+        fb.className = "form-feedback show error";
+        fb.textContent = data?.error || error?.message || "출금 신청 오류";
+        return;
+      }
+      fb.className = "form-feedback show success";
+      fb.textContent = `✅ ${Number(data.netUsdt).toFixed(4)} USDT 출금 신청 접수 완료! (관리자 정산 대기)`;
+      document.getElementById("pWithdrawInput").value = "";
+      showToast("💵 USDT 출금 신청 완료!");
+      loadMyPage();
+    });
+
+    // Registration completion
     document.getElementById("mpRefForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = document.getElementById("mpRefSubmitBtn");
       const fb = document.getElementById("mpRefFeedback");
       const nick = document.getElementById("mpOnboardNick").value.trim();
       const ref = document.getElementById("mpOnboardRef").value.trim() || "bestwinner167@gmail.com";
-
-      btn.disabled = true;
-      const { data, error } = await supabase.rpc("complete_onetoria_registration", {
-        p_nickname: nick,
-        p_ref_input: ref
-      });
-      btn.disabled = false;
-
+      const { data, error } = await supabase.rpc("complete_onetoria_registration", { p_nickname: nick, p_ref_input: ref });
       if (error || !data?.ok) {
         fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "추천인 확인에 실패했습니다.";
+        fb.textContent = data?.error || error?.message;
         return;
       }
       localStorage.removeItem("onetoria_pending_ref");
-      showToast("🎉 추천인 가입 완료! +500 UGP 웰컴 보너스가 지급되었습니다!");
+      showToast("🎉 가입 완료! 최초 준비금 5,000 GP가 지급되었습니다!");
       loadMyPage();
     });
 
@@ -486,60 +456,19 @@
       e.preventDefault();
       const nick = document.getElementById("mpEditNick").value.trim();
       const wallet = document.getElementById("mpEditWallet").value.trim();
-      const { error } = await supabase
-        .from("onetoria_users")
-        .update({ nickname: nick || currentProfile.nickname, wallet_address: wallet || null, updated_at: new Date().toISOString() })
-        .eq("id", currentUser.id);
-      if (error) showToast(`저장 오류: ${error.message}`);
-      else {
-        showToast("✅ 프로필 및 지갑 주소가 저장되었습니다.");
-        loadMyPage();
-      }
-    });
-
-    // Request USDT Exchange
-    document.getElementById("mpExchangeForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fb = document.getElementById("exFeedback");
-      const btn = document.getElementById("exSubmitBtn");
-      const amount = Number(document.getElementById("exUgpAmount").value);
-      const wallet = document.getElementById("exWalletAddr").value.trim();
-
-      btn.disabled = true;
-      const { data, error } = await supabase.rpc("request_ugp_exchange", {
-        p_ugp_amount: amount,
-        p_wallet_address: wallet
-      });
-      btn.disabled = false;
-
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "환전 신청 중 오류가 발생했습니다.";
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ 환전 신청 접수 완료! 예상 정산액: ${Number(data.netUsdt).toFixed(4)} USDT (심사 대기 중)`;
-      document.getElementById("exUgpAmount").value = "";
-      showToast("💵 USDT 환전 신청이 접수되었습니다!");
+      await supabase.from("onetoria_users").update({ nickname: nick || currentProfile.nickname, wallet_address: wallet || null, updated_at: new Date().toISOString() }).eq("id", currentUser.id);
+      showToast("✅ 프로필이 저장되었습니다.");
       loadMyPage();
     });
 
-    // Copy Referral Code & Invite Link
     document.getElementById("copyCodeBtn").addEventListener("click", async () => {
-      const code = currentProfile?.referral_code || "";
-      if (!code) return;
-      await navigator.clipboard.writeText(code);
-      showToast(`📋 추천인 코드(${code}) 복사 완료!`);
+      await navigator.clipboard.writeText(currentProfile?.referral_code || "");
+      showToast("📋 추천인 코드 복사 완료!");
     });
-
     document.getElementById("copyInviteLinkBtn").addEventListener("click", async () => {
-      const code = currentProfile?.referral_code || "";
-      if (!code) return;
-      const url = `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
-      await navigator.clipboard.writeText(url);
-      showToast("🔗 친구 초대 링크가 클립보드에 복사되었습니다!");
+      await navigator.clipboard.writeText(`${window.location.origin}/?ref=${encodeURIComponent(currentProfile?.referral_code || "")}`);
+      showToast("🔗 친구 초대 링크 복사 완료!");
     });
-
     document.getElementById("mpLogoutBtn").addEventListener("click", async () => {
       await supabase.auth.signOut();
       window.location.href = "./index.html";
