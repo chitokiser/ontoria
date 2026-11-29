@@ -395,6 +395,9 @@
         const hits = rc.intersectObjects(mapMeshes, false);
         if (hits.length) mapBounds.floorY = hits[0].point.y;
 
+        // Build rich tactical cover props (containers, crates, concrete barriers, explosive barrels)
+        buildTacticalArena(mapBounds.floorY);
+
         $("ovSub").textContent = "2/4 3D 로봇 AI 적 모델 로딩 중...";
         const robGltf = await loadGltf("../assets/games/fps/models/robot.glb");
         robotTemplate = robGltf.scene;
@@ -469,6 +472,8 @@
     let enemies = [];
     let tracers = [];
     let medkits = [];
+    let barrels = [];
+    let fxParticles = [];
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
@@ -603,6 +608,151 @@
       updateHud();
     }
 
+    function makeTex(kind, baseHex) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = baseHex;
+      g.fillRect(0, 0, 256, 256);
+      if (kind === "crate") {
+        g.strokeStyle = "#5c3a1e"; g.lineWidth = 14; g.strokeRect(8, 8, 240, 240);
+        g.beginPath(); g.moveTo(16, 16); g.lineTo(240, 240); g.moveTo(240, 16); g.lineTo(16, 240); g.stroke();
+        g.strokeStyle = "rgba(0,0,0,0.22)"; g.lineWidth = 3;
+        for (let y = 32; y < 240; y += 32) { g.beginPath(); g.moveTo(14, y); g.lineTo(242, y); g.stroke(); }
+      } else if (kind === "container") {
+        for (let x = 0; x < 256; x += 24) {
+          g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x, 0, 10, 256);
+          g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(x + 10, 0, 5, 256);
+        }
+        g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+      } else if (kind === "concrete") {
+        for (let i = 0; i < 450; i++) {
+          g.fillStyle = i % 2 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
+          g.fillRect(Math.random() * 256, Math.random() * 256, 6, 6);
+        }
+        // Yellow/black hazard stripe along top edge
+        g.fillStyle = "#facc15"; g.fillRect(0, 0, 256, 34);
+        g.fillStyle = "#111827";
+        for (let x = -32; x < 288; x += 36) {
+          g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 18, 0); g.lineTo(x + 4, 34); g.lineTo(x - 14, 34); g.closePath(); g.fill();
+        }
+      } else if (kind === "barrel") {
+        g.fillStyle = "#991b1b"; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = "#ef4444"; g.fillRect(0, 48, 256, 160);
+        g.fillStyle = "#facc15"; g.fillRect(0, 104, 256, 48);
+        g.fillStyle = "#111827"; g.font = "900 28px sans-serif"; g.textAlign = "center";
+        g.fillText("DANGER", 128, 138);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const BARREL_SPOTS = [
+      [-8, -4], [8, -4], [-14, -18], [14, -18], [0, -24],
+      [-20, 4], [20, 4], [-10, 22], [10, 22], [0, 30]
+    ];
+    let barrelMat = null;
+
+    function buildTacticalArena(fy) {
+      const crateMat = new THREE.MeshStandardMaterial({ map: makeTex("crate", "#b47b44"), roughness: 0.85 });
+      const concMat = new THREE.MeshStandardMaterial({ map: makeTex("concrete", "#64748b"), roughness: 0.9 });
+      const contBlue = new THREE.MeshStandardMaterial({ map: makeTex("container", "#1d4ed8"), roughness: 0.65, metalness: 0.25 });
+      const contOrange = new THREE.MeshStandardMaterial({ map: makeTex("container", "#c2410c"), roughness: 0.65, metalness: 0.25 });
+      const contGreen = new THREE.MeshStandardMaterial({ map: makeTex("container", "#15803d"), roughness: 0.65, metalness: 0.25 });
+      barrelMat = new THREE.MeshStandardMaterial({ map: makeTex("barrel", "#dc2626"), roughness: 0.45, metalness: 0.35 });
+
+      const addProp = (w, h, d, x, z, mat, yOff = 0, rotY = 0) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, fy + h * 0.5 + yOff, z);
+        m.rotation.y = rotY;
+        m.frustumCulled = false;
+        scene.add(m);
+        mapMeshes.push(m);
+      };
+
+      // 4 Large Tactical Shipping Containers (creating lanes & flank routes)
+      addProp(3.4, 3.2, 9.2, -17, -10, contBlue, 0, 0.08);
+      addProp(3.4, 3.2, 9.2,  18, -12, contOrange, 0, -0.06);
+      addProp(8.8, 3.2, 3.4, -16,  24, contGreen, 0, 0);
+      addProp(8.8, 3.2, 3.4,  17,  22, contBlue, 0, 0);
+
+      // Concrete Tactical Barriers around center engagement zone (head-glitch / crouch cover)
+      addProp(6.2, 1.35, 0.9,  0, -2, concMat, 0, 0);
+      addProp(5.4, 1.35, 0.9, -9,  6, concMat, 0, 0.45);
+      addProp(5.4, 1.35, 0.9,  9,  6, concMat, 0, -0.45);
+      addProp(6.5, 1.45, 0.9,  0, -19, concMat, 0, 0);
+      addProp(5.5, 1.45, 0.9, -24,  6, concMat, 0, Math.PI / 2);
+      addProp(5.5, 1.45, 0.9,  25,  6, concMat, 0, Math.PI / 2);
+      addProp(6.0, 1.35, 0.9,  0,  20, concMat, 0, 0);
+
+      // Stacked Wooden Tactical Crates (1-tier & 2-tier cover clusters)
+      const crateClusters = [
+        [-6, -12], [6, -12], [-12, 15], [12, 15],
+        [-26, -22], [26, -22], [-26, 18], [26, 18],
+        [0, -32], [-12, -32], [12, -32], [0, 34]
+      ];
+      crateClusters.forEach(([cx, cz], idx) => {
+        addProp(2.1, 2.1, 2.1, cx, cz, crateMat, 0, (idx % 3) * 0.15);
+        addProp(1.9, 1.9, 1.9, cx + 2.1, cz + 0.3, crateMat, 0, -0.12);
+        if (idx % 2 === 0) addProp(1.7, 1.7, 1.7, cx + 0.8, cz, crateMat, 2.1, 0.25);
+      });
+
+      respawnBarrels();
+    }
+
+    function respawnBarrels() {
+      for (const b of barrels) scene.remove(b.mesh);
+      barrels = [];
+      if (!barrelMat) return;
+      for (const [bx, bz] of BARREL_SPOTS) {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.45, 14), barrelMat);
+        m.position.set(bx, mapBounds.floorY + 0.725, bz);
+        scene.add(m);
+        barrels.push({ mesh: m, hp: 30, exploded: false });
+      }
+    }
+
+    function spawnBurstFx(pos, colorHex, count = 14) {
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0xfde047 });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.copy(pos);
+        scene.add(m);
+        fxParticles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 11, 2 + Math.random() * 8, (Math.random() - 0.5) * 11),
+          life: 0.45 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function explodeBarrel(b) {
+      if (b.exploded) return;
+      b.exploded = true;
+      const pos = b.mesh.position.clone();
+      scene.remove(b.mesh);
+      sfx.enemyDown();
+      spawnBurstFx(pos, 0xf97316, 26);
+      recoilPitch = Math.min(0.16, recoilPitch + 0.08);
+      addKillfeed("💥 BARREL EXPLOSION!", true);
+
+      // AoE 180 damage to all enemies within 8m!
+      for (const e of enemies) {
+        if (e.dead) continue;
+        if (e.mesh.position.distanceTo(pos) < 8.5) {
+          e.hp -= 180;
+          if (e.hpBarFill) e.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
+          if (e.hp <= 0) {
+            e.dead = true; e.deadTimer = 0.7;
+            kills++; score += e.isBoss ? 800 : 220;
+            addKillfeed(`💥 BLAST KILL +${e.isBoss ? 800 : 220}`, true);
+          }
+        }
+      }
+    }
+
     function spawnMedkit(pos) {
       const grp = new THREE.Group();
       const box = new THREE.Mesh(
@@ -646,9 +796,27 @@
       const rayD = shootRay.ray.direction;
       let hitEnemy = null, hitDist = w.range, isHeadshot = false, hitPoint = null;
 
-      // First check wall distance so bullets don't go through walls
+      // First check wall & explosive barrel hits
       const wallHits = shootRay.intersectObjects(mapMeshes, false);
-      if (wallHits.length) hitDist = wallHits[0].distance;
+      if (wallHits.length) {
+        hitDist = wallHits[0].distance;
+        spawnBurstFx(wallHits[0].point, 0x94a3b8, 4);
+      }
+
+      // Check explosive barrels
+      const liveBarrelMeshes = barrels.filter((b) => !b.exploded).map((b) => b.mesh);
+      const bHits = shootRay.intersectObjects(liveBarrelMeshes, false);
+      if (bHits.length && bHits[0].distance < hitDist) {
+        const hitB = barrels.find((b) => b.mesh === bHits[0].object);
+        if (hitB) {
+          hitDist = bHits[0].distance;
+          hitB.hp -= w.dmg;
+          spawnBurstFx(bHits[0].point, 0xf97316, 6);
+          flashHitmarker(false);
+          sfx.hitmarker(false);
+          if (hitB.hp <= 0) explodeBarrel(hitB);
+        }
+      }
 
       for (const e of enemies) {
         if (e.dead) continue;
@@ -722,11 +890,19 @@
     function update(dt) {
       if (!assetsReady) return;
 
-      // Update tracers
+      // Update tracers & 3D burst particles
       for (let i = tracers.length - 1; i >= 0; i--) {
         tracers[i].life -= dt;
         tracers[i].line.material.opacity = Math.max(0, tracers[i].life / 0.07);
         if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers.splice(i, 1); }
+      }
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const fp = fxParticles[i];
+        fp.life -= dt;
+        fp.vel.y -= 18 * dt;
+        fp.mesh.position.addScaledVector(fp.vel, dt);
+        fp.mesh.scale.setScalar(Math.max(0.01, fp.life * 1.4));
+        if (fp.life <= 0) { scene.remove(fp.mesh); fxParticles.splice(i, 1); }
       }
 
       if (!running || !pointerLocked) return;
@@ -839,17 +1015,32 @@
           }
         }
         e.atkCd -= dt;
-        if (e.atkCd <= 0 && dist < 18) {
+        if (e.atkCd <= 0 && dist < 24) {
+          // Check Line-of-Sight so player can genuinely hide behind cover!
+          const fromE = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.72, e.mesh.position.z);
+          const toEye = new THREE.Vector3(pPos.x, pPos.y + EYE_H * 0.85, pPos.z);
+          const dirToP = toEye.clone().sub(fromE);
+          const dToP = dirToP.length();
+          moveRay.set(fromE, dirToP.normalize());
+          moveRay.far = dToP;
+          const coverHits = moveRay.intersectObjects(mapMeshes, false);
           e.atkCd = e.isBoss ? 1.25 : 1.75;
-          const dmg = e.isBoss ? 14 : 8;
-          hp = Math.max(0, hp - dmg);
-          sfx.hurt();
-          const vig = $("dmgVignette");
-          vig.style.opacity = "1";
-          clearTimeout(vig._t);
-          vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
-          updateHud();
-          if (hp <= 0) { finishSession(false); return; }
+          if (coverHits.length) {
+            // Shot blocked by tactical cover!
+            spawnTracer(fromE, coverHits[0].point, 0xff2a5f);
+            spawnBurstFx(coverHits[0].point, 0xff2a5f, 4);
+          } else {
+            spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
+            const dmg = e.isBoss ? 14 : 8;
+            hp = Math.max(0, hp - dmg);
+            sfx.hurt();
+            const vig = $("dmgVignette");
+            vig.style.opacity = "1";
+            clearTimeout(vig._t);
+            vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
+            updateHud();
+            if (hp <= 0) { finishSession(false); return; }
+          }
         }
       }
 
@@ -858,6 +1049,7 @@
         score += 500 * wave;
         WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 45);
         WEAPONS.usp.reserve = Math.min(84, WEAPONS.usp.reserve + 18);
+        respawnBarrels();
         spawnWave(wave + 1);
       }
     }
