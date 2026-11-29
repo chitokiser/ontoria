@@ -94,7 +94,7 @@
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>KILLS / HP</small><strong id="killVal">0/3 · 100%</strong></div>
+      <div class="g-stat"><small>ROUND / KILLS</small><strong id="killVal">R1 · 💥0 · 🛡️100%</strong></div>
       <div class="g-stat"><small>SPEED / MISSILE</small><strong id="speedVal" class="text-gold">920 · 🚀12</strong></div>
       <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
@@ -125,8 +125,8 @@
     </div>
 
     <div class="ctrl-tip">
-      🕹️ <code>W/A/S/D</code> 기수 상하·선회 · <code>Shift</code> 애프터버너 · <code>C</code> 에어브레이크 · <code>Space</code> 20mm 발칸포 · <code>Enter</code> AIM-120C 유도 미사일 · <code>Q</code> 타겟 전환 · <code>F</code> 플레어 · <code>G</code> <strong>랜딩기어 접기/펴기</strong><br/>
-      ⚡ 오픈소스 <a href="https://github.com/nocoo/dogfight" target="_blank" rel="noopener" style="color:#38bdf8;">nocoo/dogfight (MIT)</a> Three.js 3D 엔진 기반 · 게임 화면 클릭 시 키보드 조작이 활성화됩니다.
+      🕹️ <code>W/A/S/D</code> 기수·선회 · <code>Shift</code> 애프터버너 · <code>C</code> 감속 · <code>Space</code> 발칸포 · <code>Enter</code> 미사일 · <code>Q</code> 타겟 · <code>F</code> 플레어 · <code>G</code> <strong>랜딩기어</strong> · <code>N</code> <strong>다음 라운드 즉시 출격</strong><br/>
+      🚢 라운드 클리어 시 <strong>⚓ CVN-76 항공모함</strong>에 착함(<code>G</code> 기어 전개 + <code>C</code> 감속)하면 <strong>+1,500 PTS · 100% 수리 · 완전 보급</strong> 후 다음 라운드 캐터펄트 출격!
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -146,6 +146,7 @@
 
     let running = false;
     let score = 0;
+    let round = 1;
     let kills = 0;
     let health = 100;
     let missiles = 12;
@@ -158,7 +159,7 @@
 
     function updateHud() {
       $("scoreVal").textContent = Math.floor(score).toLocaleString();
-      $("killVal").textContent = `${kills}/3 · 🛡️${health}%`;
+      $("killVal").textContent = `R${round} · 💥${kills} · 🛡️${health}%`;
       $("speedVal").textContent = `${speed} · 🚀${missiles}`;
 
       if (tournamentActive && tCtx) {
@@ -202,6 +203,7 @@
 
       if (d.type === "telemetry" && running) {
         score = Math.max(score, Math.floor(d.score || 0));
+        round = d.round || 1;
         kills = d.kills || 0;
         health = d.health ?? 100;
         missiles = d.missiles ?? 12;
@@ -210,6 +212,7 @@
         updateHud();
       } else if (d.type === "finish" && running) {
         score = Math.max(score, Math.floor(d.score || 0));
+        round = d.round || round;
         kills = d.kills || kills;
         health = d.health ?? health;
         elapsed = d.elapsed || elapsed;
