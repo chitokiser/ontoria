@@ -6,7 +6,10 @@ const TARGET_SCORES = {
   game2048: 4000,
   memory: 1800,
   suika: 3000,
-  bankpanic: 3000
+  bankpanic: 3000,
+  relay: 3000,
+  billiards: 3000,
+  worldmap: 3000
 };
 
 export const ONETORIA = {

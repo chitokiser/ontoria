@@ -89,7 +89,10 @@
 
       <!-- Policy Settings -->
       <section class="card" style="margin-bottom:20px;">
-        <h2 style="font-size:1.15rem; margin-bottom:14px;">⚙️ 경제 정책 파라미터 설정 (감사 로그 자동 기록)</h2>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <h2 style="font-size:1.15rem;">⚙️ 경제 정책 파라미터 설정 (감사 로그 자동 기록)</h2>
+          <button id="runWeeklySettleBtn" class="btn btn-gold btn-sm" type="button">🏆 주간 TOP5 랭킹 정산 실행</button>
+        </div>
         <div id="settingsList"></div>
       </section>
 
@@ -288,6 +291,12 @@
       if (e.key === "Enter") loadMembers(e.target.value.trim());
     });
     document.getElementById("memberRefreshBtn").addEventListener("click", () => loadAdmin());
+    document.getElementById("runWeeklySettleBtn").addEventListener("click", async () => {
+      if (!confirm("지난 주간 TOP 5 랭킹 시상 정산을 지금 실행할까요? (이미 정산된 게임은 자동 건너뜁니다)")) return;
+      const { data: r, error } = await supabase.rpc("admin_run_weekly_settlement", { p_week_start: null });
+      showToast(r?.ok ? `✅ 정산 완료 (${r.weekStart} 주차 · ${r.settledGames}개 게임 시상)` : `❌ ${error?.message || r?.error || "오류"}`);
+      loadAdmin();
+    });
 
     loadAdmin();
   </script>

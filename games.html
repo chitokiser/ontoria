@@ -306,6 +306,45 @@
           <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 150 GP</span>
         </div>
       </a>
+
+      <a class="g-card native" href="./games/relay.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🏃</span>
+          <span class="g-pill">400m · 5대 스킬</span>
+        </div>
+        <h3>ONETORIA 이어달리기 400m</h3>
+        <p>14명 주자 중 4명 팀을 구성해 6팀과 겨루는 400m 릴레이! 걸기·사과·부스트·스퍼트·강철몸 스킬 &amp; 연타 부스트.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 150 GP</span>
+        </div>
+      </a>
+
+      <a class="g-card native" href="./games/billiards.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🎱</span>
+          <span class="g-pill">S티어 · 7개 모드</span>
+        </div>
+        <h3>ONETORIA 당구장</h3>
+        <p>3쿠션·사구·리브레·9볼·8볼·스누커·15볼 리얼 물리 당구! 당점(스핀)·파워 조절·기회 5번 도전.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 150 GP</span>
+        </div>
+      </a>
+
+      <a class="g-card native" href="./games/worldmap.html">
+        <div class="g-card-top">
+          <span class="g-card-icon">🗺️</span>
+          <span class="g-pill">GPS RPG · 마법 5종</span>
+        </div>
+        <h3>ONETORIA GPS 보물찾기 월드맵</h3>
+        <p>실제 GPS 또는 가상 이동으로 몬스터 사냥·보물상자·금광 채굴·돈나무·상점·5대 마법 스킬을 즐기는 RPG.</p>
+        <div class="g-card-cta">
+          <span>▶ 바로 플레이</span>
+          <span class="font-mono text-cyan js-card-fee">다음 50 GP · 최대 150 GP</span>
+        </div>
+      </a>
     </div>
 
     <!-- 2. Flagship 3D MMORPG: ONETORIA OpenMMO -->
@@ -340,14 +379,19 @@
       <a href="./tournaments.html" class="btn btn-gold btn-sm">🏆 대회 & 잭팟 보러가기 →</a>
     </section>
 
-    <!-- 4. Live Global Leaderboard (Supabase PostgreSQL) -->
+    <!-- 4. Live Global Leaderboard (Supabase PostgreSQL — Weekly TOP 5 Sum) -->
     <section class="rank-box">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
-          <h2 style="font-size: 1.3rem;">🏆 ONETORIA 실시간 통합 랭킹</h2>
-          <p style="font-size: 0.84rem; color: var(--text-secondary);">Supabase 통합 GP 원장 및 게임별 누적 점수 기준</p>
+          <h2 style="font-size: 1.3rem;">🏆 ONETORIA 주간 TOP 5 합산 랭킹</h2>
+          <p style="font-size: 0.84rem; color: var(--text-secondary);">
+            1주일 무제한 참여 · <strong>가장 높은 점수 5판 합산</strong> · 매주 <strong>일요일 24:00 (UTC+7) 자동 시상</strong> (상위 10명 74% · 잭팟 26%)
+          </p>
         </div>
-        <button class="btn btn-ghost btn-sm" id="refreshRankBtn" type="button">↻ 새로고침</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="font-mono text-gold" id="weeklyCountdown" style="font-size:0.8rem; padding:5px 10px; border-radius:999px; background:rgba(245,197,66,0.14); border:1px solid var(--border-gold);">⏳ 마감까지 계산 중...</span>
+          <button class="btn btn-ghost btn-sm" id="refreshRankBtn" type="button">↻ 새로고침</button>
+        </div>
       </div>
 
       <div class="rank-tabs" id="rankTabs">
@@ -357,6 +401,9 @@
         <button class="rank-tab" data-board="suika" type="button">🍉 수이카</button>
         <button class="rank-tab" data-board="memory" type="button">🧠 스피드 기억력</button>
         <button class="rank-tab" data-board="bankpanic" type="button">🤠 뱅크 패닉</button>
+        <button class="rank-tab" data-board="relay" type="button">🏃 이어달리기</button>
+        <button class="rank-tab" data-board="billiards" type="button">🎱 당구장</button>
+        <button class="rank-tab" data-board="worldmap" type="button">🗺️ 월드맵</button>
       </div>
 
       <div class="rank-list" id="rankList">
@@ -443,6 +490,26 @@
     });
 
     document.getElementById("refreshRankBtn").addEventListener("click", () => loadLeaderboard(activeBoard));
+
+    function updateWeeklyCountdown() {
+      const el = document.getElementById("weeklyCountdown");
+      if (!el) return;
+      // Next Sunday 24:00 UTC+7 = Next Monday 00:00 UTC+7 = Next Sunday 17:00 UTC
+      const now = new Date();
+      const utc7Ms = now.getTime() + 7 * 3600 * 1000;
+      const d = new Date(utc7Ms);
+      const day = d.getUTCDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+      const daysUntilNextMon = day === 0 ? 1 : 8 - day;
+      const targetUtc7 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + daysUntilNextMon, 0, 0, 0);
+      const diff = Math.max(0, targetUtc7 - utc7Ms);
+      const dd = Math.floor(diff / 86400000);
+      const hh = Math.floor((diff % 86400000) / 3600000);
+      const mm = Math.floor((diff % 3600000) / 60000);
+      const ss = Math.floor((diff % 60000) / 1000);
+      el.textContent = `⏳ 일요일 자정 자동시상까지 ${dd}일 ${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+    }
+    updateWeeklyCountdown();
+    setInterval(updateWeeklyCountdown, 1000);
 
     loadProfileAndDaily();
     loadLeaderboard(activeBoard);
