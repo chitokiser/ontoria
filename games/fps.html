@@ -364,41 +364,34 @@
         $("ovSub").textContent = "1/4 Pool Day 3D 아레나 맵 로딩 중...";
         const mapGltf = await loadGltf("../assets/games/fps/models/pool_day_baked.glb");
         mapRoot = mapGltf.scene;
-        // Normalize raw Hammer/cm-scale (~1960 units) Pool Day map to authentic ~58m tactical arena
-        const rawBox = new THREE.Box3().setFromObject(mapRoot);
-        const rawSize = new THREE.Vector3();
-        rawBox.getSize(rawSize);
-        const maxXZ = Math.max(rawSize.x, rawSize.z, 1);
-        const mapScale = maxXZ > 120 ? (58 / maxXZ) : 1;
-        mapRoot.scale.setScalar(mapScale);
         mapRoot.updateMatrixWorld(true);
 
+        // Keep original 1:1 Pool Day scale and exclude the 8500m skybox mesh from collision raycasts
         mapRoot.traverse((c) => {
           if (c.isMesh) {
             c.frustumCulled = false;
-            mapMeshes.push(c);
+            const mb = new THREE.Box3().setFromObject(c);
+            const ms = new THREE.Vector3();
+            mb.getSize(ms);
+            if (Math.max(ms.x, ms.y, ms.z) < 500) {
+              mapMeshes.push(c);
+            }
           }
         });
         scene.add(mapRoot);
 
-        // Compute indoor playable arena bounds & exact floor height (raycast from indoor height y=4, NOT roof!)
-        const box = new THREE.Box3().setFromObject(mapRoot);
-        const center = new THREE.Vector3();
-        box.getCenter(center);
-        const floorY = box.min.y + 0.05;
-        const innerSpanX = Math.min(22, (box.max.x - box.min.x) * 0.36);
-        const innerSpanZ = Math.min(22, (box.max.z - box.min.z) * 0.36);
+        // Exact indoor Pool Day arena bounds (verified from pool_day_baked.glb & enari PlayerWrapper spawn (0, 5, 8))
         mapBounds = {
-          minX: center.x - innerSpanX,
-          maxX: center.x + innerSpanX,
-          minZ: center.z - innerSpanZ,
-          maxZ: center.z + innerSpanZ,
-          floorY,
-          centerX: center.x,
-          centerZ: center.z
+          minX: -42,
+          maxX: 50,
+          minZ: -58,
+          maxZ: 48,
+          floorY: 0,
+          centerX: 0,
+          centerZ: 8
         };
-        // Refine floor height from indoor eye-level raycast (y = floorY + 3.5)
-        const rc = new THREE.Raycaster(new THREE.Vector3(center.x, floorY + 3.5, center.z), new THREE.Vector3(0, -1, 0), 0, 8);
+        // Find exact floor Y at indoor spawn (0, 8) via short downward raycast from y = 6 (well below y=15 ceiling)
+        const rc = new THREE.Raycaster(new THREE.Vector3(0, 6, 8), new THREE.Vector3(0, -1, 0), 0, 12);
         const hits = rc.intersectObjects(mapMeshes, false);
         if (hits.length) mapBounds.floorY = hits[0].point.y;
 
