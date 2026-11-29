@@ -118,6 +118,37 @@
     }
     .center-banner.show { opacity: 1; }
 
+    /* Boss Mission Top-Center HUD */
+    .boss-hud {
+      position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+      z-index: 7; pointer-events: none; min-width: 260px; max-width: 380px; width: 46%;
+      background: rgba(8, 10, 22, 0.84); border: 1px solid rgba(244, 63, 94, 0.7);
+      border-radius: 10px; padding: 6px 10px; text-align: center;
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.28);
+    }
+    .boss-hud.done { border-color: rgba(74, 222, 128, 0.7); box-shadow: 0 0 14px rgba(74, 222, 128, 0.25); }
+    .boss-hud-title { font-family: var(--font-display); font-size: 0.72rem; font-weight: 900; color: #fda4af; letter-spacing: 0.04em; margin-bottom: 4px; }
+    .boss-hud.done .boss-hud-title { color: #86efac; }
+    .boss-hp-bg { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f43f5e, #fb923c); transition: width 0.14s; }
+
+    /* 2x / 4x / 8x Sniper Scope Overlay */
+    .sniper-scope {
+      position: absolute; inset: 0; z-index: 5; pointer-events: none; display: none;
+      background: radial-gradient(circle at center, transparent 34%, rgba(0, 0, 0, 0.96) 44%);
+    }
+    .sniper-scope.show { display: block; }
+    .scope-h { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.9); }
+    .scope-v { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0, 0, 0, 0.9); }
+    .scope-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #f43f5e; transform: translate(-50%, -50%); box-shadow: 0 0 6px #f43f5e; }
+    .scope-ring { position: absolute; left: 50%; top: 50%; width: 66%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(0, 229, 255, 0.28); transform: translate(-50%, -50%); }
+    .scope-zoom-tag {
+      position: absolute; left: 50%; top: 62%; transform: translateX(-50%);
+      font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; color: #38bdf8;
+      background: rgba(4, 10, 24, 0.72); padding: 2px 8px; border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
     .fps-overlay {
       position: absolute; inset: 0; background: rgba(4, 8, 20, 0.84); backdrop-filter: blur(5px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -158,7 +189,7 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🎯 Pool Day 3D 아레나 · Galil 돌격소총 / USP 권총 / M9 나이프 · 헤드샷 2.2x</div>
+    <div id="modeBadge" class="mode-badge">🎯 매 라운드 AI 보스 처치 미션 · [1] Galil · [2] 8배 줌 저격총(우클릭) · [3] M9 나이프</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
@@ -170,7 +201,18 @@
     <div class="fps-viewport" id="viewport">
       <canvas id="fpsCanvas"></canvas>
       <div class="dmg-vignette" id="dmgVignette"></div>
-      <div class="hud-crosshair"></div>
+      <div class="sniper-scope" id="sniperScope">
+        <div class="scope-ring"></div>
+        <div class="scope-h"></div>
+        <div class="scope-v"></div>
+        <div class="scope-dot"></div>
+        <div class="scope-zoom-tag" id="scopeZoomTag">ZOOM 2x (우클릭 / 휠)</div>
+      </div>
+      <div class="boss-hud" id="bossHud">
+        <div class="boss-hud-title" id="bossHudTitle">🎯 MISSION: BOSS STANDBY</div>
+        <div class="boss-hp-bg"><div class="boss-hp-fill" id="bossHpFill"></div></div>
+      </div>
+      <div class="hud-crosshair" id="hudCrosshair"></div>
       <div class="hitmarker" id="hitmarker"></div>
       <div class="killfeed" id="killfeed"></div>
       <div class="center-banner" id="centerBanner">WAVE 1</div>
@@ -181,10 +223,10 @@
           <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpFill"></div></div>
         </div>
         <div class="hud-box" style="text-align:right;">
-          <div class="ammo-big" id="ammoText">30 / 120</div>
+          <div class="ammo-big" id="ammoText">30 / 150</div>
           <div class="weap-slots">
             <span class="weap-slot active" id="slot1">[1] GALIL</span>
-            <span class="weap-slot" id="slot2">[2] USP</span>
+            <span class="weap-slot" id="slot2">[2] AWP 8x</span>
             <span class="weap-slot" id="slot3">[3] M9</span>
           </div>
         </div>
@@ -203,7 +245,7 @@
     </div>
 
     <div class="ctrl-tip">
-      🖱️ <strong>화면 클릭</strong>으로 마우스 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <code>R</code> 재장전 · <code>1 / 2 / 3</code> 무기 교체 (갈릴 · USP · M9 나이프)
+      🖱️ <strong>화면 클릭</strong> 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <strong>우클릭 / 휠</strong> 저격총 2x·4x·8x 줌 · <code>R</code> 재장전 · <code>1/2/3</code> 무기 교체
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -262,13 +304,16 @@
         if (wKey === "galil") {
           this.noise(0.11, 1300, 0.7, 0.32, "lowpass");
           this.tone(175, 42, 0.09, "sawtooth", 0.22);
-        } else if (wKey === "usp") {
-          this.noise(0.075, 2200, 1.1, 0.22, "bandpass");
-          this.tone(280, 70, 0.06, "triangle", 0.16);
+        } else if (wKey === "sniper") {
+          // Heavy high-caliber bolt-action AWP boom + crack
+          this.noise(0.28, 950, 0.55, 0.44, "lowpass");
+          this.noise(0.12, 3400, 1.2, 0.26, "bandpass");
+          this.tone(145, 28, 0.24, "sawtooth", 0.32);
         } else {
           this.noise(0.09, 2600, 2.0, 0.14, "bandpass");
         }
       }
+      zoomClick() { this.unlock(); this.tone(920, 1320, 0.04, "sine", 0.08); }
       reload() {
         if (this.muted) return;
         try { this.reloadSnd.currentTime = 0; this.reloadSnd.play().catch(() => {}); } catch (_) {}
@@ -350,10 +395,17 @@
     let robotAnims = [];
 
     const WEAPONS = {
-      galil: { name: "GALIL AR", dmg: 34, fireRate: 0.105, magSize: 30, ammo: 30, reserve: 150, reloadTime: 1.55, auto: true, range: 140, spread: 0.014, pos: [0.16, -0.22, -0.42], scale: 0.34, model: null, mixer: null },
-      usp:   { name: "USP-S",    dmg: 44, fireRate: 0.22,  magSize: 12, ammo: 12, reserve: 72,  reloadTime: 1.2,  auto: false, range: 120, spread: 0.008, pos: [0.18, -0.25, -0.45], scale: 0.32, model: null, mixer: null },
-      m9:    { name: "M9 KNIFE", dmg: 95, fireRate: 0.42,  magSize: 0,  ammo: 0,  reserve: 0,   reloadTime: 0,    auto: false, range: 4.5, spread: 0,     pos: [0.14, -0.24, -0.38], scale: 0.32, model: null, mixer: null }
+      galil:  { name: "GALIL AR",   dmg: 34,  fireRate: 0.105, magSize: 30, ammo: 30, reserve: 150, reloadTime: 1.55, auto: true,  range: 140, spread: 0.014, pos: [0.16, -0.22, -0.42], scale: 0.34, model: null, mixer: null },
+      sniper: { name: "AWP SNIPER", dmg: 120, fireRate: 0.95,  magSize: 5,  ammo: 5,  reserve: 35,  reloadTime: 1.85, auto: false, range: 220, spread: 0.0,   pos: [0.18, -0.22, -0.48], scale: 0.38, model: null, mixer: null },
+      m9:     { name: "M9 KNIFE",   dmg: 95,  fireRate: 0.42,  magSize: 0,  ammo: 0,  reserve: 0,   reloadTime: 0,    auto: false, range: 4.8, spread: 0,     pos: [0.14, -0.24, -0.38], scale: 0.32, model: null, mixer: null }
     };
+    const ZOOM_LEVELS = [1, 2, 4, 8];
+    const BASE_FOV = 74;
+    let zoomIdx = 0; // 0=1x, 1=2x, 2=4x, 3=8x
+    const BOSS_TITLES = [
+      "COMMANDER ARES", "TITAN VORTEX", "OVERLORD KRONOS",
+      "APEX NEMESIS", "OMEGA SENTINEL", "IRON VALKYRIE"
+    ];
     let curWeaponKey = "galil";
     const vmHolder = new THREE.Group();
     vmScene.add(vmHolder);
@@ -409,10 +461,9 @@
         window.__robotBaseHeight = Math.max(0.01, robSize.y);
         window.__robotMinY = robBox.min.y;
 
-        $("ovSub").textContent = "3/4 Galil 돌격소총 · USP 권총 · M9 나이프 로딩 중...";
-        const [galilGltf, uspGltf, m9Gltf] = await Promise.all([
+        $("ovSub").textContent = "3/4 Galil 돌격소총 · AWP 8x 저격총 · M9 나이프 로딩 중...";
+        const [galilGltf, m9Gltf] = await Promise.all([
           loadGltf("../assets/games/fps/models/galil.glb"),
-          loadGltf("../assets/games/fps/models/usp.glb"),
           loadGltf("../assets/games/fps/models/m9.glb")
         ]);
 
@@ -432,8 +483,29 @@
           }
         };
         setupWeapon("galil", galilGltf);
-        setupWeapon("usp", uspGltf);
         setupWeapon("m9", m9Gltf);
+
+        // Build Tactical 3D AWP Sniper Rifle Viewmodel (with extended barrel, bipod & scope optic)
+        const sniperGrp = new THREE.Group();
+        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+        const oliveBody = new THREE.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.25, roughness: 0.6 });
+        const lensMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7, metalness: 0.9, roughness: 0.1 });
+        const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.95), oliveBody);
+        const barrelM = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.9, 12), darkMetal);
+        barrelM.rotation.x = Math.PI / 2; barrelM.position.set(0, 0.04, -0.78);
+        const muzzleM = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.14), darkMetal);
+        muzzleM.position.set(0, 0.04, -1.25);
+        const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.42, 14), darkMetal);
+        scopeTube.rotation.x = Math.PI / 2; scopeTube.position.set(0, 0.14, -0.15);
+        const scopeLens = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.02, 14), lensMat);
+        scopeLens.rotation.x = Math.PI / 2; scopeLens.position.set(0, 0.14, 0.06);
+        const magM = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.16), darkMetal);
+        magM.position.set(0, -0.14, -0.18);
+        sniperGrp.add(bodyM, barrelM, muzzleM, scopeTube, scopeLens, magM);
+        sniperGrp.position.set(0.24, -0.24, -0.45);
+        sniperGrp.visible = false;
+        vmHolder.add(sniperGrp);
+        WEAPONS.sniper.model = sniperGrp;
 
         assetsReady = true;
         switchWeapon("galil");
@@ -510,15 +582,29 @@
       hm._t = setTimeout(() => hm.classList.remove("show"), 130);
     }
 
+    function setZoomIndex(idx) {
+      if (curWeaponKey !== "sniper") idx = 0;
+      zoomIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx));
+      const z = ZOOM_LEVELS[zoomIdx];
+      camera.fov = BASE_FOV / z;
+      camera.updateProjectionMatrix();
+      const scoped = z > 1;
+      $("sniperScope").classList.toggle("show", scoped);
+      $("hudCrosshair").style.display = scoped ? "none" : "block";
+      if (WEAPONS.sniper.model) WEAPONS.sniper.model.visible = (curWeaponKey === "sniper" && !scoped);
+      if (scoped) $("scopeZoomTag").textContent = `AWP ZOOM ${z}x (우클릭 / 휠)`;
+    }
+
     function switchWeapon(key) {
       if (!WEAPONS[key]) return;
       curWeaponKey = key;
       reloadTimer = 0;
+      setZoomIndex(0);
       for (const k of Object.keys(WEAPONS)) {
         if (WEAPONS[k].model) WEAPONS[k].model.visible = (k === key);
       }
       $("slot1").classList.toggle("active", key === "galil");
-      $("slot2").classList.toggle("active", key === "usp");
+      $("slot2").classList.toggle("active", key === "sniper");
       $("slot3").classList.toggle("active", key === "m9");
       updateHud();
     }
@@ -526,6 +612,7 @@
     function startReload() {
       const w = WEAPONS[curWeaponKey];
       if (curWeaponKey === "m9" || reloadTimer > 0 || w.ammo >= w.magSize || w.reserve <= 0) return;
+      setZoomIndex(0);
       reloadTimer = w.reloadTime;
       sfx.reload();
       updateHud();
@@ -543,8 +630,11 @@
       return hits[0].point.y;
     }
 
-    function alertEnemy(e) {
-      if (e.dead || e.alerted) return;
+    function alertEnemy(e, knownPos = null) {
+      if (e.dead) return;
+      if (knownPos) e.lastKnownPos = knownPos.clone();
+      else e.lastKnownPos = pPos.clone();
+      if (e.alerted) return;
       e.alerted = true;
       if (e.hpBarFill) e.hpBarFill.material.color.setHex(e.isBoss ? 0xf43f5e : 0xf97316);
       if (e.runAction && e.walkAction) {
@@ -555,44 +645,43 @@
 
     function spawnWave(wNum) {
       wave = wNum;
-      const count = Math.min(12, 4 + wNum * 2);
-      const isBossWave = wNum % 3 === 0;
-      const total = count + (isBossWave ? 1 : 0);
+      const guards = Math.min(10, 3 + wNum);
+      const total = guards + 1; // EVERY ROUND has 1 Boss Mission target + squad guards!
       const baseH = window.__robotBaseHeight || 4.0;
       const baseMinY = window.__robotMinY || 0;
+      const bossName = BOSS_TITLES[(wNum - 1) % BOSS_TITLES.length];
 
       for (let i = 0; i < total; i++) {
-        const isBoss = isBossWave && i === total - 1;
+        const isBoss = i === total - 1;
         const mesh = SkeletonUtils.clone(robotTemplate);
-        const targetH = isBoss ? 3.3 : 2.1;
+        const targetH = isBoss ? 3.45 : 2.1;
         const scaleVal = targetH / baseH;
         const footOffset = -baseMinY * scaleVal;
         mesh.scale.setScalar(scaleVal);
 
-        // Spawn across tactical zones (not clustered on top of player)
-        let sx = mapBounds.centerX, sz = mapBounds.centerZ - 14;
+        let sx = mapBounds.centerX, sz = mapBounds.centerZ - 16;
         for (let tries = 0; tries < 25; tries++) {
           sx = mapBounds.minX + 3 + Math.random() * (mapBounds.maxX - mapBounds.minX - 6);
           sz = mapBounds.minZ + 3 + Math.random() * (mapBounds.maxZ - mapBounds.minZ - 6);
-          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 13) break;
+          const minSpawnDist = isBoss ? 22 : 14;
+          if (Math.hypot(sx - pPos.x, sz - pPos.z) > minSpawnDist) break;
         }
         const sy = getFloorYAt(sx, sz, mapBounds.floorY + 1.5);
         mesh.position.set(sx, sy + footOffset, sz);
 
-        // Floating 3D HP bar (Cyan/Green = Patrol, Orange/Red = Alerted Combat)
         const hpBarBg = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.3, 0.16),
+          new THREE.PlaneGeometry(isBoss ? 1.8 : 1.3, 0.16),
           new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
         );
         const hpBarFill = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.24, 0.11),
+          new THREE.PlaneGeometry(isBoss ? 1.72 : 1.24, 0.11),
           new THREE.MeshBasicMaterial({ color: isBoss ? 0xf43f5e : 0x38bdf8, side: THREE.DoubleSide })
         );
         hpBarFill.position.z = 0.01;
         const hpGroup = new THREE.Group();
         hpGroup.add(hpBarBg);
         hpGroup.add(hpBarFill);
-        hpGroup.position.set(0, (targetH + 0.48) / scaleVal, 0);
+        hpGroup.position.set(0, (targetH + 0.5) / scaleVal, 0);
         hpGroup.scale.setScalar(1 / scaleVal);
         mesh.add(hpGroup);
 
@@ -601,7 +690,7 @@
             if (c.isMesh && c.material && c !== hpBarBg && c !== hpBarFill) {
               c.material = c.material.clone();
               c.material.emissive = new THREE.Color(0x991b1b);
-              c.material.emissiveIntensity = 0.6;
+              c.material.emissiveIntensity = 0.65;
             }
           });
         }
@@ -614,25 +703,29 @@
         const runAction = runClip ? mixer.clipAction(runClip) : null;
         if (walkAction) walkAction.play();
 
-        const maxHpE = Math.round((isBoss ? 360 : 85) * (1 + (wNum - 1) * 0.18));
+        const maxHpE = Math.round((isBoss ? 420 : 90) * (1 + (wNum - 1) * 0.2));
         enemies.push({
           mesh, mixer, walkAction, runAction, hpGroup, hpBarFill, isBoss,
+          bossName: isBoss ? `R${wNum} ${bossName}` : null,
           hp: maxHpE, maxHp: maxHpE,
-          spd: (isBoss ? 3.2 : 4.1) + Math.min(2.2, wNum * 0.22),
-          patrolSpd: 1.9,
+          spd: (isBoss ? 3.5 : 4.2) + Math.min(2.4, wNum * 0.22),
+          patrolSpd: isBoss ? 2.2 : 1.9,
           patrolAngle: Math.random() * Math.PI * 2,
           patrolTimer: 1.5 + Math.random() * 2.5,
           strafeDir: Math.random() < 0.5 ? 1 : -1,
-          strafeTimer: 1.2 + Math.random() * 1.8,
+          strafeTimer: 1.1 + Math.random() * 1.4,
+          evadeTimer: 0,
+          burstLeft: 0, burstCd: 0,
+          lastKnownPos: null,
           alerted: false,
           footOffset,
-          atkCd: 1.2 + Math.random() * 1.2,
-          radius: isBoss ? 1.35 : 0.85,
+          atkCd: 1.1 + Math.random() * 1.0,
+          radius: isBoss ? 1.4 : 0.85,
           height: targetH,
           dead: false, deadTimer: 0
         });
       }
-      showBanner(isBossWave ? `⚠️ WAVE ${wNum} — BOSS PATROL DETECTED!` : `🎯 WAVE ${wNum} — CLEAR THE ARENA`, isBossWave ? "#f43f5e" : "#fde047");
+      showBanner(`🎯 ROUND ${wNum} MISSION: ELIMINATE ${bossName}!`, "#f43f5e");
       updateHud();
     }
 
@@ -813,12 +906,12 @@
       muzzleTimer = curWeaponKey === "m9" ? 0 : 0.05;
       sfx.shoot(curWeaponKey);
 
-      // Nearby bots hear gunfire (Galil louder than suppressed USP; M9 silent)
-      const hearRadius = curWeaponKey === "galil" ? 16 : (curWeaponKey === "usp" ? 9 : 0);
+      // Nearby bots hear gunfire (AWP sniper boom 24m / Galil 17m / M9 silent)
+      const hearRadius = curWeaponKey === "sniper" ? 24 : (curWeaponKey === "galil" ? 17 : 0);
       if (hearRadius > 0) {
         for (const e of enemies) {
-          if (!e.dead && !e.alerted && e.mesh.position.distanceTo(pPos) < hearRadius) {
-            alertEnemy(e);
+          if (!e.dead && e.mesh.position.distanceTo(pPos) < hearRadius) {
+            alertEnemy(e, pPos);
           }
         }
       }
@@ -891,11 +984,14 @@
       }
 
       if (hitEnemy) {
-        alertEnemy(hitEnemy);
-        // Alert squadmates very close to the shot bot
+        alertEnemy(hitEnemy, pPos);
+        // Reactive evasive sidestep when shot!
+        hitEnemy.evadeTimer = 0.55;
+        hitEnemy.strafeDir = Math.random() < 0.5 ? 1 : -1;
+        // Squad callout: alert nearby teammates within 16m with player's position
         for (const mate of enemies) {
-          if (!mate.dead && !mate.alerted && mate.mesh.position.distanceTo(hitEnemy.mesh.position) < 9) {
-            alertEnemy(mate);
+          if (!mate.dead && mate.mesh.position.distanceTo(hitEnemy.mesh.position) < 16) {
+            alertEnemy(mate, pPos);
           }
         }
         const dmg = Math.round(w.dmg * (isHeadshot ? 2.2 : 1));
@@ -916,12 +1012,18 @@
             act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play();
           }
           sfx.enemyDown();
+          if (hitEnemy.isBoss) spawnBurstFx(hitEnemy.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xf43f5e, 28);
           kills++;
           if (isHeadshot) headshots++;
-          const pts = (hitEnemy.isBoss ? 800 : 180) + (isHeadshot ? 120 : 0);
+          const pts = (hitEnemy.isBoss ? 1000 * wave : 180) + (isHeadshot ? 140 : 0);
           score += pts;
-          addKillfeed(`${hitEnemy.isBoss ? "👑 BOSS" : "🤖 ROBOT"} ${isHeadshot ? "HEADSHOT!" : "KILL"} +${pts}`, isHeadshot);
-          if (hitEnemy.isBoss || Math.random() < 0.25) spawnMedkit(hitEnemy.mesh.position);
+          if (hitEnemy.isBoss) {
+            showBanner(`👑 BOSS ELIMINATED! +${pts.toLocaleString()}`, "#4ade80");
+            addKillfeed(`👑 ${hitEnemy.bossName} ELIMINATED! +${pts}`, true);
+          } else {
+            addKillfeed(`🤖 ROBOT ${isHeadshot ? "HEADSHOT!" : "KILL"} +${pts}`, isHeadshot);
+          }
+          if (hitEnemy.isBoss || Math.random() < 0.28) spawnMedkit(hitEnemy.mesh.position);
         }
       }
 
@@ -1029,9 +1131,9 @@
         if (mk.mesh.position.distanceTo(pPos) < 1.8) {
           hp = Math.min(maxHp, hp + 35);
           WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 30);
-          WEAPONS.usp.reserve = Math.min(84, WEAPONS.usp.reserve + 12);
+          WEAPONS.sniper.reserve = Math.min(45, WEAPONS.sniper.reserve + 5);
           sfx.medkit();
-          addKillfeed("💚 MEDKIT +35 HP · AMMO +30");
+          addKillfeed("💚 MEDKIT +35 HP · AMMO REFILL");
           scene.remove(mk.mesh); medkits.splice(i, 1);
           updateHud();
         }
@@ -1063,16 +1165,21 @@
           hasLOS = moveRay.intersectObjects(mapMeshes, false).length === 0;
         }
 
-        // Trigger alert only when player approaches within 16m with LOS (or very close 6m)
-        if (!e.alerted && ((dist < 16 && hasLOS) || dist < 5.5)) {
-          alertEnemy(e);
+        // Trigger alert when player enters 18m LOS or 6m proximity; update lastKnownPos when visible
+        if (hasLOS && dist < 30 && e.alerted) e.lastKnownPos = pPos.clone();
+        if (!e.alerted && ((dist < 18 && hasLOS) || dist < 6.0)) {
+          alertEnemy(e, pPos);
         }
 
-        // Compute horizontal movement vector based on AI state
+        // Boss Enrage (< 50% HP): faster movement & burst fire!
+        const enraged = e.isBoss && e.hp <= e.maxHp * 0.5;
+
+        // Compute smart horizontal movement vector (Patrol / Evasive / Flanking / Investigate)
         let moveDir = new THREE.Vector3();
         let spd = e.patrolSpd;
+        if (e.evadeTimer > 0) e.evadeTimer -= dt;
+
         if (!e.alerted) {
-          // PATROL MODE: wander calmly around area
           e.patrolTimer -= dt;
           if (e.patrolTimer <= 0) {
             e.patrolAngle += (Math.random() - 0.5) * 2.2;
@@ -1080,62 +1187,91 @@
           }
           moveDir.set(Math.sin(e.patrolAngle), 0, Math.cos(e.patrolAngle));
         } else {
-          // COMBAT MODE: engage at tactical range (advance if >11m, strafe if 6~11m, back off if <4.5m)
-          spd = e.spd;
-          const normToP = dist > 0.1 ? toP.clone().normalize() : new THREE.Vector3(0, 0, 1);
-          const rightV = new THREE.Vector3(-normToP.z, 0, normToP.x);
-          e.strafeTimer -= dt;
-          if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = 1.2 + Math.random() * 1.6; }
+          spd = e.spd * (enraged ? 1.28 : 1.0) * (e.evadeTimer > 0 ? 1.35 : 1.0);
+          const targetPt = hasLOS ? pPos : (e.lastKnownPos || pPos);
+          const toTarget = new THREE.Vector3(targetPt.x - e.mesh.position.x, 0, targetPt.z - e.mesh.position.z);
+          const tDist = toTarget.length();
+          const normToT = tDist > 0.1 ? toTarget.clone().normalize() : new THREE.Vector3(0, 0, 1);
+          const rightV = new THREE.Vector3(-normToT.z, 0, normToT.x);
 
-          if (!hasLOS || dist > 11.5) {
-            moveDir.copy(normToP).addScaledVector(rightV, e.strafeDir * 0.35).normalize();
-          } else if (dist > 5.0) {
+          e.strafeTimer -= dt;
+          if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = 1.0 + Math.random() * 1.4; }
+
+          if (e.evadeTimer > 0) {
+            // Sharp evasive sidestep when taking fire
+            moveDir.copy(rightV).multiplyScalar(e.strafeDir).addScaledVector(normToT, -0.25).normalize();
+          } else if (!hasLOS) {
+            // Flanking advance toward player's last known position
+            moveDir.copy(normToT).addScaledVector(rightV, e.strafeDir * 0.55).normalize();
+          } else if (dist > 13.5) {
+            moveDir.copy(normToT).addScaledVector(rightV, e.strafeDir * 0.35).normalize();
+          } else if (dist > 5.5) {
             moveDir.copy(rightV).multiplyScalar(e.strafeDir);
           } else {
-            moveDir.copy(normToP).multiplyScalar(-0.6).addScaledVector(rightV, e.strafeDir * 0.6).normalize();
+            moveDir.copy(normToT).multiplyScalar(-0.65).addScaledVector(rightV, e.strafeDir * 0.6).normalize();
           }
         }
 
-        // Wall / Cover avoidance raycast so bots don't clip through containers or crates
+        // Smart multi-angle obstacle avoidance (tests 0, +45, -45, +90, -90 deg)
         if (moveDir.lengthSq() > 0.01) {
-          moveRay.set(new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + 0.9, e.mesh.position.z), moveDir);
-          moveRay.far = 1.45;
-          if (moveRay.intersectObjects(mapMeshes, false).length > 0) {
-            if (!e.alerted) {
-              e.patrolAngle += Math.PI * 0.75;
-              moveDir.set(Math.sin(e.patrolAngle), 0, Math.cos(e.patrolAngle));
-            } else {
-              // Sidestep around cover
-              const perp = new THREE.Vector3(-moveDir.z * e.strafeDir, 0, moveDir.x * e.strafeDir);
-              moveDir.copy(perp);
+          const probeO = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + 0.9, e.mesh.position.z);
+          const testAngles = [0, 0.78 * e.strafeDir, -0.78 * e.strafeDir, 1.57 * e.strafeDir, -1.57 * e.strafeDir];
+          let chosenDir = null;
+          for (const ang of testAngles) {
+            const c = Math.cos(ang), s = Math.sin(ang);
+            const cand = new THREE.Vector3(moveDir.x * c - moveDir.z * s, 0, moveDir.x * s + moveDir.z * c).normalize();
+            moveRay.set(probeO, cand);
+            moveRay.far = 1.65;
+            if (moveRay.intersectObjects(mapMeshes, false).length === 0) {
+              chosenDir = cand;
+              break;
             }
           }
-          e.mesh.position.addScaledVector(moveDir, spd * dt);
-          e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
-          e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
+          if (chosenDir) {
+            e.mesh.position.addScaledVector(chosenDir, spd * dt);
+            e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
+            e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
+          } else if (!e.alerted) {
+            e.patrolAngle += Math.PI * 0.85;
+          }
         }
 
-        // Real-Time Ground Height Tracking (fixes legs sinking into stairs/pool/floor!)
+        // Real-Time Ground Height Tracking
         const curFootY = e.mesh.position.y - e.footOffset;
         const groundAtBot = getFloorYAt(e.mesh.position.x, e.mesh.position.z, curFootY);
         const targetY = groundAtBot + e.footOffset;
         e.mesh.position.y = THREE.MathUtils.lerp(e.mesh.position.y, targetY, Math.min(1, dt * 14));
 
-        // Facing direction: look at player in combat, look along patrol path when patrolling
         if (e.alerted) {
           e.mesh.lookAt(pPos.x, e.mesh.position.y, pPos.z);
         } else if (moveDir.lengthSq() > 0.01) {
           e.mesh.lookAt(e.mesh.position.x + moveDir.x * 5, e.mesh.position.y, e.mesh.position.z + moveDir.z * 5);
         }
-        // Keep HP bar facing camera
         if (e.hpGroup) e.hpGroup.lookAt(camera.position);
 
-        // Only fire when alerted AND within 24m!
+        // Combat firing (Boss uses 3-round burst!)
         if (e.alerted) {
           e.atkCd -= dt;
-          if (e.atkCd <= 0 && dist < 24) {
-            e.atkCd = e.isBoss ? 1.25 : 1.75;
-            if (!hasLOS) {
+          if (e.burstLeft > 0) {
+            e.burstCd -= dt;
+            if (e.burstCd <= 0) {
+              e.burstLeft--;
+              e.burstCd = 0.16;
+              if (hasLOS && dist < 30) {
+                spawnTracer(fromE, toEye.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.2, 0)), 0xff2a5f);
+                hp = Math.max(0, hp - (enraged ? 9 : 7));
+                sfx.hurt();
+                const vig = $("dmgVignette"); vig.style.opacity = "1";
+                clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 200);
+                updateHud();
+                if (hp <= 0) { finishSession(false); return; }
+              }
+            }
+          } else if (e.atkCd <= 0 && dist < 28) {
+            e.atkCd = e.isBoss ? (enraged ? 1.15 : 1.55) : 1.7;
+            if (e.isBoss && hasLOS) {
+              e.burstLeft = 3; e.burstCd = 0;
+            } else if (!hasLOS) {
               const dirToP = toEye.clone().sub(fromE).normalize();
               moveRay.set(fromE, dirToP); moveRay.far = dist;
               const coverHits = moveRay.intersectObjects(mapMeshes, false);
@@ -1145,13 +1281,10 @@
               }
             } else {
               spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
-              const dmg = e.isBoss ? 14 : 8;
-              hp = Math.max(0, hp - dmg);
+              hp = Math.max(0, hp - 8);
               sfx.hurt();
-              const vig = $("dmgVignette");
-              vig.style.opacity = "1";
-              clearTimeout(vig._t);
-              vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
+              const vig = $("dmgVignette"); vig.style.opacity = "1";
+              clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
               updateHud();
               if (hp <= 0) { finishSession(false); return; }
             }
@@ -1159,11 +1292,11 @@
         }
       }
 
-      // Next wave when all enemies cleared!
+      // Next round when Boss & squad are all eliminated!
       if (aliveCount === 0 && enemies.length === 0) {
         score += 500 * wave;
         WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 45);
-        WEAPONS.usp.reserve = Math.min(84, WEAPONS.usp.reserve + 18);
+        WEAPONS.sniper.reserve = Math.min(45, WEAPONS.sniper.reserve + 10);
         respawnBarrels();
         spawnWave(wave + 1);
       }
@@ -1190,6 +1323,19 @@
 
       const w = WEAPONS[curWeaponKey];
       $("ammoText").textContent = curWeaponKey === "m9" ? "MELEE ∞" : (reloadTimer > 0 ? "RELOADING..." : `${w.ammo} / ${w.reserve}`);
+
+      // Update Boss Mission Top HUD
+      const bossObj = enemies.find((e) => e.isBoss && !e.dead);
+      const bHud = $("bossHud");
+      if (bossObj) {
+        bHud.classList.remove("done");
+        $("bossHudTitle").textContent = `🎯 MISSION: ${bossObj.bossName} (${Math.max(0, bossObj.hp)} / ${bossObj.maxHp})`;
+        $("bossHpFill").style.width = `${Math.max(0, (bossObj.hp / bossObj.maxHp) * 100)}%`;
+      } else {
+        bHud.classList.add("done");
+        $("bossHudTitle").textContent = alive > 0 ? `✅ BOSS ELIMINATED! 남은 적 ${alive}기 소탕` : `🏆 ROUND ${wave} CLEAR!`;
+        $("bossHpFill").style.width = "0%";
+      }
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -1224,24 +1370,39 @@
     });
     document.addEventListener("mousemove", (e) => {
       if (!pointerLocked || !running) return;
-      yaw -= e.movementX * 0.0022;
-      pitch -= e.movementY * 0.0022;
+      const sens = 0.0022 / ZOOM_LEVELS[zoomIdx];
+      yaw -= e.movementX * sens;
+      pitch -= e.movementY * sens;
       pitch = Math.max(-1.35, Math.min(1.35, pitch));
     });
+    viewport.addEventListener("contextmenu", (e) => e.preventDefault());
     viewport.addEventListener("mousedown", (e) => {
-      if (e.button !== 0 || !pointerLocked || !running) return;
-      mouseDown = true;
-      performFire();
+      if (!pointerLocked || !running) return;
+      if (e.button === 0) {
+        mouseDown = true;
+        performFire();
+      } else if (e.button === 2 && curWeaponKey === "sniper") {
+        // Cycle Sniper Scope Zoom: 1x -> 2x -> 4x -> 8x -> 1x
+        setZoomIndex((zoomIdx + 1) % ZOOM_LEVELS.length);
+        sfx.zoomClick();
+      }
     });
+    viewport.addEventListener("wheel", (e) => {
+      if (!pointerLocked || !running || curWeaponKey !== "sniper") return;
+      e.preventDefault();
+      const next = e.deltaY < 0 ? Math.min(ZOOM_LEVELS.length - 1, zoomIdx + 1) : Math.max(0, zoomIdx - 1);
+      if (next !== zoomIdx) { setZoomIndex(next); sfx.zoomClick(); }
+    }, { passive: false });
     window.addEventListener("mouseup", () => { mouseDown = false; });
 
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
       if (!running) return;
       if (e.code === "Digit1") switchWeapon("galil");
-      if (e.code === "Digit2") switchWeapon("usp");
+      if (e.code === "Digit2") switchWeapon("sniper");
       if (e.code === "Digit3") switchWeapon("m9");
       if (e.code === "KeyR") startReload();
+      if (e.code === "KeyE" && curWeaponKey === "sniper") { setZoomIndex((zoomIdx + 1) % ZOOM_LEVELS.length); sfx.zoomClick(); }
     });
     window.addEventListener("keyup", (e) => { keys[e.code] = false; });
     $("btnSfx").addEventListener("click", () => { sfx.muted = !sfx.muted; $("btnSfx").textContent = sfx.muted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !sfx.muted); });
@@ -1253,8 +1414,8 @@
       enemies = []; medkits = [];
       score = 0; kills = 0; headshots = 0; wave = 1; hp = 100;
       WEAPONS.galil.ammo = 30; WEAPONS.galil.reserve = 150;
-      WEAPONS.usp.ammo = 12; WEAPONS.usp.reserve = 72;
-      reloadTimer = 0;
+      WEAPONS.sniper.ammo = 5; WEAPONS.sniper.reserve = 35;
+      reloadTimer = 0; setZoomIndex(0);
       pPos.set(mapBounds.centerX, mapBounds.floorY, mapBounds.centerZ);
       pVel.set(0, 0, 0); yaw = 0; pitch = 0;
       running = true;
