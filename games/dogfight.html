@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA F-22 3D 도그파이트 — 3D 전투기 공중전 · 미사일 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 900px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(10, 22, 46, 0.94), rgba(14, 34, 62, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.42);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
+
+    .stage-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 400px;
+      background: #06101f; border: 2px solid #38bdf8; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 26px rgba(56, 189, 248, 0.22);
+    }
+    #dogfightFrame {
+      display: block; width: 100%; height: 100%; border: 0; background: #06101f;
+    }
+
+    .idle-overlay, .go-overlay {
+      position: absolute; inset: 0; background: rgba(5, 10, 24, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .idle-overlay.show, .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: #38bdf8; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.55; }
+
+    .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    @media (max-width: 640px) {
+      .stage-wrap { aspect-ratio: 4 / 3; min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #7dd3fc;">✈️ F-22 3D DOGFIGHT</span>
+      <div class="g-top-right">
+        <button id="btnFull" class="icon-btn" type="button" title="전체화면">⛶</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">✈️ F-22A 랩터 vs Su-35 편대 3D 공중전 · AIM-120C 유도미사일 · LINK 16 레이더</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>KILLS / HP</small><strong id="killVal">0/3 · 100%</strong></div>
+      <div class="g-stat"><small>SPEED / MISSILE</small><strong id="speedVal" class="text-gold">920 · 🚀12</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <iframe id="dogfightFrame" title="F-22 3D Dogfight" allow="autoplay; fullscreen"></iframe>
+      <div class="idle-overlay show" id="idleOverlay">
+        <div class="go-title">✈️ F-22 RAPTOR 3D DOGFIGHT</div>
+        <div class="go-meta">
+          북대서양 상공에서 적 <strong>Su-35 플랭커 편대 3기</strong>와 실시간 3D 공중전을 펼치세요!<br/>
+          <strong>AIM-120C 유도 미사일(Enter)</strong> · <strong>M61A2 발칸포(Space)</strong> · <strong>플레어 회피(F)</strong> · <strong>애프터버너(Shift)</strong>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="idleStartFree" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습 출격</button>
+          <button id="idleStartPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 출격</button>
+        </div>
+      </div>
+
+      <div class="go-overlay" id="goOverlay">
+        <div class="go-title" id="goTitle">🏆 AIR SUPERIORITY!</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">격추 0/3 · 기체 내구도 100%</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재출격</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재출격</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-tip">
+      🕹️ <code>W/A/S/D</code> 기수 상하·선회 · <code>Shift</code> 애프터버너 · <code>C</code> 에어브레이크 · <code>Space</code> 20mm 발칸포 · <code>Enter</code> AIM-120C 유도 미사일 · <code>Q</code> 타겟 전환 · <code>F</code> 플레어 회피<br/>
+      ⚡ 오픈소스 <a href="https://github.com/nocoo/dogfight" target="_blank" rel="noopener" style="color:#38bdf8;">nocoo/dogfight (MIT)</a> Three.js 3D 엔진 기반 · 게임 화면 클릭 시 키보드 조작이 활성화됩니다.
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    const $ = (id) => document.getElementById(id);
+    const frame = $("dogfightFrame");
+    const idleOverlay = $("idleOverlay");
+    const goOverlay = $("goOverlay");
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+
+    let running = false;
+    let score = 0;
+    let kills = 0;
+    let health = 100;
+    let missiles = 12;
+    let speed = 920;
+    let elapsed = 0;
+    let muted = false;
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    function updateHud() {
+      $("scoreVal").textContent = Math.floor(score).toLocaleString();
+      $("killVal").textContent = `${kills}/3 · 🛡️${health}%`;
+      $("speedVal").textContent = `${speed} · 🚀${missiles}`;
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("dogfight", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function sendToGame(msg) {
+      try {
+        if (frame.contentWindow) frame.contentWindow.postMessage(msg, "*");
+      } catch (_) {}
+    }
+
+    function beginSortie() {
+      score = 0; kills = 0; health = 100; missiles = 12; speed = 920; elapsed = 0;
+      running = true;
+      idleOverlay.classList.remove("show");
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      updateHud();
+
+      const ts = Date.now();
+      frame.src = `../assets/games/dogfight/index.html?embed=1&autostart=1&t=${ts}`;
+      frame.onload = () => {
+        try { frame.contentWindow.focus(); } catch (_) {}
+        if (muted) sendToGame({ target: "onetoria-dogfight", cmd: "mute", muted: true });
+      };
+    }
+
+    window.addEventListener("message", (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== "onetoria-dogfight") return;
+
+      if (d.type === "telemetry" && running) {
+        score = Math.max(score, Math.floor(d.score || 0));
+        kills = d.kills || 0;
+        health = d.health ?? 100;
+        missiles = d.missiles ?? 12;
+        speed = d.speed ?? 920;
+        elapsed = d.elapsed || 0;
+        updateHud();
+      } else if (d.type === "finish" && running) {
+        score = Math.max(score, Math.floor(d.score || 0));
+        kills = d.kills || kills;
+        health = d.health ?? health;
+        elapsed = d.elapsed || elapsed;
+        finishSession(false, !!d.victory);
+      }
+    });
+
+    async function finishSession(isManual, victory = false) {
+      if (!running) return;
+      running = false;
+      cashoutBtn.disabled = true;
+      sendToGame({ target: "onetoria-dogfight", cmd: "pause" });
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : (victory ? "🏆 AIR SUPERIORITY!" : "💥 AIRCRAFT LOST");
+      $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
+      $("goMeta").textContent = `Su-35 격추 ${kills}/3 · 잔여 내구도 ${health}% · 비행 시간 ${elapsed}초`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, Math.floor(score));
+        tournamentActive = false;
+        rewardMsg.className = res.ok ? "reward-msg show" : "reward-msg show warn";
+        rewardMsg.innerHTML = res.ok
+          ? `🏆 <strong>대회 기록 등록 완료!</strong> ${Math.floor(score).toLocaleString()}점 반영.`
+          : `⚠️ 대회 기록 등록 실패: ${res.error || "알 수 없는 오류"}`;
+        return;
+      }
+
+      if (!activeSession) return;
+      const sess = activeSession;
+      activeSession = null;
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, Math.floor(score));
+      await refreshDailyStatus();
+      if (res.ok) {
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.innerHTML = `🎉 <strong>GP 정산 완료!</strong> 점수 ${Math.floor(score).toLocaleString()}점 → <strong>+${Number(res.rewardGp || 0).toLocaleString()} GP</strong> · <strong>+${Number(res.rewardExp || 0).toLocaleString()} EXP</strong> 지급! (보유 GP: ${Number(res.newGpBalance || 0).toLocaleString()} GP)`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = `⚠️ 정산 처리 오류: ${res.error || "네트워크 오류"}`;
+      }
+    }
+
+    async function refreshDailyStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      if (st.authenticated) {
+        $("myGpVal").textContent = `${Number(st.gpBalance || 0).toLocaleString()} GP`;
+        $("todayNoVal").textContent = `${st.nextPlayNo}회차`;
+        $("maxRewardVal").textContent = `${Number(st.maxExpectedRewardGp || 500).toLocaleString()} GP`;
+        startPaidBtn.textContent = `⚡ GP 보상 도전 (${Number(st.nextEntryFeeGp || 50).toLocaleString()} GP)`;
+      } else {
+        $("myGpVal").textContent = "로그인 필요";
+        startPaidBtn.textContent = "⚡ GP 보상 도전 (로그인)";
+      }
+    }
+
+    async function startPaid() {
+      if (tCtx) {
+        tournamentActive = true; activeSession = null;
+        modeBadge.className = "mode-badge paid";
+        modeBadge.textContent = `🏆 대회 모드 — ${tCtx.title} 기록 도전`;
+        beginSortie();
+        return;
+      }
+      const res = await ONETORIA.startPaidGame("dogfight");
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.innerHTML = res.error === "AUTH_REQUIRED"
+          ? `🔒 GP 보상 모드는 <a href="../mypage.html" style="color:var(--gold-light);text-decoration:underline;">로그인</a> 후 이용할 수 있습니다.`
+          : `⚠️ 입장 실패: ${res.error || "GP 부족 또는 서버 오류"}`;
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 출격 중 (입장료 ${res.entryFeeGp} GP · 최대 ${res.maxExpectedRewardGp} GP)`;
+      await refreshDailyStatus();
+      beginSortie();
+    }
+
+    function startFree() {
+      activeSession = null; tournamentActive = false;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 출격 — F-22A 랩터 vs Su-35 3기";
+      beginSortie();
+    }
+
+    $("btnSfx").addEventListener("click", () => {
+      muted = !muted;
+      $("btnSfx").textContent = muted ? "🔇" : "🔊";
+      $("btnSfx").classList.toggle("on", !muted);
+      sendToGame({ target: "onetoria-dogfight", cmd: "mute", muted });
+    });
+
+    $("btnFull").addEventListener("click", () => {
+      const wrap = $("stageWrap");
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    });
+
+    startPaidBtn.addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("idleStartPaid").addEventListener("click", startPaid);
+    $("idleStartFree").addEventListener("click", startFree);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => finishSession(true, false));
+
+    refreshDailyStatus();
+    if (tCtx) {
+      startPaidBtn.textContent = `🏆 대회 도전 (${tCtx.title})`;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 토너먼트 모드 — ${tCtx.title}`;
+    }
+  </script>
+</body>
+</html>
