@@ -525,13 +525,13 @@
       if (player.loopTimer > 0) player.loopTimer -= dt;
       if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.5);
 
-      // Player Movement (Keyboard or Touch/Mouse Drag)
+      // Player Movement (Keyboard via e.code+e.key for IME safety, or Touch/Mouse Drag)
       const prevX = player.x;
       let mx = 0, my = 0;
-      if (keys["ArrowLeft"] || keys["a"] || keys["A"]) mx -= 1;
-      if (keys["ArrowRight"] || keys["d"] || keys["D"]) mx += 1;
-      if (keys["ArrowUp"] || keys["w"] || keys["W"]) my -= 1;
-      if (keys["ArrowDown"] || keys["s"] || keys["S"]) my += 1;
+      if (keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"]) mx -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"]) mx += 1;
+      if (keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"]) my -= 1;
+      if (keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"]) my += 1;
 
       if (mx || my) {
         const m = Math.hypot(mx, my);
@@ -1109,16 +1109,21 @@
 
     window.addEventListener("keydown", (e) => {
       audio.unlock();
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code) || e.key === " ") {
+        e.preventDefault();
+      }
+      keys[e.code] = true;
       keys[e.key] = true;
-      if (e.key === " ") { e.preventDefault(); triggerLoop(); }
-      if (e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
-      if (e.key === "m" || e.key === "M") {
+      if (e.code === "Space" || e.key === " ") triggerLoop();
+      if (e.code === "KeyP" || e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
+      if (e.code === "KeyM" || e.key === "m" || e.key === "M") {
         audio.bgmMuted = !audio.bgmMuted;
         $("btnBgm").classList.toggle("on", !audio.bgmMuted);
         audio.syncBgm();
       }
     });
-    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
+    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; dragging = false; });
 
     function beginGame() {
       score = 0; kills = 0; stage = 1; stageTime = 0;

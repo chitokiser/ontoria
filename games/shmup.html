@@ -875,10 +875,10 @@
         player.afterimages.push({ x: player.x, y: player.y, bank: player.bank, life: 0.28 });
       } else {
         let mx = 0, my = 0;
-        if (keys["ArrowLeft"] || keys["a"] || keys["A"]) mx -= 1;
-        if (keys["ArrowRight"] || keys["d"] || keys["D"]) mx += 1;
-        if (keys["ArrowUp"] || keys["w"] || keys["W"]) my -= 1;
-        if (keys["ArrowDown"] || keys["s"] || keys["S"]) my += 1;
+        if (keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"]) mx -= 1;
+        if (keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"]) mx += 1;
+        if (keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"]) my -= 1;
+        if (keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"]) my += 1;
 
         if (mx || my) {
           lastManualAt = performance.now();
@@ -1895,15 +1895,18 @@
 
     window.addEventListener("keydown", (e) => {
       sfx.unlock();
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code) || e.key === " ") e.preventDefault();
+      keys[e.code] = true;
       keys[e.key] = true;
-      if (e.key === " ") { e.preventDefault(); triggerDash(aiVec.x, aiVec.y || -1); }
-      if (e.key === "b" || e.key === "B") triggerEmpBomb();
-      if (e.key === "p" || e.key === "P") paused = !paused;
-      if (e.key === "v" || e.key === "V") { debugView = !debugView; $("btnDebug").classList.toggle("on", debugView); }
-      if (e.key === "g" || e.key === "G") { dragAssist = !dragAssist; $("btnAssist").classList.toggle("active", dragAssist); }
-      if (e.key === "m" || e.key === "M") { sfx.setBgmMuted(!sfx.bgmMuted); $("btnBgm").classList.toggle("on", !sfx.bgmMuted); }
+      if (e.code === "Space" || e.key === " ") triggerDash(aiVec.x, aiVec.y || -1);
+      if (e.code === "KeyB" || e.key === "b" || e.key === "B") triggerEmpBomb();
+      if (e.code === "KeyP" || e.key === "p" || e.key === "P") paused = !paused;
+      if (e.code === "KeyV" || e.key === "v" || e.key === "V") { debugView = !debugView; $("btnDebug").classList.toggle("on", debugView); }
+      if (e.code === "KeyG" || e.key === "g" || e.key === "G") { dragAssist = !dragAssist; $("btnAssist").classList.toggle("active", dragAssist); }
+      if (e.code === "KeyM" || e.key === "m" || e.key === "M") { sfx.setBgmMuted(!sfx.bgmMuted); $("btnBgm").classList.toggle("on", !sfx.bgmMuted); }
     });
-    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
+    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; dragging = false; });
 
     function beginGame() {
       score = 0; crystals = 0; grazeCount = 0; grazeCombo = 0; grazeComboTimer = 0;

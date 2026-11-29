@@ -415,11 +415,11 @@
         return;
       }
 
-      // Controls
-      const left = keys["ArrowLeft"] || keys["a"] || keys["A"] || touchState.left;
-      const right = keys["ArrowRight"] || keys["d"] || keys["D"] || touchState.right;
-      const jumpNow = keys["ArrowUp"] || keys["w"] || keys["W"] || touchState.jump;
-      const fireNow = keys[" "] || keys["z"] || keys["Z"] || touchState.fire;
+      // Controls (e.code + e.key for Korean IME safety)
+      const left = keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"] || touchState.left;
+      const right = keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"] || touchState.right;
+      const jumpNow = keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"] || touchState.jump;
+      const fireNow = keys["Space"] || keys["KeyZ"] || keys[" "] || keys["z"] || keys["Z"] || touchState.fire;
 
       if (player.tripTimer > 0) {
         player.vx *= 0.88;
@@ -910,12 +910,14 @@
 
     window.addEventListener("keydown", (e) => {
       audio.unlock();
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) || e.key === " ") e.preventDefault();
+      keys[e.code] = true;
       keys[e.key] = true;
-      if (e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
-      if (e.key === "m" || e.key === "M") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); audio.syncBgm(); }
+      if (e.code === "KeyP" || e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
+      if (e.code === "KeyM" || e.key === "m" || e.key === "M") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); audio.syncBgm(); }
     });
-    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
+    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 
     function beginGame() {
       score = 0; player.lives = 3; player.hasAxe = true; player.hasSkate = false; player.angelTimer = 0;
