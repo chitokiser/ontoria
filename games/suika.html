@@ -3,15 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 수이카 과일 합치기 — 망치·섞기·교체 · GP 보상</title>
+  <title>ONETORIA 수이카 과일 합치기 — Matter.js 물리엔진 · 사운드 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
   <style>
-    .g-shell { max-width: 460px; margin: 0 auto; padding: 16px 12px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .g-shell { max-width: 470px; margin: 0 auto; padding: 14px 12px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .g-top-right { display: flex; align-items: center; gap: 6px; }
+    .sfx-btn {
+      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.9); color: #fff; font-size: 0.95rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .sfx-btn:hover { transform: scale(1.06); background: rgba(0, 229, 255, 0.18); }
+    .sfx-btn.muted { opacity: 0.55; border-color: var(--border-subtle); }
+
     .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
       border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
     }
     .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 8px; }
@@ -24,31 +35,102 @@
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.64rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.9rem; }
+    .g-scores { display: grid; grid-template-columns: 1.15fr 0.9fr 0.9fr 1.05fr; gap: 6px; margin-bottom: 8px; }
+    .g-stat {
+      background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 11px;
+      padding: 6px 4px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .g-stat small { display: block; font-size: 0.62rem; color: var(--text-muted); margin-bottom: 2px; letter-spacing: 0.03em; }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.92rem; line-height: 1.15; }
+    #nextCanvas { display: block; width: 28px; height: 28px; }
 
     .item-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
     .item-btn {
       padding: 8px 6px; border-radius: 10px; border: 1px solid var(--border-cyan);
       background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.76rem; font-weight: 700;
       cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+      transition: transform 0.12s, box-shadow 0.15s;
     }
-    .item-btn:disabled { opacity: 0.38; cursor: not-allowed; border-color: var(--border-subtle); }
-    .item-btn.armed { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; box-shadow: 0 0 12px rgba(244, 63, 94, 0.45); }
+    .item-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0, 229, 255, 0.22); }
+    .item-btn:disabled { opacity: 0.36; cursor: not-allowed; border-color: var(--border-subtle); }
+    .item-btn.armed { background: rgba(244, 63, 94, 0.3); border-color: #f43f5e; box-shadow: 0 0 14px rgba(244, 63, 94, 0.5); animation: pulseArmed 0.9s infinite alternate; }
+    @keyframes pulseArmed { from { transform: scale(1); } to { transform: scale(1.03); } }
     .item-cnt { font-family: var(--font-mono); color: var(--gold-light); }
 
-    .hint-bar { font-size: 0.75rem; color: var(--gold-light); text-align: center; min-height: 20px; margin-bottom: 6px; font-family: var(--font-mono); }
-    .canvas-wrap {
-      display: flex; justify-content: center;
-      background: #060d1f; border: 2px solid var(--border-gold); border-radius: 16px; padding: 8px;
+    .hint-bar {
+      font-size: 0.75rem; color: var(--gold-light); text-align: center; min-height: 20px;
+      margin-bottom: 6px; font-family: var(--font-mono); transition: color 0.2s;
     }
-    #suikaCanvas { background: linear-gradient(180deg, #071226 0%, #0b1a36 100%); border-radius: 10px; touch-action: none; cursor: pointer; display: block; max-width: 100%; }
-    .evo-strip { font-size: 0.85rem; text-align: center; margin-top: 8px; letter-spacing: 2px; }
+
+    .stage-frame {
+      position: relative;
+      display: flex; justify-content: center;
+      background: linear-gradient(180deg, #1b142c 0%, #120e21 100%);
+      border: 2px solid rgba(245, 197, 66, 0.55);
+      border-radius: 20px;
+      padding: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .stage-frame.party-glow {
+      border-color: #4ade80;
+      box-shadow: 0 0 28px rgba(74, 222, 128, 0.45), 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    .stage-frame.danger-glow {
+      border-color: #f43f5e;
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.5), 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    #suikaCanvas {
+      border-radius: 12px;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+      width: 360px;
+      height: 500px;
+      max-width: 100%;
+    }
+
+    .gameover-overlay {
+      position: absolute; inset: 10px; border-radius: 12px;
+      background: rgba(7, 13, 28, 0.84); backdrop-filter: blur(6px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .gameover-overlay.show { display: flex; animation: fadeInOv 0.25s ease-out; }
+    @keyframes fadeInOv { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    .go-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; letter-spacing: 0.05em; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; }
+    .go-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+    .evo-card {
+      margin-top: 10px;
+      background: rgba(10, 18, 36, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .evo-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.68rem; color: var(--text-muted); margin-bottom: 6px; font-family: var(--font-mono);
+    }
+    .evo-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 2px;
+    }
+    .evo-item {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      opacity: 0.42; transition: transform 0.2s, opacity 0.2s;
+    }
+    .evo-item.unlocked { opacity: 1; }
+    .evo-item.best { transform: scale(1.16); filter: drop-shadow(0 0 6px rgba(245, 197, 66, 0.7)); }
+    .evo-item canvas { display: block; width: 24px; height: 24px; }
+    .evo-arrow { font-size: 0.6rem; color: rgba(255,255,255,0.28); }
+
     .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    .ctrl-tip { text-align: center; font-size: 0.7rem; color: var(--text-muted); margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -56,15 +138,18 @@
   <main class="g-shell">
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-gold" style="font-weight: 800;">🍉 SUIKA MERGE</span>
-      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      <span class="font-display text-gold" style="font-weight: 900; font-size: 0.95rem;">🍉 SUIKA MERGE</span>
+      <div class="g-top-right">
+        <button id="sfxBtn" class="sfx-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
     </div>
 
     <div class="entry-panel">
       <div class="entry-info">
         <span>보유 GP: <strong id="myGpVal">-</strong></span>
         <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
-        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
       </div>
       <div class="mode-btns">
         <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
@@ -72,16 +157,16 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (터치/드래그로 과일 드롭)</div>
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (드래그·클릭·키보드 ←→/Space 지원)</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>다음 과일</small><strong id="nextFruitVal">🍒</strong></div>
-      <div class="g-stat"><small>COMBO</small><strong id="comboVal">x1</strong></div>
-      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">0</strong></div>
+      <div class="g-stat"><small>NEXT</small><canvas id="nextCanvas" width="56" height="56"></canvas></div>
+      <div class="g-stat"><small>COMBO</small><strong id="comboVal">x1.0</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
 
-    <!-- Items: Hammer, Shuffle, Swap (earned via score/combo & Watermelon Party) -->
+    <!-- Items: Hammer, Shuffle, Swap -->
     <div class="item-bar">
       <button id="itHammer" class="item-btn" type="button" disabled>🔨 망치 <span class="item-cnt" id="cntHammer">0</span></button>
       <button id="itShuffle" class="item-btn" type="button" disabled>🌀 섞기 <span class="item-cnt" id="cntShuffle">0</span></button>
@@ -90,69 +175,1153 @@
 
     <div class="hint-bar" id="hintBar">2초 내 연속 합체 시 콤보 최대 ×3 · 🍉+🍉 수박 파티 ×2!</div>
 
-    <div class="canvas-wrap">
-      <canvas id="suikaCanvas" width="340" height="460"></canvas>
+    <div class="stage-frame" id="stageFrame">
+      <canvas id="suikaCanvas" width="360" height="500"></canvas>
+      <div class="gameover-overlay" id="gameoverOverlay">
+        <div class="go-title" id="goTitle">GAME OVER</div>
+        <div class="go-score" id="goScore">0</div>
+        <div class="go-meta" id="goMeta">최고 도달 과일: 체리</div>
+        <div class="go-actions">
+          <button id="goRetryFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 다시하기</button>
+          <button id="goRetryPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
     </div>
 
-    <div class="evo-strip">🍒→🍓→🍇→🍊→🍋→🍎→🍐→🍑→🍍→🍈→🍉</div>
+    <div class="evo-card">
+      <div class="evo-header">
+        <span>EVOLUTION CYCLE</span>
+        <span id="bestScoreLabel">BEST: 0</span>
+      </div>
+      <div class="evo-row" id="evoRow"></div>
+    </div>
+
     <div class="reward-msg" id="rewardMsg"></div>
+    <div class="ctrl-tip">마우스 이동/클릭 · 터치 드래그 후 떼기 · 키보드 ← → 이동 / Space 드롭</div>
   </main>
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
+    // =========================================================================
+    // 1. FRUIT DEFINITIONS (11-Tier Classic Suika Progression)
+    // =========================================================================
     const FRUITS = [
-      { emoji: "🍒", r: 14, color: "#ef4444", pts: 10 },
-      { emoji: "🍓", r: 18, color: "#f43f5e", pts: 20 },
-      { emoji: "🍇", r: 23, color: "#a855f7", pts: 35 },
-      { emoji: "🍊", r: 27, color: "#f97316", pts: 55 },
-      { emoji: "🍋", r: 31, color: "#eab308", pts: 80 },
-      { emoji: "🍎", r: 36, color: "#dc2626", pts: 110 },
-      { emoji: "🍐", r: 41, color: "#84cc16", pts: 150 },
-      { emoji: "🍑", r: 46, color: "#fb7185", pts: 200 },
-      { emoji: "🍍", r: 52, color: "#facc15", pts: 260 },
-      { emoji: "🍈", r: 58, color: "#4ade80", pts: 340 },
-      { emoji: "🍉", r: 66, color: "#16a34a", pts: 500 }
+      { id: 0, name: "체리", emoji: "🍒", r: 15, pts: 10, fill: "#ef233c", dark: "#9d0208", hi: "#ff8fa3", juice: "#ff4d6d", type: "cherry" },
+      { id: 1, name: "딸기", emoji: "🍓", r: 20, pts: 20, fill: "#ff3355", dark: "#b5173c", hi: "#ff99ac", juice: "#ff4d6d", type: "strawberry" },
+      { id: 2, name: "포도", emoji: "🍇", r: 25, pts: 35, fill: "#9333ea", dark: "#581c87", hi: "#d8b4fe", juice: "#c084fc", type: "grape" },
+      { id: 3, name: "한라봉", emoji: "🍊", r: 30, pts: 55, fill: "#ff8c00", dark: "#c2410c", hi: "#fed7aa", juice: "#fb923c", type: "dekopon" },
+      { id: 4, name: "감", emoji: "🍋", r: 35, pts: 80, fill: "#f59e0b", dark: "#b45309", hi: "#fef08a", juice: "#fbbf24", type: "persimmon" },
+      { id: 5, name: "사과", emoji: "🍎", r: 41, pts: 110, fill: "#dc2626", dark: "#7f1d1d", hi: "#fca5a5", juice: "#ef4444", type: "apple" },
+      { id: 6, name: "배", emoji: "🍐", r: 47, pts: 150, fill: "#d9e84c", dark: "#7c9418", hi: "#f7fee7", juice: "#bef264", type: "pear" },
+      { id: 7, name: "복숭아", emoji: "🍑", r: 54, pts: 200, fill: "#ff8fab", dark: "#e05780", hi: "#ffe5ec", juice: "#ffb3c6", type: "peach" },
+      { id: 8, name: "파인애플", emoji: "🍍", r: 61, pts: 260, fill: "#facc15", dark: "#a16207", hi: "#fef9c3", juice: "#fde047", type: "pineapple" },
+      { id: 9, name: "멜론", emoji: "🍈", r: 69, pts: 340, fill: "#86efac", dark: "#15803d", hi: "#dcfce7", juice: "#4ade80", type: "melon" },
+      { id: 10, name: "수박", emoji: "🍉", r: 78, pts: 500, fill: "#16a34a", dark: "#052e16", hi: "#86efac", juice: "#22c55e", type: "watermelon" }
     ];
 
-    const W = 340, H = 460, DANGER_Y = 78;
+    // =========================================================================
+    // 2. WEB AUDIO API SOUND ENGINE (Crisp, Musical, Zero External Dependencies)
+    // =========================================================================
+    class SuikaAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = localStorage.getItem("onetoria_suika_muted") === "1";
+        this.lastThudAt = 0;
+        this.lastWarnAt = 0;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        localStorage.setItem("onetoria_suika_muted", m ? "1" : "0");
+      }
+
+      playDrop() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.085);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.095);
+      }
+
+      playThud(speed) {
+        if (this.muted) return;
+        const t = performance.now();
+        if (t - this.lastThudAt < 65) return;
+        this.lastThudAt = t;
+        this.unlock();
+        if (!this.ctx) return;
+        const vol = Math.min(0.14, Math.max(0.02, speed * 0.015));
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        const baseF = 110 + Math.min(90, speed * 8);
+        osc.frequency.setValueAtTime(baseF, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.065);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.075);
+      }
+
+      playMerge(tier, combo) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // Pentatonic musical scale ascending with tier + combo
+        const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+        const idx = Math.min(notes.length - 1, tier + Math.min(3, Math.max(0, combo - 1)));
+        const freq = notes[idx];
+
+        // 1) Bubble "pop" sweep
+        const popOsc = this.ctx.createOscillator();
+        const popGain = this.ctx.createGain();
+        popOsc.type = "sine";
+        popOsc.frequency.setValueAtTime(freq * 0.65, now);
+        popOsc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.065);
+        popGain.gain.setValueAtTime(0.18, now);
+        popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        popOsc.connect(popGain); popGain.connect(this.ctx.destination);
+        popOsc.start(now); popOsc.stop(now + 0.09);
+
+        // 2) Bright marimba chime
+        const chimeOsc = this.ctx.createOscillator();
+        const chimeGain = this.ctx.createGain();
+        chimeOsc.type = "triangle";
+        chimeOsc.frequency.setValueAtTime(freq, now + 0.02);
+        chimeGain.gain.setValueAtTime(0.001, now);
+        chimeGain.gain.linearRampToValueAtTime(0.2, now + 0.03);
+        chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        chimeOsc.connect(chimeGain); chimeGain.connect(this.ctx.destination);
+        chimeOsc.start(now); chimeOsc.stop(now + 0.3);
+
+        // 3) Harmonic sparkle for tier >= 5 or combo >= 2
+        if (tier >= 5 || combo >= 2) {
+          const spark = this.ctx.createOscillator();
+          const sGain = this.ctx.createGain();
+          spark.type = "sine";
+          spark.frequency.setValueAtTime(freq * 1.5, now + 0.045);
+          sGain.gain.setValueAtTime(0.11, now + 0.045);
+          sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          spark.connect(sGain); sGain.connect(this.ctx.destination);
+          spark.start(now + 0.045); spark.stop(now + 0.34);
+        }
+      }
+
+      playWatermelonFanfare() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        chord.forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          const t0 = now + i * 0.055;
+          osc.frequency.setValueAtTime(f, t0);
+          g.gain.setValueAtTime(0.18, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.55);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(t0); osc.stop(t0 + 0.56);
+        });
+      }
+
+      playItem(kind) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (kind === "hammer") {
+          // Punchy smash
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+          g.gain.setValueAtTime(0.22, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.19);
+        } else if (kind === "shuffle") {
+          [260, 340, 440, 580].forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sine";
+            const t0 = now + i * 0.04;
+            osc.frequency.setValueAtTime(f, t0);
+            g.gain.setValueAtTime(0.14, t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(t0); osc.stop(t0 + 0.13);
+          });
+        } else if (kind === "swap" || kind === "grant") {
+          [587.33, 880].forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sine";
+            const t0 = now + i * 0.06;
+            osc.frequency.setValueAtTime(f, t0);
+            g.gain.setValueAtTime(0.14, t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(t0); osc.stop(t0 + 0.17);
+          });
+        }
+      }
+
+      playDangerTick() {
+        if (this.muted) return;
+        const t = performance.now();
+        if (t - this.lastWarnAt < 550) return;
+        this.lastWarnAt = t;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(740, now);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+
+      playGameOver() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [440, 392, 349.23, 261.63].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          const t0 = now + i * 0.12;
+          osc.frequency.setValueAtTime(f, t0);
+          g.gain.setValueAtTime(0.16, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(t0); osc.stop(t0 + 0.32);
+        });
+      }
+    }
+
+    const sfx = new SuikaAudio();
+
+    // =========================================================================
+    // 3. KAWAII PROCEDURAL FRUIT SPRITE GENERATOR (Cached High-DPI Offscreen)
+    // =========================================================================
+    const spriteCache = new Map();
+
+    function buildFruitSprite(tier) {
+      const f = FRUITS[tier];
+      const pad = Math.ceil(f.r * 0.32);
+      const size = (f.r + pad) * 2;
+      const scale = 2;
+      const c = document.createElement("canvas");
+      c.width = size * scale;
+      c.height = size * scale;
+      const g = c.getContext("2d");
+      g.scale(scale, scale);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = f.r;
+
+      // Soft outer rim shadow
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      const grad = g.createRadialGradient(cx - r * 0.32, cy - r * 0.34, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, f.hi);
+      grad.addColorStop(0.35, f.fill);
+      grad.addColorStop(1, f.dark);
+      g.fillStyle = grad;
+      g.fill();
+
+      // Clip interior for fruit-specific textures
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
+      g.clip();
+
+      if (f.type === "strawberry") {
+        // Golden seeds
+        g.fillStyle = "rgba(255, 238, 170, 0.85)";
+        const seeds = [[-0.5, -0.25], [0.52, -0.2], [-0.45, 0.35], [0.46, 0.32], [0, 0.56], [-0.2, -0.55], [0.22, -0.52]];
+        for (const [sx, sy] of seeds) {
+          g.beginPath();
+          g.ellipse(cx + sx * r, cy + sy * r, r * 0.06, r * 0.095, sx * 0.4, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (f.type === "pineapple") {
+        // Diamond criss-cross pattern
+        g.strokeStyle = "rgba(161, 98, 7, 0.38)";
+        g.lineWidth = Math.max(1.4, r * 0.035);
+        const step = r * 0.38;
+        for (let d = -r * 2; d <= r * 2; d += step) {
+          g.beginPath(); g.moveTo(cx + d - r, cy - r); g.lineTo(cx + d + r, cy + r); g.stroke();
+          g.beginPath(); g.moveTo(cx + d + r, cy - r); g.lineTo(cx + d - r, cy + r); g.stroke();
+        }
+      } else if (f.type === "melon") {
+        // Classic cantaloupe net
+        g.strokeStyle = "rgba(255, 255, 255, 0.32)";
+        g.lineWidth = Math.max(1.2, r * 0.03);
+        const step = r * 0.42;
+        for (let d = -r * 2; d <= r * 2; d += step) {
+          g.beginPath(); g.moveTo(cx + d - r, cy - r); g.lineTo(cx + d + r, cy + r); g.stroke();
+          g.beginPath(); g.moveTo(cx + d + r, cy - r); g.lineTo(cx + d - r, cy + r); g.stroke();
+        }
+      } else if (f.type === "watermelon") {
+        // Dark green wavy watermelon stripes
+        g.strokeStyle = "#064e3b";
+        g.lineWidth = r * 0.13;
+        g.lineCap = "round";
+        for (const ox of [-0.62, -0.31, 0, 0.31, 0.62]) {
+          g.beginPath();
+          for (let py = -r; py <= r; py += 6) {
+            const wave = Math.sin(py * 0.16 + ox * 5) * r * 0.045;
+            const px = cx + ox * r * (1 - Math.abs(py / r) * 0.28) + wave;
+            if (py === -r) g.moveTo(px, cy + py);
+            else g.lineTo(px, cy + py);
+          }
+          g.stroke();
+        }
+      } else if (f.type === "peach") {
+        // Soft creamy peach bottom glow
+        const pg = g.createRadialGradient(cx, cy + r * 0.4, r * 0.1, cx, cy + r * 0.2, r * 0.9);
+        pg.addColorStop(0, "rgba(255, 240, 220, 0.5)");
+        pg.addColorStop(1, "rgba(255, 143, 171, 0)");
+        g.fillStyle = pg;
+        g.fillRect(cx - r, cy - r, r * 2, r * 2);
+      } else if (f.type === "pear") {
+        g.fillStyle = "rgba(120, 113, 25, 0.25)";
+        for (const [sx, sy] of [[-0.45, 0.25], [0.42, 0.36], [0.55, -0.15], [-0.35, -0.4]]) {
+          g.beginPath(); g.arc(cx + sx * r, cy + sy * r, r * 0.045, 0, Math.PI * 2); g.fill();
+        }
+      }
+
+      // Glossy top-left highlight
+      g.beginPath();
+      g.ellipse(cx - r * 0.32, cy - r * 0.36, r * 0.26, r * 0.14, -Math.PI / 5, 0, Math.PI * 2);
+      g.fillStyle = "rgba(255, 255, 255, 0.36)";
+      g.fill();
+      g.restore();
+
+      // Crisp outline
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1.6, r * 0.055);
+      g.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      g.stroke();
+
+      // Top accents (stems / leaves / crowns)
+      if (f.type === "cherry" || f.type === "apple" || f.type === "pear") {
+        g.strokeStyle = "#78350f";
+        g.lineWidth = Math.max(2, r * 0.09);
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx, cy - r * 0.88);
+        g.quadraticCurveTo(cx + r * 0.08, cy - r * 1.15, cx + r * 0.22, cy - r * 1.18);
+        g.stroke();
+        // Little green leaf
+        g.fillStyle = "#22c55e";
+        g.beginPath();
+        g.ellipse(cx + r * 0.22, cy - r * 0.98, r * 0.2, r * 0.1, -0.45, 0, Math.PI * 2);
+        g.fill();
+      } else if (f.type === "strawberry" || f.type === "dekopon" || f.type === "persimmon") {
+        g.fillStyle = "#16a34a";
+        for (const a of [-0.6, 0, 0.6]) {
+          g.beginPath();
+          g.ellipse(cx + a * r * 0.32, cy - r * 0.92, r * 0.18, r * 0.09, a * 0.7, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (f.type === "pineapple") {
+        g.fillStyle = "#16a34a";
+        for (const [ox, h, rot] of [[-0.22, 0.3, -0.35], [0, 0.38, 0], [0.22, 0.3, 0.35]]) {
+          g.save();
+          g.translate(cx + ox * r, cy - r * 0.88);
+          g.rotate(rot);
+          g.beginPath();
+          g.moveTo(-r * 0.12, 0);
+          g.lineTo(0, -r * h);
+          g.lineTo(r * 0.12, 0);
+          g.closePath();
+          g.fill();
+          g.restore();
+        }
+      } else if (f.type === "melon") {
+        g.strokeStyle = "#65a30d";
+        g.lineWidth = Math.max(2.5, r * 0.06);
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx, cy - r * 0.92);
+        g.lineTo(cx, cy - r * 1.1);
+        g.moveTo(cx - r * 0.16, cy - r * 1.1);
+        g.lineTo(cx + r * 0.16, cy - r * 1.1);
+        g.stroke();
+      }
+
+      // Kawaii Face (eyes + sparkles + rosy cheeks + cute mouth)
+      const eyeY = cy - r * 0.04;
+      const eyeX = r * 0.27;
+      const eyeR = Math.max(2.1, r * 0.095);
+
+      // Rosy cheeks
+      g.fillStyle = "rgba(255, 105, 135, 0.42)";
+      g.beginPath(); g.ellipse(cx - r * 0.42, cy + r * 0.14, r * 0.14, r * 0.085, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(cx + r * 0.42, cy + r * 0.14, r * 0.14, r * 0.085, 0, 0, Math.PI * 2); g.fill();
+
+      // Eyes
+      g.fillStyle = "#1e1b2e";
+      if (f.type === "peach" || f.type === "melon") {
+        // Happy arched eyes ^ ^
+        g.strokeStyle = "#1e1b2e";
+        g.lineWidth = Math.max(1.8, r * 0.065);
+        g.lineCap = "round";
+        g.beginPath(); g.arc(cx - eyeX, eyeY + eyeR * 0.3, eyeR * 1.1, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+        g.beginPath(); g.arc(cx + eyeX, eyeY + eyeR * 0.3, eyeR * 1.1, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+      } else {
+        g.beginPath(); g.arc(cx - eyeX, eyeY, eyeR, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(cx + eyeX, eyeY, eyeR, 0, Math.PI * 2); g.fill();
+        // Eye shine
+        g.fillStyle = "#ffffff";
+        g.beginPath(); g.arc(cx - eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.36, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(cx + eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.36, 0, Math.PI * 2); g.fill();
+      }
+
+      // Cute smile
+      g.strokeStyle = "#1e1b2e";
+      g.lineWidth = Math.max(1.6, r * 0.06);
+      g.lineCap = "round";
+      g.beginPath();
+      if (f.type === "watermelon" || f.type === "pineapple") {
+        g.arc(cx, cy + r * 0.1, r * 0.18, 0.12 * Math.PI, 0.88 * Math.PI);
+      } else {
+        g.arc(cx, cy + r * 0.12, r * 0.13, 0.15 * Math.PI, 0.85 * Math.PI);
+      }
+      g.stroke();
+      g.restore();
+
+      return { canvas: c, size, pad };
+    }
+
+    function getFruitSprite(tier) {
+      if (!spriteCache.has(tier)) spriteCache.set(tier, buildFruitSprite(tier));
+      return spriteCache.get(tier);
+    }
+
+    // =========================================================================
+    // 4. MATTER.JS PHYSICS SETUP & GAME CONSTANTS
+    // =========================================================================
+    const W = 360;
+    const H = 500;
+    const WALL_PAD = 12;
+    const FLOOR_Y = H - 12;
+    const DANGER_Y = 92;
+    const DROP_Y = 46;
+    const DANGER_LIMIT_SEC = 3.0;
+
     const canvas = document.getElementById("suikaCanvas");
     const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
 
-    let bodies = [];
+    const nextCanvas = document.getElementById("nextCanvas");
+    const nextCtx = nextCanvas.getContext("2d");
+
+    const { Engine, World, Bodies, Body, Events, Composite } = Matter;
+    let engine = null;
+    let fruitBodies = []; // Matter bodies with custom .suika metadata
+
+    // Visual effects pools
+    let particles = [];
+    let rings = [];
+    let popups = [];
+    let shakePower = 0;
+
+    // Game state
     let aimX = W / 2;
+    let pointerDown = false;
+    let keysHeld = { left: false, right: false };
     let curTier = 0, nextTier = 1;
-    let canDrop = true, running = false;
-    let score = 0, combo = 0, lastMergeAt = 0, partyUntil = 0;
+    let canDrop = true, running = false, dropTimer = null;
+    let score = 0, bestScore = Number(localStorage.getItem("onetoria_suika_best") || 0);
+    let maxTierReached = 0;
+    let combo = 0, lastMergeAt = 0, partyUntil = 0;
     let items = { hammer: 0, shuffle: 0, swap: 0 };
     let nextItemScore = 250;
     let hammerArmed = false;
-    let dangerFrames = 0;
+    let dangerSec = 0;
+
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
-    let rafId = null;
+    let lastTs = performance.now();
 
+    // DOM refs
     const scoreEl = document.getElementById("scoreVal");
-    const nextFruitEl = document.getElementById("nextFruitVal");
     const comboEl = document.getElementById("comboVal");
     const gpEl = document.getElementById("gpVal");
     const hintBar = document.getElementById("hintBar");
     const rewardMsg = document.getElementById("rewardMsg");
     const modeBadge = document.getElementById("modeBadge");
+    const stageFrame = document.getElementById("stageFrame");
     const startPaidBtn = document.getElementById("startPaidBtn");
     const startFreeBtn = document.getElementById("startFreeBtn");
     const cashoutBtn = document.getElementById("cashoutBtn");
+    const sfxBtn = document.getElementById("sfxBtn");
     const itHammer = document.getElementById("itHammer");
     const itShuffle = document.getElementById("itShuffle");
     const itSwap = document.getElementById("itSwap");
+    const gameoverOverlay = document.getElementById("gameoverOverlay");
+    const goTitle = document.getElementById("goTitle");
+    const goScore = document.getElementById("goScore");
+    const goMeta = document.getElementById("goMeta");
+    const bestScoreLabel = document.getElementById("bestScoreLabel");
 
-    const randDropTier = () => Math.floor(Math.random() * 5);
+    const randDropTier = () => {
+      // Weighted classic Suika distribution (tiers 0..4)
+      const r = Math.random();
+      if (r < 0.28) return 0;
+      if (r < 0.54) return 1;
+      if (r < 0.76) return 2;
+      if (r < 0.91) return 3;
+      return 4;
+    };
 
+    function updateSfxIcon() {
+      sfxBtn.textContent = sfx.muted ? "🔇" : "🔊";
+      sfxBtn.classList.toggle("muted", sfx.muted);
+    }
+    updateSfxIcon();
+    sfxBtn.addEventListener("click", () => {
+      sfx.setMuted(!sfx.muted);
+      updateSfxIcon();
+      if (!sfx.muted) sfx.playItem("swap");
+    });
+
+    // Build Evolution Strip with actual kawaii sprites
+    function initEvolutionStrip() {
+      const row = document.getElementById("evoRow");
+      row.innerHTML = "";
+      FRUITS.forEach((f, idx) => {
+        const item = document.createElement("div");
+        item.className = "evo-item";
+        item.id = `evo-${idx}`;
+        item.title = `${f.name} (+${f.pts}점)`;
+        const mini = document.createElement("canvas");
+        mini.width = 48; mini.height = 48;
+        const mctx = mini.getContext("2d");
+        const sp = getFruitSprite(idx);
+        mctx.drawImage(sp.canvas, 0, 0, 48, 48);
+        item.appendChild(mini);
+        row.appendChild(item);
+        if (idx < FRUITS.length - 1) {
+          const arr = document.createElement("span");
+          arr.className = "evo-arrow";
+          arr.textContent = "›";
+          row.appendChild(arr);
+        }
+      });
+    }
+
+    function updateEvolutionStrip() {
+      FRUITS.forEach((_, idx) => {
+        const el = document.getElementById(`evo-${idx}`);
+        if (!el) return;
+        el.classList.toggle("unlocked", idx <= maxTierReached);
+        el.classList.toggle("best", idx === maxTierReached);
+      });
+      bestScoreLabel.textContent = `BEST: ${bestScore.toLocaleString()}`;
+    }
+
+    function drawNextPreview() {
+      nextCtx.clearRect(0, 0, 56, 56);
+      const sp = getFruitSprite(nextTier);
+      nextCtx.drawImage(sp.canvas, 4, 4, 48, 48);
+    }
+
+    // =========================================================================
+    // 5. MATTER.JS WORLD INITIALIZATION & MERGE HANDLING
+    // =========================================================================
+    function createPhysicsWorld() {
+      if (engine) World.clear(engine.world, false);
+      engine = Engine.create({
+        gravity: { x: 0, y: 1.55 },
+        positionIterations: 8,
+        velocityIterations: 6
+      });
+
+      const wallOpts = { isStatic: true, friction: 0.35, restitution: 0.15, label: "wall" };
+      const leftWall = Bodies.rectangle(WALL_PAD - 25, H / 2, 50, H + 200, wallOpts);
+      const rightWall = Bodies.rectangle(W - WALL_PAD + 25, H / 2, 50, H + 200, wallOpts);
+      const floor = Bodies.rectangle(W / 2, FLOOR_Y + 25, W + 80, 50, wallOpts);
+      World.add(engine.world, [leftWall, rightWall, floor]);
+
+      fruitBodies = [];
+
+      Events.on(engine, "collisionStart", (event) => {
+        if (!running) return;
+        const mergedIds = new Set();
+
+        for (const pair of event.pairs) {
+          const a = pair.bodyA;
+          const b = pair.bodyB;
+
+          if (a.suika && b.suika) {
+            if (a.suika.tier === b.suika.tier && !a.suika.merging && !b.suika.merging && !mergedIds.has(a.id) && !mergedIds.has(b.id)) {
+              a.suika.merging = true;
+              b.suika.merging = true;
+              mergedIds.add(a.id);
+              mergedIds.add(b.id);
+              handleFruitMerge(a, b);
+              continue;
+            }
+          }
+
+          // Velocity-scaled soft thud SFX
+          const relSpeed = Math.hypot(
+            (a.velocity?.x || 0) - (b.velocity?.x || 0),
+            (a.velocity?.y || 0) - (b.velocity?.y || 0)
+          );
+          if (relSpeed > 1.8) {
+            sfx.playThud(relSpeed);
+          }
+        }
+      });
+    }
+
+    function spawnFruitBody(tier, x, y, vx = 0, vy = 0, popIn = false) {
+      const f = FRUITS[tier];
+      const clampedX = Math.max(WALL_PAD + f.r + 1, Math.min(W - WALL_PAD - f.r - 1, x));
+      const body = Bodies.circle(clampedX, y, f.r, {
+        restitution: 0.22,
+        friction: 0.12,
+        frictionAir: 0.004,
+        density: 0.0012 + tier * 0.00018,
+        label: `fruit_${tier}`
+      });
+      body.suika = {
+        tier,
+        bornAt: performance.now(),
+        popScale: popIn ? 0.42 : 1.0,
+        merging: false
+      };
+      if (vx || vy) Body.setVelocity(body, { x: vx, y: vy });
+      World.add(engine.world, body);
+      fruitBodies.push(body);
+      if (tier > maxTierReached) {
+        maxTierReached = tier;
+        updateEvolutionStrip();
+      }
+      return body;
+    }
+
+    function removeFruitBody(body) {
+      World.remove(engine.world, body);
+      fruitBodies = fruitBodies.filter((b) => b.id !== body.id);
+    }
+
+    function spawnBurst(x, y, color, count = 14, ringR = 32) {
+      rings.push({ x, y, r: ringR * 0.4, maxR: ringR * 1.9, color, alpha: 0.95 });
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = 2.0 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          r: 2.5 + Math.random() * 4,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function spawnPopup(x, y, text, color = "#fde047", big = false) {
+      popups.push({ x, y, text, color, big, life: 1.0 });
+    }
+
+    function handleFruitMerge(a, b) {
+      const tier = a.suika.tier;
+      const mx = (a.position.x + b.position.x) / 2;
+      const my = (a.position.y + b.position.y) / 2;
+      const avgVx = (a.velocity.x + b.velocity.x) * 0.25;
+
+      removeFruitBody(a);
+      removeFruitBody(b);
+
+      const now = Date.now();
+      combo = (now - lastMergeAt <= 2000) ? combo + 1 : 1;
+      lastMergeAt = now;
+      const comboMult = Math.min(3, 1 + (combo - 1) * 0.25);
+      const partyMult = now < partyUntil ? 2 : 1;
+
+      if (tier === FRUITS.length - 1) {
+        // Watermelon + Watermelon Party!
+        const gained = Math.round(1000 * comboMult * partyMult);
+        score += gained;
+        partyUntil = now + 10000;
+        items.hammer++; items.shuffle++; items.swap++;
+        hintBar.textContent = "🍉+🍉 수박 파티! 10초 점수 ×2 + 모든 아이템 +1!";
+        sfx.playWatermelonFanfare();
+        spawnBurst(mx, my, "#4ade80", 30, 80);
+        spawnBurst(mx, my, "#fde047", 20, 60);
+        spawnPopup(mx, my - 10, `🍉 PARTY +${gained}!`, "#4ade80", true);
+        shakePower = 11;
+      } else {
+        const nextT = tier + 1;
+        const nf = FRUITS[nextT];
+        spawnFruitBody(nextT, mx, my, avgVx, -1.6, true);
+        const gained = Math.round(nf.pts * comboMult * partyMult);
+        score += gained;
+
+        // Gentle radial push on nearby fruits (authentic Suika feel)
+        for (const other of fruitBodies) {
+          if (other.suika.tier === nextT && Math.hypot(other.position.x - mx, other.position.y - my) < 4) continue;
+          const dx = other.position.x - mx;
+          const dy = other.position.y - my;
+          const d = Math.hypot(dx, dy);
+          const pushRadius = nf.r * 2.2;
+          if (d > 1 && d < pushRadius) {
+            const force = (1 - d / pushRadius) * 0.0016 * other.mass;
+            Body.applyForce(other, other.position, { x: (dx / d) * force, y: (dy / d) * force });
+          }
+        }
+
+        if (nextT === FRUITS.length - 1) {
+          sfx.playWatermelonFanfare();
+          hintBar.textContent = "🍉 대성공! 수박을 완성했습니다!";
+          shakePower = 9;
+        } else {
+          sfx.playMerge(nextT, combo);
+          if (nextT >= 7) shakePower = Math.max(shakePower, 4 + (nextT - 6));
+          if (combo >= 3) hintBar.textContent = `🔥 COMBO x${combo} (${comboMult.toFixed(1)}배)!`;
+        }
+
+        spawnBurst(mx, my, nf.juice, 10 + nextT * 2, nf.r);
+        spawnPopup(mx, my - nf.r * 0.4, `+${gained}${combo >= 2 ? ` x${combo}` : ""}`, combo >= 3 ? "#fb7185" : "#fde047", nextT >= 6 || combo >= 3);
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("onetoria_suika_best", String(bestScore));
+      }
+      checkItemGrants();
+      updateUI();
+      updateEvolutionStrip();
+    }
+
+    function checkItemGrants() {
+      while (score >= nextItemScore) {
+        const roll = (nextItemScore / 250) % 3;
+        if (roll === 1) { items.swap++; hintBar.textContent = "🎁 🎲 교체 +1 획득!"; }
+        else if (roll === 2) { items.shuffle++; hintBar.textContent = "🎁 🌀 섞기 +1 획득!"; }
+        else { items.hammer++; hintBar.textContent = "🎁 🔨 망치 +1 획득!"; }
+        sfx.playItem("grant");
+        nextItemScore += 250;
+      }
+    }
+
+    function dropFruit() {
+      if (!running || !canDrop || hammerArmed) return;
+      const f = FRUITS[curTier];
+      const x = Math.max(WALL_PAD + f.r + 2, Math.min(W - WALL_PAD - f.r - 2, aimX));
+      spawnFruitBody(curTier, x, DROP_Y, 0, 1.8, false);
+      sfx.playDrop();
+      curTier = nextTier;
+      nextTier = randDropTier();
+      canDrop = false;
+      clearTimeout(dropTimer);
+      dropTimer = setTimeout(() => { canDrop = true; }, 420);
+      updateUI();
+    }
+
+    // =========================================================================
+    // 6. RENDERING (Wooden-Glass Suika Box, Cloud Dropper, Rotating Sprites, VFX)
+    // =========================================================================
+    function drawScene(dt) {
+      ctx.save();
+
+      // Micro screen-shake on big merges
+      if (shakePower > 0.2) {
+        const sx = (Math.random() - 0.5) * shakePower;
+        const sy = (Math.random() - 0.5) * shakePower;
+        ctx.translate(sx, sy);
+        shakePower *= 0.85;
+      } else {
+        shakePower = 0;
+      }
+
+      ctx.clearRect(-20, -20, W + 40, H + 40);
+
+      // Background gradient (warm night-sky jar)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, "#101a34");
+      bgGrad.addColorStop(0.22, "#132242");
+      bgGrad.addColorStop(1, "#0b1428");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Glass jar interior backdrop below danger line
+      const boxGrad = ctx.createLinearGradient(0, DANGER_Y, 0, FLOOR_Y);
+      boxGrad.addColorStop(0, "rgba(255, 241, 214, 0.05)");
+      boxGrad.addColorStop(1, "rgba(245, 197, 66, 0.09)");
+      ctx.fillStyle = boxGrad;
+      ctx.fillRect(WALL_PAD, DANGER_Y, W - WALL_PAD * 2, FLOOR_Y - DANGER_Y);
+
+      // Subtle glass reflection vertical streaks
+      ctx.fillStyle = "rgba(255, 255, 255, 0.025)";
+      ctx.fillRect(WALL_PAD + 10, DANGER_Y + 6, 16, FLOOR_Y - DANGER_Y - 12);
+      ctx.fillRect(W - WALL_PAD - 20, DANGER_Y + 6, 8, FLOOR_Y - DANGER_Y - 12);
+
+      // Danger line (pulsing when active)
+      const inDanger = dangerSec > 0.15;
+      const dangerRatio = Math.min(1, dangerSec / DANGER_LIMIT_SEC);
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.lineWidth = inDanger ? 2.6 : 1.8;
+      ctx.strokeStyle = inDanger
+        ? `rgba(244, 63, 94, ${0.6 + 0.4 * Math.sin(performance.now() * 0.015)})`
+        : "rgba(244, 63, 94, 0.42)";
+      ctx.beginPath();
+      ctx.moveTo(WALL_PAD, DANGER_Y);
+      ctx.lineTo(W - WALL_PAD, DANGER_Y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Danger countdown bar
+      if (inDanger) {
+        const barW = (W - WALL_PAD * 2) * dangerRatio;
+        ctx.fillStyle = "rgba(244, 63, 94, 0.25)";
+        ctx.fillRect(WALL_PAD, DANGER_Y - 6, W - WALL_PAD * 2, 5);
+        ctx.fillStyle = "#f43f5e";
+        ctx.fillRect(WALL_PAD, DANGER_Y - 6, barW, 5);
+        ctx.fillStyle = "#fda4af";
+        ctx.font = "700 11px 'JetBrains Mono', monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(`⚠️ ${(Math.max(0, DANGER_LIMIT_SEC - dangerSec)).toFixed(1)}s`, W - WALL_PAD - 4, DANGER_Y - 10);
+      }
+
+      // Aim guide & Cloud Dropper with held fruit
+      if (running && canDrop && !hammerArmed) {
+        const f = FRUITS[curTier];
+        const px = Math.max(WALL_PAD + f.r + 2, Math.min(W - WALL_PAD - f.r - 2, aimX));
+
+        // Vertical drop beam
+        const beam = ctx.createLinearGradient(px, DROP_Y, px, FLOOR_Y);
+        beam.addColorStop(0, "rgba(255, 255, 255, 0.36)");
+        beam.addColorStop(1, "rgba(0, 229, 255, 0.06)");
+        ctx.save();
+        ctx.setLineDash([4, 5]);
+        ctx.strokeStyle = beam;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, DROP_Y + f.r * 0.5);
+        ctx.lineTo(px, FLOOR_Y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Cute mini cloud dropper above held fruit
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.beginPath();
+        ctx.arc(px - 10, 18, 8, 0, Math.PI * 2);
+        ctx.arc(px, 14, 10, 0, Math.PI * 2);
+        ctx.arc(px + 10, 18, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Held fruit preview
+        const sp = getFruitSprite(curTier);
+        ctx.drawImage(sp.canvas, px - sp.size / 2, DROP_Y - sp.size / 2, sp.size, sp.size);
+      }
+
+      // Draw all Matter.js fruit bodies (rotated with physics angle!)
+      for (const b of fruitBodies) {
+        const meta = b.suika;
+        if (meta.popScale < 1) {
+          meta.popScale = Math.min(1, meta.popScale + dt * 4.5);
+        }
+        const sp = getFruitSprite(meta.tier);
+        const s = meta.popScale;
+
+        ctx.save();
+        ctx.translate(b.position.x, b.position.y);
+        ctx.rotate(b.angle);
+        ctx.scale(s, s);
+        ctx.drawImage(sp.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+
+        if (hammerArmed) {
+          ctx.beginPath();
+          ctx.arc(0, 0, FRUITS[meta.tier].r + 2, 0, Math.PI * 2);
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Wooden-Gold Container Frame (left, right, floor)
+      const woodGrad = ctx.createLinearGradient(0, DANGER_Y, 0, H);
+      woodGrad.addColorStop(0, "#d99b43");
+      woodGrad.addColorStop(0.5, "#b57424");
+      woodGrad.addColorStop(1, "#7c4a12");
+      ctx.fillStyle = woodGrad;
+      // Left wall
+      ctx.fillRect(0, DANGER_Y - 6, WALL_PAD, H - DANGER_Y + 6);
+      // Right wall
+      ctx.fillRect(W - WALL_PAD, DANGER_Y - 6, WALL_PAD, H - DANGER_Y + 6);
+      // Floor
+      ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
+      // Inner gold highlight edge
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(WALL_PAD, DANGER_Y - 6);
+      ctx.lineTo(WALL_PAD, FLOOR_Y);
+      ctx.lineTo(W - WALL_PAD, FLOOR_Y);
+      ctx.lineTo(W - WALL_PAD, DANGER_Y - 6);
+      ctx.stroke();
+
+      // Merge Shockwave Rings
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 11);
+        rg.alpha -= dt * 2.6;
+        if (rg.alpha <= 0) { rings.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rg.alpha);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Juice Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.16;
+        p.life -= dt * 1.9;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating Score Popups
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.y -= dt * 42;
+        pop.life -= dt * 1.25;
+        if (pop.life <= 0) { popups.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, pop.life * 1.4);
+        ctx.font = pop.big ? "900 17px 'Orbitron', sans-serif" : "800 13px 'Orbitron', sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(8, 13, 28, 0.85)";
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. MAIN LOOP
+    // =========================================================================
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (running) {
+        // Keyboard smooth aim
+        if (keysHeld.left) aimX = Math.max(WALL_PAD + 16, aimX - 240 * dt);
+        if (keysHeld.right) aimX = Math.min(W - WALL_PAD - 16, aimX + 240 * dt);
+
+        Engine.update(engine, dt * 1000);
+
+        // Danger check: any settled fruit (older than 1.2s) protruding above DANGER_Y
+        const tNow = performance.now();
+        const overDanger = fruitBodies.some((b) => {
+          const r = FRUITS[b.suika.tier].r;
+          return (tNow - b.suika.bornAt > 1200) && (b.position.y - r < DANGER_Y);
+        });
+
+        if (overDanger) {
+          dangerSec += dt;
+          if (dangerSec > 0.6) sfx.playDangerTick();
+          if (dangerSec >= DANGER_LIMIT_SEC) {
+            finishSession(false);
+          }
+        } else {
+          dangerSec = Math.max(0, dangerSec - dt * 1.8);
+        }
+
+        // Glow indicators
+        stageFrame.classList.toggle("party-glow", Date.now() < partyUntil);
+        stageFrame.classList.toggle("danger-glow", dangerSec > 0.35);
+      }
+
+      drawScene(dt);
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 8. INPUT HANDLERS (Mouse, Touch Drag-Release, Keyboard)
+    // =========================================================================
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const pt = e.changedTouches ? e.changedTouches[0] : (e.touches ? e.touches[0] : e);
+      return {
+        x: ((pt.clientX - rect.left) / rect.width) * W,
+        y: ((pt.clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    function tryHammerAt(pos) {
+      const target = fruitBodies.find((b) => {
+        const r = FRUITS[b.suika.tier].r;
+        return Math.hypot(b.position.x - pos.x, b.position.y - pos.y) <= r + 8;
+      });
+      if (!target) return false;
+      const f = FRUITS[target.suika.tier];
+      spawnBurst(target.position.x, target.position.y, f.juice, 18, f.r);
+      spawnPopup(target.position.x, target.position.y, "🔨 SMASH!", "#f43f5e", true);
+      removeFruitBody(target);
+      items.hammer--;
+      hammerArmed = false;
+      shakePower = 7;
+      sfx.playItem("hammer");
+      hintBar.textContent = `🔨 쾅! ${f.name}을(를) 제거했습니다.`;
+      updateUI();
+      return true;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      sfx.unlock();
+      if (!running) return;
+      const pos = getCanvasPos(e);
+      if (hammerArmed) {
+        tryHammerAt(pos);
+        return;
+      }
+      pointerDown = true;
+      aimX = pos.x;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!running) return;
+      const pos = getCanvasPos(e);
+      aimX = pos.x;
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (!running || !pointerDown) return;
+      pointerDown = false;
+      if (hammerArmed) return;
+      const pos = getCanvasPos(e);
+      aimX = pos.x;
+      dropFruit();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keysHeld.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keysHeld.right = true;
+      if (e.key === " " || e.key === "ArrowDown" || e.key === "Enter") {
+        e.preventDefault();
+        sfx.unlock();
+        dropFruit();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keysHeld.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keysHeld.right = false;
+    });
+
+    // Item Buttons
+    itHammer.addEventListener("click", () => {
+      sfx.unlock();
+      if (!running || items.hammer <= 0) return;
+      hammerArmed = !hammerArmed;
+      hintBar.textContent = hammerArmed ? "🔨 부술 과일을 터치하세요 (다시 누르면 취소)" : "망치 취소";
+      updateUI();
+    });
+
+    itShuffle.addEventListener("click", () => {
+      sfx.unlock();
+      if (!running || items.shuffle <= 0) return;
+      items.shuffle--;
+      for (const b of fruitBodies) {
+        Body.setVelocity(b, {
+          x: (Math.random() - 0.5) * 14,
+          y: -7 - Math.random() * 6
+        });
+        Body.setAngularVelocity(b, (Math.random() - 0.5) * 0.25);
+      }
+      shakePower = 6;
+      sfx.playItem("shuffle");
+      hintBar.textContent = "🌀 과일들을 힘차게 섞었습니다!";
+      updateUI();
+    });
+
+    itSwap.addEventListener("click", () => {
+      sfx.unlock();
+      if (!running || items.swap <= 0) return;
+      items.swap--;
+      let nt = randDropTier();
+      if (nt === nextTier) nt = (nt + 1) % 5;
+      nextTier = nt;
+      sfx.playItem("swap");
+      hintBar.textContent = `🎲 다음 과일 교체! (${FRUITS[nextTier].emoji} ${FRUITS[nextTier].name})`;
+      updateUI();
+    });
+
+    // =========================================================================
+    // 9. ONETORIA PLATFORM INTEGRATION (GP Sessions & Tournament Mode)
+    // =========================================================================
     async function refreshStatus() {
       const st = await ONETORIA.getDailyGameStatus();
       const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 150);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
       const nextNo = Number(st?.nextPlayNo || 1);
       document.getElementById("myGpVal").textContent = st?.authenticated
         ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
@@ -160,11 +1329,12 @@
       document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
       document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
       startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      document.getElementById("goRetryPaidBtn").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
     }
 
     function updateUI() {
       scoreEl.textContent = score.toLocaleString();
-      nextFruitEl.textContent = FRUITS[nextTier].emoji;
+      drawNextPreview();
       const mult = Math.min(3, 1 + Math.max(0, combo - 1) * 0.25);
       comboEl.textContent = Date.now() < partyUntil ? `🎉×2` : `x${mult.toFixed(1)}`;
       document.getElementById("cntHammer").textContent = items.hammer;
@@ -188,234 +1358,20 @@
       }
     }
 
-    function checkItemGrants() {
-      while (score >= nextItemScore) {
-        const roll = (nextItemScore / 250) % 3;
-        if (roll === 1) { items.swap++; hintBar.textContent = "🎁 🎲 교체 +1 획득!"; }
-        else if (roll === 2) { items.shuffle++; hintBar.textContent = "🎁 🌀 섞기 +1 획득!"; }
-        else { items.hammer++; hintBar.textContent = "🎁 🔨 망치 +1 획득!"; }
-        nextItemScore += 250;
-      }
-    }
-
-    function dropFruit() {
-      if (!running || !canDrop || hammerArmed) return;
-      const f = FRUITS[curTier];
-      const x = Math.max(f.r + 4, Math.min(W - f.r - 4, aimX));
-      bodies.push({ id: Math.random(), tier: curTier, x, y: 42, vx: 0, vy: 1.5, r: f.r, age: 0 });
-      curTier = nextTier;
-      nextTier = randDropTier();
-      canDrop = false;
-      setTimeout(() => { canDrop = true; }, 380);
-      updateUI();
-    }
-
-    function stepPhysics() {
-      const gravity = 0.38;
-      for (const b of bodies) {
-        b.vy += gravity;
-        b.x += b.vx;
-        b.y += b.vy;
-        b.vx *= 0.99;
-        b.age++;
-
-        if (b.x - b.r < 0) { b.x = b.r; b.vx *= -0.35; }
-        if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -0.35; }
-        if (b.y + b.r > H) { b.y = H - b.r; b.vy *= -0.25; b.vx *= 0.92; }
-      }
-
-      // Pairwise collision & merge
-      const toRemove = new Set();
-      const toAdd = [];
-      for (let iter = 0; iter < 3; iter++) {
-        for (let i = 0; i < bodies.length; i++) {
-          const a = bodies[i];
-          if (toRemove.has(a.id)) continue;
-          for (let j = i + 1; j < bodies.length; j++) {
-            const b = bodies[j];
-            if (toRemove.has(b.id)) continue;
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = a.r + b.r;
-            if (dist < minDist) {
-              if (iter === 0 && a.tier === b.tier) {
-                toRemove.add(a.id);
-                toRemove.add(b.id);
-                const now = Date.now();
-                combo = (now - lastMergeAt <= 2000) ? combo + 1 : 1;
-                lastMergeAt = now;
-                const comboMult = Math.min(3, 1 + (combo - 1) * 0.25);
-                const partyMult = now < partyUntil ? 2 : 1;
-
-                if (a.tier === FRUITS.length - 1) {
-                  // Watermelon + Watermelon Party!
-                  score += Math.round(1000 * comboMult * partyMult);
-                  partyUntil = now + 10000;
-                  items.hammer++; items.shuffle++; items.swap++;
-                  hintBar.textContent = "🍉+🍉 수박 파티! 10초 점수 ×2 + 모든 아이템 +1!";
-                } else {
-                  const nt = a.tier + 1;
-                  const nf = FRUITS[nt];
-                  toAdd.push({
-                    id: Math.random(), tier: nt,
-                    x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
-                    vx: (a.vx + b.vx) * 0.3, vy: -1.2, r: nf.r, age: 0
-                  });
-                  score += Math.round(nf.pts * comboMult * partyMult);
-                  if (combo >= 3) hintBar.textContent = `🔥 COMBO x${combo} (${comboMult.toFixed(1)}배)!`;
-                }
-                checkItemGrants();
-                updateUI();
-                break;
-              } else if (dist > 0.001) {
-                const nx = dx / dist, ny = dy / dist;
-                const overlap = (minDist - dist) * 0.5;
-                a.x -= nx * overlap; a.y -= ny * overlap;
-                b.x += nx * overlap; b.y += ny * overlap;
-                const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-                const vn = rvx * nx + rvy * ny;
-                if (vn < 0) {
-                  const imp = -vn * 0.55;
-                  a.vx -= imp * nx; a.vy -= imp * ny;
-                  b.vx += imp * nx; b.vy += imp * ny;
-                }
-              }
-            }
-          }
-        }
-      }
-
-      if (toRemove.size) {
-        bodies = bodies.filter((b) => !toRemove.has(b.id));
-        bodies.push(...toAdd);
-      }
-
-      // Danger line check
-      const overDanger = bodies.some((b) => b.age > 90 && (b.y - b.r) < DANGER_Y);
-      if (overDanger) {
-        dangerFrames++;
-        if (dangerFrames > 140) {
-          finishSession(false);
-        }
-      } else {
-        dangerFrames = Math.max(0, dangerFrames - 2);
-      }
-    }
-
-    function drawScene() {
-      ctx.clearRect(0, 0, W, H);
-
-      // Danger line
-      ctx.save();
-      ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = dangerFrames > 20 ? "#f43f5e" : "rgba(244, 63, 94, 0.45)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(0, DANGER_Y); ctx.lineTo(W, DANGER_Y); ctx.stroke();
-      ctx.restore();
-
-      // Aim guide & current fruit preview
-      if (running && canDrop && !hammerArmed) {
-        const f = FRUITS[curTier];
-        const px = Math.max(f.r + 4, Math.min(W - f.r - 4, aimX));
-        ctx.strokeStyle = "rgba(0, 229, 255, 0.25)";
-        ctx.beginPath(); ctx.moveTo(px, 42); ctx.lineTo(px, H); ctx.stroke();
-        drawFruitCircle(px, 38, f.r, f.color, f.emoji, false);
-      }
-
-      for (const b of bodies) {
-        const f = FRUITS[b.tier];
-        drawFruitCircle(b.x, b.y, b.r, f.color, f.emoji, hammerArmed);
-      }
-    }
-
-    function drawFruitCircle(x, y, r, color, emoji, highlight) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 0.26;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = highlight ? 2.5 : 2;
-      ctx.strokeStyle = highlight ? "#f43f5e" : color;
-      ctx.stroke();
-      ctx.font = `${Math.round(r * 1.25)}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(emoji, x, y + 1);
-      ctx.restore();
-    }
-
-    function loop() {
-      if (running) stepPhysics();
-      drawScene();
-      rafId = requestAnimationFrame(loop);
-    }
-
-    function getCanvasPos(e) {
-      const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return {
-        x: ((clientX - rect.left) / rect.width) * W,
-        y: ((clientY - rect.top) / rect.height) * H
-      };
-    }
-
-    canvas.addEventListener("mousemove", (e) => { aimX = getCanvasPos(e).x; });
-    canvas.addEventListener("touchmove", (e) => { aimX = getCanvasPos(e).x; }, { passive: true });
-    canvas.addEventListener("click", (e) => {
-      if (!running) return;
-      const pos = getCanvasPos(e);
-      if (hammerArmed) {
-        const idx = bodies.findIndex((b) => Math.hypot(b.x - pos.x, b.y - pos.y) <= b.r + 6);
-        if (idx >= 0) {
-          bodies.splice(idx, 1);
-          items.hammer--;
-          hammerArmed = false;
-          hintBar.textContent = "🔨 쾅! 과일을 제거했습니다.";
-          updateUI();
-        }
-        return;
-      }
-      aimX = pos.x;
-      dropFruit();
-    });
-
-    // Item buttons
-    itHammer.addEventListener("click", () => {
-      if (!running || items.hammer <= 0) return;
-      hammerArmed = !hammerArmed;
-      hintBar.textContent = hammerArmed ? "🔨 부술 과일을 터치하세요 (다시 누르면 취소)" : "망치 취소";
-      updateUI();
-    });
-
-    itShuffle.addEventListener("click", () => {
-      if (!running || items.shuffle <= 0) return;
-      items.shuffle--;
-      for (const b of bodies) {
-        b.vx = (Math.random() - 0.5) * 14;
-        b.vy = -5 - Math.random() * 6;
-      }
-      hintBar.textContent = "🌀 섞었어요!";
-      updateUI();
-    });
-
-    itSwap.addEventListener("click", () => {
-      if (!running || items.swap <= 0) return;
-      items.swap--;
-      let nt = randDropTier();
-      if (nt === nextTier) nt = (nt + 1) % 5;
-      nextTier = nt;
-      hintBar.textContent = `🎲 다음 과일 교체! (${FRUITS[nextTier].emoji})`;
-      updateUI();
-    });
-
     async function finishSession(isManual) {
       running = false;
       cashoutBtn.disabled = true;
+      stageFrame.classList.remove("party-glow", "danger-glow");
+      if (!isManual) sfx.playGameOver();
       updateUI();
+
+      // Show crisp Game Over overlay
+      const bestFruit = FRUITS[maxTierReached];
+      goTitle.textContent = isManual ? "SESSION SETTLED" : "GAME OVER";
+      goTitle.style.color = isManual ? "#f5c542" : "#f43f5e";
+      goScore.textContent = `${score.toLocaleString()} PTS`;
+      goMeta.textContent = `최고 도달 과일: ${bestFruit.emoji} ${bestFruit.name} · 최고 기록: ${bestScore.toLocaleString()}`;
+      gameoverOverlay.classList.add("show");
 
       if (tournamentActive && tCtx) {
         tournamentActive = false;
@@ -436,6 +1392,7 @@
         rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
         return;
       }
+
       const sess = activeSession;
       activeSession = null;
       rewardMsg.className = "reward-msg show";
@@ -453,25 +1410,33 @@
     }
 
     function beginGame() {
-      bodies = [];
+      createPhysicsWorld();
+      particles = [];
+      rings = [];
+      popups = [];
+      shakePower = 0;
       curTier = randDropTier();
       nextTier = randDropTier();
       canDrop = true;
       score = 0;
+      maxTierReached = 0;
       combo = 0;
       lastMergeAt = 0;
       partyUntil = 0;
       items = { hammer: 0, shuffle: 0, swap: 0 };
       nextItemScore = 250;
       hammerArmed = false;
-      dangerFrames = 0;
+      dangerSec = 0;
       running = true;
+      gameoverOverlay.classList.remove("show");
       rewardMsg.className = "reward-msg";
       hintBar.textContent = "250점마다 🎲교체 · 🌀섞기 · 🔨망치 자동 획득!";
       updateUI();
+      updateEvolutionStrip();
     }
 
-    startPaidBtn.addEventListener("click", async () => {
+    async function triggerPaidStart() {
+      sfx.unlock();
       if (running && activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
@@ -496,9 +1461,10 @@
       modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
       await refreshStatus();
       beginGame();
-    });
+    }
 
-    startFreeBtn.addEventListener("click", () => {
+    function triggerFreeStart() {
+      sfx.unlock();
       if (running && activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
@@ -508,12 +1474,19 @@
       modeBadge.className = "mode-badge";
       modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
       beginGame();
-    });
+    }
+
+    startPaidBtn.addEventListener("click", triggerPaidStart);
+    document.getElementById("goRetryPaidBtn").addEventListener("click", triggerPaidStart);
+    startFreeBtn.addEventListener("click", triggerFreeStart);
+    document.getElementById("goRetryFreeBtn").addEventListener("click", triggerFreeStart);
 
     cashoutBtn.addEventListener("click", () => {
       if (running && (activeSession || tournamentActive)) finishSession(true);
     });
 
+    // Boot
+    initEvolutionStrip();
     beginGame();
     refreshStatus();
     if (tCtx) {
@@ -522,7 +1495,7 @@
       modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
       updateUI();
     }
-    if (!rafId) loop();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
