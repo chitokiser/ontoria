@@ -17,7 +17,8 @@ const TARGET_SCORES = {
   fps3d: 6000,
   fighter: 6000,
   hexgl: 6000,
-  dogfight: 6000
+  dogfight: 6000,
+  tanks: 6000
 };
 
 export const ONETORIA = {

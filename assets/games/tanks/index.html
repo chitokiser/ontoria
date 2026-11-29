@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- MOBILE-UX r1: pinch must never zoom the PAGE (pinch-out is the scope
+       gesture in battle — touchControls.js). maximum-scale/user-scalable stop
+       spec-compliant mobile browsers; iOS Safari ignores user-scalable, so
+       touchControls.js also cancels its non-standard gesture* pinch events.
+       viewport-fit=cover exposes env(safe-area-inset-*) on notched phones —
+       the touch HUD keeps its controls off the notch/home bar with them. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Claude of Tanks — Free Browser Tank Game | 111 Tanks, 20 Battlefields</title>
+  <meta name="author" content="Kevin B. Liu" />
+  <meta name="copyright" content="Copyright © 2026 Kevin B. Liu" />
+  <!-- SEO/AEO (seo r1): honest, current numbers everywhere — the old cards
+       still claimed "48 tanks, 4 battlefields". Canonical + absolute image
+       URLs (crawlers do not resolve relative og:image reliably), and a
+       VideoGame JSON-LD block so search/answer engines get typed facts
+       instead of scraping the splash. Brand set lives in public/brand/,
+       see docs/ATTRIBUTION.md. -->
+  <meta name="description" content="Claude of Tanks is a free browser-native armored warfare game with 111 production vehicles, 20 battlefields, bot and multiplayer battles, X-ray killcams, and a cinematic scene studio — pure Three.js, no install, no account." />
+  <link rel="canonical" href="https://claude-of-tanks.vercel.app/" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#05080b" />
+  <meta property="og:site_name" content="Claude of Tanks" />
+  <meta property="og:title" content="Claude of Tanks — Free Browser Tank Game" />
+  <meta property="og:description" content="Free-roam armored warfare in the browser — 111 production vehicles, 20 battlefields, bot and multiplayer battles, killcam X-rays. Pure Three.js, no install." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://claude-of-tanks.vercel.app/" />
+  <meta property="og:image" content="https://claude-of-tanks.vercel.app/brand/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Claude of Tanks — in-engine battle still with the crest wordmark" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Claude of Tanks — Free Browser Tank Game" />
+  <meta name="twitter:description" content="111 production vehicles, 20 battlefields, bot and multiplayer battles — armored warfare rendered live in your browser. No install, no account." />
+  <meta name="twitter:image" content="https://claude-of-tanks.vercel.app/brand/og-image.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "@id": "https://claude-of-tanks.vercel.app/#game",
+    "name": "Claude of Tanks",
+    "url": "https://claude-of-tanks.vercel.app/",
+    "creator": { "@type": "Person", "name": "Kevin Liu", "url": "https://github.com/Kevin-Liu-01" },
+    "copyrightHolder": { "@type": "Person", "name": "Kevin B. Liu" },
+    "image": "https://claude-of-tanks.vercel.app/brand/og-image.png",
+    "description": "Free-roam armored warfare rendered live in the browser: 111 production vehicles, 20 hand-tuned battlefields, bot and multiplayer battles, a plate-level armor model with killcam X-rays, and an in-game scene studio.",
+    "genre": ["Vehicular combat", "Simulation", "Action"],
+    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "gamePlatform": "Web Browser",
+    "applicationCategory": "Game",
+    "operatingSystem": "Any (WebGL2-capable browser)",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock" },
+    "screenshot": [
+      "https://claude-of-tanks.vercel.app/media/featured/f7_studio_t90_column_fire.webp",
+      "https://claude-of-tanks.vercel.app/media/featured/f6_studio_strv_steinburg_duel.webp",
+      "https://claude-of-tanks.vercel.app/media/featured/f9_studio_fjord_firefight.webp",
+      "https://claude-of-tanks.vercel.app/media/featured/f10_studio_urban_crossfire.webp"
+    ]
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="./brand/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./brand/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./brand/favicon-192.png" />
+  <link rel="apple-touch-icon" href="./brand/apple-touch-icon.png" />
+  <!-- BOOT SCREEN: the wordmark weights are on the critical paint path, so they
+       are preloaded ahead of the module graph (the splash markup below is inline
+       for exactly the same reason — first paint must not wait on /src/main.js). -->
+  <link rel="preload" href="./fonts/abc-monument-grotesk/ABCMonumentGrotesk-Medium.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./fonts/abc-monument-grotesk/ABCMonumentGrotesk-Bold.woff2" as="font" type="font/woff2" crossorigin />
+  <style>:root{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizelegibility;font-kerning:normal;font-synthesis:none;font-optical-sizing:auto}html,body{touch-action:manipulation;background:#05080b;width:100%;height:100%;margin:0;padding:0;overflow:hidden}body,button,input,select,textarea{-webkit-font-smoothing:inherit;text-rendering:optimizelegibility;font-kerning:inherit;font-synthesis:none;font-optical-sizing:auto;font-weight:500}#app{width:100%;height:100%}canvas,img{image-rendering:auto}canvas{display:block}#app canvas{touch-action:none}svg{shape-rendering:geometricprecision;text-rendering:geometricprecision}@font-face{font-family:ABC Monument Grotesk;src:url(./fonts/abc-monument-grotesk/ABCMonumentGrotesk-Regular.woff2)format("woff2");font-weight:100 400;font-style:normal;font-display:swap}@font-face{font-family:ABC Monument Grotesk;src:url(./fonts/abc-monument-grotesk/ABCMonumentGrotesk-Medium.woff2)format("woff2");font-weight:500 600;font-style:normal;font-display:swap}@font-face{font-family:ABC Monument Grotesk;src:url(./fonts/abc-monument-grotesk/ABCMonumentGrotesk-Bold.woff2)format("woff2");font-weight:700 900;font-style:normal;font-display:swap}#cot-boot{z-index:200;color:#e6edf3;-webkit-user-select:none;user-select:none;cursor:default;opacity:1;background:radial-gradient(118% 82% at 50% 22%,#16202b 0%,#0b1117 42%,#05080b 78%),#05080b;flex-direction:column;justify-content:center;align-items:center;font-family:ABC Monument Grotesk,Segoe UI,Roboto,Helvetica,Arial,sans-serif;transition:opacity .5s;display:flex;position:fixed;inset:0;overflow:hidden}#cot-boot.cot-boot-out{opacity:0;pointer-events:none}#cot-boot-hero{z-index:0;pointer-events:none;position:absolute;inset:0}#cot-boot-hero .hly{opacity:0;background-position:50% 38%;background-size:cover;transition:opacity 1.2s;position:absolute;inset:0}#cot-boot-hero .hly.on{opacity:1}#cot-boot-hero:after{content:"";background:linear-gradient(#05080bc7 0%,#05080b75 26%,#05080b66 55%,#05080bd6 100%),radial-gradient(120% 95% at 50% 34%,#05080b1a 0%,#05080b94 88%);position:absolute;inset:0}#cot-boot:before{content:"";z-index:1;pointer-events:none;background:radial-gradient(60% 100% at 50% 100%,#f0a03033 0%,#f0a0300d 45%,#f0a03000 72%);height:62%;position:absolute;bottom:-8%;left:-10%;right:-10%}#cot-boot:after{content:"";z-index:1;pointer-events:none;background-image:linear-gradient(#92a4b40e 1px,#0000 1px),linear-gradient(90deg,#92a4b40e 1px,#0000 1px);background-size:74px 74px,74px 74px;position:absolute;inset:0;-webkit-mask-image:radial-gradient(88% 68% at 50% 44%,#000 12%,#0000 74%);mask-image:radial-gradient(88% 68% at 50% 44%,#000 12%,#0000 74%)}.cot-boot-inner{z-index:2;text-align:center;width:min(760px,86vw);position:relative}.cot-boot-mark{width:120px;height:120px;margin:0 auto 20px;animation:.62s cubic-bezier(.18,.7,.3,1) backwards cot-boot-pop;display:block}.cot-boot-word{line-height:.92}.cot-boot-word .l1{letter-spacing:.1em;text-indent:.1em;color:#f2f7fb;text-shadow:0 2px 26px #000000bf;font-size:clamp(34px,6.4vw,62px);font-weight:800;animation:.5s ease-out .1s backwards cot-boot-rise;display:block}.cot-boot-word .l2{letter-spacing:.3em;text-indent:.3em;color:#f0a030;justify-content:center;align-items:center;gap:14px;margin-top:12px;font-family:ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;font-size:clamp(14px,2.05vw,21px);font-weight:700;animation:.5s ease-out .18s backwards cot-boot-rise;display:flex}.cot-boot-word .l2 i{background:linear-gradient(90deg,#f0a03000,#f0a030);width:clamp(28px,8vw,92px);height:1px;display:block}.cot-boot-word .l2 i+span+i{background:linear-gradient(270deg,#f0a03000,#f0a030)}.cot-boot-invite{color:#fff0d2;letter-spacing:.12em;text-transform:uppercase;background:#090d12b8;border:1px solid #f0a0307a;width:fit-content;max-width:min(560px,84vw);margin:25px auto -20px;padding:9px 15px;font-size:12px;font-weight:800;animation:.48s ease-out .28s backwards cot-boot-rise;display:none;box-shadow:0 10px 34px #00000047}.cot-boot-invite.on{display:block}#cot-boot.has-invite .cot-boot-load{margin-top:36px}@keyframes cot-boot-pop{0%{opacity:0;transform:scale(.85)translateY(8px)}}@keyframes cot-boot-rise{0%{opacity:0;transform:translateY(12px)}}@keyframes cot-boot-fade{0%{opacity:0}}@media (prefers-reduced-motion:reduce){.cot-boot-mark,.cot-boot-word .l1,.cot-boot-word .l2,.cot-boot-load,.cot-boot-tip,.cot-boot-links .cot-boot-link,.cot-boot-foot{animation:none}}.cot-boot-load{margin-top:46px;animation:.55s ease-out .36s backwards cot-boot-rise}.cot-boot-meta{font-variant-numeric:tabular-nums;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:9px;font-family:ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;display:flex}.cot-boot-stage{letter-spacing:.26em;text-transform:uppercase;color:#9fb0bf;text-align:left;min-height:14px;font-size:11px;font-weight:700}.cot-boot-pct{letter-spacing:.06em;color:#ffd27a;font-size:21px;font-weight:700}.cot-boot-bar{background:#ffffff12;height:6px;position:relative;box-shadow:inset 0 0 0 1px #92a4b438}.cot-boot-fill{background:linear-gradient(90deg,#b96f10 0%,#f0a030 62%,#ffcf7d 100%);width:0%;position:absolute;top:0;bottom:0;left:0;box-shadow:0 0 16px #f0a0308c}.cot-boot-fill:after{content:"";background:linear-gradient(90deg,#fff0 0%,#ffffff57 50%,#fff0 100%) 0 0/42% 100% no-repeat;animation:1.35s linear infinite cot-sheen;position:absolute;inset:0}@keyframes cot-sheen{0%{background-position:-45% 0}to{background-position:145% 0}}.cot-boot-ticks{gap:4px;margin-top:10px;display:flex}.cot-boot-ticks span{background:#92a4b42e;flex:1 1 0;height:2px;transition:background .2s,box-shadow .2s}.cot-boot-ticks span.on{background:#f0a030;box-shadow:0 0 8px #f0a03099}.cot-boot-tip{color:#aebbc7;opacity:1;min-height:44px;margin-top:34px;padding:0 6%;font-size:13px;font-weight:500;line-height:1.55;transition:opacity .35s;animation:.55s ease-out .46s backwards cot-boot-rise}.cot-boot-tip.fade{opacity:0}.cot-boot-tip b{letter-spacing:.3em;color:#f0a030;text-transform:uppercase;margin-bottom:5px;font-family:ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;font-size:9.5px;font-weight:700;display:block}.cot-boot-links{justify-content:center;gap:10px;margin-top:14px;display:flex}.cot-boot-link{box-sizing:border-box;color:#c6d2dc;cursor:pointer;letter-spacing:.18em;text-transform:uppercase;background:#060a0ead;border:1px solid #9fb0bf57;justify-content:center;align-items:center;gap:8px;min-width:118px;padding:10px 15px;font:700 10px/1 ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;text-decoration:none;transition:transform .18s,border-color .18s,color .18s,background .18s,box-shadow .18s;display:inline-flex}.cot-boot-links>.cot-boot-link{width:132px;min-width:132px;height:38px;padding:0 14px;animation:.48s cubic-bezier(.18,.7,.3,1) backwards cot-boot-rise}.cot-boot-links>.cot-boot-link:first-child{animation-delay:.54s}.cot-boot-links>.cot-boot-link:last-child{animation-delay:.6s}.cot-boot-link-icon{fill:none;stroke:currentColor;stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;flex:0 0 15px;width:15px;height:15px;transition:transform .18s}.cot-boot-link-icon.github{fill:currentColor;stroke:none}.cot-github-stars{color:#f0b04a;font-variant-numeric:tabular-nums;letter-spacing:.04em;border-left:1px solid #9fb0bf52;align-items:center;gap:3px;padding-left:7px;display:inline-flex}.cot-github-stars svg{fill:currentColor;stroke:none;width:9px;height:9px}.cot-boot-link:hover{color:#ffe4b0;background:#21180cc7;border-color:#f0a030;transform:translateY(-2px);box-shadow:0 8px 20px #0000004d}.cot-boot-link:hover .cot-boot-link-icon{transform:scale(1.1)}.cot-boot-link:active{box-shadow:none;transition-duration:60ms;transform:translateY(0)}.cot-boot-link:focus-visible{outline-offset:3px;outline:2px solid #f0a030}@media (prefers-reduced-motion:reduce){.cot-boot-links>.cot-boot-link{animation:none}.cot-boot-link,.cot-boot-link-icon{transition:none}.cot-boot-link:hover,.cot-boot-link:hover .cot-boot-link-icon,.cot-boot-link:active{transform:none}}.cot-credits{color:#e6edf3;background:#080d12;border:1px solid #4a5966;width:min(700px,100vw - 32px);padding:0;font-family:ABC Monument Grotesk,Segoe UI,sans-serif;box-shadow:0 28px 90px #000000bf}.cot-credits::backdrop{-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);background:#020407d6}.cot-credits-grid{grid-template-columns:190px 1fr;min-height:300px;display:grid}.cot-credits-portrait{object-fit:cover;object-position:center 18%;background:#111923;width:100%;height:100%;min-height:300px}.cot-credits-copy{text-align:left;padding:34px 36px 30px;position:relative}.cot-credits-kicker{color:#f0a030;letter-spacing:.26em;text-transform:uppercase;font-size:9px;font-weight:800}.cot-credits h2{margin:9px 0 13px;font-size:28px;line-height:1}.cot-credits p{color:#aebbc7;margin:0 0 13px;font-size:13px;line-height:1.62}.cot-credits-actions{flex-wrap:wrap;gap:9px;margin-top:22px;display:flex}.cot-credits-close{color:#aebbc7;cursor:pointer;background:0 0;border:0;font-size:24px;line-height:1;position:absolute;top:15px;right:17px}@media (width<=620px){.cot-credits-grid{grid-template-columns:1fr}.cot-credits-portrait{object-position:center 24%;height:150px;min-height:150px}.cot-credits-copy{padding:27px 24px}.cot-credits h2{font-size:24px}}.cot-boot-gate{letter-spacing:.28em;text-indent:.28em;color:#ffe4b0;text-transform:uppercase;opacity:0;height:22px;margin-top:26px;font-family:ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;font-size:12.5px;font-weight:700;transition:opacity .4s}.cot-boot-gate.on{opacity:1;animation:1.5s ease-in-out infinite cot-gate}.cot-boot-retry{color:#ffe4b0;cursor:pointer;letter-spacing:.2em;text-transform:uppercase;background:#080d12c7;border:1px solid #f0a030b8;border-radius:2px;margin:18px auto 0;padding:11px 18px;font:700 11px/1 ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;display:none}.cot-boot-retry.on{display:block}.cot-boot-retry:focus-visible{outline-offset:3px;outline:2px solid #f0a030}@keyframes cot-gate{0%,to{opacity:.45}50%{opacity:1}}.cot-boot-foot{z-index:2;letter-spacing:.26em;color:#4b5865;text-transform:uppercase;text-align:center;font-family:ABC Monument Grotesk,Arial Narrow,Arial,sans-serif;font-size:9px;font-weight:600;animation:.6s ease-out .55s backwards cot-boot-fade;position:absolute;bottom:20px;left:0;right:0}@media (width<=760px){.cot-boot-mark{width:92px;height:92px}.cot-boot-load{margin-top:32px}}</style>
+  <script>
+    // BOOT RECOVERY r1: a deploy can replace hashed chunks while an older
+    // HTML document is still cached, and weak/mobile browsers can abort a
+    // large module fetch under memory pressure. Previously either case left
+    // the branded loading screen alive forever until the user guessed that a
+    // reload would fix it. Recover once automatically, then expose an honest
+    // retry button instead of entering a reload loop.
+    (() => {
+      const KEY = 'cot.bootRecovery.v1';
+      const MAX_AUTO_RELOADS = 1;
+      const WATCHDOG_MS = 45000;
+      let settled = false;
+
+      function state() {
+        try {
+          const value = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+          if (value && Date.now() - value.at < 120000) return value;
+        } catch (_) { /* storage may be blocked */ }
+        return { count: 0, at: 0, reason: '' };
+      }
+
+      function remember(value) {
+        try { sessionStorage.setItem(KEY, JSON.stringify(value)); } catch (_) { /* ok */ }
+      }
+
+      function reload(reason) {
+        if (settled || window.__GAME_READY) return;
+        settled = true;
+        const prev = state();
+        remember({ count: prev.count + 1, at: Date.now(), reason });
+        const url = new URL(location.href);
+        url.searchParams.set('_bootretry', Date.now().toString(36));
+        location.replace(url.href);
+      }
+
+      function showRetry(reason) {
+        if (settled || window.__GAME_READY) return;
+        const stage = document.getElementById('cot-boot-stage');
+        const retry = document.getElementById('cot-boot-retry');
+        if (stage) stage.textContent = reason === 'timeout'
+          ? 'Loading is taking longer than expected'
+          : 'A game file did not load';
+        if (retry) {
+          retry.classList.add('on');
+          retry.onclick = () => reload(`manual:${reason}`);
+        }
+      }
+
+      function recover(reason) {
+        if (settled || window.__GAME_READY) return;
+        if (state().count < MAX_AUTO_RELOADS) {
+          // Let the failed request unwind before replacing the document.
+          setTimeout(() => reload(reason), 150);
+        } else {
+          showRetry(reason);
+        }
+      }
+
+      addEventListener('vite:preloadError', (event) => {
+        event.preventDefault();
+        recover('preload');
+      });
+      addEventListener('error', (event) => {
+        if (window.__GAME_READY) return;
+        const node = event.target;
+        const moduleScript = node && node.tagName === 'SCRIPT' && node.type === 'module';
+        const message = String(event.message || '');
+        if (moduleScript || /module script|dynamically imported module|module preload/i.test(message)) {
+          recover('module');
+        }
+      }, true);
+      addEventListener('unhandledrejection', (event) => {
+        if (window.__GAME_READY) return;
+        const message = String(event.reason && (event.reason.message || event.reason) || '');
+        if (/module script|dynamically imported module|module preload|failed to fetch/i.test(message)) {
+          recover('module-promise');
+        }
+      });
+
+      const health = setInterval(() => {
+        if (!window.__GAME_READY) return;
+        settled = true;
+        clearInterval(health);
+        try { sessionStorage.removeItem(KEY); } catch (_) { /* ok */ }
+        try {
+          const url = new URL(location.href);
+          if (url.searchParams.has('_bootretry')) {
+            url.searchParams.delete('_bootretry');
+            history.replaceState(null, '', url.href);
+          }
+        } catch (_) { /* cosmetic */ }
+      }, 500);
+      setTimeout(() => {
+        if (window.__GAME_READY) return;
+        if (state().count < MAX_AUTO_RELOADS) recover('timeout');
+        else showRetry('timeout');
+      }, WATCHDOG_MS);
+
+      window.__COT_BOOT_RECOVERY = { recover, showRetry, state };
+    })();
+  </script>
+  <script type="module" crossorigin src="./assets/main-CV94Jure.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/randomPreviews-BLZCmMHf.js">
+  <link rel="modulepreload" crossorigin href="./assets/camoPolicy-BiXRsY1a.js">
+  <link rel="modulepreload" crossorigin href="./assets/specialActions-5I9hM8IQ.js">
+  <link rel="modulepreload" crossorigin href="./assets/consumables-8O9sJUtY.js">
+  <link rel="modulepreload" crossorigin href="./assets/tankFactory-CnD7Uu_n.js">
+  <link rel="modulepreload" crossorigin href="./assets/botRoutePlanner-CM-ZpoFl.js">
+  <link rel="modulepreload" crossorigin href="./assets/icons-BDHR7o9l.js">
+  <link rel="modulepreload" crossorigin href="./assets/state-DfdUSawu.js">
+  <link rel="modulepreload" crossorigin href="./assets/fonts-DITcmceC.js">
+  <link rel="modulepreload" crossorigin href="./assets/protocol-Bh-lZf5b.js">
+  <link rel="modulepreload" crossorigin href="./assets/aimIntent-B2tsUSJr.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-BWmGeE_Y.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="cot-boot">
+    <!-- marketing backdrop (two crossfade layers; bootScreen.js lazy-loads
+         the images after first paint — see #cot-boot-hero styles above) -->
+    <div id="cot-boot-hero" aria-hidden="true"><div class="hly"></div><div class="hly"></div></div>
+    <div class="cot-boot-inner">
+      <!-- Brand badge: v4.3 colored crest (master copy public/brand/logo-mark.svg
+           - keep in sync). Inline SVG so it needs no network round-trip at all. -->
+      <svg class="cot-boot-mark" viewBox="0 0 256 256" aria-label="Claude of Tanks">
+      <!-- INLINE COPY of public/brand/logo-mark.svg (v4.6) — the splash must paint before any network fetch, so the crest is inlined. When the logo changes, re-copy the master file body here (brand r3 note). -->
+  <!-- v4.1 (owner-directed): speed lines removed — the tank is the primary feature; tank scaled +6% and re-centered in the bowl; ground bar trimmed to the bowl curve; metal variant promoted to favicon. v4.3: ground bar removed entirely; cannon back at -10 degrees but translated down 4 units on the turret face. -->
+  <!-- Claude of Tanks v4 crest mark — COLORED PRIMARY (the one the game uses:
+       splash, garage, favicons, og cards). Owner-approved side-profile
+       composition — stylized modern MBT (original vector art) with the Claude
+       Code mascot (Anthropic; via thesvg.org — see docs/ATTRIBUTION.md)
+       commanding from the open hatch — in the game palette: dark steel field
+       (#151f29), steel-blue two-tone tank (v1 body tones #2a3947/#3a4c5f/
+       #4d637a), mascot #D97757, amber #f5b64b pennant/pinstripe/keel accents.
+       v4 (owner-directed cleanup; v3 archived in public/brand/v3-shield/):
+       tank rescaled to fit FULLY inside the shield's inner border (muzzle no
+       longer breaks the wall), two stroke weights only (2.5 primary / 1.8
+       detail), skirt seams locked to the wheel pitch, vertical flag pole +
+       one diagonal whip antenna, and the blobby dashes replaced by three
+       rounded speed strokes (left-aligned, long to short). Shield geometry
+       identical to logo-mark-bw.svg (keep in sync): one midline path stroked
+       ink band w16 + amber pinstripe w3 + field fill. Metal treatment:
+       logo-mark-metal.svg. -->
+  <defs>
+    <clipPath id="cotHatchClipC"><rect x="70" y="29" width="68" height="44"/></clipPath>
+  </defs>
+
+  <!-- ===== crest: ink band, amber pinstripe groove, dark steel field ===== -->
+  <path d="M34 26 H222 L236 40 V112 C236 174 196 214 128 238 C60 214 20 174 20 112 V40 Z"
+        fill="#151f29" stroke="#0b0f12" stroke-width="16" stroke-linejoin="miter"/>
+  <path d="M34 26 H222 L236 40 V112 C236 174 196 214 128 238 C60 214 20 174 20 112 V40 Z"
+        fill="none" stroke="#f5b64b" stroke-width="3"/>
+
+  <g transform="translate(-0.8 24) scale(1.06)">
+
+    <!-- whip antenna: deck mount box + raked whip curving off the rear
+         quarter, bead tip (logo v4.5 — the bare diagonal read as a stray
+         line) -->
+    <rect x="49.5" y="90" width="6" height="5" rx="1" fill="#1c2833"/>
+    <path d="M52.5 90 Q46.5 76 40.5 57" stroke="#55697e" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    <circle cx="40.5" cy="57" r="1.1" fill="#7d90a3"/>
+    <!-- flag: vertical pole from the bustle rack + amber pennant streaming back -->
+    <path d="M68 84V34" stroke="#55697e" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <path d="M68 34 46 39.5 68 45Z" fill="#f5b64b"/>
+
+    <!-- running gear: near-black track band, steel wheel two-tone
+         (six identical road wheels on an exact 24.4 pitch) -->
+    <path d="M52 107h122a15 15 0 0 1 0 30H52a15 15 0 0 1 0-30Z" fill="#0c1218"/>
+    <g fill="#33424f">
+      <circle cx="52" cy="122" r="10"/><circle cx="76.4" cy="122" r="10"/><circle cx="100.8" cy="122" r="10"/>
+      <circle cx="125.2" cy="122" r="10"/><circle cx="149.6" cy="122" r="10"/><circle cx="174" cy="122" r="10"/>
+    </g>
+    <g fill="#0c1218">
+      <circle cx="52" cy="122" r="3.2"/><circle cx="76.4" cy="122" r="3.2"/><circle cx="100.8" cy="122" r="3.2"/>
+      <circle cx="125.2" cy="122" r="3.2"/><circle cx="149.6" cy="122" r="3.2"/><circle cx="174" cy="122" r="3.2"/>
+    </g>
+    <!-- gear detail (v4.6): dished rims, rear drive sprocket teeth, front
+         idler ring, track-shoe ticks along the bottom run -->
+    <g fill="none" stroke="#0c1218" stroke-width="1.8">
+      <circle cx="52" cy="122" r="6.4"/><circle cx="76.4" cy="122" r="6.4"/><circle cx="100.8" cy="122" r="6.4"/>
+      <circle cx="125.2" cy="122" r="6.4"/><circle cx="149.6" cy="122" r="6.4"/><circle cx="174" cy="122" r="6.4"/>
+    </g>
+    <g fill="#33424f"><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(0 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(45 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(90 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(135 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(180 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(225 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(270 52 122)"/><rect x="50.4" y="109.8" width="3.2" height="3.4" transform="rotate(315 52 122)"/></g>
+    <circle cx="174" cy="122" r="8.4" fill="none" stroke="#0c1218" stroke-width="1.6"/>
+    <g fill="#33424f"><rect x="60.0" y="130.6" width="2.6" height="4.6"/><rect x="72.2" y="130.6" width="2.6" height="4.6"/><rect x="84.4" y="130.6" width="2.6" height="4.6"/><rect x="96.6" y="130.6" width="2.6" height="4.6"/><rect x="108.8" y="130.6" width="2.6" height="4.6"/><rect x="121.0" y="130.6" width="2.6" height="4.6"/><rect x="133.2" y="130.6" width="2.6" height="4.6"/><rect x="145.4" y="130.6" width="2.6" height="4.6"/><rect x="157.6" y="130.6" width="2.6" height="4.6"/></g>
+
+    <!-- hull: low profile, long wedge glacis (steel mass, lighter edge seams) -->
+    <path d="M34 116 40 94h108l52 18-3 6Z" fill="#2a3947"/>
+    <path d="M148 94l52 18-1.9 3.8-51.6-17.6Z" fill="#4d637a"/>
+    <rect x="40" y="94" width="108" height="2.4" fill="#4d637a"/>
+    <!-- hull kit (v4.6): rear exhaust louvre, bow headlight, tow hook -->
+    <rect x="45" y="97.5" width="11" height="6.5" rx="1" fill="#1c2833"/>
+    <path d="M47 99.7h7M47 101.9h7" stroke="#0c1218" stroke-width="1.3"/>
+    <rect x="185.5" y="107" width="4.6" height="3.4" rx="0.8" fill="#7d90a3"/>
+    <rect x="194.5" y="112.6" width="4.6" height="3.4" rx="1" fill="#1c2833"/>
+
+    <!-- side skirt: lighter steel panel; seams sit exactly midway between
+         wheel centers so panels and wheels share one rhythm -->
+    <path d="M46 106h136v8l-9 12H46Z" fill="#3d5062" stroke="#0c1218" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="41" y="106" width="5" height="20" fill="#1c2833"/>
+    <g stroke="#1a232d" stroke-width="1.8">
+      <path d="M64.2 107.5V124M88.6 107.5V124M113 107.5V124M137.4 107.5V124M161.8 107.5V124"/>
+    </g>
+
+    <!-- turret: long low wedge + bustle rack + facet flash -->
+    <rect x="60" y="79" width="16" height="14" rx="1.5" fill="#1c2833"/>
+    <path d="M61 83.7h14M61 88.3h14" stroke="#0c1218" stroke-width="1.8"/>
+    <path d="M72 96 82 74l58 3.5L154 96Z" fill="#3a4c5f"/>
+    <path d="M82 74 140 77.5 138.8 80.8 81 77.2Z" fill="#4d637a"/>
+    <!-- turret kit (v4.6): ring shadow, CITV periscope, side seam strip -->
+    <rect x="76" y="93.8" width="72" height="2.6" fill="#1c2833"/>
+    <rect x="128" y="69.5" width="7.5" height="7.4" rx="1" fill="#1c2833"/>
+    <rect x="129.4" y="71.2" width="4.7" height="1.8" fill="#7d90a3"/>
+    <rect x="84" y="87.6" width="36" height="4" rx="0.8" fill="#2b3947"/>
+    <path d="M92 87.6v4M100 87.6v4M108 87.6v4" stroke="#1c2833" stroke-width="1.2"/>
+    <path d="M124 80l7 .5 6 15.5h-7Z" fill="#f5b64b"/>
+
+    <!-- the commander: Claude Code mascot, faithful source path (brand orange;
+         legs clipped by the hatch), centered on x=106 with the hatch ring -->
+    <rect x="91" y="60" width="30" height="12" fill="#0c1218"/>
+    <g clip-path="url(#cotHatchClipC)">
+      <path clip-rule="evenodd" fill-rule="evenodd" fill="#D97757" stroke="#0b0f12"
+        stroke-width="1.5" paint-order="stroke" transform="translate(82.6 45.75) scale(1.95)"
+        d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/>
+    </g>
+    <!-- hatch coaming (arms rest on the ring) -->
+    <rect x="81" y="71" width="50" height="6.5" rx="1.5" fill="#3a4c5f" stroke="#0c1218" stroke-width="2.5"/>
+
+    <!-- tanker helmet: light steel dome + rim + goggles, all symmetric on x=106 -->
+    <path d="M87.5 55.5a18.5 12 0 0 1 37 0Z" fill="#7d90a3" stroke="#0c1218" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="85.5" y="55.3" width="41" height="4.2" rx="2" fill="#0e151d"/>
+    <rect x="93.75" y="48.2" width="24.5" height="5.2" rx="1.5" fill="#0e151d"/>
+    <circle cx="101.75" cy="50.8" r="3.8" fill="#0e151d" stroke="#9fb2c4" stroke-width="1.8"/>
+    <circle cx="110.25" cy="50.8" r="3.8" fill="#0e151d" stroke="#9fb2c4" stroke-width="1.8"/>
+
+    <!-- main gun, elevated 10 degrees: steel barrel, light keylines + muzzle
+         step — trimmed so the muzzle stays inside the shield's inner border -->
+    <g transform="translate(0 4) rotate(-10 140 82)">
+      <rect x="136" y="75.5" width="16" height="13" rx="1.5" fill="#24313f"/>
+      <rect x="152" y="77.9" width="22" height="8.2" rx="1.2" fill="#2b3947"/>
+      <rect x="152" y="77.9" width="22" height="1.8" fill="#4d637a"/>
+      <rect x="157.5" y="77.4" width="2.6" height="9.2" fill="#1a232d"/>
+      <rect x="166.5" y="77.4" width="2.6" height="9.2" fill="#1a232d"/>
+      <rect x="174" y="76.6" width="15" height="10.8" rx="4.2" fill="#24313f"/>
+      <rect x="177" y="77.9" width="9" height="1.6" rx="0.8" fill="#4d637a"/>
+      <rect x="189" y="79.3" width="15.5" height="5.4" fill="#2b3947"/>
+      <rect x="189" y="79.3" width="15.5" height="1.3" fill="#4d637a"/>
+      <rect x="189" y="83.7" width="15.5" height="1" fill="#1a232d"/>
+      <rect x="204.5" y="78.2" width="6" height="7.6" rx="1" fill="#7d90a3" stroke="#0b0f12" stroke-width="2"/>
+    </g>
+  </g>
+</svg>
+
+      <div class="cot-boot-word">
+        <span class="l1">CLAUDE</span>
+        <span class="l2"><i></i><span>OF TANKS</span><i></i></span>
+      </div>
+      <div class="cot-boot-invite" id="cot-boot-invite" aria-live="polite"></div>
+      <div class="cot-boot-load">
+        <div class="cot-boot-meta">
+          <div class="cot-boot-stage" id="cot-boot-stage">Starting engine</div>
+          <div class="cot-boot-pct" id="cot-boot-pct">0%</div>
+        </div>
+        <div class="cot-boot-bar"><div class="cot-boot-fill" id="cot-boot-fill"></div></div>
+        <div class="cot-boot-ticks" id="cot-boot-ticks"></div>
+      </div>
+
+      <div class="cot-boot-tip" id="cot-boot-tip"></div>
+      <div class="cot-boot-links" data-cot-boot-control>
+        <button class="cot-boot-link" id="cot-credits-open" type="button">
+          <svg class="cot-boot-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="9" cy="11" r="2.2" />
+            <path d="M5.8 16c.7-1.7 1.8-2.6 3.2-2.6s2.5.9 3.2 2.6M14.8 10h3.4M14.8 14h3.4" />
+          </svg>
+          <span>Credits</span>
+        </button>
+        <a class="cot-boot-link" href="https://github.com/Kevin-Liu-01/Claude-of-Tanks" target="_blank" rel="noopener noreferrer" aria-label="Claude of Tanks on GitHub">
+          <svg class="cot-boot-link-icon github" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 .8A11.4 11.4 0 0 0 8.4 23c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.1 1.2A10.8 10.8 0 0 1 12 5.8c1 0 1.9.1 2.8.4C17 4.7 18 5 18 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.4 5.7.4.4.8 1.1.8 2.1v3.3c0 .3.2.7.8.6A11.4 11.4 0 0 0 12 .8Z" />
+          </svg>
+          <span>GitHub</span>
+          <span class="cot-github-stars"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.2 2.1 4.2 4.7.7-3.4 3.3.8 4.7L8 11.9l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7L8 1.2Z"/></svg><span data-github-stars>77</span></span>
+        </a>
+      </div>
+      <div class="cot-boot-gate" id="cot-boot-gate">Press any key to continue</div>
+      <button class="cot-boot-retry" id="cot-boot-retry" type="button">Retry loading</button>
+    </div>
+    <div class="cot-boot-foot">Created by Kevin Liu &middot; Three.js technology demo</div>
+  </div>
+
+  <dialog class="cot-credits" id="cot-credits" data-cot-boot-control aria-labelledby="cot-credits-title">
+    <div class="cot-credits-grid">
+      <img class="cot-credits-portrait" src="https://github.com/Kevin-Liu-01.png?size=480" alt="Kevin Liu" />
+      <div class="cot-credits-copy">
+        <button class="cot-credits-close" id="cot-credits-close" type="button" aria-label="Close credits">&times;</button>
+        <span class="cot-credits-kicker">Creator / designer / director</span>
+        <h2 id="cot-credits-title">Kevin B. Liu</h2>
+        <p>I designed and built Claude of Tanks as an experiment in how far one person can take an original browser game with persistent agent collaboration. Claude and Codex were development tools, not co-authors.</p>
+        <p>The vehicles, simulation, combat systems, interface, performance work, testing, documentation, and production pipeline were developed end-to-end through a long-running multi-agent Claude and Codex workflow. Every selectable tank is original procedural model work by Kevin B. Liu.</p>
+        <div class="cot-credits-actions">
+          <a class="cot-boot-link" href="https://github.com/Kevin-Liu-01" target="_blank" rel="noopener noreferrer">Kevin on GitHub</a>
+          <a class="cot-boot-link" href="https://github.com/Kevin-Liu-01/Claude-of-Tanks" target="_blank" rel="noopener noreferrer" aria-label="Claude of Tanks source code on GitHub"><span>Source code</span><span class="cot-github-stars"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.2 2.1 4.2 4.7.7-3.4 3.3.8 4.7L8 11.9l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7L8 1.2Z"/></svg><span data-github-stars>77</span></span></a>
+          <a class="cot-boot-link" href="https://github.com/Kevin-Liu-01/Claude-of-Tanks/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">Authorship notice</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      document.documentElement.dataset.baseTitle = document.title;
+      const params = new URLSearchParams(location.search);
+      const roomCode = String(params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      const hostName = String(params.get('host') || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+      const invite = document.getElementById('cot-boot-invite');
+      const boot = document.getElementById('cot-boot');
+      if (roomCode.length === 6 && invite && boot) {
+        const invitationTitle = hostName
+          ? 'Join ' + hostName + '’s Game'
+          : 'Join Private Game · ' + roomCode;
+        invite.textContent = invitationTitle;
+        invite.classList.add('on');
+        boot.classList.add('has-invite');
+        document.title = invitationTitle + ' — Claude of Tanks';
+      }
+
+      const dialog = document.getElementById('cot-credits');
+      const open = document.getElementById('cot-credits-open');
+      const close = document.getElementById('cot-credits-close');
+      if (!dialog || !open || !close) return;
+      open.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!dialog.open) dialog.showModal();
+      });
+      close.addEventListener('click', (event) => { event.stopPropagation(); dialog.close(); });
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog.addEventListener('close', () => open.focus());
+    })();
+  </script>
+
+</body>
+</html>
