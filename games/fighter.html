@@ -37,14 +37,15 @@
     .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
     .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
 
-    .char-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+    .char-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 7px; }
     .c-btn {
-      padding: 6px 8px; border-radius: 9px; border: 1px solid var(--border-subtle);
-      background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.74rem; font-weight: 800;
-      cursor: pointer; text-align: center; transition: all 0.14s;
+      padding: 6px 5px; border-radius: 9px; border: 1px solid var(--border-subtle);
+      background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.69rem; font-weight: 800;
+      cursor: pointer; text-align: center; transition: all 0.14s; line-height: 1.25;
     }
+    .c-btn small { display: block; font-size: 0.58rem; color: var(--text-muted); font-weight: 600; }
     .c-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.2); box-shadow: 0 0 12px rgba(0, 229, 255, 0.24); }
-    .c-btn.kano.active { border-color: #f43f5e; background: rgba(244, 63, 94, 0.22); box-shadow: 0 0 12px rgba(244, 63, 94, 0.26); }
+    .c-btn.active small { color: #e2e8f0; }
 
     .stage-wrap {
       position: relative; background: #09040c; border: 2px solid #f43f5e;
@@ -109,9 +110,13 @@
 
     <div id="modeBadge" class="mode-badge">🥊 클래식 실사 아케이드 격투 · 콤보 · 가드 · 필살기 연승 도전!</div>
 
-    <div class="char-bar">
-      <button id="pickSubzero" class="c-btn active" type="button">❄️ SUB-ZERO (밸런스 · 빠른 킥)</button>
-      <button id="pickKano" class="c-btn kano" type="button">🔥 KANO (파워 · 강력한 어퍼컷)</button>
+    <div class="char-bar" id="charBar">
+      <button class="c-btn active" data-char="subzero" type="button">❄️ SUB-ZERO<small>밸런스 · 아이스</small></button>
+      <button class="c-btn" data-char="scorpion" type="button">🦂 SCORPION<small>고속 러시 · 화염</small></button>
+      <button class="c-btn" data-char="reptile" type="button">🦎 REPTILE<small>스피드 · 산성</small></button>
+      <button class="c-btn" data-char="noob" type="button">🌑 SHADOW<small>가드/반격 · 암흑</small></button>
+      <button class="c-btn" data-char="kano" type="button">🔥 KANO<small>파워 · 어퍼컷</small></button>
+      <button class="c-btn" data-char="titan" type="button">⚡ TITAN<small>거대 보스 · 번개</small></button>
     </div>
 
     <div class="g-scores">
@@ -279,15 +284,27 @@
       "uppercut":   { dmg: 22, reach: 82, dur: 0.52, hitAt: 0.20, knock: 46, heavy: true,  spGain: 20 }
     };
 
+    const ROSTER = {
+      subzero:  { name: "SUB-ZERO", base: "subzero", spd: 195, dmgMult: 1.0,  hpBase: 100, scale: 1.65, spark: "#38bdf8", filter: "", aiStyle: "balanced" },
+      scorpion: { name: "SCORPION", base: "subzero", spd: 225, dmgMult: 1.08, hpBase: 96,  scale: 1.65, spark: "#f97316", filter: "hue-rotate(175deg) saturate(1.85) brightness(1.12)", aiStyle: "rush" },
+      reptile:  { name: "REPTILE",  base: "subzero", spd: 235, dmgMult: 0.96, hpBase: 94,  scale: 1.63, spark: "#4ade80", filter: "hue-rotate(-95deg) saturate(1.75)", aiStyle: "kick" },
+      noob:     { name: "SHADOW",   base: "subzero", spd: 210, dmgMult: 1.05, hpBase: 102, scale: 1.66, spark: "#c084fc", filter: "saturate(0.18) brightness(0.48) contrast(1.45) drop-shadow(0 0 6px #a855f7)", aiStyle: "counter" },
+      kano:     { name: "KANO",     base: "kano",    spd: 185, dmgMult: 1.15, hpBase: 112, scale: 1.68, spark: "#f43f5e", filter: "", aiStyle: "power" },
+      titan:    { name: "CYBER TITAN", base: "kano", spd: 175, dmgMult: 1.25, hpBase: 128, scale: 1.84, spark: "#fde047", filter: "hue-rotate(195deg) saturate(1.55) contrast(1.2) drop-shadow(0 0 7px #facc15)", aiStyle: "boss" }
+    };
+    const TOWER_ORDER = ["kano", "reptile", "scorpion", "noob", "subzero", "titan"];
+
     let running = false, roundState = "fight"; // fight | ko | next
     let roundNum = 1, wins = 0, score = 0, maxCombo = 0;
     let roundTimer = 60, stateTimer = 0, hitStop = 0, shake = 0;
     let playerChar = "subzero";
 
-    function createFighter(charId, x, facing) {
+    function createFighter(rosterId, x, facing) {
+      const cfg = ROSTER[rosterId] || ROSTER.subzero;
       return {
-        charId, x, y: FLOOR_Y, vx: 0, vy: 0, facing,
-        hp: 100, maxHp: 100, superGauge: 0,
+        rosterId, charId: cfg.base, name: cfg.name, cfg,
+        x, y: FLOOR_Y, vx: 0, vy: 0, facing,
+        hp: cfg.hpBase, maxHp: cfg.hpBase, superGauge: 0,
         state: "stand", animTime: 0,
         moveName: null, moveTimer: 0, moveHitDone: false, isSuperMove: false,
         hurtTimer: 0, blocking: false,
@@ -354,34 +371,39 @@
       ai.aiCd -= dt;
       ai.blocking = false;
 
-      // Reactive guard when player attacks nearby
-      if (p1.moveName && dist < 105 && Math.random() < diff * 0.65) {
+      const style = ai.cfg.aiStyle;
+      // Reactive guard (Shadow & Boss guard much more aggressively!)
+      const guardChance = style === "counter" ? 0.78 : (style === "boss" ? 0.65 : diff * 0.55);
+      if (p1.moveName && dist < 105 && Math.random() < guardChance) {
         ai.blocking = true;
         ai.state = "blocking";
         ai.vx = 0;
         return;
       }
 
-      if (dist > 82) {
-        ai.vx = Math.sign(dx) * (125 + roundNum * 10);
+      const engageDist = style === "kick" ? 90 : (style === "rush" ? 72 : 82);
+      if (dist > engageDist) {
+        const rushBoost = style === "rush" ? 30 : 0;
+        ai.vx = Math.sign(dx) * (ai.cfg.spd * 0.72 + roundNum * 8 + rushBoost);
         if (ai.y >= FLOOR_Y) ai.state = "walking";
       } else {
         ai.vx = 0;
         if (ai.y >= FLOOR_Y) ai.state = "stand";
         if (ai.aiCd <= 0) {
           const r = Math.random();
-          if (ai.superGauge >= 100 && r < 0.55) {
+          if (ai.superGauge >= 100 && r < 0.6) {
             startAttack(ai, "uppercut", true);
-          } else if (r < 0.35) {
-            startAttack(ai, "high-punch");
-          } else if (r < 0.68) {
-            startAttack(ai, "high-kick");
-          } else if (r < 0.88) {
-            startAttack(ai, "spin-kick");
+          } else if (style === "power" || style === "boss") {
+            startAttack(ai, r < 0.45 ? "uppercut" : (r < 0.75 ? "spin-kick" : "high-punch"));
+          } else if (style === "kick") {
+            startAttack(ai, r < 0.5 ? "spin-kick" : "high-kick");
+          } else if (style === "rush") {
+            startAttack(ai, r < 0.55 ? "high-punch" : (r < 0.8 ? "low-punch" : "high-kick"));
           } else {
-            startAttack(ai, "uppercut");
+            startAttack(ai, r < 0.35 ? "high-punch" : (r < 0.68 ? "high-kick" : (r < 0.88 ? "spin-kick" : "uppercut")));
           }
-          ai.aiCd = Math.max(0.28, 0.92 - roundNum * 0.08) + Math.random() * 0.35;
+          const cdBase = style === "rush" ? 0.68 : (style === "boss" ? 0.72 : 0.9);
+          ai.aiCd = Math.max(0.24, cdBase - roundNum * 0.07) + Math.random() * 0.3;
         }
       }
     }
@@ -410,7 +432,7 @@
           const dist = Math.abs(f.x - opp.x);
           const facingOpp = Math.sign(opp.x - f.x) === f.facing || dist < 24;
           if (facingOpp && dist <= m.reach && Math.abs(f.y - opp.y) < 75 && opp.hp > 0) {
-            const mult = f.isSuperMove ? 1.85 : 1.0;
+            const mult = (f.isSuperMove ? 1.85 : 1.0) * (f.cfg?.dmgMult || 1.0);
             const rawDmg = Math.round(m.dmg * mult);
             if (opp.blocking && !f.isSuperMove) {
               const chip = Math.max(2, Math.round(rawDmg * 0.2));
@@ -438,7 +460,7 @@
               hitStop = m.heavy || f.isSuperMove ? 0.065 : 0.03;
               shake = m.heavy || f.isSuperMove ? 10 : 4.5;
               audio.hit(m.heavy || f.isSuperMove);
-              spawnSparks((f.x + opp.x) / 2, opp.y - 86, f.isSuperMove ? "#fde047" : "#f43f5e", f.isSuperMove ? 24 : 13);
+              spawnSparks((f.x + opp.x) / 2, opp.y - 86, f.isSuperMove ? "#fde047" : (f.cfg?.spark || "#f43f5e"), f.isSuperMove ? 24 : 13);
 
               if (opp.hp <= 0) handleKO(f === p1);
             }
@@ -535,8 +557,9 @@
         if (p1.blocking) {
           p1.vx = 0; p1.state = "blocking";
         } else {
-          if (left && !right) { p1.vx = -195; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
-          else if (right && !left) { p1.vx = 195; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+          const pSpd = p1.cfg?.spd || 195;
+          if (left && !right) { p1.vx = -pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
+          else if (right && !left) { p1.vx = pSpd; if (p1.y >= FLOOR_Y) p1.state = "walking"; }
           else { p1.vx = 0; if (p1.y >= FLOOR_Y) p1.state = "stand"; }
           if (jump && p1.y >= FLOOR_Y) { p1.vy = -440; p1.state = "jumping"; p1.animTime = 0; }
         }
@@ -582,7 +605,7 @@
       ctx.restore();
 
       if (!im || !im.complete || !im.naturalWidth) return;
-      const scale = 1.65;
+      const scale = f.cfg?.scale || 1.65;
       const dw = im.naturalWidth * scale;
       const dh = im.naturalHeight * scale;
 
@@ -590,8 +613,10 @@
       ctx.translate(f.x, f.y);
       // Original mk.js right/ sprites face LEFT, so flip horizontally when facing RIGHT (> 0)
       if (f.facing > 0) ctx.scale(-1, 1);
-      if (f.isSuperMove) ctx.filter = "drop-shadow(0 0 12px #fde047) brightness(1.3)";
-      else if (f.hurtTimer > 0 && Math.floor(performance.now() / 45) % 2 === 0) ctx.filter = "brightness(2.2)";
+      const baseFlt = f.cfg?.filter || "";
+      if (f.isSuperMove) ctx.filter = `${baseFlt} drop-shadow(0 0 12px #fde047) brightness(1.3)`.trim();
+      else if (f.hurtTimer > 0 && Math.floor(performance.now() / 45) % 2 === 0) ctx.filter = `${baseFlt} brightness(2.2)`.trim();
+      else if (baseFlt) ctx.filter = baseFlt;
       ctx.drawImage(im, -dw / 2, -dh, dw, dh);
       ctx.filter = "none";
       ctx.restore();
@@ -632,7 +657,7 @@
       ctx.fillStyle = p1.hp > 30 ? "#22c55e" : "#ef4444";
       ctx.fillRect(18, 16, 228 * (p1.hp / p1.maxHp), 14);
       ctx.fillStyle = "#fff"; ctx.font = "900 10px 'Orbitron', sans-serif"; ctx.textAlign = "left";
-      ctx.fillText(p1.charId.toUpperCase(), 22, 26.5);
+      ctx.fillText(p1.name, 22, 26.5);
       // P1 Super
       ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(16, 35, 160, 7);
       ctx.fillStyle = p1.superGauge >= 100 ? "#fde047" : "#38bdf8";
@@ -650,7 +675,7 @@
       ctx.fillStyle = ai.hp > 30 ? "#f43f5e" : "#fb923c";
       ctx.fillRect(W - 18 - aiW, 16, aiW, 14);
       ctx.fillStyle = "#fff"; ctx.font = "900 10px 'Orbitron', sans-serif"; ctx.textAlign = "right";
-      ctx.fillText(`AI ${ai.charId.toUpperCase()} (R${roundNum})`, W - 22, 26.5);
+      ctx.fillText(`${ai.name} (R${roundNum})`, W - 22, 26.5);
 
       // Combo badge
       if (p1.combo >= 2) {
@@ -697,16 +722,18 @@
     }
 
     function startRound() {
-      const oppChar = playerChar === "subzero" ? "kano" : "subzero";
+      // Rotate through distinct Arcade Tower challengers each round (never mirror unless full cycle)
+      const candidates = TOWER_ORDER.filter((id) => id !== playerChar);
+      const oppChar = candidates[(roundNum - 1) % candidates.length];
       const prevGauge = p1 ? p1.superGauge : 0;
       p1 = createFighter(playerChar, 165, 1);
       p1.superGauge = Math.min(100, prevGauge);
       ai = createFighter(oppChar, 435, -1);
-      ai.maxHp = 100 + (roundNum - 1) * 18;
+      ai.maxHp = Math.round(ai.cfg.hpBase + (roundNum - 1) * 18);
       ai.hp = ai.maxHp;
       roundTimer = 60;
       roundState = "fight";
-      banners.push({ text: `ROUND ${roundNum} — FIGHT!`, color: "#fde047", life: 1.5 });
+      banners.push({ text: `R${roundNum} VS ${ai.name} — FIGHT!`, color: "#fde047", life: 1.6 });
       updateHud();
     }
 
@@ -728,8 +755,14 @@
     $("padKick").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); startAttack(p1, "high-kick"); });
     $("padSpecial").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.unlock(); triggerSpecial(); });
 
-    $("pickSubzero").addEventListener("click", () => { playerChar = "subzero"; $("pickSubzero").classList.add("active"); $("pickKano").classList.remove("active"); if (running && !activeSession) beginGame(); });
-    $("pickKano").addEventListener("click", () => { playerChar = "kano"; $("pickKano").classList.add("active"); $("pickSubzero").classList.remove("active"); if (running && !activeSession) beginGame(); });
+    document.querySelectorAll("#charBar .c-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        audio.unlock();
+        playerChar = btn.dataset.char || "subzero";
+        document.querySelectorAll("#charBar .c-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (running && !activeSession) beginGame();
+      });
+    });
 
     $("btnSfx").addEventListener("click", () => { audio.unlock(); audio.sfxMuted = !audio.sfxMuted; $("btnSfx").textContent = audio.sfxMuted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !audio.sfxMuted); });
     $("btnBgm").addEventListener("click", () => { audio.unlock(); audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); });
