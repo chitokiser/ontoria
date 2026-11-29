@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 원더보이 (Wonder Boy) — 클래식 정글 런 &amp; 도끼 액션 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <style>
+    .g-shell { max-width: 520px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border: 1px solid var(--border-gold);
+    }
+    .mode-badge.paid { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.84rem; }
+
+    .stage-wrap {
+      position: relative; background: #1e3a8a; border: 2px solid var(--border-gold);
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.74), 0 0 22px rgba(245, 197, 66, 0.16);
+    }
+    #wbCanvas { display: block; width: 100%; height: auto; touch-action: none; image-rendering: pixelated; }
+
+    .go-overlay {
+      position: absolute; inset: 0; background: rgba(5, 8, 20, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
+    }
+    .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    .pad-bar {
+      display: grid; grid-template-columns: 1fr 1fr 1.25fr 1.25fr; gap: 7px; margin-top: 9px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .pad-btn {
+      padding: 13px 6px; border-radius: 12px; border: 1px solid var(--border-cyan);
+      background: rgba(12, 24, 48, 0.92); color: #fff; font-size: 0.88rem; font-weight: 800;
+      cursor: pointer; touch-action: none; text-align: center; transition: transform 0.08s;
+    }
+    .pad-btn:active, .pad-btn.pressed { transform: scale(0.94); background: rgba(0, 229, 255, 0.28); border-color: #fff; }
+    .pad-btn.jump { border-color: #4ade80; background: rgba(16, 185, 129, 0.2); }
+    .pad-btn.fire { border-color: var(--gold); background: rgba(245, 197, 66, 0.22); color: var(--gold-light); }
+
+    .ctrl-tip { text-align: center; font-size: 0.68rem; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-gold" style="font-weight: 900; font-size: 0.92rem;">🪓 WONDER BOY</span>
+      <div class="g-top-right">
+        <button id="btnBgm" class="icon-btn on" type="button" title="BGM 켜기/끄기 (M)">🎵</button>
+        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🪓 과일로 바이탈리티를 유지하고 알을 깨 스케이트보드·돌도끼를 얻으세요!</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>AREA / LIFE</small><strong id="stageVal">1-1 · ❤️❤️❤️</strong></div>
+      <div class="g-stat"><small>GEAR</small><strong id="gearVal" class="text-gold">🪓 · 🏃</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="wbCanvas" width="480" height="320"></canvas>
+      <div class="go-overlay" id="goOverlay">
+        <div class="go-title" id="goTitle">GAME OVER</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">ROUND 1-1</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad-bar">
+      <button class="pad-btn" id="padLeft" type="button">◀</button>
+      <button class="pad-btn" id="padRight" type="button">▶</button>
+      <button class="pad-btn jump" id="padJump" type="button">⬆️ 점프</button>
+      <button class="pad-btn fire" id="padFire" type="button">🪓 도끼</button>
+    </div>
+
+    <div class="ctrl-tip">
+      🏃 <code>←/→</code>(또는 <code>A/D</code>) 이동 · <code>↑/W</code> 점프 · <code>Space/Z</code> 돌도끼 투척 · 🥚 알을 깨면 <strong>스케이트보드(피격 1회 방어) · 돌도끼 · 무적 천사</strong> 출현!
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    // =========================================================================
+    // 1. AUTHENTIC WONDER BOY SPRITES & AUDIO (from kimidomaru/Wonder-Boy-Unity-5)
+    // =========================================================================
+    const SPR_ROOT = "../assets/games/wonderboy/sprites/";
+    const AUD_ROOT = "../assets/games/wonderboy/audio/";
+
+    const imgs = {};
+    for (const [k, f] of Object.entries({
+      wb: "WB-1-sprites.png",
+      skateBoy: "skatin3.png",
+      skateItem: "skate.png",
+      axe: "mart.png",
+      egg: "ovin.png",
+      fruits: "frutas.png",
+      snail: "caracolino-o-caracol.png",
+      snake: "piton.png",
+      fire: "foguinHD.png",
+      boulder: "pedregulho.png",
+      rock: "pedra.png",
+      plat: "Plataforma.png",
+      signs: "placas.png",
+      sky: "sky.png",
+      trip: "tropeca.png"
+    })) {
+      const im = new Image();
+      im.src = SPR_ROOT + f;
+      imgs[k] = im;
+    }
+
+    // Exact Unity .meta sprite rects
+    const RECTS = {
+      wbWalk:   [[12, 4, 44, 72], [96, 4, 44, 72]],
+      wbThrow:  [86, 84, 52, 68],
+      skateBoy: [[1,0,28,34],[38,0,28,34],[77,0,24,34],[110,0,25,34],[146,0,28,34]],
+      axe:      [[0,0,71,96],[71,0,71,96],[142,0,71,96],[213,0,71,96]],
+      egg:      [[0,0,90,67],[92,0,90,67]],
+      fruits:   [[0,0,28,37],[66,0,49,40],[147,0,25,43],[210,0,40,37]],
+      snail:    [[0,0,67,67],[67,0,67,67]],
+      snake:    [[0,0,75,85],[105,0,70,85],[210,0,58,85],[302,0,78,85]],
+      fire:     [[0,0,86,125],[124,0,83,125],[253,0,86,125]],
+      boulder:  [[0,0,82,84],[107,0,82,84],[210,0,79,84],[309,0,79,84]],
+      signs:    [[0,0,79,67],[195,0,79,67],[389,0,79,67],[585,0,79,67],[780,0,85,67]]
+    };
+
+    class WBAudio {
+      constructor() {
+        this.sfxMuted = false;
+        this.bgmMuted = false;
+        this.unlocked = false;
+        this.bgm = new Audio(AUD_ROOT + "bgm.mp3");
+        this.bgm.loop = true;
+        this.bgm.volume = 0.28;
+        this.pools = {
+          jump: this.makePool(AUD_ROOT + "jump.mp3", 4, 0.34),
+          axe: this.makePool(AUD_ROOT + "axe.mp3", 5, 0.32),
+          fruit: this.makePool(AUD_ROOT + "fruit.mp3", 5, 0.34),
+          hit: this.makePool(AUD_ROOT + "hit.mp3", 5, 0.38),
+          trip: this.makePool(AUD_ROOT + "trip.mp3", 3, 0.38),
+          powerup: this.makePool(AUD_ROOT + "powerup.mp3", 2, 0.38),
+          clear: this.makePool(AUD_ROOT + "clear.mp3", 2, 0.38),
+          gameover: this.makePool(AUD_ROOT + "gameover.mp3", 2, 0.38)
+        };
+      }
+      makePool(src, n, vol) {
+        return Array.from({ length: n }, () => { const a = new Audio(src); a.volume = vol; a.preload = "auto"; return a; });
+      }
+      unlock() {
+        if (!this.unlocked) { this.unlocked = true; this.syncBgm(); }
+      }
+      syncBgm() {
+        if (!this.unlocked) return;
+        if (!this.bgmMuted && running && !paused) {
+          if (this.bgm.paused) this.bgm.play().catch(() => {});
+        } else {
+          if (!this.bgm.paused) this.bgm.pause();
+        }
+      }
+      play(key) {
+        if (this.sfxMuted) return;
+        const pool = this.pools[key];
+        if (!pool) return;
+        const a = pool.find((el) => el.paused || el.ended) || pool[0];
+        try { a.currentTime = 0; a.play().catch(() => {}); } catch (_) {}
+      }
+    }
+    const audio = new WBAudio();
+
+    // =========================================================================
+    // 2. CANVAS & WORLD CONSTANTS
+    // =========================================================================
+    const W = 480, H = 320;
+    const GROUND_Y = 264;
+    const AREA_LEN = 3600; // 4 sections of 900px each -> GOAL at 3600px
+
+    const SKY_THEMES = [
+      { top: "#38bdf8", bot: "#bae6fd", hill: "#15803d", ground: "#854d0e", grass: "#22c55e" },
+      { top: "#f97316", bot: "#fde047", hill: "#9a3412", ground: "#78350f", grass: "#65a30d" },
+      { top: "#1e1b4b", bot: "#4338ca", hill: "#1e3a5f", ground: "#3f3f46", grass: "#10b981" }
+    ];
+
+    const canvas = document.getElementById("wbCanvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = false;
+
+    // State
+    let running = false, paused = false;
+    let score = 0, round = 1, area = 1, camX = 0;
+    let vitality = 100; // 0..100 classic Wonder Boy depleting bar
+    let clearTimer = 0;
+    let animTime = 0;
+
+    const player = {
+      x: 90, y: GROUND_Y, vx: 0, vy: 0,
+      w: 28, h: 42, dir: 1, onGround: true,
+      lives: 3, invuln: 0, tripTimer: 0,
+      hasAxe: true, hasSkate: false, angelTimer: 0,
+      throwCd: 0, throwAnim: 0, walkAnim: 0
+    };
+
+    let platforms = [];
+    let gaps = [];
+    let eggs = [];
+    let fruits = [];
+    let enemies = [];
+    let axes = [];
+    let pickups = [];
+    let floatTexts = [];
+    let banners = [];
+
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false, fire: false };
+    let jumpPrev = false;
+
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    const $ = (id) => document.getElementById(id);
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+    const goOverlay = $("goOverlay");
+
+    function spawnFloatText(x, y, text, color = "#fde047", size = 12) {
+      floatTexts.push({ x, y, vy: -36, text, color, size, life: 0.9, maxLife: 0.9 });
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL CLASSIC WONDER BOY COURSE GENERATOR
+    // =========================================================================
+    function buildCourse(rNum) {
+      round = rNum;
+      area = 1;
+      camX = 0;
+      vitality = 100;
+      clearTimer = 0;
+
+      player.x = 90; player.y = GROUND_Y; player.vx = 0; player.vy = 0;
+      player.onGround = true; player.invuln = 1.6; player.tripTimer = 0;
+
+      platforms = []; gaps = []; eggs = []; fruits = [];
+      enemies = []; axes = []; pickups = [];
+
+      // Create jumpable pits (gaps) & elevated platforms
+      for (let gx = 680; gx < AREA_LEN - 360; gx += 460 + Math.floor(Math.random() * 180)) {
+        const gw = 66 + Math.min(34, rNum * 6);
+        gaps.push({ x: gx, w: gw });
+        if (Math.random() < 0.72) {
+          platforms.push({ x: gx - 24, y: GROUND_Y - 68, w: gw + 48, h: 18 });
+        }
+      }
+      // Extra mid-air platforms with fruits
+      for (let px = 340; px < AREA_LEN - 260; px += 380) {
+        const py = GROUND_Y - 62 - (px % 2) * 28;
+        platforms.push({ x: px, y: py, w: 96, h: 18 });
+        fruits.push({ x: px + 26, y: py - 24, kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
+        fruits.push({ x: px + 68, y: py - 24, kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
+      }
+
+      // Ground fruits spaced regularly to refill vitality
+      for (let fx = 230; fx < AREA_LEN - 140; fx += 155) {
+        if (gaps.some((g) => fx > g.x - 16 && fx < g.x + g.w + 16)) continue;
+        fruits.push({ x: fx, y: GROUND_Y - 26 - (Math.random() < 0.45 ? 42 : 0), kind: Math.floor(Math.random() * 4), bob: Math.random() * 6 });
+      }
+
+      // Eggs containing Skateboard / Axe / Angel!
+      const eggSpots = [420, 1120, 1880, 2640, 3180];
+      eggSpots.forEach((ex, i) => {
+        const reward = i % 3 === 0 ? "skate" : (i % 3 === 1 ? "angel" : "skate");
+        eggs.push({ x: ex, y: GROUND_Y, cracked: false, crackTimer: 0, reward });
+      });
+
+      // Enemies & Obstacles (Snails, Cobras, Campfires, Rolling Boulders, Trip Rocks)
+      const step = Math.max(155, 245 - rNum * 16);
+      for (let ex = 480; ex < AREA_LEN - 220; ex += step) {
+        if (gaps.some((g) => ex > g.x - 36 && ex < g.x + g.w + 36)) continue;
+        const roll = Math.random();
+        if (roll < 0.28) {
+          enemies.push({ kind: "snail", x: ex, y: GROUND_Y, vx: -36 - rNum * 4, w: 32, h: 30, hp: 1, pts: 150, age: 0 });
+        } else if (roll < 0.52) {
+          enemies.push({ kind: "snake", x: ex, y: GROUND_Y, vx: -48 - rNum * 6, w: 34, h: 40, hp: 1, pts: 200, age: 0 });
+        } else if (roll < 0.72) {
+          enemies.push({ kind: "fire", x: ex, y: GROUND_Y, vx: 0, w: 30, h: 42, hp: 99, pts: 0, age: 0 });
+        } else if (roll < 0.86) {
+          enemies.push({ kind: "rock", x: ex, y: GROUND_Y, vx: 0, w: 28, h: 24, hp: 99, pts: 0, age: 0 });
+        } else {
+          enemies.push({ kind: "boulder", x: ex, y: GROUND_Y, vx: -92 - rNum * 10, w: 36, h: 36, hp: 2, pts: 250, age: 0 });
+        }
+      }
+
+      banners.push({ text: `🌴 ROUND ${round} — START!`, color: "#fde047", life: 1.8 });
+      updateHud();
+    }
+
+    function isOverGap(x) {
+      return gaps.some((g) => x > g.x + 8 && x < g.x + g.w - 8);
+    }
+
+    // =========================================================================
+    // 4. ACTIONS (Throw Axe, Crack Egg)
+    // =========================================================================
+    function throwAxe() {
+      if (!player.hasAxe || player.throwCd > 0) return;
+      player.throwCd = 0.28;
+      player.throwAnim = 0.16;
+      audio.play("axe");
+      axes.push({
+        x: player.x + player.dir * 16,
+        y: player.y - 26,
+        vx: player.dir * (player.hasSkate ? 320 : 260),
+        vy: -170,
+        age: 0
+      });
+    }
+
+    function crackEgg(eg) {
+      if (eg.cracked) return;
+      eg.cracked = true;
+      eg.crackTimer = 0.5;
+      audio.play("hit");
+      pickups.push({ x: eg.x, y: eg.y - 26, vy: -190, kind: eg.reward, age: 0 });
+      score += 200;
+      spawnFloatText(eg.x, eg.y - 44, "🥚 +200", "#fde047", 11);
+    }
+
+    // =========================================================================
+    // 5. UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      if (!running || paused) return;
+      animTime += dt;
+
+      if (clearTimer > 0) {
+        clearTimer -= dt;
+        if (clearTimer <= 0) buildCourse(round + 1);
+        return;
+      }
+
+      if (player.invuln > 0) player.invuln -= dt;
+      if (player.tripTimer > 0) player.tripTimer -= dt;
+      if (player.throwCd > 0) player.throwCd -= dt;
+      if (player.throwAnim > 0) player.throwAnim -= dt;
+      if (player.angelTimer > 0) player.angelTimer -= dt;
+
+      // Vitality Depletion (Classic Wonder Boy signature!)
+      vitality -= dt * (3.1 + round * 0.35);
+      if (vitality <= 0) {
+        vitality = 0;
+        loseLife("VITALITY EMPTY!");
+        return;
+      }
+
+      // Controls
+      const left = keys["ArrowLeft"] || keys["a"] || keys["A"] || touchState.left;
+      const right = keys["ArrowRight"] || keys["d"] || keys["D"] || touchState.right;
+      const jumpNow = keys["ArrowUp"] || keys["w"] || keys["W"] || touchState.jump;
+      const fireNow = keys[" "] || keys["z"] || keys["Z"] || touchState.fire;
+
+      if (player.tripTimer > 0) {
+        player.vx *= 0.88;
+      } else if (player.hasSkate) {
+        // Skateboard auto-cruises forward with speed control!
+        const spd = right ? 235 : (left ? 110 : 185);
+        player.vx = spd;
+        player.dir = 1;
+        player.walkAnim += dt * 11;
+      } else {
+        if (right && !left) { player.vx = 165; player.dir = 1; player.walkAnim += dt * 9; }
+        else if (left && !right) { player.vx = -140; player.dir = -1; player.walkAnim += dt * 9; }
+        else { player.vx = 0; }
+      }
+
+      if (jumpNow && !jumpPrev && player.onGround) {
+        player.vy = player.hasSkate ? -415 : -385;
+        player.onGround = false;
+        audio.play("jump");
+      }
+      jumpPrev = jumpNow;
+
+      if (fireNow) throwAxe();
+
+      // Player Physics
+      const prevY = player.y;
+      player.vy += 940 * dt;
+      player.x = Math.max(camX + 20, player.x + player.vx * dt);
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      // Platform landing (one-way)
+      if (player.vy >= 0) {
+        for (const pl of platforms) {
+          if (player.x > pl.x - 10 && player.x < pl.x + pl.w + 10 && prevY <= pl.y + 6 && player.y >= pl.y) {
+            player.y = pl.y;
+            player.vy = 0;
+            player.onGround = true;
+            break;
+          }
+        }
+      }
+      // Ground landing (unless over a gap)
+      if (!player.onGround && !isOverGap(player.x) && player.y >= GROUND_Y && prevY <= GROUND_Y + 14) {
+        player.y = GROUND_Y;
+        player.vy = 0;
+        player.onGround = true;
+      }
+
+      // Fell into pit!
+      if (player.y > H + 50) {
+        loseLife("FELL IN PIT!");
+        return;
+      }
+
+      // Camera forward tracking
+      const targetCam = Math.max(camX, Math.min(AREA_LEN - W + 120, player.x - 140));
+      camX += (targetCam - camX) * Math.min(1, dt * 10);
+      area = Math.min(4, 1 + Math.floor(player.x / 900));
+
+      // Goal Check!
+      if (player.x >= AREA_LEN) {
+        const vitBonus = Math.round(vitality * 15);
+        const clearBonus = 1000 * round + vitBonus;
+        score += clearBonus;
+        clearTimer = 2.4;
+        audio.play("clear");
+        banners.push({ text: `🏁 ROUND ${round} GOAL! +${clearBonus.toLocaleString()}`, color: "#4ade80", life: 2.3 });
+        updateHud();
+        return;
+      }
+
+      // Update Axes
+      for (let i = axes.length - 1; i >= 0; i--) {
+        const ax = axes[i];
+        ax.age += dt;
+        ax.vy += 680 * dt;
+        ax.x += ax.vx * dt;
+        ax.y += ax.vy * dt;
+        if (ax.y > H + 30 || ax.x < camX - 40 || ax.x > camX + W + 40) { axes.splice(i, 1); continue; }
+
+        let hit = false;
+        for (const eg of eggs) {
+          if (!eg.cracked && Math.hypot(ax.x - eg.x, ax.y - (eg.y - 20)) < 26) {
+            crackEgg(eg);
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) {
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (e.kind === "fire" || e.kind === "rock") continue;
+            if (Math.hypot(ax.x - e.x, ax.y - (e.y - e.h * 0.5)) < 26) {
+              e.hp--;
+              hit = true;
+              audio.play("hit");
+              if (e.hp <= 0) {
+                score += e.pts;
+                spawnFloatText(e.x, e.y - 36, `+${e.pts}`, "#fde047", 12);
+                enemies.splice(j, 1);
+              }
+              break;
+            }
+          }
+        }
+        if (hit) axes.splice(i, 1);
+      }
+
+      // Update Eggs
+      for (const eg of eggs) {
+        if (!eg.cracked && Math.hypot(player.x - eg.x, (player.y - 18) - (eg.y - 18)) < 26) {
+          crackEgg(eg);
+        } else if (eg.cracked && eg.crackTimer > 0) {
+          eg.crackTimer -= dt;
+        }
+      }
+
+      // Update Pickups (Skateboard / Angel)
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.age += dt;
+        pk.vy += 680 * dt;
+        pk.y = Math.min(GROUND_Y - 12, pk.y + pk.vy * dt);
+        if (Math.hypot(player.x - pk.x, (player.y - 18) - pk.y) < 30) {
+          audio.play("powerup");
+          if (pk.kind === "skate") {
+            player.hasSkate = true;
+            score += 400;
+            spawnFloatText(player.x, player.y - 46, "🛹 SKATEBOARD!", "#00e5ff", 13);
+          } else {
+            player.angelTimer = 8.0;
+            score += 500;
+            spawnFloatText(player.x, player.y - 46, "🧚 INVINCIBLE!", "#fde047", 13);
+          }
+          pickups.splice(i, 1);
+          updateHud();
+        }
+      }
+
+      // Update Fruits
+      for (let i = fruits.length - 1; i >= 0; i--) {
+        const fr = fruits[i];
+        fr.bob += dt * 5;
+        if (Math.hypot(player.x - fr.x, (player.y - 20) - fr.y) < 26) {
+          vitality = Math.min(100, vitality + 14);
+          score += 100;
+          audio.play("fruit");
+          spawnFloatText(fr.x, fr.y - 12, "+100", "#4ade80", 11);
+          fruits.splice(i, 1);
+          updateHud();
+        }
+      }
+
+      // Update Enemies & Obstacles
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.age += dt;
+        if (Math.abs(e.x - player.x) < W + 80) {
+          e.x += e.vx * dt;
+        }
+        if (e.x < camX - 90) { enemies.splice(i, 1); continue; }
+
+        const dist = Math.hypot(player.x - e.x, (player.y - 18) - (e.y - e.h * 0.45));
+        if (dist < 24) {
+          if (player.angelTimer > 0) {
+            if (e.kind !== "fire" && e.kind !== "rock") {
+              score += e.pts || 200;
+              audio.play("hit");
+              spawnFloatText(e.x, e.y - 34, `+${e.pts || 200}`, "#fde047", 12);
+              enemies.splice(i, 1);
+            }
+          } else if (e.kind === "rock") {
+            // Classic Wonder Boy trip on rock!
+            if (player.invuln <= 0 && player.tripTimer <= 0) {
+              if (player.hasSkate) {
+                player.hasSkate = false;
+                player.invuln = 1.4;
+                audio.play("trip");
+                spawnFloatText(player.x, player.y - 44, "🛹 BROKEN!", "#fb923c", 12);
+              } else {
+                player.tripTimer = 0.45;
+                player.invuln = 1.2;
+                vitality = Math.max(5, vitality - 14);
+                audio.play("trip");
+                spawnFloatText(player.x, player.y - 44, "TRIP! -VIT", "#fb923c", 11);
+              }
+            }
+          } else if (player.invuln <= 0) {
+            if (player.hasSkate) {
+              // Skateboard absorbs 1 hit!
+              player.hasSkate = false;
+              player.invuln = 1.6;
+              audio.play("hit");
+              spawnFloatText(player.x, player.y - 44, "🛹 SHIELD!", "#00e5ff", 12);
+            } else {
+              loseLife("HIT!");
+              return;
+            }
+          }
+        }
+      }
+
+      // Float texts & Banners
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        floatTexts[i].y += floatTexts[i].vy * dt;
+        floatTexts[i].life -= dt;
+        if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+      }
+      for (let i = banners.length - 1; i >= 0; i--) {
+        banners[i].life -= dt;
+        if (banners[i].life <= 0) banners.splice(i, 1);
+      }
+
+      updateHud();
+    }
+
+    function loseLife(reason) {
+      player.lives--;
+      player.hasSkate = false;
+      player.angelTimer = 0;
+      audio.play("gameover");
+      if (player.lives <= 0) {
+        finishSession(false);
+      } else {
+        vitality = 100;
+        player.invuln = 2.4;
+        player.vy = 0;
+        player.y = GROUND_Y;
+        // Place safely before any gap
+        if (isOverGap(player.x)) player.x = Math.max(camX + 40, player.x - 65);
+        banners.push({ text: `💥 ${reason} (${player.lives} UP LEFT)`, color: "#f43f5e", life: 1.5 });
+        updateHud();
+      }
+    }
+
+    // =========================================================================
+    // 6. RENDERER
+    // =========================================================================
+    function draw() {
+      const th = SKY_THEMES[(round - 1) % SKY_THEMES.length];
+
+      // 1) Sky Gradient + Parallax Jungle Clouds
+      const skyG = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyG.addColorStop(0, th.top);
+      skyG.addColorStop(1, th.bot);
+      ctx.fillStyle = skyG;
+      ctx.fillRect(0, 0, W, H);
+
+      if (imgs.sky.complete) {
+        const sx = (camX * 0.25) % 480;
+        ctx.drawImage(imgs.sky, sx, 0, 480, 96, 0, 12, W, 96);
+      }
+
+      // Parallax Jungle Hills
+      ctx.fillStyle = th.hill;
+      for (let i = -1; i < 6; i++) {
+        const hx = i * 140 - ((camX * 0.35) % 140);
+        ctx.beginPath();
+        ctx.arc(hx + 70, GROUND_Y + 14, 88, Math.PI, 0);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(-Math.floor(camX), 0);
+
+      // 2) Ground with Pits (Gaps)
+      ctx.fillStyle = th.ground;
+      ctx.fillRect(camX - 20, GROUND_Y, W + 40, H - GROUND_Y);
+      ctx.fillStyle = th.grass;
+      ctx.fillRect(camX - 20, GROUND_Y, W + 40, 10);
+
+      // Cut pits visually
+      ctx.fillStyle = "#030712";
+      for (const g of gaps) {
+        ctx.fillRect(g.x, GROUND_Y, g.w, H - GROUND_Y);
+      }
+
+      // 3) Area Signposts (1, 2, 3, 4, GOAL)
+      const signXs = [150, 900, 1800, 2700, AREA_LEN];
+      signXs.forEach((sx, idx) => {
+        if (sx < camX - 60 || sx > camX + W + 60) return;
+        const r = RECTS.signs[idx];
+        if (imgs.signs.complete) {
+          ctx.drawImage(imgs.signs, r[0], r[1], r[2], r[3], sx - 20, GROUND_Y - 38, 40, 38);
+        }
+      });
+
+      // 4) Platforms
+      for (const pl of platforms) {
+        if (pl.x + pl.w < camX - 20 || pl.x > camX + W + 20) continue;
+        if (imgs.plat.complete) {
+          ctx.drawImage(imgs.plat, pl.x, pl.y, pl.w, pl.h);
+        } else {
+          ctx.fillStyle = "#16a34a"; ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+        }
+      }
+
+      // 5) Eggs
+      for (const eg of eggs) {
+        if (eg.x < camX - 40 || eg.x > camX + W + 40) continue;
+        if (eg.cracked && eg.crackTimer <= 0) continue;
+        const r = RECTS.egg[eg.cracked ? 1 : 0];
+        if (imgs.egg.complete) {
+          ctx.drawImage(imgs.egg, r[0], r[1], r[2], r[3], eg.x - 18, eg.y - 30, 36, 30);
+        }
+      }
+
+      // 6) Pickups (Skateboard / Angel)
+      for (const pk of pickups) {
+        if (pk.kind === "skate" && imgs.skateItem.complete) {
+          ctx.drawImage(imgs.skateItem, pk.x - 20, pk.y - 10, 40, 16);
+        } else {
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath(); ctx.arc(pk.x, pk.y - 6, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.font = "14px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("🧚", pk.x, pk.y - 1);
+        }
+      }
+
+      // 7) Fruits
+      for (const fr of fruits) {
+        if (fr.x < camX - 30 || fr.x > camX + W + 30) continue;
+        const r = RECTS.fruits[fr.kind % RECTS.fruits.length];
+        const bobY = Math.sin(fr.bob) * 3;
+        if (imgs.fruits.complete) {
+          ctx.drawImage(imgs.fruits, r[0], r[1], r[2], r[3], fr.x - 13, fr.y - 14 + bobY, 26, 26);
+        }
+      }
+
+      // 8) Enemies & Obstacles
+      for (const e of enemies) {
+        if (e.x < camX - 60 || e.x > camX + W + 60) continue;
+        if (e.kind === "snail" && imgs.snail.complete) {
+          const r = RECTS.snail[Math.floor(e.age * 5) % 2];
+          ctx.drawImage(imgs.snail, r[0], r[1], r[2], r[3], e.x - 18, e.y - 34, 36, 34);
+        } else if (e.kind === "snake" && imgs.snake.complete) {
+          const r = RECTS.snake[Math.floor(e.age * 7) % 4];
+          ctx.drawImage(imgs.snake, r[0], r[1], r[2], r[3], e.x - 18, e.y - 42, 36, 42);
+        } else if (e.kind === "fire" && imgs.fire.complete) {
+          const r = RECTS.fire[Math.floor(e.age * 9) % 3];
+          ctx.drawImage(imgs.fire, r[0], r[1], r[2], r[3], e.x - 16, e.y - 44, 32, 44);
+        } else if (e.kind === "boulder" && imgs.boulder.complete) {
+          const r = RECTS.boulder[Math.floor(e.age * 10) % 4];
+          ctx.drawImage(imgs.boulder, r[0], r[1], r[2], r[3], e.x - 18, e.y - 36, 36, 36);
+        } else if (e.kind === "rock" && imgs.rock.complete) {
+          ctx.drawImage(imgs.rock, e.x - 14, e.y - 24, 28, 24);
+        }
+      }
+
+      // 9) Thrown Axes
+      for (const ax of axes) {
+        const r = RECTS.axe[Math.floor(ax.age * 18) % 4];
+        if (imgs.axe.complete) {
+          ctx.drawImage(imgs.axe, r[0], r[1], r[2], r[3], ax.x - 12, ax.y - 16, 24, 30);
+        }
+      }
+
+      // 10) Player Wonder Boy
+      if (player.invuln <= 0 || Math.floor(performance.now() / 60) % 2 === 0) {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        if (player.angelTimer > 0) {
+          ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(0, -22, 26 + Math.sin(animTime * 15) * 3, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (player.dir < 0) ctx.scale(-1, 1);
+
+        if (player.tripTimer > 0 && imgs.trip.complete) {
+          ctx.drawImage(imgs.trip, -16, -42, 32, 42);
+        } else if (player.hasSkate && imgs.skateBoy.complete) {
+          const idx = !player.onGround ? 4 : (Math.floor(player.walkAnim) % 4);
+          const r = RECTS.skateBoy[idx];
+          ctx.drawImage(imgs.skateBoy, r[0], r[1], r[2], r[3], -18, -44, 36, 44);
+        } else if (imgs.wb.complete) {
+          const r = (player.throwAnim > 0 || !player.onGround) ? RECTS.wbThrow : RECTS.wbWalk[Math.floor(player.walkAnim) % 2];
+          ctx.drawImage(imgs.wb, r[0], r[1], r[2], r[3], -16, -44, 32, 44);
+        }
+        ctx.restore();
+      }
+
+      // World-space Float Texts
+      for (const ft of floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.font = `900 ${ft.size}px 'Orbitron', sans-serif`; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 11) Screen-Space HUD: Vitality Bar & Progress
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 8, 20, 0.78)";
+      ctx.fillRect(10, 10, 210, 18);
+      const vitRatio = Math.max(0, vitality / 100);
+      ctx.fillStyle = vitRatio > 0.35 ? "#22c55e" : (vitRatio > 0.18 ? "#f59e0b" : "#ef4444");
+      ctx.fillRect(12, 12, 206 * vitRatio, 14);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 10px 'Orbitron', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`VITALITY ${Math.ceil(vitality)}%`, 18, 22.5);
+
+      // Goal progress bar
+      const prog = Math.min(1, player.x / AREA_LEN);
+      ctx.fillStyle = "rgba(4, 8, 20, 0.78)";
+      ctx.fillRect(W - 150, 10, 140, 18);
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(W - 148, 12, 136 * prog, 14);
+      ctx.fillStyle = "#040814";
+      ctx.font = "800 10px 'Orbitron', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`GOAL ${Math.floor(prog * 100)}%`, W - 80, 22.5);
+      ctx.restore();
+
+      // Banners
+      for (const bn of banners) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, bn.life);
+        ctx.font = "900 16px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 4;
+        ctx.strokeText(bn.text, W / 2, H * 0.42);
+        ctx.fillStyle = bn.color; ctx.fillText(bn.text, W / 2, H * 0.42);
+        ctx.restore();
+      }
+
+      if (paused) {
+        ctx.fillStyle = "rgba(4, 8, 20, 0.72)"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fde047"; ctx.font = "900 22px 'Orbitron', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("PAUSED (P)", W / 2, H / 2);
+      }
+    }
+
+    // =========================================================================
+    // 7. HUD, CONTROLS & ONETORIA INTEGRATION
+    // =========================================================================
+    function updateHud() {
+      $("scoreVal").textContent = score.toLocaleString();
+      $("stageVal").textContent = `${round}-${area} · ${"❤️".repeat(Math.max(0, player.lives))}`;
+      $("gearVal").textContent = `${player.hasAxe ? "🪓" : "—"} · ${player.hasSkate ? "🛹" : "🏃"}${player.angelTimer > 0 ? "🧚" : ""}`;
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("wonderboy", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    function bindPad(id, prop) {
+      const el = $(id);
+      const on = (e) => { e.preventDefault(); audio.unlock(); touchState[prop] = true; el.classList.add("pressed"); };
+      const off = (e) => { e.preventDefault(); touchState[prop] = false; el.classList.remove("pressed"); };
+      el.addEventListener("pointerdown", on);
+      el.addEventListener("pointerup", off);
+      el.addEventListener("pointerleave", off);
+      el.addEventListener("pointercancel", off);
+    }
+    bindPad("padLeft", "left");
+    bindPad("padRight", "right");
+    bindPad("padJump", "jump");
+    bindPad("padFire", "fire");
+
+    $("btnSfx").addEventListener("click", () => {
+      audio.unlock();
+      audio.sfxMuted = !audio.sfxMuted;
+      $("btnSfx").textContent = audio.sfxMuted ? "🔇" : "🔊";
+      $("btnSfx").classList.toggle("on", !audio.sfxMuted);
+    });
+    $("btnBgm").addEventListener("click", () => {
+      audio.unlock();
+      audio.bgmMuted = !audio.bgmMuted;
+      $("btnBgm").classList.toggle("on", !audio.bgmMuted);
+      audio.syncBgm();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      audio.unlock();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+      keys[e.key] = true;
+      if (e.key === "p" || e.key === "P") { paused = !paused; audio.syncBgm(); }
+      if (e.key === "m" || e.key === "M") { audio.bgmMuted = !audio.bgmMuted; $("btnBgm").classList.toggle("on", !audio.bgmMuted); audio.syncBgm(); }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+
+    function beginGame() {
+      score = 0; player.lives = 3; player.hasAxe = true; player.hasSkate = false; player.angelTimer = 0;
+      floatTexts = []; banners = [];
+      running = true; paused = false;
+      goOverlay.classList.remove("show");
+      rewardMsg.className = "reward-msg";
+      buildCourse(1);
+      audio.syncBgm();
+    }
+
+    async function finishSession(isManual) {
+      if (!running) return;
+      running = false;
+      audio.syncBgm();
+      cashoutBtn.disabled = true;
+      updateHud();
+
+      $("goTitle").textContent = isManual ? "MISSION SETTLED" : "GAME OVER";
+      $("goTitle").style.color = isManual ? "#f5c542" : "#f43f5e";
+      $("goScore").textContent = `${score.toLocaleString()} PTS`;
+      $("goMeta").textContent = `ROUND ${round}-${area}`;
+      goOverlay.classList.add("show");
+
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (ROUND ${round}-${area} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "🪓 게임 종료"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      $("goRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    async function startPaid() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("wonderboy");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+    }
+
+    function startFree() {
+      audio.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🪓 무료 연습 모드 (과일 회복 · 스케이트보드 · 돌도끼 액션)";
+      beginGame();
+    }
+
+    startPaidBtn.addEventListener("click", startPaid);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+
+    let lastTs = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+    }
+    beginGame();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
