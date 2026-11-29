@@ -1,7 +1,11 @@
-// ONETORIA Game SDK v1.0 — Unified Account, UGP Reward Engine & Leaderboard (Supabase)
+// ONETORIA Game SDK v2.0 — Independent Arcade, Daily Progressive Entry Fee (50/100/150 GP...) & Proportional GP Reward
 import { supabase, isConfigured } from "./supabase-init.js";
 
-const LEVEL_NAMES = ["Rookie", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master"];
+const TARGET_SCORES = {
+  tetris: 4000,
+  game2048: 4000,
+  memory: 1800
+};
 
 export const ONETORIA = {
   isConfigured,
@@ -16,47 +20,95 @@ export const ONETORIA = {
     const user = await this.getSessionUser();
     if (!user) return null;
 
-    const [{ data: profile }, { data: account }] = await Promise.all([
+    const [{ data: profile }, { data: econ }] = await Promise.all([
       supabase.from("onetoria_users").select("*").eq("id", user.id).single(),
-      supabase.from("ugp_accounts").select("*").eq("user_id", user.id).single()
+      supabase.from("economy_accounts").select("*").eq("user_id", user.id).single()
     ]);
 
     const level = Number(profile?.level || 1);
+    const gpBalance = Number(econ?.gp_balance ?? 5000);
     return {
       id: user.id,
       email: user.email,
       nickname: profile?.nickname || user.user_metadata?.nickname || user.email?.split("@")[0] || "Player",
       level,
-      levelName: LEVEL_NAMES[Math.min(6, Math.max(0, level - 1))],
+      currentEXP: Number(profile?.current_exp || 0),
       totalEXP: Number(profile?.total_exp || 0),
-      availableUGP: Number(account?.available_balance || 0),
-      totalEarnedUGP: Number(account?.total_earned || 0)
+      gpBalance,
+      pBalance: Number(econ?.p_balance || 0),
+      // Legacy aliases for compatibility
+      availableUGP: gpBalance,
+      totalEarnedUGP: Number(econ?.gp_total_earned ?? gpBalance)
     };
   },
 
-  async submitGameResult(gameId, score) {
+  async getDailyGameStatus() {
     if (!isConfigured || !supabase) {
-      return { ok: false, error: "NOT_CONFIGURED" };
+      return {
+        ok: false,
+        authenticated: false,
+        todayPlayCount: 0,
+        nextPlayNo: 1,
+        feeStepGp: 50,
+        nextEntryFeeGp: 50,
+        maxRewardMultiplier: 3.0,
+        maxExpectedRewardGp: 150,
+        gpBalance: 0
+      };
     }
+    const { data, error } = await supabase.rpc("get_daily_game_status");
+    if (error || !data) {
+      return {
+        ok: false,
+        error: error?.message || "STATUS_ERROR",
+        todayPlayCount: 0,
+        nextPlayNo: 1,
+        feeStepGp: 50,
+        nextEntryFeeGp: 50,
+        maxRewardMultiplier: 3.0,
+        maxExpectedRewardGp: 150,
+        gpBalance: 0
+      };
+    }
+    return data;
+  },
+
+  async startPaidGame(gameId) {
+    if (!isConfigured || !supabase) return { ok: false, error: "NOT_CONFIGURED" };
     const user = await this.getSessionUser();
-    if (!user) {
-      return { ok: false, error: "AUTH_REQUIRED" };
-    }
+    if (!user) return { ok: false, error: "AUTH_REQUIRED" };
 
-    const sessionKey = `${gameId}:${user.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
-    const { data, error } = await supabase.rpc("record_onetoria_game_result", {
-      p_game_id: gameId,
-      p_score: Math.max(0, Math.floor(Number(score) || 0)),
-      p_session_key: sessionKey
+    const { data, error } = await supabase.rpc("start_onetoria_game_session", {
+      p_game_id: gameId
     });
-
-    if (error) {
-      return { ok: false, error: error.message };
-    }
+    if (error) return { ok: false, error: error.message };
     return data || { ok: false, error: "UNKNOWN" };
   },
 
-  async getLeaderboard(board = "ugp") {
+  async finishPaidGame(sessionId, score) {
+    if (!isConfigured || !supabase) return { ok: false, error: "NOT_CONFIGURED" };
+    const user = await this.getSessionUser();
+    if (!user) return { ok: false, error: "AUTH_REQUIRED" };
+
+    const { data, error } = await supabase.rpc("finish_onetoria_game_session", {
+      p_session_id: sessionId,
+      p_score: Math.max(0, Math.floor(Number(score) || 0))
+    });
+    if (error) return { ok: false, error: error.message };
+    return data || { ok: false, error: "UNKNOWN" };
+  },
+
+  estimateReward(gameId, score, entryFeeGp, maxMult = 3.0) {
+    const s = Math.max(0, Number(score) || 0);
+    const fee = Math.max(0, Number(entryFeeGp) || 0);
+    if (s <= 0 || fee <= 0) return 0;
+    const target = TARGET_SCORES[gameId] || 3000;
+    const ratio = Math.min(1, s / target);
+    const mult = Math.min(maxMult, 0.3 + ratio * (maxMult - 0.3));
+    return Math.floor(fee * mult);
+  },
+
+  async getLeaderboard(board = "gp") {
     if (!isConfigured || !supabase) return [];
     const { data, error } = await supabase.rpc("get_onetoria_leaderboard", {
       p_board: board

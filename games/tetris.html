@@ -3,14 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 네온 테트리스 — UGP 보상 게임</title>
+  <title>ONETORIA 네온 테트리스 — 일일 GP 비례 보상 게임</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 440px; margin: 0 auto; padding: 18px 14px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .g-shell { max-width: 460px; margin: 0 auto; padding: 18px 14px 60px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 10px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px; text-align: center; }
     .g-stat small { display: block; font-size: 0.68rem; color: var(--text-muted); }
     .g-stat strong { font-family: var(--font-display); font-size: 1rem; }
@@ -21,7 +34,7 @@
     canvas { background: #040814; border-radius: 10px; display: block; }
     .touch-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
     .touch-pad button { padding: 12px 0; font-size: 1.05rem; }
-    .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.85rem; display: none; }
+    .reward-msg { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
   </style>
@@ -32,17 +45,31 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-cyan" style="font-weight: 800;">NEON TETRIS</span>
-      <button id="restartBtn" class="btn btn-gold btn-sm" type="button">시작/재시작</button>
+      <a href="../mypage.html" class="btn btn-ghost btn-sm">내 지갑</a>
     </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">대기 중 — 위에서 모드를 선택해 시작하세요</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
       <div class="g-stat"><small>LINES</small><strong id="linesVal">0</strong></div>
-      <div class="g-stat"><small>예상 UGP</small><strong id="ugpVal" class="text-gold">0</strong></div>
+      <div class="g-stat"><small>예상 보상 GP</small><strong id="gpVal" class="text-gold">0 GP</strong></div>
     </div>
 
     <div class="canvas-wrap">
-      <canvas id="tetrisCanvas" width="240" height="440"></canvas>
+      <canvas id="tetrisCanvas" width="240" height="432"></canvas>
     </div>
 
     <div class="touch-pad">
@@ -78,10 +105,29 @@
     const COLORS = ["#00e5ff", "#f5c542", "#a855f7", "#3b82f6", "#f97316", "#10b981", "#f43f5e"];
 
     let board = [], cur = null, score = 0, lines = 0, running = false, dropTimer = null;
+    let activeSession = null; // { sessionId, entryFeeGp, maxRewardMultiplier, playNo }
+    let dailyStatus = null;
+
     const scoreEl = document.getElementById("scoreVal");
     const linesEl = document.getElementById("linesVal");
-    const ugpEl = document.getElementById("ugpVal");
+    const gpEl = document.getElementById("gpVal");
     const rewardMsg = document.getElementById("rewardMsg");
+    const modeBadge = document.getElementById("modeBadge");
+    const startPaidBtn = document.getElementById("startPaidBtn");
+    const startFreeBtn = document.getElementById("startFreeBtn");
+
+    async function refreshStatus() {
+      dailyStatus = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(dailyStatus?.nextEntryFeeGp || 50);
+      const maxReward = Number(dailyStatus?.maxExpectedRewardGp || 150);
+      const nextNo = Number(dailyStatus?.nextPlayNo || 1);
+      document.getElementById("myGpVal").textContent = dailyStatus?.authenticated
+        ? `${Number(dailyStatus.gpBalance || 0).toLocaleString()} GP`
+        : "로그인 필요";
+      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
+      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    }
 
     function newPiece() {
       const idx = Math.floor(Math.random() * SHAPES.length);
@@ -133,15 +179,18 @@
     function updateStats() {
       scoreEl.textContent = score.toLocaleString();
       linesEl.textContent = lines;
-      const est = score > 0 ? Math.min(400, Math.max(5, Math.floor(score / 25))) : 0;
-      ugpEl.textContent = `${est} UGP`;
+      if (activeSession) {
+        const est = ONETORIA.estimateReward("tetris", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        gpEl.textContent = `${est.toLocaleString()} GP`;
+      } else {
+        gpEl.textContent = "연습 (0 GP)";
+      }
     }
 
     function draw() {
       ctx.fillStyle = "#040814";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Grid lines
       ctx.strokeStyle = "rgba(255,255,255,0.04)";
       for (let x = 0; x <= COLS; x++) {
         ctx.beginPath(); ctx.moveTo(x * BLOCK, 0); ctx.lineTo(x * BLOCK, canvas.height); ctx.stroke();
@@ -150,14 +199,12 @@
         ctx.beginPath(); ctx.moveTo(0, y * BLOCK); ctx.lineTo(canvas.width, y * BLOCK); ctx.stroke();
       }
 
-      // Placed blocks
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (board[r][c]) drawBlock(c, r, board[r][c]);
         }
       }
 
-      // Ghost & current piece
       if (cur) {
         let gy = 0;
         while (!collide(cur, 0, gy + 1)) gy++;
@@ -215,28 +262,29 @@
       clearInterval(dropTimer);
       draw();
 
-      if (score <= 0) {
+      if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "게임 오버! 점수를 획득하면 UGP가 자동 적립됩니다.";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
         return;
       }
 
+      const sess = activeSession;
+      activeSession = null;
       rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `게임 오버 (${score.toLocaleString()}점)! Supabase 원장에 UGP 정산 중...`;
+      rewardMsg.textContent = `게임 오버 (${score.toLocaleString()}점)! 입장료 ${sess.entryFeeGp.toLocaleString()} GP 비례 보상 정산 중...`;
 
-      const res = await ONETORIA.submitGameResult("tetris", score);
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
       if (res.ok) {
-        rewardMsg.textContent = `🎉 +${res.ugpEarned} UGP · +${res.expEarned} EXP 적립 완료! (보유: ${Number(res.availableUGP).toLocaleString()} UGP / Lv.${res.level})`;
-      } else if (res.error === "AUTH_REQUIRED") {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.innerHTML = `게임 오버 (${score.toLocaleString()}점)! UGP를 적립하려면 <a href="../index.html" style="text-decoration:underline;color:#fff;">메인에서 로그인</a>해 주세요.`;
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
       } else {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `게임 오버 (${score.toLocaleString()}점) — ${res.error}`;
+        rewardMsg.textContent = `정산 오류 (${score.toLocaleString()}점): ${res.error}`;
       }
     }
 
-    function start() {
+    function beginBoard() {
       clearInterval(dropTimer);
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       score = 0;
@@ -248,6 +296,45 @@
       draw();
       dropTimer = setInterval(step, 520);
     }
+
+    startPaidBtn.addEventListener("click", async () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 현재 판을 완료해 주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("tetris");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP (보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginBoard();
+    });
+
+    startFreeBtn.addEventListener("click", () => {
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 마쳐주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      beginBoard();
+    });
 
     window.addEventListener("keydown", (e) => {
       if (!running) return;
@@ -262,9 +349,10 @@
     document.getElementById("btnRight").addEventListener("click", () => { if (running && !collide(cur, 1, 0)) { cur.x++; draw(); } });
     document.getElementById("btnRotate").addEventListener("click", rotate);
     document.getElementById("btnDrop").addEventListener("click", hardDrop);
-    document.getElementById("restartBtn").addEventListener("click", start);
 
-    start();
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    draw();
+    refreshStatus();
   </script>
 </body>
 </html>

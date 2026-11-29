@@ -8,12 +8,34 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <style>
-    .ad-wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 80px; }
+    .ad-wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 80px; }
     .ad-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
     .ad-kpi { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 18px; }
     .ad-kpi small { display: block; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 4px; }
     .ad-kpi strong { font-family: var(--font-display); font-size: 1.3rem; }
     .ad-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: rgba(4,8,18,0.65); border: 1px solid var(--border-subtle); margin-bottom: 8px; font-size: 0.85rem; }
+
+    .mem-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .mem-toolbar input { flex: 1; min-width: 200px; }
+    .mem-card {
+      padding: 14px 16px; border-radius: 14px;
+      background: rgba(4, 8, 18, 0.72); border: 1px solid var(--border-subtle);
+      margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .mem-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .mem-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .mem-badge { font-size: 0.7rem; font-family: var(--font-mono); padding: 2px 8px; border-radius: 999px; background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan); }
+    .mem-badge.admin { background: rgba(245, 197, 66, 0.18); color: var(--gold-light); border-color: var(--border-gold); }
+    .mem-balances { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.84rem; }
+    .mem-charge-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding-top: 10px; border-top: 1px solid var(--border-subtle);
+    }
+    .quick-gp-btn {
+      padding: 5px 9px; border-radius: 8px; font-size: 0.74rem; font-family: var(--font-mono); font-weight: 700;
+      border: 1px solid var(--border-subtle); background: rgba(255,255,255,0.05); color: var(--text-secondary); cursor: pointer;
+    }
+    .quick-gp-btn:hover { border-color: var(--gold); color: var(--gold-light); }
     @media (max-width: 760px) { .ad-kpis { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
@@ -25,10 +47,11 @@
         <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="nav-brand-name">ONETORIA ADMIN</span>
-          <span class="nav-brand-sub">ECONOMY · EXCHANGE · AUDIT</span>
+          <span class="nav-brand-sub">MEMBERS · GP CHARGE · ECONOMY</span>
         </div>
       </a>
       <div class="nav-actions">
+        <a href="./games.html" class="btn btn-ghost btn-sm">게임 허브</a>
         <a href="./mypage.html" class="btn btn-cyan-outline btn-sm">마이페이지</a>
         <a href="./index.html" class="btn btn-ghost btn-sm">메인</a>
       </div>
@@ -50,8 +73,22 @@
         <div class="ad-kpi"><small>공동 잭팟 잔액</small><strong class="text-emerald" id="kJp">0 GP</strong></div>
       </div>
 
-      <!-- Policy Settings -->
+      <!-- Member List & GP Charge -->
       <section class="card card-gold" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <h2 style="font-size:1.18rem;">👥 회원 리스트 &amp; GP 충전 관리</h2>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="memberCountBadge">0명</span>
+        </div>
+        <div class="mem-toolbar">
+          <input id="memberSearchInput" class="form-control" type="text" placeholder="이메일 또는 닉네임 검색..." />
+          <button id="memberSearchBtn" class="btn btn-cyan-outline btn-sm" type="button">🔍 검색</button>
+          <button id="memberRefreshBtn" class="btn btn-ghost btn-sm" type="button">↻ 새로고침</button>
+        </div>
+        <div id="membersList"><div style="color:var(--text-muted);">회원 목록 불러오는 중...</div></div>
+      </section>
+
+      <!-- Policy Settings -->
+      <section class="card" style="margin-bottom:20px;">
         <h2 style="font-size:1.15rem; margin-bottom:14px;">⚙️ 경제 정책 파라미터 설정 (감사 로그 자동 기록)</h2>
         <div id="settingsList"></div>
       </section>
@@ -75,7 +112,97 @@
   <script type="module">
     import { supabase } from "./assets/js/supabase-init.js";
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const showToast = (m) => { const el = document.getElementById("toast"); el.textContent = m; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3200); };
+    const showToast = (m) => { const el = document.getElementById("toast"); el.textContent = m; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3500); };
+
+    async function loadMembers(search = "") {
+      const box = document.getElementById("membersList");
+      const { data, error } = await supabase.rpc("admin_list_users", { p_search: search, p_limit: 200 });
+      if (error || !data?.ok) {
+        box.innerHTML = `<div style="color:#fda4af;">회원 목록 로드 오류: ${esc(error?.message || data?.error || "UNKNOWN")}</div>`;
+        return;
+      }
+      const users = data.users || [];
+      document.getElementById("memberCountBadge").textContent = `표시: ${users.length}명`;
+
+      if (!users.length) {
+        box.innerHTML = `<div style="color:var(--text-muted); padding:10px 0;">검색된 회원이 없습니다.</div>`;
+        return;
+      }
+
+      box.innerHTML = users.map((u) => {
+        const uid = esc(u.id);
+        const joined = u.created_at ? new Date(u.created_at).toLocaleDateString("ko-KR") : "-";
+        return `
+          <div class="mem-card" data-uid="${uid}">
+            <div class="mem-top">
+              <div class="mem-meta">
+                <strong>${esc(u.nickname || "Player")}</strong>
+                <span style="color:var(--text-secondary); font-size:0.82rem;">${esc(u.email || "-")}</span>
+                <span class="mem-badge">Lv.${Number(u.level || 1)}</span>
+                ${u.is_admin ? `<span class="mem-badge admin">ADMIN</span>` : ""}
+                <span style="font-size:0.74rem; color:var(--text-muted);">가입 ${joined}</span>
+              </div>
+              <div class="mem-balances">
+                <span class="text-gold">GP: <strong>${Number(u.gp_balance || 0).toLocaleString()}</strong></span>
+                <span class="text-cyan">P: <strong>${Number(u.p_balance || 0).toLocaleString()}</strong></span>
+                <span style="color:var(--text-muted);">EXP: ${Number(u.total_exp || 0).toLocaleString()}</span>
+              </div>
+            </div>
+            <div class="mem-charge-bar">
+              <button class="quick-gp-btn" data-add="10000" type="button">+1만</button>
+              <button class="quick-gp-btn" data-add="50000" type="button">+5만</button>
+              <button class="quick-gp-btn" data-add="100000" type="button">+10만</button>
+              <button class="quick-gp-btn" data-add="1000000" type="button">+100만</button>
+              <input class="form-control font-mono js-gp-amount" style="width:140px; padding:6px 10px;" type="number" step="100" value="10000" placeholder="충전 GP" />
+              <input class="form-control js-gp-memo" style="flex:1; min-width:140px; padding:6px 10px;" type="text" placeholder="메모 (예: 이벤트/테스트 충전)" />
+              <button class="btn btn-gold btn-sm js-charge-btn" type="button">⚡ + GP 충전</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".mem-card").forEach((card) => {
+        const uid = card.dataset.uid;
+        const amtInput = card.querySelector(".js-gp-amount");
+        const memoInput = card.querySelector(".js-gp-memo");
+        const chargeBtn = card.querySelector(".js-charge-btn");
+        const emailLabel = card.querySelector(".mem-meta strong")?.textContent || "";
+
+        card.querySelectorAll(".quick-gp-btn").forEach((qb) => {
+          qb.addEventListener("click", () => {
+            amtInput.value = qb.dataset.add;
+          });
+        });
+
+        chargeBtn.addEventListener("click", async () => {
+          const amount = Math.trunc(Number(amtInput.value));
+          const memo = memoInput.value.trim();
+          if (!amount || amount === 0) {
+            showToast("⚠️ 충전할 GP 금액을 입력해 주세요.");
+            return;
+          }
+          const actionLabel = amount > 0 ? `+${amount.toLocaleString()} GP 충전` : `${amount.toLocaleString()} GP 차감`;
+          if (!confirm(`[${emailLabel}] 회원에게 ${actionLabel}을(를) 진행할까요?`)) return;
+
+          chargeBtn.disabled = true;
+          chargeBtn.textContent = "처리 중...";
+          const { data: res, error: rpcErr } = await supabase.rpc("admin_charge_user_gp", {
+            p_target_user_id: uid,
+            p_amount_gp: amount,
+            p_memo: memo
+          });
+          chargeBtn.disabled = false;
+          chargeBtn.textContent = "⚡ + GP 충전";
+
+          if (rpcErr || !res?.ok) {
+            showToast(`❌ 실패: ${rpcErr?.message || res?.error || "오류"}`);
+            return;
+          }
+          showToast(`✅ ${res.nickname}님 ${amount > 0 ? "+" : ""}${Number(res.amountGp).toLocaleString()} GP 반영 완료 (잔액: ${Number(res.afterGp).toLocaleString()} GP)`);
+          await loadAdmin();
+        });
+      });
+    }
 
     async function loadAdmin() {
       const { data, error } = await supabase.rpc("admin_get_overview");
@@ -91,6 +218,8 @@
       document.getElementById("kGp").textContent = `${Number(data.totalGpCirculation || 0).toLocaleString()} GP`;
       document.getElementById("kP").textContent = `${Number(data.totalPCirculation || 0).toLocaleString()} P`;
       document.getElementById("kJp").textContent = `${Number(data.jackpotGp || 0).toLocaleString()} GP`;
+
+      await loadMembers(document.getElementById("memberSearchInput").value.trim());
 
       const settings = data.settings || [];
       document.getElementById("settingsList").innerHTML = settings.map((s) => `
@@ -142,11 +271,23 @@
       const logs = data.auditLogs || [];
       document.getElementById("auditList").innerHTML = logs.length ? logs.map((l) => `
         <div class="ad-row">
-          <div><strong>${esc(l.action)}</strong> <span class="font-mono text-cyan">${esc(l.target_id || "")}</span></div>
+          <div>
+            <strong>${esc(l.action)}</strong>
+            <span class="font-mono text-cyan">${esc(l.target_id || "")}</span>
+            ${l.details?.amountGp ? `<span class="font-mono text-gold" style="margin-left:6px;">(${Number(l.details.amountGp) > 0 ? "+" : ""}${Number(l.details.amountGp).toLocaleString()} GP)</span>` : ""}
+          </div>
           <span style="font-size:0.74rem; color:var(--text-muted);">${new Date(l.created_at).toLocaleString("ko-KR")}</span>
         </div>
       `).join("") : `<div style="color:var(--text-muted);">감사 로그가 없습니다.</div>`;
     }
+
+    document.getElementById("memberSearchBtn").addEventListener("click", () => {
+      loadMembers(document.getElementById("memberSearchInput").value.trim());
+    });
+    document.getElementById("memberSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadMembers(e.target.value.trim());
+    });
+    document.getElementById("memberRefreshBtn").addEventListener("click", () => loadAdmin());
 
     loadAdmin();
   </script>

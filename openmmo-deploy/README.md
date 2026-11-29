@@ -13,7 +13,7 @@
 
 ### 방법 B: PowerShell 명령어
 ```powershell
-cd "g:\내 드라이브\공유문서\onetoria\openmmo-deploy"
+cd "G:\내 드라이브\project\onetoria\openmmo-deploy"
 Copy-Item .env.example .env
 notepad .env   # SUPABASE_SERVICE_ROLE_KEY, BRIDGE_SECRET 입력 후 저장
 New-Item -ItemType Directory -Force terrain, certs | Out-Null

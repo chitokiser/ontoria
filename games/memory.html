@@ -3,17 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ONETORIA 스피드 기억력 — UGP 보상 게임</title>
+  <title>ONETORIA 스피드 기억력 — 일일 GP 비례 보상 게임</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
     .g-shell { max-width: 480px; margin: 0 auto; padding: 20px 16px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+    }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 10px; }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .mode-badge {
+      display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+    .g-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
     .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px; text-align: center; }
     .g-stat small { display: block; font-size: 0.7rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 1.05rem; }
+    .g-stat strong { font-family: var(--font-display); font-size: 1.02rem; }
     .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .mem-card {
       aspect-ratio: 1 / 1; border-radius: 14px; border: 1px solid var(--border-cyan);
@@ -24,7 +37,7 @@
     }
     .mem-card.open { background: #142b52; border-color: var(--gold); transform: scale(1.03); }
     .mem-card.matched { background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); opacity: 0.78; cursor: default; }
-    .reward-msg { margin-top: 16px; padding: 14px; border-radius: 12px; font-size: 0.88rem; display: none; }
+    .reward-msg { margin-top: 16px; padding: 14px; border-radius: 12px; font-size: 0.85rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
   </style>
@@ -35,8 +48,22 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-gold" style="font-weight: 800;">SPEED MEMORY</span>
-      <button id="restartBtn" class="btn btn-cyan-outline btn-sm" type="button">새 게임</button>
+      <a href="../mypage.html" class="btn btn-ghost btn-sm">내 지갑</a>
     </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🆓 무료 연습 모드 (GP 보상을 받으려면 위에서 도전 시작)</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
@@ -54,14 +81,31 @@
     const ICONS = ["🛡️", "💎", "⚔️", "🚀", "🪙", "🎮", "👑", "⚡"];
     let deck = [], opened = [], matched = 0, score = 0, combo = 0, lock = false;
     let startTime = 0, timerId = null;
+    let activeSession = null;
 
     const gridEl = document.getElementById("memGrid");
     const scoreEl = document.getElementById("scoreVal");
     const timeEl = document.getElementById("timeVal");
     const matchEl = document.getElementById("matchVal");
     const rewardMsg = document.getElementById("rewardMsg");
+    const modeBadge = document.getElementById("modeBadge");
+    const startPaidBtn = document.getElementById("startPaidBtn");
+    const startFreeBtn = document.getElementById("startFreeBtn");
 
-    function init() {
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 150);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      document.getElementById("myGpVal").textContent = st?.authenticated
+        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
+        : "로그인 필요";
+      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
+      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    function initBoard() {
       clearInterval(timerId);
       deck = [...ICONS, ...ICONS].sort(() => Math.random() - 0.5);
       opened = [];
@@ -74,7 +118,6 @@
       timeEl.textContent = "0.0s";
       matchEl.textContent = "0 / 8";
       rewardMsg.className = "reward-msg";
-
       gridEl.innerHTML = deck.map((_, i) => `<button type="button" class="mem-card" data-idx="${i}">❓</button>`).join("");
     }
 
@@ -129,23 +172,71 @@
       score += speedBonus;
       scoreEl.textContent = score.toLocaleString();
 
-      rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `🏁 클리어! (${elapsedSec.toFixed(1)}초, 총 ${score.toLocaleString()}점) — UGP 정산 중...`;
-
-      const res = await ONETORIA.submitGameResult("memory", score);
-      if (res.ok) {
-        rewardMsg.textContent = `🎉 클리어 완료! +${res.ugpEarned} UGP · +${res.expEarned} EXP 적립! (보유: ${Number(res.availableUGP).toLocaleString()} UGP / Lv.${res.level})`;
-      } else if (res.error === "AUTH_REQUIRED") {
+      if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.innerHTML = `🏁 클리어 (${score.toLocaleString()}점)! UGP를 저장하려면 <a href="../index.html" style="text-decoration:underline;color:#fff;">메인에서 로그인</a>해 주세요.`;
+        rewardMsg.textContent = `🆓 무료 연습 클리어! (${elapsedSec.toFixed(1)}초, ${score.toLocaleString()}점) — GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `🏁 클리어! (${elapsedSec.toFixed(1)}초, 총 ${score.toLocaleString()}점) — 입장료 ${sess.entryFeeGp.toLocaleString()} GP 비례 보상 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "정산 완료 — 새 도전 또는 무료 연습을 시작하세요";
+      await refreshStatus();
+
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 클리어 정산! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
       } else {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `클리어 (${score.toLocaleString()}점) — 정산 응답: ${res.error}`;
+        rewardMsg.textContent = `정산 오류 (${score.toLocaleString()}점): ${res.error}`;
       }
     }
 
-    document.getElementById("restartBtn").addEventListener("click", init);
-    init();
+    startPaidBtn.addEventListener("click", async () => {
+      if (activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 모든 카드를 매칭해 완료해 주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("memory");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP (보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      initBoard();
+    });
+
+    startFreeBtn.addEventListener("click", () => {
+      if (activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 마쳐주세요.";
+        return;
+      }
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      initBoard();
+    });
+
+    initBoard();
+    refreshStatus();
   </script>
 </body>
 </html>
