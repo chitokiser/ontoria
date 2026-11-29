@@ -110,7 +110,12 @@
             <select class="form-control" id="tGameId">
               <option value="tetris">🧱 ONETORIA 네온 테트리스</option>
               <option value="game2048">🔢 ONETORIA 2048</option>
+              <option value="suika">🍉 ONETORIA 수이카 과일 합치기</option>
               <option value="memory">🧠 ONETORIA 스피드 기억력</option>
+              <option value="bankpanic">🤠 ONETORIA 뱅크 패닉</option>
+              <option value="relay">🏃 ONETORIA 이어달리기 400m</option>
+              <option value="billiards">🎱 ONETORIA 당구장</option>
+              <option value="worldmap">🗺️ ONETORIA GPS 월드맵</option>
               <option value="openmmo">⚔️ ONETORIA OpenMMO</option>
             </select>
           </div>
@@ -135,7 +140,28 @@
   <script type="module">
     import { supabase, isConfigured } from "./assets/js/supabase-init.js";
 
-    const GAME_NAMES = { tetris: "🧱 네온 테트리스", game2048: "🔢 2048", memory: "🧠 스피드 기억력", openmmo: "⚔️ OpenMMO" };
+    const GAME_NAMES = {
+      tetris: "🧱 네온 테트리스",
+      game2048: "🔢 2048",
+      suika: "🍉 수이카 과일 합치기",
+      memory: "🧠 스피드 기억력",
+      bankpanic: "🤠 뱅크 패닉",
+      relay: "🏃 이어달리기 400m",
+      billiards: "🎱 당구장",
+      worldmap: "🗺️ GPS 월드맵",
+      openmmo: "⚔️ OpenMMO"
+    };
+    const GAME_URLS = {
+      tetris: "./games/tetris.html",
+      game2048: "./games/2048.html",
+      suika: "./games/suika.html",
+      memory: "./games/memory.html",
+      bankpanic: "./games/bankpanic.html",
+      relay: "./games/relay.html",
+      billiards: "./games/billiards.html",
+      worldmap: "./games/worldmap.html",
+      openmmo: "https://determining-travelers-sheer-adjust.trycloudflare.com"
+    };
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     let toastTimer = null;
     const showToast = (m) => { const el = document.getElementById("toast"); el.textContent = m; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3200); };
@@ -171,22 +197,52 @@
             <div class="font-mono" style="font-size:0.86rem;">
               총상금 <strong class="text-gold">${Number(t.prize_pool_gp).toLocaleString()} GP</strong> · 참가비 <strong class="text-cyan">${Number(t.entry_fee_gp).toLocaleString()} GP</strong>
             </div>
-            <button class="btn btn-gold btn-sm join-t-btn" data-tid="${esc(t.id)}" type="button">참가하기 (+EXP)</button>
+            <button class="btn btn-gold btn-sm join-t-btn" data-tid="${esc(t.id)}" data-game="${esc(t.game_id)}" data-title="${esc(t.title)}" type="button">🎮 참가하고 바로 플레이</button>
           </div>
+          <div class="t-ranks" id="trank_${esc(t.id)}" style="margin-top:10px; font-size:0.78rem; color:var(--text-secondary);"></div>
         </div>
       `).join("");
+
+      rows.forEach(async (t) => {
+        const el = document.getElementById(`trank_${t.id}`);
+        if (!el) return;
+        const { data: ranks } = await supabase.rpc("get_tournament_leaderboard", { p_tournament_id: t.id });
+        if (Array.isArray(ranks) && ranks.length) {
+          el.innerHTML = `<div style="padding-top:8px; border-top:1px dashed var(--border-subtle);">` +
+            ranks.slice(0, 5).map((r) => `
+              <div style="display:flex; justify-content:space-between; padding:2px 0;">
+                <span>#${r.rank_num} <strong>${esc(r.nickname)}</strong> (Lv.${r.level} · ${r.play_count}회)</span>
+                <span class="font-mono text-gold">${Number(r.cumulative_score || 0).toLocaleString()}점</span>
+              </div>
+            `).join("") + `</div>`;
+        }
+      });
 
       tEl.querySelectorAll(".join-t-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           btn.disabled = true;
-          const { data, error } = await supabase.rpc("join_tournament", { p_tournament_id: btn.dataset.tid });
-          btn.disabled = false;
+          btn.textContent = "참가 처리 중...";
+          const tid = btn.dataset.tid;
+          const gameId = btn.dataset.game;
+          const title = btn.dataset.title;
+          const { data, error } = await supabase.rpc("join_tournament", { p_tournament_id: tid });
           if (error || !data?.ok) {
+            btn.disabled = false;
+            btn.textContent = "🎮 참가하고 바로 플레이";
             showToast(`⚠️ ${data?.error || error?.message || "로그인 후 참가해 주세요."}`);
             return;
           }
-          showToast(`🎮 대회 참가 완료! (-${Number(data.feePaid).toLocaleString()} GP · +${data.expEarned} EXP)`);
-          loadAll();
+          showToast(`🎮 대회 참가 완료! (-${Number(data.feePaid).toLocaleString()} GP · +${data.expEarned} EXP) 게임으로 이동합니다...`);
+          const baseUrl = GAME_URLS[gameId] || "./games.html";
+          if (baseUrl.startsWith("http")) {
+            window.open(baseUrl, "_blank", "noopener");
+            btn.disabled = false;
+            btn.textContent = "🎮 참가하고 바로 플레이";
+            loadAll();
+          } else {
+            const qs = new URLSearchParams({ tournament: tid, title, fee: String(data.feePaid || 0) });
+            window.location.href = `${baseUrl}?${qs.toString()}`;
+          }
         });
       });
     }

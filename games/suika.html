@@ -129,6 +129,8 @@
     let hammerArmed = false;
     let dangerFrames = 0;
     let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
     let rafId = null;
 
     const scoreEl = document.getElementById("scoreVal");
@@ -173,7 +175,10 @@
       itSwap.disabled = !running || items.swap <= 0;
       itHammer.classList.toggle("armed", hammerArmed);
 
-      if (activeSession) {
+      if (tournamentActive && tCtx) {
+        gpEl.textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
         const est = ONETORIA.estimateReward("suika", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
         gpEl.textContent = `${est.toLocaleString()}`;
         cashoutBtn.disabled = !running;
@@ -412,6 +417,20 @@
       cashoutBtn.disabled = true;
       updateUI();
 
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
@@ -492,11 +511,17 @@
     });
 
     cashoutBtn.addEventListener("click", () => {
-      if (running && activeSession) finishSession(true);
+      if (running && (activeSession || tournamentActive)) finishSession(true);
     });
 
     beginGame();
     refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      updateUI();
+    }
     if (!rafId) loop();
   </script>
 </body>

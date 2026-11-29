@@ -113,6 +113,30 @@ export const ONETORIA = {
     return Math.floor(fee * mult);
   },
 
+  getTournamentContext() {
+    const p = new URLSearchParams(window.location.search);
+    const id = p.get("tournament");
+    if (!id) return null;
+    return {
+      id,
+      title: p.get("title") || "유저 주간 대회",
+      fee: Number(p.get("fee") || 0)
+    };
+  },
+
+  async submitTournamentScore(tournamentId, score) {
+    if (!isConfigured || !supabase) return { ok: false, error: "NOT_CONFIGURED" };
+    const user = await this.getSessionUser();
+    if (!user) return { ok: false, error: "AUTH_REQUIRED" };
+
+    const { data, error } = await supabase.rpc("submit_tournament_score", {
+      p_tournament_id: tournamentId,
+      p_score: Math.max(0, Math.floor(Number(score) || 0))
+    });
+    if (error) return { ok: false, error: error.message };
+    return data || { ok: false, error: "UNKNOWN" };
+  },
+
   async getLeaderboard(board = "gp") {
     if (!isConfigured || !supabase) return [];
     const { data, error } = await supabase.rpc("get_onetoria_leaderboard", {

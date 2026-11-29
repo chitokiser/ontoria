@@ -154,6 +154,8 @@
     let tapBonus = 0;
     let skillReadyAt = { trip: 0, apple: 0, boost: 0, sprint: 0, iron: 0 };
     let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
     let rafId = null, lastTs = 0, nextEventAt = 0;
 
     const canvas = document.getElementById("trackCanvas");
@@ -427,6 +429,20 @@
       const baseRankScore = myRank === 1 ? Math.round(2200 + GRADE_MULT[myGrade] * 120) : myRank === 2 ? 1700 : myRank === 3 ? 1100 : 400;
       eventLog.textContent = `🏁 결승선 통과! 내 팀 순위: ${myRank}위 / 6팀 (${myGrade}등급 · ${baseRankScore.toLocaleString()}점)`;
 
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 기록 (${baseRankScore.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, baseRankScore);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (${myRank}위 · +${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `🆓 무료 연습 경주 완료 — ${myRank}위! GP 보상을 받으려면 [GP 보상 출전]으로 시작하세요.`;
@@ -504,6 +520,11 @@
     teams = buildTeams();
     drawTrack();
     refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      eventLog.textContent = `🏆 대회 모드: ${tCtx.title} — 참가비 결제 완료! 릴레이 자동 시작!`;
+      startRace();
+    }
   </script>
 </body>
 </html>

@@ -154,6 +154,8 @@
     let items = { bomb: 1, slow: 1, iblock: 0 };
     let nextItemLine = 15;
     let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
 
     const scoreEl = document.getElementById("scoreVal");
     const linesEl = document.getElementById("linesVal");
@@ -313,7 +315,10 @@
       btnI.disabled = !running || items.iblock <= 0;
       btnSlow.classList.toggle("active", Date.now() < slowUntil);
 
-      if (activeSession) {
+      if (tournamentActive && tCtx) {
+        gpEl.textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
         const est = ONETORIA.estimateReward("tetris", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
         gpEl.textContent = `${est.toLocaleString()}`;
         cashoutBtn.disabled = !running;
@@ -448,6 +453,21 @@
       draw();
       updateStats();
 
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        cashoutBtn.disabled = true;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 기록 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! 이번 판 <strong>+${Number(res.addedScore).toLocaleString()}점</strong> (대회 누적: <strong>${Number(res.cumulativeScore).toLocaleString()}점</strong>) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
@@ -536,7 +556,7 @@
     });
 
     cashoutBtn.addEventListener("click", () => {
-      if (running && activeSession) finishSession(true);
+      if (running && (activeSession || tournamentActive)) finishSession(true);
     });
 
     window.addEventListener("keydown", (e) => {
@@ -559,6 +579,13 @@
     board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     draw();
     refreshStatus();
+
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      beginBoard();
+    }
   </script>
 </body>
 </html>

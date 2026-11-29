@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 2048 — 망치·되돌리기·섞기 · GP 비례 보상</title>
+  <title>ONETORIA 2048 — 망치·되돌리기·섞기 · 사운드 · GP 비례 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
     .g-shell { max-width: 460px; margin: 0 auto; padding: 18px 14px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
     .entry-panel {
       background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
       border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
@@ -48,12 +48,23 @@
     .item-btn.armed { background: rgba(244, 63, 94, 0.28); border-color: #f43f5e; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45); }
     .item-cnt { font-family: var(--font-mono); color: var(--gold-light); }
 
+    .board-stage { position: relative; }
     .board {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
       background: #0a1529; border: 1px solid var(--border-gold); border-radius: 18px;
       padding: 11px; aspect-ratio: 1 / 1; touch-action: none; user-select: none;
     }
     .board.hammer-mode .cell:not(:empty) { cursor: crosshair; outline: 2px dashed #f43f5e; }
+    .board-overlay {
+      position: absolute; inset: 0; border-radius: 18px;
+      background: rgba(5, 10, 24, 0.84); backdrop-filter: blur(4px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; text-align: center; padding: 20px; z-index: 10;
+    }
+    .board-overlay.show { display: flex; }
+    .board-overlay h3 { font-family: var(--font-display); font-size: 1.5rem; color: var(--gold-light); }
+    .board-overlay p { font-size: 0.86rem; color: var(--text-secondary); }
+
     .cell {
       position: relative; border-radius: 12px; display: grid; place-items: center;
       font-family: var(--font-display); font-weight: 900; font-size: 1.4rem;
@@ -87,7 +98,7 @@
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
       <span class="font-display text-gold" style="font-weight: 800;">ONETORIA 2048</span>
-      <a href="../mypage.html" class="btn btn-ghost btn-sm">내 지갑</a>
+      <button id="soundToggleBtn" class="btn btn-ghost btn-sm" type="button">🔊 사운드</button>
     </div>
 
     <div class="entry-panel">
@@ -118,20 +129,27 @@
       <span id="hintMsg" style="color: var(--text-muted);">✨ 행운 칸 합치기 보너스</span>
     </div>
 
-    <!-- Items: Hammer, Undo, Shuffle (earned in-game via score milestones) -->
+    <!-- Items: Hammer, Undo, Shuffle -->
     <div class="item-bar">
       <button id="itHammer" class="item-btn" type="button" disabled>🔨 망치 <span class="item-cnt" id="cntHammer">0</span></button>
       <button id="itUndo" class="item-btn" type="button" disabled>↩️ 되돌리기 <span class="item-cnt" id="cntUndo">0</span></button>
       <button id="itShuffle" class="item-btn" type="button" disabled>🔀 섞기 <span class="item-cnt" id="cntShuffle">0</span></button>
     </div>
 
-    <div class="board" id="board"></div>
+    <div class="board-stage">
+      <div class="board" id="board"></div>
+      <div class="board-overlay" id="gameOverOverlay">
+        <h3 id="goTitle">GAME OVER</h3>
+        <p id="goSummary">최종 점수 0점</p>
+        <button id="goRetryBtn" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 연습 다시하기</button>
+      </div>
+    </div>
 
     <div class="g-actions">
       <button id="claimBtn" class="btn btn-gold" style="flex: 1;" type="button" disabled>🏁 여기서 끝내고 보상 받기</button>
     </div>
     <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 8px; text-align: center;">
-      방향키(↑↓←→) 또는 스와이프 · 350점마다 되돌리기/섞기, 1000점마다 🔨 망치 획득 · 512/1024/2048 달성 시 파티 ×2
+      방향키(↑↓←→) 또는 스와이프 · 350점마다 되돌리기/섞기, 1000점마다 🔨 망치 획득 · 이동 불가 시 자동 판정 및 정산
     </p>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -139,12 +157,103 @@
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
+    // ============================================================
+    // Web Audio API Sound Synthesizer (Zero external assets)
+    // ============================================================
+    let audioCtx = null;
+    let soundOn = localStorage.getItem("onetoria_2048_sound") !== "off";
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+    function updateSoundBtn() {
+      soundToggleBtn.textContent = soundOn ? "🔊 사운드" : "🔇 음소거";
+    }
+    updateSoundBtn();
+    soundToggleBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      localStorage.setItem("onetoria_2048_sound", soundOn ? "on" : "off");
+      updateSoundBtn();
+      if (soundOn) SFX.move();
+    });
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.08, type = "sine", vol = 0.12, delay = 0, slideTo = null) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.01);
+    }
+
+    const SFX = {
+      move: () => playTone(210, 0.045, "triangle", 0.06, 0, 160),
+      merge: (comboVal, maxTile) => {
+        const base = 320 + Math.min(comboVal, 8) * 45 + Math.min(Math.log2(Math.max(2, maxTile)), 11) * 20;
+        playTone(base, 0.09, "sine", 0.14, 0, base * 1.25);
+        playTone(base * 1.5, 0.08, "triangle", 0.08, 0.04);
+      },
+      lucky: () => {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.11, "sine", 0.12, i * 0.055));
+      },
+      party: () => {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.14, "triangle", 0.15, i * 0.07));
+      },
+      item: () => {
+        playTone(587, 0.09, "sine", 0.12, 0);
+        playTone(880, 0.14, "sine", 0.12, 0.08);
+      },
+      hammer: () => {
+        playTone(150, 0.16, "sawtooth", 0.18, 0, 48);
+        playTone(90, 0.18, "square", 0.12, 0.03, 35);
+      },
+      undo: () => {
+        playTone(460, 0.08, "triangle", 0.1, 0, 280);
+      },
+      shuffle: () => {
+        [300, 420, 360, 520, 460].forEach((f, i) => playTone(f, 0.055, "triangle", 0.09, i * 0.04));
+      },
+      warn: () => {
+        playTone(300, 0.12, "square", 0.08, 0);
+        playTone(240, 0.16, "square", 0.08, 0.13);
+      },
+      gameover: () => {
+        [392, 349, 330, 262].forEach((f, i) => playTone(f, 0.18, "sawtooth", 0.11, i * 0.12));
+      },
+      settle: () => {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.15, "sine", 0.13, i * 0.08));
+      }
+    };
+
+    // ============================================================
+    // 2048 Game State & Logic
+    // ============================================================
     let grid = [];
     let score = 0;
     let best = Number(localStorage.getItem("onetoria_2048_best") || 0);
     let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+    let isGameOver = false;
+    let settling = false;
 
-    // BestClub-parity rules: combo, lucky cell, 512/1024/2048 party x2, items (hammer/undo/shuffle)
     let combo = 0;
     let partyMovesLeft = 0;
     let partyUnlocked = new Set();
@@ -156,6 +265,9 @@
     let prevState = null;
 
     const boardEl = document.getElementById("board");
+    const overlayEl = document.getElementById("gameOverOverlay");
+    const goTitle = document.getElementById("goTitle");
+    const goSummary = document.getElementById("goSummary");
     const scoreEl = document.getElementById("scoreVal");
     const bestEl = document.getElementById("bestVal");
     const gpEstEl = document.getElementById("gpEstVal");
@@ -205,6 +317,9 @@
       nextHammerAt = 1000;
       hammerArmed = false;
       prevState = null;
+      isGameOver = false;
+      settling = false;
+      overlayEl.classList.remove("show");
       pickLuckyCell();
       rewardMsg.className = "reward-msg";
       flashHint("✨ 행운 칸 합치기 보너스");
@@ -224,6 +339,7 @@
     }
 
     function checkItemMilestones() {
+      let granted = false;
       while (score >= nextUtilityAt) {
         if ((nextUtilityAt / 350) % 2 === 1) {
           items.undo++;
@@ -233,23 +349,34 @@
           flashHint("🎁 🔀 섞기 +1 획득!");
         }
         nextUtilityAt += 350;
+        granted = true;
       }
       while (score >= nextHammerAt) {
         items.hammer++;
         flashHint("🎁 🔨 망치 +1 획득!");
         nextHammerAt += 1000;
+        granted = true;
       }
+      if (granted) SFX.item();
     }
 
     function updateItemsUI() {
       document.getElementById("cntHammer").textContent = items.hammer;
       document.getElementById("cntUndo").textContent = items.undo;
       document.getElementById("cntShuffle").textContent = items.shuffle;
-      itHammer.disabled = items.hammer <= 0;
-      itUndo.disabled = items.undo <= 0 || !prevState;
-      itShuffle.disabled = items.shuffle <= 0;
+      itHammer.disabled = isGameOver || items.hammer <= 0;
+      itUndo.disabled = isGameOver || items.undo <= 0 || !prevState;
+      itShuffle.disabled = isGameOver || items.shuffle <= 0;
       itHammer.classList.toggle("armed", hammerArmed);
       boardEl.classList.toggle("hammer-mode", hammerArmed);
+    }
+
+    function getMaxTile() {
+      let m = 0;
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++)
+          if (grid[r][c] > m) m = grid[r][c];
+      return m;
     }
 
     function render() {
@@ -278,10 +405,13 @@
       partyPill.classList.toggle("show", partyMovesLeft > 0);
       updateItemsUI();
 
-      if (activeSession) {
+      if (tournamentActive && tCtx) {
+        gpEstEl.textContent = "🏆 대회 모드";
+        claimBtn.disabled = isGameOver || settling;
+      } else if (activeSession) {
         const est = ONETORIA.estimateReward("game2048", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
         gpEstEl.textContent = `${est.toLocaleString()} GP`;
-        claimBtn.disabled = false;
+        claimBtn.disabled = isGameOver || settling;
       } else {
         gpEstEl.textContent = "연습 (0 GP)";
         claimBtn.disabled = true;
@@ -329,8 +459,38 @@
       return false;
     }
 
+    function hasUsableRescueItem() {
+      return items.hammer > 0 || items.shuffle > 0 || (items.undo > 0 && !!prevState);
+    }
+
+    async function checkBoardEndState() {
+      if (hasMoves()) return;
+      if (hasUsableRescueItem()) {
+        SFX.warn();
+        flashHint("⚠️ 이동 불가! 🔨망치·🔀섞기·↩️되돌리기 사용 또는 [보상 받기]로 종료");
+        return;
+      }
+      // True Game Over — auto-judge & auto-settle!
+      isGameOver = true;
+      hammerArmed = false;
+      SFX.gameover();
+      goTitle.textContent = "🏁 GAME OVER";
+      goSummary.textContent = `최종 점수 ${score.toLocaleString()}점 · 최고 타일 ${getMaxTile()}`;
+      overlayEl.classList.add("show");
+      render();
+
+      if (tournamentActive && tCtx) {
+        await settleCurrentGame(true);
+      } else if (activeSession) {
+        await settleCurrentGame(true);
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 게임 오버! (최종 ${score.toLocaleString()}점 · 최고 타일 ${getMaxTile()}) GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
+      }
+    }
+
     function move(dir) {
-      if (hammerArmed) return;
+      if (hammerArmed || isGameOver) return;
       const snapshot = grid.map((row) => [...row]);
       const prevScore = score;
       const prevCombo = combo;
@@ -372,10 +532,14 @@
           const comboMult = 1 + Math.min(combo - 1, 8) * 0.15;
           const partyMult = partyMovesLeft > 0 ? 2 : 1;
           let pts = Math.round(totalGained * comboMult * partyMult);
+          let playedSpecial = false;
+
           if (anyLucky) {
             pts += Math.max(50, Math.round(totalGained * 0.5));
             flashHint("✨ 행운 칸 보너스 발동!");
             pickLuckyCell();
+            SFX.lucky();
+            playedSpecial = true;
           }
           score += pts;
 
@@ -385,33 +549,34 @@
               partyMovesLeft += 12;
               items.hammer++;
               flashHint(`🎉 ${milestone} 파티 발동! 12턴 점수 ×2 + 🔨 망치 +1!`);
+              SFX.party();
+              playedSpecial = true;
             }
           }
+          if (!playedSpecial) SFX.merge(combo, maxTile);
           checkItemMilestones();
         } else {
           combo = 0;
+          SFX.move();
         }
 
         if (partyMovesLeft > 0) partyMovesLeft--;
         spawn();
         render();
-
-        if (!hasMoves() && items.hammer <= 0 && items.shuffle <= 0) {
-          flashHint("더 이상 이동할 수 없습니다! 정산 버튼을 눌러주세요.");
-        }
+        checkBoardEndState();
       }
     }
 
     // Item handlers: Hammer, Undo, Shuffle
     itHammer.addEventListener("click", () => {
-      if (items.hammer <= 0) return;
+      if (isGameOver || items.hammer <= 0) return;
       hammerArmed = !hammerArmed;
       flashHint(hammerArmed ? "🔨 부술 숫자 타일을 터치하세요 (다시 누르면 취소)" : "망치 취소");
       updateItemsUI();
     });
 
     boardEl.addEventListener("click", (e) => {
-      if (!hammerArmed) return;
+      if (!hammerArmed || isGameOver) return;
       const cell = e.target.closest(".cell");
       if (!cell) return;
       const r = Number(cell.dataset.r), c = Number(cell.dataset.c);
@@ -420,24 +585,26 @@
       grid[r][c] = 0;
       items.hammer--;
       hammerArmed = false;
+      SFX.hammer();
       flashHint("🔨 쾅! 타일을 제거했습니다.");
       render();
     });
 
     itUndo.addEventListener("click", () => {
-      if (items.undo <= 0 || !prevState) return;
+      if (isGameOver || items.undo <= 0 || !prevState) return;
       grid = prevState.grid;
       score = prevState.score;
       combo = prevState.combo;
       prevState = null;
       items.undo--;
       hammerArmed = false;
+      SFX.undo();
       flashHint("↩️ 되돌렸어요!");
       render();
     });
 
     itShuffle.addEventListener("click", () => {
-      if (items.shuffle <= 0) return;
+      if (isGameOver || items.shuffle <= 0) return;
       const nonEmpty = [];
       for (let r = 0; r < 4; r++)
         for (let c = 0; c < 4; c++)
@@ -455,12 +622,75 @@
       for (let r = 0; r < 4; r++)
         for (let c = 0; c < 4; c++)
           grid[r][c] = flat[r * 4 + c];
-      prevState = null; // Same rule as BestClub: undo disabled right after shuffle
+      prevState = null;
       items.shuffle--;
       hammerArmed = false;
+      SFX.shuffle();
       flashHint("🔀 섞었어요!");
       render();
+      checkBoardEndState();
     });
+
+    async function settleCurrentGame(isAutoGameOver = false) {
+      if (tournamentActive && tCtx && !settling) {
+        settling = true;
+        isGameOver = true;
+        tournamentActive = false;
+        claimBtn.disabled = true;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        settling = false;
+        if (res.ok) {
+          SFX.settle();
+          goTitle.textContent = "🏆 대회 점수 등록!";
+          goSummary.textContent = `이번 판 +${Number(res.addedScore).toLocaleString()}점 · 대회 누적 ${Number(res.cumulativeScore).toLocaleString()}점`;
+          overlayEl.classList.add("show");
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (대회 누적: <strong>${Number(res.cumulativeScore).toLocaleString()}점</strong>) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        render();
+        return;
+      }
+      if (!activeSession || settling) return;
+      if (!isAutoGameOver && score < 20) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "최소 20점 이상 달성 후 중도 정산할 수 있습니다.";
+        return;
+      }
+      settling = true;
+      isGameOver = true;
+      const sess = activeSession;
+      claimBtn.disabled = true;
+      claimBtn.textContent = "Supabase 원장 정산 중...";
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isAutoGameOver ? "🏁 게임 오버 자동 정산" : "🏁 중도 정산"} (${score.toLocaleString()}점) 처리 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      settling = false;
+      claimBtn.textContent = "🏁 여기서 끝내고 보상 받기";
+
+      if (res.ok) {
+        activeSession = null;
+        modeBadge.className = "mode-badge";
+        modeBadge.textContent = "정산 완료 — 새 도전 또는 무료 연습을 시작하세요";
+        SFX.settle();
+        await refreshStatus();
+        render();
+        const netSign = res.netGp >= 0 ? "+" : "";
+        goTitle.textContent = "🎉 정산 완료!";
+        goSummary.textContent = `점수 ${score.toLocaleString()}점 · 보상 +${Number(res.gpEarned).toLocaleString()} GP`;
+        overlayEl.classList.add("show");
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
+      } else {
+        claimBtn.disabled = false;
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
 
     window.addEventListener("keydown", (e) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
@@ -475,7 +705,7 @@
       sy = e.touches[0].clientY;
     }, { passive: true });
     boardEl.addEventListener("touchend", (e) => {
-      if (hammerArmed) return;
+      if (hammerArmed || isGameOver) return;
       const dx = e.changedTouches[0].clientX - sx;
       const dy = e.changedTouches[0].clientY - sy;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
@@ -484,7 +714,7 @@
     });
 
     startPaidBtn.addEventListener("click", async () => {
-      if (activeSession) {
+      if (activeSession && !isGameOver) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "이미 GP 보상 판이 진행 중입니다. 아래 버튼으로 먼저 정산해 주세요.";
         return;
@@ -506,52 +736,42 @@
       activeSession = res;
       modeBadge.className = "mode-badge paid";
       modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      SFX.item();
       await refreshStatus();
       initBoard();
     });
 
     startFreeBtn.addEventListener("click", () => {
-      if (activeSession) {
+      if (activeSession && !isGameOver) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 정산해 주세요.";
         return;
       }
+      activeSession = null;
       modeBadge.className = "mode-badge";
       modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
       initBoard();
     });
 
-    claimBtn.addEventListener("click", async () => {
-      if (!activeSession) return;
-      if (score < 20) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "최소 20점 이상 달성 후 GP를 정산할 수 있습니다.";
-        return;
-      }
-      const sess = activeSession;
-      claimBtn.disabled = true;
-      claimBtn.textContent = "Supabase 원장 정산 중...";
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
-      claimBtn.textContent = "🏁 여기서 끝내고 보상 받기";
-
-      if (res.ok) {
-        activeSession = null;
-        modeBadge.className = "mode-badge";
-        modeBadge.textContent = "정산 완료 — 새 도전 또는 무료 연습을 시작하세요";
-        await refreshStatus();
-        render();
-        const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
-      } else {
-        claimBtn.disabled = false;
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `정산 오류: ${res.error}`;
-      }
+    document.getElementById("goRetryBtn").addEventListener("click", () => {
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🆓 무료 연습 모드 (입장료 0 GP · 보상 없음)";
+      initBoard();
     });
+
+    claimBtn.addEventListener("click", () => settleCurrentGame(false));
 
     initBoard();
     refreshStatus();
+
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      claimBtn.textContent = "🏆 현재 점수로 대회 기록 등록하기";
+      render();
+    }
   </script>
 </body>
 </html>

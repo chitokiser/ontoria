@@ -139,6 +139,8 @@
     let fxRings = [];
     let running = true;
     let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
     let gpsWatchId = null, baseLat = null, baseLng = null;
 
     const hpEl = document.getElementById("hpVal");
@@ -192,7 +194,10 @@
       document.getElementById("cntSeed").textContent = `보유 ${inv.seeds}`;
       document.getElementById("cntHeal").textContent = `포션 ${inv.heals}`;
       document.getElementById("cntStone").textContent = `스톤 ${inv.stones}`;
-      if (activeSession) {
+      if (tournamentActive && tCtx) {
+        gpEl.textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
         const est = ONETORIA.estimateReward("worldmap", player.score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
         gpEl.textContent = `${est.toLocaleString()}`;
         cashoutBtn.disabled = !running;
@@ -442,6 +447,19 @@
     async function finishSession(isManual) {
       running = false;
       updateHUD();
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${player.score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, player.score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
       if (!activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = `🆓 무료 탐험 종료 (${player.score.toLocaleString()}점)! GP 보상을 받으려면 [GP 탐험 출발]으로 시작하세요.`;
@@ -499,10 +517,16 @@
     });
 
     cashoutBtn.addEventListener("click", () => {
-      if (activeSession && running) finishSession(true);
+      if ((activeSession || tournamentActive) && running) finishSession(true);
     });
 
+    if (tCtx) {
+      tournamentActive = true;
+    }
     resetExpedition();
+    if (tCtx) {
+      rpgLog.textContent = `🏆 대회 모드: ${tCtx.title} — 참가비 결제 완료! 사냥/탐험 후 [💰 탐험 결산]으로 대회 점수 등록!`;
+    }
     refreshStatus();
     loop();
   </script>
