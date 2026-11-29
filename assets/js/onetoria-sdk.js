@@ -56,8 +56,8 @@ export const ONETORIA = {
         nextPlayNo: 1,
         feeStepGp: 50,
         nextEntryFeeGp: 50,
-        maxRewardMultiplier: 3.0,
-        maxExpectedRewardGp: 150,
+        maxRewardMultiplier: 10.0,
+        maxExpectedRewardGp: 500,
         gpBalance: 0
       };
     }
@@ -70,8 +70,8 @@ export const ONETORIA = {
         nextPlayNo: 1,
         feeStepGp: 50,
         nextEntryFeeGp: 50,
-        maxRewardMultiplier: 3.0,
-        maxExpectedRewardGp: 150,
+        maxRewardMultiplier: 10.0,
+        maxExpectedRewardGp: 500,
         gpBalance: 0
       };
     }
@@ -103,14 +103,15 @@ export const ONETORIA = {
     return data || { ok: false, error: "UNKNOWN" };
   },
 
-  estimateReward(gameId, score, entryFeeGp, maxMult = 3.0) {
+  estimateReward(gameId, score, entryFeeGp, maxMult = 10.0) {
     const s = Math.max(0, Number(score) || 0);
     const fee = Math.max(0, Number(entryFeeGp) || 0);
     if (s <= 0 || fee <= 0) return 0;
+    const cappedMult = Math.min(10.0, Math.max(0.3, Number(maxMult) || 10.0));
     const target = TARGET_SCORES[gameId] || 3000;
     const ratio = Math.min(1, s / target);
-    const mult = Math.min(maxMult, 0.3 + ratio * (maxMult - 0.3));
-    return Math.floor(fee * mult);
+    const mult = Math.min(cappedMult, 0.3 + ratio * (cappedMult - 0.3));
+    return Math.min(fee * 10, Math.floor(fee * mult));
   },
 
   getTournamentContext() {
@@ -135,6 +136,15 @@ export const ONETORIA = {
     });
     if (error) return { ok: false, error: error.message };
     return data || { ok: false, error: "UNKNOWN" };
+  },
+
+  async getOpenMMOCharacter() {
+    if (!isConfigured || !supabase) return { ok: false, linked: false };
+    const user = await this.getSessionUser();
+    if (!user) return { ok: false, linked: false };
+    const { data, error } = await supabase.rpc("get_my_openmmo_character");
+    if (error || !data) return { ok: false, linked: false, error: error?.message };
+    return data;
   },
 
   async getLeaderboard(board = "gp") {

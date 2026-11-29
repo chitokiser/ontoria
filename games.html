@@ -167,7 +167,7 @@
       <h1>🎮 ONETORIA 독립 게임 허브</h1>
       <p>
         외부 플랫폼과 무관하게 <strong>ONETORIA 자체 Supabase 통합 원장(GP · P · EXP)</strong>으로 독립 구동되는 공식 게임 허브입니다.
-        모든 일반 게임은 <strong>일일 누적 회차에 따라 50 → 100 → 150 GP</strong>로 입장료가 증가하며, <strong>입장료에 비례하여 최대 3.0배 GP 보상</strong>과 <strong>레벨 EXP</strong>를 즉시 지급합니다.
+        모든 일반 게임은 <strong>일일 누적 회차에 따라 50 → 100 → 150 GP</strong>로 입장료가 증가하며, <strong>입장료에 비례하여 최대 10배 한도 내 GP 보상</strong>과 <strong>레벨 EXP</strong>를 즉시 지급합니다.
       </p>
       <div class="hub-badges">
         <span class="hub-badge live">100% ONETORIA INDEPENDENT</span>
@@ -194,8 +194,8 @@
             <strong class="text-gold" id="hubNextFee">50 GP</strong>
           </div>
           <div class="my-ugp-item">
-            <small>비례 최대 보상</small>
-            <strong class="text-emerald" id="hubMaxReward">최대 150 GP</strong>
+            <small>비례 최대 보상 (×10 한도)</small>
+            <strong class="text-emerald" id="hubMaxReward">최대 500 GP</strong>
           </div>
         </div>
         <a href="./mypage.html" class="btn btn-gold btn-sm" id="hubAuthBtn">👤 마이페이지 / 로그인</a>
@@ -203,34 +203,34 @@
 
       <div class="daily-rule-card">
         <div class="daily-rule-top">
-          <h2>📈 일일 단계적 입장료 & 비례 보상 안내 (일반 게임 전용)</h2>
+          <h2>📈 일일 단계적 입장료 &amp; 비례 보상 안내 (일반 게임 전용 · 최대 10배 한도)</h2>
           <span class="font-mono text-cyan" style="font-size: 0.76rem;">매일 00:00 (UTC+7) 회차 초기화</span>
         </div>
         <div class="daily-steps" id="dailySteps">
           <div class="daily-step" data-step="1">
             <span>오늘 1회차</span>
             <b>입장료 50 GP</b>
-            <span>비례 보상 최대 150 GP</span>
+            <span>비례 보상 최대 500 GP</span>
           </div>
           <div class="daily-step" data-step="2">
             <span>오늘 2회차</span>
             <b>입장료 100 GP</b>
-            <span>비례 보상 최대 300 GP</span>
+            <span>비례 보상 최대 1,000 GP</span>
           </div>
           <div class="daily-step" data-step="3">
             <span>오늘 3회차</span>
             <b>입장료 150 GP</b>
-            <span>비례 보상 최대 450 GP</span>
+            <span>비례 보상 최대 1,500 GP</span>
           </div>
           <div class="daily-step" data-step="4">
             <span>오늘 N회차</span>
             <b>입장료 50×N GP</b>
-            <span>비례 보상 최대 150×N GP</span>
+            <span>비례 보상 최대 500×N GP</span>
           </div>
         </div>
         <p class="daily-note">
           ※ 일반 게임 일일 입장료(50, 100, 150 GP...)는 <strong>대회 참가비(총상금의 1/1,000)와 별개</strong>로 운영됩니다.
-          GP 보상 모드 종료 시 <code>입장료 × (0.3배 ~ 최대 3.0배)</code>의 GP와 <code>입장료 × (레벨 / 2,000)</code> EXP가 원장에 즉시 정산됩니다.
+          일반 게임 GP 보상은 어떤 경우에도 <strong>입장료 × 10배를 초과하지 않으며</strong>, <code>입장료 × (레벨 / 2,000)</code> EXP가 원장에 즉시 정산됩니다.
         </p>
       </div>
     </section>

@@ -10,7 +10,7 @@
 -- 1. Admin-configurable daily arcade settings
 insert into public.economy_settings (key, value_num, description) values
   ('daily_entry_fee_step_gp', 50, '일반 게임 일일 입장료 단계 증가액 (1회 50, 2회 100, 3회 150 GP...)'),
-  ('daily_reward_max_multiplier', 3.0, '일반 게임 입장료 대비 최대 GP 보상 배수 (기본 3.0배)')
+  ('daily_reward_max_multiplier', 10.0, '일반 게임 입장료 대비 최대 GP 보상 배수 (하드 상한: 최대 10배)')
 on conflict (key) do nothing;
 
 -- 2. Daily Game Sessions Table (prevents duplicate claims & tracks daily count across all games)
