@@ -1,0 +1,669 @@
+diff --git a/src/controller/playshot.ts b/src/controller/playshot.ts
+index ebc3bb0..f613a14 100644
+--- a/src/controller/playshot.ts
++++ b/src/controller/playshot.ts
+@@ -2,6 +2,7 @@ import { Controller, Input } from "./controller"
+ import { ControllerBase } from "./controllerbase"
+ import { Session } from "../network/client/session"
+ import { Outcome } from "../model/outcome"
++import { captureShot, postShot } from "../utils/bestclub"
+ 
+ const CAROM_RULES = ["sagu", "threecushion", "libre"]
+ 
+@@ -37,7 +38,9 @@ export class PlayShot extends ControllerBase {
+       speedrunBreak = this.container.rules.currentBreak
+     }
+ 
++    const bcShot = captureShot(this.container.rules, table, outcome)
+     const nextController = this.container.rules.update(outcome)
++    postShot(bcShot, Session.getInstance().p1type ?? 0, nextController.name)
+     const { p1: s1, p2: s2 } = Session.getInstance().orderedScoresForHud()
+ 
+     const b = this.container.rules.currentBreak
+diff --git a/src/controller/rules/threecushion.ts b/src/controller/rules/threecushion.ts
+index f78e544..cc029e7 100644
+--- a/src/controller/rules/threecushion.ts
++++ b/src/controller/rules/threecushion.ts
+@@ -18,6 +18,7 @@ import { StartAimEvent } from "../../events/startaimevent"
+ import { MatchResultHelper } from "../../network/client/matchresult"
+ import { Session } from "../../network/client/session"
+ import { t } from "../../utils/i18n"
++import { isBestClubMode } from "../../utils/bestclub"
+ 
+ export class ThreeCushion implements Rules {
+   readonly container: Container
+@@ -145,6 +146,8 @@ export class ThreeCushion implements Rules {
+   }
+ 
+   private isTargetReached(): boolean {
++    // BestClub: the host page ends the game (chances), never the race target
++    if (isBestClubMode()) return false
+     const session = Session.getInstance()
+     const p1ClientId =
+       session.playerIndex === 0
+diff --git a/src/network/client/session.ts b/src/network/client/session.ts
+index c383eba..3864b6d 100644
+--- a/src/network/client/session.ts
++++ b/src/network/client/session.ts
+@@ -1,3 +1,4 @@
++import { isBestClubMode } from "../../utils/bestclub"
+ import { ThreeCushionConfig } from "../../utils/threecushionconfig"
+ 
+ export class Session {
+@@ -286,6 +287,8 @@ export class Session {
+    * - If at least one player has a handicap specified, any player (or bot) without an explicit handicap defaults to 5.
+    */
+   getRaceTargetForPlayer(clientId: string): number {
++    // BestClub: the host page ends the game (chances), never a race target
++    if (isBestClubMode()) return 1e9
+     const handicaps = this.getHandicaps()
+     const hasAnyHandicap = Object.keys(handicaps).length > 0
+ 
+diff --git a/src/utils/bestclub.ts b/src/utils/bestclub.ts
+new file mode 100644
+index 0000000..40f4c0d
+--- /dev/null
++++ b/src/utils/bestclub.ts
+@@ -0,0 +1,164 @@
++// BestClub integration (GPL-3.0, modified from tailuge/billiards).
++// When the page is opened with ?bestclub=1 inside an iframe, every finished
++// three-cushion stroke is reported to the parent window with postMessage so
++// the host site can apply its own scoring rules. No other behaviour changes.
++import { Outcome, OutcomeType } from "../model/outcome"
++import { Ball } from "../model/ball"
++import { Session } from "../network/client/session"
++
++export interface BestClubShot {
++  type: "bestclub-billiards-shot"
++  seq: number
++  success: boolean
++  cushions: number
++  bank: boolean
++  ballHits: number
++}
++
++let seq = 0
++
++export function isBestClubMode(): boolean {
++  if (typeof globalThis.location === "undefined") return false
++  return new URLSearchParams(globalThis.location.search).get("bestclub") === "1"
++}
++
++/** Classify a stroke strictly (no proximity points): success when the cue ball
++ * hits both object balls with at least 3 cushions before the second contact.
++ * `cushions` is the cushion count before the second ball contact (or total
++ * cushions for a miss); `bank` is true when a cushion came before any ball. */
++export function classifyShot(cueBall: Ball, outcomes: Outcome[]): BestClubShot {
++  const own = Outcome.cueBallFirst(cueBall, outcomes).filter(
++    (o) => o.ballA === cueBall
++  )
++  const hit = new Set<Ball>()
++  let cushions = 0
++  let bank = false
++  let success = false
++  for (const o of own) {
++    if (o.type === OutcomeType.Cushion) {
++      cushions++
++    } else if (o.type === OutcomeType.Collision && o.ballB) {
++      if (hit.size === 0) bank = cushions > 0
++      hit.add(o.ballB)
++      if (hit.size === 2) {
++        success = cushions >= 3
++        break
++      }
++    }
++  }
++  if (hit.size === 0) bank = false
++  return {
++    type: "bestclub-billiards-shot",
++    seq: ++seq,
++    success,
++    cushions,
++    bank,
++    ballHits: hit.size,
++  }
++}
++
++export interface ShotContext {
++  rule: string
++  foul: string | null
++  pots: number[]
++  cleared: boolean
++  scratch: boolean
++  scoreBefore: number
++  carom?: BestClubShot
++  simple?: { success: boolean; foul: string | null }
++}
++
++function myScore(): number {
++  try {
++    return Number(Session.getInstance().myScore()) || 0
++  } catch {
++    return 0
++  }
++}
++
++/** Read everything needed before rules.update() mutates the state. */
++export function captureShot(rules: any, table: any, outcomes: Outcome[]): ShotContext | null {
++  if (!isBestClubMode() || (globalThis.parent as unknown) === globalThis) return null
++  try {
++    const rule = String(rules.rulename || "")
++    const base = { rule, foul: null, pots: [], cleared: false, scratch: false, scoreBefore: myScore() }
++    if (rule === "threecushion") {
++      return { ...base, carom: classifyShot(rules.cueball, [...outcomes]) }
++    }
++    if (rule === "sagu") {
++      // 4-ball: both red balls hit without touching the other cue ball
++      const foul = rules.foulReason(outcomes)
++      return { ...base, simple: { success: !foul && !!rules.isSuccessfulShot(outcomes), foul } }
++    }
++    if (rule === "libre") {
++      return { ...base, simple: { success: Outcome.isCaromPoint(rules.cueball, outcomes), foul: null } }
++    }
++    return {
++      ...base,
++      foul: rules.foulReason ? rules.foulReason(outcomes) : null,
++      pots: Outcome.pots(outcomes)
++        .map((b) => b.label)
++        .filter((l): l is number => typeof l === "number" && l > 0),
++      cleared: !!rules.isEndOfGame?.(outcomes),
++      scratch: !!(table?.cueball && Outcome.isCueBallPotted(table.cueball, outcomes)),
++    }
++  } catch (e) {
++    console.error("bestclub captureShot", e)
++    return null
++  }
++}
++
++/** Post the shot to the host page after rules.update() (group is known then). */
++export function postShot(ctx: ShotContext | null, group: number, nextControllerName: string): void {
++  if (!ctx) return
++  try {
++    let msg: any
++    if (ctx.carom) msg = { ...ctx.carom, rule: ctx.rule }
++    else if (ctx.simple)
++      msg = { type: "bestclub-billiards-shot", rule: ctx.rule, seq: ++seq, success: ctx.simple.success, foul: ctx.simple.foul }
++    else
++      msg = {
++        type: "bestclub-billiards-shot",
++        rule: ctx.rule,
++        seq: ++seq,
++        foul: ctx.foul,
++        pots: ctx.pots,
++        potCount: ctx.pots.length,
++        group,
++        cleared: ctx.cleared,
++        scratch: ctx.scratch,
++        // points the engine itself awarded this stroke (snooker ball values, reveal pots)
++        gain: Math.max(0, myScore() - ctx.scoreBefore),
++        engineEnd: nextControllerName === "End",
++      }
++    globalThis.parent.postMessage(msg, globalThis.location.origin)
++  } catch (e) {
++    console.error("bestclub postShot", e)
++  }
++}
++
++/** Hide the engine's own game-mode links, chat, share and concede so a
++ * BestClub game cannot be switched or abandoned from inside the frame. */
++export function applyBestClubChrome(): void {
++  if (!isBestClubMode() || typeof document === "undefined") return
++  const css = document.createElement("style")
++  css.textContent = `
++    .play-section, #playNav, .about-section, #comment, #diagram, #share,
++    #concede, #analysis, #chatButton, .lobby-indicator, #lobbyIndicator { display: none !important; }
++  `
++  document.head.appendChild(css)
++  document.querySelectorAll<HTMLAnchorElement>("#playNav a, .about-section a").forEach((a) => {
++    a.removeAttribute("href")
++    a.tabIndex = -1
++  })
++}
++
++export function reportShot(cueBall: Ball, outcomes: Outcome[]): void {
++  if (!isBestClubMode() || (globalThis.parent as unknown) === globalThis) return
++  try {
++    const shot = classifyShot(cueBall, [...outcomes])
++    globalThis.parent.postMessage(shot, globalThis.location.origin)
++  } catch (e) {
++    console.error("bestclub reportShot", e)
++  }
++}
+diff --git a/src/view/lobbyindicator.ts b/src/view/lobbyindicator.ts
+index 3414c0c..10930eb 100644
+--- a/src/view/lobbyindicator.ts
++++ b/src/view/lobbyindicator.ts
+@@ -1,3 +1,4 @@
++import { isBestClubMode } from "../utils/bestclub"
+ import {
+   MessagingClient,
+   Lobby,
+@@ -185,6 +186,8 @@ export class LobbyIndicator {
+ 
+   async init(): Promise<void> {
+     if (!this.element) return
++    // BestClub: solo paid game, no public lobby presence / third-party network
++    if (isBestClubMode()) return
+     if (this.initPromise) return this.initPromise
+     this.initPromise = this.doInit()
+     return this.initPromise
+diff --git a/src/view/room.ts b/src/view/room.ts
+index ba78a0c..fab0b9e 100644
+--- a/src/view/room.ts
++++ b/src/view/room.ts
+@@ -9,6 +9,7 @@ import {
+ } from "three"
+ import { TableGeometry } from "./tablegeometry"
+ import { Session } from "../network/client/session"
++import { isBestClubMode } from "../utils/bestclub"
+ 
+ /**
+  * Procedural, low-poly room that replaces dist/models/background.gltf. It is
+@@ -25,6 +26,10 @@ export class Room {
+   private static readonly wallColors = [0xf2c9c9, 0xc9d6f2, 0xcdeccd, 0xf2e8c9]
+   private static readonly tournamentFloorColors = [0x000000, 0x003b3b]
+   private static readonly tournamentWallColor = 0x000000
++  // BestClub lounge: dark wood-tone floor, deep wall colours so the sponsor
++  // boards and the table read clearly
++  private static readonly clubFloorColors = [0x3a2a1e, 0x2e2118]
++  private static readonly clubWallColors = [0x1f2a3a, 0x1f2a3a, 0x2b2236, 0x2b2236]
+ 
+   // Wall-plane distances from the room centre, computed once at construction
+   // from the already-configured table geometry so the room (and anything
+@@ -69,7 +74,9 @@ export class Room {
+     const color = new Color()
+     const floorColors = Session.getInstance().tournamentId
+       ? Room.tournamentFloorColors
+-      : Room.floorColors
++      : isBestClubMode()
++        ? Room.clubFloorColors
++        : Room.floorColors
+     const half = this.tile / 2
+ 
+     for (let i = -this.cols; i < this.cols; i++) {
+@@ -142,7 +149,9 @@ export class Room {
+         ry: Math.PI / 2,
+         color: Session.getInstance().tournamentId
+           ? Room.tournamentWallColor
+-          : Room.wallColors[0],
++          : isBestClubMode()
++            ? Room.clubWallColors[0]
++            : Room.wallColors[0],
+       },
+       {
+         x: this.xWall,
+@@ -153,7 +162,9 @@ export class Room {
+         ry: -Math.PI / 2,
+         color: Session.getInstance().tournamentId
+           ? Room.tournamentWallColor
+-          : Room.wallColors[1],
++          : isBestClubMode()
++            ? Room.clubWallColors[1]
++            : Room.wallColors[1],
+       },
+       {
+         x: 0,
+@@ -164,7 +175,9 @@ export class Room {
+         ry: 0,
+         color: Session.getInstance().tournamentId
+           ? Room.tournamentWallColor
+-          : Room.wallColors[2],
++          : isBestClubMode()
++            ? Room.clubWallColors[2]
++            : Room.wallColors[2],
+       },
+       {
+         x: 0,
+@@ -175,7 +188,9 @@ export class Room {
+         ry: 0,
+         color: Session.getInstance().tournamentId
+           ? Room.tournamentWallColor
+-          : Room.wallColors[3],
++          : isBestClubMode()
++            ? Room.clubWallColors[3]
++            : Room.wallColors[3],
+       },
+     ]
+     for (const wall of walls) {
+diff --git a/src/view/sound.ts b/src/view/sound.ts
+index eacd1c8..78a5ad8 100644
+--- a/src/view/sound.ts
++++ b/src/view/sound.ts
+@@ -1,4 +1,12 @@
+ import { AudioListener, Audio, AudioLoader, MathUtils } from "three"
++import { isBestClubMode } from "../utils/bestclub"
++
++// BestClub: louder mix + a small voice pool so overlapping hits do not cut each other
++const BC = isBestClubMode()
++const GAIN = BC
++  ? { collision: 1.8, cushion: 1.7, cue: 1.5, pot: 1, success: 5 }
++  : { collision: 1, cushion: 1, cue: 1, pot: 1, success: 1 }
++const VOICES = BC ? 4 : 1
+ 
+ export class Sound {
+   listener: AudioListener
+@@ -43,20 +51,40 @@ export class Sound {
+     camera.add(this.listener)
+   }
+ 
++  private pools = new Map<Audio, Audio[]>()
++
+   load(path, audio) {
++    const voices = [audio]
++    for (let i = 1; i < VOICES; i++) voices.push(new Audio(this.listener))
++    this.pools.set(audio, voices)
+     this.audioLoader.load(
+       path,
+       (buffer) => {
+-        audio.setBuffer(buffer)
+-        audio.setLoop(false)
++        for (const v of voices) {
++          v.setBuffer(buffer)
++          v.setLoop(false)
++        }
+       },
+       (_) => {},
+       (_) => {}
+     )
+   }
+ 
++  /** A free voice for `audio` (or the oldest one when all are busy). */
++  private voice(audio: Audio): Audio {
++    const voices = this.pools.get(audio)
++    if (!voices || voices.length === 1) return audio
++    const free = voices.find((v) => !v.isPlaying)
++    if (free) return free
++    const v = voices.shift()!
++    voices.push(v)
++    return v
++  }
++
+   play(audio: Audio, volume, detune = 0) {
+     if (this.loadAssets) {
++      audio = this.voice(audio)
++      volume = Math.min(1, volume)
+       const context = this.listener.context
+       if (context?.state === "suspended") {
+         if (navigator?.userActivation?.hasBeenActive) {
+@@ -77,22 +105,22 @@ export class Sound {
+     if (outcome.type === "Collision") {
+       this.play(
+         this.ballcollision,
+-        outcome.incidentSpeed / 80,
++        (outcome.incidentSpeed / 80) * GAIN.collision,
+         outcome.incidentSpeed * 5
+       )
+     }
+     if (outcome.type === "Pot") {
+       this.play(
+         this.pot,
+-        outcome.incidentSpeed / 10,
++        (outcome.incidentSpeed / 10) * GAIN.pot,
+         -1000 + outcome.incidentSpeed * 10
+       )
+     }
+     if (outcome.type === "Cushion") {
+-      this.play(this.cushion, outcome.incidentSpeed / 70)
++      this.play(this.cushion, (outcome.incidentSpeed / 70) * GAIN.cushion)
+     }
+     if (outcome.type === "Hit") {
+-      this.play(this.cue, outcome.incidentSpeed / 30)
++      this.play(this.cue, (outcome.incidentSpeed / 30) * GAIN.cue)
+     }
+     if (outcome.type === "Proximity") {
+       // tbd
+@@ -126,6 +154,6 @@ export class Sound {
+   }
+ 
+   playSuccess(pitch) {
+-    this.play(this.success, 0.1, pitch * 100 - 2200)
++    this.play(this.success, 0.1 * GAIN.success, pitch * 100 - 2200)
+   }
+ }
+diff --git a/src/view/sponsors.ts b/src/view/sponsors.ts
+new file mode 100644
+index 0000000..c0c6033
+--- /dev/null
++++ b/src/view/sponsors.ts
+@@ -0,0 +1,206 @@
++// BestClub sponsor banners (GPL-3.0, added to tailuge/billiards).
++// Only used with ?bestclub=1: wall boards, table-side boards and floor decals.
++import {
++  Box3,
++  CanvasTexture,
++  DoubleSide,
++  Group,
++  Mesh,
++  MeshBasicMaterial,
++  MeshLambertMaterial,
++  Object3D,
++  PlaneGeometry,
++  SRGBColorSpace,
++  Scene,
++} from "three"
++
++import { TableGeometry } from "./tablegeometry"
++
++const FLOOR_Z = -0.75
++const BASE = "sponsors/"
++const LOGOS = {
++  club: BASE + "bestclub.png",
++  winner: BASE + "winner.png",
++  crown: BASE + "crown.png",
++}
++
++type Look = { bg: string; stripe?: string; pad?: number; round?: boolean }
++
++function loadImage(src: string): Promise<HTMLImageElement> {
++  return new Promise((resolve, reject) => {
++    const img = new Image()
++    img.onload = () => resolve(img)
++    img.onerror = reject
++    img.src = src
++  })
++}
++
++/** Draw `logos` side by side, contained, on a coloured board of w×h world units. */
++function boardTexture(imgs: HTMLImageElement[], w: number, h: number, look: Look) {
++  const px = 1024
++  const cw = px
++  const ch = Math.max(64, Math.round((px * h) / w))
++  const c = document.createElement("canvas")
++  c.width = cw
++  c.height = ch
++  const g = c.getContext("2d")!
++  if (look.round) {
++    g.clearRect(0, 0, cw, ch)
++  } else {
++    g.fillStyle = look.bg
++    g.fillRect(0, 0, cw, ch)
++    if (look.stripe) {
++      const s = Math.max(4, Math.round(ch * 0.06))
++      g.fillStyle = look.stripe
++      g.fillRect(0, 0, cw, s)
++      g.fillRect(0, ch - s, cw, s)
++    }
++  }
++  const pad = (look.pad ?? 0.12) * ch
++  const slotW = (cw - pad * (imgs.length + 1)) / imgs.length
++  const slotH = ch - pad * 2
++  imgs.forEach((img, i) => {
++    const k = Math.min(slotW / img.width, slotH / img.height)
++    const dw = img.width * k
++    const dh = img.height * k
++    const x = pad + i * (slotW + pad) + (slotW - dw) / 2
++    g.drawImage(img, x, (ch - dh) / 2, dw, dh)
++  })
++  const t = new CanvasTexture(c)
++  t.colorSpace = SRGBColorSpace
++  t.anisotropy = 4
++  return t
++}
++
++function board(
++  imgs: HTMLImageElement[],
++  w: number,
++  h: number,
++  look: Look,
++  lit = true
++): Mesh {
++  const map = boardTexture(imgs, w, h, look)
++  const mat = lit
++    ? new MeshLambertMaterial({ map, transparent: !!look.round })
++    : new MeshBasicMaterial({ map, transparent: !!look.round, side: DoubleSide })
++  return new Mesh(new PlaneGeometry(w, h), mat)
++}
++
++/** Face a plane (default normal +Z) along `normal`, keeping world Z up. */
++function placeWall(o: Object3D, x: number, y: number, z: number, nx: number, ny: number) {
++  o.position.set(x, y, z)
++  o.up.set(0, 0, 1)
++  o.lookAt(x + nx, y + ny, z)
++}
++
++export async function addSponsors(
++  scene: Scene,
++  table: Object3D | undefined,
++  xWall: number,
++  yWall: number
++): Promise<void> {
++  let club: HTMLImageElement, winner: HTMLImageElement, crown: HTMLImageElement
++  try {
++    ;[club, winner, crown] = await Promise.all([
++      loadImage(LOGOS.club),
++      loadImage(LOGOS.winner),
++      loadImage(LOGOS.crown),
++    ])
++  } catch (e) {
++    console.warn("sponsor images unavailable", e)
++    return
++  }
++  const group = new Group()
++  group.name = "bestclub-sponsors"
++  const white: Look = { bg: "#ffffff", stripe: "#d10a11" }
++  const dark: Look = { bg: "#111111", stripe: "#d10a11" }
++
++  // ── Walls: big boards at eye level, a bit off the wall surface ──
++  const inset = 0.01
++  const wz = 0.32
++  // +X wall (the wall the player faces at the break): BestClub, large
++  const bx = board([club], 1.5, 0.52, white)
++  placeWall(bx, xWall - inset, 0, wz, -1, 0)
++  group.add(bx)
++  // -X wall: BEST WinnerVn
++  const bmx = board([winner], 1.6, 0.5, white)
++  placeWall(bmx, -xWall + inset, 0, wz, 1, 0)
++  group.add(bmx)
++  // ±Y walls: alternating boards along the length
++  const sideImgs = [club, winner, crown]
++  const n = 3
++  const span = (2 * xWall) / n
++  for (const sy of [-1, 1]) {
++    for (let i = 0; i < n; i++) {
++      const img = sideImgs[(i + (sy > 0 ? 1 : 0)) % sideImgs.length]
++      const isCrown = img === crown
++      const w = isCrown ? 0.7 : Math.min(1.5, span * 0.8)
++      const h = isCrown ? 0.7 : 0.5
++      const b = board([img], w, h, isCrown ? dark : white)
++      placeWall(b, -xWall + span * (i + 0.5), sy * (yWall - inset), wz, 0, -sy)
++      group.add(b)
++    }
++  }
++
++  // ── Table: small boards on top of the wooden rails, between the diamonds ──
++  if (table) {
++    const box = new Box3().setFromObject(table)
++    if (Number.isFinite(box.min.x) && box.max.x - box.min.x > 0.5) {
++      const L = box.max.x - box.min.x
++      const W = box.max.y - box.min.y
++      const railW = W * 0.04
++      const bh = railW * 0.62
++      const z = box.max.z + 0.0015
++      const seg = L / 8
++      const pockets = TableGeometry.hasPockets
++      for (const sy of [-1, 1]) {
++        const y = sy * (box.max.y - railW / 2)
++        for (let i = 0; i < 8; i++) {
++          if (i === 0 || i === 7) continue // keep the corners clear
++          if (pockets && (i === 3 || i === 4)) continue // side pockets
++          const img = i % 2 ? club : winner
++          const b = board([img], seg * 0.62, bh, { bg: "#f4f4f4", pad: 0.08 }, false)
++          b.position.set(box.min.x + seg * (i + 0.5), y, z)
++          b.rotation.z = sy > 0 ? Math.PI : 0
++          group.add(b)
++        }
++      }
++      for (const sx of [-1, 1]) {
++        const x = sx * (box.max.x - railW / 2)
++        const segY = W / 4
++        for (const j of [1, 2]) {
++          const b = board([crown, club], segY * 0.62, bh, { bg: "#f4f4f4", pad: 0.08 }, false)
++          b.position.set(x, box.min.y + segY * (j + 0.5), z)
++          b.rotation.z = sx > 0 ? Math.PI / 2 : -Math.PI / 2
++          group.add(b)
++        }
++      }
++    }
++  }
++
++  // ── Floor: logo decals around the table ──
++  const fz = FLOOR_Z + 0.003
++  const floorDecal = (img: HTMLImageElement, w: number, h: number, x: number, y: number, rot: number) => {
++    const m = board([img], w, h, { bg: "", round: true, pad: 0.02 }, false)
++    m.position.set(x, y, fz)
++    m.rotation.z = rot
++    group.add(m)
++  }
++  const tx = table ? new Box3().setFromObject(table) : null
++  const ex = tx && Number.isFinite(tx.max.x) ? tx.max.x : 1.6
++  const ey = tx && Number.isFinite(tx.max.y) ? tx.max.y : 0.9
++  const gapY = (yWall - ey) / 2
++  const gapX = (xWall - ex) / 2
++  // long sides: BestClub text facing the table
++  // long sides: readable from the player's usual view (looking toward +X)
++  const fw = Math.min(1.1, gapY * 1.6)
++  for (const sy of [-1, 1]) {
++    floorDecal(club, fw, fw * (350 / 1024), ex * 0.45, sy * (ey + gapY), -Math.PI / 2)
++    floorDecal(crown, fw * 0.5, fw * 0.5, -ex * 0.45, sy * (ey + gapY), -Math.PI / 2)
++  }
++  // ends
++  floorDecal(crown, Math.min(0.8, gapX * 1.4), Math.min(0.8, gapX * 1.4), ex + gapX, 0, -Math.PI / 2)
++  floorDecal(winner, 1.2, 1.2 * (307 / 1024), -ex - gapX, 0, -Math.PI / 2)
++
++  scene.add(group)
++}
+diff --git a/src/view/view.ts b/src/view/view.ts
+index a631e4c..3442c9d 100644
+--- a/src/view/view.ts
++++ b/src/view/view.ts
+@@ -1,5 +1,7 @@
+ import { Scene, WebGLRenderer, Frustum, Matrix4, AmbientLight } from "three"
+ import { Camera } from "./camera"
++import { addSponsors } from "./sponsors"
++import { isBestClubMode, applyBestClubChrome } from "../utils/bestclub"
+ import { Drawing } from "./drawing"
+ import { LineData } from "../events/chatevent"
+ import { AimEvent } from "../events/aimevent"
+@@ -185,11 +187,21 @@ export class View {
+     this.scene.add(
+       new Grid(this.assets.gridLineColor).generateLineSegments(isSnooker)
+     )
++    const bestclub = isBestClubMode()
++    if (bestclub) applyBestClubChrome()
+     this.portraits = new Portraits(
+       this.scene,
+-      this.portraitMode,
++      bestclub ? { ...this.portraitMode, roomVisible: false } : this.portraitMode,
+       this.assets.room?.xWall ?? 0
+     )
++    if (bestclub && this.assets.room) {
++      void addSponsors(
++        this.scene,
++        this.assets.table,
++        this.assets.room.xWall,
++        this.assets.room.yWall
++      )
++    }
+     this.applyRevealTexture()
+   }
+ 

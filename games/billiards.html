@@ -2,578 +2,516 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 당구장 — 3쿠션·사구·리브레·9볼·8볼·스누커·15볼 · GP 보상</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 3D 당구장 — 3쿠션·사구·리브레·9볼·8볼·스누커·15볼 · GP 보상</title>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 740px; margin: 0 auto; padding: 16px 12px 60px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.92), rgba(24, 18, 52, 0.9));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px;
+    .bl-wrap { max-width: 1120px; margin: 0 auto; padding: 14px 12px 48px; }
+    .bl-hero {
+      border-radius: 18px; color: #fff; padding: 18px 20px;
+      background: linear-gradient(135deg, #052e16 0%, #065f46 55%, #0f766e 100%);
+      border: 1px solid rgba(52, 211, 153, 0.45); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      margin-bottom: 14px;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
-    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
-    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    .bl-hero h1 { font-size: clamp(1.25rem, 3.8vw, 1.7rem); font-weight: 900; margin-bottom: 4px; }
+    .bl-hero p { color: #d1fae5; font-size: 0.84rem; line-height: 1.55; }
+    .bl-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .bl-gp {
+      display: inline-flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 10px;
+      background: rgba(0, 0, 0, 0.32); font-size: 0.82rem; font-family: var(--font-mono);
+    }
+    .bl-gp b { color: #fde047; }
 
-    .b-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .b-mode {
-      padding: 6px 11px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
-      border: 1px solid var(--border-subtle); background: rgba(7, 13, 28, 0.85); color: var(--text-secondary); cursor: pointer;
+    .bl-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 14px; }
+    .bl-card {
+      display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer; font: inherit;
+      padding: 13px 14px; border-radius: 14px; border: 1px solid var(--border-subtle);
+      background: var(--bg-card); color: #f8fafc; transition: all 0.16s;
     }
-    .b-mode.active { border-color: var(--gold); background: rgba(245, 197, 66, 0.18); color: var(--gold-light); }
+    .bl-card:hover { transform: translateY(-2px); border-color: #10b981; }
+    .bl-card.active { border-color: #f5c542; background: rgba(245, 197, 66, 0.14); box-shadow: 0 0 18px rgba(245, 197, 66, 0.18); }
+    .bl-card b { font-size: 0.98rem; font-weight: 900; }
+    .bl-card span { font-size: 0.74rem; color: var(--text-secondary); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 7px 6px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.64rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.94rem; }
+    .entry-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; border-radius: 14px; margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold);
+    }
+    .entry-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
-    .table-wrap {
-      background: #2b170b; border: 4px solid #78350f; border-radius: 16px; padding: 10px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.6); margin-bottom: 10px;
+    /* 3D Game Stage & HUD */
+    .bl-game { margin-top: 8px; }
+    .bl-hud {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 12px;
+      background: #0b1611; color: #e5e7eb; border: 1px solid #065f46;
     }
-    #poolCanvas { width: 100%; height: auto; display: block; border-radius: 8px; touch-action: none; cursor: crosshair; }
+    .bl-hud .k { font-size: 10px; color: #6ee7b7; font-weight: 700; display: block; }
+    .bl-hud .v { font-size: 17px; font-weight: 900; font-family: var(--font-display); color: #fff; }
+    .bl-hud .v.score { color: #fde047; }
+    .bl-hud .v.chances { color: #fca5a5; }
+    .bl-hud .sp { flex: 1; }
+    .bl-mode { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #fbbf24; color: #422006; }
+    .bl-mode.free { background: #64748b; color: #fff; }
 
-    .controls-bar {
-      display: grid; grid-template-columns: 74px 1fr 110px; gap: 10px; align-items: center;
-      padding: 10px 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-cyan);
-      margin-bottom: 10px;
+    .bl-stage {
+      position: relative; margin-top: 8px; width: 100%;
+      height: min(calc(100vh - 190px), 68vw); min-height: 380px;
+      border-radius: 14px; overflow: hidden; background: #0b1611; border: 2px solid #065f46;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
-    .spin-pad {
-      width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #cbd5e1);
-      position: relative; cursor: pointer; border: 2px solid var(--border-gold); margin: 0 auto;
-    }
-    .spin-dot {
-      width: 10px; height: 10px; border-radius: 50%; background: #ef4444;
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
-    }
-    .power-box label { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px; }
-    .power-box input[type=range] { width: 100%; accent-color: #f5c542; }
+    @media (max-width: 640px) { .bl-stage { height: calc(100vh - 230px); min-height: 340px; } }
+    .bl-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
-    .shot-log {
-      padding: 8px 12px; border-radius: 10px; background: rgba(4, 8, 18, 0.72);
-      border: 1px solid var(--border-subtle); font-size: 0.78rem; color: var(--gold-light); font-family: var(--font-mono);
+    .bl-toast {
+      position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+      padding: 8px 16px; border-radius: 999px; font-weight: 900; font-size: 14px; white-space: nowrap;
+      opacity: 0; transition: opacity 0.25s;
     }
-    .reward-msg { margin-top: 10px; padding: 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
-    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
-    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    .bl-toast.show { opacity: 1; }
+    .bl-toast.ok { background: rgba(250, 204, 21, 0.96); color: #422006; }
+    .bl-toast.no { background: rgba(15, 23, 42, 0.88); color: #fecaca; border: 1px solid rgba(244, 63, 94, 0.5); }
+
+    .bl-over {
+      position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+      background: rgba(2, 6, 23, 0.82); padding: 16px;
+    }
+    .bl-over[hidden] { display: none; }
+    .bl-over-card {
+      width: min(380px, 100%); background: #0d182e; color: #f8fafc;
+      border: 1px solid var(--border-gold); border-radius: 18px; padding: 22px; text-align: center;
+    }
+    .bl-over-card h3 { font-size: 1.25rem; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+    .bl-over-card .big { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: #00e5ff; margin: 6px 0; }
+    .bl-over-card .gp { font-size: 1rem; font-weight: 800; color: #4ade80; margin-bottom: 8px; }
+    .bl-over-card p { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px; }
+
+    .bl-game:fullscreen, .bl-game:-webkit-full-screen, .bl-game.bl-pseudo-fs {
+      margin: 0; padding: 6px; background: #000; display: flex; flex-direction: column; gap: 6px;
+      width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box;
+    }
+    .bl-game.bl-pseudo-fs { position: fixed; inset: 0; z-index: 9999; }
+    .bl-game:fullscreen .bl-stage, .bl-game:-webkit-full-screen .bl-stage, .bl-game.bl-pseudo-fs .bl-stage {
+      flex: 1; height: auto; min-height: 0; margin-top: 0;
+    }
+    .bl-credit { margin-top: 14px; font-size: 0.74rem; color: var(--text-muted); line-height: 1.5; }
+    .bl-credit a { color: var(--cyan); }
   </style>
 </head>
 <body>
   <div class="bg-ambient"></div>
-  <main class="g-shell">
-    <div class="g-top">
-      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-gold" style="font-weight: 800;">🎱 ONETORIA 당구장</span>
-      <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>🏁 정산</button>
-    </div>
-
-    <div class="entry-panel">
-      <div class="entry-info">
-        <span>보유 GP: <strong id="myGpVal">-</strong></span>
-        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
-        <span>비례 최대보상: <strong id="maxRewardVal">150 GP</strong></span>
+  <main class="bl-wrap">
+    <section class="bl-hero" id="lobbyHeader">
+      <h1>🎱 ONETORIA 3D 당구장</h1>
+      <p>
+        실제 Three.js 3D 물리 엔진(회전·스핀·쿠션·포켓)으로 즐기는 7종 당구(3쿠션·사구·리브레·9볼·8볼·스누커·15볼).
+        기회 5번으로 도전하고 일일 입장료 비례 GP(최대 10배 한도)와 주간 TOP 5 랭킹에 도전하세요!
+      </p>
+      <div class="bl-top">
+        <div class="bl-gp">
+          <span>내 GP <b id="myGp">-</b></span>
+          <span>오늘 <b id="todayNoVal">1회차</b></span>
+          <span>최대 <b id="maxRewardVal">500 GP</b></span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <a href="../tournaments.html" class="btn btn-gold btn-sm">🏆 대회</a>
+          <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+        </div>
       </div>
-      <div class="mode-btns">
-        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
-        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+    </section>
+
+    <!-- 7-Mode Selector -->
+    <div id="selectPanel">
+      <div class="bl-pick" id="modes">
+        <button type="button" class="bl-card active" data-mode="threecushion"><b>⚪ 3쿠션</b><span>쿠션 3회+ · 성공 +300점 · 기회+1</span></button>
+        <button type="button" class="bl-card" data-mode="sagu"><b>🔴 사구 (4구)</b><span>빨간공 2개 +80점 · 3,000점 완주</span></button>
+        <button type="button" class="bl-card" data-mode="libre"><b>🟡 리브레 (3구)</b><span>자유 캐롬 +50점 · 2,500점 완주</span></button>
+        <button type="button" class="bl-card" data-mode="nineball"><b>9️⃣ 9볼</b><span>최저번호 우선 · 9번 클리어 +600</span></button>
+        <button type="button" class="bl-card" data-mode="eightball"><b>8️⃣ 8볼</b><span>그룹 정리 후 8번 클리어 +700</span></button>
+        <button type="button" class="bl-card" data-mode="snooker"><b>⚫ 스누커</b><span>빨강·컬러 교대 · 클리어 +700</span></button>
+        <button type="button" class="bl-card" data-mode="reveal"><b>🎱 15볼 클리어</b><span>아무 공이나 +40점 · 올클리어 +400</span></button>
+      </div>
+
+      <div class="entry-bar">
+        <div>
+          <strong id="selModeLabel" class="text-gold" style="font-size:1rem;">⚪ 3쿠션</strong>
+          <div id="selModeNote" style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">드래그로 조준 · 하단 파워 바 · 좌하단 당점(스핀) · HIT 버튼으로 샷</div>
+        </div>
+        <div class="entry-btns">
+          <button id="btnStartPaid" class="btn btn-gold" type="button">⚡ GP 보상 도전 (50 GP)</button>
+          <button id="btnStartFree" class="btn btn-cyan-outline" type="button">🆓 무료 연습</button>
+        </div>
       </div>
     </div>
 
-    <!-- 7 Billiards Modes -->
-    <div class="b-modes" id="modeTabs">
-      <button class="b-mode active" data-mode="3cushion" type="button">3쿠션</button>
-      <button class="b-mode" data-mode="4ball" type="button">사구 (4구)</button>
-      <button class="b-mode" data-mode="libre" type="button">리브레 (3구)</button>
-      <button class="b-mode" data-mode="9ball" type="button">9볼</button>
-      <button class="b-mode" data-mode="8ball" type="button">8볼</button>
-      <button class="b-mode" data-mode="snooker" type="button">스누커</button>
-      <button class="b-mode" data-mode="15ball" type="button">15볼 클리어</button>
-    </div>
-
-    <div class="g-scores">
-      <div class="g-stat"><small>MODE</small><strong id="modeVal" class="text-cyan">3쿠션</strong></div>
-      <div class="g-stat"><small>SCORE</small><strong id="scoreVal">0</strong></div>
-      <div class="g-stat"><small>남은 기회</small><strong id="chancesVal" class="text-gold">5</strong></div>
-      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-emerald">0</strong></div>
-    </div>
-
-    <div class="table-wrap">
-      <canvas id="poolCanvas" width="680" height="350"></canvas>
-    </div>
-
-    <div class="controls-bar">
-      <div style="text-align:center;">
-        <div class="spin-pad" id="spinPad" title="당점(스핀) 선택"><div class="spin-dot" id="spinDot"></div></div>
-        <small style="font-size:0.65rem; color:var(--text-muted);">당점(스핀)</small>
+    <!-- 3D Billiards Game Stage -->
+    <section class="bl-game" id="game" hidden>
+      <div class="bl-hud">
+        <span class="bl-mode" id="modeBadge">3쿠션</span>
+        <div><span class="k">남은 기회</span><span class="v chances" id="hudChances">5</span></div>
+        <div><span class="k">점수</span><span class="v score" id="hudScore">0</span></div>
+        <div><span class="k">성공 / 샷</span><span class="v" id="hudShots">0 / 0</span></div>
+        <div><span class="k">예상 GP</span><span class="v" id="hudGp" style="color:#4ade80;">0</span></div>
+        <span class="sp"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSound">🔊</button>
+        <button type="button" class="btn btn-cyan-outline btn-sm" id="btnFull">⛶ 전체화면</button>
+        <button type="button" class="btn btn-gold btn-sm" id="btnQuit">🏁 종료/정산</button>
       </div>
-      <div class="power-box">
-        <label><span>파워 게이지</span><strong id="powerPct" class="font-mono text-gold">70%</strong></label>
-        <input id="powerRange" type="range" min="15" max="100" value="70" />
-        <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">테이블을 클릭/드래그하여 조준 후 HIT!</div>
-      </div>
-      <button id="hitBtn" class="btn btn-gold" style="height:56px; font-size:0.95rem;" type="button">🎱 HIT</button>
-    </div>
 
-    <div class="shot-log" id="shotLog">3쿠션: 수구로 쿠션 3회 이상 + 목적구 2개 맞히면 +300점 &amp; 기회 +1 (최대 10)!</div>
-    <div class="reward-msg" id="rewardMsg"></div>
+      <div class="bl-stage">
+        <iframe id="frame" src="about:blank" allow="fullscreen"></iframe>
+        <div class="bl-toast" id="toast"></div>
+        <div class="bl-over" id="over" hidden>
+          <div class="bl-over-card">
+            <h3 id="ovTitle">게임 종료</h3>
+            <div class="big" id="ovScore">0점</div>
+            <div class="gp" id="ovGp"></div>
+            <p id="ovMsg"></p>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-gold" style="flex:1;" id="btnAgain">다시 도전</button>
+              <button type="button" class="btn btn-ghost" style="flex:1;" id="btnLobby">종목 선택</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="bl-credit">
+      3D 물리 당구 엔진: <a href="https://github.com/tailuge/billiards" target="_blank" rel="noopener">tailuge/billiards</a>
+      (© tailuge, <a href="../billiards-game/LICENSE.txt" target="_blank" rel="noopener">GPL-3.0</a>) — ONETORIA 독립 GP 원장 및 주간 TOP 5 랭킹 연동.
+    </p>
   </main>
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    const W = 680, H = 350, R = 11;
-    const POCKETS = [
-      { x: 14, y: 14 }, { x: W / 2, y: 10 }, { x: W - 14, y: 14 },
-      { x: 14, y: H - 14 }, { x: W / 2, y: H - 10 }, { x: W - 14, y: H - 14 }
-    ];
-    const MODE_INFO = {
-      "3cushion": { name: "3쿠션", isPocket: false, desc: "쿠션 3회 이상 + 목적구 2개 적중 시 +300점 & 기회 +1 (최대 10)" },
-      "4ball":    { name: "사구(4구)", isPocket: false, desc: "빨간 공 2개 적중 +80점 · 상대 수구(노랑) 맞히면 파울(-1)" },
-      "libre":    { name: "리브레", isPocket: false, desc: "쿠션 제한 없이 목적구 2개 적중 시 +50점" },
-      "9ball":    { name: "9볼", isPocket: true, desc: "1~8번 볼 포켓 +60점 · 9번 볼 포켓 클리어 +600점!" },
-      "8ball":    { name: "8볼", isPocket: true, desc: "목적구 포켓 +60점 · 8번 볼 클리어 +700점!" },
-      "snooker":  { name: "스누커", isPocket: true, desc: "빨간 볼(+20) / 컬러 볼(+40~140) 포켓 · 클리어 +700점!" },
-      "15ball":   { name: "15볼", isPocket: true, desc: "모든 공 포켓(+40/볼) · 올클리어 +400점!" }
-    };
+    const $ = (id) => document.getElementById(id);
+    const MODE_LABEL = { threecushion: "3쿠션", sagu: "사구(4구)", libre: "리브레(3구)", nineball: "9볼", eightball: "8볼", snooker: "스누커", reveal: "15볼 클리어" };
+    const MODE_ICON = { threecushion: "⚪", sagu: "🔴", libre: "🟡", nineball: "9️⃣", eightball: "8️⃣", snooker: "⚫", reveal: "🎱" };
+    const KIND = { threecushion: "carom3", sagu: "simple", libre: "simple", nineball: "pool", eightball: "pool", snooker: "snooker", reveal: "reveal" };
+    const SIMPLE = { sagu: { points: 80, cap: 3000 }, libre: { points: 50, cap: 2500 } };
+    const SNOOKER = { unit: 20, clear: 700, maxEngine: 147 };
+    const REVEAL = { ball: 40, clear: 400, balls: 15 };
+    const POOL = { ball: 60, nine: 600, eight: 700, chance: 100 };
+    const FOUL_OUT_GAME = (g) => KIND[g] === "pool" || KIND[g] === "snooker";
+    const caromPoints = (s) => !s.success ? 0 : (s.bank ? 600 : 300) + Math.max(0, s.cushions - 3) * 100;
 
-    const canvas = document.getElementById("poolCanvas");
-    const ctx = canvas.getContext("2d");
-
-    let mode = "3cushion";
-    let balls = [];
-    let aimAngle = 0;
-    let spinX = 0, spinY = 0;
-    let shooting = false, gameOver = false;
-    let score = 0, chances = 5;
-    let shotCushions = 0, shotHits = new Set(), shotPotted = [];
+    let gm = "threecushion";
+    let mode = null; // 'paid' | 'free' | 'tournament'
+    let st = null;
+    let ended = false;
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
-    let tournamentActive = false;
+    let userName = "ONETORIA";
 
-    const scoreEl = document.getElementById("scoreVal");
-    const chancesEl = document.getElementById("chancesVal");
-    const modeEl = document.getElementById("modeVal");
-    const gpEl = document.getElementById("gpVal");
-    const shotLog = document.getElementById("shotLog");
-    const rewardMsg = document.getElementById("rewardMsg");
-    const powerRange = document.getElementById("powerRange");
-    const powerPct = document.getElementById("powerPct");
-    const hitBtn = document.getElementById("hitBtn");
-    const startPaidBtn = document.getElementById("startPaidBtn");
-    const startFreeBtn = document.getElementById("startFreeBtn");
-    const cashoutBtn = document.getElementById("cashoutBtn");
+    // Exact BestClub / tailuge shot judgement rules
+    function judgeLocal(game, state, d) {
+      if (game === "threecushion") {
+        const success = !!d.success && d.cushions >= 3;
+        return { success, points: caromPoints({ ...d, success }), delta: success ? 1 : -1, cleared: false, endNow: false };
+      }
+      if (KIND[game] === "simple") {
+        const success = !!d.success && !d.foul;
+        let points = success ? SIMPLE[game].points : 0, capped = false;
+        if (state.score + points >= SIMPLE[game].cap) { points = Math.max(0, SIMPLE[game].cap - state.score); capped = true; }
+        return { success, points, delta: success ? 0 : -1, cleared: capped, capped, endNow: capped, foul: d.foul };
+      }
+      if (KIND[game] === "snooker") {
+        const gain = d.foul ? 0 : Math.max(0, Math.min(Number(d.gain) || 0, 20, SNOOKER.maxEngine - (state.engineTotal || 0)));
+        state.engineTotal = (state.engineTotal || 0) + gain;
+        const success = gain > 0, cleared = success && !!d.cleared, delta = success ? 0 : -1;
+        let points = gain * SNOOKER.unit;
+        if (cleared) points += SNOOKER.clear + Math.max(0, state.chances + delta) * POOL.chance;
+        return { success, points, delta, cleared, endNow: cleared || !!d.engineEnd, foul: d.foul };
+      }
+      if (KIND[game] === "reveal") {
+        const have = new Set(state.potted || []);
+        const fresh = [...new Set(d.pots || [])].filter((n) => !have.has(n));
+        state.potted = [...(state.potted || []), ...fresh];
+        const success = fresh.length > 0, cleared = state.potted.length >= REVEAL.balls, delta = success ? 0 : -1;
+        let points = fresh.length * REVEAL.ball;
+        if (cleared) points += REVEAL.clear + Math.max(0, state.chances + delta) * POOL.chance;
+        return { success, points, delta, cleared, endNow: cleared };
+      }
+      const already = new Set(state.potted || []);
+      const fresh = [...new Set(d.pots || [])].filter((n) => !already.has(n));
+      if (!state.group && (d.group === 1 || d.group === 2)) state.group = d.group;
+      if (d.foul) {
+        state.potted = [...(state.potted || []), ...fresh.filter((n) => !(n === 9 && game === "nineball") && !(n === 8 && game === "eightball"))];
+        return { success: false, points: 0, delta: -1, cleared: false, endNow: !!d.engineEnd, foul: d.foul };
+      }
+      let pts = 0, mine = 0;
+      const key = game === "nineball" ? 9 : 8;
+      for (const n of fresh) {
+        if (n === key) continue;
+        const ok = game === "nineball" ? n <= 8 : (!state.group || (state.group === 1 && n <= 7) || (state.group === 2 && n >= 9));
+        if (ok) { pts += POOL.ball; mine++; }
+      }
+      const cleared = fresh.includes(key) && !!d.cleared;
+      if (cleared) mine++;
+      state.potted = [...(state.potted || []), ...fresh.filter((n) => n !== key || cleared)];
+      const delta = mine > 0 ? 0 : -1;
+      if (cleared) pts += (game === "nineball" ? POOL.nine : POOL.eight) + Math.max(0, state.chances + delta) * POOL.chance;
+      return { success: mine > 0, points: pts, delta, cleared, endNow: cleared || !!d.engineEnd };
+    }
+
+    const FOUL_KO = {
+      "Cue ball potted": "수구 빠짐", "No ball hit": "공을 못 맞힘", "Wrong ball hit first": "다른 공을 먼저 맞힘",
+      "Wrong group hit first": "상대 그룹 공을 먼저 맞힘", "Must hit 8-ball first": "8번 공을 먼저 맞혀야 함",
+      "No cushion after contact": "맞힌 뒤 쿠션 없음", "8-ball pocketed early": "8번 공을 일찍 넣음",
+      "Foul: Contacted the opponent's cue ball!": "상대 수구를 맞힘", "Foul: No ball hit": "공을 못 맞힘"
+    };
+    const foulKo = (f) => FOUL_KO[f] || "규칙 위반";
+
+    function shotLabel(game, d, j) {
+      if (game === "threecushion") {
+        if (!j.success) return d.ballHits === 2 ? `실패 (쿠션 ${d.cushions}번) · 기회 -1` : "실패 · 기회 -1";
+        return `${d.bank ? "빈쿠션 " : ""}${d.cushions}쿠션 성공! +${j.points}점 · 기회 +1`;
+      }
+      if (j.capped) return `🏁 ${SIMPLE[game]?.cap.toLocaleString()}점 완주!`;
+      if (KIND[game] === "simple") {
+        if (d.foul) return `파울: ${foulKo(d.foul)} · 기회 -1`;
+        return j.success ? `성공! +${j.points}점 · 계속 치세요` : "실패 · 기회 -1";
+      }
+      if (KIND[game] === "reveal" && !j.success) return d.scratch ? "수구만 빠짐 · 기회 -1" : "못 넣음 · 기회 -1";
+      if (j.cleared) return `🏆 클리어! +${j.points}점`;
+      if (d.foul) return `파울: ${foulKo(d.foul)} · 기회 -1${st?.fouls ? ` (연속 ${st.fouls}/3)` : ""}`;
+      if (j.success) return `포켓! +${j.points}점 · 계속 치세요`;
+      return "못 넣음 · 기회 -1";
+    }
+
+    // Web Audio Sound Synthesizer
+    const sfx = (() => {
+      let ctx = null, master = null, muted = localStorage.getItem("onetoria_billiards_mute") === "1";
+      function ac() {
+        if (!ctx) {
+          const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+          ctx = new C(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+        }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function tone(freq, t0, dur, type = "triangle", vol = 0.4) {
+        const c = ac(); if (!c || muted) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, c.currentTime + t0);
+        g.gain.setValueAtTime(0.001, c.currentTime + t0);
+        g.gain.exponentialRampToValueAtTime(vol, c.currentTime + t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + t0 + dur);
+        o.connect(g); g.connect(master); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.04);
+      }
+      const NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      return {
+        unlock: ac,
+        get muted() { return muted; },
+        toggle() { muted = !muted; localStorage.setItem("onetoria_billiards_mute", muted ? "1" : "0"); return muted; },
+        start() { [392, 523.25, 659.25].forEach((f, i) => tone(f, i * 0.08, 0.16)); },
+        success() { NOTES.slice(0, 4).forEach((f, i) => tone(f, i * 0.07, 0.2)); },
+        fail() { tone(210, 0, 0.24, "sawtooth", 0.2); tone(160, 0.1, 0.28, "square", 0.14); },
+        clear() { NOTES.forEach((f, i) => tone(f, i * 0.08, 0.28)); }
+      };
+    })();
+    $("btnSound").textContent = sfx.muted ? "🔇" : "🔊";
+    $("btnSound").addEventListener("click", () => { sfx.toggle(); $("btnSound").textContent = sfx.muted ? "🔇" : "🔊"; });
 
     async function refreshStatus() {
-      const st = await ONETORIA.getDailyGameStatus();
-      const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 150);
-      const nextNo = Number(st?.nextPlayNo || 1);
-      document.getElementById("myGpVal").textContent = st?.authenticated
-        ? `${Number(st.gpBalance || 0).toLocaleString()} GP`
-        : "로그인 필요";
-      document.getElementById("todayNoVal").textContent = `${nextNo}회차`;
-      document.getElementById("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
-      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      const [p, dSt] = await Promise.all([ONETORIA.getPlayerProfile(), ONETORIA.getDailyGameStatus()]);
+      if (p) userName = p.nickname;
+      const nextFee = Number(dSt?.nextEntryFeeGp || 50);
+      const maxReward = Number(dSt?.maxExpectedRewardGp || 500);
+      const nextNo = Number(dSt?.nextPlayNo || 1);
+      $("myGp").textContent = dSt?.authenticated ? `${Number(dSt.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      $("btnStartPaid").textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
     }
 
-    function setupBalls() {
-      balls = [];
-      // Cue ball
-      balls.push({ id: "cue", x: 170, y: H / 2, vx: 0, vy: 0, color: "#f8fafc", label: "" });
-
-      if (mode === "3cushion" || mode === "libre") {
-        balls.push({ id: "red", x: 470, y: H / 2, vx: 0, vy: 0, color: "#ef4444", label: "" });
-        balls.push({ id: "yellow", x: 520, y: H / 2 - 55, vx: 0, vy: 0, color: "#facc15", label: "" });
-      } else if (mode === "4ball") {
-        balls.push({ id: "red1", x: 450, y: H / 2 - 40, vx: 0, vy: 0, color: "#ef4444", label: "" });
-        balls.push({ id: "red2", x: 510, y: H / 2 + 40, vx: 0, vy: 0, color: "#dc2626", label: "" });
-        balls.push({ id: "opp", x: 550, y: H / 2, vx: 0, vy: 0, color: "#facc15", label: "X" });
-      } else {
-        const count = mode === "9ball" ? 9 : mode === "snooker" ? 10 : 15;
-        const palette = ["#facc15","#2563eb","#ef4444","#7c3aed","#f97316","#16a34a","#991b1b","#111827","#eab308","#3b82f6","#dc2626","#9333ea","#ea580c","#22c55e","#b91c1c"];
-        let placed = 0;
-        for (let row = 0; row < 5 && placed < count; row++) {
-          for (let col = 0; col <= row && placed < count; col++) {
-            const num = placed + 1;
-            const bx = 460 + row * (R * 1.9);
-            const by = H / 2 + (col - row / 2) * (R * 2.15);
-            const isSnookerRed = mode === "snooker" && num <= 6;
-            balls.push({
-              id: `b${num}`, num, x: bx, y: by, vx: 0, vy: 0,
-              color: isSnookerRed ? "#dc2626" : palette[(num - 1) % palette.length],
-              label: isSnookerRed ? "" : String(num)
-            });
-            placed++;
-          }
-        }
-      }
-    }
-
-    function updateHUD() {
-      modeEl.textContent = MODE_INFO[mode].name;
-      scoreEl.textContent = score.toLocaleString();
-      chancesEl.textContent = chances;
-      if (tournamentActive && tCtx) {
-        gpEl.textContent = "🏆대회";
-        cashoutBtn.disabled = gameOver;
-      } else if (activeSession) {
-        const est = ONETORIA.estimateReward("billiards", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
-        gpEl.textContent = `${est.toLocaleString()}`;
-        cashoutBtn.disabled = gameOver;
-      } else {
-        gpEl.textContent = "연습";
-        cashoutBtn.disabled = true;
-      }
-      hitBtn.disabled = shooting || gameOver;
-    }
-
-    function shoot() {
-      if (shooting || gameOver) return;
-      const cue = balls.find((b) => b.id === "cue");
-      if (!cue) return;
-      const power = Number(powerRange.value) / 100;
-      const speed = 5 + power * 15;
-      cue.vx = Math.cos(aimAngle) * speed;
-      cue.vy = Math.sin(aimAngle) * speed;
-      shooting = true;
-      shotCushions = 0;
-      shotHits = new Set();
-      shotPotted = [];
-      updateHUD();
-    }
-
-    function stepPhysics() {
-      const isPocket = MODE_INFO[mode].isPocket;
-      let moving = false;
-
-      for (const b of balls) {
-        b.x += b.vx;
-        b.y += b.vy;
-        b.vx *= 0.986;
-        b.vy *= 0.986;
-        if (Math.hypot(b.vx, b.vy) < 0.08) { b.vx = 0; b.vy = 0; }
-        else moving = true;
-
-        // Cushion bounces
-        if (b.x - R < 12) { b.x = 12 + R; b.vx = Math.abs(b.vx) * 0.88; b.vy += spinX * 0.4; if (b.id === "cue") shotCushions++; }
-        if (b.x + R > W - 12) { b.x = W - 12 - R; b.vx = -Math.abs(b.vx) * 0.88; b.vy -= spinX * 0.4; if (b.id === "cue") shotCushions++; }
-        if (b.y - R < 12) { b.y = 12 + R; b.vy = Math.abs(b.vy) * 0.88; b.vx -= spinX * 0.4; if (b.id === "cue") shotCushions++; }
-        if (b.y + R > H - 12) { b.y = H - 12 - R; b.vy = -Math.abs(b.vy) * 0.88; b.vx += spinX * 0.4; if (b.id === "cue") shotCushions++; }
-      }
-
-      // Ball-ball collisions
-      for (let i = 0; i < balls.length; i++) {
-        for (let j = i + 1; j < balls.length; j++) {
-          const a = balls[i], b = balls[j];
-          const dx = b.x - a.x, dy = b.y - a.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < R * 2 && dist > 0.001) {
-            const nx = dx / dist, ny = dy / dist;
-            const overlap = (R * 2 - dist) * 0.5;
-            a.x -= nx * overlap; a.y -= ny * overlap;
-            b.x += nx * overlap; b.y += ny * overlap;
-            const dvx = b.vx - a.vx, dvy = b.vy - a.vy;
-            const vn = dvx * nx + dvy * ny;
-            if (vn < 0) {
-              const imp = -vn * 0.94;
-              a.vx -= imp * nx; a.vy -= imp * ny;
-              b.vx += imp * nx; b.vy += imp * ny;
-              if (a.id === "cue") shotHits.add(b.id);
-              if (b.id === "cue") shotHits.add(a.id);
-            }
-          }
-        }
-      }
-
-      // Pocket check
-      if (isPocket) {
-        const remaining = [];
-        for (const b of balls) {
-          const potted = POCKETS.some((p) => Math.hypot(b.x - p.x, b.y - p.y) < 20);
-          if (potted) {
-            shotPotted.push(b);
-            if (b.id === "cue") {
-              // Respawn cue ball on scratch
-              b.x = 170; b.y = H / 2; b.vx = 0; b.vy = 0;
-              remaining.push(b);
-            }
-          } else {
-            remaining.push(b);
-          }
-        }
-        balls = remaining;
-      }
-
-      if (shooting && !moving) {
-        shooting = false;
-        evaluateShot();
-      }
-    }
-
-    function evaluateShot() {
-      let msg = "";
-      let success = false;
-      const isPocket = MODE_INFO[mode].isPocket;
-
-      if (!isPocket) {
-        if (mode === "3cushion") {
-          if (shotHits.has("red") && shotHits.has("yellow") && shotCushions >= 3) {
-            const pts = 300 + Math.max(0, shotCushions - 3) * 100;
-            score += pts;
-            chances = Math.min(10, chances + 1);
-            success = true;
-            msg = `🔥 3쿠션 성공! (${shotCushions}쿠션 · +${pts}점 · 기회 +1)`;
-          } else {
-            chances--;
-            msg = `아쉽습니다! 적중 ${shotHits.size}/2, 쿠션 ${shotCushions}회 (기회 -1)`;
-          }
-        } else if (mode === "4ball") {
-          if (shotHits.has("opp")) {
-            chances--;
-            msg = `💥 파울! 상대 수구(노랑) 접촉 (기회 -1)`;
-          } else if (shotHits.has("red1") && shotHits.has("red2")) {
-            score += 80;
-            success = true;
-            msg = `🎯 사구 득점! +80점`;
-          } else {
-            chances--;
-            msg = `미득점 (기회 -1)`;
-          }
-        } else {
-          if (shotHits.has("red") && shotHits.has("yellow")) {
-            score += 50;
-            success = true;
-            msg = `🎯 리브레 득점! +50점`;
-          } else {
-            chances--;
-            msg = `미득점 (기회 -1)`;
-          }
-        }
-      } else {
-        const scratched = shotPotted.some((b) => b.id === "cue");
-        const objs = shotPotted.filter((b) => b.id !== "cue");
-        if (scratched) {
-          chances--;
-          msg = `💥 스크래치 파울! 수구가 빠졌습니다 (기회 -1)`;
-        } else if (objs.length > 0) {
-          success = true;
-          let pts = 0;
-          objs.forEach((b) => {
-            if (mode === "snooker") pts += b.num <= 6 ? 20 : (b.num - 5) * 20;
-            else if (mode === "15ball") pts += 40;
-            else pts += 60;
-          });
-          score += pts;
-          msg = `🎱 ${objs.length}볼 포켓 성공! +${pts}점`;
-
-          const leftObjs = balls.filter((b) => b.id !== "cue").length;
-          const cleared9 = mode === "9ball" && objs.some((b) => b.num === 9);
-          if (leftObjs === 0 || cleared9) {
-            const clearBonus = (mode === "15ball" ? 400 : mode === "9ball" ? 600 : 700) + chances * 100;
-            score += clearBonus;
-            msg += ` 🏆 테이블 클리어 보너스 +${clearBonus}점!`;
-            setupBalls();
-          }
-        } else {
-          chances--;
-          msg = `포켓 실패 (기회 -1)`;
-        }
-      }
-
-      shotLog.textContent = msg;
-      updateHUD();
-      if (chances <= 0) {
-        finishSession(false);
-      }
-    }
-
-    function drawTable() {
-      // Felt
-      ctx.fillStyle = MODE_INFO[mode].isPocket ? "#0f5132" : "#0b4f6c";
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 12;
-      ctx.strokeRect(6, 6, W - 12, H - 12);
-
-      // Pockets
-      if (MODE_INFO[mode].isPocket) {
-        ctx.fillStyle = "#040814";
-        POCKETS.forEach((p) => { ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2); ctx.fill(); });
-      }
-
-      // Aim line
-      const cue = balls.find((b) => b.id === "cue");
-      if (cue && !shooting && !gameOver) {
-        ctx.save();
-        ctx.setLineDash([6, 6]);
-        ctx.strokeStyle = "rgba(245, 197, 66, 0.85)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(cue.x, cue.y);
-        ctx.lineTo(cue.x + Math.cos(aimAngle) * 260, cue.y + Math.sin(aimAngle) * 260);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Balls
-      for (const b of balls) {
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, R, 0, Math.PI * 2);
-        ctx.fillStyle = b.color;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(0,0,0,0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        if (b.label) {
-          ctx.fillStyle = b.color === "#111827" ? "#fff" : "#050a14";
-          ctx.font = "bold 9px JetBrains Mono";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(b.label, b.x, b.y + 0.5);
-        }
-      }
-    }
-
-    function loop() {
-      if (shooting) stepPhysics();
-      drawTable();
-      requestAnimationFrame(loop);
-    }
-
-    function aimFromEvent(e) {
-      if (shooting || gameOver) return;
-      const cue = balls.find((b) => b.id === "cue");
-      if (!cue) return;
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.touches ? e.touches[0].clientX : e.clientX;
-      const cy = e.touches ? e.touches[0].clientY : e.clientY;
-      const x = ((cx - rect.left) / rect.width) * W;
-      const y = ((cy - rect.top) / rect.height) * H;
-      aimAngle = Math.atan2(y - cue.y, x - cue.x);
-    }
-
-    canvas.addEventListener("pointerdown", aimFromEvent);
-    canvas.addEventListener("pointermove", (e) => { if (e.buttons) aimFromEvent(e); });
-
-    document.getElementById("spinPad").addEventListener("click", (e) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      spinX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
-      spinY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
-      const dot = document.getElementById("spinDot");
-      dot.style.left = `${50 + spinX * 36}%`;
-      dot.style.top = `${50 + spinY * 36}%`;
+    $("modes").addEventListener("click", (e) => {
+      const b = e.target.closest(".bl-card");
+      if (!b) return;
+      gm = b.dataset.mode;
+      document.querySelectorAll("#modes .bl-card").forEach((c) => c.classList.toggle("active", c === b));
+      $("selModeLabel").textContent = `${MODE_ICON[gm]} ${MODE_LABEL[gm]}`;
     });
 
-    powerRange.addEventListener("input", () => { powerPct.textContent = `${powerRange.value}%`; });
-    hitBtn.addEventListener("click", shoot);
-
-    document.getElementById("modeTabs").addEventListener("click", (e) => {
-      const btn = e.target.closest(".b-mode");
-      if (!btn || activeSession) return;
-      mode = btn.dataset.mode;
-      document.querySelectorAll(".b-mode").forEach((b) => b.classList.toggle("active", b === btn));
-      resetGame();
-    });
-
-    function resetGame() {
-      score = 0;
-      chances = 5;
-      shooting = false;
-      gameOver = false;
-      rewardMsg.className = "reward-msg";
-      shotLog.textContent = `${MODE_INFO[mode].name}: ${MODE_INFO[mode].desc}`;
-      setupBalls();
-      updateHUD();
+    function frameUrl() {
+      const p = new URLSearchParams({ ruletype: gm, userName, lod: "4", bestclub: "1" });
+      if (gm === "reveal") p.set("reds", "15");
+      return `../billiards-game/index.html?${p.toString()}`;
     }
 
-    async function finishSession(isManual) {
-      gameOver = true;
-      updateHUD();
-      if (tournamentActive && tCtx) {
-        tournamentActive = false;
-        rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
-        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+    function hud() {
+      $("hudChances").textContent = st.chances;
+      $("hudScore").textContent = st.score.toLocaleString();
+      $("hudShots").textContent = `${st.successes} / ${st.shots}`;
+      if (mode === "tournament" && tCtx) {
+        $("hudGp").textContent = "🏆대회";
+        $("modeBadge").textContent = `${MODE_LABEL[gm]} · 🏆 ${tCtx.title}`;
+        $("modeBadge").classList.remove("free");
+      } else if (mode === "paid" && activeSession) {
+        const est = ONETORIA.estimateReward("billiards", st.score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("hudGp").textContent = `${est.toLocaleString()} GP`;
+        $("modeBadge").textContent = `${MODE_LABEL[gm]} · ${activeSession.entryFeeGp} GP`;
+        $("modeBadge").classList.remove("free");
+      } else {
+        $("hudGp").textContent = "연습";
+        $("modeBadge").textContent = `${MODE_LABEL[gm]} · 무료 연습`;
+        $("modeBadge").classList.add("free");
+      }
+    }
+
+    let toastTimer;
+    function toast(text, ok) {
+      const t = $("toast");
+      t.textContent = text;
+      t.className = `bl-toast show ${ok ? "ok" : "no"}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    function openGame() {
+      sfx.unlock(); sfx.start();
+      ended = false;
+      $("over").hidden = true;
+      $("selectPanel").hidden = true;
+      $("game").hidden = false;
+      $("frame").src = frameUrl();
+      hud();
+      $("game").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function finishGame(title) {
+      if (ended) return;
+      ended = true;
+      $("frame").src = "about:blank";
+      $("ovTitle").textContent = title || "게임 종료";
+      $("ovScore").textContent = `${st.score.toLocaleString()}점`;
+      $("ovMsg").textContent = `성공 ${st.successes}번 / 샷 ${st.shots}번`;
+      $("ovGp").textContent = "정산 중...";
+      $("over").hidden = false;
+
+      if (mode === "tournament" && tCtx) {
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, st.score);
+        $("ovGp").innerHTML = res.ok
+          ? `🏆 대회 점수 +${Number(res.addedScore).toLocaleString()}점 등록 (누적 ${Number(res.cumulativeScore).toLocaleString()}점)`
+          : `⚠️ ${res.error}`;
+      } else if (mode === "paid" && activeSession) {
+        const sess = activeSession;
+        activeSession = null;
+        const res = await ONETORIA.finishPaidGame(sess.sessionId, st.score);
+        await refreshStatus();
         if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          const sign = res.netGp >= 0 ? "+" : "";
+          $("ovGp").textContent = `🎉 +${Number(res.gpEarned).toLocaleString()} GP 지급 (순익 ${sign}${Number(res.netGp).toLocaleString()} GP · +${Number(res.expEarned).toFixed(4)} EXP)`;
         } else {
-          rewardMsg.className = "reward-msg show warn";
-          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+          $("ovGp").textContent = `정산 오류: ${res.error}`;
         }
-        return;
-      }
-      if (!activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 종료 (${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]으로 시작하세요.`;
-        return;
-      }
-      const sess = activeSession;
-      activeSession = null;
-      rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `${isManual ? "🏁 중도 정산" : "🎱 기회 종료"} (${score.toLocaleString()}점) — 비례 GP 보상 정산 중...`;
-
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
-      await refreshStatus();
-      if (res.ok) {
-        const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP (다음 입장료 ${Number(res.nextEntryFeeGp).toLocaleString()} GP)`;
       } else {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `정산 오류: ${res.error}`;
+        $("ovGp").textContent = "무료 연습 완료 (GP 미지급)";
       }
     }
 
-    startPaidBtn.addEventListener("click", async () => {
-      if (activeSession && !gameOver) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 [🏁 정산]을 눌러주세요.";
-        return;
-      }
-      startPaidBtn.disabled = true;
+    function backToLobby() {
+      exitFull();
+      $("frame").src = "about:blank";
+      $("game").hidden = true;
+      $("selectPanel").hidden = false;
+      mode = null;
+      refreshStatus();
+    }
+
+    $("btnStartPaid").addEventListener("click", async () => {
+      $("btnStartPaid").disabled = true;
       const res = await ONETORIA.startPaidGame("billiards");
-      startPaidBtn.disabled = false;
+      $("btnStartPaid").disabled = false;
       if (!res.ok) {
-        rewardMsg.className = "reward-msg show warn";
-        if (res.error === "AUTH_REQUIRED") {
-          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
-        } else if (res.error === "INSUFFICIENT_GP") {
-          rewardMsg.textContent = `GP 잔액 부족 (필요: ${Number(res.requiredGp).toLocaleString()} GP / 보유: ${Number(res.gpBalance).toLocaleString()} GP)`;
-        } else {
-          rewardMsg.textContent = `시작 오류: ${res.error}`;
-        }
+        alert(res.error === "AUTH_REQUIRED" ? "로그인 후 GP 보상 도전에 참가할 수 있습니다." : `시작 오류: ${res.error}`);
         return;
       }
       activeSession = res;
+      mode = "paid";
+      st = { mode: gm, chances: 5, score: 0, shots: 0, successes: 0, potted: [], group: 0, engineTotal: 0, fouls: 0 };
       await refreshStatus();
-      resetGame();
+      openGame();
     });
 
-    startFreeBtn.addEventListener("click", () => {
-      if (activeSession && !gameOver) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 정산해 주세요.";
-        return;
-      }
+    $("btnStartFree").addEventListener("click", () => {
       activeSession = null;
-      resetGame();
+      mode = "free";
+      st = { mode: gm, chances: 5, score: 0, shots: 0, successes: 0, potted: [], group: 0, engineTotal: 0, fouls: 0 };
+      openGame();
     });
 
-    cashoutBtn.addEventListener("click", () => {
-      if ((activeSession || tournamentActive) && !gameOver) finishSession(true);
+    $("btnQuit").addEventListener("click", () => {
+      if (!ended) {
+        if (mode !== "free" && !confirm("지금 종료하고 현재 점수로 정산할까요?")) return;
+        finishGame(mode === "free" ? "연습 종료" : "중도 정산 완료");
+      } else {
+        backToLobby();
+      }
     });
 
-    if (tCtx) {
-      tournamentActive = true;
+    $("btnAgain").addEventListener("click", () => {
+      if (mode === "free") $("btnStartFree").click();
+      else backToLobby();
+    });
+    $("btnLobby").addEventListener("click", backToLobby);
+
+    // Fullscreen toggle
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const isFull = () => !!fsEl() || $("game").classList.contains("bl-pseudo-fs");
+    function syncFullBtn() { $("btnFull").textContent = isFull() ? "⤡ 전체화면 해제" : "⛶ 전체화면"; }
+    async function exitFull() {
+      $("game").classList.remove("bl-pseudo-fs"); document.body.style.overflow = "";
+      if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
+      syncFullBtn();
     }
-    resetGame();
-    if (tCtx) {
-      shotLog.textContent = `🏆 대회 모드: ${tCtx.title} — 참가비 결제 완료! 기회 5번으로 득점 시 대회 누적점수 자동 등록!`;
-    }
+    $("btnFull").addEventListener("click", async () => {
+      if (isFull()) return exitFull();
+      const el = $("game"); const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      try { if (!req) throw 0; await req.call(el); }
+      catch { el.classList.add("bl-pseudo-fs"); document.body.style.overflow = "hidden"; }
+      syncFullBtn();
+    });
+
+    // Listen to 3D Engine shot results via postMessage
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.source !== $("frame").contentWindow) return;
+      const d = e.data;
+      if (!d || d.type !== "bestclub-billiards-shot" || ended || !mode) return;
+      if ((d.rule || "threecushion") !== gm) return;
+
+      const j = judgeLocal(gm, st, d);
+      if (gm === "threecushion" && j.delta > 0 && st.chances >= 10) j.delta = 0;
+      if (FOUL_OUT_GAME(gm)) {
+        st.fouls = d.foul ? (st.fouls || 0) + 1 : 0;
+        if (st.fouls >= 3) { j.endNow = true; j.foulOut = true; }
+      }
+      st.shots++;
+      if (j.success) st.successes++;
+      st.score += j.points;
+      st.chances += j.delta;
+      toast(shotLabel(gm, d, j), j.success);
+      hud();
+      if (j.cleared) sfx.clear();
+      else if (j.success) sfx.success();
+      else sfx.fail();
+
+      if (st.chances <= 0 || j.endNow) {
+        const title = j.capped ? "🏁 완주!" : j.cleared ? "🏆 클리어!" : j.foulOut ? "⛔ 연속 파울 3번 퇴출" : "기회를 모두 썼어요";
+        setTimeout(() => finishGame(title), 1300);
+      }
+    });
+
     refreshStatus();
-    loop();
+    if (tCtx) {
+      mode = "tournament";
+      st = { mode: gm, chances: 5, score: 0, shots: 0, successes: 0, potted: [], group: 0, engineTotal: 0, fouls: 0 };
+      openGame();
+    }
   </script>
 </body>
 </html>
