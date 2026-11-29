@@ -35,6 +35,7 @@ insert into public.economy_settings (key, value_num, description) values
   ('signup_gp_bonus', 5000, '최초 가입 지급 GP'),
   ('min_gp_reserve', 5000, 'GP 교환 후 최소 보유 의무 GP'),
   ('referral_exp_bonus', 5000, '신규 회원 추천 성공 시 지급 EXP'),
+  ('referral_gp_bonus', 5000, '신규 회원 추천 성공 시 지급 GP'),
   ('p_to_usdt_divisor', 10000, 'P -> USDT 교환 분모 (USDT = P / divisor)'),
   ('min_p_withdraw', 10000, '최소 USDT 출금 신청 P (기본 10,000 P = 1 USDT)'),
   ('min_tournament_deposit_gp', 1000000, '유저 대회 개설 최소 예치 GP'),
@@ -411,9 +412,40 @@ begin
   values (v_uid, 'GP', 'SIGNUP_RESERVE', 5000, 'SYSTEM_MINT', v_ref_code, '최초 가입 기본 준비금 5,000 GP', 'signup_gp:' || v_uid::text)
   on conflict (idempotency_key) do nothing;
 
-  -- Referral mentor reward: +5,000 EXP (v1.0 policy)
+  -- Referral mentor reward: +5,000 EXP + 5,000 GP (configurable via economy_settings)
   if v_ref_id is not null then
-    perform public.add_onetoria_exp(v_ref_id, 5000, 'REFERRAL_REWARD', v_uid::text);
+    perform public.add_onetoria_exp(
+      v_ref_id,
+      coalesce((select value_num from public.economy_settings where key = 'referral_exp_bonus'), 5000),
+      'REFERRAL_REWARD',
+      v_uid::text
+    );
+
+    insert into public.economy_accounts (user_id)
+    values (v_ref_id)
+    on conflict (user_id) do nothing;
+
+    insert into public.economy_transactions (user_id, asset, tx_type, amount, counterparty, reference_id, memo, idempotency_key)
+    values (
+      v_ref_id,
+      'GP',
+      'REFERRAL_GP_BONUS',
+      coalesce((select value_num::bigint from public.economy_settings where key = 'referral_gp_bonus'), 5000),
+      'SYSTEM_MINT',
+      v_uid::text,
+      '신규 회원 추천 성공 보상 GP',
+      'ref_gp:' || v_uid::text
+    )
+    on conflict (idempotency_key) do nothing;
+
+    if found then
+      update public.economy_accounts
+      set gp_balance = gp_balance + coalesce((select value_num::bigint from public.economy_settings where key = 'referral_gp_bonus'), 5000),
+          gp_total_earned = gp_total_earned + coalesce((select value_num::bigint from public.economy_settings where key = 'referral_gp_bonus'), 5000),
+          updated_at = now()
+      where user_id = v_ref_id;
+    end if;
+
     update public.onetoria_users
     set dao_contribution_score = dao_contribution_score + 10,
         updated_at = now()
