@@ -61,7 +61,19 @@
       text-align: center; padding: 20px; z-index: 10;
     }
     .go-overlay.show { display: flex; }
-    .go-logo { max-width: 190px; margin-bottom: 10px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6)); }
+    .go-logo-badge {
+      display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px; margin-bottom: 10px;
+      border-radius: 12px; border: 1px solid rgba(250, 204, 21, 0.55);
+      background: linear-gradient(135deg, rgba(14, 30, 64, 0.95), rgba(30, 58, 138, 0.85));
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 18px rgba(250, 204, 21, 0.22);
+    }
+    .go-logo-badge img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
+    .go-logo-badge span {
+      font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; letter-spacing: 0.1em;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 60%, #b45309 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+    }
     .go-title { font-family: var(--font-display); font-size: 1.45rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; }
     .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
     .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
@@ -115,7 +127,10 @@
     <div class="stage-wrap">
       <canvas id="gameCanvas" width="420" height="560"></canvas>
       <div class="go-overlay" id="goOverlay">
-        <img src="../assets/games/1942/images/logo.png" alt="1942" class="go-logo" />
+        <div class="go-logo-badge">
+          <img src="../assets/games/1942/images/super_ace.png" alt="1942 P-38" />
+          <span>1942</span>
+        </div>
         <div class="go-title" id="goTitle">MISSION OVER</div>
         <div class="go-score" id="goScore">0 PTS</div>
         <div class="go-meta" id="goMeta">STAGE 1 · 격추 0기</div>
@@ -146,7 +161,6 @@
       pacificBg: "pacific_bg.jpg",
       superAce: "super_ace.png",
       carrier: "carrier.png",
-      logo: "logo.png",
       sideFighters: "sideFighters.png",
       redPlane: "red_plane.png",
       bigGreen: "bigGreen.png",
