@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ONETORIA 3D 택티컬 FPS — Pool Day 3D 아레나 · 3무기 · 웨이브 생존 · GP 보상</title>
+  <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    .g-shell { max-width: 920px; margin: 0 auto; padding: 12px 12px 54px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .g-top-right { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
+
+    .entry-panel {
+      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 14px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .entry-info { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--text-secondary); }
+    .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
+    .mode-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .mode-badge {
+      display: inline-block; margin-bottom: 8px; padding: 4px 12px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+    }
+    .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
+
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px 8px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.62rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.95rem; }
+
+    .fps-viewport {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 360px;
+      background: #050914; border: 2px solid var(--border-cyan); border-radius: 16px;
+      overflow: hidden; box-shadow: 0 16px 42px rgba(0, 0, 0, 0.76);
+      user-select: none;
+    }
+    #fpsCanvas { display: block; width: 100%; height: 100%; }
+
+    /* In-Game FPS HUD Overlay */
+    .hud-crosshair {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 24px; height: 24px; pointer-events: none; z-index: 5;
+    }
+    .hud-crosshair::before, .hud-crosshair::after {
+      content: ""; position: absolute; background: rgba(74, 222, 128, 0.92);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+    }
+    .hud-crosshair::before { left: 11px; top: 2px; width: 2px; height: 20px; }
+    .hud-crosshair::after { top: 11px; left: 2px; height: 2px; width: 20px; }
+
+    .hitmarker {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);
+      width: 20px; height: 20px; pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.08s;
+    }
+    .hitmarker::before, .hitmarker::after { content: ""; position: absolute; background: #ffffff; }
+    .hitmarker.head::before, .hitmarker.head::after { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+    .hitmarker::before { left: 9px; top: 0; width: 2px; height: 20px; }
+    .hitmarker::after { top: 9px; left: 0; height: 2px; width: 20px; }
+    .hitmarker.show { opacity: 1; }
+
+    .dmg-vignette {
+      position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
+      background: radial-gradient(circle, transparent 48%, rgba(244, 63, 94, 0.65) 100%);
+      transition: opacity 0.14s;
+    }
+
+    .hud-bottom {
+      position: absolute; left: 14px; right: 14px; bottom: 12px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 6; font-family: var(--font-display);
+    }
+    .hud-box {
+      background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 10px; padding: 7px 12px; backdrop-filter: blur(4px);
+    }
+    .hp-bar-bg { width: 130px; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+    .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #4ade80); transition: width 0.15s; }
+    .ammo-big { font-size: 1.35rem; font-weight: 900; color: var(--gold-light); }
+    .weap-slots { display: flex; gap: 5px; margin-top: 4px; font-size: 0.64rem; font-family: var(--font-mono); }
+    .weap-slot { padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); color: #94a3b8; }
+    .weap-slot.active { background: rgba(0, 229, 255, 0.28); color: #fff; border: 1px solid var(--cyan); }
+
+    .killfeed {
+      position: absolute; right: 14px; top: 12px; z-index: 6; pointer-events: none;
+      display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
+    }
+    .kf-item {
+      background: rgba(4, 10, 24, 0.78); border-left: 3px solid var(--gold);
+      padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; font-family: var(--font-mono); color: #fff;
+    }
+    .kf-item.hs { border-left-color: #f43f5e; color: #fda4af; }
+
+    .center-banner {
+      position: absolute; left: 50%; top: 24%; transform: translateX(-50%);
+      z-index: 7; pointer-events: none; font-family: var(--font-display);
+      font-size: 1.35rem; font-weight: 900; color: #fde047;
+      text-shadow: 0 3px 12px rgba(0,0,0,0.95); opacity: 0; transition: opacity 0.25s;
+      white-space: nowrap;
+    }
+    .center-banner.show { opacity: 1; }
+
+    .fps-overlay {
+      position: absolute; inset: 0; background: rgba(4, 8, 20, 0.84); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 12;
+    }
+    .fps-overlay.hidden { display: none; }
+    .ov-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: var(--cyan); margin-bottom: 6px; }
+    .ov-sub { font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 14px; max-width: 440px; line-height: 1.5; }
+    .ov-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; display: none; }
+
+    .ctrl-tip { text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
+    .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="g-shell">
+    <div class="g-top">
+      <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
+      <span class="font-display text-cyan" style="font-weight: 900; font-size: 0.96rem;">🔫 ONETORIA 3D FPS · POOL DAY</span>
+      <div class="g-top-right">
+        <button id="btnSfx" class="icon-btn on" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
+      </div>
+    </div>
+
+    <div class="entry-panel">
+      <div class="entry-info">
+        <span>보유 GP: <strong id="myGpVal">-</strong></span>
+        <span>오늘 회차: <strong id="todayNoVal">1회차</strong></span>
+        <span>비례 최대보상: <strong id="maxRewardVal">500 GP</strong></span>
+      </div>
+      <div class="mode-btns">
+        <button id="startPaidBtn" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전 (50 GP)</button>
+        <button id="startFreeBtn" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+      </div>
+    </div>
+
+    <div id="modeBadge" class="mode-badge">🎯 Pool Day 3D 아레나 · Galil 돌격소총 / USP 권총 / M9 나이프 · 헤드샷 2.2x</div>
+
+    <div class="g-scores">
+      <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
+      <div class="g-stat"><small>WAVE / ENEMIES</small><strong id="waveVal">W1 · 0</strong></div>
+      <div class="g-stat"><small>KILLS / HEADSHOT</small><strong id="killVal" class="text-gold">0 · 0🎯</strong></div>
+      <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
+    </div>
+
+    <div class="fps-viewport" id="viewport">
+      <canvas id="fpsCanvas"></canvas>
+      <div class="dmg-vignette" id="dmgVignette"></div>
+      <div class="hud-crosshair"></div>
+      <div class="hitmarker" id="hitmarker"></div>
+      <div class="killfeed" id="killfeed"></div>
+      <div class="center-banner" id="centerBanner">WAVE 1</div>
+
+      <div class="hud-bottom">
+        <div class="hud-box">
+          <div style="font-size:0.72rem; color:#94a3b8;">HP <strong id="hpText" style="color:#4ade80; font-size:0.95rem;">100</strong></div>
+          <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpFill"></div></div>
+        </div>
+        <div class="hud-box" style="text-align:right;">
+          <div class="ammo-big" id="ammoText">30 / 120</div>
+          <div class="weap-slots">
+            <span class="weap-slot active" id="slot1">[1] GALIL</span>
+            <span class="weap-slot" id="slot2">[2] USP</span>
+            <span class="weap-slot" id="slot3">[3] M9</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fps-overlay" id="fpsOverlay">
+        <div class="ov-title" id="ovTitle">3D 에셋 로딩 중...</div>
+        <div class="ov-score" id="ovScore">0 PTS</div>
+        <div class="ov-sub" id="ovSub">Pool Day 3D 맵 · Galil · USP · M9 · 3D 로봇 모델 불러오는 중...</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="btnResumeLock" class="btn btn-gold" type="button" disabled>🎯 클릭하여 1인칭 조준 시작</button>
+          <button id="ovRetryFree" class="btn btn-cyan-outline btn-sm" type="button" style="display:none;">🔄 무료 재도전</button>
+          <button id="ovRetryPaid" class="btn btn-gold btn-sm" type="button" style="display:none;">⚡ GP 보상 재도전</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-tip">
+      🖱️ <strong>화면 클릭</strong>으로 마우스 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <code>R</code> 재장전 · <code>1 / 2 / 3</code> 무기 교체 (갈릴 · USP · M9 나이프)
+    </div>
+    <div class="reward-msg" id="rewardMsg"></div>
+  </main>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+    import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+    import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+
+    // =========================================================================
+    // 1. TACTICAL FPS AUDIO ENGINE (Web Audio Punchy Gunfire + MP3 Reload)
+    // =========================================================================
+    class FpsAudio {
+      constructor() {
+        this.ctx = null; this.noiseBuf = null; this.muted = false;
+        this.reloadSnd = new Audio("../assets/games/fps/sounds/reload.mp3");
+        this.reloadSnd.volume = 0.42;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          const sr = this.ctx.sampleRate;
+          this.noiseBuf = this.ctx.createBuffer(1, sr, sr);
+          const d = this.noiseBuf.getChannelData(0);
+          for (let i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      }
+      noise(dur, freq, q, vol, type = "bandpass") {
+        if (this.muted || !this.ctx || !this.noiseBuf) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const flt = this.ctx.createBiquadFilter(); flt.type = type; flt.frequency.setValueAtTime(freq, now);
+        flt.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.25), now + dur); flt.Q.value = q;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+        src.start(now); src.stop(now + dur + 0.02);
+      }
+      tone(f1, f2, dur, type, vol) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(now); o.stop(now + dur + 0.02);
+      }
+      shoot(wKey) {
+        this.unlock();
+        if (wKey === "galil") {
+          this.noise(0.11, 1300, 0.7, 0.32, "lowpass");
+          this.tone(175, 42, 0.09, "sawtooth", 0.22);
+        } else if (wKey === "usp") {
+          this.noise(0.075, 2200, 1.1, 0.22, "bandpass");
+          this.tone(280, 70, 0.06, "triangle", 0.16);
+        } else {
+          this.noise(0.09, 2600, 2.0, 0.14, "bandpass");
+        }
+      }
+      reload() {
+        if (this.muted) return;
+        try { this.reloadSnd.currentTime = 0; this.reloadSnd.play().catch(() => {}); } catch (_) {}
+      }
+      hitmarker(head = false) {
+        this.unlock();
+        if (head) {
+          this.tone(1680, 2400, 0.09, "sine", 0.16);
+          this.tone(880, 1320, 0.07, "triangle", 0.12);
+        } else {
+          this.tone(1100, 760, 0.045, "triangle", 0.1);
+        }
+      }
+      enemyDown() { this.noise(0.24, 950, 0.8, 0.2, "lowpass"); this.tone(140, 36, 0.22, "sawtooth", 0.16); }
+      hurt() { this.tone(140, 48, 0.2, "sawtooth", 0.22); this.noise(0.14, 600, 0.9, 0.18, "lowpass"); }
+      medkit() { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.05, 0.11, "triangle", 0.12), i * 55)); }
+    }
+    const sfx = new FpsAudio();
+
+    // =========================================================================
+    // 2. THREE.JS SCENE + DEDICATED VIEWMODEL LAYER (No Wall Clipping!)
+    // =========================================================================
+    const viewport = document.getElementById("viewport");
+    const canvas = document.getElementById("fpsCanvas");
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.autoClear = false;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8ecae6);
+    scene.fog = new THREE.FogExp2(0x8ecae6, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.1, 320);
+    const vmScene = new THREE.Scene();
+    const vmCamera = new THREE.PerspectiveCamera(62, 16 / 9, 0.02, 20);
+
+    // Lighting for World & Viewmodel
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.35));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 1.4);
+    sun.position.set(28, 46, 20);
+    scene.add(sun);
+
+    vmScene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 1.6));
+    const vmDir = new THREE.DirectionalLight(0xffffff, 1.3);
+    vmDir.position.set(1, 2, 2);
+    vmScene.add(vmDir);
+    const muzzleLight = new THREE.PointLight(0xffb703, 0, 4);
+    muzzleLight.position.set(0.18, -0.1, -0.8);
+    vmScene.add(muzzleLight);
+
+    function resize() {
+      const w = viewport.clientWidth || 800;
+      const h = viewport.clientHeight || 450;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      vmCamera.aspect = w / h; vmCamera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // =========================================================================
+    // 3. LOAD AUTHENTIC 3D ASSETS (Pool Day Map, Galil, USP, M9, Robot)
+    // =========================================================================
+    const loader = new GLTFLoader();
+    const draco = new DRACOLoader();
+    draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/libs/draco/gltf/");
+    loader.setDRACOLoader(draco);
+    loader.setMeshoptDecoder(MeshoptDecoder);
+
+    let assetsReady = false;
+    let mapRoot = null;
+    let mapMeshes = [];
+    let mapBounds = { minX: -20, maxX: 20, minZ: -20, maxZ: 20, floorY: 0 };
+    let robotTemplate = null;
+    let robotAnims = [];
+
+    const WEAPONS = {
+      galil: { name: "GALIL AR", dmg: 34, fireRate: 0.105, magSize: 30, ammo: 30, reserve: 150, reloadTime: 1.55, auto: true, range: 140, spread: 0.014, pos: [0.16, -0.22, -0.42], scale: 0.34, model: null, mixer: null },
+      usp:   { name: "USP-S",    dmg: 44, fireRate: 0.22,  magSize: 12, ammo: 12, reserve: 72,  reloadTime: 1.2,  auto: false, range: 120, spread: 0.008, pos: [0.18, -0.25, -0.45], scale: 0.32, model: null, mixer: null },
+      m9:    { name: "M9 KNIFE", dmg: 95, fireRate: 0.42,  magSize: 0,  ammo: 0,  reserve: 0,   reloadTime: 0,    auto: false, range: 4.5, spread: 0,     pos: [0.14, -0.24, -0.38], scale: 0.32, model: null, mixer: null }
+    };
+    let curWeaponKey = "galil";
+    const vmHolder = new THREE.Group();
+    vmScene.add(vmHolder);
+
+    async function loadAllAssets() {
+      const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      try {
+        $("ovSub").textContent = "1/4 Pool Day 3D 아레나 맵 로딩 중...";
+        const mapGltf = await loadGltf("../assets/games/fps/models/pool_day_baked.glb");
+        mapRoot = mapGltf.scene;
+        mapRoot.traverse((c) => {
+          if (c.isMesh) {
+            c.frustumCulled = false;
+            mapMeshes.push(c);
+          }
+        });
+        scene.add(mapRoot);
+
+        // Compute playable arena bounds & floor height from the loaded 3D map
+        const box = new THREE.Box3().setFromObject(mapRoot);
+        const size = new THREE.Vector3(), center = new THREE.Vector3();
+        box.getSize(size); box.getCenter(center);
+        mapBounds = {
+          minX: box.min.x + 2.2,
+          maxX: box.max.x - 2.2,
+          minZ: box.min.z + 2.2,
+          maxZ: box.max.z - 2.2,
+          floorY: box.min.y + 0.2,
+          centerX: center.x,
+          centerZ: center.z
+        };
+        // Find exact floor Y at center via downward raycast
+        const rc = new THREE.Raycaster(new THREE.Vector3(center.x, box.max.y + 5, center.z), new THREE.Vector3(0, -1, 0));
+        const hits = rc.intersectObjects(mapMeshes, false);
+        if (hits.length) mapBounds.floorY = hits[0].point.y;
+
+        $("ovSub").textContent = "2/4 3D 로봇 AI 적 모델 로딩 중...";
+        const robGltf = await loadGltf("../assets/games/fps/models/robot.glb");
+        robotTemplate = robGltf.scene;
+        robotAnims = robGltf.animations || [];
+
+        $("ovSub").textContent = "3/4 Galil 돌격소총 · USP 권총 · M9 나이프 로딩 중...";
+        const [galilGltf, uspGltf, m9Gltf] = await Promise.all([
+          loadGltf("../assets/games/fps/models/galil.glb"),
+          loadGltf("../assets/games/fps/models/usp.glb"),
+          loadGltf("../assets/games/fps/models/m9.glb")
+        ]);
+
+        const setupWeapon = (key, gltf) => {
+          const w = WEAPONS[key];
+          const m = gltf.scene;
+          m.scale.setScalar(w.scale);
+          m.rotation.y = Math.PI;
+          m.position.set(...w.pos);
+          m.traverse((c) => { if (c.isMesh) c.frustumCulled = false; });
+          m.visible = false;
+          vmHolder.add(m);
+          w.model = m;
+          if (gltf.animations && gltf.animations.length) {
+            w.mixer = new THREE.AnimationMixer(m);
+            w.action = w.mixer.clipAction(gltf.animations[0]);
+          }
+        };
+        setupWeapon("galil", galilGltf);
+        setupWeapon("usp", uspGltf);
+        setupWeapon("m9", m9Gltf);
+
+        assetsReady = true;
+        switchWeapon("galil");
+        $("ovTitle").textContent = "POOL DAY 3D ARENA READY";
+        $("ovSub").textContent = "화면을 클릭하여 1인칭 조준을 시작하세요. 몰려오는 3D 로봇 부대를 헤드샷으로 제압하고 최고 점수를 노리세요!";
+        $("btnResumeLock").disabled = false;
+        beginGame();
+      } catch (err) {
+        $("ovTitle").textContent = "3D 에셋 로딩 오류";
+        $("ovSub").textContent = String(err?.message || err);
+      }
+    }
+
+    // =========================================================================
+    // 4. GAME STATE, PLAYER CONTROLLER, & ENEMY AI WAVES
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    const rewardMsg = $("rewardMsg");
+    const modeBadge = $("modeBadge");
+    const startPaidBtn = $("startPaidBtn");
+    const startFreeBtn = $("startFreeBtn");
+    const cashoutBtn = $("cashoutBtn");
+
+    let running = false, pointerLocked = false;
+    let score = 0, kills = 0, headshots = 0, wave = 1;
+    let hp = 100, maxHp = 100;
+    let yaw = 0, pitch = 0;
+    let fireCd = 0, reloadTimer = 0, recoilPitch = 0, muzzleTimer = 0, bobTime = 0;
+    let mouseDown = false;
+    const keys = {};
+
+    const pPos = new THREE.Vector3(0, 2, 0);
+    const pVel = new THREE.Vector3(0, 0, 0);
+    let onGround = true;
+    const EYE_H = 1.72;
+
+    let enemies = [];
+    let tracers = [];
+    let medkits = [];
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
+
+    const downRay = new THREE.Raycaster();
+    const moveRay = new THREE.Raycaster();
+    const shootRay = new THREE.Raycaster();
+
+    function showBanner(text, color = "#fde047") {
+      const el = $("centerBanner");
+      el.textContent = text;
+      el.style.color = color;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function addKillfeed(text, isHs = false) {
+      const kf = $("killfeed");
+      const div = document.createElement("div");
+      div.className = "kf-item" + (isHs ? " hs" : "");
+      div.textContent = text;
+      kf.appendChild(div);
+      setTimeout(() => div.remove(), 2600);
+      while (kf.children.length > 4) kf.firstChild.remove();
+    }
+
+    function flashHitmarker(isHs) {
+      const hm = $("hitmarker");
+      hm.classList.toggle("head", isHs);
+      hm.classList.add("show");
+      clearTimeout(hm._t);
+      hm._t = setTimeout(() => hm.classList.remove("show"), 130);
+    }
+
+    function switchWeapon(key) {
+      if (!WEAPONS[key]) return;
+      curWeaponKey = key;
+      reloadTimer = 0;
+      for (const k of Object.keys(WEAPONS)) {
+        if (WEAPONS[k].model) WEAPONS[k].model.visible = (k === key);
+      }
+      $("slot1").classList.toggle("active", key === "galil");
+      $("slot2").classList.toggle("active", key === "usp");
+      $("slot3").classList.toggle("active", key === "m9");
+      updateHud();
+    }
+
+    function startReload() {
+      const w = WEAPONS[curWeaponKey];
+      if (curWeaponKey === "m9" || reloadTimer > 0 || w.ammo >= w.magSize || w.reserve <= 0) return;
+      reloadTimer = w.reloadTime;
+      sfx.reload();
+      updateHud();
+    }
+
+    function spawnWave(wNum) {
+      wave = wNum;
+      const count = Math.min(12, 4 + wNum * 2);
+      const isBossWave = wNum % 3 === 0;
+      const total = count + (isBossWave ? 1 : 0);
+
+      for (let i = 0; i < total; i++) {
+        const isBoss = isBossWave && i === total - 1;
+        const mesh = SkeletonUtils.clone(robotTemplate);
+        const sc = isBoss ? 0.82 : 0.48;
+        mesh.scale.setScalar(sc);
+
+        // Pick spawn point away from player inside arena bounds
+        let sx = mapBounds.centerX, sz = mapBounds.centerZ;
+        for (let tries = 0; tries < 15; tries++) {
+          sx = mapBounds.minX + Math.random() * (mapBounds.maxX - mapBounds.minX);
+          sz = mapBounds.minZ + Math.random() * (mapBounds.maxZ - mapBounds.minZ);
+          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 10) break;
+        }
+        // Snap enemy to floor
+        downRay.set(new THREE.Vector3(sx, mapBounds.floorY + 12, sz), new THREE.Vector3(0, -1, 0));
+        const fh = downRay.intersectObjects(mapMeshes, false);
+        const sy = fh.length ? fh[0].point.y : mapBounds.floorY;
+        mesh.position.set(sx, sy, sz);
+
+        if (isBoss) {
+          mesh.traverse((c) => {
+            if (c.isMesh && c.material) {
+              c.material = c.material.clone();
+              c.material.emissive = new THREE.Color(0x991b1b);
+              c.material.emissiveIntensity = 0.55;
+            }
+          });
+        }
+
+        scene.add(mesh);
+        const mixer = new THREE.AnimationMixer(mesh);
+        const runClip = robotAnims.find((a) => /Running|Walking/i.test(a.name)) || robotAnims[0];
+        if (runClip) mixer.clipAction(runClip).play();
+
+        const maxHpE = Math.round((isBoss ? 360 : 85) * (1 + (wNum - 1) * 0.18));
+        enemies.push({
+          mesh, mixer, isBoss,
+          hp: maxHpE, maxHp: maxHpE,
+          spd: (isBoss ? 3.2 : 4.1) + Math.min(2.5, wNum * 0.25),
+          atkCd: 1.2 + Math.random() * 1.4,
+          radius: isBoss ? 1.35 : 0.85,
+          height: isBoss ? 3.4 : 2.1,
+          dead: false, deadTimer: 0
+        });
+      }
+      showBanner(isBossWave ? `⚠️ WAVE ${wNum} — BOSS ROBOT!` : `🎯 WAVE ${wNum} START`, isBossWave ? "#f43f5e" : "#fde047");
+      updateHud();
+    }
+
+    function spawnMedkit(pos) {
+      const grp = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.45, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.6 })
+      );
+      grp.add(box);
+      grp.position.set(pos.x, pos.y + 0.5, pos.z);
+      scene.add(grp);
+      medkits.push({ mesh: grp, age: 0 });
+    }
+
+    function spawnTracer(from, to, color = 0xfde047) {
+      const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
+      const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      tracers.push({ line, life: 0.07 });
+    }
+
+    function performFire() {
+      const w = WEAPONS[curWeaponKey];
+      if (fireCd > 0 || reloadTimer > 0) return;
+      if (curWeaponKey !== "m9") {
+        if (w.ammo <= 0) { startReload(); return; }
+        w.ammo--;
+      }
+      fireCd = w.fireRate;
+      recoilPitch = Math.min(0.14, recoilPitch + (curWeaponKey === "galil" ? 0.032 : 0.022));
+      muzzleTimer = curWeaponKey === "m9" ? 0 : 0.05;
+      sfx.shoot(curWeaponKey);
+
+      // Raycast from camera center with slight weapon spread
+      const sx = (Math.random() - 0.5) * w.spread;
+      const sy = (Math.random() - 0.5) * w.spread;
+      shootRay.setFromCamera(new THREE.Vector2(sx, sy), camera);
+      shootRay.far = w.range;
+
+      // Check closest living enemy hit (sphere/capsule intersection for responsive FPS hit-reg)
+      const rayO = shootRay.ray.origin;
+      const rayD = shootRay.ray.direction;
+      let hitEnemy = null, hitDist = w.range, isHeadshot = false, hitPoint = null;
+
+      // First check wall distance so bullets don't go through walls
+      const wallHits = shootRay.intersectObjects(mapMeshes, false);
+      if (wallHits.length) hitDist = wallHits[0].distance;
+
+      for (const e of enemies) {
+        if (e.dead) continue;
+        // Body center & Head center
+        const headCenter = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.84, e.mesh.position.z);
+        const bodyCenter = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.45, e.mesh.position.z);
+        const headR = e.radius * 0.52;
+        const bodyR = e.radius * 0.95;
+
+        const testSphere = (center, r) => {
+          const oc = center.clone().sub(rayO);
+          const proj = oc.dot(rayD);
+          if (proj < 0 || proj > hitDist) return null;
+          const closest = rayO.clone().addScaledVector(rayD, proj);
+          if (closest.distanceTo(center) <= r) return { dist: proj, pt: closest };
+          return null;
+        };
+
+        const hHit = testSphere(headCenter, headR);
+        if (hHit) {
+          hitDist = hHit.dist; hitEnemy = e; isHeadshot = true; hitPoint = hHit.pt;
+          continue;
+        }
+        const bHit = testSphere(bodyCenter, bodyR);
+        if (bHit) {
+          hitDist = bHit.dist; hitEnemy = e; isHeadshot = false; hitPoint = bHit.pt;
+        }
+      }
+
+      if (curWeaponKey !== "m9") {
+        const startPt = rayO.clone().addScaledVector(rayD, 0.7).add(new THREE.Vector3(0, -0.12, 0));
+        const endPt = hitPoint || rayO.clone().addScaledVector(rayD, Math.min(hitDist, 60));
+        spawnTracer(startPt, endPt, isHeadshot ? 0xf43f5e : 0xfde047);
+      }
+
+      if (hitEnemy) {
+        const dmg = Math.round(w.dmg * (isHeadshot ? 2.2 : 1));
+        hitEnemy.hp -= dmg;
+        flashHitmarker(isHeadshot);
+        sfx.hitmarker(isHeadshot);
+
+        if (hitEnemy.hp <= 0) {
+          hitEnemy.dead = true;
+          hitEnemy.deadTimer = 0.8;
+          const deathClip = robotAnims.find((a) => /Death/i.test(a.name));
+          if (deathClip) {
+            hitEnemy.mixer.stopAllAction();
+            const act = hitEnemy.mixer.clipAction(deathClip);
+            act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play();
+          }
+          sfx.enemyDown();
+          kills++;
+          if (isHeadshot) headshots++;
+          const pts = (hitEnemy.isBoss ? 800 : 180) + (isHeadshot ? 120 : 0);
+          score += pts;
+          addKillfeed(`${hitEnemy.isBoss ? "👑 BOSS" : "🤖 ROBOT"} ${isHeadshot ? "HEADSHOT!" : "KILL"} +${pts}`, isHeadshot);
+          if (hitEnemy.isBoss || Math.random() < 0.25) spawnMedkit(hitEnemy.mesh.position);
+        }
+      }
+
+      if (curWeaponKey !== "m9" && w.ammo === 0 && w.reserve > 0) startReload();
+      updateHud();
+    }
+
+    // =========================================================================
+    // 5. MAIN LOOP
+    // =========================================================================
+    function update(dt) {
+      if (!assetsReady) return;
+
+      // Update tracers
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        tracers[i].life -= dt;
+        tracers[i].line.material.opacity = Math.max(0, tracers[i].life / 0.07);
+        if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers.splice(i, 1); }
+      }
+
+      if (!running || !pointerLocked) return;
+
+      if (fireCd > 0) fireCd -= dt;
+      if (muzzleTimer > 0) { muzzleTimer -= dt; muzzleLight.intensity = 6; } else { muzzleLight.intensity = 0; }
+      recoilPitch = THREE.MathUtils.lerp(recoilPitch, 0, Math.min(1, dt * 14));
+
+      // Reload timer
+      if (reloadTimer > 0) {
+        reloadTimer -= dt;
+        if (reloadTimer <= 0) {
+          const w = WEAPONS[curWeaponKey];
+          const need = w.magSize - w.ammo;
+          const take = Math.min(need, w.reserve);
+          w.ammo += take; w.reserve -= take;
+          reloadTimer = 0;
+          updateHud();
+        }
+      }
+
+      // Auto-fire for Galil
+      if (mouseDown && WEAPONS[curWeaponKey].auto) performFire();
+
+      // Movement (WASD)
+      const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const move = new THREE.Vector3();
+      if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
+      if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
+      if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
+      if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
+
+      const moveSpd = curWeaponKey === "m9" ? 11.2 : 8.6;
+      if (move.lengthSq() > 0) {
+        move.normalize();
+        // Wall collision check
+        moveRay.set(new THREE.Vector3(pPos.x, pPos.y + 0.9, pPos.z), move);
+        moveRay.far = 1.05;
+        if (!moveRay.intersectObjects(mapMeshes, false).length) {
+          pPos.addScaledVector(move, moveSpd * dt);
+        }
+        bobTime += dt * 10;
+      }
+
+      // Jump & Gravity
+      if (keys["Space"] && onGround) { pVel.y = 8.4; onGround = false; }
+      pVel.y -= 21 * dt;
+      pPos.y += pVel.y * dt;
+
+      // Floor snap via raycast
+      downRay.set(new THREE.Vector3(pPos.x, pPos.y + 1.4, pPos.z), new THREE.Vector3(0, -1, 0));
+      const fHits = downRay.intersectObjects(mapMeshes, false);
+      const groundY = fHits.length ? fHits[0].point.y : mapBounds.floorY;
+      if (pPos.y <= groundY) { pPos.y = groundY; pVel.y = 0; onGround = true; }
+
+      // Keep inside map bounds
+      pPos.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, pPos.x));
+      pPos.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, pPos.z));
+
+      camera.position.set(pPos.x, pPos.y + EYE_H, pPos.z);
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = yaw;
+      camera.rotation.x = Math.max(-1.35, Math.min(1.35, pitch + recoilPitch));
+
+      // Weapon bob & reload tilt
+      const bobX = Math.cos(bobTime) * 0.012;
+      const bobY = Math.abs(Math.sin(bobTime)) * 0.014;
+      vmHolder.position.set(bobX, -bobY - (reloadTimer > 0 ? 0.12 : 0), recoilPitch * 0.7);
+      vmHolder.rotation.x = recoilPitch * 1.4 - (reloadTimer > 0 ? 0.45 : 0);
+
+      // Update Medkits
+      for (let i = medkits.length - 1; i >= 0; i--) {
+        const mk = medkits[i];
+        mk.age += dt;
+        mk.mesh.rotation.y += dt * 2.2;
+        mk.mesh.position.y += Math.sin(mk.age * 4) * 0.004;
+        if (mk.mesh.position.distanceTo(pPos) < 1.8) {
+          hp = Math.min(maxHp, hp + 35);
+          WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 30);
+          WEAPONS.usp.reserve = Math.min(84, WEAPONS.usp.reserve + 12);
+          sfx.medkit();
+          addKillfeed("💚 MEDKIT +35 HP · AMMO +30");
+          scene.remove(mk.mesh); medkits.splice(i, 1);
+          updateHud();
+        }
+      }
+
+      // Update Enemies
+      let aliveCount = 0;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.mixer.update(dt);
+        if (e.dead) {
+          e.deadTimer -= dt;
+          if (e.deadTimer <= 0) { scene.remove(e.mesh); enemies.splice(i, 1); }
+          continue;
+        }
+        aliveCount++;
+        const toP = new THREE.Vector3(pPos.x - e.mesh.position.x, 0, pPos.z - e.mesh.position.z);
+        const dist = toP.length();
+        if (dist > 0.1) {
+          e.mesh.lookAt(pPos.x, e.mesh.position.y, pPos.z);
+          if (dist > 2.4) {
+            toP.normalize();
+            e.mesh.position.addScaledVector(toP, e.spd * dt);
+            e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
+            e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
+          }
+        }
+        e.atkCd -= dt;
+        if (e.atkCd <= 0 && dist < 18) {
+          e.atkCd = e.isBoss ? 1.25 : 1.75;
+          const dmg = e.isBoss ? 14 : 8;
+          hp = Math.max(0, hp - dmg);
+          sfx.hurt();
+          const vig = $("dmgVignette");
+          vig.style.opacity = "1";
+          clearTimeout(vig._t);
+          vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
+          updateHud();
+          if (hp <= 0) { finishSession(false); return; }
+        }
+      }
+
+      // Next wave when all enemies cleared!
+      if (aliveCount === 0 && enemies.length === 0) {
+        score += 500 * wave;
+        WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 45);
+        WEAPONS.usp.reserve = Math.min(84, WEAPONS.usp.reserve + 18);
+        spawnWave(wave + 1);
+      }
+    }
+
+    function render() {
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.clearDepth();
+      renderer.render(vmScene, vmCamera);
+    }
+
+    // =========================================================================
+    // 6. HUD, CONTROLS & ONETORIA INTEGRATION
+    // =========================================================================
+    function updateHud() {
+      $("scoreVal").textContent = score.toLocaleString();
+      const alive = enemies.filter((e) => !e.dead).length;
+      $("waveVal").textContent = `W${wave} · ${alive}기`;
+      $("killVal").textContent = `${kills} · ${headshots}🎯`;
+      $("hpText").textContent = String(hp);
+      $("hpFill").style.width = `${Math.max(0, hp)}%`;
+      $("hpFill").style.background = hp > 40 ? "linear-gradient(90deg, #10b981, #4ade80)" : "linear-gradient(90deg, #dc2626, #f43f5e)";
+
+      const w = WEAPONS[curWeaponKey];
+      $("ammoText").textContent = curWeaponKey === "m9" ? "MELEE ∞" : (reloadTimer > 0 ? "RELOADING..." : `${w.ammo} / ${w.reserve}`);
+
+      if (tournamentActive && tCtx) {
+        $("gpVal").textContent = "🏆대회";
+        cashoutBtn.disabled = !running;
+      } else if (activeSession) {
+        const est = ONETORIA.estimateReward("fps3d", score, activeSession.entryFeeGp, activeSession.maxRewardMultiplier);
+        $("gpVal").textContent = `${est.toLocaleString()} GP`;
+        cashoutBtn.disabled = !running;
+      } else {
+        $("gpVal").textContent = "연습";
+        cashoutBtn.disabled = true;
+      }
+    }
+
+    $("btnResumeLock").addEventListener("click", () => {
+      sfx.unlock();
+      if (running) canvas.requestPointerLock();
+    });
+    document.addEventListener("pointerlockchange", () => {
+      pointerLocked = document.pointerLockElement === canvas;
+      if (running) {
+        $("fpsOverlay").classList.toggle("hidden", pointerLocked);
+        if (!pointerLocked) {
+          $("ovTitle").textContent = "PAUSED";
+          $("ovSub").textContent = "다시 화면을 클릭하면 1인칭 조준 전투를 이어갑니다.";
+          $("btnResumeLock").style.display = "inline-flex";
+          $("ovScore").style.display = "none";
+          $("ovRetryFree").style.display = "none";
+          $("ovRetryPaid").style.display = "none";
+        }
+      }
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (!pointerLocked || !running) return;
+      yaw -= e.movementX * 0.0022;
+      pitch -= e.movementY * 0.0022;
+      pitch = Math.max(-1.35, Math.min(1.35, pitch));
+    });
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || !pointerLocked || !running) return;
+      mouseDown = true;
+      performFire();
+    });
+    window.addEventListener("mouseup", () => { mouseDown = false; });
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (!running) return;
+      if (e.code === "Digit1") switchWeapon("galil");
+      if (e.code === "Digit2") switchWeapon("usp");
+      if (e.code === "Digit3") switchWeapon("m9");
+      if (e.code === "KeyR") startReload();
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+    $("btnSfx").addEventListener("click", () => { sfx.muted = !sfx.muted; $("btnSfx").textContent = sfx.muted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !sfx.muted); });
+
+    function beginGame() {
+      if (!assetsReady) return;
+      for (const e of enemies) scene.remove(e.mesh);
+      for (const m of medkits) scene.remove(m.mesh);
+      enemies = []; medkits = [];
+      score = 0; kills = 0; headshots = 0; wave = 1; hp = 100;
+      WEAPONS.galil.ammo = 30; WEAPONS.galil.reserve = 150;
+      WEAPONS.usp.ammo = 12; WEAPONS.usp.reserve = 72;
+      reloadTimer = 0;
+      pPos.set(mapBounds.centerX, mapBounds.floorY, mapBounds.centerZ);
+      pVel.set(0, 0, 0); yaw = 0; pitch = 0;
+      running = true;
+      rewardMsg.className = "reward-msg";
+      $("ovScore").style.display = "none";
+      $("ovRetryFree").style.display = "none";
+      $("ovRetryPaid").style.display = "none";
+      $("btnResumeLock").style.display = "inline-flex";
+      switchWeapon("galil");
+      spawnWave(1);
+      updateHud();
+    }
+
+    async function finishSession(isManual) {
+      if (!running) return;
+      running = false;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      cashoutBtn.disabled = true;
+      updateHud();
+
+      $("fpsOverlay").classList.remove("hidden");
+      $("ovTitle").textContent = isManual ? "MISSION SETTLED" : "KIA — MISSION OVER";
+      $("ovScore").style.display = "block";
+      $("ovScore").textContent = `${score.toLocaleString()} PTS`;
+      $("ovSub").textContent = `WAVE ${wave} · ${kills} KILLS (${headshots} HEADSHOTS)`;
+      $("btnResumeLock").style.display = "none";
+      $("ovRetryFree").style.display = "inline-flex";
+      $("ovRetryPaid").style.display = "inline-flex";
+
+      if (tournamentActive && tCtx) {
+        tournamentActive = false;
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        if (res.ok) {
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+        } else {
+          rewardMsg.className = "reward-msg show warn";
+          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
+        }
+        return;
+      }
+
+      if (!activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `🆓 무료 연습 종료 (WAVE ${wave} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
+        return;
+      }
+
+      const sess = activeSession;
+      activeSession = null;
+      rewardMsg.className = "reward-msg show";
+      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "💀 전사"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
+
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
+      await refreshStatus();
+      if (res.ok) {
+        const netSign = res.netGp >= 0 ? "+" : "";
+        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+      } else {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = `정산 오류: ${res.error}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await ONETORIA.getDailyGameStatus();
+      const nextFee = Number(st?.nextEntryFeeGp || 50);
+      const maxReward = Number(st?.maxExpectedRewardGp || 500);
+      const nextNo = Number(st?.nextPlayNo || 1);
+      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
+      $("todayNoVal").textContent = `${nextNo}회차`;
+      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
+      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
+      $("ovRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+    }
+
+    async function startPaid() {
+      sfx.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+        return;
+      }
+      startPaidBtn.disabled = true;
+      const res = await ONETORIA.startPaidGame("fps3d");
+      startPaidBtn.disabled = false;
+      if (!res.ok) {
+        rewardMsg.className = "reward-msg show warn";
+        if (res.error === "AUTH_REQUIRED") {
+          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
+        } else if (res.error === "INSUFFICIENT_GP") {
+          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
+        } else {
+          rewardMsg.textContent = `시작 오류: ${res.error}`;
+        }
+        return;
+      }
+      activeSession = res;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
+      await refreshStatus();
+      beginGame();
+      canvas.requestPointerLock();
+    }
+
+    function startFree() {
+      sfx.unlock();
+      if (running && activeSession) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
+        return;
+      }
+      activeSession = null;
+      modeBadge.className = "mode-badge";
+      modeBadge.textContent = "🎯 무료 연습 모드 (Pool Day 3D 아레나 · 3무기 · 헤드샷 2.2x)";
+      beginGame();
+      canvas.requestPointerLock();
+    }
+
+    startPaidBtn.addEventListener("click", startPaid);
+    $("ovRetryPaid").addEventListener("click", startPaid);
+    startFreeBtn.addEventListener("click", startFree);
+    $("ovRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+
+    let lastTs = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    refreshStatus();
+    if (tCtx) {
+      tournamentActive = true;
+      modeBadge.className = "mode-badge paid";
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+    }
+    loadAllAssets();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
