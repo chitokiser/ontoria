@@ -5,7 +5,7 @@ import { supabase, isConfigured } from "./supabase-init.js";
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
 const MIN_GP_RESERVE = 5000;
-const GP_TO_P_DIVISOR = 400;
+const GP_TO_P_DIVISOR = 2000;
 const P_TO_USDT_DIVISOR = 1000;
 const LEVEL_POLICIES = [
   { level: 1,  label: "Lv.1",  dao: false },

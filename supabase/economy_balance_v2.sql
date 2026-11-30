@@ -26,8 +26,8 @@
 -- 1. Update & Insert Balanced Economy Settings
 insert into public.economy_settings (key, value_num, description) values
   ('usdt_to_p_rate',              950,     'USDT 입금 시 P 충전 비율 (1 USDT = 950 P, 5% 안전 스프레드)'),
-  ('gp_to_p_divisor',             400,     'GP -> P 교환 분모 (공식: floor(GP * Level / 400), Lv.1 기준 400 GP = 1 P)'),
-  ('p_to_usdt_divisor',           1000,    'P -> USDT 출금 분모 (1,000 P = 1 USDT, Lv.1 기준 400,000 GP = 1 USDT)'),
+  ('gp_to_p_divisor',             2000,    'GP -> P 교환 분모 (공식: floor(GP * Level / 2,000), Lv.1 기준 2,000 GP = 1 P)'),
+  ('p_to_usdt_divisor',           1000,    'P -> USDT 출금 분모 (1,000 P = 1 USDT)'),
   ('min_p_withdraw',              500,     '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)'),
   ('daily_entry_fee_step_gp',     100,     '일반 게임 일일 입장료 단계 증가액 (1회 100, 2회 200, ... 최대 2,000 GP)'),
   ('daily_entry_fee_cap_gp',      2000,    '일반 게임 1회 최대 입장료 상한 (20회차 이후 2,000 GP 고정)'),
@@ -60,9 +60,9 @@ begin
     return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
   end if;
 
-  select coalesce(value_num, 200) into v_gp_divisor
+  select coalesce(value_num, 2000) into v_gp_divisor
   from public.economy_settings where key = 'gp_to_p_divisor';
-  if v_gp_divisor is null or v_gp_divisor <= 0 then v_gp_divisor := 200; end if;
+  if v_gp_divisor is null or v_gp_divisor <= 0 then v_gp_divisor := 2000; end if;
 
   select gp_balance into v_gp_bal
   from public.economy_accounts

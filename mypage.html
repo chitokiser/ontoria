@@ -196,8 +196,8 @@
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; color:var(--text-secondary);">
             <div>💳 <strong>P 충전 (USDT → P)</strong>: <span class="font-mono text-emerald" id="guideUsdtToP">1 USDT = 950 P</span></div>
             <div>💵 <strong>USDT 출금 (P → USDT)</strong>: <span class="font-mono text-emerald" id="guidePToUsdt">1,000 P = 1 USDT</span></div>
-            <div>🔄 <strong>GP → P 교환</strong>: <span class="font-mono text-cyan" id="guideGpToP">⌊GP × Lv ÷ 400⌋</span></div>
-            <div>🪙 <strong>P → GP 전환</strong>: <span class="font-mono text-gold" id="guidePToGp">1 P = 400 GP</span></div>
+            <div>🔄 <strong>GP → P 교환</strong>: <span class="font-mono text-cyan" id="guideGpToP">⌊GP × Lv ÷ 2,000⌋</span></div>
+            <div>🪙 <strong>P → GP 전환</strong>: <span class="font-mono text-gold" id="guidePToGp">1 P = 2,000 GP</span></div>
           </div>
         </div>
       </section>
@@ -279,7 +279,7 @@
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
                 <strong style="font-size:0.96rem; color:#f8fafc;">🟡 GP → 🔵 P 교환</strong>
-                <span class="font-mono" style="font-size:0.72rem; color:var(--cyan);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 400⌋ (5,000 GP 유지 의무)</span>
+                <span class="font-mono" style="font-size:0.72rem; color:var(--cyan);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 2,000⌋ (5,000 GP 유지 의무)</span>
               </div>
               <form id="gpToPForm" style="display:flex; flex-direction:column; gap:10px;">
                 <div class="form-group" style="margin-bottom:0;">
@@ -296,7 +296,7 @@
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
                 <strong style="font-size:0.96rem; color:#f8fafc;">🔵 P → 🟡 GP 전환</strong>
-                <span class="font-mono" style="font-size:0.72rem; color:var(--gold-light);" id="pToGpRuleText">1 P = 400 GP</span>
+                <span class="font-mono" style="font-size:0.72rem; color:var(--gold-light);" id="pToGpRuleText">1 P = 2,000 GP</span>
               </div>
               <form id="pToGpForm" style="display:flex; flex-direction:column; gap:10px;">
                 <div class="form-group" style="margin-bottom:0;">
@@ -398,7 +398,7 @@
     let currentProfile = null;
     let currentLevel = 1;
     let usdtToPRate = 950;
-    let gpDivisor = 400;
+    let gpDivisor = 2000;
     let pDivisor = 1000;
     let minPWithdraw = 500;
     let mmoGoldRate = 1.0;
@@ -441,7 +441,7 @@
         const minW = settings.find((s) => s.key === "min_p_withdraw");
         const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
         if (uRate) usdtToPRate = Number(uRate.value_num || 950);
-        if (gDiv) gpDivisor = Number(gDiv.value_num || 400);
+        if (gDiv) gpDivisor = Number(gDiv.value_num || 2000);
         if (div) pDivisor = Number(div.value_num || 1000);
         if (minW) minPWithdraw = Number(minW.value_num || 500);
         if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
