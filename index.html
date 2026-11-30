@@ -41,18 +41,18 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "레벨 1 일반 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?",
+            "name": "레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "ONETORIA는 P = floor((GP - 5,000) * 레벨 / 2,000) 및 출금 1,000 P = 1.00 USDT(충전 1 USDT = 950 P) 환율을 적용합니다. Lv.10 기준 200,000 GP = 1,000 P = 1.00 USDT이며 최소 출금은 500 P(0.50 USDT)입니다."
+              "text": "ONETORIA는 P = floor((GP - 5,000) * 레벨 / 2,000) 및 출금 1,000 P = 1.00 USDT(충전 1 USDT = 950 P + 100 EXP) 환율을 적용합니다. Lv.10 기준 200,000 GP = 1,000 P = 1.00 USDT이며, 15~38판 이상 꾸준히 플레이하면 하루 약 0.20 ~ 1.00 USDT를 환전할 수 있습니다. 최소 출금은 500 P(0.50 USDT)입니다."
             }
           },
           {
             "@type": "Question",
-            "name": "유저 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?",
+            "name": "레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "주당 1,000,000 GP를 예치하면 참가비는 0.35%(3,500 GP)로 산정되며 70%(2,450 GP)가 개설자에게 지급됩니다. 하루 100명(주 700회) 참여 시 예치금을 제외한 주간 순수익은 +715,000 GP(Lv.1 기준 약 1.79 USDT/주)입니다."
+              "text": "주당 1,000,000 GP를 예치하면 참가비는 0.35%(3,500 GP)로 산정되며 70%(2,450 GP)가 개설자에게 지급됩니다. 하루 100명(주 700회) 참여 시 예치금을 제외한 주간 순수익은 +715,000 GP이며 Lv.10 기준 3,575 P(약 3.58 USDT/주)입니다."
             }
           },
           {
@@ -463,8 +463,8 @@
             </p>
             <ul class="asset-list">
               <li>최초 가입 5,000 GP (최소 보유 의무)</li>
-              <li>Lv.10 일반 유저 열심히 플레이 시 <strong>일 1.0 ~ 5.0 USDT</strong> 환전 (Lv.1: 0.1~0.5 USDT)</li>
-              <li>Lv.10 유저 대회(100만 GP 예치·일 100명) 개설자 주간 순수익 <strong>≈ 17.88 USDT</strong> (Lv.1: 1.79 USDT)</li>
+              <li>Lv.10 유저 열심히 플레이 시 <strong>일 0.20 ~ 1.00 USDT</strong> 환전</li>
+              <li>Lv.10 유저 대회(100만 GP 예치·일 100명) 개설자 주간 순수익 <strong>≈ 3.58 USDT</strong></li>
             </ul>
           </div>
 
@@ -951,19 +951,19 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
 
         <div class="faq-list">
           <details class="faq-item" open>
-            <summary>Q1. 레벨 1 일반 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
+            <summary>Q1. 레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
             <div class="faq-body">
               <p>
-                ONETORIA는 <strong><code>GP→P: ⌊(GP - 5,000) × Lv / 2,000⌋</code></strong>, <strong><code>P→USDT 출금: P / 1,000</code></strong>, <strong><code>USDT→P 충전: USDT × 950</code></strong> 환율을 적용합니다. (Lv.10 기준 <code>200,000 GP = 1,000 P = 1.00 USDT</code>)
-                일반 게임은 일일 회차에 따라 입장료가 <code>100 → 200 → 300 ... 최대 2,000 GP</code>로 증가하며, 점수에 비례해 <strong>입장료의 최대 5배 GP 보상</strong>을 지급합니다.
+                ONETORIA는 <strong><code>GP→P: ⌊(GP - 5,000) × Lv / 2,000⌋</code></strong>, <strong><code>P→USDT 출금: P / 1,000</code></strong>, <strong><code>USDT→P 충전: USDT × 950 (+100 EXP)</code></strong> 환율을 적용합니다.
+                <strong>Lv.10 기준 <code>200,000 GP = 1,000 P = 1.00 USDT</code></strong>이며, 일반 게임은 일일 회차에 따라 입장료가 <code>100 → 200 → 300 ... 최대 2,000 GP</code>로 증가하고 점수에 비례해 <strong>입장료의 최대 5배 GP 보상</strong>을 지급합니다.
               </p>
               <table class="faq-table">
                 <thead>
                   <tr>
-                    <th>일일 플레이 기준 (Lv.1)</th>
+                    <th>일일 플레이 기준 (Lv.10)</th>
                     <th class="num">총 입장료</th>
                     <th class="num">예상 순수익 GP</th>
-                    <th class="num">환전 가치 (USDT/일)</th>
+                    <th class="num">Lv.10 환전 (P / USDT)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -971,36 +971,36 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
                     <td>가벼운 집중 (15판 · 평균 85%)</td>
                     <td class="num">12,000 GP</td>
                     <td class="num text-gold">+39,536 GP</td>
-                    <td class="num text-emerald"><strong>≈ 0.10 USDT</strong></td>
+                    <td class="num text-emerald"><strong>197 P (≈ 0.20 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>꾸준한 플레이 (20판 · 평균 80%)</td>
                     <td class="num">21,000 GP</td>
                     <td class="num text-gold">+64,260 GP</td>
-                    <td class="num text-emerald"><strong>≈ 0.16 USDT</strong></td>
+                    <td class="num text-emerald"><strong>321 P (≈ 0.32 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>적극적 플레이 (30판 · 평균 85%)</td>
                     <td class="num">41,000 GP</td>
                     <td class="num text-gold">+135,090 GP</td>
-                    <td class="num text-emerald"><strong>≈ 0.34 USDT</strong></td>
+                    <td class="num text-emerald"><strong>675 P (≈ 0.68 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>하드코어 플레이 (38판+ · 고득점)</td>
                     <td class="num">57,000 GP</td>
                     <td class="num text-gold">+200,000 GP</td>
-                    <td class="num text-emerald"><strong>≈ 0.50 USDT</strong></td>
+                    <td class="num text-emerald"><strong>1,000 P (≈ 1.00 USDT)</strong></td>
                   </tr>
                 </tbody>
               </table>
               <div class="faq-highlight">
-                💡 <strong>최소 USDT 출금은 <code>500 P (0.50 USDT)</code></strong>부터 가능하므로, Lv.1 유저도 열심히 플레이하면 <strong>1~3일 만에 첫 USDT 출금</strong>을 신청할 수 있습니다.
+                💡 <strong>최소 USDT 출금은 <code>500 P (0.50 USDT)</code></strong>부터 가능하므로, <strong>Lv.10 유저는 하루 열심히 플레이하면 당일 바로 opBNB 지갑으로 USDT 출금</strong>을 신청할 수 있습니다.
               </div>
             </div>
           </details>
 
           <details class="faq-item" open>
-            <summary>Q2. 유저 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
+            <summary>Q2. 레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
             <div class="faq-body">
               <p>
                 주당 최소 <strong>1,000,000 GP</strong>를 상금 풀로 예치해 대회를 열면, 참가비는 상금 풀의 <strong>0.35% (<code>3,500 GP</code>)</strong>로 자동 산정됩니다.
@@ -1013,7 +1013,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
                     <th>일일 참여자 (주간 누적)</th>
                     <th class="num">개설자 총수익 (70%)</th>
                     <th class="num">예치금 차감 순수익</th>
-                    <th class="num">Lv.1 환전 (USDT/주)</th>
+                    <th class="num">Lv.10 환전 (P / USDT/주)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1021,24 +1021,24 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
                     <td>하루 95명 (주 665회)</td>
                     <td class="num">1,629,250 GP</td>
                     <td class="num text-gold">+629,250 GP</td>
-                    <td class="num text-emerald"><strong>1.57 USDT / 주</strong></td>
+                    <td class="num text-emerald"><strong>3,146 P (3.15 USDT / 주)</strong></td>
                   </tr>
                   <tr>
                     <td><strong>하루 100명 (주 700회)</strong></td>
                     <td class="num"><strong>1,715,000 GP</strong></td>
                     <td class="num text-gold"><strong>+715,000 GP</strong></td>
-                    <td class="num text-emerald"><strong>1.79 USDT / 주</strong></td>
+                    <td class="num text-emerald"><strong>3,575 P (3.58 USDT / 주)</strong></td>
                   </tr>
                   <tr>
                     <td>하루 105명 (주 735회)</td>
                     <td class="num">1,800,750 GP</td>
                     <td class="num text-gold">+800,750 GP</td>
-                    <td class="num text-emerald"><strong>2.00 USDT / 주</strong></td>
+                    <td class="num text-emerald"><strong>4,003 P (4.00 USDT / 주)</strong></td>
                   </tr>
                 </tbody>
               </table>
               <div class="faq-highlight">
-                🏆 <strong>인플레이션 없는 폐쇄 루프 구조</strong>: 주간 700회 참여 시 참가비 총액 <code>2,450,000 GP</code>가 상위 10명 상금(74만 GP) · 공동 잭팟(99.5만 GP) · 개설자 순수익(71.5만 GP)으로 100% 투명하게 순환됩니다.
+                🏆 <strong>인플레이션 없는 폐쇄 루프 구조</strong>: 주간 700회 참여 시 참가비 총액 <code>2,450,000 GP</code>가 상위 10명 상금(74만 GP) · 공동 잭팟(99.5만 GP) · 개설자 순수익(71.5만 GP = <strong>Lv.10 기준 약 3.58 USDT/주</strong>)으로 100% 투명하게 순환됩니다.
               </div>
             </div>
           </details>
