@@ -236,8 +236,9 @@
       const res = await ONETORIA.finishPaidGame(sess.sessionId, Math.floor(score));
       await refreshDailyStatus();
       if (res.ok) {
+        const netSign = Number(res.netGp || 0) >= 0 ? "+" : "";
         rewardMsg.className = "reward-msg show";
-        rewardMsg.innerHTML = `🎉 <strong>GP 정산 완료!</strong> 점수 ${Math.floor(score).toLocaleString()}점 → <strong>+${Number(res.rewardGp || 0).toLocaleString()} GP</strong> · <strong>+${Number(res.rewardExp || 0).toLocaleString()} EXP</strong> 지급! (보유 GP: ${Number(res.newGpBalance || 0).toLocaleString()} GP)`;
+        rewardMsg.innerHTML = `🎉 <strong>GP 결산 완료!</strong> 지불 <strong>-${Number(res.entryFeeGp || 0).toLocaleString()} GP</strong> → 획득 <strong>+${Number(res.gpEarned || 0).toLocaleString()} GP</strong> (순수익 <strong>${netSign}${Number(res.netGp || 0).toLocaleString()} GP</strong> · +${Number(res.expEarned || 0).toFixed(4)} EXP) | 보유 GP: <strong>${Number(res.gpBalance || 0).toLocaleString()} GP</strong>`;
       } else {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.innerHTML = `⚠️ 정산 처리 오류: ${res.error || "네트워크 오류"}`;
