@@ -1,4 +1,4 @@
-// ONETORIA Game SDK v2.0 — Independent Arcade, Daily Progressive Entry Fee (50/100/150 GP...) & Proportional GP Reward
+// ONETORIA Game SDK v2.1 — Balanced Economy (Daily Fee 100..2,000 GP, 5x Max Reward, 200k GP Daily Net Cap)
 import { supabase, isConfigured } from "./supabase-init.js";
 
 const TARGET_SCORES = {
@@ -62,10 +62,13 @@ export const ONETORIA = {
         ok: false,
         authenticated: false,
         todayPlayCount: 0,
+        todayNetGp: 0,
+        dailyMaxNetGp: 200000,
         nextPlayNo: 1,
-        feeStepGp: 50,
-        nextEntryFeeGp: 50,
-        maxRewardMultiplier: 10.0,
+        feeStepGp: 100,
+        feeCapGp: 2000,
+        nextEntryFeeGp: 100,
+        maxRewardMultiplier: 5.0,
         maxExpectedRewardGp: 500,
         gpBalance: 0
       };
@@ -76,10 +79,13 @@ export const ONETORIA = {
         ok: false,
         error: error?.message || "STATUS_ERROR",
         todayPlayCount: 0,
+        todayNetGp: 0,
+        dailyMaxNetGp: 200000,
         nextPlayNo: 1,
-        feeStepGp: 50,
-        nextEntryFeeGp: 50,
-        maxRewardMultiplier: 10.0,
+        feeStepGp: 100,
+        feeCapGp: 2000,
+        nextEntryFeeGp: 100,
+        maxRewardMultiplier: 5.0,
         maxExpectedRewardGp: 500,
         gpBalance: 0
       };
@@ -112,15 +118,15 @@ export const ONETORIA = {
     return data || { ok: false, error: "UNKNOWN" };
   },
 
-  estimateReward(gameId, score, entryFeeGp, maxMult = 10.0) {
+  estimateReward(gameId, score, entryFeeGp, maxMult = 5.0) {
     const s = Math.max(0, Number(score) || 0);
     const fee = Math.max(0, Number(entryFeeGp) || 0);
     if (s <= 0 || fee <= 0) return 0;
-    const cappedMult = Math.min(10.0, Math.max(0.3, Number(maxMult) || 10.0));
+    const cappedMult = Math.min(5.0, Math.max(0.3, Number(maxMult) || 5.0));
     const target = TARGET_SCORES[gameId] || 3000;
     const ratio = Math.min(1, s / target);
     const mult = Math.min(cappedMult, 0.3 + ratio * (cappedMult - 0.3));
-    return Math.min(fee * 10, Math.floor(fee * mult));
+    return Math.min(fee * 5, Math.floor(fee * mult));
   },
 
   getTournamentContext() {

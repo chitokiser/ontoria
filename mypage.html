@@ -161,7 +161,7 @@
       <section class="mp-card cyan">
         <div class="mp-sec-title">
           <span>💎 ONETORIA 통합 지갑 (GP · P · USDT)</span>
-          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">GP→P: Lv.1/2000 · P→USDT: 1/10,000</span>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">GP→P: Lv.1/200 · P→USDT: 1/2,000</span>
         </div>
         <div class="mp-wallet-grid">
           <div class="mp-stat-box">
@@ -224,7 +224,7 @@
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>🔄 1단계: GP → P 즉시 교환</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);">공식: ⌊교환GP × 레벨 / 2,000⌋ (5,000 GP 유지 의무)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 200⌋ (5,000 GP 유지 의무)</span>
         </div>
         <form id="gpToPForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
@@ -240,12 +240,12 @@
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 10,000 P = 1 USDT</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 2,000 P = 1 USDT (최소 1,000 P = 0.5 USDT)</span>
         </div>
         <form id="pToUsdtForm" class="mp-inline-form">
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWithdrawInput">신청 P 수량 (예상: <strong id="pWithdrawPreview" class="text-emerald">0.0000 USDT</strong>)</label>
-            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="10000" step="1000" placeholder="예: 100000" required />
+            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="1000" step="100" placeholder="예: 2000" required />
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWalletAddr">수취 opBNB 지갑 주소</label>
@@ -322,8 +322,9 @@
     let currentUser = null;
     let currentProfile = null;
     let currentLevel = 1;
-    let pDivisor = 10000;
-    let minPWithdraw = 10000;
+    let gpDivisor = 200;
+    let pDivisor = 2000;
+    let minPWithdraw = 1000;
     let mmoGoldRate = 1.0;
     let mmoAvailableGold = 0;
     let toastTimer = null;
@@ -358,11 +359,13 @@
 
       currentProfile = profile;
       if (Array.isArray(settings)) {
+        const gDiv = settings.find((s) => s.key === "gp_to_p_divisor");
         const div = settings.find((s) => s.key === "p_to_usdt_divisor");
         const minW = settings.find((s) => s.key === "min_p_withdraw");
         const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
-        if (div) pDivisor = Number(div.value_num || 10000);
-        if (minW) minPWithdraw = Number(minW.value_num || 10000);
+        if (gDiv) gpDivisor = Number(gDiv.value_num || 200);
+        if (div) pDivisor = Number(div.value_num || 2000);
+        if (minW) minPWithdraw = Number(minW.value_num || 1000);
         if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
       }
 
@@ -422,7 +425,8 @@
       const pLocked = Number(econ?.p_locked ?? 0);
       const estUsdt = pBal / pDivisor;
 
-      document.getElementById("mpRateInfo").textContent = `GP→P: ${(currentLevel / 2000).toFixed(4)} · P→USDT: 1/${pDivisor.toLocaleString()}`;
+      document.getElementById("mpRateInfo").textContent = `GP→P: ${(currentLevel / gpDivisor).toFixed(4)} · P→USDT: 1/${pDivisor.toLocaleString()}`;
+      document.getElementById("gpToPRuleText").textContent = `공식: ⌊교환GP × 레벨 / ${gpDivisor.toLocaleString()}⌋ (5,000 GP 유지 의무)`;
       document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
 
@@ -546,8 +550,8 @@
 
     document.getElementById("gpToPInput").addEventListener("input", (e) => {
       const gp = Math.max(0, Number(e.target.value) || 0);
-      const pOut = Math.floor((gp * currentLevel) / 2000);
-      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P`;
+      const pOut = Math.floor((gp * currentLevel) / gpDivisor);
+      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P (${(pOut / pDivisor).toFixed(4)} USDT)`;
     });
 
     document.getElementById("pWithdrawInput").addEventListener("input", (e) => {

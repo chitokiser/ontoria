@@ -5,7 +5,8 @@ import { supabase, isConfigured } from "./supabase-init.js";
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
 const MIN_GP_RESERVE = 5000;
-const P_TO_USDT_DIVISOR = 10000;
+const GP_TO_P_DIVISOR = 200;
+const P_TO_USDT_DIVISOR = 2000;
 const LEVEL_POLICIES = [
   { level: 1,  label: "Lv.1",  dao: false },
   { level: 2,  label: "Lv.2",  dao: false },
@@ -172,8 +173,8 @@ function initCalculator() {
   `).join("");
 
   rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
-    const ratio = (p.level / 2000).toFixed(4).replace(/0+$/, "");
-    const pPer100k = Math.floor((100000 * p.level) / 2000);
+    const ratio = (p.level / GP_TO_P_DIVISOR).toFixed(4).replace(/0+$/, "");
+    const pPer100k = Math.floor((100000 * p.level) / GP_TO_P_DIVISOR);
     const reqExp = p.level <= 10 ? requiredExpForNext(p.level).toLocaleString() : `2^${p.level}×10k`;
     return `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
@@ -209,9 +210,9 @@ function updateCalculator() {
   const gpBalance = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
   const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
-  const pEarned = Math.floor((exchangeableGp * policy.level) / 2000);
+  const pEarned = Math.floor((exchangeableGp * policy.level) / GP_TO_P_DIVISOR);
   const usdt = pEarned / P_TO_USDT_DIVISOR;
-  const ratio = (policy.level / 2000).toFixed(4).replace(/0+$/, "");
+  const ratio = (policy.level / GP_TO_P_DIVISOR).toFixed(4).replace(/0+$/, "");
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =

@@ -145,12 +145,12 @@
             </div>
             <h3 style="margin-bottom: 8px;">통합 게임 화폐</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              가입 시 5,000 GP 지급. 모든 게임 입장료(총상금의 1/1000)와 유저 대회 개설·보상에 공통 사용합니다.
+              가입 시 5,000 GP 지급. 일반 게임 일일 입장료(100~2,000 GP)와 유저 대회 개설·참가비(상금의 0.35%)에 공통 사용합니다.
             </p>
             <ul class="asset-list">
               <li>최초 가입 5,000 GP (최소 보유 의무)</li>
-              <li>유저 대회 개설 최소 1,000,000 GP 예치</li>
-              <li>참가비 70% 개설자 수익 · 30% 잭팟 적립</li>
+              <li>Lv.1 일일 플레이 순수익 상한 200,000 GP (0.50 USDT/일)</li>
+              <li>유저 대회(100만 GP 예치·일 100명) 개설자 주간 순수익 ≈ 1.79 USDT</li>
             </ul>
           </div>
 
@@ -164,8 +164,8 @@
               보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 더 많은 P를 받습니다.
             </p>
             <ul class="asset-list">
-              <li>공식: P = ⌊(GP - 5,000) × Level / 2,000⌋</li>
-              <li>Lv.1(0.0005) → Lv.10(0.005) → Lv.30(0.015)</li>
+              <li>공식: P = ⌊(GP - 5,000) × Level / 200⌋</li>
+              <li>Lv.1(0.005) → Lv.10(0.05) → Lv.30(0.15)</li>
               <li>GP 차감 및 P 지급 원자적 이중 원장 기록</li>
             </ul>
           </div>
@@ -180,9 +180,9 @@
               교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.5(누적 30만 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
             </p>
             <ul class="asset-list">
-              <li>기본 공식: USDT = P / 10,000 (10만 P = 10 USDT)</li>
-              <li>EXP 레벨업: 2^현재레벨 × 10,000 (초과분 이월)</li>
-              <li>신규 추천 성공 시 +5,000 EXP 지급</li>
+              <li>기본 공식: USDT = P / 2,000 (Lv.1 기준 40만 GP = 1 USDT)</li>
+              <li>최소 출금 1,000 P (0.50 USDT) · Lv.1 일 0.1~0.5 USDT 환전</li>
+              <li>신규 추천 성공 시 +5,000 EXP + 5,000 GP 지급</li>
             </ul>
           </div>
         </div>
@@ -242,7 +242,7 @@
           <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
           <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
           <p class="section-desc">
-            최소 5,000 GP를 남긴 나머지 GP를 <code>GP × Level / 2,000</code> 공식으로 P로 교환하고, <code>P / 10,000</code>으로 USDT를 정산합니다.
+            최소 5,000 GP를 남긴 나머지 GP를 <code>GP × Level / 200</code> 공식으로 P로 교환하고, <code>P / 2,000</code>으로 USDT를 정산합니다. (Lv.1 기준 400,000 GP = 1 USDT)
           </p>
         </div>
 
@@ -251,7 +251,7 @@
             <div class="calc-input-group">
               <div class="calc-label-row">
                 <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(5,000 GP 보유 의무)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5000) × Lv / 2000⌋</span>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5000) × Lv / 200⌋</span>
               </div>
               <div class="ugp-input-wrap">
                 <input type="number" id="ugpInput" value="105000" min="5000" max="1000000000" step="10000" />
@@ -296,7 +296,7 @@
             </div>
 
             <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P → USDT 비율(기본 <code>10,000 P = 1 USDT</code>)은 관리자 모드에서 설정 가능합니다.
+              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P → USDT 비율(기본 <code>2,000 P = 1 USDT</code>, 최소 출금 1,000 P)은 관리자 모드에서 설정 가능합니다.
             </p>
           </div>
 
