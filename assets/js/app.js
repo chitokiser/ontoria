@@ -32,8 +32,8 @@ const FALLBACK_GAMES = [
     engine: "Godot / WebGL",
     icon: "⚔️",
     gradient: "linear-gradient(135deg, #2d1b4e 0%, #5b21b6 55%, #0f172a 100%)",
-    summary: "오픈월드 보스 레이드와 일일 퀘스트를 통해 UGP와 EXP를 획득하는 액션 RPG.",
-    daily_pool: "2,400 UGP / 일",
+    summary: "오픈월드 보스 레이드와 일일 퀘스트를 통해 GP와 EXP를 획득하는 액션 RPG.",
+    daily_pool: "2,400 GP / 일",
     exp_bonus: "+20 EXP / 승리"
   },
   {
@@ -44,7 +44,7 @@ const FALLBACK_GAMES = [
     icon: "🎯",
     gradient: "linear-gradient(135deg, #082f49 0%, #0284c7 55%, #0f172a 100%)",
     summary: "실시간 5vs5 전술 슈팅. 매치 승리 및 주간 랭킹 토너먼트 보상 지원.",
-    daily_pool: "3,000 UGP / 일",
+    daily_pool: "3,000 GP / 일",
     exp_bonus: "+50 EXP / 대회"
   },
   {
@@ -55,7 +55,7 @@ const FALLBACK_GAMES = [
     icon: "🏎️",
     gradient: "linear-gradient(135deg, #450a0a 0%, #dc2626 55%, #0f172a 100%)",
     summary: "네온 시티 서킷 타임어택과 멀티플레이어 드리프트 레이싱.",
-    daily_pool: "1,800 UGP / 일",
+    daily_pool: "1,800 GP / 일",
     exp_bonus: "+15 EXP / 완주"
   },
   {
@@ -66,7 +66,7 @@ const FALLBACK_GAMES = [
     icon: "♟️",
     gradient: "linear-gradient(135deg, #422006 0%, #d97706 55%, #0f172a 100%)",
     summary: "헥사곤 영토 점령과 자원 경영 기반의 턴제 전략 게임.",
-    daily_pool: "2,100 UGP / 일",
+    daily_pool: "2,100 GP / 일",
     exp_bonus: "+25 EXP / 점령"
   },
   {
@@ -77,7 +77,7 @@ const FALLBACK_GAMES = [
     icon: "🏝️",
     gradient: "linear-gradient(135deg, #064e3b 0%, #059669 55%, #0f172a 100%)",
     summary: "가볍게 즐기는 아일랜드 꾸미기와 데일리 미션 클리어 캐주얼 타이틀.",
-    daily_pool: "1,200 UGP / 일",
+    daily_pool: "1,200 GP / 일",
     exp_bonus: "+10 EXP / 미션"
   },
   {
@@ -88,7 +88,7 @@ const FALLBACK_GAMES = [
     icon: "🔥",
     gradient: "linear-gradient(135deg, #1e293b 0%, #475569 55%, #090d16 100%)",
     summary: "극한 환경에서 기지를 건설하고 협동 생존하는 오픈소스 개조 서바이벌.",
-    daily_pool: "2,600 UGP / 일",
+    daily_pool: "2,600 GP / 일",
     exp_bonus: "+30 EXP / 생존"
   }
 ];
@@ -96,9 +96,9 @@ const FALLBACK_GAMES = [
 const FALLBACK_DAO_PROPOSALS = [
   {
     id: "OIP-001",
-    title: "초기 Lv.1~Lv.7 UGP 환전율 파라미터 승인",
+    title: "초기 Lv.1~Lv.7 GP 환전율 파라미터 승인",
     status: "VOTING",
-    summary: "Lv.1(1,500 UGP) ~ Lv.7(900 UGP, +66.7%) 차등 환전율 및 일일 환전 한도 정책 확정안.",
+    summary: "Lv.1(1,500 GP) ~ Lv.7(900 GP, +66.7%) 차등 환전율 및 일일 환전 한도 정책 확정안.",
     votes: 342
   },
   {
@@ -147,8 +147,12 @@ function setFeedback(elId, type, message) {
   el.textContent = message;
 }
 
+function normalizeGpTerminology(str) {
+  return String(str ?? "").replace(/\bUGP\b/gi, "GP");
+}
+
 function escapeHtml(str) {
-  return String(str ?? "")
+  return normalizeGpTerminology(str)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -161,7 +165,7 @@ function shortenAddress(addr) {
 }
 
 /* ============================================================
-   4. UGP -> USDT Level Exchange Calculator
+   4. GP -> USDT Level Exchange Calculator
    ============================================================ */
 function initCalculator() {
   const lvGrid = document.getElementById("levelSelectorGrid");
@@ -275,7 +279,7 @@ function renderGames() {
         <h3 class="game-title">${escapeHtml(g.name)}</h3>
         <p class="game-summary">${escapeHtml(g.summary)}</p>
         <div class="game-reward-bar">
-          <span class="text-gold font-mono">${escapeHtml(g.daily_pool || g.dailyPool || "UGP Reward")}</span>
+          <span class="text-gold font-mono">${escapeHtml(g.daily_pool || g.dailyPool || "GP Reward")}</span>
           <span class="text-cyan font-mono">${escapeHtml(g.exp_bonus || g.expBonus || "+EXP")}</span>
         </div>
         <a href="./games.html" class="btn btn-cyan-outline btn-sm" style="width: 100%;">
@@ -588,7 +592,7 @@ function initAuth() {
     tabSignup.classList.toggle("active", mode === "signup");
     signupNameGroup.style.display = mode === "signup" ? "flex" : "none";
     signupRefGroup.style.display = mode === "signup" ? "flex" : "none";
-    submitBtn.textContent = mode === "signup" ? "추천인 확인 후 회원가입 (+500 UGP)" : "로그인";
+    submitBtn.textContent = mode === "signup" ? "추천인 확인 후 회원가입 (+500 GP)" : "로그인";
     document.getElementById("authFeedback").className = "form-feedback";
   };
 
@@ -648,10 +652,10 @@ function initAuth() {
             p_wallet: connectedWallet || null
           });
           localStorage.removeItem("onetoria_pending_ref");
-          showToast("🎉 추천인 가입 완료! +500 UGP 웰컴 보너스가 지급되었습니다!");
+          showToast("🎉 추천인 가입 완료! +500 GP 웰컴 보너스가 지급되었습니다!");
           closeModal();
         } else {
-          setFeedback("authFeedback", "success", "🎉 가입 메일을 발송했습니다! 이메일 인증 후 로그인하면 추천인 보너스 +500 UGP가 자동 지급됩니다.");
+          setFeedback("authFeedback", "success", "🎉 가입 메일을 발송했습니다! 이메일 인증 후 로그인하면 추천인 보너스 +500 GP가 자동 지급됩니다.");
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -685,14 +689,14 @@ function initAuth() {
       if (!data?.ok) throw new Error(data?.error || "추천인 등록에 실패했습니다.");
 
       localStorage.removeItem("onetoria_pending_ref");
-      showToast("🎉 추천인 등록 및 가입 완료! 웰컴 +500 UGP가 지급되었습니다!");
+      showToast("🎉 추천인 등록 및 가입 완료! 웰컴 +500 GP가 지급되었습니다!");
       await handleAuthUser(currentUser);
       closeModal();
     } catch (err) {
       setFeedback("onboardFeedback", "error", err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = "✅ 추천인 확인 및 가입 완료 (+500 UGP)";
+      btn.textContent = "✅ 추천인 확인 및 가입 완료 (+500 GP)";
     }
   });
 
@@ -806,7 +810,7 @@ async function loadUserAccountStats(userId) {
   }
 
   const policy = LEVEL_POLICIES.find((p) => p.level === level) || LEVEL_POLICIES[0];
-  document.getElementById("userUgpVal").textContent = `${ugp.toLocaleString()} UGP`;
+  document.getElementById("userUgpVal").textContent = `${ugp.toLocaleString()} GP`;
   document.getElementById("userLevelVal").textContent = `Lv.${policy.level} ${policy.name}`;
   return profileData;
 }
