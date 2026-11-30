@@ -14,12 +14,15 @@
   <meta property="og:description" content="가입 즉시 5,000 GP 지급! GP→P 교환과 opBNB USDT 출금, 추천인 보상을 한곳에서 관리하세요." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
-  <link rel="apple-touch-icon" href="./logo/onetoria_logo_1795838569874.jpg" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <meta name="theme-color" content="#050a18" />
-  <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#050a18" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
@@ -173,11 +176,20 @@
         <div class="form-feedback" id="mpProfileFeedback"></div>
       </section>
 
+      <!-- 1.5. Daily Missions (오늘의 미션) -->
+      <section class="mp-card gold" id="dailyMissionCard">
+        <div class="mp-sec-title">
+          <span>🎯 오늘의 미션 · 매일 GP + EXP 보상</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-pwa-install data-installed-label="✅ 앱 설치됨">📲 앱 설치</button>
+        </div>
+        <div id="dailyMissionPanel"></div>
+      </section>
+
       <!-- 2. Economy Balances (GP / P / Locked P / Est USDT) -->
       <section class="mp-card cyan">
         <div class="mp-sec-title">
           <span>💎 ONETORIA 통합 지갑 (GP · P · USDT)</span>
-          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">충전: 1 USDT=950 P · 출금: 1,000 P=1 USDT</span>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">충전: 1 USDT=1,000 P · 출금: 1,000 P=0.95 USDT</span>
         </div>
         <div class="mp-wallet-grid">
           <div class="mp-stat-box">
@@ -200,8 +212,8 @@
         <div style="margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.62); border:1px solid var(--border-subtle); font-size:0.8rem;">
           <div style="font-weight:700; color:var(--gold-light); margin-bottom:8px;">📊 ONETORIA 공식 교환비율 안내</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; color:var(--text-secondary);">
-            <div>💳 <strong>P 충전 (USDT → P)</strong>: <span class="font-mono text-emerald" id="guideUsdtToP">1 USDT = 950 P</span></div>
-            <div>💵 <strong>USDT 출금 (P → USDT)</strong>: <span class="font-mono text-emerald" id="guidePToUsdt">1,000 P = 1 USDT</span></div>
+            <div>💳 <strong>P 충전 (USDT → P)</strong>: <span class="font-mono text-emerald" id="guideUsdtToP">1 USDT = 1,000 P</span></div>
+            <div>💵 <strong>USDT 출금 (P → USDT)</strong>: <span class="font-mono text-emerald" id="guidePToUsdt">1,000 P = 0.95 USDT (수수료 5%)</span></div>
             <div>🔄 <strong>GP → P 교환</strong>: <span class="font-mono text-cyan" id="guideGpToP">⌊GP × Lv ÷ 2,000⌋</span></div>
             <div>🪙 <strong>P → GP 전환</strong>: <span class="font-mono text-gold" id="guidePToGp">1 P = 2,000 GP</span></div>
           </div>
@@ -249,7 +261,7 @@
       <section class="mp-card cyan" id="usdtDepositCard">
         <div class="mp-sec-title">
           <span>💳 P 충전: opBNB USDT 입금 → P + EXP 자동 지급</span>
-          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 950 P + 100 EXP · opBNB Mainnet</span>
+          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 1,000 P + 100 EXP · opBNB Mainnet</span>
         </div>
         <p style="font-size:0.8rem; color:var(--text-secondary); margin:0 0 12px; line-height:1.55;">
           메타마스크(opBNB Mainnet)에서 공식 금고 컨트랙트(
@@ -260,7 +272,7 @@
         <form id="usdtDepositForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
             <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <span>충전할 USDT (예상: <strong id="usdtDepositPreview" class="text-emerald">950 P + 100 EXP</strong>)</span>
+              <span>충전할 USDT (예상: <strong id="usdtDepositPreview" class="text-emerald">1,000 P + 100 EXP</strong>)</span>
               <span style="display:inline-flex; gap:4px;">
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="0.5" style="padding:2px 7px; font-size:0.68rem;">0.5</button>
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="1" style="padding:2px 7px; font-size:0.68rem;">1</button>
@@ -330,7 +342,7 @@
       <section class="mp-card" id="usdtWithdrawCard">
         <div class="mp-sec-title">
           <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 1,000 P = 1 USDT (최소 500 P = 0.5 USDT)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">Lv.2 이상 · 1,000 P = 0.95 USDT (수수료 5% · 최소 500 P)</span>
         </div>
         <form id="pToUsdtForm" class="mp-inline-form">
           <div class="form-group" style="margin-bottom:0;">
@@ -413,11 +425,13 @@
     let currentProfile = null;
     let currentLevel = 1;
     let currentPBalance = 0;
-    let usdtToPRate = 950;
+    let usdtToPRate = 1000;
+    let pWithdrawFeeBps = 500;
     let usdtDepositExpRate = 100;
     let gpDivisor = 2000;
     let pDivisor = 1000;
     let minPWithdraw = 500;
+    let minWithdrawLevel = 2;
     let mmoGoldRate = 1.0;
     let mmoAvailableGold = 0;
     let toastTimer = null;
@@ -429,6 +443,9 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
     };
+    // P -> USDT 순수령액 (출금 수수료 차감, 서버 request_p_to_usdt 와 동일 계산)
+    const netUsdtFromP = (p) => Math.trunc((Number(p) || 0) / pDivisor * (10000 - pWithdrawFeeBps) / 10000 * 1e6) / 1e6;
+    const feePctLabel = () => `${(pWithdrawFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
 
@@ -441,7 +458,8 @@
       usdtWithdrawCard: "pWithdrawInput",
       gpToPForm: "gpToPInput",
       pToUsdtForm: "pWithdrawInput",
-      pToGpForm: "pToGpInput"
+      pToGpForm: "pToGpInput",
+      dailyMissionCard: ""
     };
     function focusVaultTarget({ pBal = 0, exchGp = 0 } = {}) {
       vaultFocusDone = true;
@@ -467,14 +485,38 @@
 
       if (id === "usdtWithdrawCard" || id === "pToUsdtForm") {
         const fb = document.getElementById("pWithdrawFeedback");
-        if (pBal < minPWithdraw && fb) {
+        if (currentLevel < minWithdrawLevel && fb) {
+          // 레벨 제한 안내는 applyWithdrawLevelGate 가 표시
+        } else if (pBal < minPWithdraw && fb) {
           fb.className = "form-feedback show error";
           fb.innerHTML = exchGp > 0
             ? `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. <a href="#gpToPForm" class="text-cyan" style="text-decoration:underline;">먼저 GP → P 교환하기 ↑</a>`
             : `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. 게임으로 GP를 모은 뒤 P로 교환하거나 USDT로 충전하세요.`;
         }
       }
-      showToast(id.startsWith("usdtDeposit") ? "💳 금고 충전 화면입니다" : "💵 금고 출금 화면입니다");
+      if (id.startsWith("usdt")) showToast(id.startsWith("usdtDeposit") ? "💳 금고 충전 화면입니다" : "💵 금고 출금 화면입니다");
+    }
+
+    // P -> USDT 출금 레벨 제한 (기본 Lv.2 이상, 관리자 설정 min_withdraw_level)
+    function applyWithdrawLevelGate(curExp = 0) {
+      const locked = currentLevel < minWithdrawLevel;
+      const btn = document.getElementById("pWithdrawBtn");
+      const fb = document.getElementById("pWithdrawFeedback");
+      btn.disabled = locked;
+      btn.textContent = locked ? `🔒 Lv.${minWithdrawLevel}부터 출금 가능` : "USDT 출금 신청";
+      document.getElementById("pWithdrawInput").disabled = locked;
+      if (locked) {
+        // 현재 레벨에서 목표 레벨까지 필요한 EXP (레벨업 필요 EXP = 2^Lv × 10,000)
+        let need = 0;
+        for (let lv = currentLevel; lv < minWithdrawLevel; lv++) need += Math.pow(2, lv) * 10000;
+        need = Math.max(0, need - Number(curExp || 0));
+        fb.className = "form-feedback show error";
+        fb.innerHTML = `🔒 <strong>P → USDT 출금은 Lv.${minWithdrawLevel} 이상부터</strong> 가능합니다. (현재 Lv.${currentLevel} · Lv.${minWithdrawLevel}까지 <strong>${Math.ceil(need).toLocaleString()} EXP</strong> 남음)<br />` +
+          `게임 플레이 · 오늘의 미션 · 친구 초대(+5,000 EXP) · USDT 충전(1 USDT = 100 EXP)으로 EXP를 올릴 수 있어요. 모은 P는 그대로 보관되며 <a href="#pToGpForm" class="text-cyan" style="text-decoration:underline;">GP로 전환</a>해 사용할 수도 있습니다.`;
+      } else if (fb.innerHTML.includes("이상부터</strong>")) {
+        fb.className = "form-feedback";
+        fb.textContent = "";
+      }
     }
 
     async function loadMyPage() {
@@ -508,11 +550,15 @@
         const div = settings.find((s) => s.key === "p_to_usdt_divisor");
         const minW = settings.find((s) => s.key === "min_p_withdraw");
         const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
-        if (uRate) usdtToPRate = Number(uRate.value_num || 950);
+        if (uRate) usdtToPRate = Number(uRate.value_num || 1000);
+        const feeSet = settings.find((s) => s.key === "p_withdraw_fee_bps");
+        if (feeSet) pWithdrawFeeBps = Math.min(5000, Math.max(0, Number(feeSet.value_num)));
         if (uExpRate) usdtDepositExpRate = Number(uExpRate.value_num || 100);
         if (gDiv) gpDivisor = Number(gDiv.value_num || 2000);
         if (div) pDivisor = Number(div.value_num || 1000);
         if (minW) minPWithdraw = Number(minW.value_num || 500);
+        const minLv = settings.find((s) => s.key === "min_withdraw_level");
+        if (minLv) minWithdrawLevel = Math.max(1, Number(minLv.value_num || 2));
         if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
       }
 
@@ -572,18 +618,19 @@
       const pBal = Number(econ?.p_balance ?? 0);
       currentPBalance = pBal;
       const pLocked = Number(econ?.p_locked ?? 0);
-      const estUsdt = pBal / pDivisor;
+      const estUsdt = netUsdtFromP(pBal);
 
-      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · 출금: ${pDivisor.toLocaleString()} P=1 USDT`;
+      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · 출금: ${pDivisor.toLocaleString()} P=${netUsdtFromP(pDivisor).toFixed(2)} USDT`;
       document.getElementById("gpToPRuleText").textContent = `공식: ⌊교환GP × 레벨 / ${gpDivisor.toLocaleString()}⌋ (5,000 GP 유지 의무)`;
       document.getElementById("pToGpRuleText").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
       document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P + ${usdtDepositExpRate} EXP · opBNB Mainnet`;
-      document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
+      document.getElementById("pToUsdtRuleText").textContent = `Lv.${minWithdrawLevel}+ · 최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = ${netUsdtFromP(pDivisor).toFixed(2)} USDT (수수료 ${feePctLabel()})`;
       document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP)`;
-      document.getElementById("guidePToUsdt").textContent = `${pDivisor.toLocaleString()} P = 1 USDT`;
+      document.getElementById("guidePToUsdt").textContent = `${pDivisor.toLocaleString()} P = ${netUsdtFromP(pDivisor).toFixed(2)} USDT (수수료 ${feePctLabel()})`;
       document.getElementById("guideGpToP").textContent = `⌊GP × Lv ÷ ${gpDivisor.toLocaleString()}⌋`;
       document.getElementById("guidePToGp").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
+      applyWithdrawLevelGate(curExp);
       const uAmtInit = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
       document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P + ${Math.floor(uAmtInit * usdtDepositExpRate).toLocaleString()} EXP`;
 
@@ -716,12 +763,12 @@
     document.getElementById("gpToPInput").addEventListener("input", (e) => {
       const gp = Math.max(0, Number(e.target.value) || 0);
       const pOut = Math.floor((gp * currentLevel) / gpDivisor);
-      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P (${(pOut / pDivisor).toFixed(4)} USDT)`;
+      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P (출금 시 ${netUsdtFromP(pOut).toFixed(4)} USDT)`;
     });
 
     document.getElementById("pWithdrawInput").addEventListener("input", (e) => {
       const p = Math.max(0, Number(e.target.value) || 0);
-      document.getElementById("pWithdrawPreview").textContent = `${(p / pDivisor).toFixed(4)} USDT`;
+      document.getElementById("pWithdrawPreview").textContent = `${netUsdtFromP(p).toFixed(4)} USDT (수수료 ${feePctLabel()} 차감)`;
     });
 
     // GP -> P Submit
@@ -989,6 +1036,11 @@
     document.getElementById("pToUsdtForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const fb = document.getElementById("pWithdrawFeedback");
+      if (currentLevel < minWithdrawLevel) {
+        fb.className = "form-feedback show error";
+        fb.textContent = `P → USDT 출금은 Lv.${minWithdrawLevel} 이상부터 가능합니다. (현재 Lv.${currentLevel})`;
+        return;
+      }
       const pAmt = Number(document.getElementById("pWithdrawInput").value);
       const wallet = document.getElementById("pWalletAddr").value.trim();
       const { data, error } = await supabase.rpc("request_p_to_usdt", { p_amount: pAmt, p_wallet_address: wallet });
@@ -1283,6 +1335,14 @@
     });
 
     loadMyPage();
+
+    // 오늘의 미션 패널 (보상 수령 후 잔액·EXP 갱신)
+    import("./assets/js/missions.js")
+      .then(({ mountDailyMissions }) => mountDailyMissions(document.getElementById("dailyMissionPanel"), {
+        onChange: () => { if (currentUser) loadMyPage(); }
+      }))
+      .catch((err) => console.warn("missions load failed", err));
   </script>
+  <script type="module" src="./assets/js/pwa.js"></script>
 </body>
 </html>

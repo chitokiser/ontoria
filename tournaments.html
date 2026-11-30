@@ -15,9 +15,15 @@
   <meta property="og:description" content="유저가 직접 상금을 예치해 매주 자동 개설하는 토너먼트! 참가비 70% 개설자 수익, 30% 공동 잭팟 적립." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/jpeg" href="./logo/onetoria_logo_1795838569874.jpg" />
-  <link rel="manifest" href="./manifest.webmanifest" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#050a18" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <style>
     .t-wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 80px; }
@@ -654,5 +660,6 @@
     document.getElementById("refreshTBtn").addEventListener("click", loadAll);
     loadAll();
   </script>
+  <script type="module" src="./assets/js/pwa.js"></script>
 </body>
 </html>

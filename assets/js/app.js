@@ -7,6 +7,9 @@ import { supabase, isConfigured } from "./supabase-init.js";
 const MIN_GP_RESERVE = 5000;
 const GP_TO_P_DIVISOR = 2000;
 const P_TO_USDT_DIVISOR = 1000;
+const P_WITHDRAW_FEE_BPS = 500;
+const MIN_WITHDRAW_LEVEL = 2; // P → USDT 출금 가능 최소 레벨 // 출금 수수료 5% → 1,000 P = 0.95 USDT
+const pToNetUsdt = (p) => Math.trunc((Number(p) || 0) / P_TO_USDT_DIVISOR * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
 const LEVEL_POLICIES = [
   { level: 1,  label: "Lv.1",  dao: false },
   { level: 2,  label: "Lv.2",  dao: false },
@@ -211,7 +214,7 @@ function updateCalculator() {
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
   const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
   const pEarned = Math.floor((exchangeableGp * policy.level) / GP_TO_P_DIVISOR);
-  const usdt = pEarned / P_TO_USDT_DIVISOR;
+  const usdt = pToNetUsdt(pEarned);
   const ratio = (policy.level / GP_TO_P_DIVISOR).toFixed(4).replace(/0+$/, "");
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
@@ -227,9 +230,12 @@ function updateCalculator() {
     if (gpBalance <= MIN_GP_RESERVE) {
       noticeEl.style.color = "#fda4af";
       noticeEl.innerHTML = `⚠️ 최소 <strong>5,000 GP</strong>는 반드시 남겨야 합니다. 5,000 GP를 초과한 잔액부터 P로 교환 가능합니다.`;
+    } else if (policy.level < MIN_WITHDRAW_LEVEL) {
+      noticeEl.style.color = "var(--gold-light)";
+      noticeEl.innerHTML = `🔒 Lv.${policy.level}은 GP → P 교환까지 가능하며, <strong>P → USDT 출금은 Lv.${MIN_WITHDRAW_LEVEL} 이상</strong>부터 가능합니다. (교환 예상 ${pEarned.toLocaleString()} P)`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (기본 비율 10,000 P = 1 USDT)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (1,000 P = 0.95 USDT · 출금 수수료 5% 반영)`;
     }
   }
 
@@ -885,7 +891,7 @@ async function updateVaultMyBalance(userId) {
   try {
     const { data } = await supabase.from("economy_accounts").select("p_balance, gp_balance").eq("user_id", userId).single();
     const p = Number(data?.p_balance ?? 0);
-    const usdt = p / P_TO_USDT_DIVISOR;
+    const usdt = pToNetUsdt(p);
     el.textContent = `${p.toLocaleString()} P ≈ ${usdt.toFixed(2)} USDT`;
     el.title = `GP ${Number(data?.gp_balance ?? 0).toLocaleString()}`;
   } catch (_) {

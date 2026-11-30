@@ -42,6 +42,8 @@ Supabase SQL Editor에서 아래 순서대로 실행합니다.
 2. `supabase/game_service.sql` — 게임 점수 저장(`onetoria_game_scores`) 및 랭킹 RPC
 3. `supabase/referral_mypage.sql` — 추천인 코드/가입 확정/마이페이지 RPC
 4. `supabase/economy_v1.sql` — ONETORIA Economy & DAO v1.0 원장, 교환, 대회, 잭팟, DAO 투표, 관리자 RPC
+5. (기존 추가 SQL들 적용 후) `supabase/rate_update_1000p.sql` — 충전 1 USDT = 1,000 P / 출금 1,000 P = 0.95 USDT
+6. `supabase/daily_missions_push.sql` — 일일 미션(보상 GP·EXP) + 웹 푸시 구독 테이블
 
 ---
 
@@ -50,7 +52,8 @@ Supabase SQL Editor에서 아래 순서대로 실행합니다.
 - **통합 경제 흐름**: `게임 참여 → GP 획득 → EXP 레벨 성장 → P 교환 → USDT 정산 / DAO 참여`
 - **초기 가입 보상**: `Lv.1`, `5,000 GP`, `0 EXP` (최소 보유 의무 `5,000 GP`)
 - **GP → P 교환**: `P = floor(max(0, GP - 5,000) * (Level / 2000))`
-- **P → USDT 교환**: `USDT = P * (1 / 10000)` (관리자 페이지에서 비율 조정 가능)
+- **USDT → P 충전**: `1 USDT = 1,000 P` (+100 EXP, `usdt_to_p_rate`)
+- **P → USDT 출금**: `USDT = P / 1,000 × 0.95` → `1,000 P = 0.95 USDT` (출금 수수료 5%, `p_to_usdt_divisor` · `p_withdraw_fee_bps`, 관리자 페이지에서 조정 가능)
 - **레벨업 필요 EXP**: `EXP_required = 2^Level * 10,000` (초과분 이월)
 - **EXP 획득**: 신규 추천 `5,000 EXP`, 게임 참여 `입장료(GP) * (Level / 2000)`
 - **유저 주도 게임 대회**:
@@ -94,3 +97,19 @@ npx serve -l 8766 .
 
 ### OpenMMO 로컬 실행 (Docker Desktop)
 자세한 실행 및 Cloudflare Tunnel 연결 방법은 [openmmo-deploy/README.md](./openmmo-deploy/README.md)를 참고하세요.
+
+---
+
+## 7. PWA 설치 · 일일 미션 · 웹 푸시
+
+- **PWA**: `manifest.webmanifest`, `sw.js`(서비스워커), `offline.html`, `assets/icons/*`, `assets/js/pwa.js` (모든 페이지 하단에서 로드)
+  - 안드로이드·PC(Chrome/Edge): 설치 배너/버튼 → 브라우저 설치 창
+  - iPhone(Safari): 공유 → 홈 화면에 추가 안내 시트 (iOS 웹 푸시는 홈 화면 설치 후에만 동작, iOS 16.4+)
+- **일일 미션**: `assets/js/missions.js` → 메인 `#start-guide`(6단계 시작 가이드 + 오늘의 미션), 마이페이지 `#dailyMissionCard`
+  - 보상 수치: `economy_settings` 의 `mission_*` 키 (관리자 페이지 설정에서 조정, `mission_enabled = 0` 이면 보상 중지)
+- **웹 푸시 (Netlify Functions)**: `push-config`, `push-subscribe`, `daily-mission-push`(예약: 매일 09:05 · 20:05 UTC+7)
+  - Netlify 환경변수 (Site configuration → Environment variables):
+    - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — `npx web-push generate-vapid-keys` 로 1회 생성
+    - `VAPID_SUBJECT` — `mailto:운영자메일` (선택, 미설정 시 사이트 URL)
+    - `SUPABASE_SERVICE_ROLE_KEY` — 기존 출금 함수와 동일
+  - 테스트: 마이페이지에서 "🔔 미션 알림 켜기" → 즉시 확인 알림 수신 / Netlify 대시보드 Functions → `daily-mission-push` → Run now
