@@ -226,7 +226,7 @@
         <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.55;">
           주당 최소 <strong>1,000,000 GP</strong> 예치 시 독립 주간 대회를 열 수 있으며, <strong>연속 개설(최대 52주)</strong> 선택 시 매주 일요일 24:00에 다음 주차 대회가 자동 개설됩니다.<br />
           예: <strong>4주 연속 개설</strong> 시 주당 100만 GP 이상 → <strong>총 4,000,000 GP 이상 일괄 예치</strong>가 필요합니다.<br />
-          참가비(<code>주당 상금 ÷ 1,000</code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
+          참가비(<code>주당 상금의 0.35%</code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
           <span style="color:#fda4af;">※ 시상자가 없거나 미지급 잔여 상금이 남는 경우 잔액은 전액 서버 금고에 몰수·저장됩니다.</span>
         </p>
 
@@ -412,14 +412,74 @@
       `;
       }).join("");
 
+      const NPC_NICK_POOL = [
+        "별빛검사", "네온드래곤", "하늘고래", "Kairo99", "루나스톰",
+        "불꽃기사", "제로윙", "NovaFox", "블루타이거", "민트폭풍",
+        "ShadowK", "아르테미스", "레드팔콘", "Vortex7", "은하수냥",
+        "스카이워커", "PixelAce", "골드울프", "다크피닉스", "CyberJin",
+        "썬더볼트", "미드나잇", "AegisPro", "크림슨스타", "윈드러너",
+        "코발트킹", "HyperM", "새벽별빛", "아이언호크", "솔라블레이드"
+      ];
+
+      function buildFallbackNpcEntries(tournamentId, gameId) {
+        const ranges = {
+          memory: [280, 1850],
+          tetris: [650, 4800],
+          game2048: [700, 5200],
+          suika: [550, 3600],
+          bankpanic: [500, 3400],
+          relay: [450, 3200],
+          billiards: [500, 3500]
+        };
+        const [baseMin, baseMax] = ranges[gameId] || [800, 6200];
+        const hex = String(tournamentId || "00000001").replace(/-/g, "").slice(0, 8);
+        const seed = parseInt(hex, 16) || 12345;
+        const npcs = [];
+        for (let i = 1; i <= 10; i++) {
+          const idx = (seed + i * 7) % NPC_NICK_POOL.length;
+          const lv = 1 + ((seed + i * 3) % 3);
+          const plays = 1 + ((seed + i * 5) % 5);
+          let score = baseMin + Math.floor(((baseMax - baseMin) * i) / 10) + (((seed + i * 97) % 180) - 90);
+          if (score < 100) score = 100 + i * 50;
+          npcs.push({
+            nickname: NPC_NICK_POOL[idx],
+            level: lv,
+            cumulative_score: score,
+            play_count: plays,
+            is_npc: true
+          });
+        }
+        return npcs;
+      }
+
       rows.forEach(async (t) => {
         const el = document.getElementById(`trank_${t.id}`);
         if (!el) return;
         const { data: ranks } = await supabase.rpc("get_tournament_leaderboard", { p_tournament_id: t.id });
-        if (Array.isArray(ranks) && ranks.length) {
+        const dbRows = Array.isArray(ranks) ? ranks : [];
+        const hasDbNpc = dbRows.some((r) => typeof r.is_npc === "boolean");
+
+        let merged;
+        if (hasDbNpc && dbRows.length >= 10) {
+          merged = dbRows.slice(0, 10);
+        } else {
+          const realRows = dbRows.map((r) => ({ ...r, is_npc: false }));
+          const npcs = buildFallbackNpcEntries(t.id, t.game_id);
+          merged = [...realRows, ...npcs]
+            .sort((a, b) => {
+              const diff = Number(b.cumulative_score || 0) - Number(a.cumulative_score || 0);
+              if (diff !== 0) return diff;
+              return (a.is_npc ? 1 : 0) - (b.is_npc ? 1 : 0); // real users win ties
+            })
+            .slice(0, 10)
+            .map((r, i) => ({ ...r, rank_num: i + 1 }));
+        }
+
+        if (merged.length) {
           el.style.display = "block";
-          el.innerHTML = `<div style="font-size:0.7rem; font-family:var(--font-mono); color:var(--cyan); margin-bottom:6px;">🏅 실시간 대회 순위 (TOP 5)</div>` +
-            ranks.slice(0, 5).map((r) => {
+          el.innerHTML = `<div style="font-size:0.7rem; font-family:var(--font-mono); color:var(--cyan); margin-bottom:6px;">🏅 실시간 대회 순위 (TOP 10)</div>` +
+            `<div style="max-height:240px; overflow-y:auto; padding-right:4px;">` +
+            merged.map((r) => {
               const medal = r.rank_num === 1 ? "🥇" : r.rank_num === 2 ? "🥈" : r.rank_num === 3 ? "🥉" : `#${r.rank_num}`;
               return `
               <div class="t-rank-row">
@@ -427,7 +487,8 @@
                 <span class="font-mono text-gold" style="font-weight:700;">${Number(r.cumulative_score || 0).toLocaleString()}점</span>
               </div>
             `;
-            }).join("");
+            }).join("") +
+            `</div>`;
         }
       });
 
