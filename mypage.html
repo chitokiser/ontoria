@@ -268,35 +268,47 @@
         <div class="form-feedback" id="usdtDepositFeedback"></div>
       </section>
 
-      <!-- 3. Step 1: GP <-> P Instant Exchange -->
+      <!-- 3. Step 1: GP <-> P Instant Swap (2-Column Fintech Grid) -->
       <section class="mp-card">
-        <div class="mp-sec-title">
-          <span>🔄 1단계: GP → P 즉시 교환</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 400⌋ (5,000 GP 유지 의무)</span>
+        <div class="mp-sec-title" style="margin-bottom:14px;">
+          <span>🔄 1단계: GP ↔ P 양방향 즉시 교환</span>
+          <span class="font-mono text-cyan" style="font-size:0.76rem;">가스비 0원 · 원장 즉시 반영</span>
         </div>
-        <form id="gpToPForm" class="mp-inline-2">
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="gpToPInput">교환할 GP 수량 (예상 지급: <strong id="gpToPPreview" class="text-cyan">0 P</strong>)</label>
-            <input class="form-control font-mono" id="gpToPInput" type="number" min="1" step="1000" placeholder="교환할 GP 입력" required />
+        <div class="mp-swap-grid">
+          <div class="mp-swap-pane cyan-edge">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:0.96rem; color:#f8fafc;">🟡 GP → 🔵 P 교환</strong>
+                <span class="font-mono" style="font-size:0.72rem; color:var(--cyan);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 400⌋ (5,000 GP 유지 의무)</span>
+              </div>
+              <form id="gpToPForm" style="display:flex; flex-direction:column; gap:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="gpToPInput">교환할 GP (예상: <strong id="gpToPPreview" class="text-cyan">0 P</strong>)</label>
+                  <input class="form-control font-mono" id="gpToPInput" type="number" min="1" step="1000" placeholder="교환할 GP 입력" required />
+                </div>
+                <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn" style="width:100%;">GP → P 즉시 교환</button>
+              </form>
+              <div class="form-feedback" id="gpToPFeedback"></div>
+            </div>
           </div>
-          <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn">GP → P 즉시 교환</button>
-        </form>
-        <div class="form-feedback" id="gpToPFeedback"></div>
 
-        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:18px 0;" />
-
-        <div class="mp-sec-title" style="margin-bottom:10px;">
-          <span>🪙 역교환: P → GP 즉시 전환 (게임·대회 참가용)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToGpRuleText">1 P = 400 GP</span>
+          <div class="mp-swap-pane gold-edge">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:0.96rem; color:#f8fafc;">🔵 P → 🟡 GP 전환</strong>
+                <span class="font-mono" style="font-size:0.72rem; color:var(--gold-light);" id="pToGpRuleText">1 P = 400 GP</span>
+              </div>
+              <form id="pToGpForm" style="display:flex; flex-direction:column; gap:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="pToGpInput">전환할 P (예상: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</label>
+                  <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="전환할 P 입력" required />
+                </div>
+                <button class="btn btn-gold" type="submit" id="pToGpBtn" style="width:100%;">P → GP 즉시 전환</button>
+              </form>
+              <div class="form-feedback" id="pToGpFeedback"></div>
+            </div>
+          </div>
         </div>
-        <form id="pToGpForm" class="mp-inline-2">
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="pToGpInput">전환할 P 수량 (예상 지급: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</label>
-            <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="전환할 P 입력" required />
-          </div>
-          <button class="btn btn-gold" type="submit" id="pToGpBtn">P → GP 즉시 전환</button>
-        </form>
-        <div class="form-feedback" id="pToGpFeedback"></div>
       </section>
 
       <!-- 4. Step 2: P -> USDT Withdrawal -->

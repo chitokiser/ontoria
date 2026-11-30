@@ -278,6 +278,7 @@
 
           <div class="flow-steps" id="flowStepsVisual">
             <div class="flow-node gold" id="flowNode1">
+              <div class="coin-orb gp" id="fn1Orb">GP</div>
               <span class="flow-step-tag">STEP 1</span>
               <div class="flow-node-title" id="fn1Title">🎮 보유 GP (게임·대회 획득)</div>
               <div class="flow-node-val text-gold" id="fn1Val">400,000 GP</div>
@@ -288,6 +289,7 @@
               <span id="fa1Label">× Lv ÷ 400</span>
             </div>
             <div class="flow-node cyan" id="flowNode2">
+              <div class="coin-orb p" id="fn2Orb">P</div>
               <span class="flow-step-tag">STEP 2</span>
               <div class="flow-node-title" id="fn2Title">🔵 교환 포인트 (P)</div>
               <div class="flow-node-val text-cyan" id="fn2Val">1,000 P</div>
@@ -298,6 +300,7 @@
               <span id="fa2Label">÷ 1,000</span>
             </div>
             <div class="flow-node emerald" id="flowNode3">
+              <div class="coin-orb usdt" id="fn3Orb">USDT</div>
               <span class="flow-step-tag">STEP 3</span>
               <div class="flow-node-title" id="fn3Title">💵 opBNB USDT 지갑 수령</div>
               <div class="flow-node-val text-emerald" id="fn3Val">1.0000 USDT</div>
@@ -310,6 +313,12 @@
               <label for="quickFlowInput" id="quickFlowLabel" style="font-size:0.84rem; font-weight:700; color:var(--gold-light);">환전할 GP 입력:</label>
               <input id="quickFlowInput" type="number" min="1" step="10000" value="400000" />
               <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">GP (Lv.1 기준)</span>
+              <div id="quickFlowPresets" style="display:inline-flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="flow-chip-btn" data-val="40000">4만</button>
+                <button type="button" class="flow-chip-btn" data-val="200000">20만</button>
+                <button type="button" class="flow-chip-btn active" data-val="400000">40만</button>
+                <button type="button" class="flow-chip-btn" data-val="1000000">100만</button>
+              </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <a href="./mypage.html#gpToPForm" id="quickFlowCta" class="btn btn-gold btn-sm">💵 마이페이지에서 GP → P → USDT 환전하기 →</a>
@@ -327,14 +336,40 @@
           const lbl = document.getElementById("quickFlowLabel");
           const unit = document.getElementById("quickFlowUnit");
           const cta = document.getElementById("quickFlowCta");
+          const presetsEl = document.getElementById("quickFlowPresets");
+          const orb1 = document.getElementById("fn1Orb");
+          const orb3 = document.getElementById("fn3Orb");
+          const node1 = document.getElementById("flowNode1");
+          const node3 = document.getElementById("flowNode3");
+
+          function renderPresets() {
+            const list = mode === "out"
+              ? [["40000", "4만"], ["200000", "20만"], ["400000", "40만"], ["1000000", "100만"]]
+              : [["1", "1 USDT"], ["5", "5 USDT"], ["10", "10 USDT"], ["50", "50 USDT"]];
+            presetsEl.innerHTML = list.map(([val, label]) =>
+              `<button type="button" class="flow-chip-btn ${String(inp.value) === val ? "active" : ""}" data-val="${val}">${label}</button>`
+            ).join("");
+            presetsEl.querySelectorAll(".flow-chip-btn").forEach((b) => {
+              b.addEventListener("click", () => {
+                inp.value = b.dataset.val;
+                renderFlow();
+                renderPresets();
+              });
+            });
+          }
 
           function renderFlow() {
             const v = Math.max(0, Number(inp.value) || 0);
             if (mode === "out") {
               const p = Math.floor(v / 400);
               const usdt = p / 1000;
+              orb1.className = "coin-orb gp"; orb1.textContent = "GP";
+              orb3.className = "coin-orb usdt"; orb3.textContent = "USDT";
+              node1.className = "flow-node gold";
+              node3.className = "flow-node emerald";
               document.getElementById("fn1Title").textContent = "🎮 보유 GP (게임·대회 획득)";
               document.getElementById("fn1Val").textContent = `${v.toLocaleString()} GP`;
+              document.getElementById("fn1Val").className = "flow-node-val text-gold";
               document.getElementById("fn1Sub").textContent = "5,000 GP 초과분 즉시 교환 가능";
               document.getElementById("fa1Label").textContent = "× Lv ÷ 400";
               document.getElementById("fn2Title").textContent = "🔵 교환 포인트 (P)";
@@ -343,6 +378,7 @@
               document.getElementById("fa2Label").textContent = "÷ 1,000";
               document.getElementById("fn3Title").textContent = "💵 opBNB USDT 지갑 수령";
               document.getElementById("fn3Val").textContent = `${usdt.toFixed(4)} USDT`;
+              document.getElementById("fn3Val").className = "flow-node-val text-emerald";
               document.getElementById("fn3Sub").textContent = "최소 500 P (0.50 USDT) · 지갑 즉시 클레임";
               lbl.textContent = "환전할 GP 입력:";
               unit.textContent = "GP (Lv.1 기준)";
@@ -351,8 +387,13 @@
             } else {
               const p = Math.floor(v * 950);
               const gp = p * 400;
+              orb1.className = "coin-orb usdt"; orb1.textContent = "USDT";
+              orb3.className = "coin-orb gp"; orb3.textContent = "GP";
+              node1.className = "flow-node emerald";
+              node3.className = "flow-node gold";
               document.getElementById("fn1Title").textContent = "🦊 opBNB USDT 입금";
               document.getElementById("fn1Val").textContent = `${v.toLocaleString()} USDT`;
+              document.getElementById("fn1Val").className = "flow-node-val text-emerald";
               document.getElementById("fn1Sub").textContent = "메타마스크로 공식 금고 컨트랙트 입금";
               document.getElementById("fa1Label").textContent = "× 950";
               document.getElementById("fn2Title").textContent = "🔵 P 자동 충전";
@@ -361,6 +402,7 @@
               document.getElementById("fa2Label").textContent = "× 400";
               document.getElementById("fn3Title").textContent = "🟡 GP 즉시 전환 (게임·대회용)";
               document.getElementById("fn3Val").textContent = `${gp.toLocaleString()} GP`;
+              document.getElementById("fn3Val").className = "flow-node-val text-gold";
               document.getElementById("fn3Sub").textContent = "게임 플레이 · 유저 대회 상금 예치 바로 사용";
               lbl.textContent = "충전할 USDT 입력:";
               unit.textContent = "USDT (opBNB)";
@@ -377,6 +419,7 @@
             inp.min = "400";
             inp.value = "400000";
             renderFlow();
+            renderPresets();
           });
           tabIn.addEventListener("click", () => {
             mode = "in";
@@ -386,9 +429,11 @@
             inp.min = "0.01";
             inp.value = "10";
             renderFlow();
+            renderPresets();
           });
-          inp.addEventListener("input", renderFlow);
+          inp.addEventListener("input", () => { renderFlow(); renderPresets(); });
           renderFlow();
+          renderPresets();
         })();
       </script>
     </section>
