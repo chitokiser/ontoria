@@ -230,7 +230,36 @@
         <div class="form-feedback" id="mmoGoldFeedback"></div>
       </section>
 
-      <!-- 3. Step 1: GP -> P Instant Exchange -->
+      <!-- 2.8. On-Chain USDT -> P Charge (opBNB Vault) -->
+      <section class="mp-card cyan" id="usdtDepositCard">
+        <div class="mp-sec-title">
+          <span>💳 P 충전: opBNB USDT 입금 → P 자동 충전</span>
+          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 2,000 P · opBNB Mainnet</span>
+        </div>
+        <p style="font-size:0.8rem; color:var(--text-secondary); margin:0 0 12px; line-height:1.55;">
+          메타마스크(opBNB Mainnet)에서 공식 금고 컨트랙트(
+          <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="font-mono text-cyan" style="text-decoration:underline;">0x50b1...e54A</a>
+          )의 <code>depositUsdtForP</code>를 호출하면 온체인 영수증 검증 후 <strong>즉시 P가 충전</strong>됩니다.
+        </p>
+        <form id="usdtDepositForm" class="mp-inline-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <span>충전할 USDT (예상 지급: <strong id="usdtDepositPreview" class="text-emerald">2,000 P</strong>)</span>
+              <span style="display:inline-flex; gap:4px;">
+                <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="0.5" style="padding:2px 7px; font-size:0.68rem;">0.5</button>
+                <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="1" style="padding:2px 7px; font-size:0.68rem;">1</button>
+                <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="5" style="padding:2px 7px; font-size:0.68rem;">5</button>
+                <button type="button" class="btn btn-cyan-outline btn-sm usdt-quick-btn" data-amt="10" style="padding:2px 7px; font-size:0.68rem;">10 USDT</button>
+              </span>
+            </label>
+            <input class="form-control font-mono" id="usdtDepositInput" type="number" min="0.01" step="0.01" value="1" placeholder="예: 1.0" required />
+          </div>
+          <button class="btn btn-gold" type="submit" id="usdtDepositBtn">🦊 USDT 입금하고 P 충전</button>
+        </form>
+        <div class="form-feedback" id="usdtDepositFeedback"></div>
+      </section>
+
+      <!-- 3. Step 1: GP <-> P Instant Exchange -->
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>🔄 1단계: GP → P 즉시 교환</span>
@@ -244,6 +273,21 @@
           <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn">GP → P 즉시 교환</button>
         </form>
         <div class="form-feedback" id="gpToPFeedback"></div>
+
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:18px 0;" />
+
+        <div class="mp-sec-title" style="margin-bottom:10px;">
+          <span>🪙 역교환: P → GP 즉시 전환 (게임·대회 참가용)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToGpRuleText">1 P = 200 GP</span>
+        </div>
+        <form id="pToGpForm" class="mp-inline-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="pToGpInput">전환할 P 수량 (예상 지급: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</label>
+            <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="전환할 P 입력" required />
+          </div>
+          <button class="btn btn-gold" type="submit" id="pToGpBtn">P → GP 즉시 전환</button>
+        </form>
+        <div class="form-feedback" id="pToGpFeedback"></div>
       </section>
 
       <!-- 4. Step 2: P -> USDT Withdrawal -->
@@ -437,8 +481,12 @@
 
       document.getElementById("mpRateInfo").textContent = `GP→P: ${(currentLevel / gpDivisor).toFixed(4)} · P→USDT: 1/${pDivisor.toLocaleString()}`;
       document.getElementById("gpToPRuleText").textContent = `공식: ⌊교환GP × 레벨 / ${gpDivisor.toLocaleString()}⌋ (5,000 GP 유지 의무)`;
+      document.getElementById("pToGpRuleText").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
+      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${pDivisor.toLocaleString()} P · opBNB Mainnet`;
       document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
+      const uAmtInit = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * pDivisor).toLocaleString()} P`;
 
       document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
       document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
@@ -483,10 +531,17 @@
               <strong class="font-mono text-emerald">${Number(o.net_usdt).toFixed(4)} USDT</strong>
               <div style="font-size:0.74rem; color:var(--text-muted);">${esc(o.wallet_address.slice(0, 14))}... · ${fmtDate(o.created_at)}</div>
             </div>
-            <span class="mp-badge ${o.status === 'PAID' ? 'plus' : o.status === 'CANCELLED' ? 'minus' : 'pending'}">${esc(o.status)}</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${o.status === "PENDING" ? `<button type="button" class="btn btn-gold btn-sm js-claim-usdt-btn" data-oid="${esc(o.id)}" data-wallet="${esc(o.wallet_address)}" data-usdt="${Number(o.net_usdt).toFixed(4)}" style="padding:5px 10px; font-size:0.74rem;">⚡ 지갑 즉시 수령</button>` : ""}
+              <span class="mp-badge ${o.status === 'PAID' ? 'plus' : o.status === 'CANCELLED' ? 'minus' : 'pending'}">${esc(o.status)}</span>
+            </div>
           </div>
         `).join("")
         : `<div style="color:var(--text-muted); font-size:0.84rem;">출금 신청 내역이 없습니다.</div>`;
+
+      document.querySelectorAll(".js-claim-usdt-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleOnchainClaim(btn));
+      });
 
       const lList = Array.isArray(ledger) ? ledger : [];
       document.getElementById("mpLedgerList").innerHTML = lList.length
@@ -587,6 +642,233 @@
       loadMyPage();
     });
 
+    // ============================================================
+    // opBNB Mainnet On-Chain Vault Helpers (USDT -> P & P -> USDT Claim)
+    // ============================================================
+    const OPBNB_CHAIN_ID_HEX = "0xcc"; // 204
+    const OPBNB_VAULT_ADDRESS = "0x50b15285c20595DF6fE256FBEd55b4634AC3e54A";
+    const OPBNB_USDT_ADDRESS = "0x9e5AAC1Ba1a2e6aEd6b32689DFcF62A509Ca96f3";
+    const ERC20_ABI = [
+      "function allowance(address owner, address spender) view returns (uint256)",
+      "function approve(address spender, uint256 amount) returns (bool)",
+      "function balanceOf(address owner) view returns (uint256)"
+    ];
+    const VAULT_ABI = [
+      "function depositUsdtForP(uint256 usdtAmount, bytes32 onetoriaUserId)",
+      "function claimWithdrawal(bytes32 orderId, uint256 pAmount, uint256 usdtAmount, uint256 deadline, bytes signature)"
+    ];
+
+    let _ethersMod = null;
+    async function loadEthers() {
+      if (!_ethersMod) _ethersMod = await import("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm");
+      return _ethersMod;
+    }
+
+    async function connectOpBnbSigner() {
+      if (!window.ethereum) {
+        throw new Error("메타마스크(또는 Web3 지갑)를 먼저 설치·로그인해 주세요.");
+      }
+      const ethers = await loadEthers();
+      await window.ethereum.request({ method: "eth_requestAccounts" });
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: OPBNB_CHAIN_ID_HEX }]
+        });
+      } catch (swErr) {
+        if (swErr?.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: OPBNB_CHAIN_ID_HEX,
+              chainName: "opBNB Mainnet",
+              nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+              rpcUrls: ["https://opbnb-mainnet-rpc.bnbchain.org"],
+              blockExplorerUrls: ["https://opbnbscan.com"]
+            }]
+          });
+        } else {
+          throw swErr;
+        }
+      }
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      return { ethers, provider, signer, address: await signer.getAddress() };
+    }
+
+    async function getAccessToken() {
+      const { data } = await supabase.auth.getSession();
+      return data?.session?.access_token || "";
+    }
+
+    // USDT -> P Preview & Quick Buttons
+    const updateUsdtDepositPreview = () => {
+      const amt = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * pDivisor).toLocaleString()} P`;
+    };
+    document.getElementById("usdtDepositInput").addEventListener("input", updateUsdtDepositPreview);
+    document.querySelectorAll(".usdt-quick-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("usdtDepositInput").value = btn.dataset.amt;
+        updateUsdtDepositPreview();
+      });
+    });
+
+    // USDT -> P Deposit Submit
+    document.getElementById("usdtDepositForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById("usdtDepositFeedback");
+      const btn = document.getElementById("usdtDepositBtn");
+      const amt = Number(document.getElementById("usdtDepositInput").value);
+      if (!Number.isFinite(amt) || amt < 0.01) {
+        fb.className = "form-feedback show error";
+        fb.textContent = "최소 0.01 USDT 이상 입력해 주세요.";
+        return;
+      }
+
+      btn.disabled = true;
+      fb.className = "form-feedback show";
+      fb.textContent = "🦊 메타마스크(opBNB Mainnet) 연결 중...";
+      try {
+        const { ethers, signer, address } = await connectOpBnbSigner();
+        const amountWei = ethers.parseUnits(amt.toFixed(6), 18);
+        const usdt = new ethers.Contract(OPBNB_USDT_ADDRESS, ERC20_ABI, signer);
+        const vault = new ethers.Contract(OPBNB_VAULT_ADDRESS, VAULT_ABI, signer);
+
+        const bal = await usdt.balanceOf(address);
+        if (bal < amountWei) {
+          throw new Error(`지갑 opBNB USDT 잔액이 부족합니다. (보유: ${Number(ethers.formatUnits(bal, 18)).toFixed(4)} USDT)`);
+        }
+
+        const allowance = await usdt.allowance(address, OPBNB_VAULT_ADDRESS);
+        if (allowance < amountWei) {
+          fb.textContent = "1/3 · USDT 사용 승인(Approve) 서명을 진행해 주세요...";
+          const appTx = await usdt.approve(OPBNB_VAULT_ADDRESS, amountWei);
+          await appTx.wait();
+        }
+
+        fb.textContent = "2/3 · 금고 컨트랙트(depositUsdtForP) 입금 서명을 진행해 주세요...";
+        const userBytes32 = ethers.id(currentUser.id);
+        const depTx = await vault.depositUsdtForP(amountWei, userBytes32);
+        fb.textContent = `3/3 · opBNB 블록 확정 및 P 자동 충전 검증 중... (${depTx.hash.slice(0, 12)}...)`;
+        await depTx.wait(1);
+
+        const token = await getAccessToken();
+        const verRes = await fetch("/.netlify/functions/verify-usdt-deposit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ txHash: depTx.hash })
+        });
+        const verData = await verRes.json();
+        if (!verRes.ok || !verData?.ok) {
+          throw new Error(verData?.error || "서버 영수증 검증에 실패했습니다.");
+        }
+
+        fb.className = "form-feedback show success";
+        fb.textContent = `✅ ${amt} USDT 입금 확인 완료! +${Number(verData.pCredited).toLocaleString()} P가 즉시 충전되었습니다.`;
+        showToast(`💳 +${Number(verData.pCredited).toLocaleString()} P 충전 완료!`);
+        await loadMyPage();
+      } catch (err) {
+        fb.className = "form-feedback show error";
+        fb.textContent = err?.shortMessage || err?.message || "USDT 입금 처리 중 오류가 발생했습니다.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // P -> GP Preview & Submit
+    document.getElementById("pToGpInput").addEventListener("input", (e) => {
+      const p = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById("pToGpPreview").textContent = `${Math.floor(p * gpDivisor).toLocaleString()} GP`;
+    });
+
+    document.getElementById("pToGpForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById("pToGpFeedback");
+      const pAmt = Number(document.getElementById("pToGpInput").value);
+      const { data, error } = await supabase.rpc("exchange_p_to_gp", { p_p_amount: pAmt });
+      if (error || !data?.ok) {
+        fb.className = "form-feedback show error";
+        fb.textContent = data?.error || error?.message || "P → GP 전환 오류";
+        return;
+      }
+      fb.className = "form-feedback show success";
+      fb.textContent = `✅ ${Number(data.pSpent).toLocaleString()} P → +${Number(data.gpEarned).toLocaleString()} GP 즉시 전환 완료!`;
+      document.getElementById("pToGpInput").value = "";
+      showToast(`🪙 +${Number(data.gpEarned).toLocaleString()} GP 전환 완료!`);
+      await loadMyPage();
+    });
+
+    // P -> USDT On-Chain Claim Handler
+    async function handleOnchainClaim(btn) {
+      const fb = document.getElementById("pWithdrawFeedback");
+      const orderId = btn.dataset.oid;
+      const targetWallet = (btn.dataset.wallet || "").toLowerCase();
+      btn.disabled = true;
+      btn.textContent = "서명 요청 중...";
+      fb.className = "form-feedback show";
+      fb.textContent = "1/3 · 서버에서 EIP-712 출금 바우처 서명 발급 중...";
+
+      try {
+        const token = await getAccessToken();
+        const sigRes = await fetch("/.netlify/functions/sign-withdrawal-voucher", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ orderId })
+        });
+        const v = await sigRes.json();
+        if (!sigRes.ok || !v?.ok) {
+          throw new Error(v?.error || "출금 바우처 발급 실패");
+        }
+
+        fb.textContent = "2/3 · 메타마스크(opBNB)에서 USDT 수령(claimWithdrawal) 서명을 승인해 주세요...";
+        const { ethers, signer, address } = await connectOpBnbSigner();
+        if (targetWallet && address.toLowerCase() !== targetWallet) {
+          throw new Error(`신청한 수취 지갑(${targetWallet.slice(0, 10)}...)으로 메타마스크 계정을 전환해 주세요.`);
+        }
+
+        const vault = new ethers.Contract(v.vaultAddress || OPBNB_VAULT_ADDRESS, VAULT_ABI, signer);
+        const tx = await vault.claimWithdrawal(
+          v.orderIdBytes32,
+          BigInt(v.pAmount),
+          BigInt(v.usdtAmountWei),
+          BigInt(v.deadline),
+          v.signature
+        );
+        fb.textContent = `3/3 · opBNB 블록 확정 및 정산 완료 기록 중... (${tx.hash.slice(0, 12)}...)`;
+        await tx.wait(1);
+
+        const confRes = await fetch("/.netlify/functions/confirm-withdrawal-claim", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ orderId, txHash: tx.hash })
+        });
+        const confData = await confRes.json();
+        if (!confRes.ok || !confData?.ok) {
+          throw new Error(confData?.error || "온체인 수령은 완료되었으나 상태 동기화에 실패했습니다.");
+        }
+
+        fb.className = "form-feedback show success";
+        fb.textContent = `✅ ${Number(v.netUsdt).toFixed(4)} USDT 지갑 수령 완료! (TX: ${tx.hash.slice(0, 14)}...)`;
+        showToast(`💵 ${Number(v.netUsdt).toFixed(4)} USDT 즉시 수령 완료!`);
+        await loadMyPage();
+      } catch (err) {
+        fb.className = "form-feedback show error";
+        fb.textContent = err?.shortMessage || err?.message || "온체인 수령 중 오류가 발생했습니다.";
+        btn.disabled = false;
+        btn.textContent = "⚡ 지갑 즉시 수령";
+      }
+    }
+
     // P -> USDT Submit
     document.getElementById("pToUsdtForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -600,9 +882,9 @@
         return;
       }
       fb.className = "form-feedback show success";
-      fb.textContent = `✅ ${Number(data.netUsdt).toFixed(4)} USDT 출금 신청 접수 완료! (관리자 정산 대기)`;
+      fb.textContent = `✅ ${Number(data.netUsdt).toFixed(4)} USDT 출금 신청 완료! 아래 내역의 [⚡ 지갑 즉시 수령] 버튼을 눌러 바로 받으세요.`;
       document.getElementById("pWithdrawInput").value = "";
-      showToast("💵 USDT 출금 신청 완료!");
+      showToast("💵 USDT 출금 신청 완료! 즉시 수령 가능합니다.");
       loadMyPage();
     });
 

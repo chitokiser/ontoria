@@ -1,0 +1,234 @@
+-- ============================================================
+-- ONETORIA On-Chain opBNB Vault <-> Supabase P/GP Bridge
+-- Contract: 0x50b15285c20595DF6fE256FBEd55b4634AC3e54A (opBNB Mainnet)
+-- Rate: Uses dynamic economy_settings.p_to_usdt_divisor (default 2,000 P = 1 USDT)
+-- Run in Supabase SQL Editor (Project: onetoria / uxnrwmaxkatdfpxloirq)
+-- ============================================================
+
+-- 1. Verified On-Chain USDT Deposits Table (Idempotent by tx_hash)
+create table if not exists public.usdt_deposits (
+  id uuid primary key default gen_random_uuid(),
+  tx_hash text not null unique,
+  user_id uuid not null references public.onetoria_users(id) on delete cascade,
+  sender_wallet text not null,
+  usdt_amount numeric(24,6) not null check (usdt_amount > 0),
+  divisor numeric(24,8) not null,
+  p_credited bigint not null check (p_credited > 0),
+  network text not null default 'opBNB',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_usdt_deposits_user
+  on public.usdt_deposits (user_id, created_at desc);
+
+alter table public.usdt_deposits enable row level security;
+
+drop policy if exists "Users read own usdt deposits" on public.usdt_deposits;
+create policy "Users read own usdt deposits"
+  on public.usdt_deposits for select
+  using (auth.uid() = user_id);
+
+-- 2. Service-Only RPC: Credit Verified On-Chain USDT Deposit to P
+--    (Called exclusively by Netlify Function verify-usdt-deposit using service_role)
+create or replace function public.credit_usdt_deposit_to_p(
+  p_user_id uuid,
+  p_tx_hash text,
+  p_usdt_amount numeric,
+  p_sender_wallet text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clean_hash text := lower(trim(coalesce(p_tx_hash, '')));
+  v_divisor numeric(24,8);
+  v_p_out bigint;
+  v_existing record;
+  v_new_p bigint;
+begin
+  if p_user_id is null or length(v_clean_hash) < 10 then
+    return jsonb_build_object('ok', false, 'error', 'INVALID_PARAMS');
+  end if;
+  if p_usdt_amount is null or p_usdt_amount <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'INVALID_AMOUNT');
+  end if;
+
+  -- Idempotency check: if already credited, return existing record safely
+  select * into v_existing from public.usdt_deposits where tx_hash = v_clean_hash;
+  if found then
+    return jsonb_build_object(
+      'ok', true,
+      'alreadyCredited', true,
+      'pCredited', v_existing.p_credited,
+      'usdtAmount', v_existing.usdt_amount,
+      'divisor', v_existing.divisor
+    );
+  end if;
+
+  select coalesce(value_num, 2000) into v_divisor
+  from public.economy_settings where key = 'p_to_usdt_divisor';
+  if v_divisor is null or v_divisor <= 0 then v_divisor := 2000; end if;
+
+  v_p_out := floor(p_usdt_amount * v_divisor)::bigint;
+  if v_p_out <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'P_AMOUNT_TOO_SMALL');
+  end if;
+
+  insert into public.economy_accounts (user_id)
+  values (p_user_id)
+  on conflict (user_id) do nothing;
+
+  insert into public.usdt_deposits (tx_hash, user_id, sender_wallet, usdt_amount, divisor, p_credited)
+  values (v_clean_hash, p_user_id, lower(trim(coalesce(p_sender_wallet, ''))), p_usdt_amount, v_divisor, v_p_out);
+
+  update public.economy_accounts
+  set p_balance = p_balance + v_p_out,
+      p_total_earned = p_total_earned + v_p_out,
+      updated_at = now()
+  where user_id = p_user_id
+  returning p_balance into v_new_p;
+
+  insert into public.economy_transactions (user_id, asset, tx_type, amount, counterparty, reference_id, memo)
+  values (
+    p_user_id,
+    'P',
+    'USDT_DEPOSIT_TO_P',
+    v_p_out,
+    coalesce(p_sender_wallet, 'opBNB'),
+    v_clean_hash,
+    'opBNB USDT 입금 P 충전 (' || p_usdt_amount::text || ' USDT × ' || v_divisor::bigint || ')'
+  );
+
+  return jsonb_build_object(
+    'ok', true,
+    'alreadyCredited', false,
+    'pCredited', v_p_out,
+    'usdtAmount', p_usdt_amount,
+    'divisor', v_divisor,
+    'pBalance', v_new_p
+  );
+end;
+$$;
+
+revoke all on function public.credit_usdt_deposit_to_p(uuid, text, numeric, text) from public, anon, authenticated;
+grant execute on function public.credit_usdt_deposit_to_p(uuid, text, numeric, text) to service_role;
+
+-- 3. Service-Only RPC: Confirm On-Chain USDT Withdrawal Claim
+create or replace function public.confirm_onchain_usdt_withdrawal(
+  p_order_id uuid,
+  p_tx_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ord record;
+  v_clean_hash text := lower(trim(coalesce(p_tx_hash, '')));
+begin
+  select * into v_ord from public.exchange_orders where id = p_order_id for update;
+  if v_ord.id is null then
+    return jsonb_build_object('ok', false, 'error', 'ORDER_NOT_FOUND');
+  end if;
+  if v_ord.status = 'PAID' then
+    return jsonb_build_object('ok', true, 'alreadyPaid', true, 'status', 'PAID');
+  end if;
+  if v_ord.status <> 'PENDING' then
+    return jsonb_build_object('ok', false, 'error', 'ORDER_NOT_PENDING');
+  end if;
+
+  update public.economy_accounts
+  set p_locked = greatest(0, p_locked - v_ord.p_amount),
+      updated_at = now()
+  where user_id = v_ord.user_id;
+
+  update public.exchange_orders
+  set status = 'PAID',
+      admin_memo = 'opBNB 온체인 클레임 완료: ' || v_clean_hash,
+      updated_at = now()
+  where id = p_order_id;
+
+  insert into public.economy_transactions (user_id, asset, tx_type, amount, counterparty, reference_id, memo)
+  values (
+    v_ord.user_id,
+    'USDT',
+    'USDT_PAYOUT_PAID',
+    v_ord.net_usdt,
+    v_ord.wallet_address,
+    v_clean_hash,
+    'opBNB 온체인 USDT 클레임 완료 (' || v_ord.net_usdt::text || ' USDT)'
+  );
+
+  return jsonb_build_object('ok', true, 'status', 'PAID', 'txHash', v_clean_hash);
+end;
+$$;
+
+revoke all on function public.confirm_onchain_usdt_withdrawal(uuid, text) from public, anon, authenticated;
+grant execute on function public.confirm_onchain_usdt_withdrawal(uuid, text) to service_role;
+
+-- 4. User RPC: P -> GP Instant Exchange (1 P = gp_to_p_divisor GP = 200 GP, zero-arbitrage parity)
+create or replace function public.exchange_p_to_gp(p_p_amount bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_p_bal bigint;
+  v_gp_divisor numeric(24,8);
+  v_gp_out bigint;
+  v_new_gp bigint;
+  v_new_p bigint;
+  v_tx_ref text;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
+  end if;
+  if p_p_amount is null or p_p_amount <= 0 then
+    return jsonb_build_object('ok', false, 'error', '교환할 P 수량을 입력해 주세요.');
+  end if;
+
+  select coalesce(value_num, 200) into v_gp_divisor
+  from public.economy_settings where key = 'gp_to_p_divisor';
+  if v_gp_divisor is null or v_gp_divisor <= 0 then v_gp_divisor := 200; end if;
+
+  select p_balance into v_p_bal
+  from public.economy_accounts
+  where user_id = v_uid
+  for update;
+
+  if v_p_bal is null or v_p_bal < p_p_amount then
+    return jsonb_build_object('ok', false, 'error', '보유 P 잔액이 부족합니다.');
+  end if;
+
+  v_gp_out := floor(p_p_amount::numeric * v_gp_divisor)::bigint;
+  v_tx_ref := 'p2gp:' || v_uid::text || ':' || extract(epoch from now())::bigint::text;
+
+  update public.economy_accounts
+  set p_balance = p_balance - p_p_amount,
+      gp_balance = gp_balance + v_gp_out,
+      gp_total_earned = gp_total_earned + v_gp_out,
+      updated_at = now()
+  where user_id = v_uid
+  returning gp_balance, p_balance into v_new_gp, v_new_p;
+
+  insert into public.economy_transactions (user_id, asset, tx_type, amount, counterparty, reference_id, memo)
+  values
+    (v_uid, 'P', 'EXCHANGE_TO_GP', -p_p_amount, 'GP_EXCHANGE', v_tx_ref, 'P -> GP 교환 (1 P = ' || v_gp_divisor::bigint || ' GP)'),
+    (v_uid, 'GP', 'EXCHANGE_FROM_P', v_gp_out, 'P_EXCHANGE', v_tx_ref, 'P -> GP 지급');
+
+  return jsonb_build_object(
+    'ok', true,
+    'pSpent', p_p_amount,
+    'gpEarned', v_gp_out,
+    'gpBalance', v_new_gp,
+    'pBalance', v_new_p
+  );
+end;
+$$;
+
+grant execute on function public.exchange_p_to_gp(bigint) to authenticated;
