@@ -1,9 +1,24 @@
 -- ============================================================
 -- ONETORIA On-Chain opBNB Vault <-> Supabase P/GP Bridge
 -- Contract: 0x50b15285c20595DF6fE256FBEd55b4634AC3e54A (opBNB Mainnet)
--- Rate: Uses dynamic economy_settings.p_to_usdt_divisor (default 2,000 P = 1 USDT)
+-- Rates (Plan A — 5% Safe Spread, Zero Arbitrage):
+--   * USDT -> P Charge  : 1 USDT = 950 P      (usdt_to_p_rate = 950)
+--   * P -> USDT Withdraw: 1,000 P = 1 USDT    (p_to_usdt_divisor = 1000, min 500 P = 0.50 USDT)
+--   * GP -> P Exchange  : P = floor(GP*Lv/400)(gp_to_p_divisor = 400, Lv.1: 400,000 GP = 1 USDT)
+--   * P -> GP Exchange  : 1 P = 400 GP
 -- Run in Supabase SQL Editor (Project: onetoria / uxnrwmaxkatdfpxloirq)
 -- ============================================================
+
+-- 0. Sync Plan A Exchange Rates in economy_settings
+insert into public.economy_settings (key, value_num, description) values
+  ('usdt_to_p_rate',    950,  'USDT 입금 시 P 충전 비율 (1 USDT = 950 P, 5% 안전 스프레드)'),
+  ('p_to_usdt_divisor', 1000, 'P -> USDT 출금 비율 분모 (1,000 P = 1 USDT)'),
+  ('gp_to_p_divisor',   400,  'GP -> P 교환 분모 (floor(GP * Level / 400), Lv.1 기준 400,000 GP = 1 USDT)'),
+  ('min_p_withdraw',    500,  '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)')
+on conflict (key) do update
+  set value_num = excluded.value_num,
+      description = excluded.description,
+      updated_at = now();
 
 -- 1. Verified On-Chain USDT Deposits Table (Idempotent by tx_hash)
 create table if not exists public.usdt_deposits (
@@ -67,9 +82,9 @@ begin
     );
   end if;
 
-  select coalesce(value_num, 2000) into v_divisor
-  from public.economy_settings where key = 'p_to_usdt_divisor';
-  if v_divisor is null or v_divisor <= 0 then v_divisor := 2000; end if;
+  select coalesce(value_num, 950) into v_divisor
+  from public.economy_settings where key = 'usdt_to_p_rate';
+  if v_divisor is null or v_divisor <= 0 then v_divisor := 950; end if;
 
   v_p_out := floor(p_usdt_amount * v_divisor)::bigint;
   if v_p_out <= 0 then
@@ -192,9 +207,9 @@ begin
     return jsonb_build_object('ok', false, 'error', '교환할 P 수량을 입력해 주세요.');
   end if;
 
-  select coalesce(value_num, 200) into v_gp_divisor
+  select coalesce(value_num, 400) into v_gp_divisor
   from public.economy_settings where key = 'gp_to_p_divisor';
-  if v_gp_divisor is null or v_gp_divisor <= 0 then v_gp_divisor := 200; end if;
+  if v_gp_divisor is null or v_gp_divisor <= 0 then v_gp_divisor := 400; end if;
 
   select p_balance into v_p_bal
   from public.economy_accounts

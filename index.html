@@ -44,7 +44,7 @@
             "name": "레벨 1 일반 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "ONETORIA는 Lv.1 기준 400,000 GP = 2,000 P = 1.00 USDT 환율을 적용하며, 15~38판 이상 일반 게임을 꾸준히 플레이하면 하루 약 0.10 ~ 0.50 USDT 수준으로 환전할 수 있습니다. 최소 출금은 1,000 P(0.50 USDT)입니다."
+              "text": "ONETORIA는 Lv.1 기준 400,000 GP = 1,000 P = 1.00 USDT 환율(충전 1 USDT = 950 P, 출금 1,000 P = 1 USDT)을 적용하며, 15~38판 이상 일반 게임을 꾸준히 플레이하면 하루 약 0.10 ~ 0.50 USDT 수준으로 환전할 수 있습니다. 최소 출금은 500 P(0.50 USDT)입니다."
             }
           },
           {
@@ -60,7 +60,7 @@
             "name": "회원 레벨이 올라가면 수익률이 얼마나 높아지나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GP에서 P로 교환하는 공식은 floor(GP * 레벨 / 200)으로 레벨에 비례해 교환 효율이 선형 증가합니다. 같은 400,000 GP라도 Lv.1은 1 USDT, Lv.5는 5 USDT로 교환됩니다."
+              "text": "GP에서 P로 교환하는 공식은 floor(GP * 레벨 / 400)으로 레벨에 비례해 교환 효율이 선형 증가합니다. 같은 400,000 GP라도 Lv.1은 1 USDT, Lv.5는 5 USDT로 교환됩니다."
             }
           },
           {
@@ -236,9 +236,9 @@
               보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 더 많은 P를 받습니다.
             </p>
             <ul class="asset-list">
-              <li>공식: P = ⌊(GP - 5,000) × Level / 200⌋</li>
-              <li>Lv.1(0.005) → Lv.10(0.05) → Lv.30(0.15)</li>
-              <li>GP 차감 및 P 지급 원자적 이중 원장 기록</li>
+              <li>공식: P = ⌊(GP - 5,000) × Level / 400⌋</li>
+              <li>P → GP 역교환: 1 P = 400 GP (즉시 전환)</li>
+              <li>USDT 입금 P 충전: 1 USDT = 950 P (opBNB)</li>
             </ul>
           </div>
 
@@ -252,9 +252,9 @@
               교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.5(누적 30만 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
             </p>
             <ul class="asset-list">
-              <li>기본 공식: USDT = P / 2,000 (Lv.1 기준 40만 GP = 1 USDT)</li>
-              <li>최소 출금 1,000 P (0.50 USDT) · Lv.1 일 0.1~0.5 USDT 환전</li>
-              <li>신규 추천 성공 시 +5,000 EXP + 5,000 GP 지급</li>
+              <li>P → USDT 출금: 1,000 P = 1 USDT (Lv.1 기준 40만 GP = 1 USDT)</li>
+              <li>USDT → P 충전: 1 USDT = 950 P (5% 안전 스프레드)</li>
+              <li>최소 출금 500 P (0.50 USDT) · Lv.1 일 0.1~0.5 USDT 환전</li>
             </ul>
           </div>
         </div>
@@ -314,8 +314,38 @@
           <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
           <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
           <p class="section-desc">
-            최소 5,000 GP를 남긴 나머지 GP를 <code>GP × Level / 200</code> 공식으로 P로 교환하고, <code>P / 2,000</code>으로 USDT를 정산합니다. (Lv.1 기준 400,000 GP = 1 USDT)
+            최소 5,000 GP를 남긴 나머지 GP를 <code>GP × Level / 400</code> 공식으로 P로 교환하고, <code>P / 1,000</code>으로 USDT를 정산합니다. (Lv.1 기준 400,000 GP = 1,000 P = 1 USDT)
           </p>
+        </div>
+
+        <!-- Official Exchange Rate Guide Box -->
+        <div class="card card-gold" style="margin-bottom: 24px; padding: 20px 22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h3 style="margin:0; font-size:1.05rem;">📊 ONETORIA 공식 교환비율 안내표 (opBNB Mainnet)</h3>
+            <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="font-mono text-cyan" style="font-size:0.78rem; text-decoration:underline;">금고 컨트랙트: 0x50b1...e54A ↗</a>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💳 P 충전 (USDT → P)</div>
+              <strong class="font-mono text-emerald" style="font-size:1.02rem;">1 USDT = 950 P</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">opBNB 입금 시 자동 충전 (5% 스프레드)</div>
+            </div>
+            <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💵 USDT 출금 (P → USDT)</div>
+              <strong class="font-mono text-emerald" style="font-size:1.02rem;">1,000 P = 1 USDT</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">최소 출금 500 P (0.50 USDT) · 지갑 즉시 클레임</div>
+            </div>
+            <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🔄 GP → P 교환</div>
+              <strong class="font-mono text-cyan" style="font-size:1.02rem;">⌊GP × Lv ÷ 400⌋</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">Lv.1 기준 400,000 GP = 1,000 P = 1 USDT</div>
+            </div>
+            <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🪙 P → GP 전환</div>
+              <strong class="font-mono text-gold" style="font-size:1.02rem;">1 P = 400 GP</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">충전한 P를 게임·대회용 GP로 즉시 전환</div>
+            </div>
+          </div>
         </div>
 
         <div class="calc-layout">
@@ -323,7 +353,7 @@
             <div class="calc-input-group">
               <div class="calc-label-row">
                 <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(5,000 GP 보유 의무)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5000) × Lv / 200⌋</span>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5000) × Lv / 400⌋</span>
               </div>
               <div class="ugp-input-wrap">
                 <input type="number" id="ugpInput" value="105000" min="5000" max="1000000000" step="10000" />
@@ -368,7 +398,7 @@
             </div>
 
             <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P → USDT 비율(기본 <code>2,000 P = 1 USDT</code>, 최소 출금 1,000 P)은 관리자 모드에서 설정 가능합니다.
+              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P 충전(<code>1 USDT = 950 P</code>) 및 P → USDT 출금 비율(<code>1,000 P = 1 USDT</code>, 최소 출금 500 P)은 관리자 모드에서 설정 가능합니다.
             </p>
           </div>
 
@@ -682,7 +712,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <summary>Q1. 레벨 1 일반 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
             <div class="faq-body">
               <p>
-                ONETORIA는 <strong>Lv.1 기준 <code>400,000 GP = 2,000 P = 1.00 USDT</code></strong> 환율(<code>GP→P: ⌊GP×Lv/200⌋</code>, <code>P→USDT: P/2,000</code>)을 적용합니다.
+                ONETORIA는 <strong>Lv.1 기준 <code>400,000 GP = 1,000 P = 1.00 USDT</code></strong> 환율(<code>GP→P: ⌊GP×Lv/400⌋</code>, <code>P→USDT 출금: P/1,000</code>, <code>USDT→P 충전: USDT×950</code>)을 적용합니다.
                 일반 게임은 일일 회차에 따라 입장료가 <code>100 → 200 → 300 ... 최대 2,000 GP</code>로 증가하며, 점수에 비례해 <strong>입장료의 최대 5배 GP 보상</strong>을 지급합니다.
               </p>
               <table class="faq-table">
@@ -722,7 +752,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
                 </tbody>
               </table>
               <div class="faq-highlight">
-                💡 <strong>최소 USDT 출금은 <code>1,000 P (0.50 USDT)</code></strong>부터 가능하므로, Lv.1 유저도 열심히 플레이하면 <strong>1~3일 만에 첫 USDT 출금</strong>을 신청할 수 있습니다.
+                💡 <strong>최소 USDT 출금은 <code>500 P (0.50 USDT)</code></strong>부터 가능하므로, Lv.1 유저도 열심히 플레이하면 <strong>1~3일 만에 첫 USDT 출금</strong>을 신청할 수 있습니다.
               </div>
             </div>
           </details>
@@ -775,7 +805,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <summary>Q3. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
             <div class="faq-body">
               <p>
-                <code>GP → P</code> 교환 공식은 <code>⌊교환 GP × 레벨 / 200⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
+                <code>GP → P</code> 교환 공식은 <code>⌊교환 GP × 레벨 / 400⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
                 예를 들어 같은 <code>400,000 GP</code>를 환전할 때 <strong>Lv.1은 1.00 USDT</strong>, <strong>Lv.2는 2.00 USDT</strong>, <strong>Lv.5(DAO 참여 등급)는 5.00 USDT</strong>로 교환됩니다.
                 게임·대회 플레이와 친구 초대(<code>+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회 유치 수익률이 함께 상승합니다.
               </p>

@@ -25,9 +25,10 @@
 
 -- 1. Update & Insert Balanced Economy Settings
 insert into public.economy_settings (key, value_num, description) values
-  ('gp_to_p_divisor',             200,     'GP -> P 교환 분모 (공식: floor(GP * Level / 200), Lv.1 기준 200 GP = 1 P)'),
-  ('p_to_usdt_divisor',           2000,    'P -> USDT 교환 분모 (2,000 P = 1 USDT, Lv.1 기준 400,000 GP = 1 USDT)'),
-  ('min_p_withdraw',              1000,    '최소 USDT 출금 신청 수량 (1,000 P = 0.50 USDT)'),
+  ('usdt_to_p_rate',              950,     'USDT 입금 시 P 충전 비율 (1 USDT = 950 P, 5% 안전 스프레드)'),
+  ('gp_to_p_divisor',             400,     'GP -> P 교환 분모 (공식: floor(GP * Level / 400), Lv.1 기준 400 GP = 1 P)'),
+  ('p_to_usdt_divisor',           1000,    'P -> USDT 출금 분모 (1,000 P = 1 USDT, Lv.1 기준 400,000 GP = 1 USDT)'),
+  ('min_p_withdraw',              500,     '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)'),
   ('daily_entry_fee_step_gp',     100,     '일반 게임 일일 입장료 단계 증가액 (1회 100, 2회 200, ... 최대 2,000 GP)'),
   ('daily_entry_fee_cap_gp',      2000,    '일반 게임 1회 최대 입장료 상한 (20회차 이후 2,000 GP 고정)'),
   ('daily_reward_max_multiplier', 5.0,     '일반 게임 입장료 대비 최대 GP 보상 배수 (0.3x ~ 5.0x)'),
@@ -899,3 +900,4 @@ end;
 $$;
 
 grant execute on function public.join_tournament(uuid) to authenticated;
+

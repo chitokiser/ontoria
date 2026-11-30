@@ -171,7 +171,7 @@
       <section class="mp-card cyan">
         <div class="mp-sec-title">
           <span>💎 ONETORIA 통합 지갑 (GP · P · USDT)</span>
-          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">GP→P: Lv.1/200 · P→USDT: 1/2,000</span>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">충전: 1 USDT=950 P · 출금: 1,000 P=1 USDT</span>
         </div>
         <div class="mp-wallet-grid">
           <div class="mp-stat-box">
@@ -189,6 +189,15 @@
           <div class="mp-stat-box">
             <small>출금 대기 P / 예상 USDT</small>
             <strong class="text-emerald" id="mpEstUsdt">0.0000 USDT</strong>
+          </div>
+        </div>
+        <div style="margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.62); border:1px solid var(--border-subtle); font-size:0.8rem;">
+          <div style="font-weight:700; color:var(--gold-light); margin-bottom:8px;">📊 ONETORIA 공식 교환비율 안내</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; color:var(--text-secondary);">
+            <div>💳 <strong>P 충전 (USDT → P)</strong>: <span class="font-mono text-emerald" id="guideUsdtToP">1 USDT = 950 P</span></div>
+            <div>💵 <strong>USDT 출금 (P → USDT)</strong>: <span class="font-mono text-emerald" id="guidePToUsdt">1,000 P = 1 USDT</span></div>
+            <div>🔄 <strong>GP → P 교환</strong>: <span class="font-mono text-cyan" id="guideGpToP">⌊GP × Lv ÷ 400⌋</span></div>
+            <div>🪙 <strong>P → GP 전환</strong>: <span class="font-mono text-gold" id="guidePToGp">1 P = 400 GP</span></div>
           </div>
         </div>
       </section>
@@ -234,17 +243,17 @@
       <section class="mp-card cyan" id="usdtDepositCard">
         <div class="mp-sec-title">
           <span>💳 P 충전: opBNB USDT 입금 → P 자동 충전</span>
-          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 2,000 P · opBNB Mainnet</span>
+          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 950 P · opBNB Mainnet</span>
         </div>
         <p style="font-size:0.8rem; color:var(--text-secondary); margin:0 0 12px; line-height:1.55;">
           메타마스크(opBNB Mainnet)에서 공식 금고 컨트랙트(
           <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="font-mono text-cyan" style="text-decoration:underline;">0x50b1...e54A</a>
-          )의 <code>depositUsdtForP</code>를 호출하면 온체인 영수증 검증 후 <strong>즉시 P가 충전</strong>됩니다.
+          )의 <code>depositUsdtForP</code>를 호출하면 온체인 영수증 검증 후 <strong>즉시 P가 충전</strong>됩니다. (<code>1 USDT = 950 P</code>)
         </p>
         <form id="usdtDepositForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
             <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <span>충전할 USDT (예상 지급: <strong id="usdtDepositPreview" class="text-emerald">2,000 P</strong>)</span>
+              <span>충전할 USDT (예상 지급: <strong id="usdtDepositPreview" class="text-emerald">950 P</strong>)</span>
               <span style="display:inline-flex; gap:4px;">
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="0.5" style="padding:2px 7px; font-size:0.68rem;">0.5</button>
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="1" style="padding:2px 7px; font-size:0.68rem;">1</button>
@@ -263,7 +272,7 @@
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>🔄 1단계: GP → P 즉시 교환</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 200⌋ (5,000 GP 유지 의무)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="gpToPRuleText">공식: ⌊교환GP × 레벨 / 400⌋ (5,000 GP 유지 의무)</span>
         </div>
         <form id="gpToPForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
@@ -278,7 +287,7 @@
 
         <div class="mp-sec-title" style="margin-bottom:10px;">
           <span>🪙 역교환: P → GP 즉시 전환 (게임·대회 참가용)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToGpRuleText">1 P = 200 GP</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToGpRuleText">1 P = 400 GP</span>
         </div>
         <form id="pToGpForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
@@ -294,12 +303,12 @@
       <section class="mp-card">
         <div class="mp-sec-title">
           <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 2,000 P = 1 USDT (최소 1,000 P = 0.5 USDT)</span>
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 1,000 P = 1 USDT (최소 500 P = 0.5 USDT)</span>
         </div>
         <form id="pToUsdtForm" class="mp-inline-form">
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWithdrawInput">신청 P 수량 (예상: <strong id="pWithdrawPreview" class="text-emerald">0.0000 USDT</strong>)</label>
-            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="1000" step="100" placeholder="예: 2000" required />
+            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="500" step="100" placeholder="예: 1000" required />
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWalletAddr">수취 opBNB 지갑 주소</label>
@@ -376,9 +385,10 @@
     let currentUser = null;
     let currentProfile = null;
     let currentLevel = 1;
-    let gpDivisor = 200;
-    let pDivisor = 2000;
-    let minPWithdraw = 1000;
+    let usdtToPRate = 950;
+    let gpDivisor = 400;
+    let pDivisor = 1000;
+    let minPWithdraw = 500;
     let mmoGoldRate = 1.0;
     let mmoAvailableGold = 0;
     let toastTimer = null;
@@ -413,13 +423,15 @@
 
       currentProfile = profile;
       if (Array.isArray(settings)) {
+        const uRate = settings.find((s) => s.key === "usdt_to_p_rate");
         const gDiv = settings.find((s) => s.key === "gp_to_p_divisor");
         const div = settings.find((s) => s.key === "p_to_usdt_divisor");
         const minW = settings.find((s) => s.key === "min_p_withdraw");
         const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
-        if (gDiv) gpDivisor = Number(gDiv.value_num || 200);
-        if (div) pDivisor = Number(div.value_num || 2000);
-        if (minW) minPWithdraw = Number(minW.value_num || 1000);
+        if (uRate) usdtToPRate = Number(uRate.value_num || 950);
+        if (gDiv) gpDivisor = Number(gDiv.value_num || 400);
+        if (div) pDivisor = Number(div.value_num || 1000);
+        if (minW) minPWithdraw = Number(minW.value_num || 500);
         if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
       }
 
@@ -479,14 +491,18 @@
       const pLocked = Number(econ?.p_locked ?? 0);
       const estUsdt = pBal / pDivisor;
 
-      document.getElementById("mpRateInfo").textContent = `GP→P: ${(currentLevel / gpDivisor).toFixed(4)} · P→USDT: 1/${pDivisor.toLocaleString()}`;
+      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P · 출금: ${pDivisor.toLocaleString()} P=1 USDT`;
       document.getElementById("gpToPRuleText").textContent = `공식: ⌊교환GP × 레벨 / ${gpDivisor.toLocaleString()}⌋ (5,000 GP 유지 의무)`;
       document.getElementById("pToGpRuleText").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
-      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${pDivisor.toLocaleString()} P · opBNB Mainnet`;
+      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P · opBNB Mainnet`;
       document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
+      document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P`;
+      document.getElementById("guidePToUsdt").textContent = `${pDivisor.toLocaleString()} P = 1 USDT`;
+      document.getElementById("guideGpToP").textContent = `⌊GP × Lv ÷ ${gpDivisor.toLocaleString()}⌋`;
+      document.getElementById("guidePToGp").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
       const uAmtInit = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * pDivisor).toLocaleString()} P`;
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P`;
 
       document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
       document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
@@ -704,7 +720,7 @@
     // USDT -> P Preview & Quick Buttons
     const updateUsdtDepositPreview = () => {
       const amt = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * pDivisor).toLocaleString()} P`;
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * usdtToPRate).toLocaleString()} P`;
     };
     document.getElementById("usdtDepositInput").addEventListener("input", updateUsdtDepositPreview);
     document.querySelectorAll(".usdt-quick-btn").forEach((btn) => {
