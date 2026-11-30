@@ -174,24 +174,57 @@
         </div>
 
         <div class="hero-visual">
-          <div class="emblem-frame">
-            <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Emblem" />
-          </div>
+          <!-- ONETORIA On-Chain Vault (금고) : 출금 · 충전 진입점 -->
+          <div class="vault" id="heroVault" aria-label="ONETORIA opBNB USDT 금고">
+            <div class="vault-body">
+              <span class="vault-bolt b1"></span><span class="vault-bolt b2"></span>
+              <span class="vault-bolt b3"></span><span class="vault-bolt b4"></span>
+              <span class="vault-hinge h1"></span><span class="vault-hinge h2"></span>
 
-          <div class="floating-stat top-left">
-            <div class="floating-icon">환전</div>
-            <div>
-              <div style="font-weight: 800; font-size: 0.9rem;">GP → P → USDT 즉시 출금</div>
-              <div style="font-size: 0.75rem; color: var(--text-secondary);">공식: ⌊(GP-5,000)×Lv÷2,000⌋ → 1,000 P = 1 USDT</div>
-            </div>
-          </div>
+              <div class="vault-door" id="vaultDoor">
+                <div class="vault-ring" aria-hidden="true"></div>
+                <div class="vault-spokes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="vault-core">
+                  <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Emblem" />
+                </div>
+              </div>
 
-          <div class="floating-stat bottom-right">
-            <div class="floating-icon">충전</div>
-            <div>
-              <div style="font-weight: 800; font-size: 0.9rem;">USDT → P → GP 자동 충전</div>
-              <div style="font-size: 0.75rem; color: var(--text-secondary);">1 USDT = 950 P · opBNB 온체인 금고</div>
+              <div class="vault-plate">
+                <div class="vault-plate-row">
+                  <span class="vault-led" id="vaultLed"></span>
+                  <span class="vault-plate-title">ONETORIA VAULT</span>
+                  <a class="vault-plate-chain" href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" title="opBNBScan에서 금고 컨트랙트 확인">opBNB 0x50b1…e54A ↗</a>
+                </div>
+                <div class="vault-readout">
+                  <div>
+                    <span class="vault-readout-label">금고 USDT 보유고</span>
+                    <strong class="vault-readout-value font-mono" id="vaultReserveUsdt">조회 중…</strong>
+                  </div>
+                  <div>
+                    <span class="vault-readout-label">내 금고 잔액</span>
+                    <strong class="vault-readout-value font-mono" id="vaultMyBalance">로그인 필요</strong>
+                  </div>
+                </div>
+              </div>
             </div>
+
+            <a href="./mypage.html?vault=withdraw#usdtWithdrawCard" class="floating-stat top-left vault-link" data-vault-action="withdraw">
+              <div class="floating-icon">출금</div>
+              <div>
+                <div class="vault-link-title">GP → P → USDT 즉시 출금 <span class="vault-link-arrow">→</span></div>
+                <div class="vault-link-sub">공식: ⌊(GP-5,000)×Lv÷2,000⌋ → 1,000 P = 1 USDT</div>
+              </div>
+            </a>
+
+            <a href="./mypage.html?vault=deposit#usdtDepositCard" class="floating-stat bottom-right vault-link" data-vault-action="deposit">
+              <div class="floating-icon">충전</div>
+              <div>
+                <div class="vault-link-title">USDT → P → GP 자동 충전 <span class="vault-link-arrow">→</span></div>
+                <div class="vault-link-sub">1 USDT = 950 P · opBNB 온체인 금고</div>
+              </div>
+            </a>
+
+            <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="vault-contract font-mono">🔒 금고 컨트랙트 0x50b1…e54A ↗</a>
           </div>
         </div>
       </div>

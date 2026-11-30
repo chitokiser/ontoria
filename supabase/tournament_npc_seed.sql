@@ -183,3 +183,4 @@ as $$
 $$;
 
 grant execute on function public.get_tournament_leaderboard(uuid) to anon, authenticated;
+

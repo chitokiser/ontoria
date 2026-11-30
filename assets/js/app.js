@@ -759,8 +759,16 @@ async function handleAuthUser(user) {
     const wlNick = document.getElementById("wlNickname");
     if (wlEmail && !wlEmail.value && user.email) wlEmail.value = user.email;
     if (wlNick && !wlNick.value && nickname) wlNick.value = nickname;
+
+    updateVaultMyBalance(user.id);
+    const afterLogin = consumeAfterLogin();
+    if (afterLogin) {
+      showToast("🔓 금고로 이동합니다...");
+      setTimeout(() => { window.location.href = afterLogin; }, 400);
+    }
   } else {
     openBtn.textContent = "로그인";
+    updateVaultMyBalance(null);
     guestView.style.display = "block";
     refView.style.display = "none";
     userView.style.display = "none";
@@ -795,6 +803,136 @@ async function loadUserAccountStats(userId) {
   document.getElementById("userUgpVal").textContent = `${ugp.toLocaleString()} UGP`;
   document.getElementById("userLevelVal").textContent = `Lv.${policy.level} ${policy.name}`;
   return profileData;
+}
+
+/* ============================================================
+   9.5 Hero Vault (금고) — 출금 · 충전 링크 & 실시간 잔액
+   ============================================================ */
+const VAULT_ADDRESS = "0x50b15285c20595DF6fE256FBEd55b4634AC3e54A";
+const VAULT_USDT_ADDRESS = "0x9e5AAC1Ba1a2e6aEd6b32689DFcF62A509Ca96f3";
+const VAULT_USDT_DECIMALS = 18;
+const OPBNB_RPC_URLS = [
+  "https://opbnb-mainnet-rpc.bnbchain.org",
+  "https://opbnb.publicnode.com"
+];
+const AFTER_LOGIN_KEY = "onetoria_after_login";
+const AFTER_LOGIN_TTL_MS = 30 * 60 * 1000;
+
+function rememberAfterLogin(url) {
+  try {
+    localStorage.setItem(AFTER_LOGIN_KEY, JSON.stringify({ url, at: Date.now() }));
+  } catch (_) { /* storage blocked */ }
+}
+
+function consumeAfterLogin() {
+  try {
+    const raw = localStorage.getItem(AFTER_LOGIN_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(AFTER_LOGIN_KEY);
+    const { url, at } = JSON.parse(raw);
+    if (!url || Date.now() - Number(at || 0) > AFTER_LOGIN_TTL_MS) return null;
+    // 같은 사이트의 마이페이지로만 이동 허용
+    const target = new URL(url, window.location.origin);
+    if (target.origin !== window.location.origin || !/^\/mypage(\.html)?$/.test(target.pathname)) return null;
+    return target.pathname + target.search + target.hash;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchVaultReserve() {
+  const valueEl = document.getElementById("vaultReserveUsdt");
+  const led = document.getElementById("vaultLed");
+  if (!valueEl) return;
+  const data = "0x70a08231" + VAULT_ADDRESS.slice(2).toLowerCase().padStart(64, "0");
+  for (const rpc of OPBNB_RPC_URLS) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      const res = await fetch(rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: VAULT_USDT_ADDRESS, data }, "latest"] }),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      const json = await res.json();
+      if (!json?.result || json.result === "0x") continue;
+      const raw = BigInt(json.result);
+      const base = 10n ** BigInt(VAULT_USDT_DECIMALS);
+      const whole = raw / base;
+      const frac = Number((raw % base) * 100n / base) / 100;
+      const usdt = Number(whole) + frac;
+      valueEl.textContent = `${usdt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`;
+      valueEl.title = "opBNB 메인넷 실시간 조회";
+      if (led) { led.classList.add("on"); led.classList.remove("off"); }
+      return;
+    } catch (_) { /* try next rpc */ }
+  }
+  valueEl.textContent = "opBNBScan 확인 ↗";
+  valueEl.style.cursor = "pointer";
+  valueEl.onclick = () => window.open(`https://opbnbscan.com/address/${VAULT_ADDRESS}`, "_blank", "noopener");
+  if (led) led.classList.add("off");
+}
+
+async function updateVaultMyBalance(userId) {
+  const el = document.getElementById("vaultMyBalance");
+  if (!el) return;
+  if (!userId || !isConfigured || !supabase) {
+    el.textContent = "로그인 필요";
+    return;
+  }
+  try {
+    const { data } = await supabase.from("economy_accounts").select("p_balance, gp_balance").eq("user_id", userId).single();
+    const p = Number(data?.p_balance ?? 0);
+    const usdt = p / P_TO_USDT_DIVISOR;
+    el.textContent = `${p.toLocaleString()} P ≈ ${usdt.toFixed(2)} USDT`;
+    el.title = `GP ${Number(data?.gp_balance ?? 0).toLocaleString()}`;
+  } catch (_) {
+    el.textContent = "-";
+  }
+}
+
+function initVault() {
+  const vault = document.getElementById("heroVault");
+  if (!vault) return;
+
+  vault.querySelectorAll("[data-vault-action]").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      // 새 탭/창 열기(ctrl·cmd·중간 클릭)는 브라우저 기본 동작 유지
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const href = link.getAttribute("href");
+      const label = link.dataset.vaultAction === "withdraw" ? "USDT 출금" : "USDT 충전";
+      e.preventDefault();
+
+      // 로그인 전: 로그인 창을 띄우고, 로그인 완료 후 해당 금고 화면으로 자동 이동
+      if (isConfigured && supabase && !currentUser) {
+        rememberAfterLogin(href);
+        document.getElementById("authOpenBtn")?.click();
+        showToast(`🔐 로그인하면 바로 ${label} 화면으로 이동합니다.`);
+        return;
+      }
+
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      link.classList.add("is-loading");
+      vault.classList.add("is-opening");
+      setTimeout(() => { window.location.href = href; }, reduce ? 0 : 650);
+    });
+  });
+
+  // bfcache로 뒤로가기 시 열린 상태 초기화
+  window.addEventListener("pageshow", () => {
+    vault.classList.remove("is-opening");
+    vault.querySelectorAll(".is-loading").forEach((el) => el.classList.remove("is-loading"));
+  });
+
+  // 마이페이지 게스트 화면에서 넘어온 경우 로그인 창 자동 오픈
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("login") === "1") {
+    setTimeout(() => document.getElementById("authOpenBtn")?.click(), 300);
+  }
+
+  fetchVaultReserve();
 }
 
 /* ============================================================
@@ -837,5 +975,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initWallet();
   initAuth();
   initMiscUI();
+  initVault();
   syncWithSupabase();
 });

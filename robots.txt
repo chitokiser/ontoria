@@ -4,3 +4,4 @@ Disallow: /admin
 Disallow: /admin.html
 
 Sitemap: https://onetoria.netlify.app/sitemap.xml
+

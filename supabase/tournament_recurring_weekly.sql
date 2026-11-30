@@ -334,3 +334,4 @@ select cron.schedule(
   '1 17 * * 0',
   $$select public.launch_due_recurring_tournaments();$$
 );
+

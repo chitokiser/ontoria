@@ -132,3 +132,4 @@ end;
 $$;
 
 grant execute on function public.update_my_profile(text, text) to authenticated;
+

@@ -24,6 +24,12 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
     .mp-wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
+    .mp-wrap section[id], .mp-wrap form[id] { scroll-margin-top: 92px; }
+    .mp-vault-focus { animation: mpVaultFocus 2.4s ease-out 1; }
+    @keyframes mpVaultFocus {
+      0%, 35% { box-shadow: 0 0 0 2px var(--gold), 0 0 40px rgba(245, 197, 66, 0.45); }
+      100% { box-shadow: 0 0 0 0 transparent; }
+    }
     .mp-stack { display: flex; flex-direction: column; gap: 20px; }
     .mp-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 18px; padding: 24px; backdrop-filter: blur(12px); }
     .mp-card.gold { border-color: var(--border-gold); box-shadow: var(--shadow-gold); }
@@ -100,7 +106,7 @@
       <p style="color: var(--text-secondary); margin-bottom: 22px;">
         ONETORIA 통합 계정으로 로그인하면 가입 즉시 <strong>5,000 GP</strong>가 지급되며 GP → P → USDT 교환과 대회·DAO에 참여할 수 있습니다.
       </p>
-      <a href="./index.html" class="btn btn-gold">메인 페이지에서 로그인 / 회원가입</a>
+      <a href="./index.html?login=1" class="btn btn-gold" id="mpGuestLoginBtn">메인 페이지에서 로그인 / 회원가입</a>
     </section>
 
     <!-- Onboarding View -->
@@ -321,7 +327,7 @@
       </section>
 
       <!-- 4. Step 2: P -> USDT Withdrawal -->
-      <section class="mp-card">
+      <section class="mp-card" id="usdtWithdrawCard">
         <div class="mp-sec-title">
           <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
           <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">기본 1,000 P = 1 USDT (최소 500 P = 0.5 USDT)</span>
@@ -426,12 +432,62 @@
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
 
+    // ============================================================
+    // 메인 금고(출금·충전) 링크 진입 처리: 대시보드 표시 후 해당 카드로 이동
+    // ============================================================
+    let vaultFocusDone = false;
+    const VAULT_TARGET_INPUTS = {
+      usdtDepositCard: "usdtDepositInput",
+      usdtWithdrawCard: "pWithdrawInput",
+      gpToPForm: "gpToPInput",
+      pToUsdtForm: "pWithdrawInput",
+      pToGpForm: "pToGpInput"
+    };
+    function focusVaultTarget({ pBal = 0, exchGp = 0 } = {}) {
+      vaultFocusDone = true;
+      const params = new URLSearchParams(location.search);
+      const action = params.get("vault");
+      let id = decodeURIComponent((location.hash || "").slice(1));
+      if (!id && action === "withdraw") id = "usdtWithdrawCard";
+      if (!id && action === "deposit") id = "usdtDepositCard";
+      if (!id) return;
+      const target = document.getElementById(id);
+      if (!target) return;
+      const card = target.closest(".mp-card") || target;
+
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        card.classList.remove("mp-vault-focus");
+        void card.offsetWidth;
+        card.classList.add("mp-vault-focus");
+        const inputId = VAULT_TARGET_INPUTS[id];
+        const input = inputId && document.getElementById(inputId);
+        if (input && !input.disabled) setTimeout(() => input.focus({ preventScroll: true }), 500);
+      });
+
+      if (id === "usdtWithdrawCard" || id === "pToUsdtForm") {
+        const fb = document.getElementById("pWithdrawFeedback");
+        if (pBal < minPWithdraw && fb) {
+          fb.className = "form-feedback show error";
+          fb.innerHTML = exchGp > 0
+            ? `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. <a href="#gpToPForm" class="text-cyan" style="text-decoration:underline;">먼저 GP → P 교환하기 ↑</a>`
+            : `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. 게임으로 GP를 모은 뒤 P로 교환하거나 USDT로 충전하세요.`;
+        }
+      }
+      showToast(id.startsWith("usdtDeposit") ? "💳 금고 충전 화면입니다" : "💵 금고 출금 화면입니다");
+    }
+
     async function loadMyPage() {
       if (!isConfigured || !supabase) return;
       const { data: sess } = await supabase.auth.getSession();
       currentUser = sess?.session?.user || null;
 
       if (!currentUser) {
+        if (location.hash || location.search) {
+          try {
+            localStorage.setItem("onetoria_after_login", JSON.stringify({ url: location.pathname + location.search + location.hash, at: Date.now() }));
+          } catch (_) { /* storage blocked */ }
+        }
         document.getElementById("mpGuest").style.display = "block";
         document.getElementById("mpNeedRef").style.display = "none";
         document.getElementById("mpDashboard").style.display = "none";
@@ -473,6 +529,7 @@
       document.getElementById("mpGuest").style.display = "none";
       document.getElementById("mpNeedRef").style.display = "none";
       document.getElementById("mpDashboard").style.display = "flex";
+      const shouldFocusVault = !vaultFocusDone;
 
       currentLevel = Math.max(1, Number(profile.level || 1));
       const curExp = Number(profile.current_exp || 0);
@@ -534,6 +591,7 @@
       document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
       document.getElementById("mpPBal").textContent = `${pBal.toLocaleString()} P`;
       document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT` + (pLocked > 0 ? ` (잠금 ${pLocked.toLocaleString()} P)` : "");
+      if (shouldFocusVault) focusVaultTarget({ pBal, exchGp });
 
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
       document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "bestwinner167@gmail.com";

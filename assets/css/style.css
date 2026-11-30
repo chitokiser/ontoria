@@ -1741,3 +1741,296 @@ footer {
 @media (max-width: 780px) {
   .mp-swap-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   Hero Vault (금고) — 출금 · 충전 진입점
+   ============================================================ */
+.vault {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin-bottom: 44px;
+}
+.vault .floating-stat.top-left { top: -30px; }
+.vault .floating-stat.bottom-right { bottom: -56px; }
+
+.vault-body {
+  position: relative;
+  border-radius: 34px;
+  padding: 34px 30px 24px;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.07), transparent 55%),
+    linear-gradient(160deg, #1b2740 0%, #0b1324 48%, #060b17 100%);
+  border: 1px solid rgba(245, 197, 66, 0.32);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -10px 30px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 10px rgba(7, 13, 28, 0.85),
+    inset 0 0 0 11px rgba(0, 229, 255, 0.22),
+    0 28px 80px rgba(0, 0, 0, 0.7),
+    0 0 60px rgba(0, 229, 255, 0.14),
+    0 0 44px rgba(245, 197, 66, 0.14);
+}
+
+.vault-bolt {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #c99214 60%, #6b4a07);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.vault-bolt.b1 { top: 18px; left: 18px; }
+.vault-bolt.b2 { top: 18px; right: 18px; }
+.vault-bolt.b3 { bottom: 18px; left: 18px; }
+.vault-bolt.b4 { bottom: 18px; right: 18px; }
+
+.vault-hinge {
+  position: absolute;
+  left: -7px;
+  width: 14px;
+  height: 64px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #6b4a07, #f5c542 45%, #8a6210);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+.vault-hinge.h1 { top: 22%; }
+.vault-hinge.h2 { bottom: 26%; }
+
+/* Round door */
+.vault-door {
+  position: relative;
+  width: 82%;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 50%, #0a1222 52%, transparent 53%),
+    conic-gradient(from 0deg, #2a3958, #111a2e, #2a3958, #111a2e, #2a3958);
+  box-shadow:
+    0 0 0 6px #0a1120,
+    0 0 0 8px rgba(245, 197, 66, 0.55),
+    0 0 36px rgba(0, 229, 255, 0.25),
+    inset 0 0 26px rgba(0, 0, 0, 0.8);
+  transition: transform 0.9s cubic-bezier(.6, .05, .3, 1);
+}
+
+.vault-ring {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(0, 229, 255, 0.55) 0deg 1.2deg, transparent 1.2deg 10deg);
+  -webkit-mask: radial-gradient(circle, transparent 86%, #000 87%);
+          mask: radial-gradient(circle, transparent 86%, #000 87%);
+  animation: vaultDial 40s linear infinite;
+}
+
+.vault-spokes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition: transform 0.9s cubic-bezier(.6, .05, .3, 1);
+}
+.vault-spokes i {
+  position: absolute;
+  width: 84%;
+  height: 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffe07d, #c99214 60%, #7a560b);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.vault-spokes i:nth-child(2) { transform: rotate(45deg); }
+.vault-spokes i:nth-child(3) { transform: rotate(90deg); }
+.vault-spokes i:nth-child(4) { transform: rotate(135deg); }
+.vault-spokes i::before,
+.vault-spokes i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #f5c542 55%, #8a6210);
+}
+.vault-spokes i::before { left: -6px; }
+.vault-spokes i::after { right: -6px; }
+
+.vault-core {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #050a18;
+  box-shadow:
+    0 0 0 5px #0a1120,
+    0 0 0 7px rgba(0, 229, 255, 0.6),
+    0 0 30px rgba(0, 229, 255, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.7);
+}
+.vault-core img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  transform: scale(2.05) translateY(7%);
+  display: block;
+}
+
+/* Status plate */
+.vault-plate {
+  margin-top: 22px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(4, 8, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vault-plate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.vault-plate-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold-light);
+}
+.vault-plate-chain {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--cyan);
+  border: 1px solid var(--border-cyan);
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.vault-plate-chain:hover { background: rgba(0, 229, 255, 0.12); }
+.vault-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.18);
+}
+.vault-led.on {
+  background: var(--emerald);
+  box-shadow: 0 0 10px var(--emerald), 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+.vault-led.off {
+  background: var(--rose);
+  box-shadow: 0 0 10px var(--rose);
+}
+.vault-readout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.vault-readout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.vault-readout-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+.vault-readout-value {
+  font-size: 0.9rem;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Action links (출금 · 충전) */
+.vault-link {
+  z-index: 3;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.vault-link:hover,
+.vault-link:focus-visible {
+  background: rgba(12, 24, 48, 0.96);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 0 1px currentColor, 0 0 26px rgba(245, 197, 66, 0.25);
+  outline: none;
+}
+.vault-link.top-left:hover,
+.vault-link.top-left:focus-visible {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 26px rgba(0, 229, 255, 0.35);
+  border-color: var(--cyan);
+}
+.vault-link.bottom-right:hover,
+.vault-link.bottom-right:focus-visible {
+  border-color: var(--gold);
+}
+.vault-link-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #f8fafc;
+}
+.vault-link-sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.vault-link-arrow {
+  display: inline-block;
+  margin-left: 2px;
+  transition: transform 0.2s ease;
+}
+.vault-link:hover .vault-link-arrow { transform: translateX(4px); }
+.vault-link.is-loading { pointer-events: none; opacity: 0.75; }
+
+.vault-contract {
+  display: none;
+  margin-top: 30px;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.vault-contract:hover { color: var(--cyan); }
+
+/* Door-opening animation on click */
+.vault.is-opening .vault-spokes { transform: rotate(270deg); }
+.vault.is-opening .vault-ring { animation-duration: 1.2s; }
+.vault.is-opening .vault-led { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+
+@keyframes vaultDial {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 680px) {
+  .vault { max-width: 340px; margin-bottom: 0; }
+  .vault-body { padding: 26px 20px 18px; border-radius: 26px; }
+  .vault-readout-value { font-size: 0.8rem; }
+  /* 모바일에서도 출금·충전 버튼은 반드시 보이도록 금고 아래로 배치 */
+  .floating-stat.vault-link {
+    display: flex;
+    position: static;
+    width: 100%;
+    margin-top: 12px;
+    animation: none;
+  }
+  .vault-contract { display: block; margin-top: 14px; }
+  .vault-plate-chain { font-size: 0.62rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-ring,
+  .floating-stat.vault-link { animation: none; }
+  .vault-door,
+  .vault-spokes { transition: none; }
+}
