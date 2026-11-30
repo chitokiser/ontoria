@@ -242,18 +242,19 @@
       <!-- 2.8. On-Chain USDT -> P Charge (opBNB Vault) -->
       <section class="mp-card cyan" id="usdtDepositCard">
         <div class="mp-sec-title">
-          <span>💳 P 충전: opBNB USDT 입금 → P 자동 충전</span>
-          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 950 P · opBNB Mainnet</span>
+          <span>💳 P 충전: opBNB USDT 입금 → P + EXP 자동 지급</span>
+          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 950 P + 100 EXP · opBNB Mainnet</span>
         </div>
         <p style="font-size:0.8rem; color:var(--text-secondary); margin:0 0 12px; line-height:1.55;">
           메타마스크(opBNB Mainnet)에서 공식 금고 컨트랙트(
           <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="font-mono text-cyan" style="text-decoration:underline;">0x50b1...e54A</a>
-          )의 <code>depositUsdtForP</code>를 호출하면 온체인 영수증 검증 후 <strong>즉시 P가 충전</strong>됩니다. (<code>1 USDT = 950 P</code>)
+          )의 <code>depositUsdtForP</code>를 호출하면 <strong>P와 보너스 EXP(<code>1 USDT = 100 EXP</code>)가 즉시 지급</strong>됩니다.<br />
+          <span style="font-size:0.74rem; color:var(--text-muted);">🛡️ 어뷰징 방지: 보너스 EXP는 순입금(총 입금 − 총 출금) 증가분 기준으로 지급되며, 출금 후 24시간 내 재입금 시 EXP 지급이 제한됩니다.</span>
         </p>
         <form id="usdtDepositForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
             <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <span>충전할 USDT (예상 지급: <strong id="usdtDepositPreview" class="text-emerald">950 P</strong>)</span>
+              <span>충전할 USDT (예상: <strong id="usdtDepositPreview" class="text-emerald">950 P + 100 EXP</strong>)</span>
               <span style="display:inline-flex; gap:4px;">
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="0.5" style="padding:2px 7px; font-size:0.68rem;">0.5</button>
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="1" style="padding:2px 7px; font-size:0.68rem;">1</button>
@@ -295,15 +296,23 @@
           <div class="mp-swap-pane gold-edge">
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:0.96rem; color:#f8fafc;">🔵 P → 🟡 GP 전환</strong>
+                <strong style="font-size:0.96rem; color:#f8fafc;">🔵 P → 🟡 GP 충전 (게임·대회용)</strong>
                 <span class="font-mono" style="font-size:0.72rem; color:var(--gold-light);" id="pToGpRuleText">1 P = 2,000 GP</span>
               </div>
               <form id="pToGpForm" style="display:flex; flex-direction:column; gap:10px;">
                 <div class="form-group" style="margin-bottom:0;">
-                  <label for="pToGpInput">전환할 P (예상: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</label>
-                  <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="전환할 P 입력" required />
+                  <label for="pToGpInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <span>충전할 P (예상: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</span>
+                    <span style="display:inline-flex; gap:4px;">
+                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="100" style="padding:2px 7px; font-size:0.68rem;">100 P</button>
+                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="500" style="padding:2px 7px; font-size:0.68rem;">500 P</button>
+                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="1000" style="padding:2px 7px; font-size:0.68rem;">1,000 P</button>
+                      <button type="button" class="btn btn-cyan-outline btn-sm p2gp-quick-btn" data-p="MAX" style="padding:2px 7px; font-size:0.68rem;">MAX</button>
+                    </span>
+                  </label>
+                  <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="GP로 충전할 P 입력" required />
                 </div>
-                <button class="btn btn-gold" type="submit" id="pToGpBtn" style="width:100%;">P → GP 즉시 전환</button>
+                <button class="btn btn-gold" type="submit" id="pToGpBtn" style="width:100%;">🪙 P로 GP 즉시 충전</button>
               </form>
               <div class="form-feedback" id="pToGpFeedback"></div>
             </div>
@@ -397,7 +406,9 @@
     let currentUser = null;
     let currentProfile = null;
     let currentLevel = 1;
+    let currentPBalance = 0;
     let usdtToPRate = 950;
+    let usdtDepositExpRate = 100;
     let gpDivisor = 2000;
     let pDivisor = 1000;
     let minPWithdraw = 500;
@@ -436,11 +447,13 @@
       currentProfile = profile;
       if (Array.isArray(settings)) {
         const uRate = settings.find((s) => s.key === "usdt_to_p_rate");
+        const uExpRate = settings.find((s) => s.key === "usdt_deposit_exp_rate");
         const gDiv = settings.find((s) => s.key === "gp_to_p_divisor");
         const div = settings.find((s) => s.key === "p_to_usdt_divisor");
         const minW = settings.find((s) => s.key === "min_p_withdraw");
         const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
         if (uRate) usdtToPRate = Number(uRate.value_num || 950);
+        if (uExpRate) usdtDepositExpRate = Number(uExpRate.value_num || 100);
         if (gDiv) gpDivisor = Number(gDiv.value_num || 2000);
         if (div) pDivisor = Number(div.value_num || 1000);
         if (minW) minPWithdraw = Number(minW.value_num || 500);
@@ -500,21 +513,22 @@
       const gpBal = Number(econ?.gp_balance ?? 5000);
       const exchGp = Math.max(0, gpBal - 5000);
       const pBal = Number(econ?.p_balance ?? 0);
+      currentPBalance = pBal;
       const pLocked = Number(econ?.p_locked ?? 0);
       const estUsdt = pBal / pDivisor;
 
-      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P · 출금: ${pDivisor.toLocaleString()} P=1 USDT`;
+      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · 출금: ${pDivisor.toLocaleString()} P=1 USDT`;
       document.getElementById("gpToPRuleText").textContent = `공식: ⌊교환GP × 레벨 / ${gpDivisor.toLocaleString()}⌋ (5,000 GP 유지 의무)`;
       document.getElementById("pToGpRuleText").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
-      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P · opBNB Mainnet`;
+      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P + ${usdtDepositExpRate} EXP · opBNB Mainnet`;
       document.getElementById("pToUsdtRuleText").textContent = `최소 ${minPWithdraw.toLocaleString()} P · ${pDivisor.toLocaleString()} P = 1 USDT`;
-      document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P`;
+      document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP)`;
       document.getElementById("guidePToUsdt").textContent = `${pDivisor.toLocaleString()} P = 1 USDT`;
       document.getElementById("guideGpToP").textContent = `⌊GP × Lv ÷ ${gpDivisor.toLocaleString()}⌋`;
       document.getElementById("guidePToGp").textContent = `1 P = ${gpDivisor.toLocaleString()} GP`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
       const uAmtInit = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P`;
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P + ${Math.floor(uAmtInit * usdtDepositExpRate).toLocaleString()} EXP`;
 
       document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
       document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
@@ -732,7 +746,7 @@
     // USDT -> P Preview & Quick Buttons
     const updateUsdtDepositPreview = () => {
       const amt = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * usdtToPRate).toLocaleString()} P`;
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * usdtToPRate).toLocaleString()} P + ${Math.floor(amt * usdtDepositExpRate).toLocaleString()} EXP`;
     };
     document.getElementById("usdtDepositInput").addEventListener("input", updateUsdtDepositPreview);
     document.querySelectorAll(".usdt-quick-btn").forEach((btn) => {
@@ -796,8 +810,16 @@
         }
 
         fb.className = "form-feedback show success";
-        fb.textContent = `✅ ${amt} USDT 입금 확인 완료! +${Number(verData.pCredited).toLocaleString()} P가 즉시 충전되었습니다.`;
-        showToast(`💳 +${Number(verData.pCredited).toLocaleString()} P 충전 완료!`);
+        const expAdded = Number(verData.expCredited || 0);
+        const expText = expAdded > 0
+          ? ` · 보너스 +${expAdded.toLocaleString()} EXP 지급!`
+          : (verData.expNote === "WITHDRAWAL_COOLDOWN_24H"
+            ? " (출금 후 24시간 내 재입금으로 보너스 EXP 제외)"
+            : verData.expNote === "WASH_DEPOSIT_BLOCKED"
+              ? " (순입금 기준 미초과로 보너스 EXP 제외)"
+              : "");
+        fb.textContent = `✅ ${amt} USDT 입금 확인 완료! +${Number(verData.pCredited).toLocaleString()} P 충전${expText}`;
+        showToast(`💳 +${Number(verData.pCredited).toLocaleString()} P${expAdded > 0 ? ` · +${expAdded.toLocaleString()} EXP` : ""} 충전 완료!`);
         await loadMyPage();
       } catch (err) {
         fb.className = "form-feedback show error";
@@ -807,10 +829,18 @@
       }
     });
 
-    // P -> GP Preview & Submit
-    document.getElementById("pToGpInput").addEventListener("input", (e) => {
-      const p = Math.max(0, Number(e.target.value) || 0);
+    // P -> GP Preview, Quick Buttons & Submit
+    const updatePToGpPreview = () => {
+      const p = Math.max(0, Number(document.getElementById("pToGpInput").value) || 0);
       document.getElementById("pToGpPreview").textContent = `${Math.floor(p * gpDivisor).toLocaleString()} GP`;
+    };
+    document.getElementById("pToGpInput").addEventListener("input", updatePToGpPreview);
+    document.querySelectorAll(".p2gp-quick-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.p === "MAX" ? currentPBalance : Math.min(currentPBalance || Number(btn.dataset.p), Number(btn.dataset.p));
+        document.getElementById("pToGpInput").value = String(Math.max(0, Math.floor(v)));
+        updatePToGpPreview();
+      });
     });
 
     document.getElementById("pToGpForm").addEventListener("submit", async (e) => {

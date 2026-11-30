@@ -9,16 +9,22 @@
 -- Run in Supabase SQL Editor (Project: onetoria / uxnrwmaxkatdfpxloirq)
 -- ============================================================
 
--- 0. Sync Plan A Exchange Rates in economy_settings
+-- 0. Sync Plan A Exchange Rates & Deposit EXP Anti-Abuse Settings in economy_settings
 insert into public.economy_settings (key, value_num, description) values
-  ('usdt_to_p_rate',    950,  'USDT 입금 시 P 충전 비율 (1 USDT = 950 P, 5% 안전 스프레드)'),
-  ('p_to_usdt_divisor', 1000, 'P -> USDT 출금 비율 분모 (1,000 P = 1 USDT)'),
-  ('gp_to_p_divisor',   2000, 'GP -> P 교환 분모 (floor(GP * Level / 2,000), Lv.1 기준 2,000 GP = 1 P)'),
-  ('min_p_withdraw',    500,  '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)')
+  ('usdt_to_p_rate',        950,  'USDT 입금 시 P 충전 비율 (1 USDT = 950 P, 5% 안전 스프레드)'),
+  ('p_to_usdt_divisor',     1000, 'P -> USDT 출금 비율 분모 (1,000 P = 1 USDT)'),
+  ('gp_to_p_divisor',       2000, 'GP -> P 교환 분모 (floor(GP * Level / 2,000), Lv.1 기준 2,000 GP = 1 P)'),
+  ('min_p_withdraw',        500,  '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)'),
+  ('usdt_deposit_exp_rate', 100,  'USDT 충전 시 지급 EXP 비율 (1 USDT = 100 EXP, 순입금 기준)'),
+  ('daily_deposit_exp_cap', 2000, '충전 보너스 EXP 일일 상한 (어뷰징 방지: 일 최대 2,000 EXP)')
 on conflict (key) do update
   set value_num = excluded.value_num,
       description = excluded.description,
       updated_at = now();
+
+-- Track per-user net deposit high-water mark to block deposit->withdraw->redeposit EXP wash-trading
+alter table public.economy_accounts
+  add column if not exists deposit_exp_high_water_usdt numeric(24,6) not null default 0;
 
 -- 1. Verified On-Chain USDT Deposits Table (Idempotent by tx_hash)
 create table if not exists public.usdt_deposits (
@@ -29,9 +35,13 @@ create table if not exists public.usdt_deposits (
   usdt_amount numeric(24,6) not null check (usdt_amount > 0),
   divisor numeric(24,8) not null,
   p_credited bigint not null check (p_credited > 0),
+  exp_credited numeric(24,4) not null default 0,
   network text not null default 'opBNB',
   created_at timestamptz not null default now()
 );
+
+alter table public.usdt_deposits
+  add column if not exists exp_credited numeric(24,4) not null default 0;
 
 create index if not exists idx_usdt_deposits_user
   on public.usdt_deposits (user_id, created_at desc);
@@ -59,7 +69,18 @@ as $$
 declare
   v_clean_hash text := lower(trim(coalesce(p_tx_hash, '')));
   v_divisor numeric(24,8);
+  v_exp_rate numeric(24,8);
+  v_daily_exp_cap numeric(24,4);
   v_p_out bigint;
+  v_exp_out numeric(24,4) := 0;
+  v_exp_note text := 'OK';
+  v_recent_withdraw boolean := false;
+  v_total_dep numeric(24,6) := 0;
+  v_total_wd numeric(24,6) := 0;
+  v_high_water numeric(24,6) := 0;
+  v_new_net numeric(24,6) := 0;
+  v_eligible_usdt numeric(24,6) := 0;
+  v_today_dep_exp numeric(24,4) := 0;
   v_existing record;
   v_new_p bigint;
 begin
@@ -77,6 +98,7 @@ begin
       'ok', true,
       'alreadyCredited', true,
       'pCredited', v_existing.p_credited,
+      'expCredited', coalesce(v_existing.exp_credited, 0),
       'usdtAmount', v_existing.usdt_amount,
       'divisor', v_existing.divisor
     );
@@ -85,6 +107,14 @@ begin
   select coalesce(value_num, 950) into v_divisor
   from public.economy_settings where key = 'usdt_to_p_rate';
   if v_divisor is null or v_divisor <= 0 then v_divisor := 950; end if;
+
+  select coalesce(value_num, 100) into v_exp_rate
+  from public.economy_settings where key = 'usdt_deposit_exp_rate';
+  if v_exp_rate is null or v_exp_rate < 0 then v_exp_rate := 100; end if;
+
+  select coalesce(value_num, 2000) into v_daily_exp_cap
+  from public.economy_settings where key = 'daily_deposit_exp_cap';
+  if v_daily_exp_cap is null or v_daily_exp_cap < 0 then v_daily_exp_cap := 2000; end if;
 
   v_p_out := floor(p_usdt_amount * v_divisor)::bigint;
   if v_p_out <= 0 then
@@ -95,12 +125,63 @@ begin
   values (p_user_id)
   on conflict (user_id) do nothing;
 
-  insert into public.usdt_deposits (tx_hash, user_id, sender_wallet, usdt_amount, divisor, p_credited)
-  values (v_clean_hash, p_user_id, lower(trim(coalesce(p_sender_wallet, ''))), p_usdt_amount, v_divisor, v_p_out);
+  -- Lock account row to prevent concurrent deposit EXP race conditions
+  select coalesce(deposit_exp_high_water_usdt, 0) into v_high_water
+  from public.economy_accounts
+  where user_id = p_user_id
+  for update;
+
+  -- 3-Layer Anti-EXP-Abuse Check:
+  -- Layer 1: 24h post-withdrawal cooldown (blocks withdraw -> immediate re-deposit EXP farming)
+  select exists(
+    select 1 from public.exchange_orders
+    where user_id = p_user_id
+      and status in ('PENDING', 'APPROVED', 'PAID')
+      and created_at >= now() - interval '24 hours'
+  ) into v_recent_withdraw;
+
+  -- Layer 2: Net Deposit High-Water Mark (EXP only on NEW net capital above prior peak)
+  select coalesce(sum(usdt_amount), 0) into v_total_dep
+  from public.usdt_deposits
+  where user_id = p_user_id;
+
+  select coalesce(sum(net_usdt), 0) into v_total_wd
+  from public.exchange_orders
+  where user_id = p_user_id
+    and status in ('PENDING', 'APPROVED', 'PAID');
+
+  v_new_net := (v_total_dep + p_usdt_amount) - v_total_wd;
+  v_eligible_usdt := greatest(0, v_new_net - v_high_water);
+
+  if v_recent_withdraw then
+    v_exp_out := 0;
+    v_exp_note := 'WITHDRAWAL_COOLDOWN_24H';
+  elsif v_eligible_usdt <= 0 then
+    v_exp_out := 0;
+    v_exp_note := 'WASH_DEPOSIT_BLOCKED';
+  else
+    -- Layer 3: Daily deposit EXP cap (default 2,000 EXP/day = 20 USDT/day)
+    select coalesce(sum(exp_credited), 0) into v_today_dep_exp
+    from public.usdt_deposits
+    where user_id = p_user_id
+      and (created_at at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date;
+
+    v_exp_out := least(
+      round(v_eligible_usdt * v_exp_rate, 4),
+      greatest(0, v_daily_exp_cap - v_today_dep_exp)
+    );
+    if v_exp_out < round(v_eligible_usdt * v_exp_rate, 4) then
+      v_exp_note := 'DAILY_EXP_CAP_APPLIED';
+    end if;
+  end if;
+
+  insert into public.usdt_deposits (tx_hash, user_id, sender_wallet, usdt_amount, divisor, p_credited, exp_credited)
+  values (v_clean_hash, p_user_id, lower(trim(coalesce(p_sender_wallet, ''))), p_usdt_amount, v_divisor, v_p_out, v_exp_out);
 
   update public.economy_accounts
   set p_balance = p_balance + v_p_out,
       p_total_earned = p_total_earned + v_p_out,
+      deposit_exp_high_water_usdt = greatest(deposit_exp_high_water_usdt, v_new_net),
       updated_at = now()
   where user_id = p_user_id
   returning p_balance into v_new_p;
@@ -113,13 +194,19 @@ begin
     v_p_out,
     coalesce(p_sender_wallet, 'opBNB'),
     v_clean_hash,
-    'opBNB USDT 입금 P 충전 (' || p_usdt_amount::text || ' USDT × ' || v_divisor::bigint || ')'
+    'opBNB USDT 입금 P 충전 (' || p_usdt_amount::text || ' USDT × ' || v_divisor::bigint || ', +' || v_exp_out::text || ' EXP)'
   );
+
+  if v_exp_out > 0 then
+    perform public.add_onetoria_exp(p_user_id, v_exp_out, 'USDT_DEPOSIT', v_clean_hash);
+  end if;
 
   return jsonb_build_object(
     'ok', true,
     'alreadyCredited', false,
     'pCredited', v_p_out,
+    'expCredited', v_exp_out,
+    'expNote', v_exp_note,
     'usdtAmount', p_usdt_amount,
     'divisor', v_divisor,
     'pBalance', v_new_p

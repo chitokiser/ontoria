@@ -119,6 +119,8 @@ export default async (req) => {
       txHash: txHash.toLowerCase(),
       usdtAmount: usdtAmountNum,
       pCredited: rpcData.pCredited,
+      expCredited: Number(rpcData.expCredited || 0),
+      expNote: rpcData.expNote || "OK",
       divisor: rpcData.divisor,
       pBalance: rpcData.pBalance,
       alreadyCredited: Boolean(rpcData.alreadyCredited)
