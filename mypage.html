@@ -315,6 +315,7 @@
                 <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn" style="width:100%;">GP → P 즉시 교환</button>
                 <button class="btn btn-gold" type="button" id="gpToPAllBtn" style="width:100%;">⚡ 보유 GP 전부 P로 교환</button>
                 <div id="gpToPAllHint" style="font-size:0.74rem; color:var(--text-muted); text-align:center;">5,000 GP 유지 의무분을 제외한 교환 가능 GP를 한 번에 교환합니다</div>
+                <div id="gpToPPoolNote" style="display:none; font-size:0.74rem; color:var(--gold-light); line-height:1.5; padding:8px 10px; border-radius:10px; background:rgba(245,197,66,0.07); border:1px solid rgba(245,197,66,0.25);"></div>
               </form>
               <div class="form-feedback" id="gpToPFeedback"></div>
             </div>
@@ -340,6 +341,7 @@
                   <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="GP로 충전할 P 입력" required />
                 </div>
                 <button class="btn btn-gold" type="submit" id="pToGpBtn" style="width:100%;">🪙 P로 GP 즉시 충전</button>
+                <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">🛡️ 충전한 GP를 나중에 다시 P로 바꾸면, 레벨이 올라도 충전에 쓴 P까지만 돌려받습니다 (게임에 쓰면 그만큼 일반 GP로 전환).</div>
               </form>
               <div class="form-feedback" id="pToGpFeedback"></div>
             </div>
@@ -435,6 +437,8 @@
     let currentLevel = 1;
     let currentPBalance = 0;
     let currentGpBalance = 0;
+    let p2gpPoolGp = 0; // P에서 충전한 GP (레벨업 차익 방지 풀)
+    let p2gpPoolP = 0;
     let usdtToPRate = 1000;
     let pWithdrawFeeBps = 500;
     let usdtDepositExpRate = 100;
@@ -626,6 +630,8 @@
       const gpBal = Number(econ?.gp_balance ?? 5000);
       const exchGp = Math.max(0, gpBal - 5000);
       currentGpBalance = gpBal;
+      p2gpPoolGp = Math.max(0, Number(econ?.p2gp_pool_gp || 0));
+      p2gpPoolP = Math.max(0, Number(econ?.p2gp_pool_p || 0));
       updateGpToPAllButton();
       const pBal = Number(econ?.p_balance ?? 0);
       currentPBalance = pBal;
@@ -776,15 +782,34 @@
 
     document.getElementById("gpToPInput").addEventListener("input", (e) => {
       const gp = Math.max(0, Number(e.target.value) || 0);
-      const pOut = Math.floor((gp * currentLevel) / gpDivisor);
-      document.getElementById("gpToPPreview").textContent = `${pOut.toLocaleString()} P (출금 시 ${netUsdtFromP(pOut).toFixed(4)} USDT)`;
+      const pv = previewPFromGp(gp);
+      document.getElementById("gpToPPreview").textContent = `${pv.pOut.toLocaleString()} P (출금 시 ${netUsdtFromP(pv.pOut).toFixed(4)} USDT)`;
     });
 
     // 전부 교환: 5,000 GP 유지분 제외 · 소수점 아래로 버려지는 GP 없이 같은 P를 받는 최소 GP만 사용
+    // 서버 exchange_gp_to_p 와 동일 계산: 충전 GP 풀은 (현재 레벨 비율, 충전 당시 비율) 중 낮은 쪽
+    function previewPFromGp(gp) {
+      const lv = Math.max(1, currentLevel);
+      const g = Math.max(0, Math.floor(gp));
+      let fromPool = 0;
+      let usePool = 0;
+      if (p2gpPoolGp > 0) {
+        usePool = Math.min(g, p2gpPoolGp);
+        const poolPUsed = (p2gpPoolP * usePool) / p2gpPoolGp;
+        fromPool = Math.min(Math.floor((usePool * lv) / gpDivisor), Math.floor(poolPUsed + 1e-9));
+      }
+      const fromFree = Math.floor(((g - usePool) * lv) / gpDivisor);
+      return { pOut: fromPool + fromFree, usePool, fromPool, fromFree };
+    }
+
     function maxExchangePlan(ratio = 1) {
       const exchangeable = Math.max(0, currentGpBalance - 5000);
       const target = Math.floor(exchangeable * ratio);
       const lv = Math.max(1, currentLevel);
+      if (p2gpPoolGp > 0) {
+        const pv = previewPFromGp(target);
+        return { exchangeable, pOut: pv.pOut, gpNeeded: pv.pOut > 0 ? target : 0 };
+      }
       const pOut = Math.floor((target * lv) / gpDivisor);
       const gpNeeded = pOut > 0 ? Math.min(target, Math.ceil((pOut * gpDivisor) / lv)) : 0;
       return { exchangeable, pOut, gpNeeded };
@@ -796,6 +821,13 @@
       const hint = document.getElementById("gpToPAllHint");
       if (!btn) return;
       const plan = maxExchangePlan(1);
+      const poolNote = document.getElementById("gpToPPoolNote");
+      if (poolNote) {
+        poolNote.style.display = p2gpPoolGp > 0 ? "block" : "none";
+        poolNote.innerHTML = p2gpPoolGp > 0
+          ? `🛡️ P에서 충전한 GP <strong>${p2gpPoolGp.toLocaleString()} GP</strong>는 P로 되돌릴 때 충전에 쓴 <strong>${Math.floor(p2gpPoolP).toLocaleString()} P</strong>를 넘지 않습니다 (레벨업 차익 방지). 게임·대회·미션으로 번 GP는 현재 레벨 비율로 교환돼요.`
+          : "";
+      }
       gpAllArmed = false;
       clearTimeout(gpAllTimer);
       if (plan.pOut < 1) {
@@ -865,6 +897,7 @@
         snap(v, r) {
           const lv = Math.max(1, currentLevel);
           const c = Math.min(r.max, Math.max(r.min, Math.floor(v)));
+          if (p2gpPoolGp > 0) return c;
           const p = Math.floor((c * lv) / gpDivisor);
           return Math.min(r.max, Math.ceil((p * gpDivisor) / lv)); // 버려지는 GP 없이 같은 P
         },
@@ -999,7 +1032,8 @@
         return;
       }
       fb.className = "form-feedback show success";
-      fb.textContent = `✅ ${Number(data.gpSpent).toLocaleString()} GP → +${Number(data.pEarned).toLocaleString()} P 즉시 교환 완료!`;
+      fb.textContent = `✅ ${Number(data.gpSpent).toLocaleString()} GP → +${Number(data.pEarned).toLocaleString()} P 즉시 교환 완료!` +
+        (Number(data.poolGpUsed) > 0 ? ` (충전 GP ${Number(data.poolGpUsed).toLocaleString()}는 충전 당시 비율 적용)` : "");
       document.getElementById("gpToPInput").value = "";
       showToast(`🔄 +${Number(data.pEarned).toLocaleString()} P 지급 완료!`);
       loadMyPage();
