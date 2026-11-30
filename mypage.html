@@ -276,7 +276,7 @@
       <!-- 2.5. OpenMMO Gold -> ONETORIA GP Transfer -->
       <section class="mp-card gold" id="mmoGoldCard">
         <div class="mp-sec-title">
-          <span>⚔️ OpenMMO 골드 → ONETORIA GP 전환</span>
+          <span>⚔️ OpenMMO 골드 → ONETORIA GP 전환 <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;" id="mmoRateText">100 Gold = 1,000,000 GP</span></span>
           <a href="https://determining-travelers-sheer-adjust.trycloudflare.com/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:0.74rem;">🌐 OpenMMO 접속 →</a>
         </div>
         <div class="mp-ref-box" style="margin-bottom: 12px;">
@@ -502,7 +502,7 @@
     let pDivisor = 1000;
     let minPWithdraw = 500;
     let minWithdrawLevel = 2;
-    let mmoGoldRate = 1.0;
+    let mmoGoldRate = 10000; // 기본 100 Gold = 1,000,000 GP (관리자 설정 openmmo_gold_to_gp_rate)
     let mmoAvailableGold = 0;
     let toastTimer = null;
 
@@ -630,6 +630,8 @@
         const minLv = settings.find((s) => s.key === "min_withdraw_level");
         if (minLv) minWithdrawLevel = Math.max(1, Number(minLv.value_num || 2));
         if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
+        const rt = document.getElementById("mmoRateText");
+        if (rt) rt.textContent = `100 Gold = ${Math.floor(100 * mmoGoldRate).toLocaleString()} GP (1 Gold = ${mmoGoldRate.toLocaleString()} GP)`;
       }
 
       if (!profile || profile.registration_completed === false) {
@@ -1261,10 +1263,18 @@
     document.getElementById("wlSaveBtn").addEventListener("click", async () => {
       const fb = document.getElementById("wlFeedback");
       if (!wlAddress) return;
-      const { data, error } = await supabase.rpc("update_my_profile", {
+      // 수취 지갑 주소만 저장 (대화명은 건드리지 않아 2주 변경 제한과 무관)
+      let { data, error } = await supabase.rpc("update_my_profile", {
         p_nickname: (currentProfile?.nickname || "").trim(),
         p_wallet_address: wlAddress
       });
+      if (error && (error.code === "PGRST202" || /Could not find the function|does not exist/i.test(error.message || ""))) {
+        const res = await supabase.from("onetoria_users")
+          .update({ wallet_address: wlAddress, updated_at: new Date().toISOString() })
+          .eq("id", currentUser.id);
+        error = res.error;
+        data = { ok: !res.error };
+      }
       if (error || (data && data.ok === false)) {
         fb.className = "form-feedback show error";
         fb.textContent = data?.error || error?.message || "수취 주소 저장 실패";
