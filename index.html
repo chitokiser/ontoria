@@ -39,6 +39,7 @@
         <li><a href="./games.html" class="nav-link-highlight">🎮 게임</a></li>
         <li><a href="./tournaments.html">🏆 대회·잭팟</a></li>
         <li><a href="#calculator">GP→P→USDT</a></li>
+        <li><a href="#faq">수익률 FAQ</a></li>
         <li><a href="#dao">DAO</a></li>
         <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤 마이페이지</a></li>
         <li class="mobile-only-nav"><a href="./tournaments.html" class="btn btn-gold btn-sm" style="width:100%;">🏆 주간 대회·잭팟</a></li>
@@ -149,7 +150,7 @@
             </p>
             <ul class="asset-list">
               <li>최초 가입 5,000 GP (최소 보유 의무)</li>
-              <li>Lv.1 일일 플레이 순수익 상한 200,000 GP (0.50 USDT/일)</li>
+              <li>Lv.1 일반 유저 열심히 플레이 시 일 0.1~0.5 USDT 환전</li>
               <li>유저 대회(100만 GP 예치·일 100명) 개설자 주간 순수익 ≈ 1.79 USDT</li>
             </ul>
           </div>
@@ -555,6 +556,175 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
     </section>
 
     <!-- ============================================================
+         Earnings & ROI Analysis FAQ
+         ============================================================ -->
+    <section id="faq" style="padding: 80px 0 30px;">
+      <style>
+        .faq-list { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin: 0 auto; }
+        .faq-item {
+          background: var(--bg-card); border: 1px solid var(--border-subtle);
+          border-radius: 16px; overflow: hidden; transition: border-color 0.2s;
+        }
+        .faq-item[open] { border-color: var(--border-gold); }
+        .faq-item summary {
+          list-style: none; cursor: pointer; padding: 18px 22px;
+          display: flex; align-items: center; justify-content: space-between; gap: 14px;
+          font-weight: 700; font-size: 1.02rem; color: #f8fafc;
+        }
+        .faq-item summary::-webkit-details-marker { display: none; }
+        .faq-item summary::after {
+          content: "+"; font-family: var(--font-mono); font-size: 1.2rem;
+          color: var(--gold); flex-shrink: 0; transition: transform 0.2s;
+        }
+        .faq-item[open] summary::after { content: "−"; color: var(--cyan); }
+        .faq-body {
+          padding: 0 22px 20px; color: var(--text-secondary); font-size: 0.92rem; line-height: 1.7;
+          border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;
+        }
+        .faq-table {
+          width: 100%; border-collapse: collapse; margin: 12px 0;
+          font-size: 0.85rem; background: rgba(4, 8, 18, 0.55); border-radius: 10px; overflow: hidden;
+        }
+        .faq-table th, .faq-table td {
+          padding: 9px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .faq-table th { color: var(--text-muted); font-weight: 600; font-size: 0.78rem; }
+        .faq-table td.num { font-family: var(--font-mono); text-align: right; }
+        .faq-table th.num { text-align: right; }
+        .faq-highlight {
+          margin-top: 10px; padding: 10px 14px; border-radius: 10px;
+          background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.22);
+          font-size: 0.84rem; color: #e2e8f0;
+        }
+      </style>
+      <div class="container">
+        <div class="section-header">
+          <span class="section-badge cyan">ECONOMY &amp; ROI FAQ</span>
+          <h2 class="section-title">수익률 분석 <span class="gradient-text-gold">자주 묻는 질문 (FAQ)</span></h2>
+          <p class="section-desc">
+            일반 유저의 일일 게임 플레이 환전 수익률과 유저 대회 유치자의 주간 예상 수익 구조를 투명하게 공개합니다.
+          </p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Q1. 레벨 1 일반 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
+            <div class="faq-body">
+              <p>
+                ONETORIA는 <strong>Lv.1 기준 <code>400,000 GP = 2,000 P = 1.00 USDT</code></strong> 환율(<code>GP→P: ⌊GP×Lv/200⌋</code>, <code>P→USDT: P/2,000</code>)을 적용합니다.
+                일반 게임은 일일 회차에 따라 입장료가 <code>100 → 200 → 300 ... 최대 2,000 GP</code>로 증가하며, 점수에 비례해 <strong>입장료의 최대 5배 GP 보상</strong>을 지급합니다.
+              </p>
+              <table class="faq-table">
+                <thead>
+                  <tr>
+                    <th>일일 플레이 기준 (Lv.1)</th>
+                    <th class="num">총 입장료</th>
+                    <th class="num">예상 순수익 GP</th>
+                    <th class="num">환전 가치 (USDT/일)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>가벼운 집중 (15판 · 평균 85%)</td>
+                    <td class="num">12,000 GP</td>
+                    <td class="num text-gold">+39,536 GP</td>
+                    <td class="num text-emerald"><strong>≈ 0.10 USDT</strong></td>
+                  </tr>
+                  <tr>
+                    <td>꾸준한 플레이 (20판 · 평균 80%)</td>
+                    <td class="num">21,000 GP</td>
+                    <td class="num text-gold">+64,260 GP</td>
+                    <td class="num text-emerald"><strong>≈ 0.16 USDT</strong></td>
+                  </tr>
+                  <tr>
+                    <td>적극적 플레이 (30판 · 평균 85%)</td>
+                    <td class="num">41,000 GP</td>
+                    <td class="num text-gold">+135,090 GP</td>
+                    <td class="num text-emerald"><strong>≈ 0.34 USDT</strong></td>
+                  </tr>
+                  <tr>
+                    <td>하드코어 플레이 (38판+ · 고득점)</td>
+                    <td class="num">57,000 GP</td>
+                    <td class="num text-gold">+200,000 GP</td>
+                    <td class="num text-emerald"><strong>≈ 0.50 USDT</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="faq-highlight">
+                💡 <strong>최소 USDT 출금은 <code>1,000 P (0.50 USDT)</code></strong>부터 가능하므로, Lv.1 유저도 열심히 플레이하면 <strong>1~3일 만에 첫 USDT 출금</strong>을 신청할 수 있습니다.
+              </div>
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary>Q2. 유저 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
+            <div class="faq-body">
+              <p>
+                주당 최소 <strong>1,000,000 GP</strong>를 상금 풀로 예치해 대회를 열면, 참가비는 상금 풀의 <strong>0.35% (<code>3,500 GP</code>)</strong>로 자동 산정됩니다.
+                참가비의 <strong>70% (<code>2,450 GP</code>)는 개설자에게 즉시 정산</strong>되고, 나머지 30% (<code>1,050 GP</code>)는 공동 잭팟에 적립됩니다.
+                (손익분기점: 주간 <code>409회</code> 참여 / 일 약 59명)
+              </p>
+              <table class="faq-table">
+                <thead>
+                  <tr>
+                    <th>일일 참여자 (주간 누적)</th>
+                    <th class="num">개설자 총수익 (70%)</th>
+                    <th class="num">예치금 차감 순수익</th>
+                    <th class="num">Lv.1 환전 (USDT/주)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>하루 95명 (주 665회)</td>
+                    <td class="num">1,629,250 GP</td>
+                    <td class="num text-gold">+629,250 GP</td>
+                    <td class="num text-emerald"><strong>1.57 USDT / 주</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>하루 100명 (주 700회)</strong></td>
+                    <td class="num"><strong>1,715,000 GP</strong></td>
+                    <td class="num text-gold"><strong>+715,000 GP</strong></td>
+                    <td class="num text-emerald"><strong>1.79 USDT / 주</strong></td>
+                  </tr>
+                  <tr>
+                    <td>하루 105명 (주 735회)</td>
+                    <td class="num">1,800,750 GP</td>
+                    <td class="num text-gold">+800,750 GP</td>
+                    <td class="num text-emerald"><strong>2.00 USDT / 주</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="faq-highlight">
+                🏆 <strong>인플레이션 없는 폐쇄 루프 구조</strong>: 주간 700회 참여 시 참가비 총액 <code>2,450,000 GP</code>가 상위 10명 상금(74만 GP) · 공동 잭팟(99.5만 GP) · 개설자 순수익(71.5만 GP)으로 100% 투명하게 순환됩니다.
+              </div>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Q3. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
+            <div class="faq-body">
+              <p>
+                <code>GP → P</code> 교환 공식은 <code>⌊교환 GP × 레벨 / 200⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
+                예를 들어 같은 <code>400,000 GP</code>를 환전할 때 <strong>Lv.1은 1.00 USDT</strong>, <strong>Lv.2는 2.00 USDT</strong>, <strong>Lv.5(DAO 참여 등급)는 5.00 USDT</strong>로 교환됩니다.
+                게임·대회 플레이와 친구 초대(<code>+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회 유치 수익률이 함께 상승합니다.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Q4. 무료 연습 모드와 유료 보상 모드의 차이는 무엇인가요?</summary>
+            <div class="faq-body">
+              <p>
+                ONETORIA의 17종 아케이드·3D 게임은 모두 <strong>GP 소모 없는 무료 연습 모드</strong>를 지원합니다.
+                충분히 실력을 키운 뒤 유료 보상 모드로 전환하면 입장료에 비례한 최대 5배 GP 보상과 레벨 EXP, 그리고 주간 TOP 5 합산 랭킹 시상 자격이 동시에 부여됩니다.
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
          Early Access Waitlist CTA
          ============================================================ -->
     <section id="waitlist" class="waitlist-section">
@@ -634,6 +804,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
               <li><a href="#ecosystem">3대 자산 아키텍처</a></li>
               <li><a href="#games">통합 게임 허브</a></li>
               <li><a href="#calculator">레벨별 환전 시뮬레이터</a></li>
+              <li><a href="#faq">수익률 분석 FAQ</a></li>
               <li><a href="#treasury">USDT 금고 및 보안</a></li>
             </ul>
           </div>

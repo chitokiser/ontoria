@@ -215,7 +215,7 @@
       <h1>🎮 ONETORIA 독립 게임 허브</h1>
       <p>
         외부 플랫폼과 무관하게 <strong>ONETORIA 자체 Supabase 통합 원장(GP · P · EXP)</strong>으로 독립 구동되는 공식 게임 허브입니다.
-        모든 일반 게임은 <strong>일일 누적 회차에 따라 100 → 200 → 300 GP(최대 2,000 GP 상한)</strong>로 입장료가 증가하며, <strong>입장료의 최대 5배 비례 GP 보상</strong>(Lv.1 기준 일일 순수익 상한 200,000 GP = <strong>0.1~0.5 USDT/일</strong>)과 <strong>레벨 EXP</strong>를 즉시 지급합니다.
+        모든 일반 게임은 <strong>일일 누적 회차에 따라 100 → 200 → 300 GP(최대 2,000 GP)</strong>로 입장료가 증가하며, <strong>입장료의 최대 5배 비례 GP 보상</strong>(Lv.1 기준 열심히 플레이 시 <strong>일 0.1~0.5 USDT 환전</strong>)과 <strong>레벨 EXP</strong>를 즉시 지급합니다.
       </p>
       <div class="hub-badges">
         <span class="hub-badge live">100% ONETORIA INDEPENDENT</span>
@@ -234,8 +234,8 @@
             <strong class="text-cyan" id="hubMyLevel">Guest</strong>
           </div>
           <div class="my-ugp-item">
-            <small>오늘 플레이 / 순수익</small>
-            <strong id="hubTodayCount">0회 (0 / 200,000 GP)</strong>
+            <small>오늘 플레이</small>
+            <strong id="hubTodayCount">0회</strong>
           </div>
           <div class="my-ugp-item">
             <small>다음 일반 입장료</small>
@@ -251,7 +251,7 @@
 
       <div class="daily-rule-card">
         <div class="daily-rule-top">
-          <h2>📈 일일 단계적 입장료 &amp; 비례 보상 안내 (일반 게임 전용 · 최대 5배 · 일일 순수익 20만 GP 한도)</h2>
+          <h2>📈 일일 단계적 입장료 &amp; 비례 보상 안내 (일반 게임 전용 · 최대 5배)</h2>
           <span class="font-mono text-cyan" style="font-size: 0.76rem;">매일 00:00 (UTC+7) 회차 초기화</span>
         </div>
         <div class="daily-steps" id="dailySteps">
@@ -609,13 +609,11 @@
 
       if (status) {
         const count = Number(status.todayPlayCount || 0);
-        const todayNet = Number(status.todayNetGp || 0);
-        const dailyCap = Number(status.dailyMaxNetGp || 200000);
         const nextPlay = Number(status.nextPlayNo || 1);
         const nextFee = Number(status.nextEntryFeeGp || 100);
         const maxReward = Number(status.maxExpectedRewardGp || 500);
 
-        document.getElementById("hubTodayCount").textContent = `${count}회 (${todayNet.toLocaleString()} / ${dailyCap.toLocaleString()} GP)`;
+        document.getElementById("hubTodayCount").textContent = `${count}회`;
         document.getElementById("hubNextFee").textContent = `${nextFee.toLocaleString()} GP`;
         document.getElementById("hubMaxReward").textContent = `최대 ${maxReward.toLocaleString()} GP`;
 
