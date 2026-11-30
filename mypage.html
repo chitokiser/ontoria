@@ -28,6 +28,21 @@
   <style>
     .mp-wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
     .mp-wrap section[id], .mp-wrap form[id] { scroll-margin-top: 92px; }
+    .wl-badge { font-size: 0.74rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: rgba(244,63,94,0.12); color: #fda4af; }
+    .wl-badge.on { background: rgba(16,185,129,0.14); color: var(--emerald); }
+    .wl-badge.warn { background: rgba(245,197,66,0.14); color: var(--gold-light); }
+    .wl-grid { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: 12px; }
+    .wl-box { padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); min-width: 0; }
+    .wl-label { font-size: 0.74rem; color: var(--text-muted); margin-bottom: 6px; }
+    .wl-addr { font-size: 0.86rem; color: #f8fafc; word-break: break-all; line-height: 1.45; }
+    .wl-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .wl-line { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--text-secondary); padding: 2px 0; }
+    .wl-line strong { color: #f8fafc; }
+    .wl-match { font-size: 0.76rem; margin-top: 6px; line-height: 1.45; }
+    .wl-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .wl-inline { font-size: 0.76rem; color: var(--text-secondary); margin: 6px 0 10px; }
+    .wl-inline strong { font-family: var(--font-mono); color: var(--cyan); }
+    @media (max-width: 780px) { .wl-grid { grid-template-columns: 1fr; } }
     .mp-vault-focus { animation: mpVaultFocus 2.4s ease-out 1; }
     @keyframes mpVaultFocus {
       0%, 35% { box-shadow: 0 0 0 2px var(--gold), 0 0 40px rgba(245, 197, 66, 0.45); }
@@ -176,6 +191,42 @@
         <div class="form-feedback" id="mpProfileFeedback"></div>
       </section>
 
+      <!-- 1.4. Connected Web3 Wallet (opBNB) -->
+      <section class="mp-card cyan" id="walletCard">
+        <div class="mp-sec-title">
+          <span>🔗 연결된 지갑 (opBNB Mainnet)</span>
+          <span class="wl-badge" id="wlStatusBadge">미연결</span>
+        </div>
+        <div class="wl-grid">
+          <div class="wl-box">
+            <div class="wl-label">연결된 지갑 주소</div>
+            <div class="wl-addr font-mono" id="wlAddress">지갑이 연결되지 않았습니다</div>
+            <div class="wl-actions" id="wlAddrActions" style="display:none;">
+              <button type="button" class="btn btn-ghost btn-sm" id="wlCopyBtn">📋 주소 복사</button>
+              <a class="btn btn-ghost btn-sm" id="wlScanLink" href="#" target="_blank" rel="noopener">opBNBScan ↗</a>
+            </div>
+          </div>
+          <div class="wl-box">
+            <div class="wl-label">네트워크 · 잔액</div>
+            <div class="wl-line"><span>네트워크</span><strong id="wlNetwork">-</strong></div>
+            <div class="wl-line"><span>USDT (opBNB)</span><strong class="font-mono text-emerald" id="wlUsdt">-</strong></div>
+            <div class="wl-line"><span>BNB (가스비)</span><strong class="font-mono" id="wlBnb">-</strong></div>
+          </div>
+          <div class="wl-box">
+            <div class="wl-label">ONETORIA 등록 수취 주소</div>
+            <div class="wl-addr font-mono" id="wlProfileAddr">미등록</div>
+            <div class="wl-match" id="wlMatch"></div>
+          </div>
+        </div>
+        <div class="wl-buttons">
+          <button type="button" class="btn btn-gold" id="wlConnectBtn">🦊 지갑 연결</button>
+          <button type="button" class="btn btn-cyan-outline" id="wlSwitchBtn" style="display:none;">🔁 opBNB로 네트워크 전환</button>
+          <button type="button" class="btn btn-cyan-outline" id="wlSaveBtn" style="display:none;">💾 이 주소를 수취 주소로 저장</button>
+          <button type="button" class="btn btn-ghost" id="wlRefreshBtn" style="display:none;">↻ 잔액 새로고침</button>
+        </div>
+        <div class="form-feedback" id="wlFeedback"></div>
+      </section>
+
       <!-- 1.5. Daily Missions (오늘의 미션) -->
       <section class="mp-card gold" id="dailyMissionCard">
         <div class="mp-sec-title">
@@ -269,6 +320,7 @@
           )의 <code>depositUsdtForP</code>를 호출하면 <strong>P와 보너스 EXP(<code>1 USDT = 100 EXP</code>)가 즉시 지급</strong>됩니다.<br />
           <span style="font-size:0.74rem; color:var(--text-muted);">🛡️ 어뷰징 방지: 보너스 EXP는 순입금(총 입금 − 총 출금) 증가분 기준으로 지급되며, 출금 후 24시간 내 재입금 시 EXP 지급이 제한됩니다.</span>
         </p>
+        <div class="wl-inline" data-wl-inline>🔗 입금할 지갑: <strong>지갑 미연결</strong></div>
         <form id="usdtDepositForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
             <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
@@ -355,6 +407,7 @@
           <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
           <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">Lv.2 이상 · 1,000 P = 0.95 USDT (수수료 5% · 최소 500 P)</span>
         </div>
+        <div class="wl-inline" data-wl-inline>🔗 연결된 지갑: <strong>지갑 미연결</strong></div>
         <form id="pToUsdtForm" class="mp-inline-form">
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWithdrawInput">신청 P 수량 (예상: <strong id="pWithdrawPreview" class="text-emerald">0.0000 USDT</strong>)</label>
@@ -363,6 +416,7 @@
           <div class="form-group" style="margin-bottom:0;">
             <label for="pWalletAddr">수취 opBNB 지갑 주소</label>
             <input class="form-control font-mono" id="pWalletAddr" type="text" placeholder="0x..." required />
+            <button type="button" class="smart-chip" id="pWalletUseConnected" style="margin-top:6px; display:none;">🔗 연결된 지갑 주소 사용</button>
           </div>
           <button class="btn btn-gold" type="submit" id="pWithdrawBtn">USDT 출금 신청</button>
         </form>
@@ -657,6 +711,7 @@
       document.getElementById("mpPBal").textContent = `${pBal.toLocaleString()} P`;
       document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT` + (pLocked > 0 ? ` (잠금 ${pLocked.toLocaleString()} P)` : "");
       smartRefresh();
+      syncWalletState();
       if (shouldFocusVault) focusVaultTarget({ pBal, exchGp });
 
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
@@ -1096,6 +1151,149 @@
     async function getAccessToken() {
       const { data } = await supabase.auth.getSession();
       return data?.session?.access_token || "";
+    }
+
+    // ============================================================
+    // 연결된 지갑 표시 (주소 · 네트워크 · USDT/BNB 잔액 · 수취 주소 일치 여부)
+    // ============================================================
+    const OPBNB_PUBLIC_RPC = "https://opbnb-mainnet-rpc.bnbchain.org";
+    let wlAddress = "";
+    let wlChainId = "";
+    const shortAddr = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
+
+    async function rpcCall(method, params) {
+      const res = await fetch(OPBNB_PUBLIC_RPC, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+      });
+      const j = await res.json();
+      if (j.error) throw new Error(j.error.message);
+      return j.result;
+    }
+    const fmtUnits18 = (hex, dp = 4) => {
+      const v = BigInt(hex || "0x0");
+      const base = 10n ** 18n;
+      const whole = v / base;
+      const frac = Number((v % base) / 10n ** BigInt(18 - dp)) / 10 ** dp;
+      return (Number(whole) + frac).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: dp });
+    };
+
+    async function refreshWalletBalances() {
+      if (!wlAddress) return;
+      document.getElementById("wlUsdt").textContent = "조회 중…";
+      document.getElementById("wlBnb").textContent = "조회 중…";
+      try {
+        const data = "0x70a08231" + wlAddress.slice(2).toLowerCase().padStart(64, "0");
+        const [usdtHex, bnbHex] = await Promise.all([
+          rpcCall("eth_call", [{ to: OPBNB_USDT_ADDRESS, data }, "latest"]),
+          rpcCall("eth_getBalance", [wlAddress, "latest"])
+        ]);
+        document.getElementById("wlUsdt").textContent = `${fmtUnits18(usdtHex)} USDT`;
+        const bnb = fmtUnits18(bnbHex, 5);
+        document.getElementById("wlBnb").textContent = `${bnb} BNB` + (BigInt(bnbHex || "0x0") === 0n ? " ⚠️ 가스비 필요" : "");
+      } catch {
+        document.getElementById("wlUsdt").textContent = "조회 실패";
+        document.getElementById("wlBnb").textContent = "조회 실패";
+      }
+    }
+
+    function renderWallet() {
+      const connected = !!wlAddress;
+      const onOpbnb = wlChainId.toLowerCase() === OPBNB_CHAIN_ID_HEX;
+      const profileAddr = (currentProfile?.wallet_address || "").trim();
+      const badge = document.getElementById("wlStatusBadge");
+      badge.className = "wl-badge" + (connected ? (onOpbnb ? " on" : " warn") : "");
+      badge.textContent = connected ? (onOpbnb ? `연결됨 · ${shortAddr(wlAddress)}` : "연결됨 · 네트워크 확인 필요") : (window.ethereum ? "미연결" : "지갑 없음");
+
+      document.getElementById("wlAddress").textContent = connected ? wlAddress : (window.ethereum ? "지갑이 연결되지 않았습니다" : "메타마스크 · Rabby 등 Web3 지갑을 설치해 주세요");
+      document.getElementById("wlAddrActions").style.display = connected ? "flex" : "none";
+      if (connected) document.getElementById("wlScanLink").href = `https://opbnbscan.com/address/${wlAddress}`;
+      document.getElementById("wlNetwork").textContent = connected
+        ? (onOpbnb ? "✅ opBNB Mainnet" : `⚠️ 다른 네트워크 (chainId ${parseInt(wlChainId || "0", 16)})`)
+        : "-";
+      if (!connected) { document.getElementById("wlUsdt").textContent = "-"; document.getElementById("wlBnb").textContent = "-"; }
+
+      document.getElementById("wlProfileAddr").textContent = profileAddr || "미등록 (출금 시 이 주소로 USDT를 받습니다)";
+      const match = document.getElementById("wlMatch");
+      const same = connected && profileAddr && profileAddr.toLowerCase() === wlAddress.toLowerCase();
+      if (!connected) match.innerHTML = "";
+      else if (same) match.innerHTML = '<span class="text-emerald">✅ 연결된 지갑과 수취 주소가 같습니다</span>';
+      else if (!profileAddr) match.innerHTML = '<span style="color:var(--gold-light);">수취 주소가 없습니다 · 아래 버튼으로 연결된 지갑을 저장하세요</span>';
+      else match.innerHTML = '<span style="color:var(--gold-light);">⚠️ 연결된 지갑과 수취 주소가 다릅니다 · USDT 수령은 수취 주소 지갑으로 연결해야 합니다</span>';
+
+      document.getElementById("wlConnectBtn").style.display = connected ? "none" : "inline-flex";
+      document.getElementById("wlSwitchBtn").style.display = connected && !onOpbnb ? "inline-flex" : "none";
+      document.getElementById("wlSaveBtn").style.display = connected && !same ? "inline-flex" : "none";
+      document.getElementById("wlRefreshBtn").style.display = connected ? "inline-flex" : "none";
+
+      document.querySelectorAll("[data-wl-inline] strong").forEach((el) => {
+        el.textContent = connected ? `${wlAddress}${onOpbnb ? "" : " (네트워크 전환 필요)"}` : "지갑 미연결 · 버튼을 누르면 연결됩니다";
+      });
+      const useBtn = document.getElementById("pWalletUseConnected");
+      const wInput = document.getElementById("pWalletAddr");
+      useBtn.style.display = connected && wInput.value.trim().toLowerCase() !== wlAddress.toLowerCase() ? "inline-block" : "none";
+      if (connected && !wInput.value.trim()) wInput.value = wlAddress;
+    }
+
+    async function syncWalletState() {
+      if (!window.ethereum) return renderWallet();
+      try {
+        const accounts = await window.ethereum.request({ method: "eth_accounts" });
+        wlAddress = accounts?.[0] || "";
+        wlChainId = wlAddress ? await window.ethereum.request({ method: "eth_chainId" }) : "";
+      } catch { wlAddress = ""; wlChainId = ""; }
+      renderWallet();
+      if (wlAddress) refreshWalletBalances();
+    }
+
+    async function connectWalletUi() {
+      const fb = document.getElementById("wlFeedback");
+      try {
+        const { address } = await connectOpBnbSigner();
+        wlAddress = address;
+        wlChainId = await window.ethereum.request({ method: "eth_chainId" });
+        fb.className = "form-feedback show success";
+        fb.textContent = `✅ 지갑 연결 완료: ${address}`;
+        renderWallet();
+        refreshWalletBalances();
+      } catch (err) {
+        fb.className = "form-feedback show error";
+        fb.textContent = err?.code === 4001 ? "지갑 연결을 취소했습니다." : (err?.message || "지갑 연결 실패");
+      }
+    }
+
+    document.getElementById("wlConnectBtn").addEventListener("click", connectWalletUi);
+    document.getElementById("wlSwitchBtn").addEventListener("click", connectWalletUi);
+    document.getElementById("wlRefreshBtn").addEventListener("click", refreshWalletBalances);
+    document.getElementById("wlCopyBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(wlAddress); showToast("📋 지갑 주소 복사 완료"); } catch { showToast(wlAddress); }
+    });
+    document.getElementById("pWalletUseConnected").addEventListener("click", () => {
+      document.getElementById("pWalletAddr").value = wlAddress;
+      renderWallet();
+    });
+    document.getElementById("pWalletAddr").addEventListener("input", renderWallet);
+    document.getElementById("wlSaveBtn").addEventListener("click", async () => {
+      const fb = document.getElementById("wlFeedback");
+      if (!wlAddress) return;
+      const { data, error } = await supabase.rpc("update_my_profile", {
+        p_nickname: (currentProfile?.nickname || "").trim(),
+        p_wallet_address: wlAddress
+      });
+      if (error || (data && data.ok === false)) {
+        fb.className = "form-feedback show error";
+        fb.textContent = data?.error || error?.message || "수취 주소 저장 실패";
+        return;
+      }
+      fb.className = "form-feedback show success";
+      fb.textContent = `✅ 수취 주소를 ${wlAddress} 로 저장했습니다`;
+      document.getElementById("pWalletAddr").value = wlAddress;
+      await loadMyPage();
+    });
+    if (window.ethereum?.on) {
+      window.ethereum.on("accountsChanged", () => syncWalletState());
+      window.ethereum.on("chainChanged", () => syncWalletState());
     }
 
     // USDT -> P Preview & Quick Buttons
