@@ -73,7 +73,7 @@ export async function mountDailyMissions(container, { onChange } = {}) {
     container.innerHTML = `
       <div class="dm-head">
         <div>
-          <div class="dm-progress-label"><strong>${claimed} / ${missions.length}</strong> 완료 · 오늘 최대 <span class="text-gold">${fmt(totalGp)} GP</span></div>
+          <div class="dm-progress-label"><strong>${claimed} / ${missions.length}</strong> 완료 · 오늘 최대 <span class="text-gold">${fmt(totalGp)} GP</span> <span class="dm-lv10">(Lv.10 기준 ≈ ${fmt(Math.floor(totalGp * 10 / 2000))} P)</span></div>
           <div class="dm-bar"><div class="dm-bar-fill" style="width:${pct}%"></div></div>
         </div>
         <span class="dm-reset font-mono">⏳ ${timeLeft(state.resetsAt)}</span>
@@ -144,6 +144,14 @@ export async function mountDailyMissions(container, { onChange } = {}) {
   await load();
   supabase?.auth.onAuthStateChange((evt) => {
     if (evt === "SIGNED_IN" || evt === "SIGNED_OUT") load();
+  });
+  // 미션 알림 모듈이 새 상태를 받으면(게임 완료 · 대회 참가 · 교환 · 알림 카드에서 보상 수령) 패널 즉시 갱신
+  window.addEventListener("onetoria:missions-state", (e) => {
+    const st = e.detail?.state;
+    if (st?.ok && st.missions) {
+      render(st);
+      if (e.detail.source === "notifier") onChange?.(st);
+    }
   });
   return { reload: load };
 }

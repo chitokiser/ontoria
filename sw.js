@@ -1,5 +1,5 @@
 /* ONETORIA Service Worker — PWA 설치 · 오프라인 대비 · 일일 미션 웹 푸시 */
-const VERSION = "onetoria-v1";
+const VERSION = "onetoria-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -61,8 +61,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // CSS / JS / 이미지 / 아이콘: 캐시를 먼저 보여주고 뒤에서 갱신
-  if (/\.(css|js|png|jpg|jpeg|webp|svg|webmanifest|woff2?)$/i.test(url.pathname)) {
+  // CSS / JS: 네트워크 우선 (배포 즉시 최신 코드), 오프라인일 때만 캐시
+  if (/\.(css|js|mjs|webmanifest)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // 이미지 / 아이콘 / 폰트: 캐시 우선, 뒤에서 갱신
+  if (/\.(png|jpg|jpeg|webp|svg|gif|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const network = fetch(req)

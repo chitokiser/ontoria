@@ -120,7 +120,7 @@ const FALLBACK_DAO_PROPOSALS = [
 /* ============================================================
    2. State
    ============================================================ */
-let selectedLevel = 5;
+let selectedLevel = 10; // 모든 보상 예시는 Lv.10 기준
 let currentGenre = "ALL";
 let loadedGames = [...FALLBACK_GAMES];
 let connectedWallet = localStorage.getItem("onetoria_wallet") || "";

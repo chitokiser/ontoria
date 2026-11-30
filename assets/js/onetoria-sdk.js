@@ -1,5 +1,6 @@
 // ONETORIA Game SDK v2.1 — Balanced Economy (Daily Fee 100..2,000 GP, 5x Max Reward, 200k GP Daily Net Cap)
 import { supabase, isConfigured } from "./supabase-init.js";
+import "./mission-notifier.js"; // 게임 완료 직후 미션 보상 알림
 
 const TARGET_SCORES = {
   tetris: 4000,

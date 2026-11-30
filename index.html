@@ -60,7 +60,7 @@
             "name": "회원 레벨이 올라가면 수익률이 얼마나 높아지나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GP에서 P로 교환하는 공식은 floor((GP - 5,000) * 레벨 / 2,000)으로 레벨에 비례해 교환 효율이 선형 증가합니다. 같은 2,000,000 GP라도 Lv.1은 약 0.95 USDT, Lv.10은 약 9.48 USDT로 출금됩니다."
+              "text": "GP에서 P로 교환하는 공식은 floor((GP - 5,000) * 레벨 / 2,000)으로 레벨에 비례해 교환 효율이 선형 증가합니다. Lv.10 기준 2,000,000 GP는 9,975 P(약 9.48 USDT)로 교환되며, 레벨이 2배가 되면 교환량도 2배가 됩니다."
             }
           },
           {
@@ -345,24 +345,24 @@
             </div>
             <div class="flow-arrow">
               <span class="arr">➜</span>
-              <span id="fa1Label">× Lv ÷ 2,000</span>
+              <span id="fa1Label">× 10 ÷ 2,000 (Lv.10)</span>
             </div>
             <div class="flow-node cyan" id="flowNode2">
               <div class="coin-orb p" id="fn2Orb">P</div>
               <span class="flow-step-tag">STEP 2</span>
               <div class="flow-node-title" id="fn2Title">🔵 교환 포인트 (P)</div>
-              <div class="flow-node-val text-cyan" id="fn2Val">1,000 P</div>
-              <div class="flow-node-sub" id="fn2Sub">레벨이 오를수록 P 수령량 증가</div>
+              <div class="flow-node-val text-cyan" id="fn2Val">2,000 P</div>
+              <div class="flow-node-sub" id="fn2Sub">Lv.10 기준 · 레벨이 오를수록 P 증가</div>
             </div>
             <div class="flow-arrow">
               <span class="arr">➜</span>
-              <span id="fa2Label">÷ 1,000</span>
+              <span id="fa2Label">÷ 1,000 × 0.95</span>
             </div>
             <div class="flow-node emerald" id="flowNode3">
               <div class="coin-orb usdt" id="fn3Orb">USDT</div>
               <span class="flow-step-tag">STEP 3</span>
               <div class="flow-node-title" id="fn3Title">💵 opBNB USDT 지갑 수령</div>
-              <div class="flow-node-val text-emerald" id="fn3Val">1.0000 USDT</div>
+              <div class="flow-node-val text-emerald" id="fn3Val">1.9000 USDT</div>
               <div class="flow-node-sub" id="fn3Sub">Lv.2 이상 · 최소 500 P (0.475 USDT) · 수수료 5%</div>
             </div>
           </div>
@@ -371,7 +371,7 @@
             <div class="flow-input-wrap">
               <label for="quickFlowInput" id="quickFlowLabel" style="font-size:0.84rem; font-weight:700; color:var(--gold-light);">환전할 GP 입력:</label>
               <input id="quickFlowInput" type="number" min="1" step="10000" value="400000" />
-              <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">GP (Lv.1 기준)</span>
+              <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">GP (Lv.10 기준)</span>
               <div id="quickFlowPresets" style="display:inline-flex; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="flow-chip-btn" data-val="40000">4만</button>
                 <button type="button" class="flow-chip-btn" data-val="200000">20만</button>
@@ -420,7 +420,8 @@
           function renderFlow() {
             const v = Math.max(0, Number(inp.value) || 0);
             if (mode === "out") {
-              const p = Math.floor(v / 2000);
+              const FLOW_LEVEL = 10; // 모든 보상 설명은 Lv.10 기준
+              const p = Math.floor((v * FLOW_LEVEL) / 2000);
               const usdt = Math.trunc(p * 0.95) / 1000; // 1,000 P = 0.95 USDT (출금 수수료 5%)
               orb1.className = "coin-orb gp"; orb1.textContent = "GP";
               orb3.className = "coin-orb usdt"; orb3.textContent = "USDT";
@@ -430,22 +431,22 @@
               document.getElementById("fn1Val").textContent = `${v.toLocaleString()} GP`;
               document.getElementById("fn1Val").className = "flow-node-val text-gold";
               document.getElementById("fn1Sub").textContent = "5,000 GP 초과분 즉시 교환 가능";
-              document.getElementById("fa1Label").textContent = "× Lv ÷ 2,000";
+              document.getElementById("fa1Label").textContent = "× 10 ÷ 2,000 (Lv.10)";
               document.getElementById("fn2Title").textContent = "🔵 교환 포인트 (P)";
               document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
-              document.getElementById("fn2Sub").textContent = "레벨이 오를수록 P 수령량 증가";
+              document.getElementById("fn2Sub").textContent = "Lv.10 기준 · 레벨이 오를수록 P 증가";
               document.getElementById("fa2Label").textContent = "÷ 1,000 × 0.95";
               document.getElementById("fn3Title").textContent = "💵 opBNB USDT 지갑 수령";
               document.getElementById("fn3Val").textContent = `${usdt.toFixed(4)} USDT`;
               document.getElementById("fn3Val").className = "flow-node-val text-emerald";
               document.getElementById("fn3Sub").textContent = "Lv.2 이상 · 최소 500 P (0.475 USDT) · 수수료 5%";
               lbl.textContent = "환전할 GP 입력:";
-              unit.textContent = "GP (Lv.1 기준)";
+              unit.textContent = "GP (Lv.10 기준)";
               cta.href = "./mypage.html#gpToPForm";
               cta.textContent = "💵 마이페이지에서 GP → P → USDT 환전하기 →";
             } else {
               const p = Math.floor(v * 1000);
-              const gp = p * 2000;
+              const gp = p * 200; // Lv.10 기준 1 P = 2,000 ÷ 10 = 200 GP
               orb1.className = "coin-orb usdt"; orb1.textContent = "USDT";
               orb3.className = "coin-orb gp"; orb3.textContent = "GP";
               node1.className = "flow-node emerald";
@@ -458,7 +459,7 @@
               document.getElementById("fn2Title").textContent = "🔵 P 자동 충전";
               document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
               document.getElementById("fn2Sub").textContent = "온체인 영수증 검증 후 즉시 적립";
-              document.getElementById("fa2Label").textContent = "× 2,000";
+              document.getElementById("fa2Label").textContent = "× 200 (Lv.10)";
               document.getElementById("fn3Title").textContent = "🟡 GP 즉시 전환 (게임·대회용)";
               document.getElementById("fn3Val").textContent = `${gp.toLocaleString()} GP`;
               document.getElementById("fn3Val").className = "flow-node-val text-gold";
@@ -538,7 +539,7 @@
             </p>
             <ul class="asset-list">
               <li>공식: P = ⌊(GP - 5,000) × Level / 2,000⌋</li>
-              <li>P → GP 역교환: 1 P = 2,000 GP (즉시 전환)</li>
+              <li>P → GP 역교환: 1 P = 2,000 ÷ Lv GP (Lv.10 기준 200 GP, 즉시 전환)</li>
               <li>USDT 입금 P 충전: 1 USDT = 1,000 P (opBNB)</li>
             </ul>
           </div>
@@ -643,7 +644,7 @@
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🪙 P → GP 전환</div>
-              <strong class="font-mono text-gold" style="font-size:1.02rem;">1 P = 2,000 GP</strong>
+              <strong class="font-mono text-gold" style="font-size:1.02rem;">1 P = 200 GP (Lv.10)</strong>
               <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">충전한 P를 게임·대회용 GP로 즉시 전환</div>
             </div>
           </div>
@@ -1051,7 +1052,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
                   </tr>
                   <tr>
                     <td><strong>🪙 P → GP 충전</strong></td>
-                    <td class="num text-gold"><strong>1 P = 2,000 GP</strong></td>
+                    <td class="num text-gold"><strong>1 P = 2,000 ÷ Lv GP (Lv.10: 200 GP)</strong></td>
                     <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환</td>
                   </tr>
                 </tbody>
@@ -1160,7 +1161,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             <div class="faq-body">
               <p>
                 <code>GP → P</code> 교환 공식은 <code>⌊(GP - 5,000) × 레벨 / 2,000⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
-                예를 들어 같은 <code>2,000,000 GP</code>를 환전할 때 <strong>Lv.1은 약 0.95 USDT</strong>, <strong>Lv.5(DAO 참여 등급)는 약 4.74 USDT</strong>, <strong>Lv.10은 약 9.48 USDT</strong>로 출금됩니다. (출금 수수료 5% 반영)
+                ONETORIA의 모든 보상 예시는 <strong>Lv.10 기준</strong>입니다. <strong>Lv.10은 <code>2,000,000 GP</code> → <code>9,975 P</code> → 약 9.48 USDT</strong>로 출금되며(수수료 5% 반영), 같은 GP라도 Lv.20은 약 2배, Lv.5는 약 절반으로 교환됩니다.
                 게임·대회 플레이와 친구 초대(<code>+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회 유치 수익률이 함께 상승합니다.
               </p>
             </div>
@@ -1413,5 +1414,6 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
     mountDailyMissions(document.getElementById("dailyMissionPanel"));
   </script>
   <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/mission-notifier.js"></script>
 </body>
 </html>

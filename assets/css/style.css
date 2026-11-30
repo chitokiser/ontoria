@@ -2177,3 +2177,16 @@ a.vault-plate-chain:hover { background: rgba(0, 229, 255, 0.12); }
   .dm-action { width: 100%; padding-left: 48px; }
   .dm-action .btn { width: 100%; }
 }
+.dm-lv10 { font-size: 0.74rem; color: var(--text-muted); }
+
+/* 반자동 유효값 입력 힌트 */
+.smart-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.72rem; }
+.smart-range { color: var(--text-muted); font-family: var(--font-mono); }
+.smart-range.warn { color: var(--gold-light); font-family: inherit; }
+.smart-note { width: 100%; color: var(--cyan); }
+.smart-note strong { color: var(--gold-light); }
+.smart-chip {
+  border: 1px solid var(--border-subtle); background: rgba(255, 255, 255, 0.04); color: var(--text-secondary);
+  border-radius: 999px; padding: 2px 9px; font-size: 0.7rem; font-family: var(--font-mono); cursor: pointer;
+}
+.smart-chip:hover { border-color: var(--cyan); color: var(--cyan); }
