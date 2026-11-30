@@ -136,24 +136,25 @@
       <div class="container hero-grid">
         <div>
           <div class="hero-tag-row">
-            <span class="hero-pill">⚡ opBNB Chain · Economy v1.0</span>
+            <span class="hero-pill">⚡ opBNB Mainnet · 실시간 USDT 충전 &amp; 환전</span>
             <span class="hero-pill cyan">🎁 가입 즉시 5,000 GP 지급</span>
           </div>
 
-          <p class="hero-slogan">PLAY · GP → P → USDT · DAO</p>
+          <p class="hero-slogan">PLAY · GP ↔ P ↔ USDT · DAO</p>
           <h1 class="hero-title">
             게임으로 <span class="gradient-text-gold">GP</span>를 모으고,<br />
-            레벨업해 <span class="gradient-text-cyan">P · USDT</span>로,<br />
-            Lv.5부터 <span class="gradient-text-gold">DAO</span>로.
+            <span class="gradient-text-cyan">P</span>로 바꿔 <span class="gradient-text-gold">USDT</span> 환전,<br />
+            필요할 땐 <span class="gradient-text-cyan">USDT</span>로 즉시 충전.
           </h1>
           <p class="hero-desc">
-            모든 게임의 경제적 가치를 하나로 통합합니다. 게임 참여와 유저 개설 대회로 <strong>GP</strong>를 획득하고,
-            <strong>EXP</strong>로 레벨을 올려 더 유리한 비율로 <strong>P → USDT</strong>로 정산하세요.
+            게임과 유저 대회로 획득한 <strong>GP</strong>를 <strong>P</strong>로 교환해 <strong>opBNB USDT</strong>로 지갑에 즉시 출금하고,
+            반대로 <strong>USDT를 입금해 P·GP를 즉시 충전</strong>할 수 있는 양방향 Web3 게임 경제 플랫폼입니다.
           </p>
 
           <div class="hero-cta-group">
             <a href="./games.html" class="btn btn-gold btn-lg">🎮 지금 바로 게임 플레이</a>
-            <a href="./tournaments.html" class="btn btn-cyan-outline btn-lg">🏆 유저 대회 · 잭팟 보기</a>
+            <a href="./mypage.html#usdtDepositCard" class="btn btn-cyan-outline btn-lg">💳 P 충전 · USDT 환전</a>
+            <a href="./tournaments.html" class="btn btn-ghost btn-lg">🏆 유저 대회 · 잭팟</a>
           </div>
 
           <div class="hero-metrics">
@@ -178,22 +179,218 @@
           </div>
 
           <div class="floating-stat top-left">
-            <div class="floating-icon">UGP</div>
+            <div class="floating-icon">환전</div>
             <div>
-              <div style="font-weight: 800; font-size: 0.9rem;">가스비 0원 내부 원장</div>
-              <div style="font-size: 0.75rem; color: var(--text-secondary);">이중 분개 · Anti-Cheat 검증</div>
+              <div style="font-weight: 800; font-size: 0.9rem;">GP → P → USDT 즉시 출금</div>
+              <div style="font-size: 0.75rem; color: var(--text-secondary);">Lv.1 기준 40만 GP = 1,000 P = 1 USDT</div>
             </div>
           </div>
 
           <div class="floating-stat bottom-right">
-            <div class="floating-icon">DAO</div>
+            <div class="floating-icon">충전</div>
             <div>
-              <div style="font-weight: 800; font-size: 0.9rem;">USDT 온체인 금고</div>
-              <div style="font-size: 0.75rem; color: var(--text-secondary);">멀티시그 · 중복 지급 차단</div>
+              <div style="font-weight: 800; font-size: 0.9rem;">USDT → P → GP 자동 충전</div>
+              <div style="font-size: 0.75rem; color: var(--text-secondary);">1 USDT = 950 P · opBNB 온체인 금고</div>
             </div>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ============================================================
+         Intuitive 2-Way Exchange & Charge Flow Hub (GP <-> P <-> USDT)
+         ============================================================ -->
+    <section id="exchange-flow" style="padding: 16px 0 56px;">
+      <style>
+        .flow-hub {
+          background: linear-gradient(145deg, rgba(12, 22, 46, 0.94), rgba(16, 16, 42, 0.94));
+          border: 1px solid rgba(245, 197, 66, 0.36);
+          border-radius: 22px; padding: 26px 24px;
+          box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+        }
+        .flow-hub-top {
+          display: flex; justify-content: space-between; align-items: center;
+          flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+        }
+        .flow-tabs { display: inline-flex; gap: 8px; background: rgba(4, 8, 18, 0.7); padding: 5px; border-radius: 12px; border: 1px solid var(--border-subtle); }
+        .flow-tab {
+          border: none; border-radius: 9px; padding: 9px 16px; cursor: pointer;
+          font-weight: 800; font-size: 0.86rem; background: transparent; color: var(--text-secondary);
+          transition: all 0.2s;
+        }
+        .flow-tab.active-out { background: linear-gradient(135deg, #f5c542, #d97706); color: #050a14; }
+        .flow-tab.active-in  { background: linear-gradient(135deg, #00e5ff, #0284c7); color: #04101f; }
+        .flow-steps {
+          display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center;
+          margin-bottom: 18px;
+        }
+        .flow-node {
+          background: rgba(4, 10, 24, 0.78); border: 1px solid var(--border-subtle);
+          border-radius: 16px; padding: 16px; text-align: center;
+        }
+        .flow-node.gold { border-color: rgba(245, 197, 66, 0.45); }
+        .flow-node.cyan { border-color: rgba(0, 229, 255, 0.45); }
+        .flow-node.emerald { border-color: rgba(52, 211, 153, 0.5); }
+        .flow-step-tag {
+          display: inline-block; font-family: var(--font-mono); font-size: 0.68rem;
+          padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.07);
+          color: var(--text-muted); margin-bottom: 6px;
+        }
+        .flow-node-title { font-size: 0.94rem; font-weight: 800; margin-bottom: 4px; color: #f8fafc; }
+        .flow-node-val { font-family: var(--font-mono); font-size: 1.18rem; font-weight: 900; margin: 4px 0; }
+        .flow-node-sub { font-size: 0.74rem; color: var(--text-secondary); }
+        .flow-arrow {
+          display: flex; flex-direction: column; align-items: center; gap: 2px;
+          font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold-light);
+        }
+        .flow-arrow span.arr { font-size: 1.35rem; line-height: 1; }
+        .flow-interactive-bar {
+          display: flex; align-items: center; justify-content: space-between;
+          flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-radius: 14px;
+          background: rgba(4, 10, 24, 0.72); border: 1px solid rgba(255,255,255,0.09);
+        }
+        .flow-input-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .flow-input-wrap input {
+          width: 150px; padding: 8px 12px; border-radius: 10px;
+          border: 1px solid var(--border-cyan); background: rgba(8, 16, 36, 0.9);
+          color: #f8fafc; font-family: var(--font-mono); font-weight: 700; font-size: 0.94rem;
+        }
+        @media (max-width: 820px) {
+          .flow-steps { grid-template-columns: 1fr; }
+          .flow-arrow { transform: rotate(90deg); margin: 2px 0; }
+        }
+      </style>
+      <div class="container">
+        <div class="flow-hub">
+          <div class="flow-hub-top">
+            <div>
+              <span class="section-badge cyan" style="margin-bottom:6px;">2-WAY INSTANT BRIDGE · opBNB</span>
+              <h2 style="font-size:1.35rem; margin:4px 0 2px;">한눈에 보는 <span class="gradient-text-gold">GP ↔ P ↔ USDT</span> 환전 · 충전 흐름</h2>
+              <p style="font-size:0.84rem; color:var(--text-secondary); margin:0;">
+                게임으로 번 GP를 P로 바꿔 USDT로 출금하거나, USDT를 입금해 P·GP를 바로 충전할 수 있습니다.
+              </p>
+            </div>
+            <div class="flow-tabs" role="tablist">
+              <button type="button" class="flow-tab active-out" id="flowTabOut">💵 환전하기 (GP → P → USDT)</button>
+              <button type="button" class="flow-tab" id="flowTabIn">💳 충전하기 (USDT → P → GP)</button>
+            </div>
+          </div>
+
+          <div class="flow-steps" id="flowStepsVisual">
+            <div class="flow-node gold" id="flowNode1">
+              <span class="flow-step-tag">STEP 1</span>
+              <div class="flow-node-title" id="fn1Title">🎮 보유 GP (게임·대회 획득)</div>
+              <div class="flow-node-val text-gold" id="fn1Val">400,000 GP</div>
+              <div class="flow-node-sub" id="fn1Sub">5,000 GP 초과분 즉시 교환 가능</div>
+            </div>
+            <div class="flow-arrow">
+              <span class="arr">➜</span>
+              <span id="fa1Label">× Lv ÷ 400</span>
+            </div>
+            <div class="flow-node cyan" id="flowNode2">
+              <span class="flow-step-tag">STEP 2</span>
+              <div class="flow-node-title" id="fn2Title">🔵 교환 포인트 (P)</div>
+              <div class="flow-node-val text-cyan" id="fn2Val">1,000 P</div>
+              <div class="flow-node-sub" id="fn2Sub">레벨이 오를수록 P 수령량 증가</div>
+            </div>
+            <div class="flow-arrow">
+              <span class="arr">➜</span>
+              <span id="fa2Label">÷ 1,000</span>
+            </div>
+            <div class="flow-node emerald" id="flowNode3">
+              <span class="flow-step-tag">STEP 3</span>
+              <div class="flow-node-title" id="fn3Title">💵 opBNB USDT 지갑 수령</div>
+              <div class="flow-node-val text-emerald" id="fn3Val">1.0000 USDT</div>
+              <div class="flow-node-sub" id="fn3Sub">최소 500 P (0.50 USDT) · 지갑 즉시 클레임</div>
+            </div>
+          </div>
+
+          <div class="flow-interactive-bar">
+            <div class="flow-input-wrap">
+              <label for="quickFlowInput" id="quickFlowLabel" style="font-size:0.84rem; font-weight:700; color:var(--gold-light);">환전할 GP 입력:</label>
+              <input id="quickFlowInput" type="number" min="1" step="10000" value="400000" />
+              <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">GP (Lv.1 기준)</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="./mypage.html#gpToPForm" id="quickFlowCta" class="btn btn-gold btn-sm">💵 마이페이지에서 GP → P → USDT 환전하기 →</a>
+              <a href="./mypage.html#usdtDepositCard" class="btn btn-cyan-outline btn-sm">💳 USDT로 P 충전하기</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          let mode = "out"; // 'out': GP->P->USDT | 'in': USDT->P->GP
+          const tabOut = document.getElementById("flowTabOut");
+          const tabIn = document.getElementById("flowTabIn");
+          const inp = document.getElementById("quickFlowInput");
+          const lbl = document.getElementById("quickFlowLabel");
+          const unit = document.getElementById("quickFlowUnit");
+          const cta = document.getElementById("quickFlowCta");
+
+          function renderFlow() {
+            const v = Math.max(0, Number(inp.value) || 0);
+            if (mode === "out") {
+              const p = Math.floor(v / 400);
+              const usdt = p / 1000;
+              document.getElementById("fn1Title").textContent = "🎮 보유 GP (게임·대회 획득)";
+              document.getElementById("fn1Val").textContent = `${v.toLocaleString()} GP`;
+              document.getElementById("fn1Sub").textContent = "5,000 GP 초과분 즉시 교환 가능";
+              document.getElementById("fa1Label").textContent = "× Lv ÷ 400";
+              document.getElementById("fn2Title").textContent = "🔵 교환 포인트 (P)";
+              document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
+              document.getElementById("fn2Sub").textContent = "레벨이 오를수록 P 수령량 증가";
+              document.getElementById("fa2Label").textContent = "÷ 1,000";
+              document.getElementById("fn3Title").textContent = "💵 opBNB USDT 지갑 수령";
+              document.getElementById("fn3Val").textContent = `${usdt.toFixed(4)} USDT`;
+              document.getElementById("fn3Sub").textContent = "최소 500 P (0.50 USDT) · 지갑 즉시 클레임";
+              lbl.textContent = "환전할 GP 입력:";
+              unit.textContent = "GP (Lv.1 기준)";
+              cta.href = "./mypage.html#gpToPForm";
+              cta.textContent = "💵 마이페이지에서 GP → P → USDT 환전하기 →";
+            } else {
+              const p = Math.floor(v * 950);
+              const gp = p * 400;
+              document.getElementById("fn1Title").textContent = "🦊 opBNB USDT 입금";
+              document.getElementById("fn1Val").textContent = `${v.toLocaleString()} USDT`;
+              document.getElementById("fn1Sub").textContent = "메타마스크로 공식 금고 컨트랙트 입금";
+              document.getElementById("fa1Label").textContent = "× 950";
+              document.getElementById("fn2Title").textContent = "🔵 P 자동 충전";
+              document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
+              document.getElementById("fn2Sub").textContent = "온체인 영수증 검증 후 즉시 적립";
+              document.getElementById("fa2Label").textContent = "× 400";
+              document.getElementById("fn3Title").textContent = "🟡 GP 즉시 전환 (게임·대회용)";
+              document.getElementById("fn3Val").textContent = `${gp.toLocaleString()} GP`;
+              document.getElementById("fn3Sub").textContent = "게임 플레이 · 유저 대회 상금 예치 바로 사용";
+              lbl.textContent = "충전할 USDT 입력:";
+              unit.textContent = "USDT (opBNB)";
+              cta.href = "./mypage.html#usdtDepositCard";
+              cta.textContent = "💳 마이페이지에서 USDT 입금하고 P 충전하기 →";
+            }
+          }
+
+          tabOut.addEventListener("click", () => {
+            mode = "out";
+            tabOut.className = "flow-tab active-out";
+            tabIn.className = "flow-tab";
+            inp.step = "10000";
+            inp.min = "400";
+            inp.value = "400000";
+            renderFlow();
+          });
+          tabIn.addEventListener("click", () => {
+            mode = "in";
+            tabIn.className = "flow-tab active-in";
+            tabOut.className = "flow-tab";
+            inp.step = "1";
+            inp.min = "0.01";
+            inp.value = "10";
+            renderFlow();
+          });
+          inp.addEventListener("input", renderFlow);
+          renderFlow();
+        })();
+      </script>
     </section>
 
     <!-- ============================================================
