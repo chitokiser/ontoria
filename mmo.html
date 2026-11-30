@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenMMO 접속 중… | ONETORIA</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#050a18" />
+  <link rel="icon" type="image/png" href="/assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <style>
+    .mmo-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; text-align: center; }
+    .mmo-card { width: 100%; max-width: 440px; padding: 30px 24px; border-radius: 24px; background: var(--bg-card); border: 1px solid var(--border-gold); }
+    .mmo-card img { width: 84px; height: 84px; border-radius: 18px; margin-bottom: 14px; }
+    .mmo-spin { width: 34px; height: 34px; margin: 14px auto; border-radius: 50%; border: 3px solid rgba(0,229,255,0.2); border-top-color: var(--cyan); animation: mmoSpin 0.9s linear infinite; }
+    @keyframes mmoSpin { to { transform: rotate(360deg); } }
+    .mmo-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+  <main class="mmo-wrap">
+    <div class="mmo-card">
+      <img src="/assets/icons/icon-192.png" alt="ONETORIA" />
+      <h1 style="font-size:1.25rem; margin-bottom:6px;">⚔️ ONETORIA OpenMMO</h1>
+      <p id="mmoMsg" style="color:var(--text-secondary); font-size:0.9rem; margin:0;">게임 서버에 연결하는 중입니다…</p>
+      <div class="mmo-spin" id="mmoSpin"></div>
+      <div class="mmo-btns" id="mmoBtns" style="display:none;">
+        <button type="button" class="btn btn-gold" onclick="location.reload()">🔄 다시 시도</button>
+        <a class="btn btn-cyan-outline" id="mmoForce" href="#" rel="noopener">⚔️ 그래도 접속해 보기</a>
+        <a class="btn btn-cyan-outline" href="/games.html">🎮 다른 게임 하러 가기</a>
+        <a class="btn btn-ghost" href="/mypage.html">👤 마이페이지</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ================================================================
+    // ★ OpenMMO 서버 주소 — 터널 / 서버 주소가 바뀌면 이 한 줄만 고치세요 ★
+    //   (cloudflared 임시 터널은 재시작할 때마다 주소가 바뀝니다)
+    // ================================================================
+    const MMO_SERVER_URL = "https://determining-travelers-sheer-adjust.trycloudflare.com/";
+
+    const msg = document.getElementById("mmoMsg");
+    document.getElementById("mmoForce").href = MMO_SERVER_URL;
+    const showOffline = () => {
+      document.getElementById("mmoSpin").style.display = "none";
+      document.getElementById("mmoBtns").style.display = "flex";
+      msg.innerHTML = "🛠️ 지금은 OpenMMO 서버가 <strong>점검 중</strong>입니다.<br />잠시 후 다시 시도해 주세요. (다른 게임과 미션은 정상 이용 가능)";
+    };
+
+    // 서버가 살아 있는지 확인: 게임 서버의 이미지(favicon)가 실제로 로드되면 이동
+    // (터널이 꺼지면 Cloudflare 오류 페이지가 와서 이미지 로드가 실패함)
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      msg.textContent = "연결 성공! 게임으로 이동합니다…";
+      location.replace(MMO_SERVER_URL);
+    };
+    const fail = () => {
+      if (done) return;
+      done = true;
+      showOffline();
+    };
+    const probe = new Image();
+    probe.onload = go;
+    probe.onerror = fail;
+    probe.src = MMO_SERVER_URL.replace(/\/?$/, "/") + "favicon.ico?t=" + Date.now();
+    setTimeout(fail, 7000);
+  </script>
+</body>
+</html>
