@@ -110,7 +110,7 @@
         <li><a href="./games.html" class="nav-link-highlight">🎮 게임</a></li>
         <li><a href="./tournaments.html">🏆 대회·잭팟</a></li>
         <li><a href="#calculator">GP→P→USDT</a></li>
-        <li><a href="#faq">수익률 FAQ</a></li>
+        <li><a href="#faq">FAQ</a></li>
         <li><a href="#dao">DAO</a></li>
         <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤 마이페이지</a></li>
         <li class="mobile-only-nav"><a href="./tournaments.html" class="btn btn-gold btn-sm" style="width:100%;">🏆 주간 대회·잭팟</a></li>
@@ -942,16 +942,69 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
       </style>
       <div class="container">
         <div class="section-header">
-          <span class="section-badge cyan">ECONOMY &amp; ROI FAQ</span>
-          <h2 class="section-title">수익률 분석 <span class="gradient-text-gold">자주 묻는 질문 (FAQ)</span></h2>
+          <span class="section-badge cyan">ONETORIA PLATFORM FAQ</span>
+          <h2 class="section-title">ONETORIA 플랫폼 <span class="gradient-text-gold">자주 묻는 질문 (FAQ)</span></h2>
           <p class="section-desc">
-            일반 유저의 일일 게임 플레이 환전 수익률과 유저 대회 유치자의 주간 예상 수익 구조를 투명하게 공개합니다.
+            가입·게임 플레이·GP/P/USDT 충전 및 환전·유저 대회·DAO 거버넌스·온체인 보안까지 ONETORIA의 모든 이용 방법을 한눈에 확인하세요.
           </p>
         </div>
 
         <div class="faq-list">
           <details class="faq-item" open>
-            <summary>Q1. 레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
+            <summary>Q1. ONETORIA는 어떤 플랫폼이며, 가입 시 어떤 혜택이 있나요?</summary>
+            <div class="faq-body">
+              <p>
+                ONETORIA는 <strong>17종 웹 아케이드·3D 게임(F-22 도그파이트, 3D 탱크, HexGL 레이싱, 테트리스, 2048 등)</strong>을 하나의 통합 계정과 <strong>GP · P · USDT · EXP</strong> 통합 원장으로 연결한 opBNB 기반 글로벌 Web3 게임 플랫폼입니다.
+                가입 즉시 <strong>5,000 GP 기본 준비금</strong>이 지급되며, 친구 초대 성공 시 추천인에게 <strong>+5,000 EXP + 5,000 GP</strong>가 자동 적립됩니다.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary>Q2. GP · P · USDT 충전 및 환전 비율과 이용 방법은 어떻게 되나요?</summary>
+            <div class="faq-body">
+              <p>
+                마이페이지에서 <strong>양방향 즉시 교환·충전·출금</strong>을 모두 지원합니다.
+              </p>
+              <table class="faq-table">
+                <thead>
+                  <tr>
+                    <th>구분</th>
+                    <th>교환 공식 / 비율</th>
+                    <th>설명</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>💳 P 충전 (USDT → P)</strong></td>
+                    <td class="num text-emerald"><strong>1 USDT = 950 P + 100 EXP</strong></td>
+                    <td>opBNB 메타마스크 입금 시 자동 충전 (순입금 기준 EXP 지급)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>💵 USDT 출금 (P → USDT)</strong></td>
+                    <td class="num text-emerald"><strong>1,000 P = 1 USDT</strong></td>
+                    <td>최소 500 P (0.50 USDT) · EIP-712 바우처로 지갑 즉시 수령</td>
+                  </tr>
+                  <tr>
+                    <td><strong>🔄 GP → P 교환</strong></td>
+                    <td class="num text-cyan"><strong>⌊(GP - 5,000) × Lv ÷ 2,000⌋</strong></td>
+                    <td>최소 5,000 GP 유지 · 레벨 상승에 따라 교환 효율 증가</td>
+                  </tr>
+                  <tr>
+                    <td><strong>🪙 P → GP 충전</strong></td>
+                    <td class="num text-gold"><strong>1 P = 2,000 GP</strong></td>
+                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="faq-highlight">
+                🛡️ <strong>충전 EXP 어뷰징 방지</strong>: USDT 충전 보너스 EXP(<code>1 USDT = 100 EXP</code>)는 순입금(총 입금 − 총 출금) 증가분 기준으로 지급되며, 출금 후 24시간 내 재입금 시 보너스 EXP 지급이 제한됩니다.
+              </div>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Q3. 레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
             <div class="faq-body">
               <p>
                 ONETORIA는 <strong><code>GP→P: ⌊(GP - 5,000) × Lv / 2,000⌋</code></strong>, <strong><code>P→USDT 출금: P / 1,000</code></strong>, <strong><code>USDT→P 충전: USDT × 950 (+100 EXP)</code></strong> 환율을 적용합니다.
@@ -999,8 +1052,8 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
             </div>
           </details>
 
-          <details class="faq-item" open>
-            <summary>Q2. 레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
+          <details class="faq-item">
+            <summary>Q4. 레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
             <div class="faq-body">
               <p>
                 주당 최소 <strong>1,000,000 GP</strong>를 상금 풀로 예치해 대회를 열면, 참가비는 상금 풀의 <strong>0.35% (<code>3,500 GP</code>)</strong>로 자동 산정됩니다.
@@ -1044,7 +1097,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
           </details>
 
           <details class="faq-item">
-            <summary>Q3. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
+            <summary>Q5. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
             <div class="faq-body">
               <p>
                 <code>GP → P</code> 교환 공식은 <code>⌊(GP - 5,000) × 레벨 / 2,000⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
@@ -1055,11 +1108,21 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
           </details>
 
           <details class="faq-item">
-            <summary>Q4. 무료 연습 모드와 유료 보상 모드의 차이는 무엇인가요?</summary>
+            <summary>Q6. 무료 연습 모드와 유료 보상 모드의 차이는 무엇인가요?</summary>
             <div class="faq-body">
               <p>
-                ONETORIA의 17종 아케이드·3D 게임은 모두 <strong>GP 소모 없는 무료 연습 모드</strong>를 지원합니다.
-                충분히 실력을 키운 뒤 유료 보상 모드로 전환하면 입장료에 비례한 최대 5배 GP 보상과 레벨 EXP, 그리고 주간 TOP 5 합산 랭킹 시상 자격이 동시에 부여됩니다.
+                ONETORIA의 17종 아케이드·3D 게임은 모두 <strong>GP 소모 없는 무료 연습 모드</strong>와 <strong>전체화면 플레이</strong>를 지원합니다.
+                충분히 실력을 키운 뒤 유료 보상 모드로 전환하면 도전 시 입장료 차감 내역과 결산 시 획득 GP·순수익 영수증이 실시간으로 표시되며, 레벨 EXP와 주간 TOP 5 합산 랭킹 시상 자격이 동시에 부여됩니다.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Q7. DAO 거버넌스 참여 자격과 온체인 USDT 금고 보안은 어떻게 되나요?</summary>
+            <div class="faq-body">
+              <p>
+                누적 <strong>300,000 EXP (Lv.5 이상)</strong> 달성 시 공동 잭팟 집행과 경제 정책을 결정하는 <strong>ONETORIA DAO 투표</strong>에 참여할 수 있습니다.
+                또한 opBNB Mainnet에 배포된 공식 금고 컨트랙트(<code>0x50b15285c20595DF6fE256FBEd55b4634AC3e54A</code>)는 <strong>3-of-5 멀티시그 가디언 승인</strong> 없이는 자금 인출이 불가능하며, 개인/전체 일일 출금 한도와 긴급 정지(Pause) 서킷브레이커로 안전하게 보호됩니다.
               </p>
             </div>
           </details>
@@ -1147,7 +1210,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} UGP 
               <li><a href="#ecosystem">3대 자산 아키텍처</a></li>
               <li><a href="#games">통합 게임 허브</a></li>
               <li><a href="#calculator">레벨별 환전 시뮬레이터</a></li>
-              <li><a href="#faq">수익률 분석 FAQ</a></li>
+              <li><a href="#faq">자주 묻는 질문 (FAQ)</a></li>
               <li><a href="#treasury">USDT 금고 및 보안</a></li>
             </ul>
           </div>
