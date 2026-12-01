@@ -138,7 +138,7 @@
     <label>반전 <input type="checkbox" id="mi"></label>
     <input id="f" type="button" value="FULLSCREEN">
   </div>
-  <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a> · AK-47: <a href="https://plewr.itch.io/psx-style-ak-47-model" target="_blank" rel="noopener">Plewr</a> (CC0) · M24: <a href="https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0" target="_blank" rel="noopener">Wonky</a> (CC BY 4.0)</div>
+  <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a> · AK-47: <a href="https://plewr.itch.io/psx-style-ak-47-model" target="_blank" rel="noopener">Plewr</a> (CC0) · M24: <a href="https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0" target="_blank" rel="noopener">Wonky</a> (CC BY 4.0) · 적 캐릭터: <a href="https://www.mixamo.com" target="_blank" rel="noopener">Mixamo</a></div>
 </div>
 <script>
 (function () {
@@ -150,8 +150,8 @@
   // ---------------------------------------------------------------- 점수 연동
   var KILL_PTS = { entity_enemy_grunt_t: 100, entity_enemy_enforcer_t: 150, entity_enemy_zombie_t: 60,
                    entity_enemy_hound_t: 120, entity_enemy_ogre_t: 300 };
-  var KILL_NAME = { entity_enemy_grunt_t: "그런트", entity_enemy_enforcer_t: "엔포서", entity_enemy_zombie_t: "좀비",
-                    entity_enemy_hound_t: "하운드", entity_enemy_ogre_t: "오우거" };
+  var KILL_NAME = { entity_enemy_grunt_t: "보병", entity_enemy_enforcer_t: "블랙옵스", entity_enemy_zombie_t: "좀비",
+                    entity_enemy_hound_t: "하운드", entity_enemy_ogre_t: "중장갑병" };
   var st = { score: 0, kills: 0, level: 1, deaths: 0 };
   function renderScore() { $("hs-score").textContent = st.score.toLocaleString(); $("hs-kills").textContent = st.kills; $("hs-level").textContent = st.level; }
   function post(type, extra) {
@@ -336,6 +336,6 @@
   window.__Q_READY = 1;
 })();
 </script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

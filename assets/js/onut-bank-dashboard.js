@@ -318,11 +318,11 @@ function renderTradeControls() {
     if (!tradeWallet.address) message = "매수·매도하려면 먼저 지갑을 연결하세요.";
     else if (!tradeWallet.isOpbnb) message = "거래하려면 지갑 네트워크를 opBNB Mainnet으로 전환하세요.";
     else if (!hasBalances) message = "지갑 잔고를 조회 중이거나 조회에 실패했습니다.";
+    else if (!bankMetrics.sellEnabled) message = "은행 컨트랙트에서 매도가 일시 중지되어 있습니다.";
+    else if (bankMetrics.tradingLiquidity === 0n) message = "매도 불가: 은행의 거래 가능 USDT 유동성이 현재 0입니다.";
     else if (!bankMetrics.buyEnabled) message = "은행 컨트랙트에서 매수가 일시 중지되어 있습니다.";
     else if (hasAmount && amount > bankMetrics.availableOnut) message = "매수 수량이 은행의 판매 가능 ONUT 재고보다 많습니다.";
     else if (hasAmount && buyPayment > tradeWallet.usdtBalance) message = "매수 예상 결제액보다 지갑의 USDT 잔고가 부족합니다.";
-    else if (!bankMetrics.sellEnabled) message = "은행 컨트랙트에서 매도가 일시 중지되어 있습니다.";
-    else if (bankMetrics.tradingLiquidity === 0n) message = "매도 불가: 은행의 거래 가능 USDT 유동성이 현재 0입니다.";
     else if (hasAmount && amount > tradeWallet.onutBalance) message = "매도 수량보다 지갑의 ONUT 잔고가 부족합니다.";
     else if (hasAmount && sellPayment > bankMetrics.tradingLiquidity) message = "매도 예상 수령액보다 은행의 거래 가능 USDT 유동성이 부족합니다.";
     else message = `기준 가격 ${formatUsdt(bankMetrics.basePrice, 6)} USDT/ONUT · 매도 수수료 ${formatUnits(bankMetrics.sellFeeBps, 2, 2)}%`;

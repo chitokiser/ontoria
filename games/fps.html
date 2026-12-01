@@ -113,9 +113,9 @@
       <div class="idle-overlay show" id="idleOverlay">
         <div class="go-title" style="color:#fbbf24;">🔫 Q1K3 — RETRO FPS</div>
         <div class="go-meta">
-          퀘이크에 바치는 13KB짜리 1인칭 슈팅! <strong>2개 레벨 · 적 5종 · 샷건/AK-47 기관총/M24 저격총 + 네일건·유탄발사기</strong><br/>
+          퀘이크에 바치는 13KB짜리 1인칭 슈팅! <strong>2개 레벨 · 군인·SWAT·블랙옵스·중장갑병 + 괴물 · 샷건/AK-47 기관총/M24 저격총</strong><br/>
           <span id="preloadState" style="color:#fbbf24;">⏳ 게임 준비 중…</span><br/>
-          처치 점수(그런트 100 · 엔포서 150 · 하운드 120 · 오우거 300 · 좀비 60) + 레벨 클리어 1,500 + 엔딩 3,000<br/>
+          처치 점수(보병 100 · 블랙옵스 150 · 하운드 120 · 중장갑병 300 · 좀비 60) + 레벨 클리어 1,500 + 엔딩 3,000<br/>
           <em>사망하거나 💰결산을 누르면 그 시점 점수로 GP가 정산됩니다. (PC 키보드·마우스 전용)</em>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
@@ -138,7 +138,7 @@
     <div class="ctrl-tip">
       🕹️ <code>W/A/S/D</code> 이동 · <code>마우스</code> 조준 · <code>좌클릭</code> 사격 · <code>Space</code> 점프 · <code>1~5</code>·<code>Q/E</code>·<code>휠</code> 무기 변경 · M24 <code>우클릭</code> 스코프 · <code>ESC</code> 마우스 해제<br/>
       ⚡ 오픈소스 <a href="https://github.com/phoboslab/q1k3" target="_blank" rel="noopener" style="color:#fbbf24;">Q1K3</a> by Dominic Szablewski (MIT License) · 음악 Andy Lösch (no-fate) · 전체화면(<code>⛶</code>) 권장!<br/>
-      🔫 AK-47 모델: <a href="https://plewr.itch.io/psx-style-ak-47-model" target="_blank" rel="noopener" style="color:#fbbf24;">Plewr</a> (CC0) · 🎯 M24 저격총 모델: This work is based on "<a href="https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0" target="_blank" rel="noopener" style="color:#fbbf24;">Sniper Rifle M24</a>" by <a href="https://sketchfab.com/karpenkoilya2003" target="_blank" rel="noopener" style="color:#fbbf24;">Wonky</a>, licensed under <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:#fbbf24;">CC-BY-4.0</a>
+      🔫 AK-47 모델: <a href="https://plewr.itch.io/psx-style-ak-47-model" target="_blank" rel="noopener" style="color:#fbbf24;">Plewr</a> (CC0) · 🎯 M24 저격총 모델: This work is based on "<a href="https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0" target="_blank" rel="noopener" style="color:#fbbf24;">Sniper Rifle M24</a>" by <a href="https://sketchfab.com/karpenkoilya2003" target="_blank" rel="noopener" style="color:#fbbf24;">Wonky</a>, licensed under <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:#fbbf24;">CC-BY-4.0</a> · 적 캐릭터: <a href="https://www.mixamo.com" target="_blank" rel="noopener" style="color:#fbbf24;">Adobe Mixamo</a>
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -202,7 +202,7 @@
     }
 
     // 페이지를 여는 즉시 게임을 미리 불러온다 (약 70KB · 2초 내 준비)
-    const GAME_URL = "../assets/games/q1k3/index.html?v=3";
+    const GAME_URL = "../assets/games/q1k3/index.html?v=4";
     function preloadGame() {
       if (frame.getAttribute("src")) return;
       frame.src = GAME_URL + "&t=" + Date.now();

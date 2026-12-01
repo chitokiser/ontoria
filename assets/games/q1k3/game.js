@@ -579,7 +579,7 @@ R_SOURCE_FS =
 	'uniform vec3 l['+R_MAX_LIGHT_V3+'];' +
 
 	'void main(void){' +
-		'gl_FragColor=texture2D(s,vt);' +
+		'gl_FragColor=texture2D(s,vt);if(gl_FragColor.a<.5)discard;' +
 
 		// Debug: no textures
 		// 'gl_FragColor=vec4(1.0,1.0,1.0,1.0);' + 
@@ -1976,6 +1976,7 @@ class entity_enemy_grunt_t extends entity_enemy_t {
 	_init(patrol_dir) {
 		super._init(patrol_dir);
 		this._model = model_grunt;
+		this._spr = Math.random() < 0.5 ? 'soldier' : 'swat';
 		this._texture = 17;
 		this._health = 40;
 	}
@@ -1998,6 +1999,7 @@ class entity_enemy_enforcer_t extends entity_enemy_t {
 	_init(patrol_dir) {
 		super._init(patrol_dir);
 		this._model = model_enforcer;
+		this._spr = 'blackops';
 		this._texture = 19;
 		this._health = 80;
 		this.s = vec3(14,44,14);
@@ -2014,6 +2016,7 @@ class entity_enemy_ogre_t extends entity_enemy_t {
 	_init(patrol_dir) {
 		super._init(patrol_dir);
 		this._model = model_ogre;
+		this._spr = 'heavy';
 		this._texture = 20;
 		this._speed = 96;
 		this._health = 200;
@@ -2402,6 +2405,55 @@ class weapon_sniper_t extends weapon_t {
 }
 
 
+// ---- ONETORIA: billboard sprite enemies ----
+let ot_spr_sets = {},
+ot_spr_defs = {soldier: 58, swat: 60, blackops: 88, heavy: 80},
+ot_spr_dir_sign = window.__OT_DIR_SIGN || -1,
+ot_spr_load = async () => {
+	for (let name in ot_spr_defs) {
+		let img = new Image();
+		img.src = 'enemies_' + name + '.webp?v=1';
+		try { await img.decode(); } catch (e) { continue; }
+		ot_spr_sets[name] = {tex: r_textures.length, h: ot_spr_defs[name]};
+		r_create_texture(img);
+	}
+},
+ot_spr_build = () => {
+	for (let name in ot_spr_sets) {
+		let s = ot_spr_sets[name], H = s.h, w = H * 0.8, top = H * 1.06, bot = -H * 0.04, n = vec3(0, 0, 1);
+		s.f = [];
+		for (let row = 0; row < 6; row++) {
+			for (let d = 0; d < 8; d++) {
+				let u0 = d * 64 / 512, u1 = (d + 1) * 64 / 512, v0 = row * 80 / 512, v1 = (row + 1) * 80 / 512,
+					tl = vec3(-w/2, top, 0), tr = vec3(w/2, top, 0), bl = vec3(-w/2, bot, 0), br = vec3(w/2, bot, 0);
+				s.f.push(r_num_verts);
+				// double sided quad (engine culls back faces)
+				r_push_vert(tl, n, u0, v0); r_push_vert(bl, n, u0, v1); r_push_vert(tr, n, u1, v0);
+				r_push_vert(tr, n, u1, v0); r_push_vert(bl, n, u0, v1); r_push_vert(br, n, u1, v1);
+				r_push_vert(tr, n, u1, v0); r_push_vert(bl, n, u0, v1); r_push_vert(tl, n, u0, v0);
+				r_push_vert(br, n, u1, v1); r_push_vert(bl, n, u0, v1); r_push_vert(tr, n, u1, v0);
+			}
+		}
+	}
+},
+ot_spr_draw_orig = entity_enemy_t.prototype._draw_model;
+
+entity_enemy_t.prototype._draw_model = function () {
+	let s = this._spr && ot_spr_sets[this._spr];
+	if (!s || !s.f) {
+		return ot_spr_draw_orig.call(this);
+	}
+	this._anim_time += game_tick;
+	let f = this._anim_time / this._anim[0],
+		pose = this._anim[1][(f|0) % this._anim[1].length],
+		phi = vec3_2d_angle(this.p, r_camera),
+		rel = anglemod(phi - this._yaw),
+		d = ((Math.round(ot_spr_dir_sign * rel / (Math.PI / 4)) % 8) + 8) % 8,
+		off = s.f[pose * 8 + d];
+	r_draw(vec3(this.p.x, this.p.y - this.s.y, this.p.z), phi, 0, s.tex, off, off, 0, 12);
+};
+
+
 let
 game_tick = 0,
 game_time = 0.016,
@@ -2561,6 +2613,7 @@ game_load = async () => {
 
 	// Create textures
 	(window.__otTex ? __otTex(ttt(texture_data)) : ttt(texture_data)).map(r_create_texture);
+	await ot_spr_load();
 	
 	// Load map & model containers	
 	map_data = await map_load_container('l');
@@ -2617,6 +2670,7 @@ game_load = async () => {
 	}
 
 
+	ot_spr_build();
 	r_submit_buffer();
 	requestAnimationFrame(run_frame);
 
