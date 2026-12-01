@@ -9,8 +9,26 @@ const SELECTORS = {
   totalStaked: "0x817b1cd2",
   tradingUsdtLiquidity: "0xffb39093",
   availableOnutForSale: "0x46332cb6",
+  onutToken: "0x1a8d3a19",
+  usdtToken: "0x2f48ab7d",
+  bankOnutBalance: "0x8aacf694",
+  totalSupply: "0x18160ddd",
+  decimals: "0x313ce567",
+  buyEnabled: "0xf582d293",
+  sellEnabled: "0x58197a9d",
+  sellFeeBps: "0x23cbe1f3",
   stakingInfo: "0x94eecb50"
 };
+
+const TOKEN_SELECTORS = {
+  balanceOf: "0x70a08231",
+  allowance: "0xdd62ed3e",
+  approve: "0x095ea7b3"
+};
+const OPBNB_CHAIN_ID = "0xcc";
+let bankMetrics = null;
+let tradeWallet = { address: "", isOpbnb: false, onutBalance: null, usdtBalance: null };
+let tradeBusy = false;
 
 function getWord(data, index = 0) {
   const start = 2 + index * 64;
@@ -51,19 +69,51 @@ async function ethCall(data, to = ONUT_BANK) {
   return payload.result;
 }
 
-function formatUsdt(rawAmount, fractionDigits = 4) {
-  const whole = rawAmount / USDT_UNIT;
-  const fraction = (rawAmount % USDT_UNIT)
+function formatUnits(rawAmount, decimals, fractionDigits = 4) {
+  const unit = 10n ** BigInt(decimals);
+  const whole = rawAmount / unit;
+  const fraction = (rawAmount % unit)
     .toString()
-    .padStart(18, "0")
+    .padStart(decimals, "0")
     .slice(0, fractionDigits)
     .replace(/0+$/, "");
   const formattedWhole = whole.toLocaleString("en-US");
   return fraction ? `${formattedWhole}.${fraction}` : formattedWhole;
 }
 
+function formatUsdt(rawAmount, fractionDigits = 4) {
+  return `${formatUnits(rawAmount, 18, fractionDigits)} USDT`;
+}
+
 function formatOnut(rawAmount) {
-  return `${rawAmount.toLocaleString("en-US")} ONUT`;
+  const decimals = bankMetrics?.onutDecimals ?? 0;
+  return `${formatUnits(rawAmount, decimals, Math.min(decimals, 4))} ONUT`;
+}
+
+function getAddress(data) {
+  if (typeof data !== "string" || !/^0x[0-9a-f]{64}$/i.test(data)) {
+    throw new Error("컨트랙트 주소 응답이 올바르지 않습니다.");
+  }
+  return `0x${data.slice(-40)}`;
+}
+
+function encodeUint(value) {
+  return value.toString(16).padStart(64, "0");
+}
+
+function encodeAddress(address) {
+  if (!/^0x[0-9a-f]{40}$/i.test(address)) throw new Error("지갑 주소가 올바르지 않습니다.");
+  return address.slice(2).toLowerCase().padStart(64, "0");
+}
+
+function parseUnits(value, decimals) {
+  const input = value.trim();
+  if (!/^\d+(?:\.\d*)?$/.test(input)) return null;
+  const [whole, fraction = ""] = input.split(".");
+  if (fraction.length > decimals) return null;
+  const unit = 10n ** BigInt(decimals);
+  const fractionalAmount = decimals === 0 ? 0n : BigInt(fraction.padEnd(decimals, "0") || "0");
+  return BigInt(whole) * unit + fractionalAmount;
 }
 
 function setText(id, value) {
@@ -75,7 +125,27 @@ function setStatus(message, failed = false) {
   const status = document.getElementById("onutBankStatus");
   if (!status) return;
   status.classList.toggle("is-error", failed);
-  status.querySelector("span").textContent = message;
+  const label = status.querySelector("span");
+  if (label) label.textContent = message;
+}
+
+function setTradeStatus(message, failed = false) {
+  const status = document.getElementById("onutTradeStatus");
+  if (!status) return;
+  status.classList.toggle("is-error", failed);
+  status.textContent = message;
+}
+
+function setTradeTxStatus(message, failed = false, txHash = "") {
+  const status = document.getElementById("onutTradeTxStatus");
+  const link = document.getElementById("onutTradeTxLink");
+  if (!status || !link) return;
+  status.classList.toggle("is-error", failed);
+  const label = status.querySelector("span");
+  if (label) label.textContent = message;
+  const validHash = /^0x[0-9a-f]{64}$/i.test(txHash);
+  link.hidden = !validHash;
+  if (validHash) link.href = `https://opbnbscan.com/tx/${txHash}`;
 }
 
 async function loadBankMetrics() {

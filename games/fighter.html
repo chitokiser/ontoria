@@ -65,6 +65,16 @@
     }
     #fightCanvas { display: block; width: 100%; height: auto; touch-action: none; image-rendering: pixelated; }
 
+    .start-prompt {
+      position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; padding: 20px;
+      background: rgba(5, 6, 14, 0.58); color: #fff; text-align: center;
+      pointer-events: none;
+    }
+    .start-prompt strong { color: var(--gold-light); font-size: 1.05rem; }
+    .start-prompt span { color: #cbd5e1; font-size: 0.8rem; line-height: 1.5; }
+    .start-prompt[hidden] { display: none; }
+
     .go-overlay {
       position: absolute; inset: 0; background: rgba(5, 6, 14, 0.88); backdrop-filter: blur(5px);
       display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -141,6 +151,10 @@
 
     <div class="stage-wrap">
       <canvas id="fightCanvas" width="600" height="360"></canvas>
+      <div class="start-prompt" id="startPrompt" aria-live="polite">
+        <strong>게임 모드를 선택하고 시작 버튼을 누르세요.</strong>
+        <span>GP 보상 모드는 시작 버튼을 누른 뒤에만 입장료가 차감됩니다.</span>
+      </div>
       <div class="go-overlay" id="goOverlay">
         <div class="go-title" id="goTitle">K.O. — DEFEAT</div>
         <div class="go-score" id="goScore">0 PTS</div>
@@ -377,6 +391,7 @@
     const startFreeBtn = $("startFreeBtn");
     const cashoutBtn = $("cashoutBtn");
     const goOverlay = $("goOverlay");
+    const startPrompt = $("startPrompt");
 
     function spawnSparks(x, y, color, count = 14) {
       for (let i = 0; i < count; i++) {
@@ -1129,6 +1144,7 @@
       roundNum = 1; wins = 0; score = 0; maxCombo = 0;
       particles = []; projectiles = []; banners = []; callouts = [];
       running = true;
+      startPrompt.hidden = true;
       goOverlay.classList.remove("show");
       rewardMsg.className = "reward-msg";
       startRound();
@@ -1151,6 +1167,7 @@
         rewardMsg.className = "reward-msg show";
         rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
         const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
+        startFreeBtn.textContent = "🆓 무료 연습";
         if (res.ok) {
           rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
@@ -1196,6 +1213,11 @@
 
     async function startPaid() {
       audio.unlock();
+      if (tournamentActive && tCtx) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "대회 모드에서는 [대회 경기 시작] 버튼을 눌러주세요.";
+        return;
+      }
       if (running && activeSession) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
@@ -1224,14 +1246,20 @@
 
     function startFree() {
       audio.unlock();
-      if (running && activeSession) {
+      if (running && (activeSession || tournamentActive)) {
         rewardMsg.className = "reward-msg show warn";
         rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
         return;
       }
       activeSession = null;
-      modeBadge.className = "mode-badge";
-      modeBadge.textContent = "🥊 무료 연습 모드 (Sub-Zero / Kano · 콤보 · 가드 · 초필살기)";
+      if (tournamentActive && tCtx) {
+        modeBadge.className = "mode-badge paid";
+        modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      } else {
+        modeBadge.className = "mode-badge";
+        modeBadge.textContent = "🥊 무료 연습 모드 (Sub-Zero / Kano · 콤보 · 가드 · 초필살기)";
+        startFreeBtn.textContent = "🆓 무료 연습";
+      }
       beginGame();
     }
 
@@ -1255,8 +1283,10 @@
       tournamentActive = true;
       modeBadge.className = "mode-badge paid";
       modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      startFreeBtn.textContent = "🏆 대회 경기 시작";
+      startPrompt.querySelector("strong").textContent = "대회 경기를 시작하려면 버튼을 누르세요.";
+      startPrompt.querySelector("span").textContent = "참가비 결제는 완료되었습니다. 경기가 끝나면 점수가 등록됩니다.";
     }
-    beginGame();
     requestAnimationFrame(frame);
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

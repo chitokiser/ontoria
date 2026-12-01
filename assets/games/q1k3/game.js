@@ -1,5 +1,5 @@
-// Q1K3 by Dominic Szablewski (phoboslab) — MIT License. Music: Andy Lösch (no-fate). Sonant-X (zlib).
-// Modified for ONETORIA: score hooks + embedded layout.
+// Q1K3 by Dominic Szablewski (phoboslab.org) - MIT License. Music: Andy Loesch (no-fate.net). Sonant-X (zlib license).
+// Modified for ONETORIA: score hooks, Korean text, ONETORIA decals, audio bus/overrides, title emblem.
 
 let texture_data = [[64,64,0,2,3,1.4,2,17176,1.3],[64,64,38751,1,18,4,2,2,27,9,65530,0,7,1,-1,9,13,5,52,8,8,65528,39039,4,0,0,0,64,512,15,4,0,0,0,64,64,14],[64,64,38751,1,18,4,2,2,27,9,65530,0,7,1,-1,0,13,64,52,64,8,65531,39039,4,0,0,0,64,512,15,4,0,0,0,64,64,14],[64,64,13119,4,1,0,0,64,64,15,0,24,11,17,50,65523,2,8],[32,32,21839,1,0,2,10,2,11,4,65528,10,25931,4,0,0,0,32,32,14],[32,32,17487,0,1,1,30,30,65528,11,21580,4,0,0,0,32,32,15],[32,32,30015,4,5,0,0,32,32,15,1,5,4,2,2,22,6,65522,0,8],[32,32,8751,1,1,1,8,4,11,5,65524,15,17487,4,0,0,0,64,64,15],[32,32,13119,4,4,0,0,32,32,15,1,10,3,11,6,25,10,64536,64568,65519],[32,32,8751,1,1,1,3,3,4,4,65524,14,21565,1,1,-1,15,1,16,16,65522,7,0,1,-1,0,1,15,16,6,65521,0,4,4,0,0,0,32,32,15],[32,32,8719,2,63506,1,4,0,0,0,32,32,12],[32,32,21295,4,10,0,-4,32,298,10,2,4372,1],[32,32,8463,1,-1,1,35,1,35,4,65522,10,34399,0,-1,6,34,6,65526,2,34399,2,29479,1,4,6,0,0,32,32,5],[32,32,5535,4,0,0,0,128,64,14],[32,32,8463,1,0,0,3,3,4,4,0,10,65521,0,4,4,23,23,10,64885,21551,3,4,16,13,0,11,"::][::",4,0,4,4,26,26,15],[32,32,8751,1,1,1,8,3,11,5,65524,15,17487,0,9,6,14,13,15,65525,4383,4,0,0,0,64,64,12,3,10,11,20267,0,8,"---"],[32,32,17487,4,5,0,0,32,32,15,1,4,4,3,3,22,22,65523,7,30587],[64,64,38767,2,36875,2.5,1,4,10,15,8,39,59,15,15,8463,1,3,30,14,5,15,6,12813,4367,38671,0,20,1,22,6,13119,10,38671,4,0,0,0,64,64,11],[32,32,40975,2,63308,1.5,2,63751,7.3],[64,64,13119,4,17,0,0,64,64,15,0,0,29,64,64,0,0,89,4,4,21,-6,22,24,15],[32,32,13119,4,9,0,0,32,32,15,4,8,6,-22,21,32,15,4,18,0,0,32,32,4],[64,64,13119,0,0,0,64,64,0,0,64271,3,-1,50,33795,0,32,"XXX",4,7,0,0,64,64,6],[64,64,34063,4,7,0,0,64,64,12,2,12554,1],[32,32,65535,4,12,0,0,32,32,9,3,6,30,61455,0,25,"+"],[32,32,5903,4,12,0,0,32,32,9,3,5,14,65529,0,12,"NIИ"],[32,32,64271,0,12,1,7,30,65528,8,63247,4,7,0,0,32,32,8],[32,32,13119,1,1,1,14,14,16,32,56328,15,26399,1,-7,17,14,14,16,32,56328,8,26159,2,29706,1,4,0,0,0,32,320,14],[32,32,33567,1,1,1,6,30,16,31,65526,15,33823,1,9,-14,6,30,16,32,65526,15,29743,2,55625,1.5,4,0,0,0,32,320,15],[32,32,12559,1,1,1,14,14,16,16,65525,7,21295,0,1,1,14,14,65525,0,34399,0,17,17,14,14,65524,0,34399,2,8,1.5],[32,32,9503,4,11,0,0,32,32,12,1,1,1,6,7,6,8,65521,0,4],[32,32,15,4,18,0,16,32,32,15,4,27,0,-16,32,32,10]];
 
@@ -60,6 +60,7 @@ audio_init = () => {
 	// tries to activate the audio context.
 	audio_ctx = new AudioContext();
 	audio_ctx.resume();
+	window.__otAudioInit && __otAudioInit(audio_ctx);
 
 	// Generate the lookup tables
 	for (let i = 0; i < AUDIO_TAB_SIZE; i++) {
@@ -75,13 +76,14 @@ audio_play = (buffer, volume = 1, loop = 0, pan = 0) => {
 		source = audio_ctx.createBufferSource(),
 		panner = audio_ctx.createStereoPanner();
 	gain.gain.value = volume;
-	gain.connect(audio_ctx.destination);
+	gain.connect((loop ? window.__otMusicBus : window.__otSfxBus) || audio_ctx.destination);
 	panner.connect(gain);
 	panner.pan.value = pan;
 	source.buffer = buffer;
 	source.loop = loop;
 	source.connect(panner);
 	source.start();
+	return source;
 },
 
 audio_get_ctx_buffer = (buf_l, buf_r) => {
@@ -1446,7 +1448,7 @@ class entity_player_t extends entity_t {
 		super._kill();
 		window.__qHook && __qHook('death');
 		h.textContent = this._health|0;
-		title_show_message('YOU DIED');
+		title_show_message('사망', '<div class="ts-sub">잠시 후 이 레벨을 다시 시작합니다</div>');
 		setTimeout(() => game_init(game_map_index), 2000);
 	}
 }
@@ -1477,7 +1479,7 @@ class entity_door_t extends entity_t {
 		this._draw_model();
 		if (vec3_dist(this.p, game_entity_player.p) < 128) {
 			if (this._needs_key) {
-				game_show_message('YOU NEED THE KEY...');
+				game_show_message('🔑 열쇠가 필요합니다…');
 				return;
 			}
 			this._reset_state_at = game_time + 3;
@@ -2154,7 +2156,7 @@ class entity_pickup_key_t extends entity_pickup_t {
 
 	_pickup() {
 		audio_play(sfx_pickup);
-		game_show_message('YOU GOT THE KEY!');
+		game_show_message('🔑 열쇠 획득!');
 		for (let e of game_entities) {
 			if (e._needs_key) {
 				e._needs_key = 0;
@@ -2278,7 +2280,7 @@ class weapon_t {
 		if (this._needs_ammo) {
 			this._ammo--;
 		}
-		audio_play(this._sound);
+		audio_play((window.__otWeaponSound && __otWeaponSound(this)) || this._sound);
 		this._spawn_projectile(pos, yaw, pitch);
 	}
 
@@ -2375,6 +2377,7 @@ game_init = (map_index) => {
 
 	game_map_index = map_index;
 	map_init(map_data[game_map_index]);
+	window.__qHook && __qHook('init', map_index);
 },
 
 game_next_level = () => {
@@ -2431,7 +2434,7 @@ game_run = (time_now) => {
 		game_map_index++;
 		window.__qHook && __qHook(game_map_index == 2 ? 'end' : 'level', game_map_index);
 		if (game_map_index == 2) {
-			title_show_message('THE END', 'THANKS FOR PLAYING ❤');
+			title_show_message('클리어!', '<div class="ts-sub">모든 레벨을 정복했습니다 · 플레이해 주셔서 감사합니다 ❤</div>');
 			h.textContent = a.textContent = '';
 			game_entity_player._dead = 1;
 
@@ -2510,7 +2513,7 @@ game_load = async () => {
 	r_init();
 
 	// Create textures
-	ttt(texture_data).map(r_create_texture);
+	(window.__otTex ? __otTex(ttt(texture_data)) : ttt(texture_data)).map(r_create_texture);
 	
 	// Load map & model containers	
 	map_data = await map_load_container('l');
@@ -2599,7 +2602,15 @@ game_load = async () => {
 		sfx_grenade_explode = audio_create_sound(135, [8,0,0,1,195,1,6,0,0,1,127,1,255,197,1234,21759,232,2,1052,255,4,73,3,25,1,0,10,227,1]);
 
 
-		audio_play(audio_create_song(...music_data), 1, 1);
+		window.__otLoadSounds && __otLoadSounds({
+			enemy_hit: b => sfx_enemy_hit = b, enemy_gib: b => sfx_enemy_gib = b, hound_attack: b => sfx_enemy_hound_attack = b,
+			no_ammo: b => sfx_no_ammo = b, hurt: b => sfx_hurt = b, pickup: b => sfx_pickup = b, plasma_shoot: b => sfx_plasma_shoot = b,
+			shotgun_shoot: b => sfx_shotgun_shoot = b, shotgun_reload: b => sfx_shotgun_reload = b,
+			nailgun_shoot: b => sfx_nailgun_shoot = b, nailgun_hit: b => sfx_nailgun_hit = b,
+			grenade_shoot: b => sfx_grenade_shoot = b, grenade_bounce: b => sfx_grenade_bounce = b, grenade_explode: b => sfx_grenade_explode = b
+		});
+		let __bgm = window.__otBgm ? __otBgm() : null;
+		if (!__bgm) audio_play(audio_create_song(...music_data), 1, 1);
 		game_init(0);
 		window.__qHook && __qHook('start');
 		run_frame = game_run;
@@ -2609,7 +2620,7 @@ game_load = async () => {
 run_frame = (time_now) => {
 	r_prepare_frame();
 
-	r_draw(
+	window.__OT_HIDE_Q || r_draw(
 		vec3(0,0,0), 0, 0, 1, 
 		model_q.f[0], model_q.f[0], 0,
 		model_q.nv

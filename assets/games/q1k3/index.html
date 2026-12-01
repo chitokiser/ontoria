@@ -5,65 +5,249 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Q1K3 — ONETORIA</title>
 <style>
-  * { font-family: sans-serif; box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #111; color: #fff; overflow: hidden; text-align: center; }
-  a { color: #fff; }
+  * { font-family: "Noto Sans KR", system-ui, sans-serif; box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #07090d; color: #fff; overflow: hidden; text-align: center; }
+  a { color: #fde68a; }
   #g { position: relative; width: 100%; height: 100%; font-weight: bold; }
   #c { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; cursor: crosshair; }
-  #ts { position: absolute; bottom: 2em; left: 0; right: 0; font-size: max(12px, 1.6vw); text-shadow: 0 2px 8px #000; }
-  #msg { position: absolute; top: 8vh; left: 0; right: 0; font-size: max(12px, 1.6vw); display: none; text-shadow: 0 2px 6px #000; }
-  #a, #h { position: absolute; bottom: 3%; left: 20%; right: 0; font-size: max(18px, 3.2vw); text-shadow: 0 2px 6px #000; }
-  #h { left: -20%; }
-  h1 { font-size: min(16vw, 22vh); margin: 0; }
-  .ts-sub { font-size: max(11px, 1.1vw); opacity: .85; font-weight: normal; margin-top: .4em; }
-  #opts { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: normal; opacity: .55; background: rgba(0,0,0,.45);
-          padding: 4px 8px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
+
+  /* 타이틀 / 사망 / 클리어 화면 */
+  #ts { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: radial-gradient(ellipse at center, rgba(8,14,24,.35), rgba(0,0,0,.78)); text-shadow: 0 2px 10px #000; pointer-events: none; }
+  #ts h1 { font-size: min(12vw, 17vh); margin: 0; letter-spacing: .04em; color: #fbbf24;
+           text-shadow: 0 0 18px rgba(251,191,36,.55), 0 4px 0 #78350f; }
+  .ts-emblem { width: min(18vh, 22vw); height: min(18vh, 22vw); border-radius: 22%; box-shadow: 0 0 34px rgba(34,211,238,.45), 0 0 0 2px rgba(251,191,36,.6);
+               margin-bottom: 1.2vh; }
+  .ts-brand { font-size: max(11px, 1.4vw); letter-spacing: .5em; color: #67e8f9; margin-bottom: .2em; }
+  .ts-start { margin-top: 1.4vh; font-size: max(13px, 1.9vw); color: #fff; animation: blink 1.2s steps(2) infinite; }
+  .ts-sub { font-size: max(11px, 1.15vw); opacity: .85; font-weight: 500; margin-top: .6em; line-height: 1.6; }
+  #ts[style*="block"] { display: flex !important; }
+  @keyframes blink { 50% { opacity: .35; } }
+
+  #msg { position: absolute; top: 12%; left: 0; right: 0; font-size: max(14px, 2vw); display: none; color: #fde68a;
+         text-shadow: 0 2px 8px #000; }
+
+  /* HUD: 체력 / 탄약 (원본 요소 #h, #a 재스타일) */
+  #h, #a { position: absolute; bottom: 3%; font-size: max(18px, 3vw); line-height: 1; padding: .25em .55em; border-radius: .35em;
+           background: rgba(3,8,16,.55); border: 2px solid; min-width: 3.2em; font-family: "Orbitron", "Noto Sans KR", sans-serif; }
+  #h { left: 3%; color: #86efac; border-color: rgba(74,222,128,.55); }
+  #a { right: 3%; color: #fde68a; border-color: rgba(251,191,36,.55); }
+  #h:empty, #a:empty { display: none; }
+  #h::before { content: "❤ "; font-size: .7em; }
+  #a::before { content: "◆ "; font-size: .7em; }
+  #h.low { color: #fca5a5; border-color: rgba(248,113,113,.8); animation: blink .6s steps(2) infinite; }
+
+  /* 점수 패널 */
+  #hud-score { position: absolute; top: 2.5%; left: 2.5%; display: none; gap: .4em; font-size: max(11px, 1.15vw);
+               text-align: left; background: rgba(3,8,16,.55); border: 1px solid rgba(34,211,238,.4); border-radius: .5em; padding: .45em .7em; }
+  #hud-score b { color: #67e8f9; font-family: "Orbitron", sans-serif; }
+  #hud-score .lv { color: #fbbf24; }
+  body.playing #hud-score { display: flex; }
+
+  /* 조준점 (AIM) */
+  #aim { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: none; pointer-events: none; }
+  body.playing #aim { display: block; }
+  #aim i { position: absolute; background: #67e8f9; box-shadow: 0 0 0 1px rgba(0,0,0,.75), 0 0 6px rgba(103,232,249,.8); }
+  #aim .t, #aim .b { left: 14px; width: 2px; height: 9px; }
+  #aim .l, #aim .r { top: 14px; height: 2px; width: 9px; }
+  #aim .t { top: 0; } #aim .b { bottom: 0; } #aim .l { left: 0; } #aim .r { right: 0; }
+  #aim .d { left: 13px; top: 13px; width: 4px; height: 4px; border-radius: 50%; background: #fde68a; }
+  #aim.fire { transform: scale(1.35); transition: transform .05s; }
+  #aim.hit i { background: #f87171; box-shadow: 0 0 0 1px #000, 0 0 8px #f87171; }
+  #hitx { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; opacity: 0; }
+  #hitx::before, #hitx::after { content: ""; position: absolute; left: 10px; top: -2px; width: 2px; height: 26px; background: #fff; transform: rotate(45deg); box-shadow: 0 0 6px #f87171; }
+  #hitx::after { transform: rotate(-45deg); }
+  #hitx.show { opacity: 1; transition: none; } #hitx.fade { opacity: 0; transition: opacity .35s; }
+
+  #kill-pop { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); color: #fde68a; font-size: max(12px, 1.4vw);
+              text-shadow: 0 2px 6px #000; opacity: 0; pointer-events: none; }
+  #kill-pop.show { opacity: 1; top: 55%; transition: top .5s, opacity .5s; }
+
+  /* 설정 */
+  #opts { position: absolute; top: 2.5%; right: 2.5%; font-size: 11px; font-weight: 500; opacity: .6; background: rgba(0,0,0,.55);
+          padding: 5px 9px; border-radius: 9px; display: flex; gap: 9px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 70%; }
   #opts:hover { opacity: 1; }
-  #opts input[type=range] { width: 70px; }
+  body.playing #opts { opacity: .3; }
+  #opts input[type=range] { width: 60px; }
+  #opts select { background: #111827; color: #fff; border: 1px solid #374151; border-radius: 5px; font-size: 11px; }
+  #opts button { background: #111827; color: #fff; border: 1px solid #374151; border-radius: 5px; font-size: 11px; cursor: pointer; padding: 1px 6px; }
   #credit { position: absolute; bottom: 4px; right: 8px; font-size: 10px; opacity: .45; font-weight: normal; }
+  body.playing #credit { display: none; }
   #f { display: none; }
 </style>
 </head>
 <body>
 <div id="g">
-  <canvas id="c" width="320" height="180"></canvas>
-  <div id="ts"><h1>Q1K3</h1>CLICK TO START<div class="ts-sub">클릭하면 시작 · WASD 이동 · 마우스 조준/사격 · Space 점프 · Q/E·휠 무기 변경</div></div>
+  <canvas id="c" width="640" height="360"></canvas>
+  <div id="ts">
+    <img class="ts-emblem" src="emblem.webp" alt="ONETORIA" />
+    <div class="ts-brand">ONETORIA</div>
+    <h1>Q1K3</h1>
+    <div class="ts-start">클릭해서 시작</div>
+    <div class="ts-sub">WASD 이동 · 마우스 조준 · 좌클릭 사격 · Space/우클릭 점프 · Q/E·휠 무기 변경 · ESC 마우스 해제</div>
+  </div>
+  <div id="hud-score"><span>SCORE <b id="hs-score">0</b></span><span>KILLS <b id="hs-kills">0</b></span><span class="lv">E1M<span id="hs-level">1</span></span></div>
+  <div id="aim"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+  <div id="hitx"></div>
+  <div id="kill-pop"></div>
   <div id="h"></div><div id="a"></div>
   <div id="msg"></div>
-  <div id="opts">마우스 감도 <input id="m" type="range" value="10" min="1" max="50"> 반전 <input type="checkbox" id="mi"><input id="f" type="button" value="FULLSCREEN"></div>
+  <div id="opts">
+    <label>화질 <select id="res">
+      <option value="1">레트로 320p</option>
+      <option value="2" selected>선명 640p</option>
+      <option value="3">고화질 960p</option>
+    </select></label>
+    <label>효과음 <input id="sfxv" type="range" min="0" max="100" value="80"></label>
+    <button id="bgmBtn" type="button">🎵 음악 ON</button>
+    <label>감도 <input id="m" type="range" value="10" min="1" max="50"></label>
+    <label>반전 <input type="checkbox" id="mi"></label>
+    <input id="f" type="button" value="FULLSCREEN">
+  </div>
   <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a></div>
 </div>
 <script>
-// ONETORIA 점수 연동: 처치/레벨 클리어/엔딩/사망 이벤트를 부모 페이지(games/fps.html)로 전달
 (function () {
-  var KILL_PTS = {
-    entity_enemy_grunt_t: 100, entity_enemy_enforcer_t: 150, entity_enemy_zombie_t: 60,
-    entity_enemy_hound_t: 120, entity_enemy_ogre_t: 300
-  };
+  "use strict";
+  var LS = { get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------------------------------------------------------------- 점수 연동
+  var KILL_PTS = { entity_enemy_grunt_t: 100, entity_enemy_enforcer_t: 150, entity_enemy_zombie_t: 60,
+                   entity_enemy_hound_t: 120, entity_enemy_ogre_t: 300 };
+  var KILL_NAME = { entity_enemy_grunt_t: "그런트", entity_enemy_enforcer_t: "엔포서", entity_enemy_zombie_t: "좀비",
+                    entity_enemy_hound_t: "하운드", entity_enemy_ogre_t: "오우거" };
   var st = { score: 0, kills: 0, level: 1, deaths: 0 };
+  function renderScore() { $("hs-score").textContent = st.score.toLocaleString(); $("hs-kills").textContent = st.kills; $("hs-level").textContent = st.level; }
   function post(type, extra) {
     var msg = { source: "onetoria-q1k3", type: type, score: st.score, kills: st.kills, level: st.level, deaths: st.deaths };
     if (extra) for (var k in extra) msg[k] = extra[k];
     if (type === "finish") { try { document.exitPointerLock(); } catch (e) {} }
     try { parent.postMessage(msg, "*"); } catch (e) {}
   }
+  var popTimer = 0;
+  function killPop(text) {
+    var el = $("kill-pop"); el.textContent = text; el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+    clearTimeout(popTimer); popTimer = setTimeout(function () { el.classList.remove("show"); }, 700);
+    var x = $("hitx"); x.className = "show"; setTimeout(function () { x.className = "fade"; }, 60);
+  }
   window.__qHook = function (ev, arg) {
-    if (ev === "start") { window.__Q_USED = 1; post("start"); return; }
-    if (ev === "kill") { st.kills++; st.score += KILL_PTS[arg] || 100; post("progress"); return; }
-    if (ev === "level") { st.level = arg + 1; st.score += 1500; post("progress"); return; }
-    if (ev === "end") { st.score += 3000; post("finish", { result: "clear" }); return; }
-    if (ev === "death") { st.deaths++; post("finish", { result: "death" }); return; }
+    if (ev === "start") { window.__Q_USED = 1; document.body.classList.add("playing"); renderScore(); post("start"); return; }
+    if (ev === "init") { st.level = (arg | 0) + 1; renderScore(); if (window.__Q_USED) document.body.classList.add("playing"); return; }
+    if (ev === "kill") { st.kills++; var p = KILL_PTS[arg] || 100; st.score += p; renderScore(); killPop((KILL_NAME[arg] || "적") + " 처치 +" + p); post("progress"); return; }
+    if (ev === "level") { st.level = arg + 1; st.score += 1500; renderScore(); post("progress"); return; }
+    if (ev === "end") { st.score += 3000; renderScore(); document.body.classList.remove("playing"); post("finish", { result: "clear" }); return; }
+    if (ev === "death") { st.deaths++; document.body.classList.remove("playing"); post("finish", { result: "death" }); return; }
   };
-  // 부모 페이지가 새 도전을 시작하면 점수 초기화
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (d && d.source === "onetoria-shell" && d.type === "reset") {
-      st.score = 0; st.kills = 0; st.deaths = 0;
-    }
+    if (d && d.source === "onetoria-shell" && d.type === "reset") { st.score = 0; st.kills = 0; st.deaths = 0; renderScore(); }
   });
+
+  // ---------------------------------------------------------------- 체력 HUD 경고 / 조준점 반동
+  new MutationObserver(function () { var v = parseInt($("h").textContent, 10); $("h").classList.toggle("low", v > 0 && v <= 30); })
+    .observe($("h"), { childList: true, characterData: true, subtree: true });
+  document.addEventListener("mousedown", function (e) {
+    if (e.button !== 0 || !document.body.classList.contains("playing")) return;
+    var a = $("aim"); a.classList.add("fire"); setTimeout(function () { a.classList.remove("fire"); }, 70);
+  });
+
+  // ---------------------------------------------------------------- 화질
+  var RES = { "1": [320, 180], "2": [640, 360], "3": [960, 540] };
+  function applyRes(v) {
+    var r = RES[v] || RES["2"], c = $("c");
+    c.width = r[0]; c.height = r[1];
+    try { gl.viewport(0, 0, c.width, c.height); } catch (e) {} // 게임 로드 전이면 무시
+  }
+  var resSel = $("res"); resSel.value = LS.get("q1k3.res", "2"); applyRes(resSel.value);
+  resSel.addEventListener("change", function () { LS.set("q1k3.res", resSel.value); applyRes(resSel.value); });
+  window.addEventListener("load", function () { applyRes(resSel.value); });
+
+  // ---------------------------------------------------------------- 텍스처: ONETORIA 장식
+  window.__OT_HIDE_Q = 1; // 타이틀의 3D "Q" 로고 대신 ONETORIA 엠블럼(HTML) 표시
+  function emblem(ctx, cx, cy, r) {
+    // 픽셀아트 ONETORIA 엠블럼: 금색 고리 + 시안 내부 + "1"
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    for (var y = -r; y <= r; y++) for (var x = -r; x <= r; x++) {
+      var d = Math.sqrt(x * x + y * y);
+      var col = null;
+      if (d <= r && d > r - 2) col = (x + y) % 3 ? "#f5c542" : "#b7791f";
+      else if (d <= r - 2 && d > r - 3) col = "#1f2937";
+      else if (d <= r - 3) col = d < (r - 3) * 0.55 ? "#0e7490" : "#155e75";
+      if (col) { ctx.fillStyle = col; ctx.fillRect(cx + x, cy + y, 1, 1); }
+    }
+    ctx.fillStyle = "#fde68a";
+    var h = Math.max(5, Math.round(r * 1.1)), w = Math.max(2, Math.round(r / 3.2));
+    ctx.fillRect(cx - (w >> 1), cy - (h >> 1), w, h);
+    ctx.fillRect(cx - (w >> 1) - w + 1, cy - (h >> 1) + 1, w, w);
+    ctx.fillRect(cx - (w >> 1) - w, cy + (h >> 1) - w + 1, w * 3, w);
+    ctx.restore();
+  }
+  function stencil(ctx, text, x, y, size, color) {
+    ctx.save(); ctx.font = "bold " + size + "px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillText(text, x + 1, y + 1); ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  window.__otTex = function (list) {
+    try {
+      // 14: 벽 패널의 문양 → ONETORIA 엠블럼
+      var t14 = list[14], c14 = t14.getContext("2d");
+      c14.fillStyle = "#3b3322"; c14.fillRect(6, 6, t14.width - 12, t14.height - 12);
+      emblem(c14, t14.width >> 1, t14.height >> 1, Math.floor(t14.width / 2) - 7);
+      // 24: 네일 탄약 상자 라벨 → ONT
+      var t24 = list[24], c24 = t24.getContext("2d");
+      c24.fillStyle = "#1f4d23"; c24.fillRect(2, 3, t24.width - 4, 10);
+      stencil(c24, "ONT", t24.width / 2, 8.5, 9, "#d9f99d");
+    } catch (e) {}
+    return list;
+  };
+
+  // ---------------------------------------------------------------- 오디오: 음량 / 음악 / 파일 교체
+  // sounds/manifest.json 에 파일 이름을 적어 두면 합성음 대신 그 파일을 재생합니다.
+  // 예) {"shotgun_shoot":"shotgun.mp3", "bgm":"bgm.mp3"}
+  var sfxVol = Number(LS.get("q1k3.sfx", "80")) / 100, bgmOn = LS.get("q1k3.bgm", "1") === "1", ctxRef = null, overrides = {};
+  $("sfxv").value = Math.round(sfxVol * 100);
+  function syncBgmBtn() { $("bgmBtn").textContent = bgmOn ? "🎵 음악 ON" : "🔇 음악 OFF"; }
+  syncBgmBtn();
+  window.__otAudioInit = function (ctx) {
+    ctxRef = ctx;
+    window.__otSfxBus = ctx.createGain(); __otSfxBus.gain.value = sfxVol; __otSfxBus.connect(ctx.destination);
+    window.__otMusicBus = ctx.createGain(); __otMusicBus.gain.value = bgmOn ? 0.8 : 0; __otMusicBus.connect(ctx.destination);
+  };
+  $("sfxv").addEventListener("input", function () { sfxVol = this.value / 100; LS.set("q1k3.sfx", this.value); if (window.__otSfxBus) __otSfxBus.gain.value = sfxVol; });
+  $("bgmBtn").addEventListener("click", function () { bgmOn = !bgmOn; LS.set("q1k3.bgm", bgmOn ? "1" : "0"); syncBgmBtn(); if (window.__otMusicBus) __otMusicBus.gain.value = bgmOn ? 0.8 : 0; });
+  var manifest = null;
+  var manifestReady = fetch("sounds/manifest.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+    .catch(function () { return {}; }).then(function (m) { manifest = m || {}; return manifest; });
+  function decode(file) {
+    return fetch("sounds/" + file).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(function (buf) { return ctxRef.decodeAudioData(buf); });
+  }
+  window.__otLoadSounds = function (setters) {
+    manifestReady.then(function (m) {
+      Object.keys(setters).forEach(function (name) {
+        if (!m[name] || !ctxRef) return;
+        decode(m[name]).then(function (b) { overrides[name] = b; setters[name](b); }).catch(function () {});
+      });
+    });
+  };
+  window.__otWeaponSound = function (w) {
+    var n = w && w.constructor && w.constructor.name;
+    return n === "weapon_shotgun_t" ? overrides.shotgun_shoot : n === "weapon_nailgun_t" ? overrides.nailgun_shoot
+         : n === "weapon_grenadelauncher_t" ? overrides.grenade_shoot : null;
+  };
+  window.__otBgm = function () {
+    if (!manifest || !manifest.bgm || !ctxRef) return null;
+    decode(manifest.bgm).then(function (b) {
+      var s = ctxRef.createBufferSource(); s.buffer = b; s.loop = true; s.connect(window.__otMusicBus || ctxRef.destination); s.start();
+    }).catch(function () {});
+    return true;
+  };
+
   window.__Q_READY = 1;
 })();
 </script>
-<script src="game.js?v=1"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>

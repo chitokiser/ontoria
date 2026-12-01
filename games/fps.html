@@ -201,7 +201,7 @@
     }
 
     // 페이지를 여는 즉시 게임을 미리 불러온다 (약 70KB · 2초 내 준비)
-    const GAME_URL = "../assets/games/q1k3/index.html?v=1";
+    const GAME_URL = "../assets/games/q1k3/index.html?v=2";
     function preloadGame() {
       if (frame.getAttribute("src")) return;
       frame.src = GAME_URL + "&t=" + Date.now();
@@ -236,7 +236,7 @@
       try { frame.contentDocument.exitPointerLock(); } catch (_) {}
       $("goTitle").textContent = isManual
         ? "💰 결산 완료"
-        : (result === "clear" ? "🏆 THE END — 전 레벨 클리어!" : "💀 YOU DIED");
+        : (result === "clear" ? "🏆 전 레벨 클리어!" : "💀 사망");
       $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
       $("goMeta").textContent = `처치 ${kills} · 도달 레벨 E1M${level}`;
       goOverlay.classList.add("show");

@@ -1363,10 +1363,48 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
           </div>
 
           <div class="onut-supply-strip" aria-live="polite">
+            <span>은행 ONUT 잔고 <strong id="onutBankBalance">조회 중…</strong></span>
+            <span>ONUT 총발행량 <strong id="onutTotalSupply">조회 중…</strong></span>
+            <span>유통 추정량 <strong id="onutCirculatingEstimate">조회 중…</strong></span>
             <span>총 스테이킹 <strong id="onutTotalStaked">조회 중…</strong></span>
             <span>은행 판매 가능 재고 <strong id="onutAvailableOnut">조회 중…</strong></span>
             <span>USDT 거래 가능 유동성 <strong id="onutTradingLiquidity">조회 중…</strong></span>
           </div>
+
+          <section class="onut-trade-panel" aria-labelledby="onutTradeTitle">
+            <div class="onut-trade-heading">
+              <div>
+                <span class="onut-panel-eyebrow">ON-CHAIN · USDT</span>
+                <h3 id="onutTradeTitle">ONUT 매수 · 매도</h3>
+                <p>은행 컨트랙트의 기준 가격으로 거래합니다. 지갑 승인과 거래 확인은 각각 직접 진행해야 합니다.</p>
+              </div>
+              <div class="onut-trade-wallet" aria-live="polite">
+                <span>내 USDT</span><strong id="onutMyUsdtBalance">지갑 연결 필요</strong>
+                <span>내 ONUT</span><strong id="onutMyOnutBalance">지갑 연결 필요</strong>
+              </div>
+            </div>
+            <div class="onut-trade-controls">
+              <label class="onut-trade-amount" for="onutTradeAmount">
+                거래 수량 <small>ONUT (정수)</small>
+                <input id="onutTradeAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="예: 100" autocomplete="off">
+              </label>
+              <div class="onut-trade-quotes" aria-live="polite">
+                <div><span>매수 예상 결제액</span><strong id="onutBuyQuote">수량 입력</strong></div>
+                <div><span>매도 예상 수령액</span><strong id="onutSellQuote">수량 입력</strong></div>
+                <div><span>매도 수수료</span><strong id="onutSellFee">조회 중…</strong></div>
+              </div>
+            </div>
+            <p class="onut-trade-status" id="onutTradeStatus" role="status" aria-live="polite">온체인 거래 상태 조회 중…</p>
+            <p class="onut-trade-tx-status" id="onutTradeTxStatus" role="status" aria-live="polite">
+              <span>거래 전 가격·잔고·유동성을 다시 확인합니다.</span>
+              <a id="onutTradeTxLink" href="#" target="_blank" rel="noopener noreferrer" hidden>opBNBScan에서 보기 ↗</a>
+            </p>
+            <div class="onut-trade-actions">
+              <button id="onutBuyButton" type="button" disabled>USDT로 ONUT 매수</button>
+              <button id="onutSellButton" type="button" disabled>ONUT 매도</button>
+            </div>
+            <p class="onut-trade-note">매도는 컨트랙트의 거래 가능 USDT 유동성 한도와 설정된 수수료가 적용됩니다. 기준 가격은 시장가격이 아니며, 가격·수수료는 관리자 설정으로 바뀔 수 있습니다.</p>
+          </section>
 
           <div class="onut-dashboard-grid">
             <article class="onut-info-panel onut-wallet-panel">

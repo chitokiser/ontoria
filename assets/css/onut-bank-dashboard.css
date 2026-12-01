@@ -220,6 +220,187 @@
   font-family: var(--font-mono);
 }
 
+.onut-trade-panel {
+  margin-top: 12px;
+  padding: 22px;
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: 16px;
+  background: linear-gradient(125deg, rgba(0, 229, 255, 0.045), rgba(5, 10, 22, 0.78) 45%);
+}
+
+.onut-trade-heading,
+.onut-trade-controls,
+.onut-trade-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.onut-trade-heading h3 {
+  margin: 5px 0 6px;
+  color: #f8fafc;
+  font-size: 1.12rem;
+}
+
+.onut-trade-heading p,
+.onut-trade-note {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.onut-trade-wallet {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 5px 12px;
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.onut-trade-wallet strong {
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.onut-trade-controls {
+  align-items: stretch;
+  margin-top: 18px;
+}
+
+.onut-trade-amount {
+  display: grid;
+  flex: 0 1 260px;
+  gap: 7px;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.onut-trade-amount small {
+  display: inline;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.onut-trade-amount input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(5, 10, 22, 0.8);
+  color: #f8fafc;
+  font: inherit;
+  font-family: var(--font-mono);
+}
+
+.onut-trade-amount input:focus {
+  border-color: rgba(0, 229, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.08);
+}
+
+.onut-trade-quotes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.onut-trade-quotes div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.onut-trade-quotes span {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.69rem;
+}
+
+.onut-trade-quotes strong {
+  display: block;
+  margin-top: 6px;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.onut-trade-status,
+.onut-trade-tx-status {
+  margin: 12px 0 0;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.onut-trade-status.is-error,
+.onut-trade-tx-status.is-error {
+  color: #fda4af;
+}
+
+.onut-trade-tx-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.onut-trade-tx-status a {
+  color: #67e8f9;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.onut-trade-actions {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
+.onut-trade-actions button {
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid rgba(245, 197, 66, 0.42);
+  border-radius: 10px;
+  background: rgba(245, 197, 66, 0.12);
+  color: #ffe08a;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.onut-trade-actions button:last-child {
+  border-color: rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.08);
+  color: #67e8f9;
+}
+
+.onut-trade-actions button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+.onut-trade-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.onut-trade-note {
+  margin-top: 10px;
+  color: #718096;
+  font-size: 0.69rem;
+}
+
 .onut-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
@@ -470,8 +651,23 @@
 
   .onut-listing-panel,
   .onut-info-panel,
-  .onut-contract-panel {
+  .onut-contract-panel,
+  .onut-trade-panel {
     padding: 16px;
+  }
+
+  .onut-trade-heading,
+  .onut-trade-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .onut-trade-wallet {
+    justify-content: start;
+  }
+
+  .onut-trade-quotes {
+    grid-template-columns: 1fr;
   }
 
   .onut-contract-heading {
@@ -507,5 +703,10 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .onut-trade-actions {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
