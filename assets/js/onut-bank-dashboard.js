@@ -108,7 +108,8 @@ function encodeAddress(address) {
 function parseUnits(value, decimals) {
   const input = value.trim();
   if (!/^\d+(?:\.\d*)?$/.test(input)) return null;
-  const [whole, fraction = ""] = input.split(".");
+  const [whole, inputFraction = ""] = input.split(".");
+  const fraction = inputFraction.replace(/0+$/, "");
   if (fraction.length > decimals) return null;
   const unit = 10n ** BigInt(decimals);
   const fractionalAmount = decimals === 0 ? 0n : BigInt(fraction.padEnd(decimals, "0") || "0");
@@ -269,7 +270,6 @@ function renderTradeControls() {
   const hasAmount = amount !== null && amount > 0n;
   let buyPayment = 0n;
   let sellPayment = 0n;
-  let sellFee = 0n;
 
   if (bankMetrics) {
     const onutUnit = 10n ** BigInt(bankMetrics.onutDecimals);
@@ -277,8 +277,7 @@ function renderTradeControls() {
     if (hasAmount) {
       const grossPayment = amount * bankMetrics.basePrice / onutUnit;
       buyPayment = grossPayment;
-      sellFee = grossPayment * bankMetrics.sellFeeBps / 10_000n;
-      sellPayment = grossPayment - sellFee;
+      sellPayment = grossPayment - grossPayment * bankMetrics.sellFeeBps / 10_000n;
       setText("onutBuyQuote", `${formatUsdt(buyPayment, 6)} USDT`);
       setText("onutSellQuote", `${formatUsdt(sellPayment, 6)} USDT`);
     } else {
@@ -345,8 +344,8 @@ async function fetchTradeWalletBalances(address) {
 async function loadTradeWallet(walletState) {
   const address = walletState?.address || "";
   tradeWallet = { address, isOpbnb: Boolean(walletState?.isOpbnb), onutBalance: null, usdtBalance: null };
+  renderTradeControls();
   if (!address || !tradeWallet.isOpbnb || !bankMetrics) {
-    renderTradeControls();
     return;
   }
 
@@ -401,6 +400,17 @@ async function ensureAllowance(provider, token, owner, required, label) {
   if (receipt.status === "0x0") throw new Error(`${label} 사용 승인이 실패했습니다.`);
 }
 
+async function assertWalletContext(provider, address) {
+  const [chainId, accounts] = await Promise.all([
+    provider.request({ method: "eth_chainId" }),
+    provider.request({ method: "eth_accounts" })
+  ]);
+  if (String(chainId).toLowerCase() !== OPBNB_CHAIN_ID) throw new Error("지갑 네트워크를 opBNB Mainnet으로 전환해 주세요.");
+  if (!Array.isArray(accounts) || typeof accounts[0] !== "string" || accounts[0].toLowerCase() !== address.toLowerCase()) {
+    throw new Error("연결된 계정이 변경되었습니다. 지갑을 다시 연결해 주세요.");
+  }
+}
+
 async function executeTrade(type) {
   if (tradeBusy) return;
   tradeBusy = true;
@@ -413,14 +423,7 @@ async function executeTrade(type) {
     const address = wallet?.address || "";
     if (!provider?.request || !address) throw new Error("먼저 지갑을 연결해 주세요.");
 
-    const [chainId, accounts] = await Promise.all([
-      provider.request({ method: "eth_chainId" }),
-      provider.request({ method: "eth_accounts" })
-    ]);
-    if (String(chainId).toLowerCase() !== OPBNB_CHAIN_ID) throw new Error("지갑 네트워크를 opBNB Mainnet으로 전환해 주세요.");
-    if (!Array.isArray(accounts) || !accounts[0] || accounts[0].toLowerCase() !== address.toLowerCase()) {
-      throw new Error("연결된 계정이 변경되었습니다. 지갑을 다시 연결해 주세요.");
-    }
+    await assertWalletContext(provider, address);
     if (!await loadBankMetrics(true)) throw new Error("최신 은행 거래 상태를 조회하지 못했습니다.");
 
     const amount = parseUnits(document.getElementById("onutTradeAmount")?.value || "", bankMetrics.onutDecimals);
@@ -447,6 +450,7 @@ async function executeTrade(type) {
       await ensureAllowance(provider, bankMetrics.onutToken, address, amount, "ONUT");
     }
 
+    await assertWalletContext(provider, address);
     const txData = type === "buy"
       ? `0xd6febde8${encodeUint(amount)}${encodeUint(grossPayment)}`
       : `0xd79875eb${encodeUint(amount)}${encodeUint(sellPayment)}`;

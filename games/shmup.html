@@ -3,97 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 아이들 탄막 슈팅 (JSIdleShmup) — AI 파일럿 · 5스테이지 보스 · GP 보상</title>
-  <meta name="description" content="화려한 탄막 회피와 업그레이드 보스전을 즐기는 ONETORIA 아케이드 슈팅 게임." />
+  <title>ONETORIA 래디어스 레이드 — 우주 아레나 슈팅 · GP 보상</title>
+  <meta name="description" content="js13k 명작 Radius Raid(MIT). 적 13종·파워업 5종의 우주 아레나 슈팅을 브라우저에서 즐기고 GP 보상을 받으세요." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://onetoria.netlify.app/games/shmup.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ONETORIA" />
   <meta property="og:url" content="https://onetoria.netlify.app/games/shmup.html" />
-  <meta property="og:title" content="ONETORIA 아이들 탄막 슈팅 | ONETORIA 무료 웹게임" />
-  <meta property="og:description" content="화려한 탄막 회피와 업그레이드 보스전을 즐기는 ONETORIA 아케이드 슈팅 게임." />
+  <meta property="og:title" content="ONETORIA 래디어스 레이드 | ONETORIA 무료 웹게임" />
+  <meta property="og:description" content="적 13종·파워업 5종의 우주 아레나 슈팅. 점수로 GP 보상에 도전하세요." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ONETORIA 아이들 탄막 슈팅","url":"https://onetoria.netlify.app/games/shmup.html","description":"화려한 탄막 회피와 업그레이드 보스전을 즐기는 ONETORIA 아케이드 슈팅 게임.","genre":"Shooter","gamePlatform":"Web Browser","applicationCategory":"Game","inLanguage":"ko-KR","isAccessibleForFree":true,"publisher":{"@type":"Organization","name":"ONETORIA","url":"https://onetoria.netlify.app/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ONETORIA 래디어스 레이드","url":"https://onetoria.netlify.app/games/shmup.html","description":"js13k 우주 아레나 슈팅 Radius Raid (MIT License).","genre":"Shooter","gamePlatform":"Web Browser","applicationCategory":"Game","inLanguage":"ko-KR","isAccessibleForFree":true,"publisher":{"@type":"Organization","name":"ONETORIA","url":"https://onetoria.netlify.app/"}}</script>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
   <style>
-    .g-shell { max-width: 520px; margin: 0 auto; padding: 12px 12px 58px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .g-shell { max-width: 960px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
     .g-top-right { display: flex; align-items: center; gap: 5px; }
     .icon-btn {
       width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
       background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-      transition: all 0.15s;
     }
-    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); box-shadow: 0 0 10px rgba(245, 197, 66, 0.2); }
 
     .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
+      background: linear-gradient(135deg, rgba(16, 26, 20, 0.95), rgba(14, 30, 46, 0.94));
       border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
     }
-    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); margin-bottom: 7px; }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 7px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
     .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
     .mode-badge {
       display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
       font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
-      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45);
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
     .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
     .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.84rem; }
-
-    .pilot-bar {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px;
-    }
-    .p-btn {
-      padding: 6px 4px; border-radius: 9px; border: 1px solid var(--border-subtle);
-      background: rgba(10, 18, 36, 0.92); color: #cbd5e1; font-size: 0.7rem; font-weight: 700;
-      cursor: pointer; text-align: center; transition: all 0.14s;
-    }
-    .p-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.18); box-shadow: 0 0 10px rgba(0, 229, 255, 0.22); }
-    .p-btn.bomb-ready { border-color: #f43f5e; color: #fda4af; background: rgba(244, 63, 94, 0.22); animation: pulseBomb 0.65s infinite alternate; box-shadow: 0 0 14px rgba(244, 63, 94, 0.35); }
-    @keyframes pulseBomb { from { transform: scale(1); } to { transform: scale(1.04); } }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
 
     .stage-wrap {
-      position: relative; background: #030712; border: 2px solid var(--border-cyan);
-      border-radius: 16px; overflow: hidden;
-      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.75), 0 0 24px rgba(0, 229, 255, 0.14);
+      position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 420px;
+      background: #0a1016; border: 2px solid #22d3ee; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 26px rgba(34, 211, 238, 0.22);
     }
-    #shmupCanvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+    #gameFrame {
+      display: block; width: 100%; height: 100%; border: 0; background: #0a1016;
+    }
 
-    .go-overlay {
-      position: absolute; inset: 0; background: rgba(4, 8, 20, 0.86); backdrop-filter: blur(6px);
+    .idle-overlay, .go-overlay {
+      position: absolute; inset: 0; background: rgba(6, 12, 18, 0.88); backdrop-filter: blur(5px);
       display: none; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 20px; z-index: 10;
     }
-    .go-overlay.show { display: flex; }
-    .go-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; color: #f43f5e; margin-bottom: 6px; text-shadow: 0 0 16px rgba(244, 63, 94, 0.5); }
-    .go-score { font-family: var(--font-display); font-size: 2.1rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; text-shadow: 0 0 18px rgba(245, 197, 66, 0.45); }
-    .go-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 14px; }
+    .idle-overlay.show, .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: #6ee7b7; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.55; }
 
-    .upg-bar {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px;
-    }
-    .upg-btn {
-      padding: 7px 4px; border-radius: 10px; border: 1px solid var(--border-gold);
-      background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 0.68rem; font-weight: 700;
-      cursor: pointer; text-align: center; line-height: 1.25; transition: all 0.15s;
-    }
-    .upg-btn:not(:disabled):hover { transform: translateY(-1px); background: rgba(245, 197, 66, 0.16); box-shadow: 0 0 12px rgba(245, 197, 66, 0.25); }
-    .upg-btn:disabled { opacity: 0.36; cursor: not-allowed; border-color: var(--border-subtle); }
-    .upg-btn small { display: block; color: var(--gold-light); font-family: var(--font-mono); font-size: 0.64rem; margin-top: 2px; }
-
-    .ctrl-tip { text-align: center; font-size: 0.68rem; color: var(--text-muted); margin-top: 7px; line-height: 1.45; }
+    .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
     .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    @media (max-width: 640px) {
+      .stage-wrap { aspect-ratio: 4 / 3; min-height: 380px; }
+    }
   </style>
 </head>
 <body>
@@ -101,11 +80,9 @@
   <main class="g-shell">
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-cyan" style="font-weight: 900; font-size: 0.9rem;">🚀 IDLE SHMUP</span>
+      <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #67e8f9;">🚀 RADIUS RAID</span>
       <div class="g-top-right">
-        <button id="btnDebug" class="icon-btn" type="button" title="충돌/AI 벡터 디버그 보기 (V)">🎯</button>
-        <button id="btnBgm" class="icon-btn on" type="button" title="배경음악 켜기/끄기 (M)">🎵</button>
-        <button id="btnSfx" class="icon-btn on" type="button" title="효과음 켜기/끄기">🔊</button>
+        <button id="btnFull" class="icon-btn" type="button" title="전체화면">⛶</button>
         <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
       </div>
     </div>
@@ -122,28 +99,35 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🤖 AI 자동 파일럿 활성 (드래그·WASD로 즉시 수동 조작 가능)</div>
+    <div id="modeBadge" class="mode-badge">🚀 우주 아레나 슈팅 · 적 13종 · 파워업 5종 · 레벨마다 강해지는 적 · 1초 로딩</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>STAGE / HP</small><strong id="stageVal">S1 · ❤️❤️❤️</strong></div>
-      <div class="g-stat"><small>GRAZE / ⚡</small><strong id="grazeVal" class="text-gold">0 · 0⚡</strong></div>
+      <div class="g-stat"><small>KILLS</small><strong id="killVal">0 KILL</strong></div>
+      <div class="g-stat"><small>LEVEL</small><strong id="lvlVal" class="text-gold">LV 1</strong></div>
       <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
 
-    <div class="pilot-bar">
-      <button id="btnAiToggle" class="p-btn active" type="button">🤖 AI 오토</button>
-      <button id="btnAssist" class="p-btn active" type="button">🧲 드래그보조</button>
-      <button id="btnDash" class="p-btn" type="button">💨 대시 (Space)</button>
-      <button id="btnBomb" class="p-btn" type="button">💥 EMP (0%)</button>
-    </div>
+    <div class="stage-wrap" id="stageWrap">
+      <iframe id="gameFrame" title="Radius Raid space shooter" allow="autoplay; fullscreen"></iframe>
+      <div class="idle-overlay show" id="idleOverlay">
+        <div class="go-title" style="color:#67e8f9;">🚀 RADIUS RAID</div>
+        <div class="go-meta">
+          끝없이 몰려오는 적을 쓸어버리는 우주 아레나 슈팅! <strong>적 13종 · 파워업 5종 · 레벨이 오를수록 강해지는 적</strong><br/>
+          <span id="preloadState" style="color:#67e8f9;">⏳ 게임 준비 중…</span><br/>
+          적을 처치할 때마다 점수(적 종류에 따라 5~65점)가 쌓입니다.<br/>
+          <em>격추당하거나 💰결산을 누르면 그 시점 점수로 GP가 정산됩니다. 모드를 고른 뒤 게임 화면의 PLAY를 누르세요.</em>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="idleStartFree" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+          <button id="idleStartPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전</button>
+        </div>
+      </div>
 
-    <div class="stage-wrap">
-      <canvas id="shmupCanvas" width="420" height="560"></canvas>
       <div class="go-overlay" id="goOverlay">
-        <div class="go-title" id="goTitle">MISSION OVER</div>
+        <div class="go-title" id="goTitle">🏆 VICTORY!</div>
         <div class="go-score" id="goScore">0 PTS</div>
-        <div class="go-meta" id="goMeta">STAGE 1 · GRAZE 0</div>
+        <div class="go-meta" id="goMeta">처치 0 · 레벨 1</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
           <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
           <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
@@ -151,16 +135,9 @@
       </div>
     </div>
 
-    <!-- In-Run Idle Upgrades (using collected ⚡ Crystals) -->
-    <div class="upg-bar">
-      <button id="upgPower" class="upg-btn" type="button">🔫 화력 Lv.1<small>⚡ 40</small></button>
-      <button id="upgRate" class="upg-btn" type="button">⚡ 연사 Lv.1<small>⚡ 35</small></button>
-      <button id="upgDrone" class="upg-btn" type="button">🛸 드론 0/2<small>⚡ 80</small></button>
-      <button id="upgShield" class="upg-btn" type="button">🛡️ 실드 +1<small>⚡ 90</small></button>
-    </div>
-
     <div class="ctrl-tip">
-      🤖 AI 자동 회피·사격 · 드래그/WASD 즉시 개입 · <code>Shift</code> 정밀모드 · <code>Space</code> 대시 · <code>B</code> EMP · <code>G</code> 드래그보조 · <code>M</code> BGM · <code>V</code> 디버그 · <code>P</code> 일시정지
+      🕹️ <code>W/A/S/D</code>·방향키 이동 · <code>마우스</code> 조준 · <code>클릭</code> 사격 · <code>F</code> 자동사격 · <code>P</code> 일시정지 · <code>M</code> 음소거 · 📱 휴대폰: 왼쪽 엄지 이동, 오른쪽 터치 조준·사격<br/>
+      ⚡ 오픈소스 <a href="https://github.com/jackrugile/radius-raid-js13k" target="_blank" rel="noopener" style="color:#67e8f9;">Radius Raid</a> by Jack Rugile (MIT License, js13kGames 2013) · 전체화면(<code>⛶</code>) 권장!
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
@@ -168,1688 +145,28 @@
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    // =========================================================================
-    // 1. PRO SYNTHWAVE WEB AUDIO ENGINE (Multi-Layer SFX + Dynamic Arcade BGM)
-    // =========================================================================
-    class ShmupAudio {
-      constructor() {
-        this.ctx = null;
-        this.master = null;
-        this.sfxBus = null;
-        this.bgmBus = null;
-        this.noiseBuf = null;
-        this.muted = false;
-        this.bgmMuted = false;
-        this.lastShot = 0;
-        this.lastGraze = 0;
-        this.lastPickup = 0;
-        this.bgmTimer = null;
-        this.bgmStep = 0;
-        this.intensity = 0; // 0 = normal, 1 = boss/fever
-      }
-
-      unlock() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          this.ctx = new AC();
-          const comp = this.ctx.createDynamicsCompressor();
-          comp.threshold.value = -14;
-          comp.knee.value = 18;
-          comp.ratio.value = 6;
-          comp.attack.value = 0.004;
-          comp.release.value = 0.14;
-
-          this.master = this.ctx.createGain();
-          this.master.gain.value = 0.9;
-          this.sfxBus = this.ctx.createGain();
-          this.sfxBus.gain.value = this.muted ? 0 : 0.95;
-          this.bgmBus = this.ctx.createGain();
-          this.bgmBus.gain.value = this.bgmMuted ? 0 : 0.24;
-
-          this.sfxBus.connect(comp);
-          this.bgmBus.connect(comp);
-          comp.connect(this.master);
-          this.master.connect(this.ctx.destination);
-
-          // Pre-bake 1s white noise buffer for punchy explosions & percussion
-          const sr = this.ctx.sampleRate;
-          this.noiseBuf = this.ctx.createBuffer(1, sr, sr);
-          const data = this.noiseBuf.getChannelData(0);
-          for (let i = 0; i < sr; i++) data[i] = Math.random() * 2 - 1;
-        }
-        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-        if (!this.bgmTimer) this.startBgm();
-      }
-
-      setMuted(m) {
-        this.muted = m;
-        if (this.sfxBus && this.ctx) this.sfxBus.gain.setTargetAtTime(m ? 0 : 0.95, this.ctx.currentTime, 0.02);
-      }
-
-      setBgmMuted(m) {
-        this.bgmMuted = m;
-        if (this.bgmBus && this.ctx) this.bgmBus.gain.setTargetAtTime(m ? 0 : 0.24, this.ctx.currentTime, 0.04);
-      }
-
-      tone(f1, f2, dur, type = "triangle", vol = 0.09, bus = "sfx", detune = 0) {
-        if (bus === "sfx" && this.muted) return;
-        if (bus === "bgm" && this.bgmMuted) return;
-        if (!this.ctx) return;
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = type;
-        o.detune.value = detune;
-        o.frequency.setValueAtTime(Math.max(24, f1), now);
-        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(24, f2), now + dur);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(vol, now + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-        o.connect(g);
-        g.connect(bus === "bgm" ? this.bgmBus : this.sfxBus);
-        o.start(now);
-        o.stop(now + dur + 0.02);
-      }
-
-      noise(dur, freq = 900, q = 1.2, vol = 0.14, filterType = "bandpass", bus = "sfx") {
-        if (bus === "sfx" && this.muted) return;
-        if (bus === "bgm" && this.bgmMuted) return;
-        if (!this.ctx || !this.noiseBuf) return;
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const flt = this.ctx.createBiquadFilter();
-        flt.type = filterType;
-        flt.frequency.setValueAtTime(freq, now);
-        flt.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.22), now + dur);
-        flt.Q.value = q;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(vol, now);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-        src.connect(flt);
-        flt.connect(g);
-        g.connect(bus === "bgm" ? this.bgmBus : this.sfxBus);
-        src.start(now);
-        src.stop(now + dur + 0.02);
-      }
-
-      shot(powerLv = 1, fever = false) {
-        const t = performance.now();
-        if (t - this.lastShot < 68) return;
-        this.lastShot = t;
-        const base = fever ? 1220 : 880 + powerLv * 45;
-        this.tone(base, 260, 0.048, "sawtooth", 0.036);
-        this.tone(base * 1.45, 520, 0.032, "triangle", 0.024);
-      }
-
-      graze(combo = 1) {
-        const t = performance.now();
-        if (t - this.lastGraze < 42) return;
-        this.lastGraze = t;
-        const pitch = Math.min(2600, 1280 + combo * 42);
-        this.tone(pitch, pitch * 1.38, 0.045, "sine", 0.068);
-        this.tone(pitch * 0.5, pitch * 0.7, 0.035, "triangle", 0.028);
-      }
-
-      pickup(isSpecial = false) {
-        const t = performance.now();
-        if (!isSpecial && t - this.lastPickup < 45) return;
-        this.lastPickup = t;
-        if (isSpecial) {
-          [659, 880, 1175, 1568].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.06, 0.14, "triangle", 0.11), i * 52));
-        } else {
-          this.tone(1180, 1680, 0.055, "sine", 0.045);
-        }
-      }
-
-      boom(big = false) {
-        if (big) {
-          this.tone(150, 28, 0.55, "sawtooth", 0.24);
-          this.tone(95, 24, 0.62, "sine", 0.28);
-          this.noise(0.55, 1100, 0.7, 0.28, "lowpass");
-          setTimeout(() => this.noise(0.32, 620, 0.9, 0.18, "bandpass"), 90);
-        } else {
-          this.tone(240, 46, 0.17, "sawtooth", 0.11);
-          this.tone(130, 38, 0.18, "triangle", 0.12);
-          this.noise(0.18, 1600, 0.9, 0.14, "lowpass");
-        }
-      }
-
-      dash() {
-        this.tone(280, 1180, 0.13, "sine", 0.12);
-        this.noise(0.14, 2400, 1.8, 0.09, "bandpass");
-      }
-
-      bomb() {
-        this.tone(220, 32, 0.62, "sawtooth", 0.28);
-        this.tone(880, 110, 0.48, "triangle", 0.18);
-        this.tone(1320, 220, 0.36, "sine", 0.12);
-        this.noise(0.65, 1400, 0.6, 0.3, "lowpass");
-      }
-
-      hit() {
-        this.tone(175, 42, 0.32, "sawtooth", 0.25);
-        this.tone(110, 30, 0.35, "square", 0.14);
-        this.noise(0.28, 750, 0.8, 0.22, "lowpass");
-      }
-
-      laserWarn() {
-        this.tone(920, 1380, 0.18, "sine", 0.075);
-      }
-
-      laserFire() {
-        this.tone(440, 120, 0.32, "sawtooth", 0.16);
-        this.noise(0.32, 2200, 1.1, 0.14, "bandpass");
-      }
-
-      upgrade() {
-        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.03, 0.13, "triangle", 0.11), i * 48));
-      }
-
-      fever() {
-        [440, 554, 659, 880, 1108].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.08, 0.16, "sawtooth", 0.085), i * 45));
-      }
-
-      bossWarn() {
-        [520, 390, 520, 390].forEach((f, i) => setTimeout(() => {
-          this.tone(f, f * 0.84, 0.19, "sawtooth", 0.14);
-          this.tone(f * 0.5, f * 0.42, 0.19, "square", 0.08);
-        }, i * 210));
-      }
-
-      stageClear() {
-        [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => {
-          this.tone(f, f, 0.24, "triangle", 0.13);
-          this.tone(f * 0.5, f * 0.5, 0.24, "sine", 0.08);
-        }, i * 90));
-      }
-
-      startBgm() {
-        // Driving 136 BPM Synthwave Arpeggio & Bassline (A minor / D minor / F / E)
-        const bassSeq = [
-          55, 55, 110, 55,  55, 55, 110, 82.4,
-          73.4, 73.4, 146.8, 73.4,  65.4, 65.4, 130.8, 98,
-          87.3, 87.3, 174.6, 87.3,  82.4, 82.4, 164.8, 123.5,
-          55, 55, 110, 82.4,  65.4, 73.4, 82.4, 98
-        ];
-        const arpSeq = [
-          440, 523.25, 659.25, 880,  659.25, 523.25, 659.25, 783.99,
-          587.33, 698.46, 880, 1174.66,  880, 698.46, 783.99, 659.25,
-          349.23, 440, 523.25, 698.46,  659.25, 523.25, 493.88, 659.25,
-          440, 523.25, 659.25, 880,  987.77, 880, 783.99, 659.25
-        ];
-
-        const tick = () => {
-          if (this.ctx && this.ctx.state === "running" && !this.bgmMuted && running && !paused) {
-            const s = this.bgmStep % 32;
-            const intense = this.intensity > 0.5;
-            const bassF = bassSeq[s] * (intense ? 1.0 : 1.0);
-            // Punchy synth bass on every 16th/8th
-            this.tone(bassF, bassF * 0.96, 0.13, "sawtooth", intense ? 0.2 : 0.15, "bgm");
-            // Kick drum on beats 0, 4, 8, 12...
-            if (s % 4 === 0) {
-              this.tone(135, 38, 0.11, "sine", 0.34, "bgm");
-            }
-            // Crisp hi-hat on offbeats
-            if (s % 2 === 1) {
-              this.noise(0.035, 6800, 1.5, intense ? 0.08 : 0.05, "highpass", "bgm");
-            }
-            // Snare on 4, 12, 20, 28
-            if (s % 8 === 4) {
-              this.noise(0.09, 2200, 0.9, 0.12, "bandpass", "bgm");
-              this.tone(210, 120, 0.07, "triangle", 0.12, "bgm");
-            }
-            // Lead arp
-            if (intense || s % 2 === 0) {
-              const leadF = arpSeq[s] * (intense && s % 4 === 0 ? 1.5 : 1);
-              this.tone(leadF, leadF, 0.1, intense ? "sawtooth" : "triangle", intense ? 0.095 : 0.075, "bgm", intense ? 6 : 0);
-            }
-            this.bgmStep++;
-          }
-          const delay = this.intensity > 0.5 ? 105 : 122;
-          this.bgmTimer = setTimeout(tick, delay);
-        };
-        tick();
-      }
-    }
-    const sfx = new ShmupAudio();
-
-    // =========================================================================
-    // 2. CANVAS, STAGE THEMES & GAME CONSTANTS
-    // =========================================================================
-    const W = 420, H = 560;
-    const CORE_R = 4.2;       // Bullet-hell tiny core hitbox
-    const GRAZE_R = 30;       // 30px Graze Ring
-    const BOSS_NAMES = ["AEGIS CORE", "CRIMSON HYDRA", "VOID VALKYRIE", "SOLAR TITAN", "OMEGA ARCHITECT"];
-    const STAGE_THEMES = [
-      { bg1: "#030714", bg2: "#081730", nebA: "rgba(0, 229, 255, 0.12)", nebB: "rgba(59, 130, 246, 0.10)", grid: "rgba(0, 229, 255, 0.055)", accent: "#00e5ff" },
-      { bg1: "#0b0412", bg2: "#22091b", nebA: "rgba(244, 63, 94, 0.13)", nebB: "rgba(249, 115, 22, 0.10)", grid: "rgba(244, 63, 94, 0.055)", accent: "#f43f5e" },
-      { bg1: "#070416", bg2: "#1b0c38", nebA: "rgba(168, 85, 247, 0.14)", nebB: "rgba(56, 189, 248, 0.09)", grid: "rgba(192, 132, 252, 0.06)", accent: "#c084fc" },
-      { bg1: "#0d0804", bg2: "#261606", nebA: "rgba(245, 197, 66, 0.13)", nebB: "rgba(249, 115, 22, 0.11)", grid: "rgba(245, 197, 66, 0.055)", accent: "#f5c542" },
-      { bg1: "#020e0d", bg2: "#072521", nebA: "rgba(16, 185, 129, 0.14)", nebB: "rgba(0, 229, 255, 0.10)", grid: "rgba(52, 211, 153, 0.06)", accent: "#34d399" }
-    ];
-
-    const canvas = document.getElementById("shmupCanvas");
-    const ctx = canvas.getContext("2d");
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.scale(dpr, dpr);
-
-    // State
-    let running = false, paused = false;
-    let aiAuto = true, dragAssist = true, debugView = false;
-    let score = 0, crystals = 0, grazeCount = 0, grazeCombo = 0, grazeComboTimer = 0;
-    let killCombo = 0, killComboTimer = 0;
-    let feverTimer = 0;        // 6s Overdrive when grazeCombo >= 15
-    let overclockTimer = 0;    // 6s Powerup Overclock
-    let stage = 1, stageTime = 0, bossActive = false, boss = null;
-    let empCharge = 0;         // 0..100
-    let shake = 0, flashAlpha = 0, flashColor = "#ffffff", hitStop = 0;
-    let bossWarnTimer = 0;
-    let bottomCampWarn = 0;
-    let bgScroll = 0;
-
-    // Player
-    const player = {
-      x: W / 2, y: H * 0.76, vx: 0, vy: 0, bank: 0,
-      hp: 3, maxHp: 5, invuln: 0,
-      fireCd: 0, dashCd: 0, dashTimer: 0,
-      muzzleFlash: 0,
-      powerLv: 1, rateLv: 1, drones: 0,
-      afterimages: []
-    };
-
-    // Input
-    const keys = {};
-    let dragging = false, dragTarget = { x: W / 2, y: H * 0.76 }, lastManualAt = 0;
-    let aiVec = { x: 0, y: 0 };
-
-    // Parallax Starfield + Drifting Nebulae
-    const stars = Array.from({ length: 110 }, (_, i) => {
-      const layer = i < 55 ? 0 : i < 90 ? 1 : 2;
-      return {
-        x: Math.random() * W, y: Math.random() * H,
-        layer,
-        s: layer === 0 ? 0.7 + Math.random() * 0.6 : layer === 1 ? 1.1 + Math.random() * 0.9 : 1.7 + Math.random() * 1.1,
-        spd: layer === 0 ? 22 + Math.random() * 20 : layer === 1 ? 65 + Math.random() * 45 : 155 + Math.random() * 85,
-        twinkle: Math.random() * Math.PI * 2,
-        hue: Math.random() < 0.2 ? "#fde047" : Math.random() < 0.45 ? "#67e8f9" : "#ffffff"
-      };
-    });
-    const nebulae = Array.from({ length: 5 }, (_, i) => ({
-      x: (i * 97 + 40) % W, y: (i * 131) % H,
-      r: 85 + (i % 3) * 45, spd: 14 + (i % 3) * 6, alt: i % 2 === 0
-    }));
-
-    // Entity pools
-    let pBullets = [];
-    let eBullets = [];
-    let bossLasers = [];
-    let enemies = [];
-    let drops = [];
-    let particles = [];
-    let shockwaves = [];
-    let floatTexts = [];
-    let banners = [];
-    let spawnTimer = 0;
-
-    let activeSession = null;
-    const tCtx = ONETORIA.getTournamentContext();
-    let tournamentActive = false;
-
     const $ = (id) => document.getElementById(id);
+    const frame = $("gameFrame");
+    const idleOverlay = $("idleOverlay");
+    const goOverlay = $("goOverlay");
     const rewardMsg = $("rewardMsg");
     const modeBadge = $("modeBadge");
     const startPaidBtn = $("startPaidBtn");
     const startFreeBtn = $("startFreeBtn");
     const cashoutBtn = $("cashoutBtn");
-    const goOverlay = $("goOverlay");
 
-    // =========================================================================
-    // 3. VFX HELPERS
-    // =========================================================================
-    function spawnParticle(x, y, color, spd = 120, size = 2.6, life = 0.42, kind = "spark") {
-      const a = Math.random() * Math.PI * 2;
-      const v = (0.28 + Math.random() * 0.72) * spd;
-      particles.push({
-        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-        r: size * (0.65 + Math.random() * 0.7),
-        color, life: life * (0.7 + Math.random() * 0.6), maxLife: life,
-        kind, drag: kind === "spark" ? 0.94 : 0.97
-      });
-    }
-
-    function spawnExplosion(x, y, color, count = 16, big = false) {
-      shockwaves.push({ x, y, r: big ? 10 : 5, maxR: big ? 120 : 44, color, life: big ? 0.48 : 0.28, maxLife: big ? 0.48 : 0.28, lw: big ? 5 : 2.5 });
-      if (big) {
-        shockwaves.push({ x, y, r: 4, maxR: 85, color: "#ffffff", life: 0.34, maxLife: 0.34, lw: 3 });
-      }
-      for (let i = 0; i < count; i++) {
-        spawnParticle(x, y, i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? color : "#fde047"), big ? 260 : 165, big ? 3.8 : 2.6, big ? 0.62 : 0.4, i % 2 === 0 ? "spark" : "ember");
-      }
-    }
-
-    function spawnFloatText(x, y, text, color = "#fde047", size = 11) {
-      if (floatTexts.length > 26) floatTexts.shift();
-      floatTexts.push({ x, y, vy: -42, text, color, size, life: 0.85, maxLife: 0.85 });
-    }
-
-    // =========================================================================
-    // 4. CONTINUOUS COLLISION DETECTION (Segment-Circle Sweep)
-    // =========================================================================
-    function segCircleHit(x1, y1, x2, y2, cx, cy, r) {
-      const dx = x2 - x1, dy = y2 - y1;
-      const lenSq = dx * dx + dy * dy;
-      if (lenSq < 0.0001) return Math.hypot(cx - x1, cy - y1) <= r;
-      let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
-      t = Math.max(0, Math.min(1, t));
-      const px = x1 + t * dx, py = y1 + t * dy;
-      return (cx - px) * (cx - px) + (cy - py) * (cy - py) <= r * r;
-    }
-
-    // =========================================================================
-    // 5. SMART AI AUTO-PILOT (Danger Field Repulsion + Laser Dodge + Drops)
-    // =========================================================================
-    function computeAiVelocity(dt) {
-      let fx = 0, fy = 0;
-
-      // 1) Repel from incoming bullets using look-ahead trajectory
-      for (const b of eBullets) {
-        const dx = player.x - b.x;
-        const dy = player.y - b.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > 135 * 135) continue;
-        const bx = b.x + b.vx * 0.22;
-        const by = b.y + b.vy * 0.22;
-        const pdx = player.x - bx;
-        const pdy = player.y - by;
-        const pd = Math.max(8, Math.hypot(pdx, pdy));
-        const threat = (b.r + 37) / (pd * pd);
-        fx += (pdx / pd) * threat * 1600;
-        fy += (pdy / pd) * threat * 1600;
-
-        if (aiAuto && pd < 17 && player.dashCd <= 0 && player.invuln <= 0) {
-          triggerDash(pdx, pdy);
-        }
-      }
-
-      // 2) Repel from boss telegraph / active laser beams
-      for (const lz of bossLasers) {
-        const distX = player.x - lz.x;
-        if (Math.abs(distX) < lz.width * 0.5 + 36) {
-          fx += (distX >= 0 ? 1 : -1) * 650;
-        }
-      }
-
-      // 3) Repel from enemies
-      for (const e of enemies) {
-        const dx = player.x - e.x, dy = player.y - e.y;
-        const d = Math.max(12, Math.hypot(dx, dy));
-        if (d < e.r + 58) {
-          fx += (dx / d) * 340;
-          fy += (dy / d) * 340;
-        }
-      }
-
-      // 4) Wall & Bottom-Camp Avoidance
-      const margin = 38;
-      if (player.x < margin) fx += (margin - player.x) * 8;
-      if (player.x > W - margin) fx -= (player.x - (W - margin)) * 8;
-      if (player.y < H * 0.45) fy += (H * 0.45 - player.y) * 5;
-      if (player.y > H * 0.84) fy -= (player.y - H * 0.84) * 14;
-
-      // 5) Target alignment
-      const target = boss || enemies[0];
-      if (target) {
-        const diffX = target.x - player.x;
-        fx += Math.max(-150, Math.min(150, diffX * 1.45));
-      } else {
-        fx += (W / 2 - player.x) * 1.1;
-      }
-
-      // 6) Collect nearby safe drops (prioritize powerups!)
-      for (const dr of drops) {
-        const d = Math.hypot(dr.x - player.x, dr.y - player.y);
-        const pullR = dr.kind !== "crystal" ? 160 : 100;
-        if (d < pullR && Math.hypot(fx, fy) < 200) {
-          const w = dr.kind !== "crystal" ? 170 : 100;
-          fx += ((dr.x - player.x) / Math.max(1, d)) * w;
-          fy += ((dr.y - player.y) / Math.max(1, d)) * w;
-        }
-      }
-
-      // Auto-EMP if overwhelmed & charged
-      if (aiAuto && empCharge >= 100 && eBullets.length >= 32) {
-        triggerEmpBomb();
-      }
-
-      const mag = Math.hypot(fx, fy);
-      const maxSpd = 275;
-      if (mag > maxSpd) { fx = (fx / mag) * maxSpd; fy = (fy / mag) * maxSpd; }
-      aiVec = { x: fx, y: fy };
-      return aiVec;
-    }
-
-    // =========================================================================
-    // 6. ENEMY SPAWNER (8 Distinct Types + 5 Multi-Phase Bosses)
-    // =========================================================================
-    const ENEMY_TYPES = ["scout", "spinner", "sniper", "ring", "flanker", "mine", "splitter", "gunship"];
-
-    function spawnEnemy(forceType = null) {
-      const unlocked = Math.min(ENEMY_TYPES.length, 2 + stage * 2);
-      const type = forceType || ENEMY_TYPES[Math.floor(Math.random() * unlocked)];
-      const hpScale = 1 + (stage - 1) * 0.42;
-      const defs = {
-        scout:    { r: 14, hp: 28,  spd: 118, color: "#38bdf8", pts: 120, cd: 1.3 },
-        spinner:  { r: 17, hp: 55,  spd: 62,  color: "#c084fc", pts: 200, cd: 1.2 },
-        sniper:   { r: 15, hp: 42,  spd: 75,  color: "#f43f5e", pts: 180, cd: 1.5 },
-        ring:     { r: 18, hp: 65,  spd: 58,  color: "#f59e0b", pts: 230, cd: 1.8 },
-        flanker:  { r: 15, hp: 46,  spd: 94,  color: "#2dd4bf", pts: 170, cd: 1.2 },
-        mine:     { r: 16, hp: 50,  spd: 52,  color: "#fb7185", pts: 210, cd: 2.1 },
-        splitter: { r: 19, hp: 72,  spd: 64,  color: "#a3e635", pts: 250, cd: 1.6 },
-        gunship:  { r: 24, hp: 135, spd: 42,  color: "#f97316", pts: 380, cd: 1.1 }
-      };
-      const d = defs[type];
-      enemies.push({
-        type, x: 34 + Math.random() * (W - 68), y: -28,
-        vx: (Math.random() - 0.5) * 42, vy: d.spd,
-        r: d.r, hp: Math.round(d.hp * hpScale), maxHp: Math.round(d.hp * hpScale),
-        color: d.color, pts: d.pts, fireCd: 0.4 + Math.random() * d.cd, baseCd: d.cd,
-        age: 0, phase: Math.random() * Math.PI * 2, hitFlash: 0
-      });
-    }
-
-    function spawnBoss() {
-      bossActive = true;
-      bossWarnTimer = 2.4;
-      const idx = (stage - 1) % BOSS_NAMES.length;
-      const maxHp = Math.round(920 * Math.pow(1.48, stage - 1));
-      boss = {
-        name: `STAGE ${stage} · ${BOSS_NAMES[idx]}`,
-        variant: idx,
-        x: W / 2, y: -68, targetY: 98,
-        r: 38, hp: maxHp, maxHp,
-        phase: 1, fireCd: 1.0, laserCd: 5.5, age: 0, spiralAngle: 0, hitFlash: 0
-      };
-      sfx.bossWarn();
-      banners.push({ text: `⚠️ WARNING: ${boss.name}`, color: "#f43f5e", life: 2.3 });
-    }
-
-    function fireEnemyBullet(x, y, vx, vy, r = 4.5, color = "#fb7185", isMine = false, shape = "orb") {
-      eBullets.push({ x, y, px: x, py: y, vx, vy, r, color, grazed: false, isMine, fuse: isMine ? 1.55 : 0, shape });
-    }
-
-    function enemyFirePattern(e) {
-      const angToP = Math.atan2(player.y - e.y, player.x - e.x);
-      const bSpd = 155 + stage * 14;
-      if (e.type === "scout") {
-        fireEnemyBullet(e.x, e.y + 8, Math.cos(angToP) * bSpd, Math.sin(angToP) * bSpd, 4.5, "#38bdf8", false, "needle");
-      } else if (e.type === "spinner") {
-        for (let k = 0; k < 6; k++) {
-          const a = e.age * 2.2 + (Math.PI * 2 * k) / 6;
-          fireEnemyBullet(e.x, e.y, Math.cos(a) * (bSpd * 0.78), Math.sin(a) * (bSpd * 0.78), 4.5, "#c084fc", false, "diamond");
-        }
-      } else if (e.type === "sniper") {
-        for (const off of [-0.14, 0, 0.14]) {
-          fireEnemyBullet(e.x, e.y + 8, Math.cos(angToP + off) * (bSpd * 1.25), Math.sin(angToP + off) * (bSpd * 1.25), 4.2, "#f43f5e", false, "needle");
-        }
-      } else if (e.type === "ring") {
-        const n = 10 + Math.min(4, stage);
-        for (let k = 0; k < n; k++) {
-          const a = (Math.PI * 2 * k) / n + e.phase;
-          fireEnemyBullet(e.x, e.y, Math.cos(a) * (bSpd * 0.75), Math.sin(a) * (bSpd * 0.75), 4.5, "#f59e0b", false, "orb");
-        }
-      } else if (e.type === "flanker") {
-        for (const off of [-0.25, 0.25]) {
-          fireEnemyBullet(e.x, e.y, Math.cos(angToP + off) * bSpd, Math.sin(angToP + off) * bSpd, 4.5, "#2dd4bf", false, "diamond");
-        }
-      } else if (e.type === "mine") {
-        fireEnemyBullet(e.x, e.y, (Math.random() - 0.5) * 35, 55, 7.5, "#fb7185", true, "orb");
-      } else if (e.type === "splitter") {
-        for (const off of [-0.35, 0, 0.35]) {
-          fireEnemyBullet(e.x, e.y, Math.cos(angToP + off) * (bSpd * 0.9), Math.sin(angToP + off) * (bSpd * 0.9), 4.5, "#a3e635", false, "diamond");
-        }
-      } else if (e.type === "gunship") {
-        for (const ox of [-14, 14]) fireEnemyBullet(e.x + ox, e.y + 12, 0, bSpd * 1.05, 5, "#f97316", false, "needle");
-        for (const off of [-0.2, 0, 0.2]) fireEnemyBullet(e.x, e.y, Math.cos(angToP + off) * bSpd, Math.sin(angToP + off) * bSpd, 4.5, "#fde047", false, "orb");
-      }
-    }
-
-    function bossFirePattern(b, dt) {
-      b.fireCd -= dt;
-      b.laserCd -= dt;
-
-      // Telegraph Plasma Beam in Phase 2 or Stage >= 2
-      if (b.laserCd <= 0 && (b.phase === 2 || stage >= 2)) {
-        b.laserCd = b.phase === 2 ? 4.4 : 6.2;
-        bossLasers.push({ x: b.x, y: b.y + 24, width: b.phase === 2 ? 28 : 22, charge: 1.05, active: 0.65, fired: false, color: b.phase === 2 ? "#f97316" : "#f43f5e" });
-        sfx.laserWarn();
-      }
-
-      if (b.fireCd > 0) return;
-      const angToP = Math.atan2(player.y - b.y, player.x - b.x);
-      const spd = 152 + stage * 14;
-      b.spiralAngle += 0.44;
-
-      if (b.phase === 1) {
-        for (let k = 0; k < 8; k++) {
-          const a = b.spiralAngle + (Math.PI * 2 * k) / 8;
-          fireEnemyBullet(b.x, b.y, Math.cos(a) * spd * 0.85, Math.sin(a) * spd * 0.85, 5, "#f43f5e", false, "diamond");
-        }
-        b.fireCd = 0.54;
-      } else {
-        for (let k = 0; k < 12; k++) {
-          const a = b.spiralAngle * 1.45 + (Math.PI * 2 * k) / 12;
-          fireEnemyBullet(b.x, b.y, Math.cos(a) * spd * 0.9, Math.sin(a) * spd * 0.9, 5, "#fb923c", false, "diamond");
-        }
-        for (let j = -2; j <= 2; j++) {
-          const a = angToP + j * 0.16;
-          fireEnemyBullet(b.x, b.y, Math.cos(a) * spd * 1.15, Math.sin(a) * spd * 1.15, 4.5, "#fde047", false, "needle");
-        }
-        b.fireCd = 0.46;
-      }
-    }
-
-    // =========================================================================
-    // 7. ACTIONS: SHOOT, DASH, EMP BOMB, UPGRADES
-    // =========================================================================
-    function firePlayerWeapon() {
-      const fever = feverTimer > 0 || overclockTimer > 0;
-      const lv = player.powerLv + (overclockTimer > 0 ? 1 : 0);
-      const dmg = (13 + (lv - 1) * 5) * (feverTimer > 0 ? 1.35 : 1);
-      const spd = -600;
-      player.muzzleFlash = 0.065;
-
-      const mainCol = feverTimer > 0 ? "#fde047" : "#00e5ff";
-      pBullets.push({ x: player.x, y: player.y - 16, vx: 0, vy: spd, dmg, r: 4.2, len: 18, color: mainCol });
-      if (lv >= 2) {
-        pBullets.push({ x: player.x - 10, y: player.y - 10, vx: -42, vy: spd, dmg: dmg * 0.8, r: 3.5, len: 15, color: "#38bdf8" });
-        pBullets.push({ x: player.x + 10, y: player.y - 10, vx: 42, vy: spd, dmg: dmg * 0.8, r: 3.5, len: 15, color: "#38bdf8" });
-      }
-      if (lv >= 4) {
-        pBullets.push({ x: player.x - 15, y: player.y - 5, vx: -108, vy: spd * 0.95, dmg: dmg * 0.72, r: 3.2, len: 14, color: "#c084fc" });
-        pBullets.push({ x: player.x + 15, y: player.y - 5, vx: 108, vy: spd * 0.95, dmg: dmg * 0.72, r: 3.2, len: 14, color: "#c084fc" });
-      }
-      if (lv >= 6) {
-        pBullets.push({ x: player.x - 5, y: player.y - 15, vx: -18, vy: spd * 1.06, dmg: dmg * 0.65, r: 3.2, len: 16, color: "#f5c542" });
-        pBullets.push({ x: player.x + 5, y: player.y - 15, vx: 18, vy: spd * 1.06, dmg: dmg * 0.65, r: 3.2, len: 16, color: "#f5c542" });
-      }
-      // Orbiting Wingman Drones
-      for (let i = 0; i < player.drones; i++) {
-        const side = i === 0 ? -26 : 26;
-        const bob = Math.sin(performance.now() * 0.008 + i * Math.PI) * 3;
-        const dx = player.x + side;
-        const dy = player.y + 6 + bob;
-        const tgt = boss || enemies[0];
-        let vx = 0, vy = -560;
-        if (tgt) {
-          const a = Math.atan2(tgt.y - dy, tgt.x - dx);
-          vx = Math.cos(a) * 560; vy = Math.sin(a) * 560;
-        }
-        pBullets.push({ x: dx, y: dy, vx, vy, dmg: dmg * 0.68, r: 3, len: 13, color: "#f5c542" });
-      }
-      sfx.shot(player.powerLv, fever);
-    }
-
-    function triggerDash(dirX = 0, dirY = -1) {
-      if (!running || paused || player.dashCd > 0) return;
-      const m = Math.hypot(dirX, dirY) || 1;
-      player.vx = (dirX / m) * 560;
-      player.vy = (dirY / m) * 560;
-      player.dashTimer = 0.16;
-      player.invuln = Math.max(player.invuln, 0.3);
-      player.dashCd = 1.9;
-      sfx.dash();
-      shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 48, color: "#00e5ff", life: 0.24, maxLife: 0.24, lw: 2.5 });
-      for (let i = 0; i < 12; i++) spawnParticle(player.x, player.y, "#00e5ff", 170, 2.5, 0.35);
-    }
-
-    function triggerEmpBomb() {
-      if (!running || paused || empCharge < 100) return;
-      empCharge = 0;
-      sfx.bomb();
-      shake = 15;
-      flashAlpha = 0.55;
-      flashColor = "#00e5ff";
-      hitStop = 0.05;
-      player.invuln = Math.max(player.invuln, 1.5);
-      shockwaves.push({ x: player.x, y: player.y, r: 12, maxR: 520, color: "#00e5ff", life: 0.65, maxLife: 0.65, lw: 8 });
-      shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: 380, color: "#fde047", life: 0.5, maxLife: 0.5, lw: 4 });
-
-      for (const b of eBullets) {
-        spawnParticle(b.x, b.y, "#fde047", 110, 2.8, 0.45);
-        score += 18;
-        crystals += 1;
-      }
-      eBullets = [];
-      bossLasers = [];
-      for (const e of enemies) { e.hp -= 140; e.hitFlash = 0.14; }
-      if (boss) { boss.hp -= 260; boss.hitFlash = 0.14; }
-      banners.push({ text: "💥 EMP SHOCKWAVE!", color: "#00e5ff", life: 1.3 });
-      updateHud();
-    }
-
-    // =========================================================================
-    // 8. UPDATE LOOP
-    // =========================================================================
-    function update(dt) {
-      bgScroll += dt * (feverTimer > 0 ? 115 : 65);
-      const speedMult = feverTimer > 0 ? 1.65 : (bossActive ? 1.25 : 1.0);
-      for (const st of stars) {
-        st.y += st.spd * speedMult * dt;
-        st.twinkle += dt * (2.5 + st.layer * 1.4);
-        if (st.y > H + 6) { st.y = -6; st.x = Math.random() * W; }
-      }
-      for (const nb of nebulae) {
-        nb.y += nb.spd * speedMult * dt;
-        if (nb.y - nb.r > H) { nb.y = -nb.r; nb.x = Math.random() * W; }
-      }
-
-      if (!running || paused) return;
-
-      if (hitStop > 0) {
-        hitStop -= dt;
-        return;
-      }
-
-      sfx.intensity = (bossActive || feverTimer > 0) ? 1 : 0;
-
-      stageTime += dt;
-      if (player.invuln > 0) player.invuln -= dt;
-      if (player.dashCd > 0) player.dashCd -= dt;
-      if (player.muzzleFlash > 0) player.muzzleFlash -= dt;
-      if (bossWarnTimer > 0) bossWarnTimer -= dt;
-      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.2);
-      if (feverTimer > 0) feverTimer -= dt;
-      if (overclockTimer > 0) overclockTimer -= dt;
-
-      if (grazeComboTimer > 0) {
-        grazeComboTimer -= dt;
-        if (grazeComboTimer <= 0) grazeCombo = 0;
-      }
-      if (killComboTimer > 0) {
-        killComboTimer -= dt;
-        if (killComboTimer <= 0) killCombo = 0;
-      }
-
-      // Movement: Dash > Manual Keyboard/Drag > AI Auto-Pilot
-      const prevX = player.x;
-      const aiV = computeAiVelocity(dt);
-      const focus = !!keys["Shift"];
-      const manualSpd = focus ? 145 : 295;
-
-      if (player.dashTimer > 0) {
-        player.dashTimer -= dt;
-        player.x += player.vx * dt;
-        player.y += player.vy * dt;
-        player.afterimages.push({ x: player.x, y: player.y, bank: player.bank, life: 0.28 });
-      } else {
-        let mx = 0, my = 0;
-        if (keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["A"]) mx -= 1;
-        if (keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["D"]) mx += 1;
-        if (keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["W"]) my -= 1;
-        if (keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["S"]) my += 1;
-
-        if (mx || my) {
-          lastManualAt = performance.now();
-          const m = Math.hypot(mx, my);
-          player.x += (mx / m) * manualSpd * dt;
-          player.y += (my / m) * manualSpd * dt;
-        } else if (dragging) {
-          lastManualAt = performance.now();
-          const dx = dragTarget.x - player.x;
-          const dy = dragTarget.y - player.y;
-          const assistX = dragAssist ? aiV.x * 0.32 : 0;
-          const assistY = dragAssist ? aiV.y * 0.32 : 0;
-          player.x += (dx * 12 + assistX) * dt;
-          player.y += (dy * 12 + assistY) * dt;
-        } else if (aiAuto || performance.now() - lastManualAt > 1800) {
-          player.x += aiV.x * dt;
-          player.y += aiV.y * dt;
-        }
-      }
-
-      player.x = Math.max(16, Math.min(W - 16, player.x));
-      player.y = Math.max(24, Math.min(H - 16, player.y));
-      // Smooth ship banking visual based on horizontal velocity
-      const dxFrame = (player.x - prevX) / Math.max(0.008, dt);
-      const targetBank = Math.max(-1, Math.min(1, dxFrame / 260));
-      player.bank += (targetBank - player.bank) * Math.min(1, dt * 14);
-
-      // Engine exhaust trail particles
-      if (Math.random() < 0.7) {
-        particles.push({
-          x: player.x + (Math.random() - 0.5) * 6,
-          y: player.y + 13,
-          vx: (Math.random() - 0.5) * 20,
-          vy: 110 + Math.random() * 80,
-          r: feverTimer > 0 ? 3.2 : 2.3,
-          color: feverTimer > 0 ? "#fde047" : "#00e5ff",
-          life: 0.16, maxLife: 0.16, kind: "ember", drag: 0.96
-        });
-      }
-
-      // Anti-bottom-camp penalty
-      if (player.y > H * 0.90) {
-        bottomCampWarn = Math.min(1, bottomCampWarn + dt * 2.5);
-        if (score > 0 && Math.random() < dt * 4) score = Math.max(0, score - 5);
-      } else {
-        bottomCampWarn = Math.max(0, bottomCampWarn - dt * 3);
-      }
-
-      // Auto-Fire
-      player.fireCd -= dt;
-      const rateBoost = (feverTimer > 0 ? 0.72 : 1) * (overclockTimer > 0 ? 0.76 : 1);
-      const fireInterval = Math.max(0.052, (0.175 - (player.rateLv - 1) * 0.018) * rateBoost);
-      if (player.fireCd <= 0) {
-        firePlayerWeapon();
-        player.fireCd = fireInterval;
-      }
-
-      // Stage wave spawning & Boss trigger at 22s per stage
-      if (!bossActive) {
-        spawnTimer -= dt;
-        if (spawnTimer <= 0) {
-          spawnEnemy();
-          spawnTimer = Math.max(0.42, 1.32 - stage * 0.12);
-        }
-        if (stageTime >= 22) spawnBoss();
-      } else if (boss) {
-        boss.age += dt;
-        if (boss.hitFlash > 0) boss.hitFlash -= dt;
-        if (boss.y < boss.targetY) boss.y += 88 * dt;
-        else {
-          boss.x = W / 2 + Math.sin(boss.age * 1.1) * (W * 0.3);
-          bossFirePattern(boss, dt);
-        }
-        if (boss.phase === 1 && boss.hp <= boss.maxHp * 0.5) {
-          boss.phase = 2;
-          eBullets = [];
-          bossLasers = [];
-          shake = 12;
-          flashAlpha = 0.42;
-          flashColor = "#fb923c";
-          sfx.bossWarn();
-          shockwaves.push({ x: boss.x, y: boss.y, r: 16, maxR: 220, color: "#fb923c", life: 0.55, maxLife: 0.55, lw: 5 });
-          banners.push({ text: "🔥 BOSS PHASE 2 — BULLET STORM!", color: "#fb923c", life: 1.7 });
-        }
-      }
-
-      // Update Boss Lasers
-      for (let i = bossLasers.length - 1; i >= 0; i--) {
-        const lz = bossLasers[i];
-        if (boss) { lz.x = boss.x; lz.y = boss.y + 24; }
-        if (lz.charge > 0) {
-          lz.charge -= dt;
-          if (lz.charge <= 0 && !lz.fired) {
-            lz.fired = true;
-            shake = Math.max(shake, 8);
-            sfx.laserFire();
-          }
-        } else {
-          lz.active -= dt;
-          if (player.invuln <= 0 && player.y > lz.y && Math.abs(player.x - lz.x) < lz.width * 0.42 + CORE_R) {
-            damagePlayer();
-          }
-          if (lz.active <= 0) bossLasers.splice(i, 1);
-        }
-      }
-
-      // Update Player Bullets
-      for (let i = pBullets.length - 1; i >= 0; i--) {
-        const b = pBullets[i];
-        b.x += b.vx * dt; b.y += b.vy * dt;
-        if (b.y < -26 || b.x < -26 || b.x > W + 26) { pBullets.splice(i, 1); continue; }
-
-        let hit = false;
-        if (boss && Math.hypot(b.x - boss.x, b.y - boss.y) <= boss.r + b.r) {
-          boss.hp -= b.dmg;
-          boss.hitFlash = 0.06;
-          spawnParticle(b.x, b.y, "#fde047", 95, 2.2, 0.22);
-          hit = true;
-          if (boss.hp <= 0) {
-            sfx.boom(true);
-            sfx.stageClear();
-            shake = 18;
-            flashAlpha = 0.65;
-            flashColor = "#fde047";
-            hitStop = 0.07;
-            spawnExplosion(boss.x, boss.y, "#f43f5e", 48, true);
-            const bonus = 1200 * stage;
-            score += bonus;
-            crystals += 48 + stage * 16;
-            spawnFloatText(boss.x, boss.y, `+${bonus.toLocaleString()}`, "#fde047", 17);
-            // Guarantee a special powerup drop on boss kill!
-            drops.push({ x: boss.x, y: boss.y, kind: "overclock", val: 0, age: 0 });
-            eBullets = [];
-            bossLasers = [];
-            banners.push({ text: `🏆 STAGE ${stage} CLEAR! +${bonus.toLocaleString()}`, color: "#4ade80", life: 2.2 });
-            boss = null; bossActive = false; stage++; stageTime = 0;
-            updateHud();
-          }
-        }
-        if (!hit) {
-          for (let j = enemies.length - 1; j >= 0; j--) {
-            const e = enemies[j];
-            if (Math.hypot(b.x - e.x, b.y - e.y) <= e.r + b.r) {
-              e.hp -= b.dmg;
-              e.hitFlash = 0.07;
-              spawnParticle(b.x, b.y, e.color, 80, 2.0, 0.2);
-              hit = true;
-              if (e.hp <= 0) destroyEnemy(j);
-              break;
-            }
-          }
-        }
-        if (hit) pBullets.splice(i, 1);
-      }
-
-      // Update Enemies
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        e.age += dt;
-        if (e.hitFlash > 0) e.hitFlash -= dt;
-        if (e.type === "flanker") e.vx = Math.sin(e.age * 3.5 + e.phase) * 110;
-        e.x += e.vx * dt; e.y += e.vy * dt;
-        if (e.x < e.r + 8 || e.x > W - e.r - 8) e.vx *= -1;
-        e.fireCd -= dt;
-        if (e.fireCd <= 0 && e.y > 16 && e.y < H * 0.72) {
-          enemyFirePattern(e);
-          e.fireCd = e.baseCd / (1 + (stage - 1) * 0.1);
-        }
-        if (e.y > H + 36) { enemies.splice(i, 1); continue; }
-        if (e.hp <= 0) destroyEnemy(i);
-      }
-
-      // Update Enemy Bullets (with CCD + 30px Graze Ring!)
-      for (let i = eBullets.length - 1; i >= 0; i--) {
-        const b = eBullets[i];
-        b.px = b.x; b.py = b.y;
-        b.x += b.vx * dt; b.y += b.vy * dt;
-
-        if (b.isMine) {
-          b.fuse -= dt;
-          if (b.fuse <= 0) {
-            spawnExplosion(b.x, b.y, "#fb7185", 10, false);
-            for (let k = 0; k < 8; k++) {
-              const a = (Math.PI * 2 * k) / 8;
-              fireEnemyBullet(b.x, b.y, Math.cos(a) * 155, Math.sin(a) * 155, 4.5, "#fb7185", false, "diamond");
-            }
-            eBullets.splice(i, 1);
-            continue;
-          }
-        }
-
-        if (b.x < -30 || b.x > W + 30 || b.y < -30 || b.y > H + 30) { eBullets.splice(i, 1); continue; }
-
-        if (player.invuln <= 0 && segCircleHit(b.px, b.py, b.x, b.y, player.x, player.y, CORE_R + b.r * 0.75)) {
-          eBullets.splice(i, 1);
-          damagePlayer();
-          continue;
-        }
-        if (!b.grazed && segCircleHit(b.px, b.py, b.x, b.y, player.x, player.y, GRAZE_R + b.r)) {
-          b.grazed = true;
-          grazeCount++;
-          grazeCombo++;
-          grazeComboTimer = 2.2;
-          const mult = feverTimer > 0 ? 2 : 1;
-          const pts = (15 + Math.min(50, grazeCombo * 3)) * mult;
-          score += pts;
-          empCharge = Math.min(100, empCharge + 2.8);
-          sfx.graze(grazeCombo);
-          spawnParticle(player.x + (b.x - player.x) * 0.5, player.y + (b.y - player.y) * 0.5, "#fde047", 110, 2.5, 0.3);
-          if (grazeCombo % 5 === 0) {
-            spawnFloatText(player.x, player.y - 24, `GRAZE x${grazeCombo}!`, "#fde047", 12);
-          }
-          // Trigger FEVER OVERDRIVE at 15 graze combo!
-          if (grazeCombo >= 15 && feverTimer <= 0) {
-            feverTimer = 6.5;
-            sfx.fever();
-            flashAlpha = 0.25;
-            flashColor = "#fde047";
-            shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 130, color: "#fde047", life: 0.4, maxLife: 0.4, lw: 3.5 });
-            banners.push({ text: "⚡ FEVER OVERDRIVE! 2x SCORE", color: "#fde047", life: 1.5 });
-          }
-        }
-      }
-
-      // Drops (Crystals + Powerups: overclock, magnet, repair)
-      for (let i = drops.length - 1; i >= 0; i--) {
-        const d = drops[i];
-        d.age = (d.age || 0) + dt;
-        const dist = Math.hypot(player.x - d.x, player.y - d.y);
-        const pullRange = d.magnetized ? 999 : 125;
-        if (dist < pullRange) {
-          const pullSpd = d.magnetized ? 460 : 310;
-          d.x += ((player.x - d.x) / Math.max(1, dist)) * pullSpd * dt;
-          d.y += ((player.y - d.y) / Math.max(1, dist)) * pullSpd * dt;
-        } else {
-          d.y += 72 * dt;
-        }
-        if (dist < 24) {
-          if (d.kind === "overclock") {
-            overclockTimer = 6.5;
-            sfx.pickup(true);
-            spawnFloatText(player.x, player.y - 22, "🔥 OVERCLOCK!", "#f97316", 13);
-          } else if (d.kind === "magnet") {
-            sfx.pickup(true);
-            for (const other of drops) other.magnetized = true;
-            spawnFloatText(player.x, player.y - 22, "🧲 MAGNET!", "#00e5ff", 13);
-          } else if (d.kind === "repair") {
-            sfx.pickup(true);
-            if (player.hp < player.maxHp) {
-              player.hp++;
-              spawnFloatText(player.x, player.y - 22, "💚 SHIELD +1", "#4ade80", 13);
-            } else {
-              score += 250;
-              spawnFloatText(player.x, player.y - 22, "MAX HP +250", "#4ade80", 12);
-            }
-          } else {
-            crystals += d.val;
-            score += d.val * 5;
-            sfx.pickup(false);
-          }
-          drops.splice(i, 1);
-        } else if (d.y > H + 24) drops.splice(i, 1);
-      }
-
-      // Particles, Shockwaves, FloatTexts, Afterimages, Banners
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        p.vx *= p.drag; p.vy *= p.drag;
-        p.life -= dt;
-        if (p.life <= 0) particles.splice(i, 1);
-      }
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const sw = shockwaves[i];
-        sw.life -= dt;
-        const prog = 1 - Math.max(0, sw.life / sw.maxLife);
-        sw.r = sw.maxR * (1 - Math.pow(1 - prog, 3));
-        if (sw.life <= 0) shockwaves.splice(i, 1);
-      }
-      for (let i = floatTexts.length - 1; i >= 0; i--) {
-        const ft = floatTexts[i];
-        ft.y += ft.vy * dt;
-        ft.life -= dt;
-        if (ft.life <= 0) floatTexts.splice(i, 1);
-      }
-      for (let i = player.afterimages.length - 1; i >= 0; i--) {
-        player.afterimages[i].life -= dt;
-        if (player.afterimages[i].life <= 0) player.afterimages.splice(i, 1);
-      }
-      for (let i = banners.length - 1; i >= 0; i--) {
-        banners[i].life -= dt;
-        if (banners[i].life <= 0) banners.splice(i, 1);
-      }
-
-      updateHud();
-    }
-
-    function destroyEnemy(idx) {
-      const e = enemies[idx];
-      enemies.splice(idx, 1);
-      const isBig = e.type === "gunship";
-      sfx.boom(isBig);
-      if (isBig) { shake = Math.max(shake, 7); hitStop = 0.025; }
-      killCombo++;
-      killComboTimer = 2.6;
-      const mult = (feverTimer > 0 ? 2 : 1) * (1 + Math.min(1.5, killCombo * 0.06));
-      const gained = Math.round((e.pts + Math.min(100, grazeCombo * 5)) * mult);
-      score += gained;
-      empCharge = Math.min(100, empCharge + (isBig ? 9 : 4.2));
-
-      drops.push({ x: e.x, y: e.y, kind: "crystal", val: isBig ? 14 : 6, age: 0 });
-      // Chance to drop special powerup!
-      const roll = Math.random();
-      if (isBig || roll < 0.095) {
-        const kind = roll < 0.032 ? "repair" : (roll < 0.065 ? "magnet" : "overclock");
-        drops.push({ x: e.x + (Math.random() - 0.5) * 18, y: e.y - 6, kind, val: 0, age: 0 });
-      }
-
-      spawnExplosion(e.x, e.y, e.color, isBig ? 24 : 14, isBig);
-      spawnFloatText(e.x, e.y - 6, `+${gained}`, e.color, isBig ? 13 : 10);
-
-      if (e.type === "splitter") {
-        for (const ox of [-18, 18]) {
-          enemies.push({
-            type: "scout", x: e.x + ox, y: e.y, vx: ox * 2, vy: 115,
-            r: 12, hp: 18, maxHp: 18, color: "#38bdf8", pts: 60, fireCd: 0.6, baseCd: 1.2, age: 0, phase: 0, hitFlash: 0
-          });
-        }
-      }
-    }
-
-    function damagePlayer() {
-      player.hp--;
-      player.invuln = 2.1;
-      grazeCombo = 0;
-      killCombo = 0;
-      feverTimer = 0;
-      shake = 13;
-      flashAlpha = 0.5;
-      flashColor = "#f43f5e";
-      hitStop = 0.05;
-      sfx.hit();
-      spawnExplosion(player.x, player.y, "#f43f5e", 26, true);
-      eBullets = eBullets.filter((b) => Math.hypot(b.x - player.x, b.y - player.y) > 105);
-      if (player.hp <= 0) finishSession(false);
-    }
-
-    // =========================================================================
-    // 9. HIGH-DETAIL ARCADE RENDERER
-    // =========================================================================
-    function drawShipShape(x, y, bank, isAfterimage = false) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1 - Math.abs(bank) * 0.22, 1);
-      ctx.rotate(bank * 0.16);
-
-      if (!isAfterimage) {
-        // Dual thruster flames
-        const flameH = 10 + Math.random() * 9 + (feverTimer > 0 ? 6 : 0);
-        const fGrad = ctx.createLinearGradient(0, 10, 0, 10 + flameH);
-        fGrad.addColorStop(0, "#ffffff");
-        fGrad.addColorStop(0.4, feverTimer > 0 ? "#fde047" : "#00e5ff");
-        fGrad.addColorStop(1, "rgba(0, 229, 255, 0)");
-        ctx.fillStyle = fGrad;
-        for (const ox of [-5.5, 5.5]) {
-          ctx.beginPath();
-          ctx.moveTo(ox - 2.4, 10);
-          ctx.lineTo(ox + 2.4, 10);
-          ctx.lineTo(ox, 10 + flameH);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-
-      // Swept outer wings
-      const hullGrad = ctx.createLinearGradient(0, -18, 0, 14);
-      hullGrad.addColorStop(0, isAfterimage ? "#00e5ff" : "#e0f2fe");
-      hullGrad.addColorStop(0.45, isAfterimage ? "#0284c7" : (feverTimer > 0 ? "#f59e0b" : "#0ea5e9"));
-      hullGrad.addColorStop(1, isAfterimage ? "#0369a1" : "#1e3a8a");
-      ctx.fillStyle = hullGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, -19);
-      ctx.lineTo(5, -6);
-      ctx.lineTo(17, 10);
-      ctx.lineTo(13, 14);
-      ctx.lineTo(5, 9);
-      ctx.lineTo(0, 13);
-      ctx.lineTo(-5, 9);
-      ctx.lineTo(-13, 14);
-      ctx.lineTo(-17, 10);
-      ctx.lineTo(-5, -6);
-      ctx.closePath();
-      ctx.fill();
-
-      if (!isAfterimage) {
-        ctx.strokeStyle = feverTimer > 0 ? "#fef08a" : "#7dd3fc";
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
-
-        // Neon wingtip stripes
-        ctx.fillStyle = feverTimer > 0 ? "#fde047" : "#00e5ff";
-        ctx.fillRect(-13, 6, 3.5, 5);
-        ctx.fillRect(9.5, 6, 3.5, 5);
-
-        // Glowing cockpit canopy
-        const capGrad = ctx.createLinearGradient(0, -11, 0, 2);
-        capGrad.addColorStop(0, "#ffffff");
-        capGrad.addColorStop(1, "#00e5ff");
-        ctx.fillStyle = capGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, -4, 3.2, 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawEnemy(e) {
-      ctx.save();
-      ctx.translate(e.x, e.y);
-      const flash = e.hitFlash > 0;
-      const col = flash ? "#ffffff" : e.color;
-
-      // Subtle engine glow behind enemy
-      ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.fillStyle = e.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, e.r * 1.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.fillStyle = col;
-      ctx.strokeStyle = flash ? "#ffffff" : "rgba(255,255,255,0.65)";
-      ctx.lineWidth = 1.4;
-
-      if (e.type === "spinner") {
-        ctx.rotate(e.age * 3.4);
-        ctx.beginPath();
-        for (let k = 0; k < 8; k++) {
-          const a = (Math.PI * 2 * k) / 8;
-          const rad = k % 2 === 0 ? e.r : e.r * 0.48;
-          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-        }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      } else if (e.type === "ring") {
-        ctx.rotate(-e.age * 2.0);
-        ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#040814";
-        ctx.beginPath(); ctx.arc(0, 0, e.r * 0.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath(); ctx.arc(0, 0, e.r * 0.24, 0, Math.PI * 2); ctx.fill();
-      } else if (e.type === "gunship") {
-        // Heavy twin-hull battleship
-        ctx.beginPath();
-        ctx.moveTo(0, e.r);
-        ctx.lineTo(e.r * 0.55, e.r * 0.45);
-        ctx.lineTo(e.r, e.r * 0.1);
-        ctx.lineTo(e.r * 0.85, -e.r * 0.75);
-        ctx.lineTo(e.r * 0.3, -e.r * 0.55);
-        ctx.lineTo(0, -e.r * 0.9);
-        ctx.lineTo(-e.r * 0.3, -e.r * 0.55);
-        ctx.lineTo(-e.r * 0.85, -e.r * 0.75);
-        ctx.lineTo(-e.r, e.r * 0.1);
-        ctx.lineTo(-e.r * 0.55, e.r * 0.45);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#fde047";
-        ctx.fillRect(-14, 2, 4, 10);
-        ctx.fillRect(10, 2, 4, 10);
-      } else if (e.type === "mine") {
-        ctx.rotate(e.age * 1.5);
-        ctx.beginPath(); ctx.arc(0, 0, e.r * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        for (let k = 0; k < 6; k++) {
-          const a = (Math.PI * 2 * k) / 6;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * e.r * 0.75, Math.sin(a) * e.r * 0.75);
-          ctx.lineTo(Math.cos(a) * e.r * 1.15, Math.sin(a) * e.r * 1.15);
-          ctx.stroke();
-        }
-      } else if (e.type === "splitter") {
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const a = (Math.PI * 2 * k) / 6 + e.age;
-          if (k === 0) ctx.moveTo(Math.cos(a) * e.r, Math.sin(a) * e.r);
-          else ctx.lineTo(Math.cos(a) * e.r, Math.sin(a) * e.r);
-        }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      } else {
-        // Sleek interceptor (scout / sniper / flanker)
-        ctx.beginPath();
-        ctx.moveTo(0, e.r);
-        ctx.lineTo(e.r * 0.95, -e.r * 0.65);
-        ctx.lineTo(e.r * 0.3, -e.r * 0.35);
-        ctx.lineTo(0, -e.r * 0.85);
-        ctx.lineTo(-e.r * 0.3, -e.r * 0.35);
-        ctx.lineTo(-e.r * 0.95, -e.r * 0.65);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(0, 2, 2.8, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // HP bar
-      if (e.hp < e.maxHp) {
-        const bw = e.r * 2.1;
-        ctx.fillStyle = "rgba(0,0,0,0.72)"; ctx.fillRect(-bw / 2, -e.r - 9, bw, 4);
-        ctx.fillStyle = e.hp / e.maxHp > 0.4 ? "#4ade80" : "#f43f5e";
-        ctx.fillRect(-bw / 2, -e.r - 9, bw * Math.max(0, e.hp / e.maxHp), 4);
-      }
-      ctx.restore();
-    }
-
-    function drawBoss(b) {
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      const pulse = 1 + Math.sin(b.age * 7) * 0.045;
-      ctx.scale(pulse, pulse);
-
-      // Outer energy aura
-      const aura = ctx.createRadialGradient(0, 0, b.r * 0.4, 0, 0, b.r * 1.9);
-      aura.addColorStop(0, b.phase === 2 ? "rgba(249, 115, 22, 0.38)" : "rgba(244, 63, 94, 0.3)");
-      aura.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath(); ctx.arc(0, 0, b.r * 1.9, 0, Math.PI * 2); ctx.fill();
-
-      // Rotating outer armor ring
-      ctx.save();
-      ctx.rotate(b.age * (b.phase === 2 ? 1.5 : 0.7));
-      ctx.strokeStyle = b.hitFlash > 0 ? "#ffffff" : (b.phase === 2 ? "#fb923c" : "#fde047");
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([12, 8]);
-      ctx.beginPath(); ctx.arc(0, 0, b.r + 7, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-
-      // Wing turrets
-      ctx.fillStyle = b.hitFlash > 0 ? "#ffffff" : "#334155";
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.6;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(side * (b.r * 0.65), -14);
-        ctx.lineTo(side * (b.r * 1.38), -4);
-        ctx.lineTo(side * (b.r * 1.2), 18);
-        ctx.lineTo(side * (b.r * 0.6), 14);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-
-      // Core dreadnought hull
-      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, b.r);
-      grad.addColorStop(0, b.hitFlash > 0 ? "#ffffff" : "#fef08a");
-      grad.addColorStop(0.45, b.phase === 2 ? "#f97316" : "#f43f5e");
-      grad.addColorStop(1, "#3b0764");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      const sides = 6 + (b.variant % 3) * 2;
-      for (let k = 0; k < sides; k++) {
-        const a = (Math.PI * 2 * k) / sides - b.age * 0.6;
-        const x = Math.cos(a) * b.r, y = Math.sin(a) * b.r;
-        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.4; ctx.stroke();
-
-      // Pulsing core eye
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(0, 0, 9 + Math.sin(b.age * 10) * 2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // Top Boss HP Bar
-      ctx.save();
-      ctx.fillStyle = "rgba(4, 10, 24, 0.88)";
-      ctx.fillRect(12, 10, W - 24, 18);
-      ctx.strokeStyle = b.phase === 2 ? "#fb923c" : "#f43f5e";
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(12, 10, W - 24, 18);
-      const hpRatio = Math.max(0, b.hp / b.maxHp);
-      const hpGrad = ctx.createLinearGradient(14, 0, W - 14, 0);
-      hpGrad.addColorStop(0, b.phase === 2 ? "#f97316" : "#f43f5e");
-      hpGrad.addColorStop(1, "#fde047");
-      ctx.fillStyle = hpGrad;
-      ctx.fillRect(14, 12, (W - 28) * hpRatio, 14);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 10px 'Orbitron', sans-serif";
-      ctx.textAlign = "center";
-      ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 4;
-      ctx.fillText(b.name, W / 2, 22.5);
-      ctx.restore();
-    }
-
-    function draw() {
-      ctx.save();
-      if (shake > 0.2) {
-        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-        shake *= 0.85;
-      } else shake = 0;
-
-      const theme = STAGE_THEMES[(stage - 1) % STAGE_THEMES.length];
-
-      // 1) Deep Space Gradient + Drifting Nebula Clouds
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-      bgGrad.addColorStop(0, theme.bg1);
-      bgGrad.addColorStop(1, theme.bg2);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      for (const nb of nebulae) {
-        const g = ctx.createRadialGradient(nb.x, nb.y, 10, nb.x, nb.y, nb.r);
-        g.addColorStop(0, nb.alt ? theme.nebA : theme.nebB);
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(nb.x, nb.y, nb.r, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Subtle scrolling cyber grid
-      ctx.strokeStyle = theme.grid;
-      ctx.lineWidth = 1;
-      const gStep = 42;
-      const offY = bgScroll % gStep;
-      ctx.beginPath();
-      for (let y = offY; y < H; y += gStep) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-      for (let x = 0; x <= W; x += gStep) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-      ctx.stroke();
-
-      // 3-Layer Parallax Starfield
-      for (const st of stars) {
-        const alpha = (0.28 + st.layer * 0.25) * (0.7 + Math.sin(st.twinkle) * 0.3);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = st.hue;
-        const streak = feverTimer > 0 ? st.s * 6.5 : st.s * (1.8 + st.layer * 1.4);
-        ctx.fillRect(st.x, st.y, st.s, streak);
-        ctx.restore();
-      }
-
-      // Bottom anti-camp warning band
-      if (bottomCampWarn > 0.05) {
-        ctx.fillStyle = `rgba(244, 63, 94, ${bottomCampWarn * 0.28})`;
-        ctx.fillRect(0, H * 0.90, W, H * 0.10);
-      }
-
-      // Boss Lasers (Telegraph line -> Blazing plasma beam)
-      for (const lz of bossLasers) {
-        ctx.save();
-        if (lz.charge > 0) {
-          const blink = 0.35 + Math.abs(Math.sin(lz.charge * 18)) * 0.55;
-          ctx.strokeStyle = lz.color;
-          ctx.globalAlpha = blink;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([8, 6]);
-          ctx.beginPath(); ctx.moveTo(lz.x, lz.y); ctx.lineTo(lz.x, H); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = lz.color;
-          ctx.beginPath(); ctx.arc(lz.x, lz.y, 12 * (1 - lz.charge * 0.5), 0, Math.PI * 2); ctx.fill();
-        } else {
-          const w = lz.width * (0.85 + Math.random() * 0.3);
-          const g = ctx.createLinearGradient(lz.x - w, 0, lz.x + w, 0);
-          g.addColorStop(0, "rgba(244, 63, 94, 0)");
-          g.addColorStop(0.25, lz.color);
-          g.addColorStop(0.5, "#ffffff");
-          g.addColorStop(0.75, lz.color);
-          g.addColorStop(1, "rgba(244, 63, 94, 0)");
-          ctx.fillStyle = g;
-          ctx.fillRect(lz.x - w, lz.y, w * 2, H - lz.y);
-        }
-        ctx.restore();
-      }
-
-      // Drops (Crystals + Powerups)
-      for (const d of drops) {
-        ctx.save();
-        ctx.translate(d.x, d.y);
-        if (d.kind === "crystal") {
-          ctx.rotate(d.age * 4);
-          ctx.fillStyle = "#fde047";
-          ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.moveTo(0, -6); ctx.lineTo(4.5, 0); ctx.lineTo(0, 6); ctx.lineTo(-4.5, 0);
-          ctx.closePath(); ctx.fill();
-        } else {
-          const col = d.kind === "overclock" ? "#f97316" : (d.kind === "magnet" ? "#00e5ff" : "#4ade80");
-          const sym = d.kind === "overclock" ? "🔥" : (d.kind === "magnet" ? "🧲" : "💚");
-          ctx.fillStyle = col;
-          ctx.globalAlpha = 0.25 + Math.sin(d.age * 8) * 0.12;
-          ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
-          ctx.strokeStyle = col; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke();
-          ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(sym, 0, 1);
-        }
-        ctx.restore();
-      }
-
-      // Player Plasma Bolts (Additive Neon Glow)
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (const b of pBullets) {
-        const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(ang);
-        const g = ctx.createLinearGradient(0, -b.len * 0.5, 0, b.len * 0.6);
-        g.addColorStop(0, "#ffffff");
-        g.addColorStop(0.45, b.color);
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, b.r * 0.85, b.len * 0.55, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-
-      // Enemies
-      for (const e of enemies) drawEnemy(e);
-
-      // Boss
-      if (boss) drawBoss(boss);
-
-      // Player Afterimages
-      for (const a of player.afterimages) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, a.life * 2.2);
-        drawShipShape(a.x, a.y, a.bank || 0, true);
-        ctx.restore();
-      }
-
-      // Player Ship + Graze Ring + Wingman Drones + Core Hitbox
-      ctx.save();
-      // Fever aura
-      if (feverTimer > 0) {
-        ctx.save();
-        ctx.translate(player.x, player.y);
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.7)";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, GRAZE_R + 4 + Math.sin(performance.now() * 0.02) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 30px Graze Ring
-      ctx.save();
-      ctx.translate(player.x, player.y);
-      ctx.rotate(performance.now() * 0.0014);
-      ctx.beginPath(); ctx.arc(0, 0, GRAZE_R, 0, Math.PI * 2);
-      ctx.strokeStyle = (keys["Shift"] || debugView) ? "rgba(0, 229, 255, 0.55)" : "rgba(0, 229, 255, 0.16)";
-      ctx.lineWidth = 1.3; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.restore();
-
-      // Wingman Drones
-      for (let i = 0; i < player.drones; i++) {
-        const sx = player.x + (i === 0 ? -26 : 26);
-        const sy = player.y + 6 + Math.sin(performance.now() * 0.008 + i * Math.PI) * 3;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.fillStyle = "#f5c542";
-        ctx.shadowColor = "#f5c542"; ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.moveTo(0, -7); ctx.lineTo(5, 3); ctx.lineTo(0, 6); ctx.lineTo(-5, 3);
-        ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-
-      // Ship Body (blinks when invulnerable)
-      if (player.invuln <= 0 || Math.floor(performance.now() / 55) % 2 === 0) {
-        drawShipShape(player.x, player.y, player.bank, false);
-        if (player.muzzleFlash > 0) {
-          ctx.save();
-          ctx.globalCompositeOperation = "lighter";
-          ctx.fillStyle = feverTimer > 0 ? "rgba(253, 224, 71, 0.7)" : "rgba(0, 229, 255, 0.7)";
-          ctx.beginPath(); ctx.arc(player.x, player.y - 19, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        }
-      }
-      // Tiny glowing bullet-hell core hitbox
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(player.x, player.y, CORE_R, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.restore();
-
-      // Debug AI Vector Overlay (V key)
-      if (debugView) {
-        ctx.save();
-        ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(player.x, player.y);
-        ctx.lineTo(player.x + aiVec.x * 0.35, player.y + aiVec.y * 0.35); ctx.stroke();
-        ctx.fillStyle = "#4ade80"; ctx.font = "600 10px 'JetBrains Mono', monospace"; ctx.textAlign = "left";
-        ctx.fillText(`AI:${aiAuto ? "ON" : "OFF"} BULLETS:${eBullets.length} CCD:ON`, 10, H - 10);
-        ctx.restore();
-      }
-
-      // Enemy Bullets (Distinct shapes + high-visibility core)
-      for (const b of eBullets) {
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        if (b.isMine) {
-          const pulseM = 1 + Math.sin(performance.now() * 0.025) * 0.2;
-          ctx.strokeStyle = "rgba(251, 113, 133, 0.5)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.arc(0, 0, (b.r + 5) * pulseM, 0, Math.PI * 2); ctx.stroke();
-        }
-        if (b.shape === "needle") {
-          ctx.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
-          ctx.fillStyle = b.color;
-          ctx.beginPath();
-          ctx.moveTo(0, -b.r * 2.1); ctx.lineTo(b.r * 0.9, b.r * 1.1); ctx.lineTo(0, b.r * 0.5); ctx.lineTo(-b.r * 0.9, b.r * 1.1);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.ellipse(0, -b.r * 0.2, b.r * 0.42, b.r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-        } else if (b.shape === "diamond") {
-          ctx.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
-          ctx.fillStyle = b.color;
-          ctx.beginPath();
-          ctx.moveTo(0, -b.r * 1.45); ctx.lineTo(b.r * 1.15, 0); ctx.lineTo(0, b.r * 1.45); ctx.lineTo(-b.r * 1.15, 0);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.arc(0, 0, b.r * 0.52, 0, Math.PI * 2); ctx.fill();
-        } else {
-          ctx.fillStyle = b.color;
-          ctx.beginPath(); ctx.arc(0, 0, b.r + 1.6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.arc(0, 0, b.r * 0.56, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      // Shockwaves & Particles (Additive Glow)
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (const sw of shockwaves) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
-        ctx.strokeStyle = sw.color;
-        ctx.lineWidth = sw.lw * Math.max(0.2, sw.life / sw.maxLife);
-        ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-      for (const p of particles) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        if (p.kind === "spark") {
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = Math.max(1.2, p.r * 0.7);
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
-          ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-      }
-      ctx.restore();
-
-      // Floating Score / Graze / Powerup Texts
-      for (const ft of floatTexts) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, ft.life / ft.maxLife * 1.4);
-        ctx.font = `900 ${ft.size}px 'Orbitron', sans-serif`;
-        ctx.textAlign = "center";
-        ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 3;
-        ctx.strokeText(ft.text, ft.x, ft.y);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
-        ctx.restore();
-      }
-
-      // In-Canvas HUD Badges (Combo / Fever / Overclock)
-      if (killCombo >= 3 || feverTimer > 0 || overclockTimer > 0) {
-        ctx.save();
-        let yHud = boss ? 42 : 24;
-        ctx.textAlign = "left";
-        if (killCombo >= 3) {
-          ctx.font = "900 12px 'Orbitron', sans-serif";
-          ctx.fillStyle = "#38bdf8";
-          ctx.fillText(`${killCombo} HIT COMBO`, 12, yHud);
-          yHud += 16;
-        }
-        if (feverTimer > 0) {
-          ctx.font = "900 12px 'Orbitron', sans-serif";
-          ctx.fillStyle = "#fde047";
-          ctx.fillText(`⚡ FEVER x2 (${feverTimer.toFixed(1)}s)`, 12, yHud);
-          yHud += 16;
-        }
-        if (overclockTimer > 0) {
-          ctx.font = "900 12px 'Orbitron', sans-serif";
-          ctx.fillStyle = "#fb923c";
-          ctx.fillText(`🔥 OVERCLOCK (${overclockTimer.toFixed(1)}s)`, 12, yHud);
-        }
-        ctx.restore();
-      }
-
-      // Boss Warning Red Vignette Pulse
-      if (bossWarnTimer > 0) {
-        const pulseW = Math.abs(Math.sin(bossWarnTimer * 8)) * 0.24;
-        ctx.fillStyle = `rgba(244, 63, 94, ${pulseW})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      // Full-screen Impact Flash
-      if (flashAlpha > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = flashAlpha;
-        ctx.fillStyle = flashColor;
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-      }
-
-      // Banners
-      for (const bn of banners) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, bn.life);
-        ctx.font = "900 15px 'Orbitron', sans-serif"; ctx.textAlign = "center";
-        ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = 4.5;
-        ctx.strokeText(bn.text, W / 2, H * 0.36);
-        ctx.fillStyle = bn.color; ctx.fillText(bn.text, W / 2, H * 0.36);
-        ctx.restore();
-      }
-
-      if (paused) {
-        ctx.fillStyle = "rgba(4, 8, 20, 0.7)"; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "#fde047"; ctx.font = "900 24px 'Orbitron', sans-serif"; ctx.textAlign = "center";
-        ctx.fillText("PAUSED (P)", W / 2, H / 2);
-      }
-      ctx.restore();
-    }
-
-    // =========================================================================
-    // 10. HUD, UPGRADES & ONETORIA INTEGRATION
-    // =========================================================================
-    function upgCosts() {
-      return {
-        power: 40 + (player.powerLv - 1) * 35,
-        rate: 35 + (player.rateLv - 1) * 30,
-        drone: player.drones === 0 ? 80 : 140,
-        shield: 90
-      };
-    }
+    let running = false;
+    let score = 0;
+    let kills = 0;
+    let level = 1;
+    let activeSession = null;
+    const tCtx = ONETORIA.getTournamentContext();
+    let tournamentActive = false;
 
     function updateHud() {
-      $("scoreVal").textContent = score.toLocaleString();
-      $("stageVal").textContent = `S${stage} · ${"❤️".repeat(Math.max(0, player.hp))}`;
-      $("grazeVal").textContent = `${grazeCount} · ${crystals}⚡`;
-
-      const empBtn = $("btnBomb");
-      empBtn.textContent = empCharge >= 100 ? "💥 EMP 발사! (B)" : `💥 EMP (${Math.floor(empCharge)}%)`;
-      empBtn.classList.toggle("bomb-ready", empCharge >= 100);
-
-      const c = upgCosts();
-      const upP = $("upgPower"), upR = $("upgRate"), upD = $("upgDrone"), upS = $("upgShield");
-      upP.innerHTML = `🔫 화력 Lv.${player.powerLv}<small>${player.powerLv >= 6 ? "MAX" : `⚡ ${c.power}`}</small>`;
-      upP.disabled = !running || player.powerLv >= 6 || crystals < c.power;
-      upR.innerHTML = `⚡ 연사 Lv.${player.rateLv}<small>${player.rateLv >= 6 ? "MAX" : `⚡ ${c.rate}`}</small>`;
-      upR.disabled = !running || player.rateLv >= 6 || crystals < c.rate;
-      upD.innerHTML = `🛸 드론 ${player.drones}/2<small>${player.drones >= 2 ? "MAX" : `⚡ ${c.drone}`}</small>`;
-      upD.disabled = !running || player.drones >= 2 || crystals < c.drone;
-      upS.innerHTML = `🛡️ 실드 +1<small>${player.hp >= player.maxHp ? "FULL" : `⚡ ${c.shield}`}</small>`;
-      upS.disabled = !running || player.hp >= player.maxHp || crystals < c.shield;
+      $("scoreVal").textContent = Math.floor(score).toLocaleString();
+      $("killVal").textContent = `${kills} KILL`;
+      $("lvlVal").textContent = `LV ${level}`;
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -1864,203 +181,156 @@
       }
     }
 
-    $("upgPower").addEventListener("click", () => { sfx.unlock(); const c = upgCosts().power; if (crystals >= c && player.powerLv < 6) { crystals -= c; player.powerLv++; sfx.upgrade(); spawnFloatText(player.x, player.y - 24, `POWER LV.${player.powerLv}!`, "#00e5ff", 12); updateHud(); } });
-    $("upgRate").addEventListener("click", () => { sfx.unlock(); const c = upgCosts().rate; if (crystals >= c && player.rateLv < 6) { crystals -= c; player.rateLv++; sfx.upgrade(); spawnFloatText(player.x, player.y - 24, `RATE LV.${player.rateLv}!`, "#fde047", 12); updateHud(); } });
-    $("upgDrone").addEventListener("click", () => { sfx.unlock(); const c = upgCosts().drone; if (crystals >= c && player.drones < 2) { crystals -= c; player.drones++; sfx.upgrade(); spawnFloatText(player.x, player.y - 24, `DRONE +1!`, "#f5c542", 12); updateHud(); } });
-    $("upgShield").addEventListener("click", () => { sfx.unlock(); const c = upgCosts().shield; if (crystals >= c && player.hp < player.maxHp) { crystals -= c; player.hp++; sfx.upgrade(); spawnFloatText(player.x, player.y - 24, `SHIELD +1!`, "#4ade80", 12); updateHud(); } });
-
-    $("btnAiToggle").addEventListener("click", () => {
-      sfx.unlock();
-      aiAuto = !aiAuto;
-      $("btnAiToggle").classList.toggle("active", aiAuto);
-      $("btnAiToggle").textContent = aiAuto ? "🤖 AI 오토" : "🕹️ 수동모드";
-    });
-    $("btnAssist").addEventListener("click", () => {
-      sfx.unlock();
-      dragAssist = !dragAssist;
-      $("btnAssist").classList.toggle("active", dragAssist);
-    });
-    $("btnDash").addEventListener("click", () => { sfx.unlock(); triggerDash(aiVec.x, aiVec.y || -1); });
-    $("btnBomb").addEventListener("click", () => { sfx.unlock(); triggerEmpBomb(); });
-    $("btnDebug").addEventListener("click", () => { debugView = !debugView; $("btnDebug").classList.toggle("on", debugView); });
-    $("btnSfx").addEventListener("click", () => {
-      sfx.unlock();
-      sfx.setMuted(!sfx.muted);
-      $("btnSfx").textContent = sfx.muted ? "🔇" : "🔊";
-      $("btnSfx").classList.toggle("on", !sfx.muted);
-    });
-    $("btnBgm").addEventListener("click", () => {
-      sfx.unlock();
-      sfx.setBgmMuted(!sfx.bgmMuted);
-      $("btnBgm").classList.toggle("on", !sfx.bgmMuted);
-    });
-
-    // Pointer & Keyboard Controls
-    function toCanvas(e) {
-      const r = canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
-    }
-    canvas.addEventListener("pointerdown", (e) => { sfx.unlock(); dragging = true; dragTarget = toCanvas(e); });
-    canvas.addEventListener("pointermove", (e) => { if (dragging) dragTarget = toCanvas(e); });
-    window.addEventListener("pointerup", () => { dragging = false; });
-
-    window.addEventListener("keydown", (e) => {
-      sfx.unlock();
-      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code) || e.key === " ") e.preventDefault();
-      keys[e.code] = true;
-      keys[e.key] = true;
-      if (e.code === "Space" || e.key === " ") triggerDash(aiVec.x, aiVec.y || -1);
-      if (e.code === "KeyB" || e.key === "b" || e.key === "B") triggerEmpBomb();
-      if (e.code === "KeyP" || e.key === "p" || e.key === "P") paused = !paused;
-      if (e.code === "KeyV" || e.key === "v" || e.key === "V") { debugView = !debugView; $("btnDebug").classList.toggle("on", debugView); }
-      if (e.code === "KeyG" || e.key === "g" || e.key === "G") { dragAssist = !dragAssist; $("btnAssist").classList.toggle("active", dragAssist); }
-      if (e.code === "KeyM" || e.key === "m" || e.key === "M") { sfx.setBgmMuted(!sfx.bgmMuted); $("btnBgm").classList.toggle("on", !sfx.bgmMuted); }
-    });
-    window.addEventListener("keyup", (e) => { keys[e.code] = false; keys[e.key] = false; });
-    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; dragging = false; });
-
-    function beginGame() {
-      score = 0; crystals = 0; grazeCount = 0; grazeCombo = 0; grazeComboTimer = 0;
-      killCombo = 0; killComboTimer = 0; feverTimer = 0; overclockTimer = 0;
-      stage = 1; stageTime = 0; bossActive = false; boss = null; empCharge = 0;
-      bossWarnTimer = 0; flashAlpha = 0; hitStop = 0;
-      pBullets = []; eBullets = []; bossLasers = []; enemies = []; drops = [];
-      particles = []; shockwaves = []; floatTexts = []; banners = [];
-      player.x = W / 2; player.y = H * 0.76; player.bank = 0; player.hp = 3; player.invuln = 1.5;
-      player.powerLv = 1; player.rateLv = 1; player.drones = 0; player.dashCd = 0; player.dashTimer = 0;
-      player.afterimages = [];
-      running = true; paused = false;
+    function beginBattle() {
+      score = 0; kills = 0; level = 1;
+      running = true;
+      idleOverlay.classList.remove("show");
       goOverlay.classList.remove("show");
       rewardMsg.className = "reward-msg";
-      banners.push({ text: "🚀 STAGE 1 — AI PILOT ENGAGED", color: "#00e5ff", life: 1.6 });
       updateHud();
+
+      // 무료 연습은 이어서 진행(점수만 초기화). GP 보상/대회는 이미 플레이한 화면이면 처음부터 새로 불러온다.
+      const strict = !!(activeSession || tournamentActive);
+      let used = false;
+      try { used = !!frame.contentWindow.__RR_USED; } catch (_) {}
+      if (!frame.getAttribute("src")) preloadGame();
+      else if (strict && used) { frame.removeAttribute("src"); preloadGame(); }
+      else { try { frame.contentWindow.postMessage({ source: "onetoria-shell", type: "reset" }, "*"); } catch (_) {} }
+      try { frame.contentWindow.focus(); } catch (_) {}
+      try { frame.focus(); } catch (_) {}
     }
 
-    async function finishSession(isManual) {
+    // 페이지를 여는 즉시 게임을 미리 불러온다 (약 100KB · 1초 내 준비)
+    const GAME_URL = "../assets/games/radiusraid/index.html?v=1";
+    function preloadGame() {
+      if (frame.getAttribute("src")) return;
+      frame.src = GAME_URL + "&t=" + Date.now();
+      const t0 = performance.now();
+      const st = document.getElementById("preloadState");
+      const tick = setInterval(() => {
+        let ready = false;
+        try { ready = !!frame.contentWindow.__RR_READY; } catch (_) {}
+        const sec = Math.round((performance.now() - t0) / 1000);
+        if (st) st.textContent = ready ? "✅ 준비 완료! 모드를 고른 뒤 게임 화면의 PLAY를 누르세요." : `⏳ 게임 준비 중… (${sec}초)`;
+        if (ready) clearInterval(tick);
+      }, 500);
+    }
+
+    window.addEventListener("message", (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== "onetoria-radiusraid" || ev.source !== frame.contentWindow) return;
+      if (!running) return;
+      kills = Number(d.kills || 0);
+      level = Number(d.level || 1);
+      score = Math.max(0, Math.floor(d.score || 0));
+      updateHud();
+      if (d.type === "finish") finishSession(false, d.result || "gameover");
+    });
+
+    async function finishSession(isManual, result = "gameover") {
       if (!running) return;
       running = false;
       cashoutBtn.disabled = true;
       updateHud();
 
-      $("goTitle").textContent = isManual ? "MISSION SETTLED" : "MISSION OVER";
-      $("goTitle").style.color = isManual ? "#f5c542" : "#f43f5e";
-      $("goScore").textContent = `${score.toLocaleString()} PTS`;
-      $("goMeta").textContent = `STAGE ${stage} · GRAZE ${grazeCount}회`;
+            $("goTitle").textContent = isManual
+        ? "💰 결산 완료"
+        : (result === "quit" ? "🚪 도전 종료" : "💥 격추!");
+      $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
+      $("goMeta").textContent = `처치 ${kills} · 도달 레벨 ${level}`;
       goOverlay.classList.add("show");
 
       if (tournamentActive && tCtx) {
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, Math.floor(score));
         tournamentActive = false;
-        rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
-        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
-        if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
-        } else {
-          rewardMsg.className = "reward-msg show warn";
-          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
-        }
+        rewardMsg.className = res.ok ? "reward-msg show" : "reward-msg show warn";
+        rewardMsg.innerHTML = res.ok
+          ? `🏆 <strong>대회 기록 등록 완료!</strong> ${Math.floor(score).toLocaleString()}점 반영.`
+          : `⚠️ 대회 기록 등록 실패: ${res.error || "알 수 없는 오류"}`;
         return;
       }
 
-      if (!activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 종료 (STAGE ${stage} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
-        return;
-      }
-
+      if (!activeSession) return;
       const sess = activeSession;
       activeSession = null;
-      rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "💥 기체 파괴"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
-
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
-      await refreshStatus();
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, Math.floor(score));
+      await refreshDailyStatus();
       if (res.ok) {
-        const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+        const netSign = Number(res.netGp || 0) >= 0 ? "+" : "";
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.innerHTML = `🎉 <strong>GP 결산 완료!</strong> 지불 <strong>-${Number(res.entryFeeGp || 0).toLocaleString()} GP</strong> → 획득 <strong>+${Number(res.gpEarned || 0).toLocaleString()} GP</strong> (순수익 <strong>${netSign}${Number(res.netGp || 0).toLocaleString()} GP</strong> · +${Number(res.expEarned || 0).toFixed(4)} EXP) | 보유 GP: <strong>${Number(res.gpBalance || 0).toLocaleString()} GP</strong>`;
       } else {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `정산 오류: ${res.error}`;
+        rewardMsg.innerHTML = `⚠️ 정산 처리 오류: ${res.error || "네트워크 오류"}`;
       }
     }
 
-    async function refreshStatus() {
+    async function refreshDailyStatus() {
       const st = await ONETORIA.getDailyGameStatus();
-      const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 500);
-      const nextNo = Number(st?.nextPlayNo || 1);
-      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
-      $("todayNoVal").textContent = `${nextNo}회차`;
-      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
-      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
-      $("goRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+      if (st.authenticated) {
+        $("myGpVal").textContent = `${Number(st.gpBalance || 0).toLocaleString()} GP`;
+        $("todayNoVal").textContent = `${st.nextPlayNo}회차`;
+        $("maxRewardVal").textContent = `${Number(st.maxExpectedRewardGp || 500).toLocaleString()} GP`;
+        startPaidBtn.textContent = `⚡ GP 보상 도전 (${Number(st.nextEntryFeeGp || 50).toLocaleString()} GP)`;
+      } else {
+        $("myGpVal").textContent = "로그인 필요";
+        startPaidBtn.textContent = "⚡ GP 보상 도전 (로그인)";
+      }
     }
 
     async function startPaid() {
-      sfx.unlock();
-      if (running && activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+      if (tCtx) {
+        tournamentActive = true; activeSession = null;
+        modeBadge.className = "mode-badge paid";
+        modeBadge.textContent = `🏆 대회 모드 — ${tCtx.title} 기록 도전`;
+        beginBattle();
         return;
       }
-      startPaidBtn.disabled = true;
       const res = await ONETORIA.startPaidGame("shmup");
-      startPaidBtn.disabled = false;
       if (!res.ok) {
         rewardMsg.className = "reward-msg show warn";
-        if (res.error === "AUTH_REQUIRED") {
-          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
-        } else if (res.error === "INSUFFICIENT_GP") {
-          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
-        } else {
-          rewardMsg.textContent = `시작 오류: ${res.error}`;
-        }
+        rewardMsg.innerHTML = res.error === "AUTH_REQUIRED"
+          ? `🔒 GP 보상 모드는 <a href="../mypage.html" style="color:var(--gold-light);text-decoration:underline;">로그인</a> 후 이용할 수 있습니다.`
+          : `⚠️ 입장 실패: ${res.error || "GP 부족 또는 서버 오류"}`;
         return;
       }
       activeSession = res;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
-      await refreshStatus();
-      beginGame();
+      modeBadge.textContent = `⚡ GP 보상 도전 중 (입장료 ${res.entryFeeGp} GP · 최대 ${res.maxExpectedRewardGp} GP) — 게임 화면의 PLAY를 누르세요!`;
+      await refreshDailyStatus();
+      beginBattle();
     }
 
     function startFree() {
-      sfx.unlock();
-      if (running && activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
-        return;
-      }
-      activeSession = null;
+      activeSession = null; tournamentActive = false;
       modeBadge.className = "mode-badge";
-      modeBadge.textContent = "🤖 무료 연습 모드 (AI 자동 파일럿 · 드래그/WASD 즉시 개입)";
-      beginGame();
+      modeBadge.textContent = "🆓 무료 연습 모드 — 게임 화면의 PLAY를 누르세요!";
+      beginBattle();
     }
+
+    $("btnFull").addEventListener("click", () => {
+      const wrap = $("stageWrap");
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    });
 
     startPaidBtn.addEventListener("click", startPaid);
-    $("goRetryPaid").addEventListener("click", startPaid);
     startFreeBtn.addEventListener("click", startFree);
+    $("idleStartPaid").addEventListener("click", startPaid);
+    $("idleStartFree").addEventListener("click", startFree);
+    $("goRetryPaid").addEventListener("click", startPaid);
     $("goRetryFree").addEventListener("click", startFree);
-    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+    cashoutBtn.addEventListener("click", () => finishSession(true, "quit"));
 
-    let lastTs = performance.now();
-    function frame(now) {
-      const dt = Math.min(0.033, (now - lastTs) / 1000);
-      lastTs = now;
-      update(dt);
-      draw();
-      requestAnimationFrame(frame);
-    }
-
-    refreshStatus();
+    refreshDailyStatus();
+    preloadGame();
     if (tCtx) {
-      tournamentActive = true;
+      startPaidBtn.textContent = `🏆 대회 도전 (${tCtx.title})`;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      modeBadge.textContent = `🏆 토너먼트 모드 — ${tCtx.title}`;
     }
-    beginGame();
-    requestAnimationFrame(frame);
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
 </body>
 </html>
+

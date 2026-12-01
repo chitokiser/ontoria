@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Radius Raid — ONETORIA</title>
+<link rel="shortcut icon" id="favicon" />
+<!-- Radius Raid by Jack Rugile (MIT License) - https://github.com/jackrugile/radius-raid-js13k
+     Modified for ONETORIA: responsive scaling, score bridge, Korean help, touch controls. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #wrap { position: absolute; left: 50%; top: 50%; opacity: 0; transition: opacity .6s; transform-origin: 0 0; box-shadow: 0 0 0 1px #2b3442, 0 0 40px rgba(34,211,238,.12); }
+  .loaded #wrap { opacity: 1; }
+  #wrap-inner { background: #000; overflow: hidden; position: relative; }
+  canvas { cursor: crosshair; display: block; left: 0; position: absolute; top: 0; }
+  #ot-brand { position: absolute; right: 12px; top: 10px; display: flex; align-items: center; gap: 6px; font: 700 11px/1 "Noto Sans KR", system-ui, sans-serif;
+              color: #67e8f9; letter-spacing: .18em; opacity: .85; pointer-events: none; z-index: 5; }
+  #ot-brand img { width: 22px; height: 22px; border-radius: 6px; }
+  body.playing #ot-brand { display: none; }
+  #ot-help { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 500 11px/1.5 "Noto Sans KR", system-ui, sans-serif; color: #cbd5e1;
+             opacity: .8; pointer-events: none; z-index: 5; text-shadow: 0 1px 3px #000; }
+  body.playing #ot-help { display: none; }
+  /* 모바일 터치 조작 */
+  #touch { position: absolute; inset: 0; z-index: 6; display: none; }
+  body.touch #touch { display: block; }
+  .stick { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(103,232,249,.45);
+           background: rgba(103,232,249,.08); display: none; pointer-events: none; }
+  .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(103,232,249,.45); }
+  #aimDot { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 2px solid rgba(251,191,36,.6); display: none; pointer-events: none; }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="wrap-inner">
+      <canvas id="cbg1"></canvas>
+      <canvas id="cbg2"></canvas>
+      <canvas id="cbg3"></canvas>
+      <canvas id="cbg4"></canvas>
+      <canvas id="cmg"></canvas>
+      <canvas id="cfg"></canvas>
+    </div>
+  </div>
+  <div id="ot-brand"><img src="../q1k3/emblem.webp" alt="">ONETORIA</div>
+  <div id="ot-help">WASD/방향키 이동 · 마우스 조준 · 클릭 사격 · F 자동사격 · P 일시정지 · M 음소거<br>휴대폰: 왼쪽 엄지로 이동 · 오른쪽을 눌러 그 방향으로 조준·사격</div>
+  <div id="touch"><div class="stick" id="stick"><i id="knob"></i></div><div id="aimDot"></div></div>
+  <script>var $ = {};</script>
+  <script src="js/jsfxr.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/definitions.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/text.js"></script>
+  <script src="js/hero.js"></script>
+  <script src="js/enemy.js"></script>
+  <script src="js/bullet.js"></script>
+  <script src="js/explosion.js"></script>
+  <script src="js/powerup.js"></script>
+  <script src="js/particle.js"></script>
+  <script src="js/particleemitter.js"></script>
+  <script src="js/textpop.js"></script>
+  <script src="js/levelpop.js"></script>
+  <script src="js/button.js"></script>
+  <script src="js/game.js?v=ot1"></script>
+  <script src="onetoria.js?v=1"></script>
+</body>
+</html>
