@@ -1,0 +1,510 @@
+.onut-bank-section {
+  padding: 72px 0;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(0, 229, 255, 0.06), transparent 38%),
+    radial-gradient(ellipse at 90% 82%, rgba(245, 197, 66, 0.07), transparent 34%);
+}
+
+.onut-bank-shell {
+  padding: clamp(22px, 4vw, 48px);
+  border: 1px solid rgba(245, 197, 66, 0.34);
+  border-radius: 26px;
+  background: linear-gradient(145deg, rgba(12, 22, 40, 0.98), rgba(7, 13, 26, 0.98));
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.42), 0 0 48px rgba(245, 197, 66, 0.055);
+}
+
+.onut-bank-header,
+.onut-panel-heading,
+.onut-listing-top,
+.onut-contract-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.onut-kicker,
+.onut-panel-eyebrow,
+.onut-listing-label {
+  display: block;
+  color: var(--gold);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.onut-bank-header h2 {
+  margin: 10px 0 8px;
+  color: #f8fafc;
+  font-size: clamp(1.7rem, 3.2vw, 2.45rem);
+  line-height: 1.2;
+}
+
+.onut-bank-header p,
+.onut-contract-heading p {
+  max-width: 720px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.93rem;
+  line-height: 1.65;
+}
+
+.onut-live-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.onut-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a7f3d0;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.onut-live-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.75);
+}
+
+.onut-live-status.is-error {
+  color: #fda4af;
+}
+
+.onut-live-status.is-error i {
+  background: #fb7185;
+  box-shadow: 0 0 10px rgba(251, 113, 133, 0.65);
+}
+
+.onut-refresh-btn,
+.onut-connect-btn {
+  padding: 9px 13px;
+  border: 1px solid rgba(245, 197, 66, 0.38);
+  border-radius: 10px;
+  background: rgba(245, 197, 66, 0.08);
+  color: #ffe08a;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onut-refresh-btn:hover,
+.onut-connect-btn:hover {
+  background: rgba(245, 197, 66, 0.16);
+}
+
+.onut-refresh-btn:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.onut-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.onut-metric-card,
+.onut-info-panel,
+.onut-listing-panel,
+.onut-contract-panel {
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 16px;
+  background: rgba(5, 10, 22, 0.72);
+}
+
+.onut-metric-card {
+  min-width: 0;
+  padding: 19px;
+}
+
+.onut-metric-label,
+.onut-wallet-stats span {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.onut-metric-value {
+  display: block;
+  margin: 11px 0 7px;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+
+.onut-metric-note {
+  display: block;
+  color: #718096;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.onut-listing-panel {
+  margin-top: 16px;
+  padding: 19px 21px;
+  border-color: rgba(245, 197, 66, 0.25);
+  background: linear-gradient(110deg, rgba(245, 197, 66, 0.07), rgba(5, 10, 22, 0.82));
+}
+
+.onut-listing-top {
+  align-items: center;
+}
+
+.onut-listing-top strong {
+  display: block;
+  margin-top: 7px;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+}
+
+.onut-listing-target {
+  color: #ffe08a;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.onut-progress-track {
+  height: 9px;
+  margin-top: 15px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.onut-progress-track span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f5c542, #ffe58f);
+  box-shadow: 0 0 16px rgba(245, 197, 66, 0.45);
+  transition: width 0.45s ease;
+}
+
+.onut-listing-note {
+  margin: 11px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.onut-listing-note.is-ready {
+  color: #a7f3d0;
+}
+
+.onut-supply-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px 3px 2px;
+  color: #94a3b8;
+  font-size: 0.76rem;
+}
+
+.onut-supply-strip strong {
+  margin-left: 5px;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+}
+
+.onut-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.onut-info-panel {
+  min-width: 0;
+  padding: 22px;
+}
+
+.onut-panel-heading {
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.onut-panel-heading h3,
+.onut-contract-heading h3 {
+  margin: 5px 0 0;
+  color: #f8fafc;
+  font-size: 1.12rem;
+}
+
+.onut-wallet-status {
+  min-height: 38px;
+  margin: 0 0 14px;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.onut-wallet-status.is-error {
+  color: #fda4af;
+}
+
+.onut-wallet-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.onut-wallet-stats div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.onut-wallet-stats strong {
+  display: block;
+  margin-top: 7px;
+  color: #e2e8f0;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.onut-explorer-link,
+.onut-benefit-link,
+.onut-repo-link {
+  color: #67e8f9;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.onut-explorer-link {
+  display: inline-block;
+  margin-top: 15px;
+}
+
+.onut-benefit-list {
+  display: grid;
+  gap: 9px;
+}
+
+.onut-benefit-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.onut-benefit-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(245, 197, 66, 0.1);
+  color: #ffe08a;
+}
+
+.onut-benefit-item strong {
+  color: #e2e8f0;
+  font-size: 0.82rem;
+}
+
+.onut-benefit-item p {
+  margin: 3px 0 0;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.onut-benefit-state {
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.onut-benefit-state.planned {
+  background: rgba(245, 197, 66, 0.1);
+  color: #ffe08a;
+}
+
+.onut-benefit-state.live {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+}
+
+.onut-benefit-link {
+  white-space: nowrap;
+}
+
+.onut-contract-panel {
+  margin-top: 16px;
+  padding: 22px;
+}
+
+.onut-contract-heading {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.onut-contract-heading p {
+  margin-top: 7px;
+  font-size: 0.8rem;
+}
+
+.onut-repo-link {
+  flex-shrink: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.06);
+}
+
+.onut-contract-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.onut-contract-links a {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.035);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.onut-contract-links a:hover {
+  border-color: rgba(0, 229, 255, 0.42);
+  background: rgba(0, 229, 255, 0.055);
+}
+
+.onut-contract-links span,
+.onut-contract-links small {
+  color: #94a3b8;
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.onut-contract-links strong {
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.onut-risk-note {
+  margin: 16px 2px 0;
+  color: #718096;
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .onut-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .onut-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .onut-bank-section {
+    padding: 54px 0;
+  }
+
+  .onut-bank-shell {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+
+  .onut-bank-header,
+  .onut-contract-heading {
+    flex-direction: column;
+  }
+
+  .onut-live-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .onut-metrics-grid {
+    gap: 9px;
+  }
+
+  .onut-metric-card {
+    padding: 14px 12px;
+  }
+
+  .onut-metric-label {
+    min-height: 2.2em;
+  }
+
+  .onut-metric-note {
+    font-size: 0.66rem;
+  }
+
+  .onut-listing-panel,
+  .onut-info-panel,
+  .onut-contract-panel {
+    padding: 16px;
+  }
+
+  .onut-contract-heading {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .onut-contract-links {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .onut-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .onut-metric-label {
+    min-height: 0;
+  }
+
+  .onut-benefit-item {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .onut-benefit-state,
+  .onut-benefit-link {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .onut-listing-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+}

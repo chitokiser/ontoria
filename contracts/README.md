@@ -40,3 +40,19 @@ npm run deploy:testnet
 # opBNB 메인넷 배포 (Chain ID: 204 · 공식 USDT: 0x9e5AAC1Ba1a2e6aEd6b32689DFcF62A509Ca96f3)
 npm run deploy:mainnet
 ```
+
+## ONUT Token and Staking Bank
+
+`Onut.sol` mints a fixed supply of 100,000,000 whole ONUT to the deploying wallet. `OnutBank.sol` provides ONUT buy/sell, configurable staking lock and base price, public staking records, and weekly USDT dividends allocated in proportion to active stake.
+
+The bank deploys with buying, selling, and dividend distribution enabled, but it is not funded by the deployment script. Before enabling real trading or dividends, the admin must transfer ONUT inventory to the bank and approve/fund its trading and dividend USDT reserves separately. Dividend distributions are weekly admin-triggered transactions; they are not automatic. `ONUT_MIN_STAKING_PERIOD_SECONDS` defaults to 120 days.
+
+```powershell
+# opBNB testnet (Chain ID: 5611)
+npm run deploy:onut:testnet
+
+# opBNB mainnet (Chain ID: 204)
+npm run deploy:onut:mainnet
+```
+
+The script deploys the ONUT token first and then the bank, using `USDT_ADDRESS` (or the configured opBNB USDT default). It does not move tokens or USDT into the bank.

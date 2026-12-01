@@ -1,5 +1,5 @@
 /* ONETORIA Service Worker — PWA 설치 · 오프라인 대비 · 일일 미션 웹 푸시 */
-const VERSION = "onetoria-v2";
+const VERSION = "onetoria-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -11,6 +11,8 @@ const SHELL_FILES = [
   "/mypage.html",
   "/offline.html",
   "/assets/css/style.css",
+  "/assets/css/onut-bank-dashboard.css",
+  "/assets/js/onut-bank-dashboard.js",
   "/assets/js/pwa.js",
   "/assets/icons/icon-192.png",
   "/assets/icons/icon-512.png",
