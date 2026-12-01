@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q1K3 — ONETORIA</title>
+<style>
+  * { font-family: sans-serif; box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #111; color: #fff; overflow: hidden; text-align: center; }
+  a { color: #fff; }
+  #g { position: relative; width: 100%; height: 100%; font-weight: bold; }
+  #c { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; cursor: crosshair; }
+  #ts { position: absolute; bottom: 2em; left: 0; right: 0; font-size: max(12px, 1.6vw); text-shadow: 0 2px 8px #000; }
+  #msg { position: absolute; top: 8vh; left: 0; right: 0; font-size: max(12px, 1.6vw); display: none; text-shadow: 0 2px 6px #000; }
+  #a, #h { position: absolute; bottom: 3%; left: 20%; right: 0; font-size: max(18px, 3.2vw); text-shadow: 0 2px 6px #000; }
+  #h { left: -20%; }
+  h1 { font-size: min(16vw, 22vh); margin: 0; }
+  .ts-sub { font-size: max(11px, 1.1vw); opacity: .85; font-weight: normal; margin-top: .4em; }
+  #opts { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: normal; opacity: .55; background: rgba(0,0,0,.45);
+          padding: 4px 8px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
+  #opts:hover { opacity: 1; }
+  #opts input[type=range] { width: 70px; }
+  #credit { position: absolute; bottom: 4px; right: 8px; font-size: 10px; opacity: .45; font-weight: normal; }
+  #f { display: none; }
+</style>
+</head>
+<body>
+<div id="g">
+  <canvas id="c" width="320" height="180"></canvas>
+  <div id="ts"><h1>Q1K3</h1>CLICK TO START<div class="ts-sub">클릭하면 시작 · WASD 이동 · 마우스 조준/사격 · Space 점프 · Q/E·휠 무기 변경</div></div>
+  <div id="h"></div><div id="a"></div>
+  <div id="msg"></div>
+  <div id="opts">마우스 감도 <input id="m" type="range" value="10" min="1" max="50"> 반전 <input type="checkbox" id="mi"><input id="f" type="button" value="FULLSCREEN"></div>
+  <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a></div>
+</div>
+<script>
+// ONETORIA 점수 연동: 처치/레벨 클리어/엔딩/사망 이벤트를 부모 페이지(games/fps.html)로 전달
+(function () {
+  var KILL_PTS = {
+    entity_enemy_grunt_t: 100, entity_enemy_enforcer_t: 150, entity_enemy_zombie_t: 60,
+    entity_enemy_hound_t: 120, entity_enemy_ogre_t: 300
+  };
+  var st = { score: 0, kills: 0, level: 1, deaths: 0 };
+  function post(type, extra) {
+    var msg = { source: "onetoria-q1k3", type: type, score: st.score, kills: st.kills, level: st.level, deaths: st.deaths };
+    if (extra) for (var k in extra) msg[k] = extra[k];
+    if (type === "finish") { try { document.exitPointerLock(); } catch (e) {} }
+    try { parent.postMessage(msg, "*"); } catch (e) {}
+  }
+  window.__qHook = function (ev, arg) {
+    if (ev === "start") { window.__Q_USED = 1; post("start"); return; }
+    if (ev === "kill") { st.kills++; st.score += KILL_PTS[arg] || 100; post("progress"); return; }
+    if (ev === "level") { st.level = arg + 1; st.score += 1500; post("progress"); return; }
+    if (ev === "end") { st.score += 3000; post("finish", { result: "clear" }); return; }
+    if (ev === "death") { st.deaths++; post("finish", { result: "death" }); return; }
+  };
+  // 부모 페이지가 새 도전을 시작하면 점수 초기화
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (d && d.source === "onetoria-shell" && d.type === "reset") {
+      st.score = 0; st.kills = 0; st.deaths = 0;
+    }
+  });
+  window.__Q_READY = 1;
+})();
+</script>
+<script src="game.js?v=1"></script>
+</body>
+</html>

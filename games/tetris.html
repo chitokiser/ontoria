@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ONETORIA 네온 테트리스 — 홀드·2줄폭파·슬로우·I-블록 · GP 보상</title>
   <meta name="description" content="SRS 회전, 홀드, 고스트, 폭파·슬로우 아이템을 지원하는 ONETORIA 무료·보상 웹 테트리스." />
   <meta name="robots" content="index, follow" />
@@ -68,6 +68,55 @@
     .reward-msg { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 0.82rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+
+    @media (max-width: 480px) {
+      .g-shell { padding: 10px 10px calc(110px + env(safe-area-inset-bottom)); }
+      .g-top { gap: 6px; margin-bottom: 8px; }
+      .g-top > .font-display { font-size: 0.72rem; }
+      .g-top > div { gap: 4px !important; }
+      .g-top .btn-sm { padding: 7px 9px; font-size: 0.72rem; }
+      .entry-panel { padding: 8px; margin-bottom: 8px; }
+      .entry-info { gap: 4px 8px; font-size: 0.68rem; margin-bottom: 6px; }
+      .mode-btns { gap: 6px; }
+      .mode-btns .btn { min-width: 0; padding: 8px 4px; font-size: 0.72rem; white-space: normal; }
+      .mode-badge { max-width: 100%; margin-bottom: 6px; padding: 4px 8px; font-size: 0.64rem; overflow-wrap: anywhere; }
+      .g-scores { gap: 4px; margin-bottom: 6px; }
+      .g-stat { min-width: 0; padding: 5px 3px; }
+      .g-stat small { font-size: 0.58rem; }
+      .g-stat strong { font-size: 0.74rem; overflow-wrap: anywhere; }
+      .item-bar { gap: 4px; margin-bottom: 6px; }
+      .item-btn { min-width: 0; gap: 2px; padding: 6px 2px; font-size: 0.63rem; flex-wrap: wrap; }
+      .play-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: center; }
+      .canvas-wrap { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: fit-content; max-width: 100%; padding: 5px; }
+      #tetrisCanvas { width: min(220px, max(100px, calc((100svh - 490px) / 2))); height: auto; }
+      .side-box { grid-row: 2; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 4px; }
+      .side-box small { margin: 0; font-size: 0.58rem; }
+      .side-box:first-child { grid-column: 1; }
+      .side-box:first-child canvas { width: 38px; height: 38px; }
+      .side-box:first-child #fxLabel { display: none !important; }
+      .side-box:last-child { grid-column: 2; flex-wrap: wrap; }
+      .side-box:last-child small { display: none; }
+      .side-box:last-child canvas { display: inline-block; width: 36px; height: 36px; margin: 0; }
+      .touch-pad {
+        position: fixed; z-index: 20; left: 50%; bottom: 0; transform: translateX(-50%);
+        width: min(100%, 480px); gap: 5px; margin: 0;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+        background: linear-gradient(180deg, rgba(4, 8, 18, 0.72), rgba(4, 8, 18, 0.98) 24%);
+      }
+      .touch-pad button { min-height: 44px; padding: 9px 4px; font-size: 0.72rem; white-space: normal; touch-action: manipulation; }
+    }
+
+    @media (max-width: 360px) {
+      .g-shell { padding-right: 8px; padding-left: 8px; }
+      .g-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g-stat small { font-size: 0.62rem; }
+      .g-stat strong { font-size: 0.82rem; }
+      #tetrisCanvas { width: min(190px, max(100px, calc((100svh - 490px) / 2))); }
+    }
+
+    @media (max-height: 700px) and (max-width: 480px) {
+      #tetrisCanvas { width: min(220px, max(90px, calc((100svh - 486px) / 2))); }
+    }
   </style>
 </head>
 <body>

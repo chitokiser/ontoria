@@ -61,11 +61,18 @@ function ensureReceiptStyles() {
     .ogr-minus { color: #fb7185; }
     .ogr-gold { color: #f5c542; }
     .ogr-cyan { color: #22d3ee; }
+    .ogr-action {
+      width: 100%; margin-top: 12px; padding: 9px 12px;
+      border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 10px;
+      background: rgba(245, 197, 66, 0.14); color: #fde68a;
+      font: inherit; font-weight: 800; cursor: pointer;
+    }
+    .ogr-action:disabled { opacity: 0.65; cursor: wait; }
   `;
   document.head.appendChild(st);
 }
 
-function showGpReceipt({ variant = "settle", title = "", rows = [], durationMs = 6500 }) {
+function showGpReceipt({ variant = "settle", title = "", rows = [], durationMs = 6500, action = null }) {
   if (typeof document === "undefined") return;
   ensureReceiptStyles();
   const prev = document.getElementById("onetoria-gp-receipt");
@@ -94,9 +101,26 @@ function showGpReceipt({ variant = "settle", title = "", rows = [], durationMs =
     box.remove();
   });
 
+  if (action) {
+    const actionButton = document.createElement("button");
+    actionButton.type = "button";
+    actionButton.className = "ogr-action";
+    actionButton.textContent = action.label;
+    actionButton.addEventListener("click", async () => {
+      actionButton.disabled = true;
+      actionButton.textContent = "정산 재시도 중...";
+      const result = await action.onClick();
+      if (!result?.ok && box.isConnected) {
+        actionButton.disabled = false;
+        actionButton.textContent = action.label;
+      }
+    });
+    box.appendChild(actionButton);
+  }
+
   const host = document.fullscreenElement || document.body;
   host.appendChild(box);
-  _gpReceiptTimer = setTimeout(() => box.remove(), durationMs);
+  if (durationMs > 0) _gpReceiptTimer = setTimeout(() => box.remove(), durationMs);
 }
 
 export const ONETORIA = {
@@ -180,7 +204,10 @@ export const ONETORIA = {
       p_game_id: gameId
     });
     if (error) return { ok: false, error: error.message };
-    if (!data) return { ok: false, error: "UNKNOWN" };
+    if (!data) {
+      showRetryReceipt();
+      return { ok: false, error: "UNKNOWN" };
+    }
 
     if (data.ok) {
       const fee = Number(data.entryFeeGp || 0);
@@ -208,15 +235,45 @@ export const ONETORIA = {
 
   async finishPaidGame(sessionId, score) {
     if (!isConfigured || !supabase) return { ok: false, error: "NOT_CONFIGURED" };
-    const user = await this.getSessionUser();
-    if (!user) return { ok: false, error: "AUTH_REQUIRED" };
-
     const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
-    const { data, error } = await supabase.rpc("finish_onetoria_game_session", {
-      p_session_id: sessionId,
-      p_score: cleanScore
+    const retryAction = {
+      label: "같은 점수로 정산 다시 시도",
+      onClick: () => this.finishPaidGame(sessionId, cleanScore)
+    };
+    const showRetryReceipt = () => showGpReceipt({
+      variant: "loss",
+      title: "⚠️ GP 정산 응답을 확인하지 못했습니다",
+      rows: [{ label: "안내", value: "연결 또는 로그인 상태를 확인한 뒤 같은 세션을 다시 정산할 수 있습니다." }],
+      durationMs: 0,
+      action: retryAction
     });
-    if (error) return { ok: false, error: error.message };
+
+    let data;
+    try {
+      const user = await this.getSessionUser();
+      if (!user) {
+        showRetryReceipt();
+        return { ok: false, error: "AUTH_REQUIRED" };
+      }
+
+      const response = await supabase.rpc("finish_onetoria_game_session", {
+        p_session_id: sessionId,
+        p_score: cleanScore
+      });
+      if (response.error) {
+        console.error("[ONETORIA] Game settlement RPC failed:", response.error);
+        showRetryReceipt();
+        return { ok: false, error: response.error.message };
+      }
+      data = response.data;
+    } catch (error) {
+      console.error("[ONETORIA] Game settlement request failed:", error);
+      showRetryReceipt();
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
     if (!data) return { ok: false, error: "UNKNOWN" };
 
     if (data.ok) {
@@ -249,6 +306,8 @@ export const ONETORIA = {
         ],
         durationMs: 7500
       });
+    } else {
+      showRetryReceipt();
     }
     return data;
   },

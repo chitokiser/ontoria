@@ -448,7 +448,8 @@
 
   .onut-live-tools {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .onut-metrics-grid {

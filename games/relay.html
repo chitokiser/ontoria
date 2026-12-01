@@ -71,6 +71,7 @@
     }
     .sk-pick.selected { border-color: var(--cyan); background: rgba(0, 229, 255, 0.18); }
     .sk-pick b { display: block; font-size: 1.05rem; margin-bottom: 2px; }
+    .auto-join-btn { width: 100%; margin: 4px 0 10px; }
 
     /* Race Stage */
     #raceWrap { display: none; }
@@ -157,6 +158,9 @@
         <span id="skCountTxt" class="font-mono text-cyan">0/3</span>
       </div>
       <div class="skill-pick-row" id="skillPickRow"></div>
+      <button id="autoJoinBtn" class="btn btn-cyan-outline btn-sm auto-join-btn" type="button">
+        🤖 추천 편성 후 바로 참가
+      </button>
     </section>
 
     <!-- Live 400m Race -->
@@ -235,6 +239,10 @@
     const modeBadge = $("modeBadge");
     const startPaidBtn = $("startPaidBtn");
     const startFreeBtn = $("startFreeBtn");
+    const autoJoinBtn = $("autoJoinBtn");
+    autoJoinBtn.textContent = tCtx
+      ? "🤖 자동 편성 후 대회 참가"
+      : "🤖 자동 편성 후 무료 연습 시작";
 
     preloadAll();
 
@@ -312,6 +320,21 @@
       $("skCountTxt").textContent = `${selectedSkills.length}/3`;
       startPaidBtn.disabled = !ready || phase === "race" || phase === "countdown";
       startFreeBtn.disabled = !ready || phase === "race" || phase === "countdown";
+    }
+
+    function autoSelectLoadout() {
+      const strength = (id) => CHARS[id].speed + CHARS[id].stamina;
+      const bestByGrade = Object.keys(GRADE_LIMIT)
+        .map((grade) => CHAR_IDS
+          .filter((id) => CHARS[id].grade === grade)
+          .sort((a, b) => strength(b) - strength(a))[0])
+        .filter(Boolean);
+      const extraRunner = CHAR_IDS
+        .filter((id) => !bestByGrade.includes(id) && !GRADE_LIMIT[CHARS[id].grade])
+        .sort((a, b) => strength(b) - strength(a))[0];
+
+      selectedChars = extraRunner ? [...bestByGrade, extraRunner] : bestByGrade;
+      selectedSkills = ["boost", "apple", "iron"].filter((id) => SKILL_DEFS[id]);
     }
 
     function renderSkillBar() {
@@ -519,6 +542,18 @@
       modeBadge.className = "mode-badge";
       modeBadge.textContent = "🆓 무료 연습 레이스 진행 중";
       startRace();
+    });
+
+    autoJoinBtn.addEventListener("click", () => {
+      if (phase === "race" || phase === "countdown") return;
+      autoSelectLoadout();
+      renderSetup();
+      if (selectedChars.length !== 4 || selectedSkills.length !== 3 || startFreeBtn.disabled) {
+        rewardMsg.className = "reward-msg show warn";
+        rewardMsg.textContent = "자동 편성에 실패했습니다. 주자와 스킬을 직접 선택해 주세요.";
+        return;
+      }
+      startFreeBtn.click();
     });
 
     renderSetup();

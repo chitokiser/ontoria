@@ -113,7 +113,8 @@
       <div class="idle-overlay show" id="idleOverlay">
         <div class="go-title">🛡️ ONETORIA 3D TANK SIMULATOR</div>
         <div class="go-meta">
-          <strong>M1A2 Abrams · Leopard 2 · T-90M · K2 흑표</strong> 등 수백 종의 3D 현대/2차대전 전차!<br/>
+          🇰🇷 <strong>K1 · K1A1 · K1A2 · K2 흑표 · K2B</strong> + M1A2 · 레오파르트 2A6 · T-90M · T-14 등 <strong>엄선된 17종</strong> 전차!<br/>
+          <span id="preloadState" style="color:#6ee7b7;">⏳ 전장을 미리 불러오는 중… 그동안 모드를 고르세요.</span><br/>
           실제 장갑판 경사 도탄·탄도 물리·모듈 손상·파괴 가능한 3D 전장에서 AI 전차 부대를 격파하세요.<br/>
           <em>전투 종료(VICTORY/DEFEAT) 시 격파 수와 피해량이 ONETORIA 점수·GP로 자동 정산됩니다.</em>
         </div>
@@ -188,11 +189,31 @@
       rewardMsg.className = "reward-msg";
       updateHud();
 
-      const ts = Date.now();
-      frame.src = `../assets/games/tanks/index.html?t=${ts}`;
-      frame.onload = () => {
-        try { frame.contentWindow.focus(); } catch (_) {}
-      };
+      // 미리 불러둔 게임을 그대로 사용 → 클릭 즉시 차고 화면.
+      // 단, GP 보상/대회 모드는 이미 전투를 한 번이라도 치른 화면이면 공정성을 위해 새로 불러온다.
+      const strict = !!(activeSession || tournamentActive);
+      let used = false;
+      try { used = !!frame.contentWindow.__BATTLE_REVEAL; } catch (_) {}
+      if (!frame.getAttribute("src")) preloadGame();
+      else if (strict && used) { frame.removeAttribute("src"); preloadGame(); }
+      try { frame.contentWindow.focus(); } catch (_) {}
+      try { frame.focus(); } catch (_) {}
+    }
+
+    // 페이지를 여는 즉시 게임 엔진을 백그라운드에서 미리 부팅 (인트로/배경 슬라이드 생략)
+    const GAME_URL = "../assets/games/tanks/index.html?nosplash&nohero&v=ot2";
+    function preloadGame() {
+      if (frame.getAttribute("src")) return;
+      frame.src = GAME_URL + "&t=" + Date.now();
+      const t0 = performance.now();
+      const st = document.getElementById("preloadState");
+      const tick = setInterval(() => {
+        let ready = false;
+        try { ready = !!frame.contentWindow.__GAME_READY; } catch (_) {}
+        const sec = Math.round((performance.now() - t0) / 1000);
+        if (st) st.textContent = ready ? "✅ 전장 준비 완료! 바로 출격할 수 있습니다." : `⏳ 전장을 미리 불러오는 중… (${sec}초) 그동안 모드를 고르세요.`;
+        if (ready) clearInterval(tick);
+      }, 500);
     }
 
     window.addEventListener("message", (ev) => {
@@ -303,6 +324,7 @@
     cashoutBtn.addEventListener("click", () => finishSession(true, "defeat"));
 
     refreshDailyStatus();
+    preloadGame();
     if (tCtx) {
       startPaidBtn.textContent = `🏆 대회 도전 (${tCtx.title})`;
       modeBadge.className = "mode-badge paid";

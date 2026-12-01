@@ -80,6 +80,14 @@ begin
     return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
   end if;
 
+  if p_game_id is null or p_game_id not in (
+    'tetris', 'game2048', 'suika', 'memory', 'bankpanic', 'relay',
+    'billiards', 'shmup', 'arcade1942', 'bubblebobble', 'wonderboy',
+    'fps3d', 'fighter', 'hexgl', 'dogfight', 'tanks'
+  ) then
+    return jsonb_build_object('ok', false, 'error', '지원하지 않는 게임입니다. ONETORIA 일반 게임 16종만 대회 개설이 가능합니다.');
+  end if;
+
   if v_weeks < 1 or v_weeks > 52 then
     return jsonb_build_object('ok', false, 'error', '연속 개설 기간은 1주~52주 사이로 선택해 주세요.');
   end if;

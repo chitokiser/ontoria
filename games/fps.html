@@ -3,196 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>ONETORIA 3D 택티컬 FPS — Pool Day 3D 아레나 · 3무기 · 웨이브 생존 · GP 보상</title>
-  <meta name="description" content="설치 없이 브라우저에서 전체화면으로 즐기는 WebGL 3D 1인칭 슈팅 게임." />
+  <title>ONETORIA Q1K3 FPS — 퀘이크 스타일 1인칭 슈팅 · GP 보상</title>
+  <meta name="description" content="js13k 대회용 초소형 FPS Q1K3(MIT). 2초 만에 시작하는 퀘이크 스타일 1인칭 슈팅을 브라우저에서 즐기고 GP 보상을 받으세요." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://onetoria.netlify.app/games/fps.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ONETORIA" />
   <meta property="og:url" content="https://onetoria.netlify.app/games/fps.html" />
-  <meta property="og:title" content="ONETORIA 3D 택티컬 FPS | ONETORIA 무료 웹게임" />
-  <meta property="og:description" content="설치 없이 브라우저에서 전체화면으로 즐기는 WebGL 3D 1인칭 슈팅 게임." />
+  <meta property="og:title" content="ONETORIA Q1K3 FPS | ONETORIA 무료 웹게임" />
+  <meta property="og:description" content="js13k 대회용 초소형 FPS Q1K3(MIT). 퀘이크 스타일 1인칭 슈팅으로 GP 보상에 도전하세요." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ONETORIA 3D 택티컬 FPS","url":"https://onetoria.netlify.app/games/fps.html","description":"설치 없이 브라우저에서 전체화면으로 즐기는 WebGL 3D 1인칭 슈팅 게임.","genre":"FPS","gamePlatform":"Web Browser","applicationCategory":"Game","inLanguage":"ko-KR","isAccessibleForFree":true,"publisher":{"@type":"Organization","name":"ONETORIA","url":"https://onetoria.netlify.app/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ONETORIA Q1K3 FPS","url":"https://onetoria.netlify.app/games/fps.html","description":"js13k 대회용 초소형 퀘이크 스타일 FPS Q1K3 (MIT License).","genre":"FPS","gamePlatform":"Web Browser","applicationCategory":"Game","inLanguage":"ko-KR","isAccessibleForFree":true,"publisher":{"@type":"Organization","name":"ONETORIA","url":"https://onetoria.netlify.app/"}}</script>
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
-      }
-    }
-  </script>
   <style>
-    .g-shell { max-width: 920px; margin: 0 auto; padding: 12px 12px 54px; }
-    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-    .g-top-right { display: flex; align-items: center; gap: 6px; }
+    .g-shell { max-width: 960px; margin: 0 auto; padding: 12px 12px 58px; }
+    .g-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .g-top-right { display: flex; align-items: center; gap: 5px; }
     .icon-btn {
-      width: 34px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
+      width: 33px; height: 32px; border-radius: 10px; border: 1px solid var(--border-cyan);
       background: rgba(10, 21, 41, 0.92); color: #fff; font-size: 0.9rem;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
-    .icon-btn.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.2); color: var(--gold-light); }
 
     .entry-panel {
-      background: linear-gradient(135deg, rgba(13, 24, 46, 0.94), rgba(24, 18, 52, 0.92));
-      border: 1px solid var(--border-gold); border-radius: 14px; padding: 10px 14px; margin-bottom: 8px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      background: linear-gradient(135deg, rgba(16, 26, 20, 0.95), rgba(14, 30, 46, 0.94));
+      border: 1px solid var(--border-gold); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px;
     }
-    .entry-info { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--text-secondary); }
+    .entry-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 7px; }
     .entry-info strong { color: var(--gold-light); font-family: var(--font-mono); }
-    .mode-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-
+    .mode-btns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
     .mode-badge {
-      display: inline-block; margin-bottom: 8px; padding: 4px 12px; border-radius: 999px;
-      font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono);
-      background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--border-cyan);
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; font-family: var(--font-mono);
+      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45);
     }
     .mode-badge.paid { background: rgba(245, 197, 66, 0.16); color: var(--gold-light); border-color: var(--border-gold); }
 
-    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 6px 8px; text-align: center; }
-    .g-stat small { display: block; font-size: 0.62rem; color: var(--text-muted); }
-    .g-stat strong { font-family: var(--font-display); font-size: 0.95rem; }
+    .g-scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+    .g-stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 5px 4px; text-align: center; }
+    .g-stat small { display: block; font-size: 0.6rem; color: var(--text-muted); }
+    .g-stat strong { font-family: var(--font-display); font-size: 0.86rem; }
 
-    .fps-viewport {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 360px;
-      background: #050914; border: 2px solid var(--border-cyan); border-radius: 16px;
-      overflow: hidden; box-shadow: 0 16px 42px rgba(0, 0, 0, 0.76);
-      user-select: none;
+    .stage-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 440px;
+      background: #0a1016; border: 2px solid #f59e0b; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.76), 0 0 26px rgba(245, 158, 11, 0.22);
     }
-    #fpsCanvas { display: block; width: 100%; height: 100%; }
-
-    /* In-Game FPS HUD Overlay */
-    .hud-crosshair {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: 24px; height: 24px; pointer-events: none; z-index: 5;
-    }
-    .hud-crosshair::before, .hud-crosshair::after {
-      content: ""; position: absolute; background: rgba(74, 222, 128, 0.92);
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
-    }
-    .hud-crosshair::before { left: 11px; top: 2px; width: 2px; height: 20px; }
-    .hud-crosshair::after { top: 11px; left: 2px; height: 2px; width: 20px; }
-
-    .hitmarker {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);
-      width: 20px; height: 20px; pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.08s;
-    }
-    .hitmarker::before, .hitmarker::after { content: ""; position: absolute; background: #ffffff; }
-    .hitmarker.head::before, .hitmarker.head::after { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
-    .hitmarker::before { left: 9px; top: 0; width: 2px; height: 20px; }
-    .hitmarker::after { top: 9px; left: 0; height: 2px; width: 20px; }
-    .hitmarker.show { opacity: 1; }
-
-    .dmg-vignette {
-      position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
-      background: radial-gradient(circle, transparent 48%, rgba(244, 63, 94, 0.65) 100%);
-      transition: opacity 0.14s;
+    #gameFrame {
+      display: block; width: 100%; height: 100%; border: 0; background: #0a1016;
     }
 
-    .hud-bottom {
-      position: absolute; left: 14px; right: 14px; bottom: 12px;
-      display: flex; justify-content: space-between; align-items: flex-end;
-      pointer-events: none; z-index: 6; font-family: var(--font-display);
+    .idle-overlay, .go-overlay {
+      position: absolute; inset: 0; background: rgba(6, 12, 18, 0.88); backdrop-filter: blur(5px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 10;
     }
-    .hud-box {
-      background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(0, 229, 255, 0.35);
-      border-radius: 10px; padding: 7px 12px; backdrop-filter: blur(4px);
-    }
-    .hp-bar-bg { width: 130px; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
-    .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #4ade80); transition: width 0.15s; }
-    .ammo-big { font-size: 1.35rem; font-weight: 900; color: var(--gold-light); }
-    .weap-slots { display: flex; gap: 5px; margin-top: 4px; font-size: 0.64rem; font-family: var(--font-mono); }
-    .weap-slot { padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); color: #94a3b8; }
-    .weap-slot.active { background: rgba(0, 229, 255, 0.28); color: #fff; border: 1px solid var(--cyan); }
+    .idle-overlay.show, .go-overlay.show { display: flex; }
+    .go-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: #6ee7b7; margin-bottom: 6px; }
+    .go-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; }
+    .go-meta { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.55; }
 
-    .killfeed {
-      position: absolute; right: 14px; top: 12px; z-index: 6; pointer-events: none;
-      display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
-    }
-    .kf-item {
-      background: rgba(4, 10, 24, 0.78); border-left: 3px solid var(--gold);
-      padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; font-family: var(--font-mono); color: #fff;
-    }
-    .kf-item.hs { border-left-color: #f43f5e; color: #fda4af; }
-
-    .center-banner {
-      position: absolute; left: 50%; top: 24%; transform: translateX(-50%);
-      z-index: 7; pointer-events: none; font-family: var(--font-display);
-      font-size: 1.35rem; font-weight: 900; color: #fde047;
-      text-shadow: 0 3px 12px rgba(0,0,0,0.95); opacity: 0; transition: opacity 0.25s;
-      white-space: nowrap;
-    }
-    .center-banner.show { opacity: 1; }
-
-    /* Boss Mission Top-Center HUD */
-    .boss-hud {
-      position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
-      z-index: 7; pointer-events: none; min-width: 260px; max-width: 380px; width: 46%;
-      background: rgba(8, 10, 22, 0.84); border: 1px solid rgba(244, 63, 94, 0.7);
-      border-radius: 10px; padding: 6px 10px; text-align: center;
-      box-shadow: 0 0 18px rgba(244, 63, 94, 0.28);
-    }
-    .boss-hud.done { border-color: rgba(74, 222, 128, 0.7); box-shadow: 0 0 14px rgba(74, 222, 128, 0.25); }
-    .boss-hud-title { font-family: var(--font-display); font-size: 0.72rem; font-weight: 900; color: #fda4af; letter-spacing: 0.04em; margin-bottom: 4px; }
-    .boss-hud.done .boss-hud-title { color: #86efac; }
-    .boss-hp-bg { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
-    .boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f43f5e, #fb923c); transition: width 0.14s; }
-
-    /* 2x / 4x / 8x Sniper Scope Overlay */
-    .sniper-scope {
-      position: absolute; inset: 0; z-index: 5; pointer-events: none; display: none;
-      background: radial-gradient(circle at center, transparent 34%, rgba(0, 0, 0, 0.96) 44%);
-    }
-    .sniper-scope.show { display: block; }
-    .scope-h { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.9); }
-    .scope-v { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0, 0, 0, 0.9); }
-    .scope-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #f43f5e; transform: translate(-50%, -50%); box-shadow: 0 0 6px #f43f5e; }
-    .scope-ring { position: absolute; left: 50%; top: 50%; width: 66%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(0, 229, 255, 0.28); transform: translate(-50%, -50%); }
-    .scope-zoom-tag {
-      position: absolute; left: 50%; top: 62%; transform: translateX(-50%);
-      font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; color: #38bdf8;
-      background: rgba(4, 10, 24, 0.72); padding: 2px 8px; border-radius: 6px;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-    }
-
-    /* Tactical Radar Minimap (Top-Left) */
-    .minimap-wrap {
-      position: absolute; left: 12px; top: 12px; z-index: 7; pointer-events: none;
-      width: 132px; height: 132px; border-radius: 12px; overflow: hidden;
-      background: rgba(4, 10, 24, 0.82); border: 1.5px solid rgba(0, 229, 255, 0.55);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
-    }
-    #minimapCanvas { display: block; width: 100%; height: 100%; }
-    .nade-warn {
-      position: absolute; left: 50%; top: 68%; transform: translateX(-50%);
-      z-index: 8; pointer-events: none; font-family: var(--font-display);
-      font-size: 0.92rem; font-weight: 900; color: #fecdd3;
-      background: rgba(220, 38, 38, 0.85); border: 1px solid #fde047;
-      padding: 4px 12px; border-radius: 8px; display: none;
-      animation: pulseNade 0.35s infinite alternate;
-    }
-    .nade-warn.show { display: block; }
-    @keyframes pulseNade { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
-
-    .fps-overlay {
-      position: absolute; inset: 0; background: rgba(4, 8, 20, 0.84); backdrop-filter: blur(5px);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 20px; z-index: 12;
-    }
-    .fps-overlay.hidden { display: none; }
-    .ov-title { font-family: var(--font-display); font-size: 1.55rem; font-weight: 900; color: var(--cyan); margin-bottom: 6px; }
-    .ov-sub { font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 14px; max-width: 440px; line-height: 1.5; }
-    .ov-score { font-family: var(--font-display); font-size: 2rem; font-weight: 900; color: var(--gold-light); margin-bottom: 6px; display: none; }
-
-    .ctrl-tip { text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
-    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.84rem; display: none; line-height: 1.5; }
+    .ctrl-tip { text-align: center; font-size: 0.69rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+    .reward-msg { margin-top: 10px; padding: 11px 12px; border-radius: 12px; font-size: 0.83rem; display: none; line-height: 1.5; }
     .reward-msg.show { display: block; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
     .reward-msg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+    @media (max-width: 640px) {
+      .stage-wrap { aspect-ratio: 4 / 3; min-height: 380px; }
+    }
   </style>
 </head>
 <body>
@@ -200,9 +80,9 @@
   <main class="g-shell">
     <div class="g-top">
       <a href="../games.html" class="btn btn-ghost btn-sm">← 게임 허브</a>
-      <span class="font-display text-cyan" style="font-weight: 900; font-size: 0.96rem;">🔫 ONETORIA 3D FPS · POOL DAY</span>
+      <span class="font-display" style="font-weight: 900; font-size: 0.92rem; color: #fbbf24;">🔫 Q1K3 · RETRO FPS</span>
       <div class="g-top-right">
-        <button id="btnSfx" class="icon-btn on" type="button" title="사운드 켜기/끄기">🔊</button>
+        <button id="btnFull" class="icon-btn" type="button" title="전체화면">⛶</button>
         <button id="cashoutBtn" class="btn btn-gold btn-sm" type="button" disabled>💰 결산</button>
       </div>
     </div>
@@ -219,1347 +99,74 @@
       </div>
     </div>
 
-    <div id="modeBadge" class="mode-badge">🎯 매 라운드 AI 보스 처치 미션 · [1] Galil · [2] 8배 줌 저격총(우클릭) · [3] M9 나이프</div>
+    <div id="modeBadge" class="mode-badge">🔫 js13k 대회용 초소형 FPS · 2개 레벨 · 적 5종 · 무기 3종 · 2초 로딩</div>
 
     <div class="g-scores">
       <div class="g-stat"><small>SCORE</small><strong id="scoreVal" class="text-cyan">0</strong></div>
-      <div class="g-stat"><small>WAVE / ENEMIES</small><strong id="waveVal">W1 · 0</strong></div>
-      <div class="g-stat"><small>KILLS / HEADSHOT</small><strong id="killVal" class="text-gold">0 · 0🎯</strong></div>
+      <div class="g-stat"><small>KILLS</small><strong id="killVal">0 KILL</strong></div>
+      <div class="g-stat"><small>LEVEL</small><strong id="lvlVal" class="text-gold">E1M1</strong></div>
       <div class="g-stat"><small>예상 GP</small><strong id="gpVal" class="text-gold">연습</strong></div>
     </div>
 
-    <div class="fps-viewport" id="viewport">
-      <canvas id="fpsCanvas"></canvas>
-      <div class="dmg-vignette" id="dmgVignette"></div>
-      <div class="sniper-scope" id="sniperScope">
-        <div class="scope-ring"></div>
-        <div class="scope-h"></div>
-        <div class="scope-v"></div>
-        <div class="scope-dot"></div>
-        <div class="scope-zoom-tag" id="scopeZoomTag">ZOOM 2x (우클릭 / 휠)</div>
-      </div>
-      <div class="minimap-wrap"><canvas id="minimapCanvas" width="132" height="132"></canvas></div>
-      <div class="nade-warn" id="nadeWarn">⚠️ GRENADE NEARBY!</div>
-      <div class="boss-hud" id="bossHud">
-        <div class="boss-hud-title" id="bossHudTitle">🎯 MISSION: BOSS STANDBY</div>
-        <div class="boss-hp-bg"><div class="boss-hp-fill" id="bossHpFill"></div></div>
-      </div>
-      <div class="hud-crosshair" id="hudCrosshair"></div>
-      <div class="hitmarker" id="hitmarker"></div>
-      <div class="killfeed" id="killfeed"></div>
-      <div class="center-banner" id="centerBanner">WAVE 1</div>
-
-      <div class="hud-bottom">
-        <div class="hud-box">
-          <div style="font-size:0.72rem; color:#94a3b8;">HP <strong id="hpText" style="color:#4ade80; font-size:0.95rem;">100</strong></div>
-          <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpFill"></div></div>
+    <div class="stage-wrap" id="stageWrap">
+      <iframe id="gameFrame" title="Q1K3 retro FPS" allow="autoplay; fullscreen"></iframe>
+      <div class="idle-overlay show" id="idleOverlay">
+        <div class="go-title" style="color:#fbbf24;">🔫 Q1K3 — RETRO FPS</div>
+        <div class="go-meta">
+          퀘이크에 바치는 13KB짜리 1인칭 슈팅! <strong>2개 레벨 · 적 5종 · 샷건/네일건/유탄발사기</strong><br/>
+          <span id="preloadState" style="color:#fbbf24;">⏳ 게임 준비 중…</span><br/>
+          처치 점수(그런트 100 · 엔포서 150 · 하운드 120 · 오우거 300 · 좀비 60) + 레벨 클리어 1,500 + 엔딩 3,000<br/>
+          <em>사망하거나 💰결산을 누르면 그 시점 점수로 GP가 정산됩니다. (PC 키보드·마우스 전용)</em>
         </div>
-        <div class="hud-box" style="text-align:right;">
-          <div class="ammo-big" id="ammoText">30 / 150</div>
-          <div class="weap-slots">
-            <span class="weap-slot active" id="slot1">[1] GALIL</span>
-            <span class="weap-slot" id="slot2">[2] AWP 8x</span>
-            <span class="weap-slot" id="slot3">[3] M9</span>
-            <span class="weap-slot" id="slotNade" style="color:#fde047;">[G] 💣3</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="fps-overlay" id="fpsOverlay">
-        <div class="ov-title" id="ovTitle">3D 에셋 로딩 중...</div>
-        <div class="ov-score" id="ovScore">0 PTS</div>
-        <div class="ov-sub" id="ovSub">Pool Day 3D 맵 · Galil · USP · M9 · 3D 로봇 모델 불러오는 중...</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
-          <button id="btnResumeLock" class="btn btn-gold" type="button" disabled>🎯 클릭하여 1인칭 조준 시작</button>
-          <button id="ovRetryFree" class="btn btn-cyan-outline btn-sm" type="button" style="display:none;">🔄 무료 재도전</button>
-          <button id="ovRetryPaid" class="btn btn-gold btn-sm" type="button" style="display:none;">⚡ GP 보상 재도전</button>
+          <button id="idleStartFree" class="btn btn-cyan-outline btn-sm" type="button">🆓 무료 연습</button>
+          <button id="idleStartPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 도전</button>
+        </div>
+      </div>
+
+      <div class="go-overlay" id="goOverlay">
+        <div class="go-title" id="goTitle">🏆 VICTORY!</div>
+        <div class="go-score" id="goScore">0 PTS</div>
+        <div class="go-meta" id="goMeta">처치 0 · E1M1</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button id="goRetryFree" class="btn btn-cyan-outline btn-sm" type="button">🔄 무료 재도전</button>
+          <button id="goRetryPaid" class="btn btn-gold btn-sm" type="button">⚡ GP 보상 재도전</button>
         </div>
       </div>
     </div>
 
     <div class="ctrl-tip">
-      🖱️ <strong>화면 클릭</strong> 조준 잠금 (<code>ESC</code> 해제) · <code>WASD</code> 이동 · <code>Space</code> 점프 · <strong>좌클릭</strong> 사격 · <strong>우클릭/휠</strong> 8x 저격 줌 · <code>G</code> 수류탄 투척 · <code>R</code> 재장전 · <code>1/2/3</code> 무기 교체
+      🕹️ <code>W/A/S/D</code>·방향키 이동 · <code>마우스</code> 조준 · <code>좌클릭</code> 사격 · <code>Space</code>/<code>우클릭</code> 점프 · <code>Q/E</code>·<code>휠</code> 무기 변경 · <code>ESC</code> 마우스 해제<br/>
+      ⚡ 오픈소스 <a href="https://github.com/phoboslab/q1k3" target="_blank" rel="noopener" style="color:#fbbf24;">Q1K3</a> by Dominic Szablewski (MIT License) · 음악 Andy Lösch (no-fate) · 전체화면(<code>⛶</code>) 권장!
     </div>
     <div class="reward-msg" id="rewardMsg"></div>
   </main>
 
   <script type="module">
-    import * as THREE from "three";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-    import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
 
-    // =========================================================================
-    // 1. TACTICAL FPS AUDIO ENGINE (Web Audio Punchy Gunfire + MP3 Reload)
-    // =========================================================================
-    class FpsAudio {
-      constructor() {
-        this.ctx = null; this.noiseBuf = null; this.muted = false;
-        this.reloadSnd = new Audio("../assets/games/fps/sounds/reload.mp3");
-        this.reloadSnd.volume = 0.42;
-      }
-      unlock() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          this.ctx = new AC();
-          const sr = this.ctx.sampleRate;
-          this.noiseBuf = this.ctx.createBuffer(1, sr, sr);
-          const d = this.noiseBuf.getChannelData(0);
-          for (let i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
-        }
-        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-      }
-      noise(dur, freq, q, vol, type = "bandpass") {
-        if (this.muted || !this.ctx || !this.noiseBuf) return;
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
-        const flt = this.ctx.createBiquadFilter(); flt.type = type; flt.frequency.setValueAtTime(freq, now);
-        flt.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.25), now + dur); flt.Q.value = q;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
-        src.start(now); src.stop(now + dur + 0.02);
-      }
-      tone(f1, f2, dur, type, vol) {
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.type = type; o.frequency.setValueAtTime(f1, now);
-        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
-        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        o.connect(g); g.connect(this.ctx.destination);
-        o.start(now); o.stop(now + dur + 0.02);
-      }
-      shoot(wKey) {
-        this.unlock();
-        if (wKey === "galil") {
-          this.noise(0.11, 1300, 0.7, 0.32, "lowpass");
-          this.tone(175, 42, 0.09, "sawtooth", 0.22);
-        } else if (wKey === "sniper") {
-          // Heavy high-caliber bolt-action AWP boom + crack
-          this.noise(0.28, 950, 0.55, 0.44, "lowpass");
-          this.noise(0.12, 3400, 1.2, 0.26, "bandpass");
-          this.tone(145, 28, 0.24, "sawtooth", 0.32);
-        } else {
-          this.noise(0.09, 2600, 2.0, 0.14, "bandpass");
-        }
-      }
-      zoomClick() { this.unlock(); this.tone(920, 1320, 0.04, "sine", 0.08); }
-      reload() {
-        if (this.muted) return;
-        try { this.reloadSnd.currentTime = 0; this.reloadSnd.play().catch(() => {}); } catch (_) {}
-      }
-      hitmarker(head = false) {
-        this.unlock();
-        if (head) {
-          this.tone(1680, 2400, 0.09, "sine", 0.16);
-          this.tone(880, 1320, 0.07, "triangle", 0.12);
-        } else {
-          this.tone(1100, 760, 0.045, "triangle", 0.1);
-        }
-      }
-      enemyDown() { this.noise(0.24, 950, 0.8, 0.2, "lowpass"); this.tone(140, 36, 0.22, "sawtooth", 0.16); }
-      nadeThrow() { this.unlock(); this.tone(360, 180, 0.08, "sine", 0.12); this.noise(0.06, 1800, 1.4, 0.08); }
-      nadeBoom() {
-        this.unlock();
-        this.noise(0.45, 720, 0.55, 0.42, "lowpass");
-        this.tone(110, 22, 0.42, "sawtooth", 0.34);
-      }
-      hurt() { this.tone(140, 48, 0.2, "sawtooth", 0.22); this.noise(0.14, 600, 0.9, 0.18, "lowpass"); }
-      medkit() { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.05, 0.11, "triangle", 0.12), i * 55)); }
-    }
-    const sfx = new FpsAudio();
-
-    // =========================================================================
-    // 2. THREE.JS SCENE + DEDICATED VIEWMODEL LAYER (No Wall Clipping!)
-    // =========================================================================
-    const viewport = document.getElementById("viewport");
-    const canvas = document.getElementById("fpsCanvas");
-
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.autoClear = false;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x90d5ff);
-    scene.fog = new THREE.FogExp2(0x90d5ff, 0.0045);
-
-    const camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.1, 320);
-    const vmScene = new THREE.Scene();
-    const vmCamera = new THREE.PerspectiveCamera(62, 16 / 9, 0.02, 20);
-
-    // Lighting for World & Viewmodel
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.35));
-    const sun = new THREE.DirectionalLight(0xfff7ed, 1.4);
-    sun.position.set(28, 46, 20);
-    scene.add(sun);
-
-    vmScene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 1.6));
-    const vmDir = new THREE.DirectionalLight(0xffffff, 1.3);
-    vmDir.position.set(1, 2, 2);
-    vmScene.add(vmDir);
-    const muzzleLight = new THREE.PointLight(0xffb703, 0, 4);
-    muzzleLight.position.set(0.18, -0.1, -0.8);
-    vmScene.add(muzzleLight);
-
-    function resize() {
-      const w = viewport.clientWidth || 800;
-      const h = viewport.clientHeight || 450;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      vmCamera.aspect = w / h; vmCamera.updateProjectionMatrix();
-    }
-    window.addEventListener("resize", resize);
-    resize();
-
-    // =========================================================================
-    // 3. LOAD AUTHENTIC 3D ASSETS (Pool Day Map, Galil, USP, M9, Robot)
-    // =========================================================================
-    const loader = new GLTFLoader();
-    const draco = new DRACOLoader();
-    draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/libs/draco/gltf/");
-    loader.setDRACOLoader(draco);
-    loader.setMeshoptDecoder(MeshoptDecoder);
-
-    let assetsReady = false;
-    let mapRoot = null;
-    let mapMeshes = [];
-    let mapBounds = { minX: -20, maxX: 20, minZ: -20, maxZ: 20, floorY: 0 };
-    let robotTemplate = null;
-    let robotAnims = [];
-
-    const WEAPONS = {
-      galil:  { name: "GALIL AR",   dmg: 34,  fireRate: 0.105, magSize: 30, ammo: 30, reserve: 150, reloadTime: 1.55, auto: true,  range: 140, spread: 0.014, pos: [0.16, -0.22, -0.42], scale: 0.34, model: null, mixer: null },
-      sniper: { name: "AWP SNIPER", dmg: 120, fireRate: 0.95,  magSize: 5,  ammo: 5,  reserve: 35,  reloadTime: 1.85, auto: false, range: 220, spread: 0.0,   pos: [0.18, -0.22, -0.48], scale: 0.38, model: null, mixer: null },
-      m9:     { name: "M9 KNIFE",   dmg: 95,  fireRate: 0.42,  magSize: 0,  ammo: 0,  reserve: 0,   reloadTime: 0,    auto: false, range: 4.8, spread: 0,     pos: [0.14, -0.24, -0.38], scale: 0.32, model: null, mixer: null }
-    };
-    const ZOOM_LEVELS = [1, 2, 4, 8];
-    const BASE_FOV = 74;
-    let zoomIdx = 0; // 0=1x, 1=2x, 2=4x, 3=8x
-    const BOSS_TITLES = [
-      "COMMANDER ARES", "TITAN VORTEX", "OVERLORD KRONOS",
-      "APEX NEMESIS", "OMEGA SENTINEL", "IRON VALKYRIE"
-    ];
-    let curWeaponKey = "galil";
-    const vmHolder = new THREE.Group();
-    vmScene.add(vmHolder);
-
-    async function loadAllAssets() {
-      const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
-      try {
-        $("ovSub").textContent = "1/4 Pool Day 3D 아레나 맵 로딩 중...";
-        const mapGltf = await loadGltf("../assets/games/fps/models/pool_day_baked.glb");
-        mapRoot = mapGltf.scene;
-        mapRoot.updateMatrixWorld(true);
-
-        // Keep original 1:1 Pool Day scale and exclude the 8500m skybox mesh from collision raycasts
-        mapRoot.traverse((c) => {
-          if (c.isMesh) {
-            c.frustumCulled = false;
-            const mb = new THREE.Box3().setFromObject(c);
-            const ms = new THREE.Vector3();
-            mb.getSize(ms);
-            if (Math.max(ms.x, ms.y, ms.z) < 500) {
-              mapMeshes.push(c);
-            }
-          }
-        });
-        scene.add(mapRoot);
-
-        // Exact indoor Pool Day arena bounds (verified from pool_day_baked.glb & enari PlayerWrapper spawn (0, 5, 8))
-        mapBounds = {
-          minX: -42,
-          maxX: 50,
-          minZ: -58,
-          maxZ: 48,
-          floorY: 0,
-          centerX: 0,
-          centerZ: 8
-        };
-        // Find exact floor Y at indoor spawn (0, 8) via short downward raycast from y = 6 (well below y=15 ceiling)
-        const rc = new THREE.Raycaster(new THREE.Vector3(0, 6, 8), new THREE.Vector3(0, -1, 0), 0, 12);
-        const hits = rc.intersectObjects(mapMeshes, false);
-        if (hits.length) mapBounds.floorY = hits[0].point.y;
-
-        // Build rich tactical cover props (containers, crates, concrete barriers, explosive barrels)
-        buildTacticalArena(mapBounds.floorY);
-
-        $("ovSub").textContent = "2/4 3D 로봇 AI 적 모델 로딩 중...";
-        const robGltf = await loadGltf("../assets/games/fps/models/robot.glb");
-        robotTemplate = robGltf.scene;
-        robotAnims = robGltf.animations || [];
-        // Measure exact robot height & foot offset so feet always rest cleanly on the floor
-        const robBox = new THREE.Box3().setFromObject(robotTemplate);
-        const robSize = new THREE.Vector3();
-        robBox.getSize(robSize);
-        window.__robotBaseHeight = Math.max(0.01, robSize.y);
-        window.__robotMinY = robBox.min.y;
-
-        $("ovSub").textContent = "3/4 Galil 돌격소총 · AWP 8x 저격총 · M9 나이프 로딩 중...";
-        const [galilGltf, m9Gltf] = await Promise.all([
-          loadGltf("../assets/games/fps/models/galil.glb"),
-          loadGltf("../assets/games/fps/models/m9.glb")
-        ]);
-
-        const setupWeapon = (key, gltf) => {
-          const w = WEAPONS[key];
-          const m = gltf.scene;
-          m.scale.setScalar(w.scale);
-          m.rotation.y = Math.PI;
-          m.position.set(...w.pos);
-          m.traverse((c) => { if (c.isMesh) c.frustumCulled = false; });
-          m.visible = false;
-          vmHolder.add(m);
-          w.model = m;
-          if (gltf.animations && gltf.animations.length) {
-            w.mixer = new THREE.AnimationMixer(m);
-            w.action = w.mixer.clipAction(gltf.animations[0]);
-          }
-        };
-        setupWeapon("galil", galilGltf);
-        setupWeapon("m9", m9Gltf);
-
-        // Build Tactical 3D AWP Sniper Rifle Viewmodel (with extended barrel, bipod & scope optic)
-        const sniperGrp = new THREE.Group();
-        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
-        const oliveBody = new THREE.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.25, roughness: 0.6 });
-        const lensMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7, metalness: 0.9, roughness: 0.1 });
-        const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.95), oliveBody);
-        const barrelM = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.9, 12), darkMetal);
-        barrelM.rotation.x = Math.PI / 2; barrelM.position.set(0, 0.04, -0.78);
-        const muzzleM = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.14), darkMetal);
-        muzzleM.position.set(0, 0.04, -1.25);
-        const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.42, 14), darkMetal);
-        scopeTube.rotation.x = Math.PI / 2; scopeTube.position.set(0, 0.14, -0.15);
-        const scopeLens = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.02, 14), lensMat);
-        scopeLens.rotation.x = Math.PI / 2; scopeLens.position.set(0, 0.14, 0.06);
-        const magM = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.16), darkMetal);
-        magM.position.set(0, -0.14, -0.18);
-        sniperGrp.add(bodyM, barrelM, muzzleM, scopeTube, scopeLens, magM);
-        sniperGrp.position.set(0.24, -0.24, -0.45);
-        sniperGrp.visible = false;
-        vmHolder.add(sniperGrp);
-        WEAPONS.sniper.model = sniperGrp;
-
-        assetsReady = true;
-        switchWeapon("galil");
-        $("ovTitle").textContent = "POOL DAY 3D ARENA READY";
-        $("ovSub").textContent = "화면을 클릭하여 1인칭 조준을 시작하세요. 몰려오는 3D 로봇 부대를 헤드샷으로 제압하고 최고 점수를 노리세요!";
-        $("btnResumeLock").disabled = false;
-        beginGame();
-      } catch (err) {
-        $("ovTitle").textContent = "3D 에셋 로딩 오류";
-        $("ovSub").textContent = String(err?.message || err);
-      }
-    }
-
-    // =========================================================================
-    // 4. GAME STATE, PLAYER CONTROLLER, & ENEMY AI WAVES
-    // =========================================================================
     const $ = (id) => document.getElementById(id);
+    const frame = $("gameFrame");
+    const idleOverlay = $("idleOverlay");
+    const goOverlay = $("goOverlay");
     const rewardMsg = $("rewardMsg");
     const modeBadge = $("modeBadge");
     const startPaidBtn = $("startPaidBtn");
     const startFreeBtn = $("startFreeBtn");
     const cashoutBtn = $("cashoutBtn");
 
-    let running = false, pointerLocked = false;
-    let score = 0, kills = 0, headshots = 0, wave = 1;
-    let hp = 100, maxHp = 100;
-    let yaw = 0, pitch = 0;
-    let fireCd = 0, reloadTimer = 0, recoilPitch = 0, muzzleTimer = 0, bobTime = 0;
-    let mouseDown = false;
-    const keys = {};
-
-    const pPos = new THREE.Vector3(0, 2, 0);
-    const pVel = new THREE.Vector3(0, 0, 0);
-    let onGround = true;
-    const EYE_H = 1.72;
-
-    let enemies = [];
-    let tracers = [];
-    let medkits = [];
-    let barrels = [];
-    let grenades = [];
-    let coverRects = [];
-    let fxParticles = [];
-    let playerNades = 3;
+    let running = false;
+    let score = 0;
+    let kills = 0;
+    let level = 1;
     let activeSession = null;
-    const mmCanvas = document.getElementById("minimapCanvas");
-    const mmCtx = mmCanvas.getContext("2d");
     const tCtx = ONETORIA.getTournamentContext();
     let tournamentActive = false;
 
-    const downRay = new THREE.Raycaster();
-    const moveRay = new THREE.Raycaster();
-    const shootRay = new THREE.Raycaster();
-
-    function showBanner(text, color = "#fde047") {
-      const el = $("centerBanner");
-      el.textContent = text;
-      el.style.color = color;
-      el.classList.add("show");
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove("show"), 1800);
-    }
-
-    function addKillfeed(text, isHs = false) {
-      const kf = $("killfeed");
-      const div = document.createElement("div");
-      div.className = "kf-item" + (isHs ? " hs" : "");
-      div.textContent = text;
-      kf.appendChild(div);
-      setTimeout(() => div.remove(), 2600);
-      while (kf.children.length > 4) kf.firstChild.remove();
-    }
-
-    function flashHitmarker(isHs) {
-      const hm = $("hitmarker");
-      hm.classList.toggle("head", isHs);
-      hm.classList.add("show");
-      clearTimeout(hm._t);
-      hm._t = setTimeout(() => hm.classList.remove("show"), 130);
-    }
-
-    function setZoomIndex(idx) {
-      if (curWeaponKey !== "sniper") idx = 0;
-      zoomIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx));
-      const z = ZOOM_LEVELS[zoomIdx];
-      camera.fov = BASE_FOV / z;
-      camera.updateProjectionMatrix();
-      const scoped = z > 1;
-      $("sniperScope").classList.toggle("show", scoped);
-      $("hudCrosshair").style.display = scoped ? "none" : "block";
-      if (WEAPONS.sniper.model) WEAPONS.sniper.model.visible = (curWeaponKey === "sniper" && !scoped);
-      if (scoped) $("scopeZoomTag").textContent = `AWP ZOOM ${z}x (우클릭 / 휠)`;
-    }
-
-    function switchWeapon(key) {
-      if (!WEAPONS[key]) return;
-      curWeaponKey = key;
-      reloadTimer = 0;
-      setZoomIndex(0);
-      for (const k of Object.keys(WEAPONS)) {
-        if (WEAPONS[k].model) WEAPONS[k].model.visible = (k === key);
-      }
-      $("slot1").classList.toggle("active", key === "galil");
-      $("slot2").classList.toggle("active", key === "sniper");
-      $("slot3").classList.toggle("active", key === "m9");
-      updateHud();
-    }
-
-    function startReload() {
-      const w = WEAPONS[curWeaponKey];
-      if (curWeaponKey === "m9" || reloadTimer > 0 || w.ammo >= w.magSize || w.reserve <= 0) return;
-      setZoomIndex(0);
-      reloadTimer = w.reloadTime;
-      sfx.reload();
-      updateHud();
-    }
-
-    function getFloorYAt(x, z, curY) {
-      downRay.set(new THREE.Vector3(x, curY + 2.2, z), new THREE.Vector3(0, -1, 0));
-      downRay.far = 7.0;
-      const hits = downRay.intersectObjects(mapMeshes, false);
-      if (!hits.length) return mapBounds.floorY;
-      // Pick the highest walkable surface not higher than step-up height (curY + 1.35)
-      for (const h of hits) {
-        if (h.point.y <= curY + 1.35) return h.point.y;
-      }
-      return hits[0].point.y;
-    }
-
-    function alertEnemy(e, knownPos = null) {
-      if (e.dead) return;
-      if (knownPos) e.lastKnownPos = knownPos.clone();
-      else e.lastKnownPos = pPos.clone();
-      if (e.alerted) return;
-      e.alerted = true;
-      if (e.hpBarFill) e.hpBarFill.material.color.setHex(e.isBoss ? 0xf43f5e : 0xf97316);
-      if (e.runAction && e.walkAction) {
-        e.walkAction.fadeOut(0.2);
-        e.runAction.reset().fadeIn(0.2).play();
-      }
-    }
-
-    function spawnWave(wNum) {
-      wave = wNum;
-        const guards = Math.min(12, 4 + wNum * 2); // Escalating Deathmatch squad size
-        const total = guards + 1; // EVERY ROUND has 1 Boss Mission target + escalating Deathmatch squad!
-      const baseH = window.__robotBaseHeight || 4.0;
-      const baseMinY = window.__robotMinY || 0;
-      const bossName = BOSS_TITLES[(wNum - 1) % BOSS_TITLES.length];
-
-      for (let i = 0; i < total; i++) {
-        const isBoss = i === total - 1;
-        const mesh = SkeletonUtils.clone(robotTemplate);
-        const targetH = isBoss ? 3.45 : 2.1;
-        const scaleVal = targetH / baseH;
-        const footOffset = -baseMinY * scaleVal;
-        mesh.scale.setScalar(scaleVal);
-
-        let sx = mapBounds.centerX, sz = mapBounds.centerZ - 16;
-        for (let tries = 0; tries < 25; tries++) {
-          sx = mapBounds.minX + 3 + Math.random() * (mapBounds.maxX - mapBounds.minX - 6);
-          sz = mapBounds.minZ + 3 + Math.random() * (mapBounds.maxZ - mapBounds.minZ - 6);
-          const minSpawnDist = isBoss ? 22 : 14;
-          if (Math.hypot(sx - pPos.x, sz - pPos.z) > minSpawnDist) break;
-        }
-        const sy = getFloorYAt(sx, sz, mapBounds.floorY + 1.5);
-        mesh.position.set(sx, sy + footOffset, sz);
-
-        const hpBarBg = new THREE.Mesh(
-          new THREE.PlaneGeometry(isBoss ? 1.8 : 1.3, 0.16),
-          new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-        );
-        const hpBarFill = new THREE.Mesh(
-          new THREE.PlaneGeometry(isBoss ? 1.72 : 1.24, 0.11),
-          new THREE.MeshBasicMaterial({ color: isBoss ? 0xf43f5e : 0x38bdf8, side: THREE.DoubleSide })
-        );
-        hpBarFill.position.z = 0.01;
-        const hpGroup = new THREE.Group();
-        hpGroup.add(hpBarBg);
-        hpGroup.add(hpBarFill);
-        hpGroup.position.set(0, (targetH + 0.5) / scaleVal, 0);
-        hpGroup.scale.setScalar(1 / scaleVal);
-        mesh.add(hpGroup);
-
-        if (isBoss) {
-          mesh.traverse((c) => {
-            if (c.isMesh && c.material && c !== hpBarBg && c !== hpBarFill) {
-              c.material = c.material.clone();
-              c.material.emissive = new THREE.Color(0x991b1b);
-              c.material.emissiveIntensity = 0.65;
-            }
-          });
-        }
-
-        scene.add(mesh);
-        const mixer = new THREE.AnimationMixer(mesh);
-        const walkClip = robotAnims.find((a) => /Walking/i.test(a.name)) || robotAnims[0];
-        const runClip = robotAnims.find((a) => /Running/i.test(a.name)) || walkClip;
-        const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
-        const runAction = runClip ? mixer.clipAction(runClip) : null;
-        if (walkAction) walkAction.play();
-
-        const maxHpE = Math.round((isBoss ? 440 : 95) * (1 + (wNum - 1) * 0.24));
-        enemies.push({
-          mesh, mixer, walkAction, runAction, hpGroup, hpBarFill, isBoss,
-          bossName: isBoss ? `R${wNum} ${bossName}` : null,
-          hp: maxHpE, maxHp: maxHpE,
-          spd: (isBoss ? 3.6 : 4.3) + Math.min(3.2, wNum * 0.32),
-          patrolSpd: isBoss ? 2.3 : 2.0,
-          patrolAngle: Math.random() * Math.PI * 2,
-          patrolTimer: 1.5 + Math.random() * 2.5,
-          strafeDir: Math.random() < 0.5 ? 1 : -1,
-          strafeTimer: 1.0 + Math.random() * 1.4,
-          evadeTimer: 0,
-          burstLeft: 0, burstCd: 0,
-          nadeCd: Math.max(3.5, 9.5 - wNum * 0.7) + Math.random() * 4.5,
-          lastKnownPos: null,
-          alerted: false,
-          footOffset,
-          atkCd: Math.max(0.55, 1.25 - wNum * 0.08) + Math.random() * 0.8,
-          radius: isBoss ? 1.4 : 0.85,
-          height: targetH,
-          dead: false, deadTimer: 0
-        });
-      }
-      showBanner(`💀 DEATHMATCH ROUND ${wNum} · ELIMINATE ALL ${total} HOSTILES!`, "#f43f5e");
-      updateHud();
-    }
-
-    function makeTex(kind, baseHex) {
-      const c = document.createElement("canvas");
-      c.width = 256; c.height = 256;
-      const g = c.getContext("2d");
-      g.fillStyle = baseHex;
-      g.fillRect(0, 0, 256, 256);
-      if (kind === "crate") {
-        g.strokeStyle = "#5c3a1e"; g.lineWidth = 14; g.strokeRect(8, 8, 240, 240);
-        g.beginPath(); g.moveTo(16, 16); g.lineTo(240, 240); g.moveTo(240, 16); g.lineTo(16, 240); g.stroke();
-        g.strokeStyle = "rgba(0,0,0,0.22)"; g.lineWidth = 3;
-        for (let y = 32; y < 240; y += 32) { g.beginPath(); g.moveTo(14, y); g.lineTo(242, y); g.stroke(); }
-      } else if (kind === "container") {
-        for (let x = 0; x < 256; x += 24) {
-          g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x, 0, 10, 256);
-          g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(x + 10, 0, 5, 256);
-        }
-        g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
-      } else if (kind === "concrete") {
-        for (let i = 0; i < 450; i++) {
-          g.fillStyle = i % 2 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
-          g.fillRect(Math.random() * 256, Math.random() * 256, 6, 6);
-        }
-        // Yellow/black hazard stripe along top edge
-        g.fillStyle = "#facc15"; g.fillRect(0, 0, 256, 34);
-        g.fillStyle = "#111827";
-        for (let x = -32; x < 288; x += 36) {
-          g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 18, 0); g.lineTo(x + 4, 34); g.lineTo(x - 14, 34); g.closePath(); g.fill();
-        }
-      } else if (kind === "barrel") {
-        g.fillStyle = "#991b1b"; g.fillRect(0, 0, 256, 256);
-        g.fillStyle = "#ef4444"; g.fillRect(0, 48, 256, 160);
-        g.fillStyle = "#facc15"; g.fillRect(0, 104, 256, 48);
-        g.fillStyle = "#111827"; g.font = "900 28px sans-serif"; g.textAlign = "center";
-        g.fillText("DANGER", 128, 138);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    const BARREL_SPOTS = [
-      [-8, -4], [8, -4], [-14, -18], [14, -18], [0, -24],
-      [-20, 4], [20, 4], [-10, 22], [10, 22], [0, 30]
-    ];
-    let barrelMat = null;
-
-    function buildTacticalArena(fy) {
-      const crateMat = new THREE.MeshStandardMaterial({ map: makeTex("crate", "#b47b44"), roughness: 0.85 });
-      const concMat = new THREE.MeshStandardMaterial({ map: makeTex("concrete", "#64748b"), roughness: 0.9 });
-      const contBlue = new THREE.MeshStandardMaterial({ map: makeTex("container", "#1d4ed8"), roughness: 0.65, metalness: 0.25 });
-      const contOrange = new THREE.MeshStandardMaterial({ map: makeTex("container", "#c2410c"), roughness: 0.65, metalness: 0.25 });
-      const contGreen = new THREE.MeshStandardMaterial({ map: makeTex("container", "#15803d"), roughness: 0.65, metalness: 0.25 });
-      barrelMat = new THREE.MeshStandardMaterial({ map: makeTex("barrel", "#dc2626"), roughness: 0.45, metalness: 0.35 });
-
-      const addProp = (w, h, d, x, z, mat, yOff = 0, rotY = 0) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, fy + h * 0.5 + yOff, z);
-        m.rotation.y = rotY;
-        m.frustumCulled = false;
-        scene.add(m);
-        mapMeshes.push(m);
-        if (yOff === 0) coverRects.push({ x, z, w, d });
-      };
-
-      // 4 Large Tactical Shipping Containers (creating lanes & flank routes)
-      addProp(3.4, 3.2, 9.2, -17, -10, contBlue, 0, 0.08);
-      addProp(3.4, 3.2, 9.2,  18, -12, contOrange, 0, -0.06);
-      addProp(8.8, 3.2, 3.4, -16,  24, contGreen, 0, 0);
-      addProp(8.8, 3.2, 3.4,  17,  22, contBlue, 0, 0);
-
-      // Concrete Tactical Barriers around center engagement zone (head-glitch / crouch cover)
-      addProp(6.2, 1.35, 0.9,  0, -2, concMat, 0, 0);
-      addProp(5.4, 1.35, 0.9, -9,  6, concMat, 0, 0.45);
-      addProp(5.4, 1.35, 0.9,  9,  6, concMat, 0, -0.45);
-      addProp(6.5, 1.45, 0.9,  0, -19, concMat, 0, 0);
-      addProp(5.5, 1.45, 0.9, -24,  6, concMat, 0, Math.PI / 2);
-      addProp(5.5, 1.45, 0.9,  25,  6, concMat, 0, Math.PI / 2);
-      addProp(6.0, 1.35, 0.9,  0,  20, concMat, 0, 0);
-
-      // Stacked Wooden Tactical Crates (1-tier & 2-tier cover clusters)
-      const crateClusters = [
-        [-6, -12], [6, -12], [-12, 15], [12, 15],
-        [-26, -22], [26, -22], [-26, 18], [26, 18],
-        [0, -32], [-12, -32], [12, -32], [0, 34]
-      ];
-      crateClusters.forEach(([cx, cz], idx) => {
-        addProp(2.1, 2.1, 2.1, cx, cz, crateMat, 0, (idx % 3) * 0.15);
-        addProp(1.9, 1.9, 1.9, cx + 2.1, cz + 0.3, crateMat, 0, -0.12);
-        if (idx % 2 === 0) addProp(1.7, 1.7, 1.7, cx + 0.8, cz, crateMat, 2.1, 0.25);
-      });
-
-      respawnBarrels();
-    }
-
-    function respawnBarrels() {
-      for (const b of barrels) scene.remove(b.mesh);
-      barrels = [];
-      if (!barrelMat) return;
-      for (const [bx, bz] of BARREL_SPOTS) {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.45, 14), barrelMat);
-        m.position.set(bx, mapBounds.floorY + 0.725, bz);
-        scene.add(m);
-        barrels.push({ mesh: m, hp: 30, exploded: false });
-      }
-    }
-
-    function spawnBurstFx(pos, colorHex, count = 14) {
-      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-      for (let i = 0; i < count; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0xfde047 });
-        const m = new THREE.Mesh(geo, mat);
-        m.position.copy(pos);
-        scene.add(m);
-        fxParticles.push({
-          mesh: m,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 11, 2 + Math.random() * 8, (Math.random() - 0.5) * 11),
-          life: 0.45 + Math.random() * 0.35
-        });
-      }
-    }
-
-    function explodeBarrel(b) {
-      if (b.exploded) return;
-      b.exploded = true;
-      const pos = b.mesh.position.clone();
-      scene.remove(b.mesh);
-      sfx.enemyDown();
-      spawnBurstFx(pos, 0xf97316, 26);
-      recoilPitch = Math.min(0.16, recoilPitch + 0.08);
-      addKillfeed("💥 BARREL EXPLOSION!", true);
-
-      // AoE 180 damage to all enemies within 8m!
-      for (const e of enemies) {
-        if (e.dead) continue;
-        if (e.mesh.position.distanceTo(pos) < 8.5) {
-          e.hp -= 180;
-          if (e.hpBarFill) e.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
-          if (e.hp <= 0) {
-            e.dead = true; e.deadTimer = 0.7;
-            kills++; score += e.isBoss ? 800 : 220;
-            addKillfeed(`💥 BLAST KILL +${e.isBoss ? 800 : 220}`, true);
-          }
-        }
-      }
-    }
-
-    function throwGrenade(fromPos, dirVec, isEnemy = false) {
-      const grp = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 10, 10),
-        new THREE.MeshStandardMaterial({ color: isEnemy ? 0xdc2626 : 0x16a34a, emissive: isEnemy ? 0xef4444 : 0x22c55e, emissiveIntensity: 0.7 })
-      );
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.3, 4.8, 24),
-        new THREE.MeshBasicMaterial({ color: isEnemy ? 0xf43f5e : 0xfde047, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.visible = false;
-      grp.add(body);
-      scene.add(grp);
-      scene.add(ring);
-      grp.position.copy(fromPos);
-
-      const spd = isEnemy ? 16 : 21;
-      const vel = dirVec.clone().normalize().multiplyScalar(spd);
-      vel.y += isEnemy ? 6.5 : 5.2;
-      sfx.nadeThrow();
-      grenades.push({ mesh: grp, body, ring, vel, fuse: isEnemy ? 2.1 : 1.7, isEnemy, bounced: false });
-    }
-
-    function explodeGrenade(gr) {
-      const pos = gr.mesh.position.clone();
-      scene.remove(gr.mesh);
-      scene.remove(gr.ring);
-      sfx.nadeBoom();
-      spawnBurstFx(pos, gr.isEnemy ? 0xf43f5e : 0xf97316, 26);
-      recoilPitch = Math.min(0.16, recoilPitch + 0.06);
-
-      // Damage enemies within 6.5m
-      for (const e of enemies) {
-        if (e.dead) continue;
-        const d = e.mesh.position.distanceTo(pos);
-        if (d < 6.5) {
-          alertEnemy(e, pPos);
-          const dmg = Math.round((gr.isEnemy ? 45 : 190) * (1 - d / 7.5));
-          e.hp -= dmg;
-          if (e.hpBarFill) e.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
-          if (e.hp <= 0) {
-            e.dead = true; e.deadTimer = 0.75;
-            kills++;
-            const pts = e.isBoss ? 1000 * wave : 240;
-            score += pts;
-            addKillfeed(`💣 GRENADE KILL +${pts}`, true);
-            if (e.isBoss) showBanner(`👑 BOSS ELIMINATED! +${pts.toLocaleString()}`, "#4ade80");
-          }
-        }
-      }
-
-      // Damage player if caught in blast radius (5.8m)
-      const pd = pPos.distanceTo(pos);
-      if (pd < 5.8) {
-        const dmg = Math.round((gr.isEnemy ? 34 : 18) * (1 - pd / 6.2));
-        if (dmg > 0) {
-          hp = Math.max(0, hp - dmg);
-          sfx.hurt();
-          const vig = $("dmgVignette"); vig.style.opacity = "1";
-          clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 300);
-          updateHud();
-          if (hp <= 0) finishSession(false);
-        }
-      }
-    }
-
-    function drawMinimap() {
-      const S = 132;
-      mmCtx.fillStyle = "rgba(4, 10, 24, 0.92)";
-      mmCtx.fillRect(0, 0, S, S);
-
-      // Radar grid rings
-      mmCtx.strokeStyle = "rgba(0, 229, 255, 0.14)";
-      mmCtx.lineWidth = 1;
-      mmCtx.beginPath();
-      mmCtx.arc(S / 2, S / 2, 26, 0, Math.PI * 2);
-      mmCtx.arc(S / 2, S / 2, 52, 0, Math.PI * 2);
-      mmCtx.stroke();
-
-      const spanX = Math.max(1, mapBounds.maxX - mapBounds.minX);
-      const spanZ = Math.max(1, mapBounds.maxZ - mapBounds.minZ);
-      const toX = (wx) => 8 + ((wx - mapBounds.minX) / spanX) * (S - 16);
-      const toY = (wz) => 8 + ((wz - mapBounds.minZ) / spanZ) * (S - 16);
-
-      // Cover props on minimap
-      mmCtx.fillStyle = "rgba(148, 163, 184, 0.45)";
-      for (const c of coverRects) {
-        const rw = Math.max(3, (c.w / spanX) * (S - 16));
-        const rh = Math.max(3, (c.d / spanZ) * (S - 16));
-        mmCtx.fillRect(toX(c.x) - rw / 2, toY(c.z) - rh / 2, rw, rh);
-      }
-
-      // Medkits (green cross)
-      mmCtx.fillStyle = "#4ade80";
-      for (const mk of medkits) {
-        mmCtx.fillRect(toX(mk.mesh.position.x) - 2, toY(mk.mesh.position.z) - 2, 4, 4);
-      }
-
-      // Active Grenades (blinking yellow)
-      for (const gr of grenades) {
-        mmCtx.strokeStyle = "#fde047"; mmCtx.lineWidth = 1.5;
-        mmCtx.beginPath(); mmCtx.arc(toX(gr.mesh.position.x), toY(gr.mesh.position.z), 4.5, 0, Math.PI * 2); mmCtx.stroke();
-      }
-
-      // Enemies (Cyan=Patrol, Orange=Combat, Big Red Diamond=Boss)
-      for (const e of enemies) {
-        if (e.dead) continue;
-        const ex = toX(e.mesh.position.x), ey = toY(e.mesh.position.z);
-        if (e.isBoss) {
-          mmCtx.fillStyle = "#f43f5e";
-          mmCtx.beginPath(); mmCtx.moveTo(ex, ey - 5.5); mmCtx.lineTo(ex + 5.5, ey); mmCtx.lineTo(ex, ey + 5.5); mmCtx.lineTo(ex - 5.5, ey); mmCtx.closePath(); mmCtx.fill();
-          mmCtx.strokeStyle = "#fde047"; mmCtx.lineWidth = 1; mmCtx.stroke();
-        } else {
-          mmCtx.fillStyle = e.alerted ? "#f97316" : "#38bdf8";
-          mmCtx.beginPath(); mmCtx.arc(ex, ey, 3.2, 0, Math.PI * 2); mmCtx.fill();
-        }
-      }
-
-      // Player + FOV Sight Cone
-      const px = toX(pPos.x), py = toY(pPos.z);
-      const lookAng = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
-      mmCtx.fillStyle = "rgba(74, 222, 128, 0.22)";
-      mmCtx.beginPath();
-      mmCtx.moveTo(px, py);
-      mmCtx.arc(px, py, 24, lookAng - 0.55, lookAng + 0.55);
-      mmCtx.closePath(); mmCtx.fill();
-
-      mmCtx.fillStyle = "#4ade80";
-      mmCtx.beginPath(); mmCtx.arc(px, py, 3.8, 0, Math.PI * 2); mmCtx.fill();
-      mmCtx.strokeStyle = "#ffffff"; mmCtx.lineWidth = 1.2; mmCtx.stroke();
-
-      // Radar label
-      mmCtx.fillStyle = "rgba(0, 229, 255, 0.85)";
-      mmCtx.font = "700 8px 'Orbitron', sans-serif";
-      mmCtx.fillText(`RADAR · R${wave}`, 6, 11);
-    }
-
-    function spawnMedkit(pos) {
-      const grp = new THREE.Group();
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.65, 0.45, 0.65),
-        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.6 })
-      );
-      grp.add(box);
-      grp.position.set(pos.x, pos.y + 0.5, pos.z);
-      scene.add(grp);
-      medkits.push({ mesh: grp, age: 0 });
-    }
-
-    function spawnTracer(from, to, color = 0xfde047) {
-      const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
-      const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
-      const line = new THREE.Line(geo, mat);
-      scene.add(line);
-      tracers.push({ line, life: 0.07 });
-    }
-
-    function performFire() {
-      const w = WEAPONS[curWeaponKey];
-      if (fireCd > 0 || reloadTimer > 0) return;
-      if (curWeaponKey !== "m9") {
-        if (w.ammo <= 0) { startReload(); return; }
-        w.ammo--;
-      }
-      fireCd = w.fireRate;
-      recoilPitch = Math.min(0.14, recoilPitch + (curWeaponKey === "galil" ? 0.032 : 0.022));
-      muzzleTimer = curWeaponKey === "m9" ? 0 : 0.05;
-      sfx.shoot(curWeaponKey);
-
-      // Nearby bots hear gunfire (AWP sniper boom 24m / Galil 17m / M9 silent)
-      const hearRadius = curWeaponKey === "sniper" ? 24 : (curWeaponKey === "galil" ? 17 : 0);
-      if (hearRadius > 0) {
-        for (const e of enemies) {
-          if (!e.dead && e.mesh.position.distanceTo(pPos) < hearRadius) {
-            alertEnemy(e, pPos);
-          }
-        }
-      }
-
-      // Raycast from camera center with slight weapon spread
-      const sx = (Math.random() - 0.5) * w.spread;
-      const sy = (Math.random() - 0.5) * w.spread;
-      shootRay.setFromCamera(new THREE.Vector2(sx, sy), camera);
-      shootRay.far = w.range;
-
-      // Check closest living enemy hit (sphere/capsule intersection for responsive FPS hit-reg)
-      const rayO = shootRay.ray.origin;
-      const rayD = shootRay.ray.direction;
-      let hitEnemy = null, hitDist = w.range, isHeadshot = false, hitPoint = null;
-
-      // First check wall & explosive barrel hits
-      const wallHits = shootRay.intersectObjects(mapMeshes, false);
-      if (wallHits.length) {
-        hitDist = wallHits[0].distance;
-        spawnBurstFx(wallHits[0].point, 0x94a3b8, 4);
-      }
-
-      // Check explosive barrels
-      const liveBarrelMeshes = barrels.filter((b) => !b.exploded).map((b) => b.mesh);
-      const bHits = shootRay.intersectObjects(liveBarrelMeshes, false);
-      if (bHits.length && bHits[0].distance < hitDist) {
-        const hitB = barrels.find((b) => b.mesh === bHits[0].object);
-        if (hitB) {
-          hitDist = bHits[0].distance;
-          hitB.hp -= w.dmg;
-          spawnBurstFx(bHits[0].point, 0xf97316, 6);
-          flashHitmarker(false);
-          sfx.hitmarker(false);
-          if (hitB.hp <= 0) explodeBarrel(hitB);
-        }
-      }
-
-      for (const e of enemies) {
-        if (e.dead) continue;
-        // Body center & Head center
-        const headCenter = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.84, e.mesh.position.z);
-        const bodyCenter = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.45, e.mesh.position.z);
-        const headR = e.radius * 0.52;
-        const bodyR = e.radius * 0.95;
-
-        const testSphere = (center, r) => {
-          const oc = center.clone().sub(rayO);
-          const proj = oc.dot(rayD);
-          if (proj < 0 || proj > hitDist) return null;
-          const closest = rayO.clone().addScaledVector(rayD, proj);
-          if (closest.distanceTo(center) <= r) return { dist: proj, pt: closest };
-          return null;
-        };
-
-        const hHit = testSphere(headCenter, headR);
-        if (hHit) {
-          hitDist = hHit.dist; hitEnemy = e; isHeadshot = true; hitPoint = hHit.pt;
-          continue;
-        }
-        const bHit = testSphere(bodyCenter, bodyR);
-        if (bHit) {
-          hitDist = bHit.dist; hitEnemy = e; isHeadshot = false; hitPoint = bHit.pt;
-        }
-      }
-
-      if (curWeaponKey !== "m9") {
-        const startPt = rayO.clone().addScaledVector(rayD, 0.7).add(new THREE.Vector3(0, -0.12, 0));
-        const endPt = hitPoint || rayO.clone().addScaledVector(rayD, Math.min(hitDist, 60));
-        spawnTracer(startPt, endPt, isHeadshot ? 0xf43f5e : 0xfde047);
-      }
-
-      if (hitEnemy) {
-        alertEnemy(hitEnemy, pPos);
-        // Reactive evasive sidestep when shot!
-        hitEnemy.evadeTimer = 0.55;
-        hitEnemy.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        // Squad callout: alert nearby teammates within 16m with player's position
-        for (const mate of enemies) {
-          if (!mate.dead && mate.mesh.position.distanceTo(hitEnemy.mesh.position) < 16) {
-            alertEnemy(mate, pPos);
-          }
-        }
-        const dmg = Math.round(w.dmg * (isHeadshot ? 2.2 : 1));
-        hitEnemy.hp -= dmg;
-        if (hitEnemy.hpBarFill) {
-          hitEnemy.hpBarFill.scale.x = Math.max(0.001, hitEnemy.hp / hitEnemy.maxHp);
-        }
-        flashHitmarker(isHeadshot);
-        sfx.hitmarker(isHeadshot);
-
-        if (hitEnemy.hp <= 0) {
-          hitEnemy.dead = true;
-          hitEnemy.deadTimer = 0.8;
-          const deathClip = robotAnims.find((a) => /Death/i.test(a.name));
-          if (deathClip) {
-            hitEnemy.mixer.stopAllAction();
-            const act = hitEnemy.mixer.clipAction(deathClip);
-            act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play();
-          }
-          sfx.enemyDown();
-          if (hitEnemy.isBoss) spawnBurstFx(hitEnemy.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xf43f5e, 28);
-          kills++;
-          if (isHeadshot) headshots++;
-          const pts = (hitEnemy.isBoss ? 1000 * wave : 180) + (isHeadshot ? 140 : 0);
-          score += pts;
-          if (hitEnemy.isBoss) {
-            showBanner(`👑 BOSS ELIMINATED! +${pts.toLocaleString()}`, "#4ade80");
-            addKillfeed(`👑 ${hitEnemy.bossName} ELIMINATED! +${pts}`, true);
-          } else {
-            addKillfeed(`🤖 ROBOT ${isHeadshot ? "HEADSHOT!" : "KILL"} +${pts}`, isHeadshot);
-          }
-          if (hitEnemy.isBoss || Math.random() < 0.28) spawnMedkit(hitEnemy.mesh.position);
-        }
-      }
-
-      if (curWeaponKey !== "m9" && w.ammo === 0 && w.reserve > 0) startReload();
-      updateHud();
-    }
-
-    // =========================================================================
-    // 5. MAIN LOOP
-    // =========================================================================
-    function update(dt) {
-      if (!assetsReady) return;
-
-      // Update tracers & 3D burst particles
-      for (let i = tracers.length - 1; i >= 0; i--) {
-        tracers[i].life -= dt;
-        tracers[i].line.material.opacity = Math.max(0, tracers[i].life / 0.07);
-        if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers.splice(i, 1); }
-      }
-      for (let i = fxParticles.length - 1; i >= 0; i--) {
-        const fp = fxParticles[i];
-        fp.life -= dt;
-        fp.vel.y -= 18 * dt;
-        fp.mesh.position.addScaledVector(fp.vel, dt);
-        fp.mesh.scale.setScalar(Math.max(0.01, fp.life * 1.4));
-        if (fp.life <= 0) { scene.remove(fp.mesh); fxParticles.splice(i, 1); }
-      }
-
-      if (!running || !pointerLocked) return;
-
-      if (fireCd > 0) fireCd -= dt;
-      if (muzzleTimer > 0) { muzzleTimer -= dt; muzzleLight.intensity = 6; } else { muzzleLight.intensity = 0; }
-      recoilPitch = THREE.MathUtils.lerp(recoilPitch, 0, Math.min(1, dt * 14));
-
-      // Reload timer
-      if (reloadTimer > 0) {
-        reloadTimer -= dt;
-        if (reloadTimer <= 0) {
-          const w = WEAPONS[curWeaponKey];
-          const need = w.magSize - w.ammo;
-          const take = Math.min(need, w.reserve);
-          w.ammo += take; w.reserve -= take;
-          reloadTimer = 0;
-          updateHud();
-        }
-      }
-
-      // Auto-fire for Galil
-      if (mouseDown && WEAPONS[curWeaponKey].auto) performFire();
-
-      // Movement (WASD)
-      const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-      const move = new THREE.Vector3();
-      if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
-      if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
-      if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
-      if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
-
-      const moveSpd = curWeaponKey === "m9" ? 11.2 : 8.6;
-      if (move.lengthSq() > 0) {
-        move.normalize();
-        // Wall collision check
-        moveRay.set(new THREE.Vector3(pPos.x, pPos.y + 0.9, pPos.z), move);
-        moveRay.far = 1.05;
-        if (!moveRay.intersectObjects(mapMeshes, false).length) {
-          pPos.addScaledVector(move, moveSpd * dt);
-        }
-        bobTime += dt * 10;
-      }
-
-      // Jump & Gravity
-      if (keys["Space"] && onGround) { pVel.y = 8.4; onGround = false; }
-      pVel.y -= 21 * dt;
-      pPos.y += pVel.y * dt;
-
-      // Indoor floor snap via short raycast (never hits ceiling)
-      downRay.set(new THREE.Vector3(pPos.x, pPos.y + 1.2, pPos.z), new THREE.Vector3(0, -1, 0));
-      downRay.far = 4.5;
-      const fHits = downRay.intersectObjects(mapMeshes, false);
-      const groundY = fHits.length ? fHits[0].point.y : mapBounds.floorY;
-      if (pPos.y <= groundY) { pPos.y = groundY; pVel.y = 0; onGround = true; }
-
-      // Keep inside map bounds
-      pPos.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, pPos.x));
-      pPos.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, pPos.z));
-
-      camera.position.set(pPos.x, pPos.y + EYE_H, pPos.z);
-      camera.rotation.order = "YXZ";
-      camera.rotation.y = yaw;
-      camera.rotation.x = Math.max(-1.35, Math.min(1.35, pitch + recoilPitch));
-
-      // Weapon bob & reload tilt
-      const bobX = Math.cos(bobTime) * 0.012;
-      const bobY = Math.abs(Math.sin(bobTime)) * 0.014;
-      vmHolder.position.set(bobX, -bobY - (reloadTimer > 0 ? 0.12 : 0), recoilPitch * 0.7);
-      vmHolder.rotation.x = recoilPitch * 1.4 - (reloadTimer > 0 ? 0.45 : 0);
-
-      // Update Grenades (arc physics, ground bounce, fuse countdown, nearby danger alert)
-      let dangerNear = false;
-      for (let i = grenades.length - 1; i >= 0; i--) {
-        const gr = grenades[i];
-        gr.fuse -= dt;
-        gr.vel.y -= 18 * dt;
-        gr.mesh.position.addScaledVector(gr.vel, dt);
-        const gy = getFloorYAt(gr.mesh.position.x, gr.mesh.position.z, gr.mesh.position.y);
-        if (gr.mesh.position.y <= gy + 0.22) {
-          gr.mesh.position.y = gy + 0.22;
-          gr.vel.y = Math.abs(gr.vel.y) * 0.35;
-          gr.vel.x *= 0.65; gr.vel.z *= 0.65;
-          gr.ring.position.set(gr.mesh.position.x, gy + 0.08, gr.mesh.position.z);
-          gr.ring.visible = true;
-        }
-        gr.body.material.emissiveIntensity = Math.floor(gr.fuse * 14) % 2 === 0 ? 1.4 : 0.3;
-        if (gr.mesh.position.distanceTo(pPos) < 6.8) dangerNear = true;
-        if (gr.fuse <= 0) {
-          explodeGrenade(gr);
-          grenades.splice(i, 1);
-        }
-      }
-      $("nadeWarn").classList.toggle("show", dangerNear);
-
-      // Update Medkits
-      for (let i = medkits.length - 1; i >= 0; i--) {
-        const mk = medkits[i];
-        mk.age += dt;
-        mk.mesh.rotation.y += dt * 2.2;
-        mk.mesh.position.y += Math.sin(mk.age * 4) * 0.004;
-        if (mk.mesh.position.distanceTo(pPos) < 1.8) {
-          hp = Math.min(maxHp, hp + 35);
-          WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 30);
-          WEAPONS.sniper.reserve = Math.min(45, WEAPONS.sniper.reserve + 5);
-          sfx.medkit();
-          addKillfeed("💚 MEDKIT +35 HP · AMMO REFILL");
-          scene.remove(mk.mesh); medkits.splice(i, 1);
-          updateHud();
-        }
-      }
-
-      // Update Enemies (Tactical Patrol -> Alert/Combat AI + Real-Time Floor Tracking)
-      let aliveCount = 0;
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        e.mixer.update(dt);
-        if (e.dead) {
-          e.deadTimer -= dt;
-          if (e.deadTimer <= 0) { scene.remove(e.mesh); enemies.splice(i, 1); }
-          continue;
-        }
-        aliveCount++;
-
-        const toP = new THREE.Vector3(pPos.x - e.mesh.position.x, 0, pPos.z - e.mesh.position.z);
-        const dist = toP.length();
-        const fromE = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + e.height * 0.72, e.mesh.position.z);
-        const toEye = new THREE.Vector3(pPos.x, pPos.y + EYE_H * 0.85, pPos.z);
-
-        // Check Line-of-Sight to player
-        let hasLOS = false;
-        if (dist < 26) {
-          const dirToP = toEye.clone().sub(fromE);
-          moveRay.set(fromE, dirToP.normalize());
-          moveRay.far = dist;
-          hasLOS = moveRay.intersectObjects(mapMeshes, false).length === 0;
-        }
-
-        // Trigger alert when player enters 18m LOS or 6m proximity; update lastKnownPos when visible
-        if (hasLOS && dist < 30 && e.alerted) e.lastKnownPos = pPos.clone();
-        if (!e.alerted && ((dist < 18 && hasLOS) || dist < 6.0)) {
-          alertEnemy(e, pPos);
-        }
-
-        // Boss Enrage (< 50% HP): faster movement & burst fire!
-        const enraged = e.isBoss && e.hp <= e.maxHp * 0.5;
-
-        // Compute smart horizontal movement vector (Patrol / Evasive / Flanking / Investigate)
-        let moveDir = new THREE.Vector3();
-        let spd = e.patrolSpd;
-        if (e.evadeTimer > 0) e.evadeTimer -= dt;
-
-        if (!e.alerted) {
-          e.patrolTimer -= dt;
-          if (e.patrolTimer <= 0) {
-            e.patrolAngle += (Math.random() - 0.5) * 2.2;
-            e.patrolTimer = 1.8 + Math.random() * 2.5;
-          }
-          moveDir.set(Math.sin(e.patrolAngle), 0, Math.cos(e.patrolAngle));
-        } else {
-          spd = e.spd * (enraged ? 1.28 : 1.0) * (e.evadeTimer > 0 ? 1.35 : 1.0);
-          const targetPt = hasLOS ? pPos : (e.lastKnownPos || pPos);
-          const toTarget = new THREE.Vector3(targetPt.x - e.mesh.position.x, 0, targetPt.z - e.mesh.position.z);
-          const tDist = toTarget.length();
-          const normToT = tDist > 0.1 ? toTarget.clone().normalize() : new THREE.Vector3(0, 0, 1);
-          const rightV = new THREE.Vector3(-normToT.z, 0, normToT.x);
-
-          e.strafeTimer -= dt;
-          if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = 1.0 + Math.random() * 1.4; }
-
-          if (e.evadeTimer > 0) {
-            // Sharp evasive sidestep when taking fire
-            moveDir.copy(rightV).multiplyScalar(e.strafeDir).addScaledVector(normToT, -0.25).normalize();
-          } else if (!hasLOS) {
-            // Flanking advance toward player's last known position
-            moveDir.copy(normToT).addScaledVector(rightV, e.strafeDir * 0.55).normalize();
-          } else if (dist > 13.5) {
-            moveDir.copy(normToT).addScaledVector(rightV, e.strafeDir * 0.35).normalize();
-          } else if (dist > 5.5) {
-            moveDir.copy(rightV).multiplyScalar(e.strafeDir);
-          } else {
-            moveDir.copy(normToT).multiplyScalar(-0.65).addScaledVector(rightV, e.strafeDir * 0.6).normalize();
-          }
-        }
-
-        // Smart multi-angle obstacle avoidance (tests 0, +45, -45, +90, -90 deg)
-        if (moveDir.lengthSq() > 0.01) {
-          const probeO = new THREE.Vector3(e.mesh.position.x, e.mesh.position.y + 0.9, e.mesh.position.z);
-          const testAngles = [0, 0.78 * e.strafeDir, -0.78 * e.strafeDir, 1.57 * e.strafeDir, -1.57 * e.strafeDir];
-          let chosenDir = null;
-          for (const ang of testAngles) {
-            const c = Math.cos(ang), s = Math.sin(ang);
-            const cand = new THREE.Vector3(moveDir.x * c - moveDir.z * s, 0, moveDir.x * s + moveDir.z * c).normalize();
-            moveRay.set(probeO, cand);
-            moveRay.far = 1.65;
-            if (moveRay.intersectObjects(mapMeshes, false).length === 0) {
-              chosenDir = cand;
-              break;
-            }
-          }
-          if (chosenDir) {
-            e.mesh.position.addScaledVector(chosenDir, spd * dt);
-            e.mesh.position.x = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, e.mesh.position.x));
-            e.mesh.position.z = Math.max(mapBounds.minZ, Math.min(mapBounds.maxZ, e.mesh.position.z));
-          } else if (!e.alerted) {
-            e.patrolAngle += Math.PI * 0.85;
-          }
-        }
-
-        // Real-Time Ground Height Tracking
-        const curFootY = e.mesh.position.y - e.footOffset;
-        const groundAtBot = getFloorYAt(e.mesh.position.x, e.mesh.position.z, curFootY);
-        const targetY = groundAtBot + e.footOffset;
-        e.mesh.position.y = THREE.MathUtils.lerp(e.mesh.position.y, targetY, Math.min(1, dt * 14));
-
-        if (e.alerted) {
-          e.mesh.lookAt(pPos.x, e.mesh.position.y, pPos.z);
-        } else if (moveDir.lengthSq() > 0.01) {
-          e.mesh.lookAt(e.mesh.position.x + moveDir.x * 5, e.mesh.position.y, e.mesh.position.z + moveDir.z * 5);
-        }
-        if (e.hpGroup) e.hpGroup.lookAt(camera.position);
-
-        // Combat firing + Tactical Frag Grenade throwing!
-        if (e.alerted) {
-          // Bot / Boss throws grenade to flush player out of cover or at mid-range!
-          e.nadeCd -= dt;
-          if (e.nadeCd <= 0 && dist > 8 && dist < 26 && grenades.length < 4) {
-            e.nadeCd = Math.max(3.6, (e.isBoss ? 6.5 : 10.5) - wave * 0.5) + Math.random() * 3.5;
-            const aimPos = (hasLOS ? pPos : (e.lastKnownPos || pPos)).clone();
-            const throwDir = aimPos.sub(fromE);
-            throwGrenade(fromE, throwDir, true);
-            addKillfeed(`⚠️ ${e.isBoss ? "BOSS" : "BOT"} THREW A GRENADE!`, true);
-          }
-
-          e.atkCd -= dt;
-          const waveDmgBoost = Math.min(6, Math.floor((wave - 1) * 1.2));
-          if (e.burstLeft > 0) {
-            e.burstCd -= dt;
-            if (e.burstCd <= 0) {
-              e.burstLeft--;
-              e.burstCd = 0.15;
-              if (hasLOS && dist < 32) {
-                spawnTracer(fromE, toEye.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.2, 0)), 0xff2a5f);
-                hp = Math.max(0, hp - ((enraged ? 9 : 7) + waveDmgBoost));
-                sfx.hurt();
-                const vig = $("dmgVignette"); vig.style.opacity = "1";
-                clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 200);
-                updateHud();
-                if (hp <= 0) { finishSession(false); return; }
-              }
-            }
-          } else if (e.atkCd <= 0 && dist < 30) {
-            const rateScale = Math.max(0.55, 1 - (wave - 1) * 0.06);
-            e.atkCd = (e.isBoss ? (enraged ? 1.1 : 1.45) : 1.65) * rateScale;
-            if (e.isBoss && hasLOS) {
-              e.burstLeft = 3; e.burstCd = 0;
-            } else if (!hasLOS) {
-              const dirToP = toEye.clone().sub(fromE).normalize();
-              moveRay.set(fromE, dirToP); moveRay.far = dist;
-              const coverHits = moveRay.intersectObjects(mapMeshes, false);
-              if (coverHits.length) {
-                spawnTracer(fromE, coverHits[0].point, 0xff2a5f);
-                spawnBurstFx(coverHits[0].point, 0xff2a5f, 4);
-              }
-            } else {
-              spawnTracer(fromE, toEye.clone().add(new THREE.Vector3(0, -0.25, 0)), 0xff2a5f);
-              hp = Math.max(0, hp - (8 + waveDmgBoost));
-              sfx.hurt();
-              const vig = $("dmgVignette"); vig.style.opacity = "1";
-              clearTimeout(vig._t); vig._t = setTimeout(() => { vig.style.opacity = "0"; }, 220);
-              updateHud();
-              if (hp <= 0) { finishSession(false); return; }
-            }
-          }
-        }
-      }
-
-      // Next Deathmatch round when ALL enemies & Boss are eliminated!
-      if (aliveCount === 0 && enemies.length === 0) {
-        score += 700 * wave;
-        hp = Math.min(maxHp, hp + 40);
-        playerNades = Math.min(4, playerNades + 2);
-        WEAPONS.galil.reserve = Math.min(180, WEAPONS.galil.reserve + 60);
-        WEAPONS.sniper.reserve = Math.min(45, WEAPONS.sniper.reserve + 10);
-        respawnBarrels();
-        spawnWave(wave + 1);
-      }
-    }
-
-    function render() {
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.clearDepth();
-      renderer.render(vmScene, vmCamera);
-      if (assetsReady) drawMinimap();
-    }
-
-    // =========================================================================
-    // 6. HUD, CONTROLS & ONETORIA INTEGRATION
-    // =========================================================================
     function updateHud() {
-      $("scoreVal").textContent = score.toLocaleString();
-      const alive = enemies.filter((e) => !e.dead).length;
-      $("waveVal").textContent = `W${wave} · ${alive}기`;
-      $("killVal").textContent = `${kills} · ${headshots}🎯`;
-      $("hpText").textContent = String(hp);
-      $("hpFill").style.width = `${Math.max(0, hp)}%`;
-      $("hpFill").style.background = hp > 40 ? "linear-gradient(90deg, #10b981, #4ade80)" : "linear-gradient(90deg, #dc2626, #f43f5e)";
-
-      const w = WEAPONS[curWeaponKey];
-      $("ammoText").textContent = curWeaponKey === "m9" ? "MELEE ∞" : (reloadTimer > 0 ? "RELOADING..." : `${w.ammo} / ${w.reserve}`);
-      $("slotNade").textContent = `[G] 💣${playerNades}`;
-
-      // Update Boss Mission Top HUD
-      const bossObj = enemies.find((e) => e.isBoss && !e.dead);
-      const bHud = $("bossHud");
-      if (bossObj) {
-        bHud.classList.remove("done");
-        $("bossHudTitle").textContent = `🎯 MISSION: ${bossObj.bossName} (${Math.max(0, bossObj.hp)} / ${bossObj.maxHp})`;
-        $("bossHpFill").style.width = `${Math.max(0, (bossObj.hp / bossObj.maxHp) * 100)}%`;
-      } else {
-        bHud.classList.add("done");
-        $("bossHudTitle").textContent = alive > 0 ? `✅ BOSS ELIMINATED! 남은 적 ${alive}기 소탕` : `🏆 ROUND ${wave} CLEAR!`;
-        $("bossHpFill").style.width = "0%";
-      }
+      $("scoreVal").textContent = Math.floor(score).toLocaleString();
+      $("killVal").textContent = `${kills} KILL`;
+      $("lvlVal").textContent = `E1M${level}`;
 
       if (tournamentActive && tCtx) {
         $("gpVal").textContent = "🏆대회";
@@ -1574,223 +181,159 @@
       }
     }
 
-    $("btnResumeLock").addEventListener("click", () => {
-      sfx.unlock();
-      if (running) canvas.requestPointerLock();
-    });
-    document.addEventListener("pointerlockchange", () => {
-      pointerLocked = document.pointerLockElement === canvas;
-      if (running) {
-        $("fpsOverlay").classList.toggle("hidden", pointerLocked);
-        if (!pointerLocked) {
-          $("ovTitle").textContent = "PAUSED";
-          $("ovSub").textContent = "다시 화면을 클릭하면 1인칭 조준 전투를 이어갑니다.";
-          $("btnResumeLock").style.display = "inline-flex";
-          $("ovScore").style.display = "none";
-          $("ovRetryFree").style.display = "none";
-          $("ovRetryPaid").style.display = "none";
-        }
-      }
-    });
-    document.addEventListener("mousemove", (e) => {
-      if (!pointerLocked || !running) return;
-      const sens = 0.0022 / ZOOM_LEVELS[zoomIdx];
-      yaw -= e.movementX * sens;
-      pitch -= e.movementY * sens;
-      pitch = Math.max(-1.35, Math.min(1.35, pitch));
-    });
-    viewport.addEventListener("contextmenu", (e) => e.preventDefault());
-    viewport.addEventListener("mousedown", (e) => {
-      if (!pointerLocked || !running) return;
-      if (e.button === 0) {
-        mouseDown = true;
-        performFire();
-      } else if (e.button === 2 && curWeaponKey === "sniper") {
-        // Cycle Sniper Scope Zoom: 1x -> 2x -> 4x -> 8x -> 1x
-        setZoomIndex((zoomIdx + 1) % ZOOM_LEVELS.length);
-        sfx.zoomClick();
-      }
-    });
-    viewport.addEventListener("wheel", (e) => {
-      if (!pointerLocked || !running || curWeaponKey !== "sniper") return;
-      e.preventDefault();
-      const next = e.deltaY < 0 ? Math.min(ZOOM_LEVELS.length - 1, zoomIdx + 1) : Math.max(0, zoomIdx - 1);
-      if (next !== zoomIdx) { setZoomIndex(next); sfx.zoomClick(); }
-    }, { passive: false });
-    window.addEventListener("mouseup", () => { mouseDown = false; });
-
-    window.addEventListener("keydown", (e) => {
-      keys[e.code] = true;
-      if (!running) return;
-      if (e.code === "Digit1") switchWeapon("galil");
-      if (e.code === "Digit2") switchWeapon("sniper");
-      if (e.code === "Digit3") switchWeapon("m9");
-      if (e.code === "KeyR") startReload();
-      if (e.code === "KeyE" && curWeaponKey === "sniper") { setZoomIndex((zoomIdx + 1) % ZOOM_LEVELS.length); sfx.zoomClick(); }
-      if (e.code === "KeyG" && pointerLocked && playerNades > 0) {
-        playerNades--;
-        const lookDir = new THREE.Vector3();
-        camera.getWorldDirection(lookDir);
-        throwGrenade(camera.position.clone().addScaledVector(lookDir, 0.9), lookDir, false);
-        updateHud();
-      }
-    });
-    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-    $("btnSfx").addEventListener("click", () => { sfx.muted = !sfx.muted; $("btnSfx").textContent = sfx.muted ? "🔇" : "🔊"; $("btnSfx").classList.toggle("on", !sfx.muted); });
-
-    function beginGame() {
-      if (!assetsReady) return;
-      for (const e of enemies) scene.remove(e.mesh);
-      for (const m of medkits) scene.remove(m.mesh);
-      for (const g of grenades) { scene.remove(g.mesh); scene.remove(g.ring); }
-      enemies = []; medkits = []; grenades = [];
-      score = 0; kills = 0; headshots = 0; wave = 1; hp = 100; playerNades = 3;
-      WEAPONS.galil.ammo = 30; WEAPONS.galil.reserve = 150;
-      WEAPONS.sniper.ammo = 5; WEAPONS.sniper.reserve = 35;
-      reloadTimer = 0; setZoomIndex(0);
-      pPos.set(mapBounds.centerX, mapBounds.floorY, mapBounds.centerZ);
-      pVel.set(0, 0, 0); yaw = 0; pitch = 0;
+    function beginBattle() {
+      score = 0; kills = 0; level = 1;
       running = true;
+      idleOverlay.classList.remove("show");
+      goOverlay.classList.remove("show");
       rewardMsg.className = "reward-msg";
-      $("ovScore").style.display = "none";
-      $("ovRetryFree").style.display = "none";
-      $("ovRetryPaid").style.display = "none";
-      $("btnResumeLock").style.display = "inline-flex";
-      switchWeapon("galil");
-      spawnWave(1);
       updateHud();
+
+      // 무료 연습은 이어서 진행(점수만 초기화). GP 보상/대회는 이미 플레이한 화면이면 처음부터 새로 불러온다.
+      const strict = !!(activeSession || tournamentActive);
+      let used = false;
+      try { used = !!frame.contentWindow.__Q_USED; } catch (_) {}
+      if (!frame.getAttribute("src")) preloadGame();
+      else if (strict && used) { frame.removeAttribute("src"); preloadGame(); }
+      else { try { frame.contentWindow.postMessage({ source: "onetoria-shell", type: "reset" }, "*"); } catch (_) {} }
+      try { frame.contentWindow.focus(); } catch (_) {}
+      try { frame.focus(); } catch (_) {}
     }
 
-    async function finishSession(isManual) {
+    // 페이지를 여는 즉시 게임을 미리 불러온다 (약 70KB · 2초 내 준비)
+    const GAME_URL = "../assets/games/q1k3/index.html?v=1";
+    function preloadGame() {
+      if (frame.getAttribute("src")) return;
+      frame.src = GAME_URL + "&t=" + Date.now();
+      const t0 = performance.now();
+      const st = document.getElementById("preloadState");
+      const tick = setInterval(() => {
+        let ready = false;
+        try { ready = !!frame.contentWindow.__Q_READY; } catch (_) {}
+        const sec = Math.round((performance.now() - t0) / 1000);
+        if (st) st.textContent = ready ? "✅ 준비 완료! 모드를 고른 뒤 게임 화면을 클릭하면 시작합니다." : `⏳ 게임 준비 중… (${sec}초)`;
+        if (ready) clearInterval(tick);
+      }, 500);
+    }
+
+    window.addEventListener("message", (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== "onetoria-q1k3" || ev.source !== frame.contentWindow) return;
+      if (!running) return;
+      kills = Number(d.kills || 0);
+      level = Number(d.level || 1);
+      score = Math.max(0, Math.floor(d.score || 0));
+      updateHud();
+      if (d.type === "finish") finishSession(false, d.result || "death");
+    });
+
+    async function finishSession(isManual, result = "death") {
       if (!running) return;
       running = false;
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
       cashoutBtn.disabled = true;
       updateHud();
 
-      $("fpsOverlay").classList.remove("hidden");
-      $("ovTitle").textContent = isManual ? "MISSION SETTLED" : "KIA — MISSION OVER";
-      $("ovScore").style.display = "block";
-      $("ovScore").textContent = `${score.toLocaleString()} PTS`;
-      $("ovSub").textContent = `WAVE ${wave} · ${kills} KILLS (${headshots} HEADSHOTS)`;
-      $("btnResumeLock").style.display = "none";
-      $("ovRetryFree").style.display = "inline-flex";
-      $("ovRetryPaid").style.display = "inline-flex";
+      try { frame.contentDocument.exitPointerLock(); } catch (_) {}
+      $("goTitle").textContent = isManual
+        ? "💰 결산 완료"
+        : (result === "clear" ? "🏆 THE END — 전 레벨 클리어!" : "💀 YOU DIED");
+      $("goScore").textContent = `${Math.floor(score).toLocaleString()} PTS`;
+      $("goMeta").textContent = `처치 ${kills} · 도달 레벨 E1M${level}`;
+      goOverlay.classList.add("show");
 
       if (tournamentActive && tCtx) {
+        const res = await ONETORIA.submitTournamentScore(tCtx.id, Math.floor(score));
         tournamentActive = false;
-        rewardMsg.className = "reward-msg show";
-        rewardMsg.textContent = `🏆 대회 점수 (${score.toLocaleString()}점) 등록 중...`;
-        const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
-        if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
-        } else {
-          rewardMsg.className = "reward-msg show warn";
-          rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
-        }
+        rewardMsg.className = res.ok ? "reward-msg show" : "reward-msg show warn";
+        rewardMsg.innerHTML = res.ok
+          ? `🏆 <strong>대회 기록 등록 완료!</strong> ${Math.floor(score).toLocaleString()}점 반영.`
+          : `⚠️ 대회 기록 등록 실패: ${res.error || "알 수 없는 오류"}`;
         return;
       }
 
-      if (!activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `🆓 무료 연습 종료 (WAVE ${wave} · ${score.toLocaleString()}점)! GP 보상을 받으려면 [GP 보상 도전]을 눌러주세요.`;
-        return;
-      }
-
+      if (!activeSession) return;
       const sess = activeSession;
       activeSession = null;
-      rewardMsg.className = "reward-msg show";
-      rewardMsg.textContent = `${isManual ? "💰 중도 결산" : "💀 전사"} (${score.toLocaleString()}점) — 비례 GP 정산 중...`;
-
-      const res = await ONETORIA.finishPaidGame(sess.sessionId, score);
-      await refreshStatus();
+      const res = await ONETORIA.finishPaidGame(sess.sessionId, Math.floor(score));
+      await refreshDailyStatus();
       if (res.ok) {
-        const netSign = res.netGp >= 0 ? "+" : "";
-        rewardMsg.textContent = `🎉 일일 ${res.playNo}회차 정산 완료! 보상 +${Number(res.gpEarned).toLocaleString()} GP (순익 ${netSign}${Number(res.netGp).toLocaleString()} GP) · +${Number(res.expEarned).toFixed(4)} EXP | 보유: ${Number(res.gpBalance).toLocaleString()} GP`;
+        const netSign = Number(res.netGp || 0) >= 0 ? "+" : "";
+        rewardMsg.className = "reward-msg show";
+        rewardMsg.innerHTML = `🎉 <strong>GP 결산 완료!</strong> 지불 <strong>-${Number(res.entryFeeGp || 0).toLocaleString()} GP</strong> → 획득 <strong>+${Number(res.gpEarned || 0).toLocaleString()} GP</strong> (순수익 <strong>${netSign}${Number(res.netGp || 0).toLocaleString()} GP</strong> · +${Number(res.expEarned || 0).toFixed(4)} EXP) | 보유 GP: <strong>${Number(res.gpBalance || 0).toLocaleString()} GP</strong>`;
       } else {
         rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = `정산 오류: ${res.error}`;
+        rewardMsg.innerHTML = `⚠️ 정산 처리 오류: ${res.error || "네트워크 오류"}`;
       }
     }
 
-    async function refreshStatus() {
+    async function refreshDailyStatus() {
       const st = await ONETORIA.getDailyGameStatus();
-      const nextFee = Number(st?.nextEntryFeeGp || 50);
-      const maxReward = Number(st?.maxExpectedRewardGp || 500);
-      const nextNo = Number(st?.nextPlayNo || 1);
-      $("myGpVal").textContent = st?.authenticated ? `${Number(st.gpBalance || 0).toLocaleString()} GP` : "로그인 필요";
-      $("todayNoVal").textContent = `${nextNo}회차`;
-      $("maxRewardVal").textContent = `${maxReward.toLocaleString()} GP`;
-      startPaidBtn.textContent = `⚡ GP 보상 도전 (${nextFee.toLocaleString()} GP)`;
-      $("ovRetryPaid").textContent = `⚡ GP 보상 재도전 (${nextFee.toLocaleString()} GP)`;
+      if (st.authenticated) {
+        $("myGpVal").textContent = `${Number(st.gpBalance || 0).toLocaleString()} GP`;
+        $("todayNoVal").textContent = `${st.nextPlayNo}회차`;
+        $("maxRewardVal").textContent = `${Number(st.maxExpectedRewardGp || 500).toLocaleString()} GP`;
+        startPaidBtn.textContent = `⚡ GP 보상 도전 (${Number(st.nextEntryFeeGp || 50).toLocaleString()} GP)`;
+      } else {
+        $("myGpVal").textContent = "로그인 필요";
+        startPaidBtn.textContent = "⚡ GP 보상 도전 (로그인)";
+      }
     }
 
     async function startPaid() {
-      sfx.unlock();
-      if (running && activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "이미 GP 보상 게임이 진행 중입니다. 완료하거나 상단 [💰 결산]을 눌러주세요.";
+      if (tCtx) {
+        tournamentActive = true; activeSession = null;
+        modeBadge.className = "mode-badge paid";
+        modeBadge.textContent = `🏆 대회 모드 — ${tCtx.title} 기록 도전`;
+        beginBattle();
         return;
       }
-      startPaidBtn.disabled = true;
       const res = await ONETORIA.startPaidGame("fps3d");
-      startPaidBtn.disabled = false;
       if (!res.ok) {
         rewardMsg.className = "reward-msg show warn";
-        if (res.error === "AUTH_REQUIRED") {
-          rewardMsg.innerHTML = `🔒 GP 보상 도전은 로그인이 필요합니다. <a href="../mypage.html" style="text-decoration:underline;color:#fff;">로그인하러 가기</a>`;
-        } else if (res.error === "INSUFFICIENT_GP") {
-          rewardMsg.textContent = `GP 잔액이 부족합니다. 필요 입장료: ${Number(res.requiredGp).toLocaleString()} GP`;
-        } else {
-          rewardMsg.textContent = `시작 오류: ${res.error}`;
-        }
+        rewardMsg.innerHTML = res.error === "AUTH_REQUIRED"
+          ? `🔒 GP 보상 모드는 <a href="../mypage.html" style="color:var(--gold-light);text-decoration:underline;">로그인</a> 후 이용할 수 있습니다.`
+          : `⚠️ 입장 실패: ${res.error || "GP 부족 또는 서버 오류"}`;
         return;
       }
       activeSession = res;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `⚡ GP 보상 모드 · 오늘 ${res.playNo}회차 (입장료 ${Number(res.entryFeeGp).toLocaleString()} GP · 최대 ${Number(res.maxRewardGp).toLocaleString()} GP)`;
-      await refreshStatus();
-      beginGame();
-      canvas.requestPointerLock();
+      modeBadge.textContent = `⚡ GP 보상 도전 중 (입장료 ${res.entryFeeGp} GP · 최대 ${res.maxExpectedRewardGp} GP) — 게임 화면을 클릭해 시작!`;
+      await refreshDailyStatus();
+      beginBattle();
     }
 
     function startFree() {
-      sfx.unlock();
-      if (running && activeSession) {
-        rewardMsg.className = "reward-msg show warn";
-        rewardMsg.textContent = "진행 중인 GP 보상 게임을 먼저 완료 또는 결산해 주세요.";
-        return;
-      }
-      activeSession = null;
+      activeSession = null; tournamentActive = false;
       modeBadge.className = "mode-badge";
-      modeBadge.textContent = "🎯 무료 연습 모드 (Pool Day 3D 아레나 · 3무기 · 헤드샷 2.2x)";
-      beginGame();
-      canvas.requestPointerLock();
+      modeBadge.textContent = "🆓 무료 연습 모드 — 게임 화면을 클릭하면 시작합니다!";
+      beginBattle();
     }
+
+    $("btnFull").addEventListener("click", () => {
+      const wrap = $("stageWrap");
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    });
 
     startPaidBtn.addEventListener("click", startPaid);
-    $("ovRetryPaid").addEventListener("click", startPaid);
     startFreeBtn.addEventListener("click", startFree);
-    $("ovRetryFree").addEventListener("click", startFree);
-    cashoutBtn.addEventListener("click", () => { if (running && (activeSession || tournamentActive)) finishSession(true); });
+    $("idleStartPaid").addEventListener("click", startPaid);
+    $("idleStartFree").addEventListener("click", startFree);
+    $("goRetryPaid").addEventListener("click", startPaid);
+    $("goRetryFree").addEventListener("click", startFree);
+    cashoutBtn.addEventListener("click", () => finishSession(true, "death"));
 
-    let lastTs = performance.now();
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
+    refreshDailyStatus();
+    preloadGame();
+    if (matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches) {
+      rewardMsg.className = "reward-msg show warn";
+      rewardMsg.innerHTML = "📱 이 게임은 PC 키보드·마우스 전용입니다. 모바일에서는 조작이 되지 않아요.";
     }
-
-    refreshStatus();
     if (tCtx) {
-      tournamentActive = true;
+      startPaidBtn.textContent = `🏆 대회 도전 (${tCtx.title})`;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      modeBadge.textContent = `🏆 토너먼트 모드 — ${tCtx.title}`;
     }
-    loadAllAssets();
-    requestAnimationFrame(loop);
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
 </body>

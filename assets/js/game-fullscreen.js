@@ -85,20 +85,24 @@
     main.onetoria-fs-target.onetoria-pseudo-fs {
       overflow-y: auto !important;
       justify-content: flex-start !important;
+      align-items: stretch !important;
       padding: 12px 14px 48px !important;
     }
   `;
   document.head.appendChild(style);
 
   function findTarget() {
+    // Fullscreen the whole game shell so external touch controls remain in the fullscreen document.
     const selectors = [
+      "[data-onetoria-fs-root]",
+      "#game",
+      "main",
       "#stageWrap",
       ".stage-wrap",
       ".canvas-wrap",
       ".board-wrap",
       ".game-wrap",
-      "#gameContainer",
-      "main",
+      "#gameContainer"
     ];
     for (const sel of selectors) {
       const el = document.querySelector(sel);
@@ -202,19 +206,16 @@
     // Create button and place in .g-top-right, .g-top, or floating corner
     const topRight = document.querySelector(".g-top-right");
     const topBar = document.querySelector(".g-top");
+    const topControls = topRight || (topBar && Array.from(topBar.children).find((child) => child.querySelector("button"))) || topBar;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.title = "전체화면";
     btn.setAttribute("aria-label", "전체화면 전환");
 
-    if (topRight) {
+    if (topControls) {
       btn.className = "onetoria-fs-btn";
       btn.textContent = "⛶";
-      topRight.insertBefore(btn, topRight.firstChild);
-    } else if (topBar) {
-      btn.className = "onetoria-fs-btn";
-      btn.textContent = "⛶";
-      topBar.appendChild(btn);
+      topControls.insertBefore(btn, topControls.firstChild);
     } else {
       btn.className = "onetoria-fs-float";
       btn.textContent = "⛶ 전체화면";

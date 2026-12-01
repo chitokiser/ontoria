@@ -733,6 +733,7 @@ function initAuth() {
 async function handleAuthUser(user) {
   currentUser = user;
   const openBtn = document.getElementById("authOpenBtn");
+  const openBtnLabel = openBtn.querySelector(".auth-open-label") || openBtn;
   const guestView = document.getElementById("authGuestView");
   const refView = document.getElementById("authReferrerView");
   const userView = document.getElementById("authUserView");
@@ -740,7 +741,7 @@ async function handleAuthUser(user) {
 
   if (user) {
     const nickname = user.user_metadata?.nickname || user.user_metadata?.full_name || user.email?.split("@")[0] || "Player";
-    openBtn.textContent = `👤 ${nickname}`;
+    openBtnLabel.textContent = `👤 ${nickname}`;
     guestView.style.display = "none";
 
     // Check if mandatory referral registration is completed
@@ -777,7 +778,7 @@ async function handleAuthUser(user) {
       setTimeout(() => { window.location.href = afterLogin; }, 400);
     }
   } else {
-    openBtn.textContent = "로그인";
+    openBtnLabel.textContent = "로그인";
     updateVaultMyBalance(null);
     guestView.style.display = "block";
     refView.style.display = "none";
