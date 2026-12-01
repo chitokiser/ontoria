@@ -1,0 +1,2 @@
+AK-47 sprite rendered from "PSX-style AK-47" by Plewr (https://plewr.itch.io/psx-style-ak-47-model) - CC0.
+M24 sprite rendered from "Sniper Rifle M24" by Wonky (https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0) - CC-BY-4.0 (credit required, shown in game and on games/fps.html).

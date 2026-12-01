@@ -1,6 +1,5 @@
 const ONUT_BANK = "0x81A0C88bDA7644138C1D84Ca9F2648364220bB02";
 const OPBNB_RPC = "https://opbnb-mainnet-rpc.bnbchain.org";
-const USDT_UNIT = 10n ** 18n;
 const SELECTORS = {
   usdtBalance: "0x482edb07",
   basePrice: "0xf86325ed",
@@ -82,7 +81,7 @@ function formatUnits(rawAmount, decimals, fractionDigits = 4) {
 }
 
 function formatUsdt(rawAmount, fractionDigits = 4) {
-  return `${formatUnits(rawAmount, 18, fractionDigits)} USDT`;
+  return formatUnits(rawAmount, bankMetrics?.usdtDecimals ?? 18, fractionDigits);
 }
 
 function formatOnut(rawAmount) {
@@ -148,21 +147,39 @@ function setTradeTxStatus(message, failed = false, txHash = "") {
   if (validHash) link.href = `https://opbnbscan.com/tx/${txHash}`;
 }
 
-async function loadBankMetrics() {
+async function loadBankMetrics(force = false) {
   const refreshButton = document.getElementById("onutRefreshBtn");
-  if (refreshButton?.disabled) return;
+  if (refreshButton?.disabled && !force) return false;
   if (refreshButton) refreshButton.disabled = true;
   setStatus("온체인 데이터 조회 중…");
 
   try {
-    const [usdtBalanceData, basePriceData, minimumPeriodData, dividendPoolData, totalStakedData, tradingLiquidityData, availableOnutData] = await Promise.all([
+    const [
+      usdtBalanceData, basePriceData, minimumPeriodData, dividendPoolData, totalStakedData,
+      tradingLiquidityData, availableOnutData, onutTokenData, usdtTokenData,
+      bankOnutBalanceData, buyEnabledData, sellEnabledData, sellFeeData
+    ] = await Promise.all([
       ethCall(SELECTORS.usdtBalance),
       ethCall(SELECTORS.basePrice),
       ethCall(SELECTORS.minimumStakingPeriod),
       ethCall(SELECTORS.dividendPool),
       ethCall(SELECTORS.totalStaked),
       ethCall(SELECTORS.tradingUsdtLiquidity),
-      ethCall(SELECTORS.availableOnutForSale)
+      ethCall(SELECTORS.availableOnutForSale),
+      ethCall(SELECTORS.onutToken),
+      ethCall(SELECTORS.usdtToken),
+      ethCall(SELECTORS.bankOnutBalance),
+      ethCall(SELECTORS.buyEnabled),
+      ethCall(SELECTORS.sellEnabled),
+      ethCall(SELECTORS.sellFeeBps)
+    ]);
+
+    const onutToken = getAddress(onutTokenData);
+    const usdtToken = getAddress(usdtTokenData);
+    const [totalSupplyData, onutDecimalsData, usdtDecimalsData] = await Promise.all([
+      ethCall(SELECTORS.totalSupply, onutToken),
+      ethCall(SELECTORS.decimals, onutToken),
+      ethCall(SELECTORS.decimals, usdtToken)
     ]);
 
     const usdtBalance = getWord(usdtBalanceData);
@@ -172,6 +189,19 @@ async function loadBankMetrics() {
     const totalStaked = getWord(totalStakedData);
     const tradingLiquidity = getWord(tradingLiquidityData);
     const availableOnut = getWord(availableOnutData);
+    const bankOnutBalance = getWord(bankOnutBalanceData);
+    const totalSupply = getWord(totalSupplyData);
+    const onutDecimals = Number(getWord(onutDecimalsData));
+    const usdtDecimals = Number(getWord(usdtDecimalsData));
+    if (onutDecimals > 18 || usdtDecimals > 18) throw new Error("지원하지 않는 토큰 소수점 설정입니다.");
+    bankMetrics = {
+      onutToken, usdtToken, onutDecimals, usdtDecimals,
+      usdtBalance, basePrice, minimumPeriod, dividendPool, totalStaked,
+      tradingLiquidity, availableOnut, bankOnutBalance, totalSupply,
+      buyEnabled: getWord(buyEnabledData) !== 0n,
+      sellEnabled: getWord(sellEnabledData) !== 0n,
+      sellFeeBps: getWord(sellFeeData)
+    };
 
     setText("onutReserveUsdt", `$${formatUsdt(usdtBalance, 2)}`);
     setText("onutBasePrice", `${formatUsdt(basePrice, 4)} USDT`);
@@ -182,11 +212,14 @@ async function loadBankMetrics() {
         ? `${formatUsdt(dividendPool / totalStaked, 6)} USDT`
         : "산정 대기"
     );
+    setText("onutBankBalance", formatOnut(bankOnutBalance));
+    setText("onutTotalSupply", formatOnut(totalSupply));
+    setText("onutCirculatingEstimate", formatOnut(totalSupply > bankOnutBalance ? totalSupply - bankOnutBalance : 0n));
     setText("onutTotalStaked", formatOnut(totalStaked));
     setText("onutAvailableOnut", formatOnut(availableOnut));
     setText("onutTradingLiquidity", `$${formatUsdt(tradingLiquidity, 2)}`);
 
-    const target = 10_000n * USDT_UNIT;
+    const target = 10_000n * (10n ** BigInt(usdtDecimals));
     const progressBasisPoints = tradingLiquidity * 10_000n / target;
     const progressPercent = Number(progressBasisPoints > 10_000n ? 10_000n : progressBasisPoints) / 100;
     const progress = document.getElementById("onutListingProgress");
@@ -207,16 +240,244 @@ async function loadBankMetrics() {
 
     const updatedAt = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
     setStatus(`opBNB Mainnet 연결됨 · ${updatedAt} 갱신`);
+    renderTradeControls();
+    return true;
   } catch (error) {
     console.error("[ONUT dashboard] 은행 데이터 조회 실패:", error);
     setStatus("온체인 데이터 조회 실패 · 새로고침해 주세요", true);
-    for (const id of ["onutReserveUsdt", "onutBasePrice", "onutMinStakePeriod", "onutDividendEstimate", "onutListingBalance", "onutTotalStaked", "onutAvailableOnut", "onutTradingLiquidity"]) {
+    bankMetrics = null;
+    for (const id of ["onutReserveUsdt", "onutBasePrice", "onutMinStakePeriod", "onutDividendEstimate", "onutListingBalance", "onutBankBalance", "onutTotalSupply", "onutCirculatingEstimate", "onutTotalStaked", "onutAvailableOnut", "onutTradingLiquidity"]) {
       setText(id, "조회 실패");
     }
     const listingStatus = document.getElementById("onutListingStatus");
     if (listingStatus) listingStatus.textContent = "RPC 응답을 확인할 수 없어 상장 목표 진행률을 표시하지 못했습니다.";
+    renderTradeControls();
+    return false;
   } finally {
     if (refreshButton) refreshButton.disabled = false;
+  }
+}
+
+function renderTradeControls() {
+  const input = document.getElementById("onutTradeAmount");
+  const buyButton = document.getElementById("onutBuyButton");
+  const sellButton = document.getElementById("onutSellButton");
+  if (!input || !buyButton || !sellButton) return;
+
+  input.disabled = tradeBusy;
+  const amount = bankMetrics ? parseUnits(input.value, bankMetrics.onutDecimals) : null;
+  const hasAmount = amount !== null && amount > 0n;
+  let buyPayment = 0n;
+  let sellPayment = 0n;
+  let sellFee = 0n;
+
+  if (bankMetrics) {
+    const onutUnit = 10n ** BigInt(bankMetrics.onutDecimals);
+    setText("onutSellFee", `${formatUnits(bankMetrics.sellFeeBps, 2, 2)}%`);
+    if (hasAmount) {
+      const grossPayment = amount * bankMetrics.basePrice / onutUnit;
+      buyPayment = grossPayment;
+      sellFee = grossPayment * bankMetrics.sellFeeBps / 10_000n;
+      sellPayment = grossPayment - sellFee;
+      setText("onutBuyQuote", `${formatUsdt(buyPayment, 6)} USDT`);
+      setText("onutSellQuote", `${formatUsdt(sellPayment, 6)} USDT`);
+    } else {
+      setText("onutBuyQuote", input.value ? "수량 확인" : "수량 입력");
+      setText("onutSellQuote", input.value ? "수량 확인" : "수량 입력");
+    }
+  } else {
+    setText("onutBuyQuote", "조회 실패");
+    setText("onutSellQuote", "조회 실패");
+    setText("onutSellFee", "조회 실패");
+  }
+
+  const connected = Boolean(tradeWallet.address && tradeWallet.isOpbnb);
+  const hasBalances = tradeWallet.onutBalance !== null && tradeWallet.usdtBalance !== null;
+  setText("onutMyUsdtBalance", hasBalances && bankMetrics
+    ? `${formatUsdt(tradeWallet.usdtBalance, 4)} USDT`
+    : (tradeWallet.address && tradeWallet.isOpbnb ? "조회 중…" : "지갑 연결 필요"));
+  setText("onutMyOnutBalance", hasBalances
+    ? formatOnut(tradeWallet.onutBalance)
+    : (tradeWallet.address && tradeWallet.isOpbnb ? "조회 중…" : "지갑 연결 필요"));
+
+  const canBuy = Boolean(
+    bankMetrics && connected && hasBalances && hasAmount && !tradeBusy &&
+    bankMetrics.buyEnabled && amount <= bankMetrics.availableOnut &&
+    buyPayment > 0n && buyPayment <= tradeWallet.usdtBalance
+  );
+  const canSell = Boolean(
+    bankMetrics && connected && hasBalances && hasAmount && !tradeBusy &&
+    bankMetrics.sellEnabled && sellPayment > 0n &&
+    amount <= tradeWallet.onutBalance && sellPayment <= bankMetrics.tradingLiquidity
+  );
+  buyButton.disabled = !canBuy;
+  sellButton.disabled = !canSell;
+
+  let message = "온체인 거래 상태를 확인할 수 없습니다. 새로고침해 주세요.";
+  if (bankMetrics) {
+    if (!tradeWallet.address) message = "매수·매도하려면 먼저 지갑을 연결하세요.";
+    else if (!tradeWallet.isOpbnb) message = "거래하려면 지갑 네트워크를 opBNB Mainnet으로 전환하세요.";
+    else if (!hasBalances) message = "지갑 잔고를 조회 중이거나 조회에 실패했습니다.";
+    else if (!bankMetrics.buyEnabled) message = "은행 컨트랙트에서 매수가 일시 중지되어 있습니다.";
+    else if (hasAmount && amount > bankMetrics.availableOnut) message = "매수 수량이 은행의 판매 가능 ONUT 재고보다 많습니다.";
+    else if (hasAmount && buyPayment > tradeWallet.usdtBalance) message = "매수 예상 결제액보다 지갑의 USDT 잔고가 부족합니다.";
+    else if (!bankMetrics.sellEnabled) message = "은행 컨트랙트에서 매도가 일시 중지되어 있습니다.";
+    else if (bankMetrics.tradingLiquidity === 0n) message = "매도 불가: 은행의 거래 가능 USDT 유동성이 현재 0입니다.";
+    else if (hasAmount && amount > tradeWallet.onutBalance) message = "매도 수량보다 지갑의 ONUT 잔고가 부족합니다.";
+    else if (hasAmount && sellPayment > bankMetrics.tradingLiquidity) message = "매도 예상 수령액보다 은행의 거래 가능 USDT 유동성이 부족합니다.";
+    else message = `기준 가격 ${formatUsdt(bankMetrics.basePrice, 6)} USDT/ONUT · 매도 수수료 ${formatUnits(bankMetrics.sellFeeBps, 2, 2)}%`;
+  }
+  setTradeStatus(message);
+}
+
+async function fetchTradeWalletBalances(address) {
+  const encodedAddress = encodeAddress(address);
+  const [onutBalanceData, usdtBalanceData] = await Promise.all([
+    ethCall(`${TOKEN_SELECTORS.balanceOf}${encodedAddress}`, bankMetrics.onutToken),
+    ethCall(`${TOKEN_SELECTORS.balanceOf}${encodedAddress}`, bankMetrics.usdtToken)
+  ]);
+  return {
+    onutBalance: getWord(onutBalanceData),
+    usdtBalance: getWord(usdtBalanceData)
+  };
+}
+
+async function loadTradeWallet(walletState) {
+  const address = walletState?.address || "";
+  tradeWallet = { address, isOpbnb: Boolean(walletState?.isOpbnb), onutBalance: null, usdtBalance: null };
+  if (!address || !tradeWallet.isOpbnb || !bankMetrics) {
+    renderTradeControls();
+    return;
+  }
+
+  try {
+    const balances = await fetchTradeWalletBalances(address);
+    tradeWallet = { ...tradeWallet, ...balances };
+    renderTradeControls();
+  } catch (error) {
+    console.error("[ONUT dashboard] 거래 지갑 잔고 조회 실패:", error);
+    renderTradeControls();
+    setTradeStatus("지갑 토큰 잔고 조회에 실패했습니다. 네트워크 연결을 확인해 주세요.", true);
+  }
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function waitForReceipt(provider, txHash) {
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const receipt = await provider.request({
+      method: "eth_getTransactionReceipt",
+      params: [txHash]
+    });
+    if (receipt) return receipt;
+    await wait(1500);
+  }
+  const error = new Error("트랜잭션 확인이 지연되고 있습니다. opBNBScan에서 상태를 확인해 주세요.");
+  error.pendingTx = txHash;
+  throw error;
+}
+
+async function ensureAllowance(provider, token, owner, required, label) {
+  const allowanceData = await ethCall(
+    `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`,
+    token
+  );
+  if (getWord(allowanceData) >= required) return;
+
+  const approvalData = `${TOKEN_SELECTORS.approve}${encodeAddress(ONUT_BANK)}${encodeUint(required)}`;
+  await provider.request({
+    method: "eth_call",
+    params: [{ from: owner, to: token, data: approvalData }, "latest"]
+  });
+  const txHash = await provider.request({
+    method: "eth_sendTransaction",
+    params: [{ from: owner, to: token, data: approvalData }]
+  });
+  if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("지갑에서 유효한 승인 트랜잭션 해시를 받지 못했습니다.");
+  setTradeTxStatus(`${label} 사용 승인을 전송했습니다. 네트워크 확인 중…`, false, txHash);
+  const receipt = await waitForReceipt(provider, txHash);
+  if (receipt.status === "0x0") throw new Error(`${label} 사용 승인이 실패했습니다.`);
+}
+
+async function executeTrade(type) {
+  if (tradeBusy) return;
+  tradeBusy = true;
+  setTradeTxStatus("지갑과 온체인 거래 조건을 확인 중…");
+  renderTradeControls();
+
+  try {
+    const wallet = window.OnetoriaWallet;
+    const provider = wallet?.provider;
+    const address = wallet?.address || "";
+    if (!provider?.request || !address) throw new Error("먼저 지갑을 연결해 주세요.");
+
+    const [chainId, accounts] = await Promise.all([
+      provider.request({ method: "eth_chainId" }),
+      provider.request({ method: "eth_accounts" })
+    ]);
+    if (String(chainId).toLowerCase() !== OPBNB_CHAIN_ID) throw new Error("지갑 네트워크를 opBNB Mainnet으로 전환해 주세요.");
+    if (!Array.isArray(accounts) || !accounts[0] || accounts[0].toLowerCase() !== address.toLowerCase()) {
+      throw new Error("연결된 계정이 변경되었습니다. 지갑을 다시 연결해 주세요.");
+    }
+    if (!await loadBankMetrics(true)) throw new Error("최신 은행 거래 상태를 조회하지 못했습니다.");
+
+    const amount = parseUnits(document.getElementById("onutTradeAmount")?.value || "", bankMetrics.onutDecimals);
+    if (amount === null || amount <= 0n) throw new Error("거래할 ONUT 수량을 정수로 입력해 주세요.");
+    const onutUnit = 10n ** BigInt(bankMetrics.onutDecimals);
+    const grossPayment = amount * bankMetrics.basePrice / onutUnit;
+    const fee = grossPayment * bankMetrics.sellFeeBps / 10_000n;
+    const sellPayment = grossPayment - fee;
+    const balances = await fetchTradeWalletBalances(address);
+    tradeWallet = { address, isOpbnb: true, ...balances };
+    renderTradeControls();
+
+    if (type === "buy") {
+      if (!bankMetrics.buyEnabled) throw new Error("은행 컨트랙트에서 매수가 일시 중지되어 있습니다.");
+      if (amount > bankMetrics.availableOnut) throw new Error("은행의 판매 가능 ONUT 재고가 부족합니다.");
+      if (grossPayment <= 0n || grossPayment > tradeWallet.usdtBalance) throw new Error("매수 결제에 필요한 USDT 잔고가 부족합니다.");
+      await ensureAllowance(provider, bankMetrics.usdtToken, address, grossPayment, "USDT");
+    } else {
+      if (!bankMetrics.sellEnabled) throw new Error("은행 컨트랙트에서 매도가 일시 중지되어 있습니다.");
+      if (amount > tradeWallet.onutBalance) throw new Error("매도할 ONUT 잔고가 부족합니다.");
+      if (sellPayment <= 0n || sellPayment > bankMetrics.tradingLiquidity) {
+        throw new Error("은행의 거래 가능 USDT 유동성이 매도 예상 수령액보다 부족합니다.");
+      }
+      await ensureAllowance(provider, bankMetrics.onutToken, address, amount, "ONUT");
+    }
+
+    const txData = type === "buy"
+      ? `0xd6febde8${encodeUint(amount)}${encodeUint(grossPayment)}`
+      : `0xd79875eb${encodeUint(amount)}${encodeUint(sellPayment)}`;
+    await provider.request({
+      method: "eth_call",
+      params: [{ from: address, to: ONUT_BANK, data: txData }, "latest"]
+    });
+
+    const txHash = await provider.request({
+      method: "eth_sendTransaction",
+      params: [{ from: address, to: ONUT_BANK, data: txData }]
+    });
+    if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("지갑에서 유효한 거래 트랜잭션 해시를 받지 못했습니다.");
+    setTradeTxStatus("거래를 전송했습니다. opBNB 네트워크 확인 중…", false, txHash);
+    const receipt = await waitForReceipt(provider, txHash);
+    if (receipt.status === "0x0") throw new Error("거래가 실패했습니다. 트랜잭션 세부 정보를 확인해 주세요.");
+
+    await loadBankMetrics(true);
+    await loadTradeWallet({ address, isOpbnb: true });
+    setTradeTxStatus(type === "buy" ? "ONUT 매수가 완료되었습니다." : "ONUT 매도가 완료되었습니다.", false, txHash);
+  } catch (error) {
+    if (error?.pendingTx) {
+      setTradeTxStatus(error.message, false, error.pendingTx);
+    } else {
+      const rejected = error?.code === 4001 || error?.code === "4001";
+      if (!rejected) console.error("[ONUT dashboard] 거래 처리 실패:", error);
+      setTradeTxStatus(rejected ? "지갑 요청이 취소되었습니다." : (error?.message || "거래에 실패했습니다."), true);
+    }
+  } finally {
+    tradeBusy = false;
+    renderTradeControls();
   }
 }
 
@@ -287,6 +548,9 @@ async function loadWalletStake(walletState) {
 
 const refreshButton = document.getElementById("onutRefreshBtn");
 refreshButton?.addEventListener("click", loadBankMetrics);
+document.getElementById("onutTradeAmount")?.addEventListener("input", renderTradeControls);
+document.getElementById("onutBuyButton")?.addEventListener("click", () => executeTrade("buy"));
+document.getElementById("onutSellButton")?.addEventListener("click", () => executeTrade("sell"));
 document.getElementById("onutConnectWallet")?.addEventListener("click", async () => {
   const wallet = window.OnetoriaWallet;
   if (!wallet?.connect) {
@@ -303,8 +567,14 @@ document.getElementById("onutConnectWallet")?.addEventListener("click", async ()
   }
 });
 
-window.addEventListener("onetoria:wallet", (event) => loadWalletStake(event.detail));
-loadBankMetrics();
+window.addEventListener("onetoria:wallet", (event) => {
+  loadWalletStake(event.detail);
+  loadTradeWallet(event.detail);
+});
+loadBankMetrics().then(() => loadTradeWallet(window.OnetoriaWallet ? {
+  address: window.OnetoriaWallet.address,
+  isOpbnb: window.OnetoriaWallet.isOpbnb
+} : null));
 loadWalletStake(window.OnetoriaWallet ? {
   address: window.OnetoriaWallet.address,
   isOpbnb: window.OnetoriaWallet.isOpbnb

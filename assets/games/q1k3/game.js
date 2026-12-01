@@ -1,5 +1,5 @@
 // Q1K3 by Dominic Szablewski (phoboslab.org) - MIT License. Music: Andy Loesch (no-fate.net). Sonant-X (zlib license).
-// Modified for ONETORIA: score hooks, Korean text, ONETORIA decals, audio bus/overrides, title emblem.
+// Modified for ONETORIA: score hooks, Korean text, ONETORIA decals, audio bus/overrides, title emblem, AK-47 + M24 sniper weapons.
 
 let texture_data = [[64,64,0,2,3,1.4,2,17176,1.3],[64,64,38751,1,18,4,2,2,27,9,65530,0,7,1,-1,9,13,5,52,8,8,65528,39039,4,0,0,0,64,512,15,4,0,0,0,64,64,14],[64,64,38751,1,18,4,2,2,27,9,65530,0,7,1,-1,0,13,64,52,64,8,65531,39039,4,0,0,0,64,512,15,4,0,0,0,64,64,14],[64,64,13119,4,1,0,0,64,64,15,0,24,11,17,50,65523,2,8],[32,32,21839,1,0,2,10,2,11,4,65528,10,25931,4,0,0,0,32,32,14],[32,32,17487,0,1,1,30,30,65528,11,21580,4,0,0,0,32,32,15],[32,32,30015,4,5,0,0,32,32,15,1,5,4,2,2,22,6,65522,0,8],[32,32,8751,1,1,1,8,4,11,5,65524,15,17487,4,0,0,0,64,64,15],[32,32,13119,4,4,0,0,32,32,15,1,10,3,11,6,25,10,64536,64568,65519],[32,32,8751,1,1,1,3,3,4,4,65524,14,21565,1,1,-1,15,1,16,16,65522,7,0,1,-1,0,1,15,16,6,65521,0,4,4,0,0,0,32,32,15],[32,32,8719,2,63506,1,4,0,0,0,32,32,12],[32,32,21295,4,10,0,-4,32,298,10,2,4372,1],[32,32,8463,1,-1,1,35,1,35,4,65522,10,34399,0,-1,6,34,6,65526,2,34399,2,29479,1,4,6,0,0,32,32,5],[32,32,5535,4,0,0,0,128,64,14],[32,32,8463,1,0,0,3,3,4,4,0,10,65521,0,4,4,23,23,10,64885,21551,3,4,16,13,0,11,"::][::",4,0,4,4,26,26,15],[32,32,8751,1,1,1,8,3,11,5,65524,15,17487,0,9,6,14,13,15,65525,4383,4,0,0,0,64,64,12,3,10,11,20267,0,8,"---"],[32,32,17487,4,5,0,0,32,32,15,1,4,4,3,3,22,22,65523,7,30587],[64,64,38767,2,36875,2.5,1,4,10,15,8,39,59,15,15,8463,1,3,30,14,5,15,6,12813,4367,38671,0,20,1,22,6,13119,10,38671,4,0,0,0,64,64,11],[32,32,40975,2,63308,1.5,2,63751,7.3],[64,64,13119,4,17,0,0,64,64,15,0,0,29,64,64,0,0,89,4,4,21,-6,22,24,15],[32,32,13119,4,9,0,0,32,32,15,4,8,6,-22,21,32,15,4,18,0,0,32,32,4],[64,64,13119,0,0,0,64,64,0,0,64271,3,-1,50,33795,0,32,"XXX",4,7,0,0,64,64,6],[64,64,34063,4,7,0,0,64,64,12,2,12554,1],[32,32,65535,4,12,0,0,32,32,9,3,6,30,61455,0,25,"+"],[32,32,5903,4,12,0,0,32,32,9,3,5,14,65529,0,12,"NIИ"],[32,32,64271,0,12,1,7,30,65528,8,63247,4,7,0,0,32,32,8],[32,32,13119,1,1,1,14,14,16,32,56328,15,26399,1,-7,17,14,14,16,32,56328,8,26159,2,29706,1,4,0,0,0,32,320,14],[32,32,33567,1,1,1,6,30,16,31,65526,15,33823,1,9,-14,6,30,16,32,65526,15,29743,2,55625,1.5,4,0,0,0,32,320,15],[32,32,12559,1,1,1,14,14,16,16,65525,7,21295,0,1,1,14,14,65525,0,34399,0,17,17,14,14,65524,0,34399,2,8,1.5],[32,32,9503,4,11,0,0,32,32,12,1,1,1,6,7,6,8,65521,0,4],[32,32,15,4,18,0,16,32,32,15,4,27,0,-16,32,32,10]];
 
@@ -291,7 +291,7 @@ let keymap = {
 	last_wheel_event = 0;
 
 document.onkeydown = (ev) => {
-	let k = keymap[ev.code[6] || ev.code[3]];
+	let k = ev.code.indexOf('Digit') == 0 ? 0 : keymap[ev.code[6] || ev.code[3]];
 	if (k) {
 		ev.preventDefault();
 		keys[k] = 1;
@@ -299,7 +299,7 @@ document.onkeydown = (ev) => {
 };
 
 document.onkeyup = (ev) => {
-	let k = keymap[ev.code[6] || ev.code[3]];
+	let k = ev.code.indexOf('Digit') == 0 ? 0 : keymap[ev.code[6] || ev.code[3]];
 	if (k) {
 		ev.preventDefault();
 		keys[k] = 0;
@@ -323,6 +323,7 @@ c.onmousemove = (ev) => {
 
 c.onmousedown = (ev) => {
 	ev.preventDefault();
+	if (ev.button == 2 && window.__otScopeClick && __otScopeClick()) return;
 	keys[key_action + ev.button] = 1;
 };
 
@@ -1339,7 +1340,7 @@ class entity_player_t extends entity_t {
 
 		this._check_against = ENTITY_GROUP_ENEMY;
 
-		this._weapons = [new weapon_shotgun_t];
+		this._weapons = [new weapon_shotgun_t, new weapon_machinegun_t, new weapon_sniper_t];
 		this._weapon_index = 0;
 
 		// Map 1 needs some rotation of the starting look-at direction
@@ -1352,8 +1353,8 @@ class entity_player_t extends entity_t {
 
 	_update() {
 		// Mouse look
-		this._pitch = clamp(this._pitch + mouse_y * m.value * (mi.checked ? -0.00015 : 0.00015), -1.5, 1.5);
-		this._yaw = (this._yaw + mouse_x * m.value * 0.00015) % (Math.PI*2);
+		this._pitch = clamp(this._pitch + mouse_y * m.value * (window.__otSens||1) * (mi.checked ? -0.00015 : 0.00015), -1.5, 1.5);
+		this._yaw = (this._yaw + mouse_x * m.value * (window.__otSens||1) * 0.00015) % (Math.PI*2);
 
 		// Acceleration in movement direction
 		this.a = vec3_mulf(
@@ -1415,7 +1416,7 @@ class entity_player_t extends entity_t {
 		// recoil (calculated from shoot_wait and weapon._reload) accounting
 		// for the current view yaw/pitch
 
-		r_draw(
+		weapon._sprite || r_draw(
 			vec3_add(
 				r_camera, 
 				vec3_rotate_yaw_pitch(
@@ -1434,6 +1435,7 @@ class entity_player_t extends entity_t {
 
 		h.textContent = this._health|0;
 		a.textContent = weapon._needs_ammo ? weapon._ammo : '∞';
+		window.__otWeaponTick && __otWeaponTick(weapon, shoot_wait, this._bob, this._weapon_index);
 
 		// Debug: a light around the player
 		// r_push_light(vec3_add(this.p, vec3(0,64,0)), 10, 255, 192, 32);
@@ -2229,13 +2231,12 @@ class entity_pickup_nails_t extends entity_pickup_t {
 	}
 
 	_pickup() {
+		let got = 0;
 		for (let w of game_entity_player._weapons) {
-			if (w instanceof(weapon_nailgun_t)) {
-				w._ammo += 50;
-				audio_play(sfx_pickup);
-				this._kill();
-			}
+			if (w instanceof(weapon_nailgun_t)) { w._ammo += 50; got = 1; }
+			if (w instanceof(weapon_machinegun_t)) { w._ammo += 40; got = 1; }
 		}
+		if (got) { audio_play(sfx_pickup); this._kill(); }
 	}
 }
 
@@ -2248,13 +2249,12 @@ class entity_pickup_grenades_t extends entity_pickup_t {
 	}
 
 	_pickup() {
+		let got = 0;
 		for (let w of game_entity_player._weapons) {
-			if (w instanceof(weapon_grenadelauncher_t)) {
-				w._ammo += 10;
-				audio_play(sfx_pickup);
-				this._kill();
-			}
+			if (w instanceof(weapon_grenadelauncher_t)) { w._ammo += 10; got = 1; }
+			if (w instanceof(weapon_sniper_t)) { w._ammo += 5; got = 1; }
 		}
+		if (got) { audio_play(sfx_pickup); this._kill(); }
 	}
 }
 
@@ -2354,6 +2354,53 @@ class weapon_grenadelauncher_t extends weapon_t {
 		this._projectile_speed = 900;
 	}
 }
+
+class entity_projectile_rifle_t extends entity_projectile_nail_t {
+	_did_collide_with_entity(other) {
+		this._kill();
+		other._receive_damage(this, 14);
+	}
+}
+
+class entity_projectile_sniper_t extends entity_projectile_nail_t {
+	_did_collide_with_entity(other) {
+		this._kill();
+		other._receive_damage(this, 160);
+		this._spawn_particles(3, 120, model_blood, 18, 0.6);
+	}
+}
+
+class weapon_machinegun_t extends weapon_t {
+	_init() {
+		this._texture = 4;
+		this._model = model_nailgun;
+		this._sound = sfx_nailgun_shoot;
+		this._ammo = 150;
+		this._reload = 0.1;
+		this._projectile_type = entity_projectile_rifle_t;
+		this._projectile_speed = 3200;
+		this._sprite = 'ak47';
+		this._name = 'AK-47';
+	}
+	_spawn_projectile(pos, yaw, pitch) {
+		super._spawn_projectile(pos, yaw + Math.random()*0.035 - 0.0175, pitch + Math.random()*0.035 - 0.0175);
+	}
+}
+
+class weapon_sniper_t extends weapon_t {
+	_init() {
+		this._texture = 7;
+		this._model = model_shotgun;
+		this._sound = sfx_shotgun_shoot;
+		this._ammo = 20;
+		this._reload = 1.2;
+		this._projectile_type = entity_projectile_sniper_t;
+		this._projectile_speed = 9000;
+		this._sprite = 'm24';
+		this._name = 'M24 저격총';
+	}
+}
+
 
 let
 game_tick = 0,

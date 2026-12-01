@@ -74,6 +74,34 @@
   #credit { position: absolute; bottom: 4px; right: 8px; font-size: 10px; opacity: .45; font-weight: normal; }
   body.playing #credit { display: none; }
   #f { display: none; }
+
+  /* 무기 스프라이트 (AK-47 / M24) */
+  .wsprite { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none;
+             image-rendering: auto; will-change: transform; }
+  .wsprite.on { display: block; }
+  #flash { position: absolute; width: 9%; aspect-ratio: 1; pointer-events: none; opacity: 0; border-radius: 50%;
+           background: radial-gradient(circle, #fffbe6 0%, #fde047 30%, rgba(251,146,60,.6) 55%, rgba(251,146,60,0) 72%);
+           transform: translate(-50%, -50%); mix-blend-mode: screen; }
+  #flash.show { opacity: 1; }
+  #wname { position: absolute; right: 3%; bottom: calc(3% + max(18px, 3vw) + 1.4em); font-size: max(11px, 1.1vw); color: #fde68a;
+           text-shadow: 0 2px 4px #000; display: none; }
+  body.playing #wname { display: block; }
+  #wslots { position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%); display: none; gap: 4px; font-size: max(10px, .9vw); }
+  body.playing #wslots { display: flex; }
+  #wslots span { padding: 2px 7px; border-radius: 5px; background: rgba(3,8,16,.55); border: 1px solid rgba(148,163,184,.35); color: #cbd5e1; }
+  #wslots span.cur { border-color: #fbbf24; color: #fde68a; background: rgba(120,53,15,.55); }
+
+  /* 저격 스코프 */
+  #scope { position: absolute; inset: 0; display: none; pointer-events: none;
+           background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) min(34vh, 28vw), #000 calc(min(34vh, 28vw) + 2px)); }
+  #scope::before, #scope::after { content: ""; position: absolute; background: rgba(0,0,0,.85); }
+  #scope::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+  #scope::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
+  #scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  body.scoped #scope { display: block; }
+  body.scoped #c { transform: scale(3); }
+  body.scoped .wsprite, body.scoped #aim { display: none !important; }
+  body.scoped #hud-score, body.scoped #wslots { opacity: .5; }
 </style>
 </head>
 <body>
@@ -84,12 +112,18 @@
     <div class="ts-brand">ONETORIA</div>
     <h1>Q1K3</h1>
     <div class="ts-start">클릭해서 시작</div>
-    <div class="ts-sub">WASD 이동 · 마우스 조준 · 좌클릭 사격 · Space/우클릭 점프 · Q/E·휠 무기 변경 · ESC 마우스 해제</div>
+    <div class="ts-sub">WASD 이동 · 마우스 조준 · 좌클릭 사격 · Space 점프 · 1~5·Q/E·휠 무기 변경<br/>🎯 M24 저격총: 우클릭 스코프(3배 줌) · 🔫 AK-47 기관총: 연사 · ESC 마우스 해제</div>
   </div>
   <div id="hud-score"><span>SCORE <b id="hs-score">0</b></span><span>KILLS <b id="hs-kills">0</b></span><span class="lv">E1M<span id="hs-level">1</span></span></div>
   <div id="aim"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
   <div id="hitx"></div>
   <div id="kill-pop"></div>
+  <img class="wsprite" id="ws-ak47" src="weapons/ak47.webp" alt="" />
+  <img class="wsprite" id="ws-m24" src="weapons/m24.webp" alt="" />
+  <div id="flash"></div>
+  <div id="scope"><i></i></div>
+  <div id="wname"></div>
+  <div id="wslots"></div>
   <div id="h"></div><div id="a"></div>
   <div id="msg"></div>
   <div id="opts">
@@ -104,7 +138,7 @@
     <label>반전 <input type="checkbox" id="mi"></label>
     <input id="f" type="button" value="FULLSCREEN">
   </div>
-  <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a></div>
+  <div id="credit">code: <a href="https://phoboslab.org" target="_blank" rel="noopener">phoboslab.org</a> (MIT) · music: <a href="http://no-fate.net" target="_blank" rel="noopener">no-fate.net</a> · AK-47: <a href="https://plewr.itch.io/psx-style-ak-47-model" target="_blank" rel="noopener">Plewr</a> (CC0) · M24: <a href="https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0" target="_blank" rel="noopener">Wonky</a> (CC BY 4.0)</div>
 </div>
 <script>
 (function () {
@@ -235,7 +269,8 @@
   window.__otWeaponSound = function (w) {
     var n = w && w.constructor && w.constructor.name;
     return n === "weapon_shotgun_t" ? overrides.shotgun_shoot : n === "weapon_nailgun_t" ? overrides.nailgun_shoot
-         : n === "weapon_grenadelauncher_t" ? overrides.grenade_shoot : null;
+         : n === "weapon_grenadelauncher_t" ? overrides.grenade_shoot
+         : n === "weapon_machinegun_t" ? overrides.rifle_shoot : n === "weapon_sniper_t" ? overrides.sniper_shoot : null;
   };
   window.__otBgm = function () {
     if (!manifest || !manifest.bgm || !ctxRef) return null;
@@ -245,9 +280,62 @@
     return true;
   };
 
+  // ---------------------------------------------------------------- 무기: 스프라이트 / 스코프 / 숫자키
+  var WNAMES = { weapon_shotgun_t: "샷건", weapon_machinegun_t: "AK-47", weapon_sniper_t: "M24 저격총",
+                 weapon_nailgun_t: "네일건", weapon_grenadelauncher_t: "유탄발사기" };
+  var curWeapon = null, scoped = false, lastSlots = "", lastFireWait = 0;
+  function setScope(on) {
+    scoped = !!on; document.body.classList.toggle("scoped", scoped); window.__otSens = scoped ? 0.3 : 1;
+    // 3배 확대 시 화면이 깨지지 않도록 스코프 동안만 렌더 해상도를 올림
+    if (scoped) { var c = $("c"); c.width = 1920; c.height = 1080; try { gl.viewport(0, 0, 1920, 1080); } catch (e) {} }
+    else applyRes(resSel.value);
+  }
+  window.__otScopeClick = function () {
+    if (!curWeapon || curWeapon.constructor.name !== "weapon_sniper_t") return false;
+    setScope(!scoped); return true;
+  };
+  window.__otWeaponTick = function (w, shootWait, bob, index) {
+    if (w !== curWeapon) { curWeapon = w; if (scoped && w.constructor.name !== "weapon_sniper_t") setScope(false); }
+    var sp = w._sprite;
+    var ak = $("ws-ak47"), m24 = $("ws-m24");
+    ak.classList.toggle("on", sp === "ak47"); m24.classList.toggle("on", sp === "m24");
+    var img = sp === "ak47" ? ak : sp === "m24" ? m24 : null;
+    var k = Math.max(0, Math.min(1, shootWait / (w._reload || 1)));
+    if (img) {
+      var kick = sp === "m24" ? k * k * 9 : k * 3.5;
+      var bx = Math.sin(bob) * 0.8, by = Math.abs(Math.cos(bob)) * 0.9;
+      img.style.transform = "translate(" + bx + "%," + (by + kick) + "%) rotate(" + (-kick * 0.6) + "deg)";
+    }
+    // 총구 화염: 방금 쏜 경우
+    var fired = shootWait > (w._reload || 1) * 0.75 && shootWait > lastFireWait + 0.0001;
+    lastFireWait = shootWait;
+    var fl = $("flash");
+    if (fired && img && !scoped) {
+      // 16:9 이미지가 컨테이너 안에서 letterbox 되므로 실제 그려진 영역 기준으로 위치 계산
+      var G = $("g"), W = G.clientWidth, H = G.clientHeight, iw = Math.min(W, H * 16 / 9), ih = iw * 9 / 16;
+      var mx = sp === "ak47" ? 0.589 : 0.575, my = sp === "ak47" ? 0.574 : 0.575;
+      fl.style.left = ((W - iw) / 2 + iw * mx) + "px"; fl.style.top = ((H - ih) / 2 + ih * my) + "px";
+      fl.classList.add("show"); setTimeout(function () { fl.classList.remove("show"); }, 45);
+    }
+    $("wname").textContent = WNAMES[w.constructor.name] || "";
+    try {
+      var list = game_entity_player._weapons, html = "";
+      for (var i = 0; i < list.length; i++) html += '<span class="' + (i === index ? "cur" : "") + '">' + (i + 1) + " " + (WNAMES[list[i].constructor.name] || "?") + "</span>";
+      if (html !== lastSlots) { $("wslots").innerHTML = html; lastSlots = html; }
+    } catch (e) {}
+  };
+  document.addEventListener("keydown", function (e) {
+    if (e.code.indexOf("Digit") !== 0) return;
+    var n = parseInt(e.code.slice(5), 10) - 1;
+    try { if (game_entity_player && n >= 0 && n < game_entity_player._weapons.length) game_entity_player._weapon_index = n; } catch (x) {}
+  });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  var _origHook = window.__qHook;
+  window.__qHook = function (ev, arg) { if (ev === "death" || ev === "end" || ev === "init") setScope(false); return _origHook(ev, arg); };
+
   window.__Q_READY = 1;
 })();
 </script>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

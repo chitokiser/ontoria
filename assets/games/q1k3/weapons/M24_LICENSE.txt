@@ -1,0 +1,11 @@
+Model Information:
+* title:	Sniper Rifle M24
+* source:	https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0
+* author:	Wonky (https://sketchfab.com/karpenkoilya2003)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Sniper Rifle M24" (https://sketchfab.com/3d-models/sniper-rifle-m24-7d547bf2ec954b2eb5439117fc516ee0) by Wonky (https://sketchfab.com/karpenkoilya2003) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
