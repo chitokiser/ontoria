@@ -102,6 +102,25 @@
         <div id="settingsList"></div>
       </section>
 
+      <!-- Developer Partner Applications -->
+      <section class="card" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <h2 style="font-size:1.15rem;">🎮 개발자 파트너 신청 <span class="font-mono text-gold" style="font-size:0.78rem;">(등록 시 참가 GP 30% 수익 공유)</span></h2>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="devStatusFilter" class="form-control" style="width:auto; padding:6px 10px;">
+              <option value="">전체</option>
+              <option value="PENDING_REVIEW" selected>검토 대기</option>
+              <option value="APPROVED">승인</option>
+              <option value="ON_HOLD">보류</option>
+              <option value="REJECTED">반려</option>
+            </select>
+            <button id="devRefreshBtn" class="btn btn-ghost btn-sm" type="button">↻</button>
+          </div>
+        </div>
+        <div id="devCounts" class="font-mono" style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;"></div>
+        <div id="devAppsList"><div style="color:var(--text-muted);">불러오는 중...</div></div>
+      </section>
+
       <!-- USDT Withdrawal Orders -->
       <section class="card" style="margin-bottom:20px;">
         <h2 style="font-size:1.15rem; margin-bottom:14px;">💵 P → USDT 출금 정산 신청 관리</h2>
@@ -312,7 +331,62 @@
       loadAdmin();
     });
 
+    const DEV_STATUS = { PENDING_REVIEW: "검토 대기", APPROVED: "승인", ON_HOLD: "보류", REJECTED: "반려" };
+    async function loadDevApps() {
+      const box = document.getElementById("devAppsList");
+      const status = document.getElementById("devStatusFilter").value;
+      const { data, error } = await supabase.rpc("admin_list_dev_applications", { p_status: status || null, p_limit: 200 });
+      if (error || !data?.ok) {
+        box.innerHTML = `<div style="color:var(--text-muted);">불러오지 못했습니다: ${esc(error?.message || data?.error || "")}</div>`;
+        return;
+      }
+      const c = data.counts || {};
+      document.getElementById("devCounts").textContent =
+        Object.keys(DEV_STATUS).map((k) => `${DEV_STATUS[k]} ${c[k] || 0}`).join(" · ");
+      const items = data.items || [];
+      box.innerHTML = items.length ? items.map((d) => {
+        const url = /^https?:\/\//i.test(d.repo_or_desc || "") ? d.repo_or_desc : "";
+        return `
+        <div class="ad-row" style="align-items:flex-start;">
+          <div style="min-width:0; flex:1;">
+            <div><span class="font-mono text-cyan">${esc(d.ticket)}</span>
+              <strong style="margin-left:6px;">${esc(d.studio_name)}</strong>
+              ${d.game_title ? `· 🎮 ${esc(d.game_title)}` : ""}
+              <span class="font-mono" style="font-size:0.74rem; margin-left:6px; color:var(--text-muted);">[${esc(DEV_STATUS[d.status] || d.status)}]</span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">
+              ✉️ <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>
+              ${d.contact_handle ? ` · 💬 ${esc(d.contact_handle)}` : ""}
+              · ${esc(d.engine || "-")} ${d.genre ? `· ${esc(d.genre)}` : ""} ${d.platforms ? `· ${esc(d.platforms)}` : ""}
+            </div>
+            ${d.repo_or_desc ? `<div style="font-size:0.78rem; margin-top:2px; word-break:break-all;">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>` : esc(d.repo_or_desc)}</div>` : ""}
+            ${d.message ? `<div style="font-size:0.8rem; color:var(--text-secondary); margin-top:4px; white-space:pre-wrap;">${esc(d.message)}</div>` : ""}
+            ${d.admin_memo ? `<div style="font-size:0.74rem; color:var(--text-gold, #f5c451); margin-top:4px;">📝 ${esc(d.admin_memo)}</div>` : ""}
+            <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${new Date(d.created_at).toLocaleString("ko-KR")}</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            ${["APPROVED", "ON_HOLD", "REJECTED"].filter((s) => s !== d.status).map((s) => `
+              <button class="btn ${s === "APPROVED" ? "btn-gold" : "btn-ghost"} btn-sm dev-act" data-id="${esc(d.id)}" data-st="${s}" type="button">${DEV_STATUS[s]}</button>
+            `).join("")}
+          </div>
+        </div>`;
+      }).join("") : `<div style="color:var(--text-muted);">해당 상태의 신청이 없습니다.</div>`;
+
+      box.querySelectorAll(".dev-act").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const memo = window.prompt(`${DEV_STATUS[b.dataset.st]} 처리 메모 (선택)`, "") ?? null;
+          if (memo === null) return;
+          const { data: r, error: e } = await supabase.rpc("admin_update_dev_application", { p_id: b.dataset.id, p_status: b.dataset.st, p_memo: memo });
+          showToast(r?.ok ? `✅ ${DEV_STATUS[b.dataset.st]} 처리 완료` : `❌ ${e?.message || r?.error || "오류"}`);
+          loadDevApps();
+        });
+      });
+    }
+    document.getElementById("devStatusFilter").addEventListener("change", loadDevApps);
+    document.getElementById("devRefreshBtn").addEventListener("click", loadDevApps);
+
     loadAdmin();
+    loadDevApps();
   </script>
 </body>
 </html>

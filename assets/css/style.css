@@ -2854,3 +2854,335 @@ a.vault-plate-chain:hover { background: rgba(0, 229, 255, 0.12); }
 @media (max-width: 960px) {
   .hero-visual > .vault { margin-top: 8px; margin-bottom: 0; }
 }
+
+
+/* ---- Developer partner form ---- */
+.dev-revshare{display:flex;gap:14px;align-items:center;padding:14px 16px;margin-bottom:18px;border-radius:14px;
+  border:1px solid rgba(245,196,81,.45);background:linear-gradient(135deg,rgba(245,196,81,.14),rgba(0,229,255,.06));}
+.dev-revshare-big{font-family:Orbitron,sans-serif;font-weight:900;font-size:2rem;line-height:1;color:#f5c451;flex:0 0 auto;
+  text-shadow:0 0 18px rgba(245,196,81,.45);}
+.dev-revshare strong{display:block;font-size:.95rem;margin-bottom:3px;}
+.dev-revshare p{margin:0;font-size:.82rem;color:var(--text-secondary);line-height:1.5;}
+.dev-revshare b{color:#f5c451;}
+.dev-platforms{display:flex;flex-wrap:wrap;gap:8px;}
+.dev-platforms label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--border-subtle,rgba(255,255,255,.14));font-size:.82rem;margin:0;}
+.dev-platforms label:has(input:checked){border-color:var(--border-cyan,#00e5ff);background:rgba(0,229,255,.08);}
+.dev-platforms input{accent-color:#00e5ff;}
+.dev-consent{display:flex;gap:8px;align-items:flex-start;font-size:.8rem;color:var(--text-secondary);margin:4px 0 14px;cursor:pointer;line-height:1.5;}
+.dev-consent input{margin-top:3px;accent-color:#00e5ff;flex:0 0 auto;}
+.dev-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden;}
+#devPartnerForm textarea.form-control{resize:vertical;min-height:84px;}
+@media (max-width:640px){.dev-revshare{flex-direction:column;align-items:flex-start;gap:6px}.dev-revshare-big{font-size:1.6rem}}
+
+/* ============================================================
+   Hero v3 — 정돈된 히어로 (좌: 메시지, 우: 금고 + 게임 DAO)
+   ============================================================ */
+.hero.hero-v3 {
+  min-height: auto;
+  padding: 72px 0 88px;
+}
+.hero-v3 .hero-grid {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 72px;
+  align-items: center;
+}
+.hero-v3 .hero-copy { min-width: 0; }
+
+.hero-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 7px 14px 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  background: rgba(16, 185, 129, 0.07);
+  color: #a7f3d0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.hero-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16), 0 0 12px rgba(16, 185, 129, 0.8);
+}
+
+.hero-v3 .hero-title {
+  margin: 26px 0 22px;
+  font-size: clamp(2.6rem, 4.9vw, 4.15rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: #f8fafc;
+}
+.hero-title-accent {
+  color: var(--cyan);
+  text-shadow: 0 0 42px rgba(0, 229, 255, 0.28);
+}
+.hero-v3 .hero-desc {
+  max-width: 33em;
+  margin-bottom: 34px;
+  color: #a3b1c6;
+  font-size: 1.06rem;
+  line-height: 1.75;
+}
+
+.hero-v3 .hero-cta-group {
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 40px;
+}
+.hero-v3 .hero-cta-main {
+  padding: 15px 30px;
+  font-size: 1.02rem;
+  box-shadow: 0 10px 30px rgba(245, 197, 66, 0.28);
+}
+.hero-cta-sub {
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 0.98rem;
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 229, 255, 0.5);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1.5px;
+}
+.hero-cta-sub:hover { color: var(--cyan); text-decoration-color: var(--cyan); }
+
+.hero-v3 .hero-tournament-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+.hero-tournament-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(245, 197, 66, 0.12);
+  border: 1px solid rgba(245, 197, 66, 0.3);
+  font-size: 1.15rem;
+}
+.hero-v3 .hero-tournament-copy { gap: 3px; }
+.hero-v3 .hero-tournament-copy strong { font-size: 0.95rem; color: #f8fafc; }
+.hero-v3 .hero-tournament-note { font-size: 0.78rem; color: #8494ab; }
+.hero-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hero-mini-btn:hover { border-color: rgba(0, 229, 255, 0.55); color: var(--cyan); }
+.hero-mini-btn.is-primary { border-color: transparent; background: var(--gold); color: #111827; }
+.hero-mini-btn.is-primary:hover { background: var(--gold-light); color: #111827; }
+
+.hero-v3 .hero-metrics {
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 0;
+  margin: 30px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-v3 .metric-item {
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 18px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-v3 .metric-item:first-child { padding-left: 0; border-left: 0; }
+.hero-v3 .metric-value {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.7vw, 1.45rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f8fafc;
+}
+.hero-v3 .metric-value.text-gold { color: var(--gold); }
+.hero-v3 .metric-label { margin: 0; font-size: 0.78rem; color: #7c8aa0; }
+
+/* 우측: 금고 */
+.hero-v3 .hero-visual { gap: 22px; }
+.hero-v3 .vault { max-width: 430px; margin-bottom: 0; }
+.hero-v3 .vault-body { padding: 30px 26px 22px; }
+.hero-v3 .vault-door { width: 74%; }
+.hero-v3 .vault-plate { margin-top: 20px; padding: 12px 14px; }
+.hero-v3 .vault-plate-title { letter-spacing: 0.08em; font-size: 0.8rem; }
+.hero-v3 .vault-readout { grid-template-columns: 1fr; gap: 6px; }
+.hero-v3 .vault-readout > div {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hero-v3 .vault-readout-label { font-size: 0.74rem; flex: 0 0 auto; }
+.hero-v3 .vault-readout-value {
+  font-size: 0.9rem;
+  white-space: normal;
+  overflow: visible;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.vault-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.vault-action {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid;
+  text-decoration: none;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.vault-action.is-withdraw { border-color: rgba(0, 229, 255, 0.4); background: rgba(0, 229, 255, 0.07); }
+.vault-action.is-deposit { border-color: rgba(245, 197, 66, 0.45); background: rgba(245, 197, 66, 0.08); }
+.vault-action:hover,
+.vault-action:focus-visible { transform: translateY(-1px); box-shadow: none; outline: none; }
+.vault-action.is-withdraw:hover,
+.vault-action.is-withdraw:focus-visible { background: rgba(0, 229, 255, 0.14); border-color: var(--cyan); }
+.vault-action.is-deposit:hover,
+.vault-action.is-deposit:focus-visible { background: rgba(245, 197, 66, 0.16); border-color: var(--gold); }
+.vault-action:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vault-action-title { color: #f8fafc; font-size: 0.95rem; font-weight: 800; }
+.vault-action.is-withdraw .vault-action-title { color: #a5f3fc; }
+.vault-action.is-deposit .vault-action-title { color: var(--gold-light); }
+.vault-action-sub { color: #8494ab; font-size: 0.72rem; line-height: 1.4; }
+.vault-formula {
+  margin: 10px 0 0;
+  text-align: center;
+  color: #5f6f86;
+  font-size: 0.72rem;
+}
+
+/* 우측: 게임 DAO 카드 */
+.hero-v3 .hero-dao-card { width: 100%; max-width: 430px; padding: 18px; }
+.hero-v3 .hero-dao-card-header { align-items: center; margin-bottom: 14px; }
+.hero-v3 .hero-dao-card-title { font-size: 1rem; color: #f1f5f9; }
+.hero-v3 .hero-mascot-mark img { width: 44px; height: 44px; border-radius: 12px; }
+.hero-v3 .hero-game-caption strong,
+.hero-v3 .hero-game-caption small { font-family: var(--font-body); letter-spacing: 0; }
+.hero-v3 .hero-game-caption strong { font-size: 0.86rem; font-weight: 800; }
+.hero-v3 .hero-dao-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border: 0;
+  background: none;
+}
+.hero-v3 .hero-dao-steps::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold), var(--cyan), var(--emerald));
+  opacity: 0.7;
+}
+.hero-v3 .hero-dao-step { align-items: flex-start; text-align: left; padding: 0; background: none; border: 0; }
+.hero-v3 .hero-dao-step strong { font-family: var(--font-body); font-size: 0.88rem; letter-spacing: 0; color: #f8fafc; }
+.hero-v3 .hero-dao-step small { font-size: 0.72rem; color: #7c8aa0; }
+
+@media (max-width: 1100px) {
+  .hero-v3 .hero-grid { gap: 44px; }
+}
+@media (max-width: 900px) {
+  .hero-v3 .hero-grid { grid-template-columns: 1fr; gap: 48px; }
+  .hero-v3 .hero-visual { align-items: center; }
+}
+@media (max-width: 680px) {
+  .hero.hero-v3 { padding: 32px 0 56px; }
+  .hero-v3 .hero-title { margin: 18px 0 14px; font-size: clamp(1.95rem, 8.6vw, 2.5rem); line-height: 1.16; }
+  .hero-v3 .hero-desc { font-size: 0.96rem; margin-bottom: 26px; }
+  .hero-v3 .hero-cta-group { gap: 18px; margin-bottom: 28px; }
+  .hero-v3 .hero-cta-main { flex: 1 1 100%; justify-content: center; text-align: center; }
+  .hero-cta-sub { margin: 0 auto; }
+  .hero-v3 .hero-tournament-card { grid-template-columns: auto minmax(0, 1fr); }
+  .hero-v3 .hero-tournament-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .hero-mini-btn { justify-content: center; }
+  .hero-v3 .hero-metrics { grid-template-columns: 1.35fr 1fr 1fr; }
+  .hero-v3 .metric-item { padding: 0 10px; }
+  .hero-v3 .metric-value { font-size: 1rem; }
+  .hero-v3 .metric-label { font-size: 0.7rem; }
+  .hero-v3 .vault { max-width: 380px; }
+  .hero-v3 .vault-body { padding: 22px 16px 16px; }
+  .hero-v3 .vault-action { padding: 11px 12px; }
+}
+
+/* ============================================================
+   모바일 가로 흔들림 방지 (iOS는 body overflow-x:hidden 만으로 막히지 않음)
+   ============================================================ */
+@supports (overflow-x: clip) {
+  html, body { overflow-x: clip; }
+}
+@media (max-width: 900px) {
+  .nav-actions { flex-wrap: nowrap; }
+  .nav-brand { overflow: hidden; }
+}
+
+/* 상단 메뉴 반응형: 메뉴가 화면보다 넓어져 가로로 밀리던 문제 수정 */
+@media (max-width: 1600px) {
+  .nav-brand-sub { display: none; }
+  .nav-cta-desktop { display: none; }
+}
+@media (max-width: 1280px) {
+  .nav-links { display: none; }
+  .mobile-menu-btn { display: inline-flex; }
+  .mobile-only-nav { display: block; width: 100%; }
+  .nav-links.mobile-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    background: #050a16;
+    padding: 20px 24px 24px;
+    border-bottom: 1px solid var(--border-gold);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
+  }
+  .nav-links.mobile-open a { display: block; padding: 8px 4px; font-size: 1rem; }
+}
+@media (max-width: 520px) {
+  .db-dot-badge { display: none; }
+}
+
+/* 금고 하단 볼트가 출금·충전 버튼을 가리지 않도록 */
+.hero-v3 .vault-body { padding-bottom: 30px; }
+.hero-v3 .vault-bolt.b3,
+.hero-v3 .vault-bolt.b4 { bottom: 9px; }
+@media (max-width: 680px) {
+  .hero-v3 .vault-body { padding-bottom: 28px; }
+}

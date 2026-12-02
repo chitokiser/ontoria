@@ -451,18 +451,31 @@ function initForms() {
     }
   });
 
-  // Developer Partner Form
+  // Developer Partner Form (validated RPC: submit_dev_application)
   const devForm = document.getElementById("devPartnerForm");
-  devForm.addEventListener("submit", async (e) => {
+  const DEV_BTN_LABEL = "SDK 파트너 신청서 제출하기";
+  const DEV_ERRORS = {
+    STUDIO_REQUIRED: "스튜디오 / 개발자명을 2자 이상 입력해 주세요.",
+    EMAIL_INVALID: "올바른 이메일 주소를 입력해 주세요.",
+    CONSENT_REQUIRED: "개인정보 수집·이용 동의에 체크해 주세요.",
+    TOO_MANY_FOR_EMAIL: "같은 이메일로 24시간 내 3건까지만 신청할 수 있습니다. 잠시 후 다시 시도해 주세요.",
+    BUSY: "신청이 몰리고 있습니다. 몇 분 뒤 다시 시도해 주세요."
+  };
+  devForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("devSubmitBtn");
-    const studioName = document.getElementById("devStudio").value.trim();
-    const email = document.getElementById("devEmail").value.trim();
-    const engine = document.getElementById("devEngine").value;
-    const repoOrDesc = document.getElementById("devRepo").value.trim();
+    const val = (id) => (document.getElementById(id)?.value || "").trim();
+    const studioName = val("devStudio");
+    const email = val("devEmail");
+    const consent = document.getElementById("devConsent")?.checked || false;
+    const platforms = [...devForm.querySelectorAll('input[name="devPlatform"]:checked')].map((c) => c.value).join(", ");
+
+    if (studioName.length < 2) return setFeedback("devFeedback", "error", DEV_ERRORS.STUDIO_REQUIRED);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return setFeedback("devFeedback", "error", DEV_ERRORS.EMAIL_INVALID);
+    if (!consent) return setFeedback("devFeedback", "error", DEV_ERRORS.CONSENT_REQUIRED);
 
     if (!isConfigured || !supabase) {
-      setFeedback("devFeedback", "error", "⚙️ Supabase 프로젝트 URL과 anon key 설정 후 파트너 신청 저장이 활성화됩니다.");
+      setFeedback("devFeedback", "error", "⚙️ Supabase 설정 후 파트너 신청 저장이 활성화됩니다.");
       return;
     }
 
@@ -470,26 +483,42 @@ function initForms() {
     btn.textContent = "제출 중...";
 
     try {
-      const { error } = await supabase.from("onetoria_dev_applications").insert({
-        studio_name: studioName,
-        email,
-        engine,
-        repo_or_desc: repoOrDesc,
-        user_id: currentUser?.id || null,
-        status: "PENDING_REVIEW"
+      const { data, error } = await supabase.rpc("submit_dev_application", {
+        p_studio_name: studioName,
+        p_email: email,
+        p_engine: val("devEngine"),
+        p_game_title: val("devGameTitle"),
+        p_genre: val("devGenre"),
+        p_platforms: platforms,
+        p_repo_or_desc: val("devRepo"),
+        p_contact_handle: val("devContact"),
+        p_message: val("devMessage"),
+        p_consent: consent,
+        p_hp: val("devWebsite")
       });
-
-      if (error) throw error;
-
-      setFeedback("devFeedback", "success", "✅ 개발자 파트너 신청이 Supabase DB에 정상 접수되었습니다!");
-      showToast("🎮 게임 개발자 파트너 신청이 저장되었습니다!");
+      if (error) {
+        if (/function|schema cache|PGRST202/i.test(error.message || "") || error.code === "PGRST202") {
+          throw new Error("신청 접수 기능을 준비 중입니다. 잠시 후 다시 시도해 주세요.");
+        }
+        throw error;
+      }
+      if (!data?.ok) {
+        setFeedback("devFeedback", "error", DEV_ERRORS[data?.error] || `제출하지 못했습니다 (${data?.error || "UNKNOWN"}).`);
+        return;
+      }
+      setFeedback(
+        "devFeedback",
+        "success",
+        `✅ 신청이 접수되었습니다. 접수번호: ${data.ticket} — 검토 후 ${email} 로 연락드립니다.`
+      );
+      showToast(`🎮 파트너 신청 접수 완료 (${data.ticket})`);
       devForm.reset();
     } catch (err) {
       console.error("[Dev Form Error]", err);
       setFeedback("devFeedback", "error", `제출 중 오류가 발생했습니다: ${err.message}`);
     } finally {
       btn.disabled = false;
-      btn.textContent = "SDK 파트너 신청서 제출하기";
+      btn.textContent = DEV_BTN_LABEL;
     }
   });
 }

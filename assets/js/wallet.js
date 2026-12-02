@@ -193,7 +193,7 @@ function injectStyles() {
     .owl-w:hover{border-color:#00e5ff}
     .owl-w img{width:28px;height:28px;border-radius:8px}
     .owl-close{margin-top:12px;width:100%;padding:9px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:#cbd5e1;cursor:pointer;font-family:inherit}
-    @media (max-width:520px){.owl-btn .owl-label{display:none}.owl-menu{right:-60px}}
+    @media (max-width:520px){.owl-btn .owl-label,.owl-btn .owl-a1{display:none}.owl-btn{padding:7px 10px}.owl-menu{position:fixed;left:12px;right:12px;top:66px;width:auto;max-height:calc(100vh - 80px);overflow:auto}}
   `;
   document.head.appendChild(st);
 }
@@ -230,7 +230,7 @@ function renderNav() {
     btn.title = "opBNB 지갑 연결";
   } else {
     btn.className = "owl-btn " + (s.isOpbnb ? "on" : "warn");
-    btn.innerHTML = `<span class="owl-dot"></span><span class="font-mono">${short(s.address)}</span>`;
+    btn.innerHTML = `<span class="owl-dot"></span><span class="font-mono"><span class="owl-a1">${s.address.slice(0, 6)}</span>…${s.address.slice(-4)}</span>`;
     btn.title = `${s.walletName || "지갑"} · ${s.address}${s.isOpbnb ? " · opBNB" : " · 네트워크 전환 필요"}`;
   }
   if (document.getElementById("owlMenu")) { document.getElementById("owlMenu").remove(); toggleMenu(); }

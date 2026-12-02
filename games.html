@@ -97,6 +97,19 @@
     .daily-step span { color: var(--text-secondary); font-size: 0.74rem; }
     .daily-note { margin-top: 10px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5; }
 
+    /* 기기 적합도 배지 & 필터 */
+    .g-dev { align-self: flex-start; font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-top: -2px;
+             backdrop-filter: blur(6px); text-shadow: none; }
+    .g-dev-both { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.55); }
+    .g-dev-pcrec { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.55); }
+    .g-dev-pc { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.55); }
+    .dev-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 0.8rem; }
+    .dev-bar button { font: inherit; font-weight: 800; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+                      background: rgba(5, 14, 34, 0.78); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .dev-bar button.on { color: #0b1220; background: var(--gold-light, #fde68a); border-color: transparent; }
+    .dev-bar .dev-me { margin-left: auto; color: #94a3b8; font-size: 0.76rem; }
+    .g-card.dev-dim { opacity: 0.45; filter: grayscale(0.6); }
+    .g-card.dev-hide { display: none; }
     .hub-sec-title {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
       font-size: 1.25rem; font-weight: 800; margin: 34px 0 16px;
@@ -316,13 +329,23 @@
       <span class="font-mono text-cyan" style="font-size: 0.78rem;">GP 보상 모드 (100~2,000 GP · 최대 ×5) + 무료 연습</span>
     </div>
 
+    <div class="dev-bar" id="devBar">
+      <button type="button" data-f="all" class="on">전체</button>
+      <button type="button" data-f="mobile">📱 모바일에서 가능</button>
+      <button type="button" data-f="pc">🖥️ PC 전용·권장</button>
+      <span class="g-dev g-dev-both">📱🖥️ 모바일·PC 모두</span>
+      <span class="g-dev g-dev-pcrec">🖥️ PC 권장 · 📱 가능</span>
+      <span class="g-dev g-dev-pc">🖥️ PC 전용</span>
+      <span class="dev-me" id="devMe"></span>
+    </div>
     <div class="hub-grid">
-      <a class="g-card native" href="./games/tetris.html" style="--card-bg: url('./assets/games/cards/tetris.svg');">
+      <a class="g-card native" data-dev="both" href="./games/tetris.html" style="--card-bg: url('./assets/games/cards/tetris.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🧱</span>
           <span class="g-pill">💣폭파 · ❄️슬로우 · ⚡I</span>
         </div>
         <h3>ONETORIA 네온 테트리스</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>SRS 회전·홀드·고스트·NEXT 3개와 2줄폭파·슬로우·I-블록 특수 아이템, 콤보·B2B 보너스 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -330,12 +353,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/2048.html" style="--card-bg: url('./assets/games/cards/2048.svg');">
+      <a class="g-card native" data-dev="both" href="./games/2048.html" style="--card-bg: url('./assets/games/cards/2048.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🔢</span>
           <span class="g-pill">🔨망치 · ↩️되돌리기 · 🔀섞기</span>
         </div>
         <h3>ONETORIA 2048</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>연속 합치기 콤보, ✨행운 칸 보너스, 512/1024/2048 파티(×2) 및 망치·되돌리기·섞기 아이템 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -343,12 +367,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/suika.html" style="--card-bg: url('./assets/games/cards/suika.svg');">
+      <a class="g-card native" data-dev="both" href="./games/suika.html" style="--card-bg: url('./assets/games/cards/suika.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🍉</span>
           <span class="g-pill">🔨망치 · 🌀섞기 · 🎲교체</span>
         </div>
         <h3>ONETORIA 수이카 과일 합치기</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>🍒→🍉 11단계 물리 과일 머지! 2초 콤보(최대 ×3), 수박 파티(×2)와 망치·섞기·교체 아이템 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -356,12 +381,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/memory.html" style="--card-bg: url('./assets/games/cards/memory.svg');">
+      <a class="g-card native" data-dev="both" href="./games/memory.html" style="--card-bg: url('./assets/games/cards/memory.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🧠</span>
           <span class="g-pill">4×6 · 2초 타이머</span>
         </div>
         <h3>ONETORIA 스피드 기억력</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>4×6(24장) 카드 매칭! 2초 선택 타이머, 연속 콤보 보너스, 60초 올클리어 보너스(20실수 게임오버).</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -369,12 +395,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/bankpanic.html" style="--card-bg: url('./assets/games/bank-panic/background.png');">
+      <a class="g-card native" data-dev="both" href="./games/bankpanic.html" style="--card-bg: url('./assets/games/bank-panic/background.png');">
         <div class="g-card-top">
           <span class="g-card-icon">🤠</span>
           <span class="g-pill">⚡퀵드로우 · 🔥피버 ×2</span>
         </div>
         <h3>ONETORIA 뱅크 패닉</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>서부 은행 4개 문 방어! 무법자 즉시 사격(0.5초 퀵드로우), 시민 금화 보호, 모자 연타, 5콤보 피버(×2).</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -382,12 +409,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/relay.html" style="--card-bg: url('./assets/games/cards/relay.svg');">
+      <a class="g-card native" data-dev="both" href="./games/relay.html" style="--card-bg: url('./assets/games/cards/relay.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🏃</span>
           <span class="g-pill">400m · 5대 스킬</span>
         </div>
         <h3>ONETORIA 이어달리기 400m</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>14명 주자 중 4명 팀을 구성해 6팀과 겨루는 400m 릴레이! 걸기·사과·부스트·스퍼트·강철몸 스킬 &amp; 연타 부스트.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -395,12 +423,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/billiards.html" style="--card-bg: url('./assets/games/cards/billiards.svg');">
+      <a class="g-card native" data-dev="both" href="./games/billiards.html" style="--card-bg: url('./assets/games/cards/billiards.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🎱</span>
           <span class="g-pill">S티어 · 7개 모드</span>
         </div>
         <h3>ONETORIA 당구장</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>3쿠션·사구·리브레·9볼·8볼·스누커·15볼 리얼 물리 당구! 당점(스핀)·파워 조절·기회 5번 도전.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -408,12 +437,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/shmup.html" style="--card-bg: url('./assets/games/cards/shmup.svg');">
+      <a class="g-card native" data-dev="both" href="./games/shmup.html" style="--card-bg: url('./assets/games/cards/shmup.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🚀</span>
           <span class="g-pill">우주 아레나 · js13k · MIT</span>
         </div>
         <h3>래디어스 레이드 우주 슈팅</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>끝없이 몰려오는 적 13종을 파워업 5종으로 쓸어버리는 우주 아레나 슈팅! 마우스 조준·WASD 이동, 휴대폰 터치 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -421,13 +451,14 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/1942.html" style="--card-bg: url('./assets/games/1942/images/pacific_bg.jpg');">
+      <a class="g-card native" data-dev="both" href="./games/1942.html" style="--card-bg: url('./assets/games/1942/images/pacific_bg.jpg');">
         <img class="g-card-accent" src="./assets/games/1942/images/super_ace.png" alt="" aria-hidden="true" />
         <div class="g-card-top">
           <span class="g-card-icon">✈️</span>
           <span class="g-pill">클래식 1942 · 보스 폭격기</span>
         </div>
         <h3>ONETORIA 1942 아케이드</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>항공모함 이륙, P-38 라이트닝 공중제비(Loop) 회피, 빨간 편대 POW 파워업(쿼드건·윙맨·폭탄), 초대형 보스 폭격기 결전!</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -435,13 +466,14 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/bubblebobble.html" style="--card-bg: url('./assets/games/cards/bubblebobble.svg');">
+      <a class="g-card native" data-dev="both" href="./games/bubblebobble.html" style="--card-bg: url('./assets/games/cards/bubblebobble.svg');">
         <img class="g-card-accent" src="./assets/games/bubblebobble/BubbleCharacter.png" alt="" aria-hidden="true" style="height:56px; top:52px;" />
         <div class="g-card-top">
           <span class="g-card-icon">🫧</span>
           <span class="g-pill">클래식 버블보블 · 99라운드</span>
         </div>
         <h3>ONETORIA 버블보블</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>버블룬·보블룬으로 거품을 쏴 몬스터를 가두고 연쇄 터뜨리기! 버블 점프·과일 보너스·99개 클래식 아레나 라운드 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -449,12 +481,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/wonderboy.html" style="--card-bg: url('./assets/games/wonderboy/sprites/menu1.png');">
+      <a class="g-card native" data-dev="both" href="./games/wonderboy.html" style="--card-bg: url('./assets/games/wonderboy/sprites/menu1.png');">
         <div class="g-card-top">
           <span class="g-card-icon">🪓</span>
           <span class="g-pill">클래식 원더보이 · 스케이트보드</span>
         </div>
         <h3>ONETORIA 원더보이</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>과일로 바이탈리티를 유지하고 알을 깨 스케이트보드·돌도끼·무적 천사를 얻어 4구간 정글 코스를 질주하는 클래식 아케이드!</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -462,12 +495,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/fps.html" style="--card-bg: url('./assets/games/cards/fps.svg');">
+      <a class="g-card native" data-dev="pc" href="./games/fps.html" style="--card-bg: url('./assets/games/cards/fps.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🔫</span>
           <span class="g-pill">RETRO FPS · js13k · MIT</span>
         </div>
         <h3>Q1K3 레트로 FPS</h3>
+        <span class="g-dev g-dev-pc" title="키보드·마우스가 필요해 모바일에서는 조작할 수 없음">🖥️ PC 전용</span>
         <p>퀘이크에 바치는 13KB 초소형 FPS! 샷건·네일건·유탄발사기로 2개 레벨의 괴물 5종을 처치하세요. 2초 만에 시작 (PC 전용)</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -475,13 +509,14 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/fighter.html" style="--card-bg: url('./assets/games/fighter/arenas/arena0.png');">
+      <a class="g-card native" data-dev="both" href="./games/fighter.html" style="--card-bg: url('./assets/games/fighter/arenas/arena0.png');">
         <img class="g-card-accent" src="./assets/games/fighter/raiden/stand/0.png" alt="" aria-hidden="true" style="height:90px; top:32px; right:16px;" />
         <div class="g-card-top">
           <span class="g-card-icon">🥊</span>
           <span class="g-pill">8인 실사 격투 · 14종 기술</span>
         </div>
         <h3>ONETORIA 모탈 아레나 격투</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>Sub-Zero · Raiden · Liu Kang · Kitana 등 8인 실사 격투! 앉아·공중 공격, 장풍, 가드 브레이크, 초필살기 콤보 연승전.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -489,12 +524,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/hexgl.html" style="--card-bg: url('./assets/games/hexgl/cover.jpg');">
+      <a class="g-card native" data-dev="both" href="./games/hexgl.html" style="--card-bg: url('./assets/games/hexgl/cover.jpg');">
         <div class="g-card-top">
           <span class="g-card-icon">🏎️</span>
           <span class="g-pill">3D WebGL · AI 배틀 레이싱</span>
         </div>
         <h3>ONETORIA HexGL 3D 레이싱</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>5대 AI 라이벌과 3D 네온 시티 서킷 배틀! 락온 유도 미사일·플라즈마 포·트랙 아이템·신스웨이브 BGM 지원.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -502,12 +538,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/dogfight.html" style="--card-bg: url('./assets/games/dogfight/preview.jpg');">
+      <a class="g-card native" data-dev="pcrec" href="./games/dogfight.html" style="--card-bg: url('./assets/games/dogfight/preview.jpg');">
         <div class="g-card-top">
           <span class="g-card-icon">✈️</span>
           <span class="g-pill">3D F-22 · 항모 착함 · 코브라</span>
         </div>
         <h3>ONETORIA F-22 3D 도그파이트</h3>
+        <span class="g-dev g-dev-pcrec" title="모바일 터치 조작은 있지만 3D가 무겁고 조작이 많아 PC를 권장">🖥️ PC 권장 · 📱 가능</span>
         <p>F-22 3D 공중전! 코브라 기동·360° 루프·랜딩기어·항공모함 착함 보급·무한 라운드 에이스 편대 결전.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -515,12 +552,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/tanks.html" style="--card-bg: url('./assets/games/tanks/maps/verdant.webp');">
+      <a class="g-card native" data-dev="pcrec" href="./games/tanks.html" style="--card-bg: url('./assets/games/tanks/maps/verdant.webp');">
         <div class="g-card-top">
           <span class="g-card-icon">🛡️</span>
           <span class="g-pill">3D 전차 시뮬 · 장갑 관통</span>
         </div>
         <h3>ONETORIA 3D 탱크 시뮬레이터</h3>
+        <span class="g-dev g-dev-pcrec" title="모바일 터치 조작은 있지만 3D가 무겁고 조작이 많아 PC를 권장">🖥️ PC 권장 · 📱 가능</span>
         <p>월드 오브 탱크 스타일 3D 기갑전! 수백 종 전차·장갑판 도탄/관통 물리·모듈 손상·파괴 가능 3D 전장.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -528,12 +566,13 @@
         </div>
       </a>
 
-      <a class="g-card native" href="./games/worldmap.html" style="--card-bg: url('./assets/games/cards/worldmap.svg');">
+      <a class="g-card native" data-dev="both" href="./games/worldmap.html" style="--card-bg: url('./assets/games/cards/worldmap.svg');">
         <div class="g-card-top">
           <span class="g-card-icon">🗺️</span>
           <span class="g-pill">GPS RPG · 마법 5종</span>
         </div>
         <h3>ONETORIA GPS 보물찾기 월드맵</h3>
+        <span class="g-dev g-dev-both" title="터치와 키보드·마우스 모두 지원">📱🖥️ 모바일·PC 모두</span>
         <p>실제 GPS 또는 가상 이동으로 몬스터 사냥·보물상자·금광 채굴·돈나무·상점·5대 마법 스킬을 즐기는 RPG.</p>
         <div class="g-card-cta">
           <span>▶ 바로 플레이</span>
@@ -545,21 +584,22 @@
     <!-- 2. Flagship 3D MMORPG: ONETORIA OpenMMO -->
     <div class="hub-sec-title">
       <span>⚔️ FLAGSHIP 3D MMORPG</span>
-      <span class="font-mono text-emerald" style="font-size: 0.78rem;">● LIVE · ONETORIA 자체 서버</span>
+      <span class="font-mono" style="font-size: 0.78rem; color: #fbbf24;">🚧 준비 중 · 서버 오픈 예정</span>
     </div>
 
     <div class="g-card native" style="border: 2px solid var(--gold); background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(49, 16, 66, 0.88) 55%, rgba(8, 36, 62, 0.95) 100%); box-shadow: var(--shadow-gold);">
       <div class="g-card-top">
         <span class="g-card-icon" style="font-size: 2.3rem;">⚔️</span>
-        <span class="g-pill" style="background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: #10b981;">● LIVE · AI × HUMAN 3D MMORPG</span>
+        <span class="g-pill" style="background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: #f59e0b;">🚧 준비 중 · AI × HUMAN 3D MMORPG</span>
       </div>
       <h3 style="font-size: 1.35rem; color: var(--gold-light);">ONETORIA OpenMMO</h3>
+      <span class="g-dev g-dev-pcrec" title="3D MMORPG라 PC 키보드·마우스를 권장">🖥️ PC 권장</span>
       <p style="font-size: 0.92rem;">
         인간 플레이어와 AI NPC가 동일한 3D 오픈월드에서 사냥·퀘스트·거래를 펼치는 ONETORIA 자체 운영 웹 MMORPG입니다.
       </p>
       <div class="g-card-cta">
-        <span class="text-cyan">🌐 웹 브라우저 즉시 접속 (설치 불필요)</span>
-        <a href="/mmo" target="_blank" rel="noopener" class="btn btn-gold btn-sm">▶ 지금 바로 플레이</a>
+        <span style="color: #fcd34d;">🚧 현재 서버 준비 중입니다. 오픈하면 공지로 알려 드릴게요!</span>
+        <span class="btn btn-sm" aria-disabled="true" style="opacity: 0.55; cursor: not-allowed; background: rgba(100, 116, 139, 0.35); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.45);">🔒 오픈 준비 중</span>
       </div>
     </div>
 
@@ -721,5 +761,26 @@
   <div class="toast" id="toast"></div>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
+  <script>
+    // 기기 적합도 필터: 모바일이면 PC 전용 게임을 흐리게 표시
+    (function () {
+      var cards = Array.prototype.slice.call(document.querySelectorAll(".g-card[data-dev]"));
+      var touch = matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
+      var me = document.getElementById("devMe");
+      if (me) me.textContent = touch ? "지금 기기: 📱 모바일 — PC 전용 게임은 흐리게 표시돼요" : "지금 기기: 🖥️ PC — 모든 게임을 즐길 수 있어요";
+      if (touch) cards.forEach(function (c) { if (c.dataset.dev === "pc") c.classList.add("dev-dim"); });
+      var bar = document.getElementById("devBar");
+      if (!bar) return;
+      bar.addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-f]"); if (!b) return;
+        bar.querySelectorAll("button[data-f]").forEach(function (x) { x.classList.toggle("on", x === b); });
+        var f = b.dataset.f;
+        cards.forEach(function (c) {
+          var d = c.dataset.dev, show = f === "all" || (f === "mobile" ? d !== "pc" : d !== "both");
+          c.classList.toggle("dev-hide", !show);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
