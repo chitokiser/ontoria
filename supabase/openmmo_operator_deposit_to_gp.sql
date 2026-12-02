@@ -1,4 +1,4 @@
--- OpenMMO deposits confirmed by the ONETORIA operator, then claimed by the depositor.
+-- OpenMMO stall purchases confirmed by the ONETORIA operator, then claimed by the buyer.
 -- Run in Supabase SQL Editor after economy_v1.sql and admin_members.sql.
 
 drop function if exists public.convert_openmmo_gold_to_gp(bigint);
@@ -318,7 +318,7 @@ begin
     v_deposit.gp_amount,
     v_deposit.operator_character,
     v_deposit.id::text,
-    'OpenMMO 입금 확인: ' || v_deposit.character_name || ' · ' ||
+    'OpenMMO 좌판 결제 확인: ' || v_deposit.character_name || ' · ' ||
       v_deposit.gold_amount::text || 'g × 10,000 GP',
     'openmmo-gold-deposit:' || v_deposit.id::text
   );

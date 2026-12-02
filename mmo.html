@@ -25,9 +25,8 @@
       <h1 style="font-size:1.25rem; margin-bottom:6px;">⚔️ ONETORIA OpenMMO</h1>
       <p id="mmoMsg" style="color:var(--text-secondary); font-size:0.9rem; margin:0;">게임 서버에 연결하는 중입니다…</p>
       <div class="mmo-spin" id="mmoSpin"></div>
-      <div class="mmo-btns" id="mmoBtns" style="display:none;">
-        <button type="button" class="btn btn-gold" onclick="location.reload()">🔄 다시 시도</button>
-        <a class="btn btn-cyan-outline" id="mmoForce" href="#" rel="noopener">⚔️ 그래도 접속해 보기</a>
+      <div class="mmo-btns" id="mmoBtns">
+        <a class="btn btn-cyan-outline" id="mmoForce" href="https://openmmo.to.nexus/" rel="noopener noreferrer">⚔️ OpenMMO 게임 접속</a>
         <a class="btn btn-cyan-outline" href="/games.html">🎮 다른 게임 하러 가기</a>
         <a class="btn btn-ghost" href="/mypage.html">👤 마이페이지</a>
       </div>
@@ -35,39 +34,13 @@
   </main>
 
   <script>
-    // ================================================================
-    // ★ OpenMMO 서버 주소 — 터널 / 서버 주소가 바뀌면 이 한 줄만 고치세요 ★
-    //   (cloudflared 임시 터널은 재시작할 때마다 주소가 바뀝니다)
-    // ================================================================
-    const MMO_SERVER_URL = "https://reynolds-cart-learners-viii.trycloudflare.com/";
+    // Redirect through the public OpenMMO domain.
+    const MMO_SERVER_URL = "https://openmmo.to.nexus/";
 
     const msg = document.getElementById("mmoMsg");
     document.getElementById("mmoForce").href = MMO_SERVER_URL;
-    const showOffline = () => {
-      document.getElementById("mmoSpin").style.display = "none";
-      document.getElementById("mmoBtns").style.display = "flex";
-      msg.innerHTML = "🛠️ 지금은 OpenMMO 서버가 <strong>점검 중</strong>입니다.<br />잠시 후 다시 시도해 주세요. (다른 게임과 미션은 정상 이용 가능)";
-    };
-
-    // 서버가 살아 있는지 확인: 게임 서버의 이미지(favicon)가 실제로 로드되면 이동
-    // (터널이 꺼지면 Cloudflare 오류 페이지가 와서 이미지 로드가 실패함)
-    let done = false;
-    const go = () => {
-      if (done) return;
-      done = true;
-      msg.textContent = "연결 성공! 게임으로 이동합니다…";
-      location.replace(MMO_SERVER_URL);
-    };
-    const fail = () => {
-      if (done) return;
-      done = true;
-      showOffline();
-    };
-    const probe = new Image();
-    probe.onload = go;
-    probe.onerror = fail;
-    probe.src = MMO_SERVER_URL.replace(/\/?$/, "/") + "onetoria-logo.jpg?t=" + Date.now();
-    setTimeout(fail, 7000);
+    msg.textContent = "OpenMMO 게임으로 이동합니다…";
+    location.replace(MMO_SERVER_URL);
   </script>
 </body>
 </html>

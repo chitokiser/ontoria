@@ -274,17 +274,17 @@
         </div>
       </section>
 
-      <!-- 2.5. Operator-confirmed OpenMMO Gold -> ONETORIA GP -->
+      <!-- 2.5. Operator-confirmed OpenMMO stall purchase -> ONETORIA GP -->
       <section class="mp-card gold" id="mmoGoldCard">
         <div class="mp-sec-title">
-          <span>⚔️ OpenMMO 골드 입금 → ONETORIA GP <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;">1g = 10,000 GP</span></span>
-          <a href="/mmo" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:0.74rem;">🌐 OpenMMO 접속 →</a>
+          <span>⚔️ OpenMMO 좌판 구매 → ONETORIA GP <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;">1g = 10,000 GP</span></span>
+          <a href="https://openmmo.to.nexus/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size:0.74rem;">🌐 OpenMMO 접속 →</a>
         </div>
         <p style="font-size:0.78rem; color:var(--text-secondary); line-height:1.55; margin:0 0 12px;">
-          운영자 캐릭터 <strong>원토리상인</strong>이 OpenMMO 거래 내역에서 입금자와 수량을 확인해 등록한 건만 신청할 수 있습니다.
-          신청하면 해당 입금 건 전체를 한 번만 GP로 받습니다. 금액은 게임 로그의 Gold(g) 기준입니다.
+          운영자 캐릭터 <strong>원토리상인</strong>은 사냥하며 마을 좌판에서 물품을 판매합니다. 좌판에서 물건을 구매하고 Gold를 결제한 거래를 운영자가 확인해 등록한 건만 신청할 수 있습니다.
+          신청하면 해당 거래의 결제액 전체를 한 번만 GP로 받습니다. 금액은 게임 로그의 Gold(g) 기준입니다.
         </p>
-        <div id="mmoGoldDepositsList"><div style="color:var(--text-muted);">확인된 입금 내역을 불러오는 중...</div></div>
+        <div id="mmoGoldDepositsList"><div style="color:var(--text-muted);">확인된 좌판 거래를 불러오는 중...</div></div>
         <div class="form-feedback" id="mmoGoldFeedback"></div>
       </section>
 
@@ -569,8 +569,8 @@
       const box = document.getElementById("mmoGoldDepositsList");
       const feedback = document.getElementById("mmoGoldFeedback");
       if (result.error || !result.data?.ok) {
-        const error = result.error?.message || result.data?.error || "입금 내역을 불러오지 못했습니다.";
-        box.innerHTML = `<div style="color:#fda4af;">입금 내역 오류: ${esc(error)}</div>`;
+        const error = result.error?.message || result.data?.error || "좌판 거래를 불러오지 못했습니다.";
+        box.innerHTML = `<div style="color:#fda4af;">좌판 거래 조회 오류: ${esc(error)}</div>`;
         return;
       }
 
@@ -584,14 +584,14 @@
               <strong class="font-mono text-gold">${Number(deposit.gold_amount).toLocaleString()}g</strong>
               → <strong class="font-mono text-cyan">${Number(deposit.gp_amount).toLocaleString()} GP</strong>
               <div style="font-size:0.74rem; color:var(--text-muted);">
-                ${esc(deposit.character_name)} → ${esc(deposit.operator_character)} · ${esc(statusText)} · ${fmtDate(deposit.confirmed_at)}
+                ${esc(deposit.character_name)} 좌판 결제 · ${esc(statusText)} · ${fmtDate(deposit.confirmed_at)}
               </div>
               ${deposit.verification_note ? `<div style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">확인 메모: ${esc(deposit.verification_note)}</div>` : ""}
             </div>
             ${claimable ? `<button type="button" class="btn btn-gold btn-sm js-claim-mmo-gold" data-deposit-id="${esc(deposit.id)}" data-gold="${Number(deposit.gold_amount)}" data-gp="${Number(deposit.gp_amount)}">GP 신청</button>` : ""}
           </div>
         `;
-      }).join("") : `<div style="color:var(--text-muted); font-size:0.84rem;">운영자가 확인해 등록한 OpenMMO 입금 내역이 없습니다.</div>`;
+      }).join("") : `<div style="color:var(--text-muted); font-size:0.84rem;">운영자가 확인해 등록한 원토리상인 좌판 거래가 없습니다.</div>`;
 
       feedback.className = "form-feedback";
       feedback.textContent = "";
@@ -603,7 +603,7 @@
     async function claimMmoGoldDeposit(button) {
       const goldAmount = Number(button.dataset.gold);
       const gpAmount = Number(button.dataset.gp);
-      if (!confirm(`${goldAmount.toLocaleString()}g 입금 건을 GP로 신청할까요? ${gpAmount.toLocaleString()} GP가 즉시 적립되며, 같은 입금 건은 다시 신청할 수 없습니다.`)) return;
+      if (!confirm(`${goldAmount.toLocaleString()}g 좌판 결제 건을 GP로 신청할까요? ${gpAmount.toLocaleString()} GP가 즉시 적립되며, 같은 거래는 다시 신청할 수 없습니다.`)) return;
 
       const feedback = document.getElementById("mmoGoldFeedback");
       button.disabled = true;
