@@ -825,3 +825,27 @@
 @media (max-width: 900px) {
   .onut-trade-controls .onut-trade-amount { flex: 0 0 auto; }
 }
+
+/* ============================================================
+   모바일 최적화 (≤680px)
+   ============================================================ */
+@media (max-width: 680px) {
+  .onut-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .onut-metric-card { padding: 14px; }
+  .onut-metric-value { font-size: 1.15rem; }
+  .onut-metric-note,
+  .onut-wb-balances span,
+  .onut-trade-amount small,
+  .onut-benefit-state,
+  .onut-network-row small,
+  .onut-params-grid small,
+  .onut-params-grid em { font-size: 0.72rem; }
+  .onut-wb-btn,
+  .onut-ct-actions a,
+  .onut-ct-actions button { min-height: 40px; display: inline-flex; align-items: center; }
+  .onut-benefit-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .onut-trade-actions button,
+  .onut-stake-actions button { min-height: 46px; }
+  .onut-trade-amount input,
+  .onut-max-btn { min-height: 46px; font-size: 1rem; }
+}

@@ -3186,3 +3186,169 @@ a.vault-plate-chain:hover { background: rgba(0, 229, 255, 0.12); }
 @media (max-width: 680px) {
   .hero-v3 .vault-body { padding-bottom: 28px; }
 }
+
+/* 금고 USDT 총 보유고 내역 (금고 + ONUT Bank) */
+.vault-reserve-split {
+  margin: -2px 0 2px;
+  color: #5f6f86;
+  font-size: 0.68rem;
+  text-align: right;
+}
+.vault-reserve-split:empty { display: none; }
+
+/* ============================================================
+   모바일 최적화 (≤680px): 접기 · 글자 최소 11px · 터치 영역 40px
+   ============================================================ */
+@media (max-width: 680px) {
+  .m-fold {
+    position: relative;
+    max-height: var(--fold-h, 520px);
+    overflow: hidden;
+  }
+  .m-fold::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 120px;
+    background: linear-gradient(180deg, rgba(4, 8, 18, 0), var(--bg-deep) 92%);
+    pointer-events: none;
+  }
+  .m-fold.is-open { max-height: none; }
+  .m-fold.is-open::after { display: none; }
+  .m-fold-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    margin: 10px 0 0;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 12px;
+    background: rgba(0, 229, 255, 0.06);
+    color: #a5f3fc;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .m-fold-btn::after { content: "▾"; font-size: 0.8rem; }
+  .m-fold-btn[aria-expanded="true"]::after { content: "▴"; }
+
+  /* 생태계 모듈: 2열 */
+  .modules-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+  /* 글자 최소 크기 */
+  .vault-plate-chain,
+  .hero-game-caption small,
+  .flow-step-tag,
+  .lv-btn span { font-size: 0.72rem; }
+
+  /* 터치 영역 */
+  .owl-btn { min-height: 38px; }
+  .hero-cta-sub { display: inline-flex; align-items: center; min-height: 44px; }
+  .vault-plate-chain { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 10px; }
+  .flow-chip-btn,
+  .quick-btn { min-height: 40px; }
+  .deployed-contract-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 10px; }
+  .card.card-gold > div > a.font-mono { display: inline-flex; align-items: center; min-height: 36px; }
+}
+
+/* ============================================================
+   앱형 모바일 UI (App Shell) — 개발가이드 "모바일 최적화" 참고
+   ============================================================ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-top: 76px;
+}
+a, button, [role="button"], input, select, textarea, label { touch-action: manipulation; }
+
+.app-tabbar { display: none; }
+
+@media (max-width: 900px) {
+  .app-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 400;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 10, 22, 0.9);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+  .app-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    border-radius: 14px;
+    color: #7c8aa0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .app-tab svg { width: 23px; height: 23px; }
+  .app-tab[aria-current="page"] { color: var(--gold); }
+  .app-tab[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 22px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--gold);
+    box-shadow: 0 0 10px rgba(245, 197, 66, 0.7);
+  }
+  .app-tab:active { background: rgba(255, 255, 255, 0.06); }
+  .app-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+
+  body.has-tabbar { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  body.has-tabbar .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); left: 16px; right: 16px; }
+  body.has-tabbar .pwa-fab { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  body.has-tabbar .mn-stack { margin-bottom: 68px; }
+
+  /* 상단 바: 앱처럼 얇게 */
+  .navbar { padding-top: env(safe-area-inset-top, 0px); }
+}
+
+/* 눌림 피드백 (터치 기기) */
+@media (hover: none) {
+  .btn:active,
+  .vault-action:active,
+  .hero-mini-btn:active,
+  .m-fold-btn:active,
+  .game-card:active { transform: scale(0.97); transition: transform 0.08s ease; }
+}
+
+@media (max-width: 680px) {
+  section { padding: 44px 0; }
+  .section-header { margin-bottom: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tab { transition: none; }
+}
+@media (max-width: 900px) {
+  /* 하단 탭바와 겹치는 상단 페이지 이동 버튼은 모바일에서 숨김 (지갑·로그인만 유지) */
+  body.has-tabbar .nav-actions > a.btn { display: none; }
+}
+@media (max-width: 680px) {
+  .flow-node .flow-step-tag { font-size: 0.72rem; }
+  .hero-v3 .vault-plate-chain { min-height: 32px; }
+}
+@media (max-width: 680px) {
+  /* iOS: 16px 미만 입력칸은 탭할 때 화면이 확대됨 → 앱처럼 고정 */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea { font-size: 16px; }
+}

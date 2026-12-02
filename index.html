@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ONETORIA — 탈중앙화 게임 DAO · 17종 Web3 게임</title>
   <meta name="description" content="ONETORIA는 17종 게임, 유저 주도 대회와 공동 잭팟을 DAO 거버넌스로 연결하는 opBNB 기반 플레이어 중심 Web3 게임 생태계입니다." />
   <meta name="keywords" content="ONETORIA, 원토리아, P2E 게임, 무료 웹게임, 3D 웹게임, USDT 게임, opBNB, 게임 대회, 아케이드 게임, Web3 게임, DAO" />
@@ -251,9 +251,10 @@
                 </div>
                 <div class="vault-readout">
                   <div>
-                    <span class="vault-readout-label">금고 USDT 보유고</span>
+                    <span class="vault-readout-label">USDT 총 보유고</span>
                     <strong class="vault-readout-value font-mono" id="vaultReserveUsdt">조회 중…</strong>
                   </div>
+                  <p class="vault-reserve-split font-mono" id="vaultReserveSplit"></p>
                   <div>
                     <span class="vault-readout-label">내 금고 잔액</span>
                     <strong class="vault-readout-value font-mono" id="vaultMyBalance">로그인 필요</strong>
@@ -1893,5 +1894,6 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=2"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
+  <script src="./assets/js/app-shell.js" defer></script>
 </body>
 </html>

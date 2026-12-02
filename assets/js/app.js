@@ -327,7 +327,8 @@ async function syncWithSupabase() {
     if (!gamesErr && gamesData && gamesData.length > 0) {
       loadedGames = gamesData;
       renderGames();
-      document.getElementById("statGamesCount").textContent = `${loadedGames.length}+`;
+      const gamesCountEl = document.getElementById("statGamesCount");
+      if (gamesCountEl) gamesCountEl.textContent = `${loadedGames.length}+`;
     }
 
     // 2) Load DAO Proposals
@@ -880,11 +881,80 @@ function consumeAfterLogin() {
   }
 }
 
+/* ============================================================
+   모바일 최적화: 긴 보조 블록 접기(더 보기) · FAQ 기본 접힘
+   ============================================================ */
+const MOBILE_FOLDS = [
+  ["#exchange-flow .flow-hub", 560],
+  ["#ecosystem .assets-grid", 520],
+  ["#treasury .treasury-grid", 560],
+  ["#developers .code-window", 340],
+  ["#dao .proposals-box", 560],
+  ["#onut-bank .onut-contract-panel", 520],
+  ["#onut-bank .onut-benefits-panel", 360]
+];
+
+function initMobileFolds() {
+  const mq = window.matchMedia("(max-width: 680px)");
+  const apply = () => {
+    for (const [selector, height] of MOBILE_FOLDS) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+      let btn = el.nextElementSibling?.classList.contains("m-fold-btn") ? el.nextElementSibling : null;
+      if (!mq.matches) {
+        el.classList.remove("m-fold", "is-open");
+        btn?.remove();
+        continue;
+      }
+      if (btn) continue;
+      if (el.scrollHeight <= height + 120) continue; // 짧으면 접지 않음
+      el.classList.add("m-fold");
+      el.style.setProperty("--fold-h", `${height}px`);
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "m-fold-btn";
+      btn.setAttribute("aria-expanded", "false");
+      btn.textContent = "더 보기";
+      btn.addEventListener("click", () => {
+        const open = el.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", String(open));
+        btn.textContent = open ? "접기" : "더 보기";
+        if (!open) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+      el.after(btn);
+    }
+    if (mq.matches) {
+      document.querySelectorAll("#faq details.faq-item[open]").forEach((d) => {
+        if (!d.dataset.mClosed) { d.open = false; d.dataset.mClosed = "1"; }
+      });
+    }
+  };
+  apply();
+  mq.addEventListener?.("change", apply);
+}
+
+const ONUT_BANK_ADDRESS = "0x81A0C88bDA7644138C1D84Ca9F2648364220bB02";
+
+function formatUsdt2(raw) {
+  const base = 10n ** BigInt(VAULT_USDT_DECIMALS);
+  const cents = (raw * 100n) / base;
+  const whole = cents / 100n;
+  const frac = (cents % 100n).toString().padStart(2, "0");
+  return `${whole.toLocaleString("en-US")}.${frac}`;
+}
+
+// 금고(P·USDT Vault) + ONUT Bank 의 USDT 잔액을 합산해 표시
 async function fetchVaultReserve() {
   const valueEl = document.getElementById("vaultReserveUsdt");
+  const splitEl = document.getElementById("vaultReserveSplit");
   const led = document.getElementById("vaultLed");
   if (!valueEl) return;
-  const data = "0x70a08231" + VAULT_ADDRESS.slice(2).toLowerCase().padStart(64, "0");
+  const balanceCall = (owner, id) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "eth_call",
+    params: [{ to: VAULT_USDT_ADDRESS, data: "0x70a08231" + owner.slice(2).toLowerCase().padStart(64, "0") }, "latest"]
+  });
   for (const rpc of OPBNB_RPC_URLS) {
     try {
       const ctrl = new AbortController();
@@ -892,19 +962,19 @@ async function fetchVaultReserve() {
       const res = await fetch(rpc, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: VAULT_USDT_ADDRESS, data }, "latest"] }),
+        body: JSON.stringify([balanceCall(VAULT_ADDRESS, 1), balanceCall(ONUT_BANK_ADDRESS, 2)]),
         signal: ctrl.signal
       });
       clearTimeout(timer);
       const json = await res.json();
-      if (!json?.result || json.result === "0x") continue;
-      const raw = BigInt(json.result);
-      const base = 10n ** BigInt(VAULT_USDT_DECIMALS);
-      const whole = raw / base;
-      const frac = Number((raw % base) * 100n / base) / 100;
-      const usdt = Number(whole) + frac;
-      valueEl.textContent = `${usdt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`;
-      valueEl.title = "opBNB 메인넷 실시간 조회";
+      if (!Array.isArray(json)) continue;
+      const byId = Object.fromEntries(json.map((r) => [r.id, r.result]));
+      if (!/^0x[0-9a-f]+$/i.test(byId[1] || "") || !/^0x[0-9a-f]+$/i.test(byId[2] || "")) continue;
+      const vaultRaw = BigInt(byId[1]);
+      const bankRaw = BigInt(byId[2]);
+      valueEl.textContent = `${formatUsdt2(vaultRaw + bankRaw)} USDT`;
+      valueEl.title = `금고 ${formatUsdt2(vaultRaw)} USDT + ONUT Bank ${formatUsdt2(bankRaw)} USDT · opBNB 실시간 조회`;
+      if (splitEl) splitEl.textContent = `금고 ${formatUsdt2(vaultRaw)} + ONUT Bank ${formatUsdt2(bankRaw)}`;
       if (led) { led.classList.add("on"); led.classList.remove("off"); }
       return;
     } catch (_) { /* try next rpc */ }
@@ -912,6 +982,7 @@ async function fetchVaultReserve() {
   valueEl.textContent = "opBNBScan 확인 ↗";
   valueEl.style.cursor = "pointer";
   valueEl.onclick = () => window.open(`https://opbnbscan.com/address/${VAULT_ADDRESS}`, "_blank", "noopener");
+  if (splitEl) splitEl.textContent = "";
   if (led) led.classList.add("off");
 }
 
@@ -1016,5 +1087,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initAuth();
   initMiscUI();
   initVault();
+  initMobileFolds();
   syncWithSupabase();
 });
