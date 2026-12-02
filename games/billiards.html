@@ -194,6 +194,8 @@
       </div>
     </section>
 
+    <p style="text-align:center; font-size:0.86rem;"><a href="../shop.html" class="text-gold">⚡ 파워 +50% 부스터 (500 ONUT) 아이템 상점 →</a></p>
+
     <p class="bl-credit">
       3D 물리 당구 엔진: <a href="https://github.com/tailuge/billiards" target="_blank" rel="noopener">tailuge/billiards</a>
       (© tailuge, <a href="../billiards-game/LICENSE.txt" target="_blank" rel="noopener">GPL-3.0</a>) — ONETORIA 독립 GP 원장 및 주간 TOP 5 랭킹 연동.
@@ -202,6 +204,7 @@
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
+    import { supabase } from "../assets/js/supabase-init.js";
 
     const $ = (id) => document.getElementById(id);
     const MODE_LABEL = { threecushion: "3쿠션", sagu: "사구(4구)", libre: "리브레(3구)", nineball: "9볼", eightball: "8볼", snooker: "스누커", reveal: "15볼 클리어" };
@@ -221,6 +224,13 @@
     let activeSession = null;
     const tCtx = ONETORIA.getTournamentContext();
     let userName = "ONETORIA";
+
+    // 상점에서 산 파워 +50% 부스터 (영구 보유, 대회 포함 모든 모드 적용)
+    let hasBooster = false;
+    const boosterReady = supabase
+      ? supabase.from("user_items").select("item_id").eq("item_id", "billiards_power_50").maybeSingle()
+          .then(({ data }) => { hasBooster = Boolean(data); }, () => {})
+      : Promise.resolve();
 
     // Exact BestClub / tailuge shot judgement rules
     function judgeLocal(game, state, d) {
@@ -355,6 +365,7 @@
     function frameUrl() {
       const p = new URLSearchParams({ ruletype: gm, userName, lod: "4", bestclub: "1" });
       if (gm === "reveal") p.set("reds", "15");
+      if (hasBooster) p.set("boost", "1");
       return `../billiards-game/index.html?${p.toString()}`;
     }
 
@@ -496,7 +507,9 @@
 
     $("btnRecord").addEventListener("click", toggleRecording);
 
-    function openGame() {
+    async function openGame() {
+      await boosterReady;
+      if (hasBooster) setTimeout(() => toast("⚡ 파워 +50% 부스터 적용 중", true), 600);
       stopRecording();
       $("gameHud").appendChild($("btnDownloadRecord"));
       sfx.unlock(); sfx.start();

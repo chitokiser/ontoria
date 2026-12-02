@@ -30,6 +30,10 @@
   - 운영자(Admin): `daguri75@gmail.com`
   - 기본 자동 추천인: `bestwinner167@gmail.com`
 
+- **Google Search Console**: `https://onetoria.netlify.app/` (URL 접두어 속성, 운영자 계정 daguri75@gmail.com)
+  - 소유권 확인 파일 `googled28314da59a433c9.html`(루트)과 `index.html`의 `google-site-verification` 메타 태그는 **절대 삭제 금지** (지우면 확인이 풀림)
+  - 사이트맵 `sitemap.xml` 제출 완료 — 새 페이지를 추가하면 sitemap.xml에 `<url>`을 추가하고 `lastmod`를 갱신
+
 > **보안 주의**: `SUPABASE_SERVICE_ROLE_KEY`, OAuth Client Secret, DB 비밀번호, `.env` 파일은 절대 Git에 커밋하지 않습니다 (`.gitignore` 제외 대상).
 
 ---

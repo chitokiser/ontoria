@@ -1431,6 +1431,32 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <span>USDT 거래 가능 유동성 <strong id="onutTradingLiquidity">조회 중…</strong></span>
           </div>
 
+          <div class="onut-listing-panel" aria-labelledby="onutBurnTitle" aria-live="polite">
+            <div class="onut-listing-top">
+              <div>
+                <span class="onut-listing-label" id="onutBurnTitle">🔥 소비자 이용 소각 · 누적 ONUT</span>
+                <strong id="onutBurnTotal">조회 중…</strong>
+              </div>
+              <span class="onut-listing-target" id="onutBurnRatio">—</span>
+            </div>
+            <div class="onut-metrics-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); margin-top:14px;">
+              <article class="onut-metric-card">
+                <span class="onut-metric-label">게임대회 개설 소각</span>
+                <strong class="onut-metric-value" id="onutBurnTournament">조회 중…</strong>
+                <span class="onut-metric-note" id="onutBurnTournamentCount">—</span>
+              </article>
+              <article class="onut-metric-card">
+                <span class="onut-metric-label">아이템 구매 소각</span>
+                <strong class="onut-metric-value" id="onutBurnItem">조회 중…</strong>
+                <span class="onut-metric-note" id="onutBurnItemCount">—</span>
+              </article>
+            </div>
+            <p class="onut-listing-note">
+              결제한 ONUT은 되돌릴 수 없는 소각 주소(0x…dEaD)로 전송됩니다. 토큰의 총발행량 수치는 줄지 않습니다.
+              <a href="https://opbnbscan.com/address/0x33EC71284dc3735A891A960F2d311f58c29D646B" target="_blank" rel="noopener">소각 컨트랙트 확인 ↗</a>
+            </p>
+          </div>
+
           <section class="onut-trade-panel" aria-labelledby="onutTradeTitle">
             <div class="onut-trade-heading">
               <div>
@@ -1893,6 +1919,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=2"></script>
+  <script type="module" src="./assets/js/onut-burn-panel.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
   <script src="./assets/js/app-shell.js" defer></script>

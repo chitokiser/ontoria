@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONUT 아이템 상점 | ONETORIA</title>
+  <meta name="description" content="ONUT으로 ONETORIA 게임 아이템을 구매하는 상점. 결제한 ONUT은 소각됩니다." />
+  <link rel="canonical" href="https://onetoria.netlify.app/shop.html" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="./index.html" class="nav-brand">
+        <img src="./logo/onetori-mascot.jpg" alt="원토리 - ONETORIA 마스코트" class="nav-logo-img" />
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">ONETORIA</span>
+          <span class="nav-brand-sub">ITEM SHOP</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="./games.html" class="btn btn-gold btn-sm">🎮 게임</a>
+        <a href="./tournaments.html" class="btn btn-cyan-outline btn-sm">🏆 대회</a>
+        <a href="./index.html#onut-bank" class="btn btn-ghost btn-sm">ONUT Bank</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:28px; padding-bottom:60px;">
+    <h1 style="font-size:1.5rem; margin-bottom:8px;">🛒 ONUT 아이템 상점</h1>
+    <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">
+      결제한 ONUT은 소각 주소로 전송되어 되돌릴 수 없습니다(환불 불가). 로그인, opBNB 지갑, 소량의 BNB 가스비가 필요합니다.
+    </p>
+
+    <article class="card card-gold" style="max-width:440px;">
+      <div style="font-size:2.4rem;">🎱⚡</div>
+      <h2 style="font-size:1.2rem; margin:6px 0;">당구 파워 +50% 부스터</h2>
+      <ul style="padding-left:18px; color:var(--text-secondary); font-size:0.86rem; line-height:1.7;">
+        <li>3D 당구장의 모든 샷 파워가 50% 증가합니다.</li>
+        <li>영구 보유 · 계정당 1회 구매</li>
+        <li>연습, GP 보상 도전, <strong class="text-gold">대회</strong>에 모두 자동 적용됩니다.</li>
+        <li>파워 표시가 최대 150%까지 올라갑니다. 끄는 기능은 없습니다.</li>
+      </ul>
+      <p class="font-mono text-gold" style="font-size:1.3rem; font-weight:800; margin:12px 0;">500 ONUT</p>
+      <button class="btn btn-gold" id="buyBtn" type="button" style="width:100%;">구매하기</button>
+      <div class="form-feedback" id="feedback"></div>
+      <p style="margin-top:10px;"><a href="./games/billiards.html" class="text-gold">당구장으로 가기 →</a></p>
+    </article>
+  </main>
+
+  <script type="module">
+    import { supabase } from "./assets/js/supabase-init.js";
+
+    const ITEM = "billiards_power_50";
+    const ONUT_TOKEN = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
+    const ONUT_BURN = "0x33EC71284dc3735A891A960F2d311f58c29D646B";
+    const btn = document.getElementById("buyBtn");
+    const fb = document.getElementById("feedback");
+    const say = (kind, msg) => { fb.className = `form-feedback show ${kind}`; fb.textContent = msg; };
+    const markOwned = () => { btn.disabled = true; btn.textContent = "✅ 보유 중"; };
+
+    async function api(token, body) {
+      const res = await fetch("/.netlify/functions/buy-item-onut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ itemId: ITEM, ...body })
+      });
+      const data = await res.json().catch(() => null);
+      if (!data?.ok) throw Object.assign(new Error(data?.error || "상점 서버 오류"), { code: data?.code });
+      return data;
+    }
+
+    async function buy() {
+      const session = (await supabase?.auth.getSession())?.data?.session;
+      if (!session) throw new Error("로그인 후 이용해 주세요.");
+      // 결제했지만 지급이 끝나지 않은 건이 있으면 다시 결제하지 않고 이어서 처리
+      const key = `onetoria_item_pay_${ITEM}_${session.user.id}`;
+      let pending = JSON.parse(localStorage.getItem(key) || "null");
+
+      if (!pending) {
+        await api(session.access_token, { preflight: true });
+        const W = window.OnetoriaWallet;
+        if (!W) throw new Error("지갑 모듈을 불러오지 못했습니다. 새로고침해 주세요.");
+        if (!W.address) await W.connect();
+        if (!W.isOpbnb) await W.switchToOpbnb();
+        const { ethers } = await import("https://cdn.jsdelivr.net/npm/ethers@6.13.5/+esm");
+        const signer = await new ethers.BrowserProvider(W.provider).getSigner();
+        const owner = await signer.getAddress();
+        const onut = new ethers.Contract(ONUT_TOKEN, [
+          "function balanceOf(address) view returns (uint256)",
+          "function allowance(address,address) view returns (uint256)",
+          "function approve(address,uint256) returns (bool)"
+        ], signer);
+        const burn = new ethers.Contract(ONUT_BURN, [
+          "function itemFees(bytes32) view returns (uint256)",
+          "function payForItemPurchase(bytes32,bytes32,uint256)"
+        ], signer);
+
+        const itemKey = ethers.id(ITEM);
+        const fee = await burn.itemFees(itemKey);
+        if (fee !== 500n) throw new Error("상품 가격이 안내와 달라 결제를 중단했습니다.");
+        const balance = await onut.balanceOf(owner);
+        if (balance < fee) throw new Error(`ONUT이 부족합니다. (필요 ${fee} · 보유 ${balance})`);
+        if (!confirm(`당구 파워 +50% 부스터\n${fee} ONUT 영구 소각 (환불 불가)\n\n구매할까요?`)) throw new Error("결제를 취소했습니다.");
+        if ((await onut.allowance(owner, ONUT_BURN)) < fee) {
+          say("success", "1/2 지갑에서 ONUT 사용을 승인해 주세요...");
+          await (await onut.approve(ONUT_BURN, fee)).wait();
+        }
+        say("success", "2/2 지갑에서 결제를 서명해 주세요...");
+        const nonce = ethers.hexlify(ethers.randomBytes(16));
+        const tx = await burn.payForItemPurchase(itemKey, ethers.id(`${session.user.id}:${nonce}`), fee);
+        pending = { txHash: tx.hash, nonce };
+        localStorage.setItem(key, JSON.stringify(pending));
+        say("success", "블록 확정을 기다리는 중...");
+        await tx.wait();
+      }
+
+      say("success", "결제 확인 중...");
+      try {
+        await api(session.access_token, pending);
+        localStorage.removeItem(key);
+      } catch (err) {
+        if (err.code === "TX_FAILED") { localStorage.removeItem(key); throw err; }
+        throw new Error(`${err.message} (결제는 보관돼 있어, 다시 누르면 추가 결제 없이 지급합니다.)`);
+      }
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        await buy();
+        markOwned();
+        say("success", "구매 완료! 당구장에서 바로 적용됩니다.");
+      } catch (err) {
+        btn.disabled = false;
+        say("error", err?.code === "ACTION_REJECTED" ? "지갑에서 서명을 취소했습니다." : (err?.shortMessage || err?.message || "구매 실패"));
+      }
+    });
+
+    supabase?.from("user_items").select("item_id").eq("item_id", ITEM).maybeSingle()
+      .then(({ data }) => { if (data) markOwned(); });
+  </script>
+  <script type="module" src="./assets/js/wallet.js"></script>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script src="./assets/js/app-shell.js" defer></script>
+</body>
+</html>

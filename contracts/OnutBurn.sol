@@ -20,6 +20,8 @@ contract OnutBurn is Ownable2Step, Pausable, ReentrancyGuard {
 
     IERC20Metadata public immutable onut;
     uint256 public tournamentCreationFee;
+
+    /// Total ONUT sent to the sink; the token's totalSupply is unchanged.
     uint256 public totalBurned;
 
     mapping(bytes32 itemId => uint256 fee) public itemFees;
@@ -79,6 +81,7 @@ contract OnutBurn is Ownable2Step, Pausable, ReentrancyGuard {
         _unpause();
     }
 
+    /// @dev The game backend must confirm this payment before fulfilling the off-chain action.
     function payForItemPurchase(bytes32 itemId, bytes32 actionId, uint256 expectedFee)
         external
         whenNotPaused
@@ -92,6 +95,7 @@ contract OnutBurn is Ownable2Step, Pausable, ReentrancyGuard {
         _recordBurn(ActionType.ItemPurchase, actionId, itemId, fee);
     }
 
+    /// @dev The game backend must confirm this payment before fulfilling the off-chain action.
     function payForTournamentCreation(bytes32 tournamentId, bytes32 actionId, uint256 expectedFee)
         external
         whenNotPaused

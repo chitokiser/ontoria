@@ -273,40 +273,17 @@
         </div>
       </section>
 
-      <!-- 2.5. OpenMMO Gold -> ONETORIA GP Transfer -->
+      <!-- 2.5. Operator-confirmed OpenMMO Gold -> ONETORIA GP -->
       <section class="mp-card gold" id="mmoGoldCard">
         <div class="mp-sec-title">
-          <span>⚔️ OpenMMO 골드 → ONETORIA GP 전환 <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;" id="mmoRateText">100 Gold = 1,000,000 GP</span></span>
+          <span>⚔️ OpenMMO 골드 입금 → ONETORIA GP <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;">1g = 10,000 GP</span></span>
           <a href="/mmo" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:0.74rem;">🌐 OpenMMO 접속 →</a>
         </div>
-        <div class="mp-ref-box" style="margin-bottom: 12px;">
-          <div style="flex:1; min-width:180px;">
-            <div style="font-size:0.74rem; color:var(--text-muted);">연동된 OpenMMO 캐릭터</div>
-            <div id="mmoCharSummary" style="font-weight:800; font-size:0.98rem; color:var(--gold-light); margin-top:2px;">조회 중...</div>
-            <div id="mmoSyncHint" style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
-              OpenMMO에서 사냥·퀘스트로 얻은 골드를 ONETORIA GP로 즉시 옮길 수 있습니다. (20초 내 게임 내 골드 자동 차감)
-            </div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:0.72rem; color:var(--text-muted);">전환 가능 골드</div>
-            <strong id="mmoGoldBal" class="font-display text-gold" style="font-size:1.25rem;">0 Gold</strong>
-          </div>
-        </div>
-
-        <form id="mmoGoldForm" class="mp-inline-2">
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="mmoGoldInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <span>옮길 골드 수량 (예상 지급: <strong id="mmoGoldPreview" class="text-gold">0 GP</strong>)</span>
-              <span style="display:inline-flex; gap:4px;">
-                <button type="button" class="btn btn-ghost btn-sm mmo-pct-btn" data-pct="0.25" style="padding:2px 7px; font-size:0.68rem;">25%</button>
-                <button type="button" class="btn btn-ghost btn-sm mmo-pct-btn" data-pct="0.5" style="padding:2px 7px; font-size:0.68rem;">50%</button>
-                <button type="button" class="btn btn-cyan-outline btn-sm mmo-pct-btn" data-pct="1" style="padding:2px 7px; font-size:0.68rem;">MAX</button>
-              </span>
-            </label>
-            <input class="form-control font-mono" id="mmoGoldInput" type="number" min="10" step="10" placeholder="최소 10 Gold 입력" required />
-          </div>
-          <button class="btn btn-gold" type="submit" id="mmoGoldBtn">💰 GP로 옮기기</button>
-        </form>
+        <p style="font-size:0.78rem; color:var(--text-secondary); line-height:1.55; margin:0 0 12px;">
+          운영자 캐릭터 <strong>원토리상인</strong>이 OpenMMO 거래 내역에서 입금자와 수량을 확인해 등록한 건만 신청할 수 있습니다.
+          신청하면 해당 입금 건 전체를 한 번만 GP로 받습니다. 금액은 게임 로그의 Gold(g) 기준입니다.
+        </p>
+        <div id="mmoGoldDepositsList"><div style="color:var(--text-muted);">확인된 입금 내역을 불러오는 중...</div></div>
         <div class="form-feedback" id="mmoGoldFeedback"></div>
       </section>
 
@@ -502,8 +479,6 @@
     let pDivisor = 1000;
     let minPWithdraw = 500;
     let minWithdrawLevel = 2;
-    let mmoGoldRate = 10000; // 기본 100 Gold = 1,000,000 GP (관리자 설정 openmmo_gold_to_gp_rate)
-    let mmoAvailableGold = 0;
     let toastTimer = null;
 
     const showToast = (msg) => {
@@ -589,6 +564,66 @@
       }
     }
 
+    function renderMmoGoldDeposits(result) {
+      const box = document.getElementById("mmoGoldDepositsList");
+      const feedback = document.getElementById("mmoGoldFeedback");
+      if (result.error || !result.data?.ok) {
+        const error = result.error?.message || result.data?.error || "입금 내역을 불러오지 못했습니다.";
+        box.innerHTML = `<div style="color:#fda4af;">입금 내역 오류: ${esc(error)}</div>`;
+        return;
+      }
+
+      const deposits = Array.isArray(result.data.deposits) ? result.data.deposits : [];
+      box.innerHTML = deposits.length ? deposits.map((deposit) => {
+        const claimable = deposit.status === "CONFIRMED";
+        const statusText = claimable ? "운영자 확인 완료 · 신청 가능" : "GP 수령 완료";
+        return `
+          <div class="mp-row">
+            <div style="min-width:0;">
+              <strong class="font-mono text-gold">${Number(deposit.gold_amount).toLocaleString()}g</strong>
+              → <strong class="font-mono text-cyan">${Number(deposit.gp_amount).toLocaleString()} GP</strong>
+              <div style="font-size:0.74rem; color:var(--text-muted);">
+                ${esc(deposit.character_name)} → ${esc(deposit.operator_character)} · ${esc(statusText)} · ${fmtDate(deposit.confirmed_at)}
+              </div>
+              ${deposit.verification_note ? `<div style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">확인 메모: ${esc(deposit.verification_note)}</div>` : ""}
+            </div>
+            ${claimable ? `<button type="button" class="btn btn-gold btn-sm js-claim-mmo-gold" data-deposit-id="${esc(deposit.id)}" data-gold="${Number(deposit.gold_amount)}" data-gp="${Number(deposit.gp_amount)}">GP 신청</button>` : ""}
+          </div>
+        `;
+      }).join("") : `<div style="color:var(--text-muted); font-size:0.84rem;">운영자가 확인해 등록한 OpenMMO 입금 내역이 없습니다.</div>`;
+
+      feedback.className = "form-feedback";
+      feedback.textContent = "";
+      box.querySelectorAll(".js-claim-mmo-gold").forEach((button) => {
+        button.addEventListener("click", () => claimMmoGoldDeposit(button));
+      });
+    }
+
+    async function claimMmoGoldDeposit(button) {
+      const goldAmount = Number(button.dataset.gold);
+      const gpAmount = Number(button.dataset.gp);
+      if (!confirm(`${goldAmount.toLocaleString()}g 입금 건을 GP로 신청할까요? ${gpAmount.toLocaleString()} GP가 즉시 적립되며, 같은 입금 건은 다시 신청할 수 없습니다.`)) return;
+
+      const feedback = document.getElementById("mmoGoldFeedback");
+      button.disabled = true;
+      button.textContent = "처리 중...";
+      const { data, error } = await supabase.rpc("claim_openmmo_gold_deposit", {
+        p_deposit_id: button.dataset.depositId
+      });
+
+      if (error || !data?.ok) {
+        const message = error?.message || data?.error || "GP 신청에 실패했습니다.";
+        feedback.className = "form-feedback show error";
+        feedback.textContent = `신청 실패: ${message}`;
+        button.disabled = false;
+        button.textContent = "GP 신청";
+        return;
+      }
+
+      showToast(`✅ ${Number(data.gpAmount).toLocaleString()} GP 적립 완료`);
+      await loadMyPage();
+    }
+
     async function loadMyPage() {
       if (!isConfigured || !supabase) return;
       const { data: sess } = await supabase.auth.getSession();
@@ -619,7 +654,6 @@
         const gDiv = settings.find((s) => s.key === "gp_to_p_divisor");
         const div = settings.find((s) => s.key === "p_to_usdt_divisor");
         const minW = settings.find((s) => s.key === "min_p_withdraw");
-        const mRate = settings.find((s) => s.key === "openmmo_gold_to_gp_rate");
         if (uRate) usdtToPRate = Number(uRate.value_num || 1000);
         const feeSet = settings.find((s) => s.key === "p_withdraw_fee_bps");
         if (feeSet) pWithdrawFeeBps = Math.min(5000, Math.max(0, Number(feeSet.value_num)));
@@ -629,9 +663,6 @@
         if (minW) minPWithdraw = Number(minW.value_num || 500);
         const minLv = settings.find((s) => s.key === "min_withdraw_level");
         if (minLv) minWithdrawLevel = Math.max(1, Number(minLv.value_num || 2));
-        if (mRate) mmoGoldRate = Number(mRate.value_num || 1.0);
-        const rt = document.getElementById("mmoRateText");
-        if (rt) rt.textContent = `100 Gold = ${Math.floor(100 * mmoGoldRate).toLocaleString()} GP (1 Gold = ${mmoGoldRate.toLocaleString()} GP)`;
       }
 
       if (!profile || profile.registration_completed === false) {
@@ -722,25 +753,14 @@
       document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "bestwinner167@gmail.com";
       renderInviteQr(profile.referral_code || "");
 
-      const [{ data: mentees }, { data: orders }, { data: ledger }, { data: mmoChars }] = await Promise.all([
+      const [{ data: mentees }, { data: orders }, { data: ledger }, { data: mmoDeposits, error: mmoDepositsError }] = await Promise.all([
         supabase.rpc("get_my_referrals"),
         supabase.from("exchange_orders").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(15),
         supabase.from("economy_transactions").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(25),
-        supabase.from("openmmo_characters").select("*").eq("user_id", currentUser.id).order("gold", { ascending: false }).limit(1)
+        supabase.rpc("get_my_openmmo_gold_deposits")
       ]);
 
-      const mmoChar = Array.isArray(mmoChars) && mmoChars.length ? mmoChars[0] : null;
-      mmoAvailableGold = Number(mmoChar?.gold || 0);
-      document.getElementById("mmoGoldBal").textContent = `${mmoAvailableGold.toLocaleString()} Gold`;
-      if (mmoChar) {
-        document.getElementById("mmoCharSummary").textContent = `⚔️ ${mmoChar.character_name} · Lv.${Number(mmoChar.level || 1)} (${Number(mmoChar.xp || 0).toLocaleString()} XP)`;
-        document.getElementById("mmoGoldBtn").disabled = mmoAvailableGold < 10;
-      } else {
-        document.getElementById("mmoCharSummary").textContent = "아직 연동된 OpenMMO 캐릭터가 없습니다";
-        document.getElementById("mmoSyncHint").textContent = `OpenMMO에 동일한 닉네임(${profile.nickname || "Player"}) 또는 이메일로 캐릭터를 생성하면 20초 내 자동 연동됩니다.`;
-        document.getElementById("mmoGoldBtn").disabled = true;
-      }
-      renderSmartHint("mmoGoldInput");
+      renderMmoGoldDeposits({ data: mmoDeposits, error: mmoDepositsError });
 
       const mList = Array.isArray(mentees) ? mentees : [];
       document.getElementById("mpMenteeCount").textContent = `${mList.length}명`;
@@ -789,55 +809,6 @@
           }).join("")
         : `<div style="color:var(--text-muted); font-size:0.84rem;">거래 내역이 없습니다.</div>`;
     }
-
-    // Live previews
-    document.getElementById("mmoGoldInput").addEventListener("input", (e) => {
-      const g = Math.max(0, Math.floor(Number(e.target.value) || 0));
-      const gpOut = Math.floor(g * mmoGoldRate);
-      document.getElementById("mmoGoldPreview").textContent = `${gpOut.toLocaleString()} GP`;
-    });
-
-    document.querySelectorAll(".mmo-pct-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const pct = Number(btn.dataset.pct || 1);
-        const val = Math.floor(mmoAvailableGold * pct);
-        const inp = document.getElementById("mmoGoldInput");
-        inp.value = val >= 10 ? String(val) : (mmoAvailableGold >= 10 ? "10" : "0");
-        inp.dispatchEvent(new Event("input"));
-      });
-    });
-
-    document.getElementById("mmoGoldForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fb = document.getElementById("mmoGoldFeedback");
-      const btn = document.getElementById("mmoGoldBtn");
-      const goldAmt = Math.floor(Number(document.getElementById("mmoGoldInput").value) || 0);
-      if (goldAmt < 10) {
-        fb.className = "form-feedback show error";
-        fb.textContent = "최소 10 Gold 이상 입력해 주세요.";
-        return;
-      }
-      btn.disabled = true;
-      const { data, error } = await supabase.rpc("convert_openmmo_gold_to_gp", { p_gold_amount: goldAmt });
-      btn.disabled = false;
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        const errCode = data?.error || error?.message || "전환 오류";
-        const errMap = {
-          MIN_10_GOLD: "최소 10 Gold 이상부터 전환할 수 있습니다.",
-          NO_LINKED_CHARACTER: "연동된 OpenMMO 캐릭터를 찾을 수 없습니다.",
-          INSUFFICIENT_GOLD: `보유 골드가 부족합니다. (전환 가능: ${Number(data?.availableGold || 0).toLocaleString()} Gold)`
-        };
-        fb.textContent = errMap[errCode] || errCode;
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ [${data.characterName}] ${Number(data.goldSpent).toLocaleString()} Gold → +${Number(data.gpEarned).toLocaleString()} GP 전환 완료! (남은 골드: ${Number(data.remainingGold).toLocaleString()}G)`;
-      document.getElementById("mmoGoldInput").value = "";
-      document.getElementById("mmoGoldPreview").textContent = "0 GP";
-      showToast(`💰 +${Number(data.gpEarned).toLocaleString()} GP 적립 완료!`);
-      await loadMyPage();
-    });
 
     document.getElementById("gpToPInput").addEventListener("input", (e) => {
       const gp = Math.max(0, Number(e.target.value) || 0);
@@ -979,13 +950,6 @@
         snap: (v, r) => Math.min(r.max, Math.max(r.min, Math.floor(v))),
         chips: (r) => [["최소", r.min], ["50%", Math.max(r.min, Math.floor(r.max / 2))], ["전부", r.max]],
         empty: () => currentLevel < minWithdrawLevel ? `Lv.${minWithdrawLevel}부터 출금 가능` : `최소 ${fmtN(minPWithdraw)} P 이상 보유 시 출금 가능 (현재 ${fmtN(currentPBalance)} P)`
-      },
-      mmoGoldInput: {
-        unit: "Gold",
-        range: () => ({ min: 10, max: Math.floor(mmoAvailableGold / 10) * 10 }),
-        snap: (v, r) => Math.min(r.max, Math.max(r.min, Math.floor(v / 10) * 10)),
-        chips: (r) => [["최소", 10], ["50%", Math.max(10, Math.floor(r.max / 20) * 10)], ["전부", r.max]],
-        empty: "옮길 수 있는 골드가 없습니다 (최소 10 Gold)"
       },
       usdtDepositInput: {
         unit: "USDT",
