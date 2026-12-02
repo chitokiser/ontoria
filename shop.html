@@ -49,31 +49,45 @@
       <div class="form-feedback" id="feedback"></div>
       <p style="margin-top:10px;"><a href="./games/billiards.html" class="text-gold">당구장으로 가기 →</a></p>
     </article>
+
+    <article class="card card-gold" style="max-width:440px; margin-top:18px;">
+      <div style="font-size:2.4rem;">🍉⚡</div>
+      <h2 style="font-size:1.2rem; margin:6px 0;">수이카 아이템 부스터 X2</h2>
+      <ul style="padding-left:18px; color:var(--text-secondary); font-size:0.86rem; line-height:1.7;">
+        <li>🔨 망치 · 🌀 섞기 · 🎲 교체 획득량이 2배가 됩니다. (1,250점마다 2개)</li>
+        <li>영구 보유 · 계정당 1회 구매</li>
+        <li>연습, GP 보상 도전, <strong class="text-gold">대회</strong>에 모두 자동 적용됩니다.</li>
+      </ul>
+      <p class="font-mono text-gold" style="font-size:1.3rem; font-weight:800; margin:12px 0;">200 ONUT</p>
+      <button class="btn btn-gold" id="buySuikaBtn" type="button" style="width:100%;">구매하기</button>
+      <div class="form-feedback" id="suikaFeedback"></div>
+      <p style="margin-top:10px;"><a href="./games/suika.html" class="text-gold">수이카 게임으로 가기 →</a></p>
+    </article>
   </main>
 
   <script type="module">
     import { supabase } from "./assets/js/supabase-init.js";
 
-    const ITEM = "billiards_power_50";
     const ONUT_TOKEN = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
     const ONUT_BURN = "0x33EC71284dc3735A891A960F2d311f58c29D646B";
-    const btn = document.getElementById("buyBtn");
-    const fb = document.getElementById("feedback");
-    const say = (kind, msg) => { fb.className = `form-feedback show ${kind}`; fb.textContent = msg; };
-    const markOwned = () => { btn.disabled = true; btn.textContent = "✅ 보유 중"; };
+    const PRODUCTS = [
+      { id: "billiards_power_50", name: "당구 파워 +50% 부스터", price: 500n, btn: "buyBtn", fb: "feedback", done: "당구장에서 바로 적용됩니다." },
+      { id: "suika_item_x2", name: "수이카 아이템 부스터 X2", price: 200n, btn: "buySuikaBtn", fb: "suikaFeedback", done: "수이카 게임에서 바로 적용됩니다." }
+    ];
 
-    async function api(token, body) {
+    async function api(token, itemId, body) {
       const res = await fetch("/.netlify/functions/buy-item-onut", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ itemId: ITEM, ...body })
+        body: JSON.stringify({ itemId, ...body })
       });
       const data = await res.json().catch(() => null);
       if (!data?.ok) throw Object.assign(new Error(data?.error || "상점 서버 오류"), { code: data?.code });
       return data;
     }
 
-    async function buy() {
+    async function buy(product, say) {
+      const ITEM = product.id;
       const session = (await supabase?.auth.getSession())?.data?.session;
       if (!session) throw new Error("로그인 후 이용해 주세요.");
       // 결제했지만 지급이 끝나지 않은 건이 있으면 다시 결제하지 않고 이어서 처리
@@ -81,7 +95,7 @@
       let pending = JSON.parse(localStorage.getItem(key) || "null");
 
       if (!pending) {
-        await api(session.access_token, { preflight: true });
+        await api(session.access_token, ITEM, { preflight: true });
         const W = window.OnetoriaWallet;
         if (!W) throw new Error("지갑 모듈을 불러오지 못했습니다. 새로고침해 주세요.");
         if (!W.address) await W.connect();
@@ -101,10 +115,10 @@
 
         const itemKey = ethers.id(ITEM);
         const fee = await burn.itemFees(itemKey);
-        if (fee !== 500n) throw new Error("상품 가격이 안내와 달라 결제를 중단했습니다.");
+        if (fee !== product.price) throw new Error("상품 가격이 안내와 달라 결제를 중단했습니다.");
         const balance = await onut.balanceOf(owner);
         if (balance < fee) throw new Error(`ONUT이 부족합니다. (필요 ${fee} · 보유 ${balance})`);
-        if (!confirm(`당구 파워 +50% 부스터\n${fee} ONUT 영구 소각 (환불 불가)\n\n구매할까요?`)) throw new Error("결제를 취소했습니다.");
+        if (!confirm(`${product.name}\n${fee} ONUT 영구 소각 (환불 불가)\n\n구매할까요?`)) throw new Error("결제를 취소했습니다.");
         if ((await onut.allowance(owner, ONUT_BURN)) < fee) {
           say("success", "1/2 지갑에서 ONUT 사용을 승인해 주세요...");
           await (await onut.approve(ONUT_BURN, fee)).wait();
@@ -120,7 +134,7 @@
 
       say("success", "결제 확인 중...");
       try {
-        await api(session.access_token, pending);
+        await api(session.access_token, ITEM, pending);
         localStorage.removeItem(key);
       } catch (err) {
         if (err.code === "TX_FAILED") { localStorage.removeItem(key); throw err; }
@@ -128,20 +142,33 @@
       }
     }
 
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      try {
-        await buy();
-        markOwned();
-        say("success", "구매 완료! 당구장에서 바로 적용됩니다.");
-      } catch (err) {
-        btn.disabled = false;
-        say("error", err?.code === "ACTION_REJECTED" ? "지갑에서 서명을 취소했습니다." : (err?.shortMessage || err?.message || "구매 실패"));
-      }
-    });
+    // 한 번에 하나만 결제
+    let busy = false;
+    for (const product of PRODUCTS) {
+      const btn = document.getElementById(product.btn);
+      const fb = document.getElementById(product.fb);
+      const say = (kind, msg) => { fb.className = `form-feedback show ${kind}`; fb.textContent = msg; };
+      const markOwned = () => { btn.disabled = true; btn.textContent = "✅ 보유 중"; };
 
-    supabase?.from("user_items").select("item_id").eq("item_id", ITEM).maybeSingle()
-      .then(({ data }) => { if (data) markOwned(); });
+      btn.addEventListener("click", async () => {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        try {
+          await buy(product, say);
+          markOwned();
+          say("success", `구매 완료! ${product.done}`);
+        } catch (err) {
+          btn.disabled = false;
+          say("error", err?.code === "ACTION_REJECTED" ? "지갑에서 서명을 취소했습니다." : (err?.shortMessage || err?.message || "구매 실패"));
+        } finally {
+          busy = false;
+        }
+      });
+
+      supabase?.from("user_items").select("item_id").eq("item_id", product.id).maybeSingle()
+        .then(({ data }) => { if (data) markOwned(); });
+    }
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>

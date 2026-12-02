@@ -5,7 +5,7 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_5Cgaw
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const OPBNB_RPC = process.env.OPBNB_MAINNET_RPC || "https://opbnb-mainnet-rpc.bnbchain.org";
 const ONUT_BURN_ADDRESS = "0x33EC71284dc3735A891A960F2d311f58c29D646B".toLowerCase();
-const ITEMS = new Set(["billiards_power_50"]); // 가격은 컨트랙트 itemFees가 강제
+const ITEMS = new Set(["billiards_power_50", "suika_item_x2"]); // 가격은 컨트랙트 itemFees가 강제
 const ITEM_PURCHASE = 0n;
 
 const BURN_IFACE = new ethers.Interface([

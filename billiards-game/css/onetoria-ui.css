@@ -1,0 +1,41 @@
+/* ONETORIA 공치기(HIT) 버튼 — 마지막에 불러와 기본 스타일을 덮어씁니다.
+   테두리의 원형 타이머(--sweep, --timer-color)는 그대로 유지합니다. */
+#cueHit.hitButton,
+#cueHit.hitButton:not(:disabled):hover,
+#cueHit.hitButton:not(:disabled):active {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 55%) padding-box,
+    linear-gradient(180deg, #ffe99a 0%, #f5c542 50%, #d6960f 100%) padding-box,
+    conic-gradient(var(--timer-color) var(--sweep), rgba(255, 255, 255, 0.18) 0deg) border-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  color: #231703;
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 -3px 6px rgba(110, 70, 0, 0.45),
+    0 5px 0 #6f4a06,
+    0 10px 18px rgba(0, 0, 0, 0.5),
+    0 0 16px rgba(245, 197, 66, 0.35);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#cueHit.hitButton:not(:disabled):hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+#cueHit.hitButton:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: inset 0 3px 8px rgba(110, 70, 0, 0.55), 0 1px 0 #6f4a06, 0 0 22px rgba(245, 197, 66, 0.65);
+}
+
+#cueHit.hitButton:focus-visible {
+  outline: 2px solid #00e5ff;
+  outline-offset: 3px;
+}

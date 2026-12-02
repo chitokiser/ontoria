@@ -1,0 +1,75 @@
+/* ONETORIA 게임 화면 전용 버튼 스타일
+   상태 클래스(.on/.active/.armed 등)의 색은 각 게임의 규칙이 우선하도록 기본 규칙은 낮은 우선순위로 둡니다. */
+
+/* ---------- 공통 형태: 눌리는 느낌의 입체 버튼 ---------- */
+.btn,
+.icon-btn, .sfx-btn, .a-btn, .c-btn, .q-btn, .spd-btn, .item-btn, .pad-btn,
+.onetoria-fs-btn, .onetoria-fs-float, .onetoria-fs-exit {
+  -webkit-tap-highlight-color: transparent;
+  letter-spacing: 0.01em;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.btn { border: 1px solid transparent; border-radius: 10px; }
+.btn-sm { border-radius: 9px; }
+
+/* ---------- 주요 버튼 (골드) ---------- */
+.btn.btn-gold {
+  background: linear-gradient(180deg, #ffe99a 0%, #f5c542 48%, #dd9f16 100%);
+  border-color: #ffe9a3;
+  color: #1a1204;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 3px 0 #8a5f08, 0 8px 18px rgba(245, 197, 66, 0.25);
+}
+
+/* ---------- 보조 버튼 (시안 / 고스트) ---------- */
+.btn.btn-cyan-outline {
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.18), rgba(0, 229, 255, 0.05));
+  border-color: rgba(0, 229, 255, 0.45);
+  color: #9ff4ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 0 rgba(0, 70, 90, 0.7);
+}
+
+.btn.btn-ghost {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+.btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.btn:disabled { filter: grayscale(0.6); opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- HUD 소형 버튼 ---------- */
+.icon-btn, .sfx-btn, .a-btn, .c-btn, .q-btn, .spd-btn, .item-btn,
+.onetoria-fs-btn {
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.icon-btn:hover:not(:disabled), .sfx-btn:hover, .a-btn:hover:not(:disabled),
+.c-btn:hover, .q-btn:hover, .spd-btn:hover, .onetoria-fs-btn:hover { filter: brightness(1.18); }
+.icon-btn:active:not(:disabled), .sfx-btn:active, .a-btn:active:not(:disabled),
+.c-btn:active, .q-btn:active, .spd-btn:active, .item-btn:active:not(:disabled),
+.onetoria-fs-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45); }
+
+/* ---------- 터치 패드 (크기·위치는 게임별 규칙 유지) ---------- */
+.pad-btn {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -4px 8px rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.pad-btn:active, .pad-btn.pressed { box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 229, 255, 0.45); }
+
+/* ---------- 당구 종목 선택 카드 ---------- */
+.bl-card { border-radius: 12px; transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+.bl-card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35); }
+.bl-card.active { box-shadow: inset 0 0 0 1px #f5c542, 0 8px 22px rgba(245, 197, 66, 0.18); }
+
+button:focus-visible, .btn:focus-visible { outline: 2px solid #00e5ff; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .icon-btn, .sfx-btn, .a-btn, .c-btn, .q-btn, .spd-btn, .item-btn, .pad-btn, .bl-card { transition: none; }
+}
