@@ -2,25 +2,25 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://onetoria.netlify.app/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://onetoria.netlify.app/games.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://onetoria.netlify.app/tournaments.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://onetoria.netlify.app/mypage.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -74,7 +74,7 @@
   </url>
   <url>
     <loc>https://onetoria.netlify.app/games/shmup.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -98,7 +98,7 @@
   </url>
   <url>
     <loc>https://onetoria.netlify.app/games/fps.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -122,7 +122,7 @@
   </url>
   <url>
     <loc>https://onetoria.netlify.app/games/tanks.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

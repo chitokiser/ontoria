@@ -9,6 +9,14 @@ const OPBNB = {
   blockExplorerUrls: ["https://opbnbscan.com"]
 };
 const STORE_KEY = "onetoria_wallet_pref"; // { rdns, address }
+
+// WalletConnect(Reown) — 휴대폰 브라우저에서 설치된 지갑 앱과 연결
+//   https://dashboard.reown.com 에서 만든 Project ID (웹에 공개되는 값, 비밀키 아님)
+//   비어 있으면 WalletConnect 대신 "지갑 앱 안에서 열기" 방식으로 동작
+const WALLETCONNECT_PROJECT_ID = "8757efd195422c54e412a5b6d7312b13";
+const WC_RDNS = "walletconnect";
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 const providers = new Map(); // rdns -> { info, provider }
 
 const state = { address: "", chainId: "", provider: null, walletName: "", rdns: "" };
@@ -107,9 +115,110 @@ async function connectWith(entry) {
   return { ...publicState() };
 }
 
+/* ---------------- WalletConnect (Reown AppKit) ---------------- */
+let appKitPromise = null;
+function wcEnabled() { return Boolean(WALLETCONNECT_PROJECT_ID); }
+
+function getAppKit() {
+  if (!wcEnabled()) return Promise.reject(new Error("WalletConnect가 아직 설정되지 않았습니다."));
+  if (appKitPromise) return appKitPromise;
+  appKitPromise = import(new URL("./vendor/appkit/entry.js", import.meta.url).href).then((m) =>
+    m.createAppKit({
+      adapters: [new m.EthersAdapter()],
+      networks: [m.opBNB],
+      defaultNetwork: m.opBNB,
+      projectId: WALLETCONNECT_PROJECT_ID,
+      metadata: {
+        name: "ONETORIA",
+        description: "ONETORIA 게임 DAO · opBNB",
+        url: location.origin,
+        icons: [`${location.origin}/assets/icons/icon-192.png`]
+      },
+      features: { analytics: false, email: false, socials: false, swaps: false, onramp: false, send: false, history: false },
+      enableCoinbase: false,
+      themeMode: "dark",
+      themeVariables: { "--w3m-accent": "#f5c542", "--w3m-z-index": 900, "--w3m-border-radius-master": "3px" }
+    })
+  ).catch((err) => { appKitPromise = null; throw err; });
+  return appKitPromise;
+}
+
+async function adoptAppKit(kit) {
+  const provider = kit.getWalletProvider();
+  const address = kit.getAddress();
+  if (!provider || !address) return false;
+  state.provider = provider;
+  state.rdns = WC_RDNS;
+  state.walletName = kit.getWalletInfo()?.name || "WalletConnect";
+  state.address = address;
+  try { state.chainId = String(await provider.request({ method: "eth_chainId" })); }
+  catch { state.chainId = String(kit.getChainId() || ""); }
+  if (/^\d+$/.test(state.chainId)) state.chainId = "0x" + Number(state.chainId).toString(16);
+  bindProvider(provider);
+  savePref({ rdns: WC_RDNS, address });
+  emit();
+  return true;
+}
+
+// AppKit 창을 열고 연결될 때까지 기다림 (창을 닫으면 CANCELLED)
+async function connectWalletConnect() {
+  const kit = await getAppKit();
+  if (kit.getIsConnectedState() && await adoptAppKit(kit)) return { ...publicState() };
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let opened = false;
+    const unsubs = [];
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
+      unsubs.forEach((u) => { try { u(); } catch { /* ignore */ } });
+      fn();
+    };
+    const tryAdopt = async () => {
+      if (settled || !kit.getAddress() || !kit.getWalletProvider()) return;
+      if (await adoptAppKit(kit)) {
+        finish(async () => {
+          try { await kit.close(); } catch { /* ignore */ }
+          if ((state.chainId || "").toLowerCase() !== OPBNB.chainId) {
+            try { await switchToOpbnb(state.provider); } catch { /* 사용자가 거부해도 연결은 유지 */ }
+          }
+          toast(`✅ ${state.walletName} 연결: ${short(state.address)}`);
+          resolve({ ...publicState() });
+        });
+      }
+    };
+    unsubs.push(kit.subscribeAccount(tryAdopt));
+    unsubs.push(kit.subscribeProviders(tryAdopt));
+    unsubs.push(kit.subscribeState((st) => {
+      if (st.open) opened = true;
+      else if (opened) {
+        setTimeout(() => { if (!settled && !kit.getAddress()) finish(() => reject(new Error("CANCELLED"))); }, 600);
+      }
+    }));
+    kit.open({ view: "Connect" }).catch((err) => finish(() => reject(err)));
+  });
+}
+
+async function restoreWalletConnect() {
+  const kit = await getAppKit();
+  for (let i = 0; i < 20; i += 1) { // 최대 약 4초 세션 복원 대기
+    if (kit.getAddress() && kit.getWalletProvider()) return adoptAppKit(kit);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return false;
+}
+
 async function connect({ silent = false } = {}) {
   const list = walletList();
   if (!list.length) {
+    // 휴대폰 일반 브라우저: 설치된 지갑 앱과 WalletConnect로 바로 연결
+    if (wcEnabled() && IS_MOBILE && !silent) {
+      try { return await connectWalletConnect(); }
+      catch (err) {
+        if (err?.message === "CANCELLED") throw err;
+        console.warn("[wallet] WalletConnect 실패, 앱 열기 안내로 전환", err);
+      }
+    }
     if (!silent) openNoWalletSheet();
     throw new Error("Web3 지갑이 설치되어 있지 않습니다.");
   }
@@ -120,6 +229,9 @@ async function connect({ silent = false } = {}) {
 }
 
 async function disconnect() {
+  if (state.rdns === WC_RDNS) {
+    try { const kit = await getAppKit(); await kit.disconnect(); } catch { /* ignore */ }
+  }
   try {
     await state.provider?.request?.({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
   } catch { /* 지원하지 않는 지갑은 사이트 쪽 연결만 해제 */ }
@@ -134,6 +246,10 @@ async function disconnect() {
 async function restore() {
   const pref = loadPref();
   if (!pref) return emit();
+  if (pref.rdns === WC_RDNS) {
+    if (wcEnabled()) { try { if (await restoreWalletConnect()) return; } catch { /* ignore */ } }
+    return emit();
+  }
   // EIP-6963 응답을 잠깐 기다림
   await new Promise((r) => setTimeout(r, 300));
   const entry = walletList().find((w) => w.info.rdns === pref.rdns) || walletList()[0];
@@ -193,6 +309,12 @@ function injectStyles() {
     .owl-w:hover{border-color:#00e5ff}
     .owl-w img{width:28px;height:28px;border-radius:8px}
     .owl-close{margin-top:12px;width:100%;padding:9px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:#cbd5e1;cursor:pointer;font-family:inherit}
+    .owl-w-primary{flex-direction:column;align-items:flex-start;gap:2px;border-color:rgba(245,197,66,.55);background:rgba(245,197,66,.12);color:#ffe07d}
+    .owl-w-primary small{font-size:.74rem;font-weight:500;color:#94a3b8}
+    .owl-or{margin:14px 0 2px!important;font-size:.76rem!important;text-align:center}
+    .owl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .owl-grid .owl-w{margin-top:0;min-height:46px;font-size:.84rem}
+    a.owl-w{text-decoration:none}
     @media (max-width:520px){.owl-btn .owl-label,.owl-btn .owl-a1{display:none}.owl-btn{padding:7px 10px}.owl-menu{position:fixed;left:12px;right:12px;top:66px;width:auto;max-height:calc(100vh - 80px);overflow:auto}}
   `;
   document.head.appendChild(st);
@@ -276,6 +398,7 @@ function openPicker(list, resolve, reject) {
       <h3>🔗 연결할 지갑 선택</h3>
       <p>opBNB 네트워크로 자동 전환됩니다. USDT 충전·출금에 이 지갑을 사용해요.</p>
       ${list.map((w, i) => `<button type="button" class="owl-w" data-i="${i}">${w.info.icon ? `<img src="${w.info.icon}" alt="">` : "🦊"} ${w.info.name}</button>`).join("")}
+      ${wcEnabled() ? '<button type="button" class="owl-w" data-wc="1">📱 휴대폰 지갑 앱 (WalletConnect)</button>' : ""}
       <button type="button" class="owl-close">취소</button>
     </div>`;
   document.body.appendChild(bg);
@@ -285,7 +408,7 @@ function openPicker(list, resolve, reject) {
     const b = e.target.closest(".owl-w");
     if (!b) return;
     bg.remove();
-    try { resolve(await connectWith(list[Number(b.dataset.i)])); }
+    try { resolve(b.dataset.wc ? await connectWalletConnect() : await connectWith(list[Number(b.dataset.i)])); }
     catch (err) { toast(err?.code === 4001 ? "지갑 연결을 취소했습니다." : (err?.message || "지갑 연결 실패")); reject(err); }
   });
 }
@@ -295,23 +418,41 @@ function openNoWalletSheet() {
   const bg = document.createElement("div");
   bg.id = "owlSheet";
   bg.className = "owl-sheet-bg";
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const url = location.href.replace(/^https?:\/\//, "");
+  const href = location.href;
+  const enc = encodeURIComponent(href);
+  const bare = href.replace(/^https?:\/\//, "");
+  // 지갑 앱 안의 브라우저로 이 페이지 열기 (각 지갑 공식 딥링크)
+  const inApp = [
+    ["🦊", "MetaMask", `https://link.metamask.io/dapp/${bare}`],
+    ["🛡️", "Trust Wallet", `https://link.trustwallet.com/open_url?coin_id=60&url=${enc}`],
+    ["⭕", "OKX Wallet", `okx://wallet/dapp/url?dappUrl=${enc}`],
+    ["🅱️", "Bitget Wallet", `https://bkcode.vip?action=dapp&url=${enc}`],
+    ["🔷", "imToken", `imtokenv2://navigate/DappView?url=${enc}`]
+  ];
+  const wc = wcEnabled();
   bg.innerHTML = `
-    <div class="owl-sheet">
-      <h3>Web3 지갑이 필요해요</h3>
-      <p>${mobile
-        ? "휴대폰에서는 지갑 앱 안의 브라우저로 ONETORIA를 열어야 연결됩니다."
-        : "PC 크롬에 Rabby 또는 MetaMask 확장 프로그램을 설치한 뒤 새로고침하세요."}</p>
-      ${mobile
-        ? `<a class="owl-w" href="https://metamask.app.link/dapp/${url}">🦊 MetaMask 앱에서 열기</a>
-           <a class="owl-w" href="https://link.trustwallet.com/open_url?url=${encodeURIComponent(location.href)}">🛡️ Trust Wallet 앱에서 열기</a>`
-        : `<a class="owl-w" href="https://rabby.io/" target="_blank" rel="noopener">🐰 Rabby Wallet 설치</a>
-           <a class="owl-w" href="https://metamask.io/download/" target="_blank" rel="noopener">🦊 MetaMask 설치</a>`}
+    <div class="owl-sheet" role="dialog" aria-modal="true" aria-labelledby="owlSheetTitle">
+      <h3 id="owlSheetTitle">${IS_MOBILE ? "📱 지갑 앱과 연결" : "Web3 지갑이 필요해요"}</h3>
+      ${IS_MOBILE ? `
+        ${wc ? `<button type="button" class="owl-w owl-w-primary" data-wc="1">🔗 설치된 지갑 앱으로 연결<small>MetaMask · Trust · OKX · Bitget 등 · 이 브라우저에서 그대로 사용</small></button>
+        <p class="owl-or">또는 지갑 앱 안에서 ONETORIA 열기</p>` : `<p>설치된 지갑 앱을 누르면 그 앱 안에서 ONETORIA가 열리고 바로 연결됩니다.</p>`}
+        <div class="owl-grid">${inApp.map(([ic, name, url]) => `<a class="owl-w owl-w-sm" href="${url}">${ic} ${name}</a>`).join("")}</div>`
+      : `
+        <p>PC 크롬에 Rabby 또는 MetaMask 확장 프로그램을 설치한 뒤 새로고침하세요.${wc ? " 휴대폰 지갑으로 QR을 스캔해 연결할 수도 있어요." : ""}</p>
+        ${wc ? '<button type="button" class="owl-w owl-w-primary" data-wc="1">📱 휴대폰 지갑으로 연결 (QR)</button>' : ""}
+        <a class="owl-w" href="https://rabby.io/" target="_blank" rel="noopener">🐰 Rabby Wallet 설치</a>
+        <a class="owl-w" href="https://metamask.io/download/" target="_blank" rel="noopener">🦊 MetaMask 설치</a>`}
       <button type="button" class="owl-close">닫기</button>
     </div>`;
   document.body.appendChild(bg);
-  bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest(".owl-close")) bg.remove(); });
+  bg.addEventListener("click", async (e) => {
+    if (e.target === bg || e.target.closest(".owl-close")) return bg.remove();
+    if (e.target.closest("[data-wc]")) {
+      bg.remove();
+      try { await connectWalletConnect(); }
+      catch (err) { if (err?.message !== "CANCELLED") toast(err?.code === 4001 ? "지갑 연결을 취소했습니다." : (err?.message || "지갑 연결 실패")); }
+    }
+  });
 }
 
 window.OnetoriaWallet = {

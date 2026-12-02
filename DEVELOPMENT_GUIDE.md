@@ -130,6 +130,13 @@ npx serve -l 8766 .
 - **상단 바**: 모바일에서는 로고 · 지갑 · 로그인 · 메뉴(☰)만. 페이지 이동 버튼은 하단 탭바가 담당하므로 상단에 추가하지 않는다.
 - **하단 고정 요소**: 토스트·설치 배너·알림 등 화면 하단 고정 요소는 탭바 위로 올린다 (`body.has-tabbar` 기준, `env(safe-area-inset-bottom)` 포함).
 
+### 8-1b. 모바일 지갑 연결 (WalletConnect / Reown AppKit)
+- 휴대폰 일반 브라우저(크롬·사파리)에는 지갑 확장이 없으므로, `assets/js/wallet.js`가 **WalletConnect**로 설치된 지갑 앱(MetaMask·Trust·OKX·Bitget 등)과 연결한다.
+- 설정: `wallet.js` 상단 `WALLETCONNECT_PROJECT_ID` — https://dashboard.reown.com 에서 만든 Project ID (공개 값, 비밀키 아님). Reown 대시보드 **Domain allowlist**에 `onetoria.netlify.app` 필수.
+- Project ID가 비어 있으면 자동으로 "지갑 앱 안에서 열기" 딥링크 방식(MetaMask·Trust·OKX·Bitget·imToken)으로 동작.
+- AppKit 번들은 `assets/js/vendor/appkit/`(자체 호스팅, 연결 버튼을 누를 때만 로드). 업데이트 시: `npm i @reown/appkit @reown/appkit-adapter-ethers ethers esbuild` 후 `export { createAppKit } from "@reown/appkit"; export { EthersAdapter } from "@reown/appkit-adapter-ethers"; export { opBNB } from "@reown/appkit/networks";` 를 esbuild로 `--bundle --format=esm --splitting --minify` 빌드해 폴더 통째로 교체.
+- 지갑 앱 안 브라우저(인앱)에서 열린 경우에는 기존처럼 주입된 지갑으로 바로 연결된다.
+
 ### 8-2. 레이아웃 규칙
 - **가로 스크롤 금지**: 어떤 화면 폭에서도 페이지가 좌우로 밀리면 안 된다.
   - 상단 메뉴는 1,280px 이하에서 햄버거(☰)로 전환, 1,600px 이하에서 보조 요소 숨김 — 메뉴 항목을 늘릴 때 이 기준을 다시 확인
