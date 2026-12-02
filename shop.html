@@ -35,6 +35,15 @@
       결제한 ONUT은 소각 주소로 전송되어 되돌릴 수 없습니다(환불 불가). 로그인, opBNB 지갑, 소량의 BNB 가스비가 필요합니다.
     </p>
 
+    <div class="card" style="max-width:440px; margin-bottom:18px;" aria-live="polite">
+      <div style="font-size:0.8rem; color:var(--text-secondary);">🔥 지금까지 소각된 ONUT</div>
+      <div class="font-mono text-gold" id="burnedTotal" style="font-size:1.8rem; font-weight:800; margin:4px 0;">조회 중…</div>
+      <div style="font-size:0.74rem; color:var(--text-muted);">
+        아이템 구매 + 게임대회 개설 합계 ·
+        <a href="https://opbnbscan.com/address/0x33EC71284dc3735A891A960F2d311f58c29D646B" target="_blank" rel="noopener" class="text-gold">컨트랙트 확인 ↗</a>
+      </div>
+    </div>
+
     <article class="card card-gold" style="max-width:440px;">
       <div style="font-size:2.4rem;">🎱⚡</div>
       <h2 style="font-size:1.2rem; margin:6px 0;">당구 파워 +50% 부스터</h2>
@@ -142,6 +151,25 @@
       }
     }
 
+    // 누적 소각량: OnutBurn.totalBurned() 를 opBNB에서 직접 조회 (ONUT은 소수점 0)
+    async function loadBurned() {
+      const el = document.getElementById("burnedTotal");
+      try {
+        const res = await fetch("https://opbnb-mainnet-rpc.bnbchain.org", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: ONUT_BURN, data: "0xd89135cd" }, "latest"] })
+        });
+        const { result } = await res.json();
+        if (!result || result === "0x") throw new Error("empty");
+        el.textContent = `${BigInt(result).toLocaleString("en-US")} ONUT`;
+      } catch {
+        el.textContent = "조회 실패";
+      }
+    }
+    loadBurned();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadBurned(); });
+
     // 한 번에 하나만 결제
     let busy = false;
     for (const product of PRODUCTS) {
@@ -157,6 +185,7 @@
         try {
           await buy(product, say);
           markOwned();
+          loadBurned();
           say("success", `구매 완료! ${product.done}`);
         } catch (err) {
           btn.disabled = false;

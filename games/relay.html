@@ -109,6 +109,13 @@
     }
     #tapArea:active { transform: scale(0.97); background: rgba(245, 158, 11, 0.42); }
 
+    #batonBtn {
+      width: 100%; padding: 12px; margin-bottom: 8px; border-radius: 14px; font-size: 0.98rem; font-weight: 900;
+      border: 2px solid var(--border-subtle); background: rgba(15, 23, 42, 0.9); color: #64748b;
+      touch-action: manipulation; user-select: none;
+    }
+    #batonBtn.ready { border-color: #38bdf8; color: #e0f7ff; background: rgba(56, 189, 248, 0.25); cursor: pointer; }
+    #batonBtn.perfect { border-color: #4ade80; color: #052e16; background: linear-gradient(135deg, #86efac, #22c55e); box-shadow: 0 0 20px rgba(74, 222, 128, 0.7); cursor: pointer; }
     .skill-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
     .sk-use-btn {
       padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border-cyan);
@@ -182,6 +189,7 @@
         <button class="spd-btn" data-spd="4" type="button">4×</button>
       </div>
 
+      <button id="batonBtn" type="button" disabled>🤝 배턴 터치 대기</button>
       <div class="boost-meter"><div class="boost-fill" id="tapBar"></div></div>
       <button id="tapArea" type="button">👆 연타해서 스퍼트 부스트! (<span id="tapPct">0%</span>)</button>
       <div class="skill-bar" id="skillBar"></div>
@@ -192,8 +200,8 @@
 
   <script type="module">
     import { ONETORIA } from "../assets/js/onetoria-sdk.js";
-    import { CW, CH, renderRace, renderNextUp, renderLeaderCrown, renderBatonPass, renderCountdown, launchFireworks, launchBatonSpark, preloadAll, getPreviewSrc, trackPos } from "../assets/js/relay/relay.render.js";
-    import { LEGS, LEG_DIST, NUM_TEAMS, SKILL_DEFS, teamGrade, buildTeam, tickRace, playerTap, useSkill, GRADE_ODDS } from "../assets/js/relay/relay.race.js";
+    import { CW, CH, renderRace, renderNextUp, renderLeaderCrown, renderBatonPass, renderCountdown, launchFireworks, launchBatonSpark, preloadAll, getPreviewSrc, trackPos, showBanner, shake, renderBanner } from "../assets/js/relay/relay.render.js";
+    import { LEGS, LEG_DIST, NUM_TEAMS, SKILL_DEFS, teamGrade, buildTeam, tickRace, playerTap, tapBaton, BATON_ZONE, useSkill, GRADE_ODDS } from "../assets/js/relay/relay.race.js";
     import { sfx, tickFootstep, setMuted, isMuted } from "../assets/js/relay/relay.sound.js";
 
     const CHARS = {
@@ -388,6 +396,9 @@
       }
 
       renderSkillBar();
+      lastRank = 0;
+      lastLeg = 0;
+      updateBatonBtn(null);
       phase = "countdown";
       cdNum = 3;
       lastTs = performance.now();
@@ -397,6 +408,7 @@
         if (cdNum === 0) {
           sfx("start_gun");
           phase = "race";
+          showBanner("🔫 출발!", "#4ade80");
         } else if (cdNum < 0) {
           clearInterval(cdTimer);
         }
@@ -411,8 +423,9 @@
 
       if (phase === "race") {
         const dt = rawDt * speedMult;
-        tickRace(teams, dt, now, CHARS);
         const pTeam = teams[0];
+        const prevEvent = pTeam.runners[pTeam.legIdx]?.eventTs;
+        tickRace(teams, dt, now, CHARS);
         const runner = pTeam.runners[pTeam.legIdx];
         if (runner) tickFootstep(now, runner.spd);
 
@@ -420,6 +433,8 @@
         const sorted = [...teams].sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.totDist - a.totDist);
         const myRank = sorted.indexOf(pTeam) + 1;
         $("hudPos").textContent = `${myRank}위 / 6`;
+        announce(pTeam, myRank, runner, prevEvent);
+        updateBatonBtn(pTeam);
         $("hudLeg").textContent = `${Math.min(4, pTeam.legIdx + 1)}/4`;
         $("hudRunner").textContent = runner ? runner.name : "완료";
         $("hudSpd").textContent = runner ? `${(runner.spd * 3.2).toFixed(1)}` : "-";
@@ -441,13 +456,63 @@
       renderLeaderCrown(ctx, teams);
       renderBatonPass(ctx, teams, now);
       if (teams[0]) renderNextUp(ctx, teams[0], now);
+      renderBanner(ctx, now);
       if (phase === "countdown") renderCountdown(ctx, cdNum, now);
 
       rafId = requestAnimationFrame(raceLoop);
     }
 
+    // 중계 자막: 구간 교대 · 추월 · 위기
+    let lastRank = 0;
+    let lastLeg = 0;
+    function announce(team, rank, runner, prevEvent) {
+      if (team.finishTime !== null) return;
+      if (runner && runner.eventTs !== prevEvent && runner.spdMult < 1) shake();
+      if (team.legIdx !== lastLeg) {
+        lastLeg = team.legIdx;
+        if (team.legIdx === LEGS - 1) { showBanner("🏁 마지막 주자! 역전을 노려라!", "#fb7185"); shake(500); }
+        else showBanner(`🏃 ${team.legIdx + 1}번 주자 ${runner?.name || ""} 출발!`, "#7dd3fc");
+      } else if (lastRank && rank !== lastRank) {
+        if (rank === 1) showBanner("👑 선두로 올라섰다!", "#fde047");
+        else if (rank < lastRank) showBanner(`🔥 추월! ${rank}위`, "#fb923c");
+        else showBanner(`😱 ${rank}위로 밀렸다!`, "#fca5a5");
+      }
+      lastRank = rank;
+    }
+
+    function updateBatonBtn(team) {
+      const btn = $("batonBtn");
+      const runner = team?.runners[team.legIdx];
+      let state = "";
+      let label = "🤝 배턴 터치 대기";
+      if (team && runner && team.legIdx < LEGS - 1 && !team.batonPass) {
+        if (team.batonGrade) label = team.batonGrade === "perfect" ? "✨ PERFECT 준비 완료!" : "👍 GOOD 준비 완료";
+        else if (runner.dist >= BATON_ZONE.from) {
+          const perfect = runner.dist >= BATON_ZONE.perfectFrom && runner.dist <= BATON_ZONE.perfectTo;
+          state = perfect ? "perfect" : "ready";
+          label = perfect ? "🤝 지금! 배턴 터치!" : "🤝 배턴 준비…";
+        }
+      } else if (team?.legIdx === LEGS - 1) {
+        label = "🏁 마지막 주자 · 연타하세요!";
+      }
+      btn.className = state;
+      btn.disabled = !state;
+      if (btn.textContent !== label) btn.textContent = label;
+    }
+
+    $("batonBtn").addEventListener("pointerdown", () => {
+      if (phase !== "race" || !teams[0]) return;
+      const result = tapBaton(teams[0]);
+      if (!result) return;
+      sfx("baton");
+      showBanner(result === "perfect" ? "✨ PERFECT 배턴!" : "👍 GOOD 배턴", result === "perfect" ? "#4ade80" : "#7dd3fc");
+      updateBatonBtn(teams[0]);
+    });
+
     async function finishRace(rank, grade) {
       phase = "done";
+      updateBatonBtn(null);
+      showBanner(rank === 1 ? "🏆 우승!!" : `🏁 ${rank}위로 골인!`, rank === 1 ? "#fde047" : "#e2e8f0");
       setupWrap.style.display = "block";
       renderSetup();
 

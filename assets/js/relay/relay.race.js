@@ -55,6 +55,7 @@ export function buildTeam(charIds, CHARS, label, color, isPlayer) {
     batonPass: false, batonTimer: 0,
     finishTime: null, rank: 0,
     tapBonus: 0, tapTime: 0,
+    batonGrade: null,   // 플레이어 배턴 타이밍: null | 'good' | 'perfect'
     skilledUntil: {}, skillCd: {},
   };
 }
@@ -95,6 +96,11 @@ export function tickRace(teams, dt, now, CHARS) {
         }
         team.runners[team.legIdx].dist = 0;
         team.runners[team.legIdx].stamina = 100;
+        if (team.batonGrade === 'perfect') {
+          const next = team.runners[team.legIdx];
+          next.spdMult = 1.25; next.spdTime = 2; next.eventLabel = '⚡ 완벽한 배턴!'; next.eventTs = now;
+        }
+        team.batonGrade = null;
       }
       return;
     }
@@ -146,7 +152,9 @@ export function tickRace(teams, dt, now, CHARS) {
       runner.done = true;
       if (team.legIdx < LEGS - 1) {
         team.batonPass = true;
-        team.batonTimer = 0.3 + Math.random() * 0.9;
+        team.batonTimer = team.batonGrade === 'perfect' ? 0.1
+          : team.batonGrade === 'good' ? 0.35
+          : 0.3 + Math.random() * 0.9;
         team.legDist = 0;
         if (team.onBaton) team.onBaton();
       } else {
@@ -167,6 +175,17 @@ export function tickRace(teams, dt, now, CHARS) {
       team.skilledUntil.iron = now + 10000;
     }
   });
+}
+
+// 배턴 터치 구간: 85m부터 누를 수 있고 92~98m가 PERFECT. 한 구간에 한 번만 판정
+export const BATON_ZONE = { from: 85, perfectFrom: 92, perfectTo: 98 };
+
+export function tapBaton(team) {
+  const runner = team.runners[team.legIdx];
+  if (!runner || runner.done || team.batonPass || team.batonGrade) return null;
+  if (team.legIdx >= LEGS - 1 || runner.dist < BATON_ZONE.from) return null;
+  team.batonGrade = runner.dist >= BATON_ZONE.perfectFrom && runner.dist <= BATON_ZONE.perfectTo ? 'perfect' : 'good';
+  return team.batonGrade;
 }
 
 export function playerTap(team) {

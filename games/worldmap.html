@@ -228,6 +228,23 @@
       .hud-bl { bottom: 66px; }
       .slot-btn { width: 38px; height: 38px; font-size: 17px; }
     }
+    /* 영지 디펜스: 타워와 발사 연출 (bestclubvn /merchants) */
+    .m-btn:disabled { opacity: .45; cursor: default; }
+    .territory-busy #structModal button, .territory-busy #gpShop button { pointer-events: none; opacity: .6; }
+    .gp-note { font-size: .78rem; color: #cbd5e1; margin-bottom: 8px; }
+    .tower-img { width: 38px; height: 38px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+    .tower-proj, .tower-launch-ring, .tower-impact, .cannon-proj, .cannon-muzzle, .cannon-blast { position: absolute; pointer-events: none; z-index: 700; }
+    .tower-proj { width: 30px; height: 7px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #7c3aed, #e879f9); box-shadow: 0 0 8px #a855f7, 0 0 3px #fff; transform-origin: left center; transition: left .32s linear, top .32s linear; }
+    .tower-proj::after { content: ''; position: absolute; right: -7px; top: -3px; border-left: 9px solid #e879f9; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+    .tower-launch-ring { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #a855f7; transform: translate(-50%, -50%) scale(0); animation: towerLaunch .35s ease-out forwards; }
+    .tower-impact { width: 40px; height: 40px; border-radius: 50%; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, rgba(168,85,247,.9), transparent); animation: towerImpact .38s ease-out forwards; }
+    .cannon-proj { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #888, #222); box-shadow: 0 0 6px rgba(255,120,0,.8), 0 2px 4px rgba(0,0,0,.6); transform: translate(-50%, -50%); transition: left .55s linear, top .55s linear; }
+    .cannon-muzzle { width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, #ffdd00, #ff6600, transparent); animation: cannonMuzzle .25s ease-out forwards; }
+    .cannon-blast { width: 56px; height: 56px; border-radius: 50%; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, #fff 10%, #ffdd00 35%, #ff4400 65%, transparent); animation: cannonBlast .45s ease-out forwards; }
+    @keyframes towerLaunch { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(2.8); opacity: 0; } }
+    @keyframes towerImpact { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 60% { transform: translate(-50%,-50%) scale(1.6); opacity: .9; } 100% { transform: translate(-50%,-50%) scale(2.8); opacity: 0; } }
+    @keyframes cannonMuzzle { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(2.2); opacity: 0; } }
+    @keyframes cannonBlast { 0% { transform: translate(-50%,-50%) scale(0); opacity: 1; } 50% { transform: translate(-50%,-50%) scale(1.3); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(2.2); opacity: 0; } }
   </style>
 </head>
 <body>
@@ -313,20 +330,32 @@
     </div>
   </div>
 
+  <!-- 시설 관리: 타워 · 수리 -->
+  <div class="modal-bg" id="structModal">
+    <div class="modal-card">
+      <h3 id="structTitle">내 시설</h3>
+      <div id="structInfo" style="font-size:0.84rem; color:#cbd5e1; margin-bottom:12px; line-height:1.7;"></div>
+      <button class="m-btn gold" id="installArcherBtn" type="button">🏹 아처 타워 설치</button>
+      <button class="m-btn gold" id="installCannonBtn" type="button">💣 캐논 타워 설치</button>
+      <button class="m-btn cyan" id="repairBtn" type="button">🔧 수리</button>
+      <button class="m-btn ghost" id="closeStructBtn" type="button">닫기</button>
+    </div>
+  </div>
+
   <!-- Shop Modal -->
   <div class="modal-bg" id="shopModal">
     <div class="modal-card">
       <h3>🛍️ 월드맵 상점 &amp; 시설 보급</h3>
       <p style="font-size:0.82rem; color:#cbd5e1; margin-bottom:12px;">보유 골드: <strong id="shopGoldVal" style="color:#fde047;">0 G</strong></p>
       <button class="m-btn gold" id="buyPotionsBtn" type="button">💚 포션 +5 · 💎 스톤 +10 (120 G)</button>
-      <button class="m-btn cyan" id="buyStructBtn" type="button">🌳 돈나무 씨앗 +2 · ⛏️ 금광 키트 +1 (300 G)</button>
-      <button class="m-btn cyan" id="placeHarborBtn" type="button">⚓ 현재 위치에 무역항구 설치 (보유 항구권 사용)</button>
+      <div id="gpShop" style="margin-bottom:10px;"></div>
+      <button class="m-btn cyan" id="placeHarborBtn" type="button">⚓ 기존 항구권으로 설치 (골드 전용)</button>
       <button class="m-btn ghost" id="closeShopBtn" type="button">닫기</button>
     </div>
   </div>
 
   <script type="module">
-    import { initWorldmapRPG } from "../assets/js/worldmap-rpg.js";
+    import { initWorldmapRPG } from "../assets/js/worldmap-rpg.js?v=20261202";
     initWorldmapRPG();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

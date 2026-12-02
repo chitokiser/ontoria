@@ -21,6 +21,44 @@ export function launchFireworks(x, y) {
   }
 }
 
+// 화면 중앙 중계 자막과 화면 흔들림
+let _banner = null;
+let _shakeUntil = 0;
+export function showBanner(text, color = '#fde047') { _banner = { text, color, ts: performance.now() }; }
+export function shake(ms = 350) { _shakeUntil = performance.now() + ms; }
+
+export function renderBanner(ctx, now) {
+  if (!_banner) return;
+  const t = Math.max(0, (now - _banner.ts) / 1400); // 프레임 시각이 생성 시각보다 약간 이를 수 있음
+  if (t >= 1) { _banner = null; return; }
+  const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.5 : t < 0.25 ? 1.1 - ((t - 0.15) / 0.1) * 0.1 : 1;
+  ctx.save();
+  ctx.globalAlpha = t > 0.75 ? (1 - t) / 0.25 : 1;
+  ctx.translate(CX, CH * 0.82);
+  ctx.scale(pop, pop);
+  ctx.font = '900 21px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+  ctx.strokeText(_banner.text, 0, 0, CW - 30);
+  ctx.fillStyle = _banner.color;
+  ctx.fillText(_banner.text, 0, 0, CW - 30);
+  ctx.restore();
+}
+
+// 응원봉을 흔드는 관중
+const _fans = Array.from({ length: 46 }, (_, i) => ({ x: 6 + i * 7.7, y: 62 + (i % 3) * 7, hue: (i * 47) % 360, phase: i * 0.7 }));
+function drawCrowd(ctx, now, excited) {
+  const speed = excited ? 90 : 220;
+  _fans.forEach(f => {
+    const jump = Math.abs(Math.sin(now / speed + f.phase)) * (excited ? 7 : 3);
+    ctx.fillStyle = 'rgba(10,16,34,.85)';
+    ctx.beginPath(); ctx.arc(f.x, f.y - jump, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `hsla(${f.hue},100%,65%,.85)`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(f.x, f.y - jump - 3);
+    ctx.lineTo(f.x + Math.sin(now / speed + f.phase) * 4, f.y - jump - 10); ctx.stroke();
+  });
+}
+
 export function launchBatonSpark(x, y) {
   for (let i = 0; i < 18; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -199,14 +237,21 @@ function drawRunner(ctx, team, runner, x, y, sc, isPlayer, now, isBaton) {
   const fi = runner.animFrame % Math.max(1, frames.length);
   const fr = frames[fi];
 
+  // 트랙은 시계 방향: 아래쪽 절반에서는 왼쪽으로 이동하므로 그림을 좌우 반전
+  const angle = trackPos(((team.legIdx * LEG_DIST + runner.dist) / (LEGS * LEG_DIST)) % 1, 0).angle;
+  const dir = Math.sin(angle) > 0 ? -1 : 1;
+  const boosted = runner.spdMult > 1.05 || team.tapBonus > 0.6;
+  const stumbling = runner.spdMult < 0.95;
+  const bounce = isBaton ? 0 : Math.abs(Math.sin(now / (boosted ? 55 : 85) + team.legIdx + team.totDist * 0.05)) * 4 * sc;
+
   if (team.tapBonus > 0.3 && sc > 0.7) {
     ctx.save(); ctx.globalAlpha = team.tapBonus * 0.5;
     for (let i = 1; i <= 3; i++) {
       ctx.strokeStyle = `rgba(255,220,50,${0.4 - i * 0.1})`;
       ctx.lineWidth = (4 - i) * sc;
       ctx.beginPath();
-      ctx.moveTo(x - i * 8 * sc, y - sz * 0.4 + i);
-      ctx.lineTo(x - i * 8 * sc - 14 * sc, y - sz * 0.4 + i);
+      ctx.moveTo(x - dir * i * 8 * sc, y - sz * 0.4 + i);
+      ctx.lineTo(x - dir * (i * 8 * sc + 14 * sc), y - sz * 0.4 + i);
       ctx.stroke();
     }
     ctx.restore();
@@ -225,7 +270,17 @@ function drawRunner(ctx, team, runner, x, y, sc, isPlayer, now, isBaton) {
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill();
 
   if (fr?.complete && fr.naturalWidth > 0) {
-    ctx.drawImage(fr, x - sz * 0.55, y - sz * 0.95, sz * 1.1, sz * 1.0);
+    const sprite = (offset, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x - dir * offset, y - bounce);
+      ctx.rotate(stumbling ? Math.sin(now / 60) * 0.28 : dir * (boosted ? 0.16 : 0.06));
+      ctx.scale(dir, 1);
+      ctx.drawImage(fr, -sz * 0.55, -sz * 0.95, sz * 1.1, sz * 1.0);
+      ctx.restore();
+    };
+    if (boosted) { sprite(sz * 0.55, 0.18); sprite(sz * 0.28, 0.38); }
+    sprite(0, 1);
   } else {
     const gr = ctx.createRadialGradient(x, y - sz * 0.4, 2, x, y - sz * 0.4, sz * 0.45);
     gr.addColorStop(0, '#fff'); gr.addColorStop(1, team.color || '#888');
@@ -286,7 +341,9 @@ export function renderCountdown(ctx, num, now) {
 
 export function renderRace(ctx, teams, now, dt) {
   if (!_trackCache) _trackCache = buildTrackCache(CW, CH);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(_trackCache, 0, 0);
+  if (now < _shakeUntil) ctx.setTransform(1, 0, 0, 1, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
 
   if (_logoImg?.complete && _logoImg.naturalWidth > 0) {
     ctx.save();
@@ -309,6 +366,7 @@ export function renderRace(ctx, teams, now, dt) {
     drawList.push({ team, runner, pos, isPlayer: team.isPlayer, ti });
   });
 
+  drawCrowd(ctx, now, teams.some(t => t.isPlayer && (t.legIdx === LEGS - 1 || t.tapBonus > 0.6)));
   drawParticles(ctx);
 
   drawList.sort((a, b) => a.pos.y - b.pos.y).forEach(({ team, runner, pos, isPlayer }) => {

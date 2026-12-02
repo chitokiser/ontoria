@@ -1,5 +1,6 @@
 // ONETORIA GPS Worldmap — 500m Hunting Radius, Tiered Monsters (ATK/DEF), Punchy Combat Feel & 2-Way OpenMMO Sync
 import { supabase, isConfigured } from "./supabase-init.js";
+import { initTerritory } from "./worldmap-territory.js?v=20261202";
 
 const ASSET_BASE = "../assets/images/";
 const HUNT_RADIUS_M = 500;
@@ -101,6 +102,10 @@ const SFX = {
   meteor:    () => { playTone(160, 0.36, "sawtooth", 0.22, 0, 36); playTone(95, 0.42, "square", 0.18, 0.05, 28); },
   hurt:      () => { playTone(160, 0.12, "sawtooth", 0.15, 0, 75); },
   kill:      () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.11, "triangle", 0.13, i * 0.05)); },
+  // 타워 발사음 (bestclubvn /merchants)
+  towerShot: () => { playTone(900, 0.04, "square", 0.12, 0, 600); playTone(600, 0.07, "sawtooth", 0.1, 0.02, 300); playTone(180, 0.18, "square", 0.08, 0.05); },
+  cannonShot:() => { playTone(90, 0.5, "sine", 0.4, 0, 28); playTone(130, 0.28, "sawtooth", 0.2, 0, 38); },
+  cannonHit: () => { playTone(75, 0.35, "sine", 0.35, 0, 28); playTone(180, 0.22, "sawtooth", 0.14, 0, 40); },
   chest:     () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.12, "sine", 0.14, i * 0.06)); },
   levelup:   () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.16, "triangle", 0.15, i * 0.07)); },
   heal:      () => { playTone(440, 0.1, "sine", 0.12, 0, 660); playTone(660, 0.12, "sine", 0.12, 0.08, 880); },
@@ -167,6 +172,7 @@ export function initWorldmapRPG() {
   let gpsWatchId = null;
   let detectorOn = false;
   let dirtySave = false;
+  let territory = null;
 
   const $ = (id) => document.getElementById(id);
   const banner = (msg) => { $("topBanner").textContent = msg; };
@@ -285,8 +291,8 @@ export function initWorldmapRPG() {
 
     $("myGpVal").textContent = state.authenticated ? Number(state.gpBalance).toLocaleString() : "로그인 필요";
     $("dailyGpVal").textContent = `${Number(state.dailyGpEarned).toLocaleString()}/${Number(state.dailyGpCap).toLocaleString()}`;
-    $("cntSeed").textContent = p.inventory.seeds || 0;
-    $("cntMine").textContent = p.inventory.mines || 0;
+    $("cntSeed").textContent = territory?.legacyCount("TREE") ?? (p.inventory.seeds || 0);
+    $("cntMine").textContent = territory?.legacyCount("MINE") ?? (p.inventory.mines || 0);
     $("cntHeal").textContent = p.inventory.heals || 0;
     $("cntStone").textContent = p.inventory.stones || 0;
     $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
@@ -308,8 +314,31 @@ export function initWorldmapRPG() {
     if (s.marker) map.removeLayer(s.marker);
     const meta = s.struct_type === "TREE" ? ["🌳", "내 돈나무"] : s.struct_type === "MINE" ? ["⛏️", "내 금광"] : ["⚓", "내 항구"];
     s.marker = L.marker([s.lat, s.lng], { icon: makeObjIcon(meta[0], meta[1], "player") }).addTo(map);
-    s.marker.on("click", (ev) => { L.DomEvent.stopPropagation(ev); harvestStructure(s); });
+    s.marker.on("click", (ev) => { L.DomEvent.stopPropagation(ev); manageStructure(s); });
+    territory.decorate(s);
   }
+
+  function manageStructure(s) {
+    if (territory.isReady()) territory.openStruct(s.id);
+    else harvestStructure(s);
+  }
+
+  function spawnRaider(s) {
+    const cfg = SPRITES.zombie1;
+    const pos = randRing(s.lat, s.lng, 55, 75);
+    const id = `r_${Math.random().toString(36).slice(2, 8)}`;
+    const m = {
+      id, key: "zombie1", cfg, tier: 1, name: "👹 습격대", raid: s.id,
+      hp: 1400, maxHp: 1400, atk: 0, def: 15, exp: 80, gold: 40, gp: 0,
+      lat: pos.lat, lng: pos.lng, anim: "walk", animUntil: 0, frozenUntil: 0, aggro: false, lastAtkAt: 0, dead: false
+    };
+    m.marker = L.marker([m.lat, m.lng], { icon: makeSpriteIcon(id, m.name, cfg, "walk", "boss", 100) }).addTo(map);
+    m.marker.on("click", (ev) => { L.DomEvent.stopPropagation(ev); attackMonster(m, totalAtk(), "🏹", "#fde047", "bow", 0); });
+    state.monsters.push(m);
+  }
+
+  // 몬스터 난이도 배율 (체력·공격력). 방어력·보상은 SPRITES 값 그대로
+  const MONSTER_POWER = 5;
 
   function spawnMonster() {
     const key = TIER_POOL[Math.floor(Math.random() * TIER_POOL.length)];
@@ -321,7 +350,7 @@ export function initWorldmapRPG() {
     const id = `m_${Math.random().toString(36).slice(2, 8)}`;
     const m = {
       id, key, cfg, tier: cfg.tier, name: cfg.name,
-      hp: cfg.hp, maxHp: cfg.hp, atk: cfg.atk, def: cfg.def,
+      hp: cfg.hp * MONSTER_POWER, maxHp: cfg.hp * MONSTER_POWER, atk: cfg.atk * MONSTER_POWER, def: cfg.def,
       exp: cfg.exp, gold: cfg.gold, gp: cfg.gp,
       lat: pos.lat, lng: pos.lng,
       anim: "idle", animUntil: 0, frozenUntil: 0, aggro: false, lastAtkAt: 0, dead: false
@@ -345,9 +374,9 @@ export function initWorldmapRPG() {
   }
 
   function spawnField() {
-    state.monsters.forEach((m) => m.marker && map.removeLayer(m.marker));
+    state.monsters.filter((m) => !m.raid).forEach((m) => m.marker && map.removeLayer(m.marker));
     state.chests.forEach((c) => c.marker && map.removeLayer(c.marker));
-    state.monsters = [];
+    state.monsters = state.monsters.filter((m) => m.raid);
     state.chests = [];
     drawHuntZone();
     for (let i = 0; i < 16; i++) spawnMonster();
@@ -379,12 +408,31 @@ export function initWorldmapRPG() {
     }
   }
 
-  async function saveToServer() {
+  // 골드를 바꾸는 서버 호출은 한 번에 하나씩
+  let serverQueue = Promise.resolve();
+  function exclusive(fn) {
+    const run = serverQueue.then(fn);
+    serverQueue = run.catch((e) => console.warn("worldmap rpc", e));
+    return serverQueue;
+  }
+
+  let savedGold = null; // 서버가 알고 있는 골드
+
+  function applyServerGold(delta) {
+    state.player.gold += delta;
+    savedGold += delta;
+  }
+
+  const saveToServer = () => exclusive(flushSave);
+
+  async function flushSave() {
     if (!state.authenticated || !supabase || !isConfigured || !dirtySave) return;
     dirtySave = false;
     const p = state.player;
-    await supabase.rpc("worldmap_save_state", {
+    const sentGold = p.gold;
+    const { data, error } = await supabase.rpc("worldmap_save_state", {
       p_state: {
+        gold_delta: sentGold - savedGold,
         char_name: p.char_name, rpg_level: p.rpg_level, rpg_exp: p.rpg_exp,
         hp: p.hp, max_hp: p.max_hp, mp: p.mp, max_mp: p.max_mp,
         base_atk: p.base_atk, base_def: p.base_def, gold: p.gold,
@@ -393,6 +441,11 @@ export function initWorldmapRPG() {
         last_lat: p.lat, last_lng: p.lng, total_kills: p.total_kills, total_chests: p.total_chests
       }
     });
+    if (error || !data?.ok) { dirtySave = true; return; }
+    const serverGold = data.gold === undefined ? sentGold : Number(data.gold);
+    p.gold += serverGold - sentGold; // 하루 한도로 잘린 만큼 반영
+    savedGold = serverGold;
+    if (serverGold !== sentGold) updateHUD();
   }
 
   function animateProjectile(toLat, toLng, color) {
@@ -477,7 +530,7 @@ export function initWorldmapRPG() {
       setTimeout(() => {
         if (m.marker) map.removeLayer(m.marker);
         state.monsters = state.monsters.filter((x) => x !== m);
-        spawnMonster();
+        if (!m.raid) spawnMonster();
       }, 650);
     } else {
       const frozen = now < m.frozenUntil;
@@ -530,6 +583,7 @@ export function initWorldmapRPG() {
   async function placeStructure(type) {
     const invKey = type === "TREE" ? "seeds" : type === "MINE" ? "mines" : "harbors";
     const label = type === "TREE" ? "🌳 돈나무" : type === "MINE" ? "⛏️ 금광" : "⚓ 항구";
+    if (state.authenticated && territory.isReady()) { territory.placeLegacy(type); return; }
     if ((state.player.inventory[invKey] || 0) <= 0) { banner(`${label} 설치권 부족! 상점(🛍️)에서 구매하세요.`); return; }
     if (!state.authenticated) { banner("🔒 로그인 후 영구 시설을 설치할 수 있습니다."); return; }
     const { data } = await supabase.rpc("worldmap_place_structure", { p_type: type, p_lat: state.player.lat, p_lng: state.player.lng });
@@ -540,6 +594,7 @@ export function initWorldmapRPG() {
     renderStructureMarker(data.structure);
     SFX.chest();
     banner(`${label} 영구 설치 완료!`);
+    territory.sync();
     updateHUD();
     saveToServer();
   }
@@ -621,7 +676,7 @@ export function initWorldmapRPG() {
     $("myStructsList").innerHTML = state.structures.length
       ? state.structures.map((s) => {
           const ic = s.struct_type === "TREE" ? "🌳 돈나무" : s.struct_type === "MINE" ? "⛏️ 금광" : "⚓ 항구";
-          return `<div class="gear-row"><span>${ic}</span><button class="m-mini" data-harv="${s.id}">이동 &amp; 수확</button></div>`;
+          return `<div class="gear-row"><span>${ic}</span><button class="m-mini" data-harv="${s.id}">이동 &amp; 관리</button></div>`;
         }).join("")
       : `<div style="font-size:0.78rem; color:#94a3b8;">설치된 영구 시설이 없습니다.</div>`;
   }
@@ -643,6 +698,8 @@ export function initWorldmapRPG() {
         img.src = frameUrl(m.cfg, frozen ? "idle" : m.anim, animTick);
         img.classList.toggle("frozen", frozen);
       }
+
+      if (m.raid) { territory.step(m, now); continue; }
 
       if (!frozen) {
         const dPlayer = distMeters(state.player.lat, state.player.lng, m.lat, m.lng);
@@ -679,6 +736,8 @@ export function initWorldmapRPG() {
         }
       }
     }
+
+    territory.tick(now);
 
     document.querySelectorAll("[data-magic]").forEach((b) => {
       const left = Math.max(0, (skillCdUntil[b.dataset.magic] || 0) - now);
@@ -720,7 +779,7 @@ export function initWorldmapRPG() {
         max_mp: Number(dp.max_mp || 1000),
         base_atk: Number(dp.base_atk || 200),
         base_def: Number(dp.base_def || 20),
-        gold: Number(dp.gold || 500),
+        gold: Number(dp.gold ?? 500),
         equipped_weapon: dp.equipped_weapon || "iron_bow",
         equipped_armor: dp.equipped_armor || "leather_vest",
         owned_gear: Array.isArray(dp.owned_gear) ? dp.owned_gear : ["iron_bow", "leather_vest"],
@@ -736,6 +795,8 @@ export function initWorldmapRPG() {
         map.setView([dp.last_lat, dp.last_lng], 16);
       }
 
+      savedGold = state.player.gold;
+      territory.setItems(data.items);
       state.structures = Array.isArray(data.structures) ? data.structures : [];
       state.structures.forEach(renderStructureMarker);
       banner(state.openmmo.linked
@@ -747,7 +808,14 @@ export function initWorldmapRPG() {
     renderPlayer();
     spawnField();
     updateHUD();
+    territory.sync();
   }
+
+  territory = initTerritory({
+    map, L, supabase, state, banner, floatText, makeObjIcon, makeSpriteIcon, updateHUD, attackMonster, totalAtk,
+    exclusive, flushSave, applyServerGold, renderStructureMarker, spawnRaider, distMeters,
+    huntRadius: HUNT_RADIUS_M, sfx: SFX
+  });
 
   map.on("click", (e) => movePlayerTo(e.latlng.lat, e.latlng.lng));
   window.addEventListener("keydown", (e) => {
@@ -830,7 +898,7 @@ export function initWorldmapRPG() {
 
   $("openGearBtn").addEventListener("click", () => { renderGearModal(); $("gearModal").classList.add("open"); });
   $("closeGearBtn").addEventListener("click", () => $("gearModal").classList.remove("open"));
-  $("openShopBtn").addEventListener("click", () => { $("shopGoldVal").textContent = `${state.player.gold.toLocaleString()} G`; $("shopModal").classList.add("open"); });
+  $("openShopBtn").addEventListener("click", () => { $("shopGoldVal").textContent = `${state.player.gold.toLocaleString()} G`; territory.renderShop(); $("shopModal").classList.add("open"); });
   $("closeShopBtn").addEventListener("click", () => $("shopModal").classList.remove("open"));
 
   $("gearModal").addEventListener("click", (e) => {
@@ -856,7 +924,7 @@ export function initWorldmapRPG() {
       renderGearModal(); updateHUD(); saveToServer();
     } else if (hv) {
       const s = state.structures.find((x) => x.id === hv.dataset.harv);
-      if (s) { $("gearModal").classList.remove("open"); map.setView([s.lat, s.lng], 16); harvestStructure(s); }
+      if (s) { $("gearModal").classList.remove("open"); map.setView([s.lat, s.lng], 16); manageStructure(s); }
     }
   });
 
@@ -865,13 +933,6 @@ export function initWorldmapRPG() {
     state.player.gold -= 120;
     state.player.inventory.heals = (state.player.inventory.heals || 0) + 5;
     state.player.inventory.stones = (state.player.inventory.stones || 0) + 10;
-    dirtySave = true; SFX.chest(); $("shopGoldVal").textContent = `${state.player.gold.toLocaleString()} G`; updateHUD(); saveToServer();
-  });
-  $("buyStructBtn").addEventListener("click", () => {
-    if (state.player.gold < 300) { banner("골드 부족 (300 G 필요)"); return; }
-    state.player.gold -= 300;
-    state.player.inventory.seeds = (state.player.inventory.seeds || 0) + 2;
-    state.player.inventory.mines = (state.player.inventory.mines || 0) + 1;
     dirtySave = true; SFX.chest(); $("shopGoldVal").textContent = `${state.player.gold.toLocaleString()} G`; updateHUD(); saveToServer();
   });
   $("placeHarborBtn").addEventListener("click", () => {
