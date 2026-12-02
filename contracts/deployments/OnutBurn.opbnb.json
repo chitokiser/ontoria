@@ -1,0 +1,18 @@
+{
+  "network": "opBNB Mainnet",
+  "chainId": 204,
+  "contract": "OnutBurn",
+  "address": "0x33EC71284dc3735A891A960F2d311f58c29D646B",
+  "deployTx": "0x9aec873cd466d820133e13fca292b064773ea9c7cfb53f0ffaf9dfb8ffef29bf",
+  "block": 212319857,
+  "constructorArgs": {
+    "onutToken": "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B",
+    "initialOwner": "0xEc2346255C505d695123f1345361642E5b778d6E",
+    "initialTournamentCreationFee": "200"
+  },
+  "compiler": "0.8.24",
+  "optimizerRuns": 200,
+  "viaIR": true,
+  "openzeppelin": "5.1.0",
+  "sourcePath": "contracts/OnutBurn.sol"
+}
