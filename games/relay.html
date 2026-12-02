@@ -461,7 +461,7 @@
         rewardMsg.textContent = `🏆 ${medal} (${score.toLocaleString()}점) — 대회 점수 등록 중...`;
         const res = await ONETORIA.submitTournamentScore(tCtx.id, score);
         if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> ${medal} 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> ${medal} 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · TOP5 합산 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
           rewardMsg.className = "reward-msg show warn";
           rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;

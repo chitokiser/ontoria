@@ -655,9 +655,9 @@
         if (res.ok) {
           SFX.settle();
           goTitle.textContent = "🏆 대회 점수 등록!";
-          goSummary.textContent = `이번 판 +${Number(res.addedScore).toLocaleString()}점 · 대회 누적 ${Number(res.cumulativeScore).toLocaleString()}점`;
+          goSummary.textContent = `이번 판 +${Number(res.addedScore).toLocaleString()}점 · TOP5 합산 ${Number(res.cumulativeScore).toLocaleString()}점`;
           overlayEl.classList.add("show");
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (대회 누적: <strong>${Number(res.cumulativeScore).toLocaleString()}점</strong>) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (TOP5 합산: <strong>${Number(res.cumulativeScore).toLocaleString()}점</strong>) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
           rewardMsg.className = "reward-msg show warn";
           rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
@@ -779,7 +779,7 @@
     if (tCtx) {
       tournamentActive = true;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 TOP5 합산점수 자동 등록)`;
       claimBtn.textContent = "🏆 현재 점수로 대회 기록 등록하기";
       render();
     }

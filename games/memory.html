@@ -386,7 +386,7 @@
         rewardMsg.textContent = `🏆 대회 점수 (${finalScore.toLocaleString()}점) 등록 중...`;
         const res = await ONETORIA.submitTournamentScore(tCtx.id, finalScore);
         if (res.ok) {
-          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · 누적 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
+          rewardMsg.innerHTML = `🏆 <strong>[${tCtx.title}]</strong> 점수 등록 완료! (+${Number(res.addedScore).toLocaleString()}점 · TOP5 합산 ${Number(res.cumulativeScore).toLocaleString()}점) · <a href="../tournaments.html" style="text-decoration:underline;color:#fff;">대회 랭킹 보기 →</a>`;
         } else {
           rewardMsg.className = "reward-msg show warn";
           rewardMsg.textContent = `대회 점수 등록 오류: ${res.error}`;
@@ -470,7 +470,7 @@
     if (tCtx) {
       tournamentActive = true;
       modeBadge.className = "mode-badge paid";
-      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 누적점수 자동 등록)`;
+      modeBadge.textContent = `🏆 대회 모드: ${tCtx.title} (참가비 결제 완료 · 종료 시 대회 TOP5 합산점수 자동 등록)`;
     }
     initBoard();
     refreshStatus();

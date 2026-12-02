@@ -522,7 +522,7 @@
       if (mode === "tournament" && tCtx) {
         const res = await ONETORIA.submitTournamentScore(tCtx.id, st.score);
         $("ovGp").innerHTML = res.ok
-          ? `🏆 대회 점수 +${Number(res.addedScore).toLocaleString()}점 등록 (누적 ${Number(res.cumulativeScore).toLocaleString()}점)`
+          ? `🏆 대회 점수 +${Number(res.addedScore).toLocaleString()}점 등록 (TOP5 합산 ${Number(res.cumulativeScore).toLocaleString()}점)`
           : `⚠️ ${res.error}`;
       } else if (mode === "paid" && activeSession) {
         const sess = activeSession;

@@ -367,9 +367,17 @@ export const ONETORIA = {
         rows: [
           ...(fee > 0 ? [{ label: "지불 대회 참가비", value: `-${fee.toLocaleString()} GP`, cls: "ogr-minus" }] : []),
           { label: "이번 판 점수", value: `+${cleanScore.toLocaleString()}점`, cls: "ogr-plus" },
-          { label: "대회 누적 점수", value: `${Number(data.cumulativeScore || cleanScore).toLocaleString()}점`, cls: "ogr-gold" }
+          { label: "TOP5 합산 점수", value: `${Number(data.cumulativeScore || cleanScore).toLocaleString()}점`, cls: "ogr-gold" }
         ],
         durationMs: 6500
+      });
+    }
+    if (data && !data.ok && data.error) {
+      showGpReceipt({
+        variant: "settle",
+        title: "⚠️ 대회 점수 미등록",
+        rows: [{ label: "사유", value: data.error, cls: "ogr-minus" }],
+        durationMs: 8000
       });
     }
     return data || { ok: false, error: "UNKNOWN" };

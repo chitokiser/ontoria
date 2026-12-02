@@ -108,3 +108,95 @@ grant execute on function public.create_tournament_with_onut(uuid, text, text, b
 -- ONUT 없이 직접 개설하는 경로 차단
 revoke execute on function public.create_recurring_tournament(text, text, bigint, integer) from public, anon, authenticated;
 revoke execute on function public.create_tournament(text, text, bigint) from public, anon, authenticated;
+
+-- ============================================================
+-- 대회 점수 = 참가자별 높은 점수 5개 합산 (5판 미만이어도 시상 대상)
+-- tournament_play.sql을 다시 실행하면 전체 합산으로 되돌아갑니다.
+-- ============================================================
+
+create table if not exists public.tournament_scores (
+  id bigint generated always as identity primary key,
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  user_id uuid not null references public.onetoria_users(id) on delete cascade,
+  score integer not null check (score >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_tournament_scores_top
+  on public.tournament_scores (tournament_id, user_id, score desc);
+
+alter table public.tournament_scores enable row level security;
+revoke all on public.tournament_scores from anon, authenticated;
+
+-- cumulative_score에 TOP5 합계를 저장하므로 순위·정산 함수는 그대로 사용
+create or replace function public.submit_tournament_score(
+  p_tournament_id uuid,
+  p_score integer
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_t record;
+  v_top5 bigint;
+  v_paid integer;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
+  end if;
+
+  if p_score is null or p_score < 0 or p_score > 10000000 then
+    return jsonb_build_object('ok', false, 'error', 'INVALID_SCORE');
+  end if;
+
+  select * into v_t from public.tournaments where id = p_tournament_id;
+  if not found or v_t.status <> 'ACTIVE' then
+    return jsonb_build_object('ok', false, 'error', '진행 중인 대회가 아닙니다.');
+  end if;
+
+  -- 동시에 제출돼도 합계가 어긋나지 않도록 참가 행을 잠금
+  select play_count into v_paid from public.tournament_entries
+  where tournament_id = p_tournament_id and user_id = v_uid
+  for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', '먼저 대회에 참가해 주세요.');
+  end if;
+
+  -- 참가비 1번 = 점수 1개 (play_count = 참가비를 낸 횟수)
+  if (select count(*) from public.tournament_scores
+      where tournament_id = p_tournament_id and user_id = v_uid) >= v_paid then
+    return jsonb_build_object('ok', false, 'error', '이번 참가의 점수는 이미 등록됐습니다. 대회 페이지에서 참가비를 내고 다시 참가해 주세요.');
+  end if;
+
+  insert into public.tournament_scores (tournament_id, user_id, score)
+  values (p_tournament_id, v_uid, p_score);
+
+  select coalesce(sum(s.score), 0) into v_top5
+  from (
+    select score from public.tournament_scores
+    where tournament_id = p_tournament_id and user_id = v_uid
+    order by score desc
+    limit 5
+  ) s;
+
+  update public.tournament_entries
+  set cumulative_score = v_top5
+  where tournament_id = p_tournament_id and user_id = v_uid;
+
+  insert into public.onetoria_game_scores (user_id, game_id, score, ugp_earned, exp_earned)
+  values (v_uid, v_t.game_id, p_score, 0, 0);
+
+  return jsonb_build_object(
+    'ok', true,
+    'tournamentId', p_tournament_id,
+    'gameId', v_t.game_id,
+    'addedScore', p_score,
+    'cumulativeScore', v_top5
+  );
+end;
+$$;
+
+grant execute on function public.submit_tournament_score(uuid, integer) to authenticated;

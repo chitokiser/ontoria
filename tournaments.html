@@ -184,9 +184,19 @@
       <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:16px; font-size:0.84rem; font-family:var(--font-mono);">
         <span>대회 참가비(30%): <strong class="text-cyan" id="jpFromFees">0 GP</strong></span>
         <span>주말 상금(26%): <strong class="text-gold" id="jpFromPrizes">0 GP</strong></span>
-        <span>마감 시간: <strong class="text-emerald">매주 일요일 24:00 (누적점수 정산)</strong></span>
+        <span>마감 시간: <strong class="text-emerald">매주 일요일 24:00 (높은 점수 5개 합산 정산)</strong></span>
       </div>
     </section>
+
+    <div class="card card-gold" style="margin-bottom:20px;">
+      <h2 style="font-size:1.05rem; margin-bottom:8px;">📌 대회 점수 · 시상 규칙 (모든 게임 대회 공통)</h2>
+      <ul style="margin:0; padding-left:18px; color:var(--text-secondary); font-size:0.86rem; line-height:1.7;">
+        <li>참가자별로 <strong class="text-gold">가장 높은 점수 5개를 합산</strong>해 순위를 정하고 시상합니다.</li>
+        <li>5판을 넘게 플레이하면 높은 점수 5개만 반영됩니다.</li>
+        <li>5판 미만이어도 시상 대상이며, 플레이한 점수만 합산합니다.</li>
+        <li><strong class="text-gold">참가비 1번 = 점수 1개</strong>입니다. 점수 5개를 채우려면 참가비를 5번 내야 하며, 게임 안에서 다시 플레이한 점수는 등록되지 않습니다.</li>
+      </ul>
+    </div>
 
     <div class="t-grid">
       <!-- Active User Tournaments -->
@@ -415,7 +425,7 @@
             </div>
           </div>
           <div class="t-card-foot">
-            <span style="font-size:0.75rem; color:var(--text-muted);">참가 시 즉시 게임 시작 · 종료 후 누적점수 자동 반영</span>
+            <span style="font-size:0.75rem; color:var(--text-muted);">참가 시 즉시 게임 시작 · 높은 점수 5개 합산 자동 반영</span>
             <button class="btn btn-gold btn-sm join-t-btn" data-tid="${esc(t.id)}" data-game="${esc(t.game_id)}" data-title="${esc(t.title)}" type="button">🎮 참가하고 바로 플레이</button>
           </div>
           <div class="t-ranks" id="trank_${esc(t.id)}" style="display:none;"></div>
