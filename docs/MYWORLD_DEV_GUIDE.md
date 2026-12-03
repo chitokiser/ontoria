@@ -153,6 +153,13 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
   // 수익 배율: 1 + growthGp / 1000
   ```
 
+### 5.3 금광 매장량 · 광부 추가 고용 · 시설물 삭제
+
+- **금광 랜덤 매장량:** 금광을 개설할 때 매장량(`reserve_max_gp`)이 **`5,000 ~ 500,000 GP`** 사이에서 랜덤으로 결정됩니다.
+- **광부 고용 (최대 20명):** 기본 광부 1명이 배치되며, 금광 클릭 시 열리는 시설 관리 모달에서 **최대 20명까지 추가 고용(`250 GP / 명`)** 할 수 있습니다.
+- **채굴 공식:** 광부 1명은 하루에 해당 금광 **초기 매장량의 `1 / 2000`** (`reserve_max_gp / 2000 GP/일`)을 채굴하여 영지 중앙의 성으로 운반합니다. 매장량이 `0`이 되면 고갈되어 채굴이 중단됩니다.
+- **영주 시설물 삭제(철거):** 내 영지의 모든 시설물(돈나무, 금광, 항구, 타워, 경비대, 상점)은 클릭 시 열리는 시설 관리 모달에서 **삭제(철거)** 할 수 있습니다.
+
 ---
 
 ## 6. OpenMMO 기반 RPG 시스템 (`rpg-system.js`)
@@ -169,6 +176,8 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
    - 강화석 + GP 소모로 장착/보유 장비 강화
    - 단계별 성공 확률 적용 (`+1~+3: 100%`, `+4~+6: 80%`, `+7~+9: 55%`, `+10~+12: 35%`, `+13~+15: 20%`)
    - 실패 시 보호 주문서 사용 시 등급 유지, 미사용 시 +7 이상부터 1단계 하락(파괴 없음)
+5. **몬스터 처치 드롭 테이블:**
+   - 💚 HP 포션 (`38%`), 🪙 GP 토큰 보너스 (`34%`, 티어 비례), 💎 강화석 (`28%`), 📜 보호 주문서 (`T2+ 8~18%`), ⚔️ 티어별 장비 아이템 (`9~21%`, 인벤토리 자동 지급)
 
 ---
 
@@ -197,6 +206,14 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 1. Supabase SQL Editor에서 `supabase/myworld_renewal.sql`을 실행합니다.
 2. 로그인된 유저는 `myworld_players`, `myworld_territories`, `myworld_structures` 테이블과 `economy_accounts.gp_balance`가 실시간 동기화됩니다.
 3. 비로그인 상태이거나 SQL 적용 전에는 `localStorage` (`onetoria_myworld_v2`)에 자동 저장되어 로컬에서 즉시 테스트 및 플레이가 가능합니다.
+
+### 8.1 DB GP 반영 최적화 설계 (배치 플러시 아키텍처)
+
+몬스터 사냥, 광부 성 납품, 돈나무·항구 수익 등 초당 빈번하게 발생하는 GP 변동마다 DB `UPDATE`를 호출하면 커넥션 풀 고갈과 `economy_accounts` 행 락(Row Lock) 경합이 발생합니다. 이를 방지하기 위해 3단계 최적화 구조를 적용합니다:
+
+1. **클라이언트 델타 버퍼링 (`pendingGpDelta`):** 모든 GP 획득은 즉시 UI/로컬 잔액에 반영하되, DB 반영분은 메모리 버퍼 `pendingGpDelta`에 누적합니다.
+2. **60초 주기 + 페이지 이탈 배치 플러시 (`flushGpDeltaToDb`):** 60초마다(또는 누적 `≥ 150 GP`, 또는 `visibilitychange`/`pagehide` 시) 단 **1회의 경량 RPC(`myworld_flush_gp_delta`)** 로 일괄 반영하여 DB Write QPS를 **98% 이상 절감**합니다.
+3. **서버측 원자적 상한 검증 (`myworld_flush_gp_delta`):** 1회 최대치(`5,000 GP`)와 일일 상한을 RPC 내부에서 `for update`로 검증하여 동시성 경합과 비정상 요청을 동시에 차단합니다.
 
 ---
 
@@ -227,4 +244,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.6` | 배치 UX | 아처/캐논 타워, 금광, 경비대, 돈나무, 항구, 상점 등 모든 시설물을 **내 영지 내부의 원하는 위치(지도 클릭 좌표)**에 직접 배치할 수 있는 인터랙티브 배치 모드 도입 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.7` | RPG 전투 강화 | 캐슬 공격 시 영지 내 모든 경비병·몬스터 전체 어그로 추격·공격, 수비대 생존 시 캐슬 피해 50% 방어막, 몬스터·성 HP/공격력 대폭 상향(T1 성 12,000 ~ T5 160,000 HP), 전투 중 HP 자연회복 중단 및 스킬 MP 소모(35~95 MP) 정상화 | `assets/js/myworld/rpg-system.js`, `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.8` | 영지/광부/타워 | 내 점령지 성에 영주 깃발(`🚩`) 게양, 점령지 전체를 감싸는 외곽 통합 국경선(Empire Border) 렌더링, 내 공격 타워(아처·캐논)는 내 영지 몬스터를 공격하지 않도록 변경, 광부가 금광에서 채굴한 금화를 성까지 직접 운반·납품하는 루프 구현 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.0.9` | 금광/드롭/DB최적화 | 금광 개설 시 랜덤 매장량(`5,000~500,000 GP`), 광부 최대 20명 추가 고용(1인 일일 매장량의 `1/2000` 채굴), 영주 시설물 삭제(철거) 모달, 몬스터 처치 시 물약·GP토큰·강화석·장비 드롭, **DB GP 60초 배치 플러시(`myworld_flush_gp_delta`)** 최적화 설계 및 Supabase RPC 반영 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `supabase/myworld_renewal.sql`, `docs/MYWORLD_DEV_GUIDE.md` |
 

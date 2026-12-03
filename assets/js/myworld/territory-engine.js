@@ -121,6 +121,70 @@ export const STRUCTURE_SPECS = {
 // 돈나무 성장 정책:
 // - 신규 영지 점령으로 자동 설치되는 기본 돈나무는 기존 나무를 성장시키지 않음
 // - 나를 포함한 누군가가 상점에서 1,000 GP로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +100 GP씩 성장
+export const MINE_RESERVE_MIN_GP = 5000;
+export const MINE_RESERVE_MAX_GP = 500000;
+export const MAX_MINERS_PER_MINE = 20;
+export const MINER_HIRE_COST_GP = 250;
+export const MINER_DAILY_FRACTION = 1 / 2000; // 광부 1명당 하루 매장량의 1/2000 채굴
+
+export function rollMineReserveGp() {
+  // 5,000 ~ 500,000 GP 랜덤 매장량 (100 GP 단위 반올림)
+  const raw = MINE_RESERVE_MIN_GP + Math.random() * (MINE_RESERVE_MAX_GP - MINE_RESERVE_MIN_GP);
+  return Math.round(raw / 100) * 100;
+}
+
+export function calcMineRates(mineStruct) {
+  const maxRes = Number(mineStruct.reserveMaxGp || 50000);
+  const remRes = Math.max(0, Number(mineStruct.reserveRemainGp ?? maxRes));
+  const miners = Math.max(1, Math.min(MAX_MINERS_PER_MINE, Number(mineStruct.miners || 1)));
+  const perMinerDailyGp = maxRes * MINER_DAILY_FRACTION;
+  const totalDailyGp = remRes > 0 ? perMinerDailyGp * miners : 0;
+  const gpPerMin = totalDailyGp / 1440;
+  return { maxRes, remRes, miners, perMinerDailyGp, totalDailyGp, gpPerMin };
+}
+
+export function hireMinerOnMine(state, structId, myOwnerId) {
+  const s = state.structures.find((x) => x.id === structId && x.type === "MINE" && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "내 금광을 찾을 수 없습니다." };
+  const cur = s.miners || 1;
+  if (cur >= MAX_MINERS_PER_MINE) return { ok: false, error: `광부는 금광당 최대 ${MAX_MINERS_PER_MINE}명까지 고용할 수 있습니다.` };
+  if (state.gpBalance < MINER_HIRE_COST_GP) return { ok: false, error: `GP가 부족합니다. (필요: ${MINER_HIRE_COST_GP} GP)` };
+  state.gpBalance -= MINER_HIRE_COST_GP;
+  s.miners = cur + 1;
+  return { ok: true, miners: s.miners, costGp: MINER_HIRE_COST_GP };
+}
+
+export function deleteStructureById(state, structId, myOwnerId) {
+  const idx = state.structures.findIndex((x) => x.id === structId && x.ownerId === myOwnerId);
+  if (idx === -1) return { ok: false, error: "내 시설물만 삭제할 수 있습니다." };
+  const [removed] = state.structures.splice(idx, 1);
+  return { ok: true, removed };
+}
+
+/**
+ * 몬스터 처치 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호주문서 · 장비 아이템)
+ */
+const DROP_GEAR_BY_TIER = {
+  1: ["winged_helm", "silver_halberd"],
+  2: ["silver_halberd", "paladin_plate", "ruby_ring"],
+  3: ["flame_lance", "paladin_plate", "valhalla_crown", "ruby_ring"],
+  4: ["flame_lance", "valhalla_crown", "aegis_armor", "imperial_signet"],
+  5: ["dragon_slayer", "aegis_armor", "imperial_signet"]
+};
+
+export function rollMonsterDrop(tier = 1) {
+  const drops = { potions: 0, bonusGpToken: 0, enchantStones: 0, protectScrolls: 0, gearId: null };
+  const r1 = Math.random();
+  if (r1 < 0.38) drops.potions = 1 + (tier >= 3 ? 1 : 0);
+  if (Math.random() < 0.34) drops.bonusGpToken = Math.round((12 + tier * 18) * (0.8 + Math.random() * 0.5));
+  if (Math.random() < 0.28) drops.enchantStones = 1 + (tier >= 4 ? 1 : 0);
+  if (tier >= 2 && Math.random() < 0.08 + tier * 0.02) drops.protectScrolls = 1;
+  if (Math.random() < 0.09 + tier * 0.025) {
+    const pool = DROP_GEAR_BY_TIER[Math.min(5, Math.max(1, tier))] || DROP_GEAR_BY_TIER[1];
+    drops.gearId = pool[Math.floor(Math.random() * pool.length)];
+  }
+  return drops;
+}
 export const TREE_PURCHASE_COST_GP = 1000;
 export const TREE_GROWTH_PER_PURCHASE_GP = 100;
 const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
@@ -355,6 +419,7 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
           createdAt: Date.now()
         });
       }
+      const starterRes = rollMineReserveGp();
       state.structures.push({
         id: `st_${Date.now()}_m_${Math.random().toString(36).slice(2, 6)}`,
         tileKey,
@@ -362,6 +427,9 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
         type: "MINE",
         lat: b.centerLat - latR * 0.85,
         lng: b.centerLng + lngR * 0.85,
+        reserveMaxGp: starterRes,
+        reserveRemainGp: starterRes,
+        miners: 1,
         level: 1,
         createdAt: Date.now()
       });
@@ -414,6 +482,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     plantOrder = state.globalTreeCount;
   }
 
+  const mineRes = structType === "MINE" ? rollMineReserveGp() : null;
   const newStruct = {
     id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     tileKey,
@@ -422,6 +491,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     lat: pt.lat,
     lng: pt.lng,
     plantOrder,
+    ...(structType === "MINE" ? { reserveMaxGp: mineRes, reserveRemainGp: mineRes, miners: 1 } : {}),
     level: 1,
     createdAt: Date.now()
   };
@@ -455,8 +525,9 @@ export function calcIncomePerMinute(state, myOwnerId) {
       goldPerMin += spec.goldPerMin * evo.valueMult * lakeBonus;
     } else if (s.type === "MINE") {
       mineCount += 1;
-      gpPerMin += spec.gpPerMin * lakeBonus;
-      goldPerMin += spec.goldPerMin * lakeBonus;
+      const mr = calcMineRates(s);
+      gpPerMin += mr.gpPerMin * lakeBonus;
+      goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
     } else if (s.type === "HARBOR") {
       harborCount += 1;
       gpPerMin += spec.gpPerMin;

@@ -82,6 +82,9 @@ create table if not exists public.myworld_structures (
   hp integer not null default 100,
   max_hp integer not null default 100,
   plant_order bigint, -- populated for TREE from myworld_tree_order_seq
+  reserve_max_gp bigint, -- populated for MINE (5,000 ~ 500,000 GP)
+  reserve_remain_gp double precision, -- remaining reserve GP for MINE
+  miners integer not null default 1 check (miners >= 1 and miners <= 20),
   last_collect_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );

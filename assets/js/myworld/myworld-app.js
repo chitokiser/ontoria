@@ -33,6 +33,13 @@ import {
   MONSTER_TEMPLATES,
   TIER_MONSTERS,
   STRUCTURE_SPECS,
+  MAX_MINERS_PER_MINE,
+  MINER_HIRE_COST_GP,
+  rollMineReserveGp,
+  calcMineRates,
+  hireMinerOnMine,
+  deleteStructureById,
+  rollMonsterDrop,
   getTreeEvolution,
   getSpriteFrameUrl,
   getMinerFrameUrl,
@@ -132,10 +139,47 @@ export function initMyWorld() {
     selectedTileKey: null,
     activeRpgTab: "stats",
     placementMode: null, // { type } when user is picking exact (lat, lng) inside owned territory
+    pendingGpDelta: 0,   // DB 부하 방지를 위한 배치 누적 GP 버퍼 (60초 주기 또는 페이지 이탈 시 1회 반영)
+    lastGpFlushAt: Date.now(),
     inCombatUntil: 0,
     lastRegenAt: Date.now(),
     lastIncomeTick: Date.now()
   };
+
+  /**
+   * GP 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
+   */
+  function creditGp(amount) {
+    const val = Number(amount || 0);
+    if (val <= 0) return;
+    state.gpBalance += val;
+    state.pendingGpDelta += val;
+  }
+
+  /**
+   * DB 부하 최소화 배치 플러시 (60초마다 또는 페이지 숨김 시 1회 RPC 호출)
+   */
+  async function flushGpDeltaToDb(force = false) {
+    if (!state.authenticated || !supabase) return;
+    const now = Date.now();
+    const delta = Math.floor(state.pendingGpDelta);
+    if (delta <= 0) return;
+    if (!force && now - state.lastGpFlushAt < 60000 && delta < 150) return;
+
+    state.pendingGpDelta -= delta;
+    state.lastGpFlushAt = now;
+    try {
+      const { data, error } = await supabase.rpc("myworld_flush_gp_delta", { p_delta: delta });
+      if (error || !data?.ok) {
+        state.pendingGpDelta += delta; // 실패 시 다음 주기에 재시도
+      } else if (typeof data.gpBalance === "number") {
+        state.gpBalance = Number(data.gpBalance);
+        updateHUD();
+      }
+    } catch (_) {
+      state.pendingGpDelta += delta;
+    }
+  }
 
   // Leaflet layer registries
   const tileLayers = new Map();      // tileKey -> { rect, castleMarker }
@@ -685,10 +729,20 @@ export function initMyWorld() {
         </div>
       `;
     } else if (s.type === "MINE") {
+      if (!s.reserveMaxGp) {
+        const r = rollMineReserveGp();
+        s.reserveMaxGp = r;
+        s.reserveRemainGp = r;
+        s.miners = s.miners || 1;
+      }
+      const mr = calcMineRates(s);
+      const mineLabel = mr.remRes <= 0
+        ? "⛏️ 고갈 (삭제 가능)"
+        : `⛏️ 광부${mr.miners} · ${Math.round(mr.remRes).toLocaleString()}GP`;
       html = `
         <div class="wm-marker">
           <img class="struct-img" src="${ASSETS.goldMine}" alt="금광" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛏️ 금광</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${mineLabel}</div>
         </div>
       `;
     } else if (s.type === "HARBOR") {
@@ -790,20 +844,86 @@ export function initMyWorld() {
       return;
     }
 
-    const spec = STRUCTURE_SPECS[s.type];
-    if (s.type === "TREE") {
-      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
-      const gpm = (spec.gpPerMin * evo.valueMult).toFixed(1);
-      showBanner(`🌳 돈나무 Lv.${evo.stage} · 누적 성장 +${evo.growthGp.toLocaleString()} GP (후속 묘목 구매 ${evo.afterCount}회 × 100 GP) · 분당 ${gpm} GP${evo.nextNeedGp > 0 ? ` · 다음 단계까지 +${evo.nextNeedGp.toLocaleString()} GP` : " · MAX 단계!"}`, 5500);
-    } else if (s.type === "MINE") {
-      showBanner(`⛏️ 금광 (광부 자동 채굴 중) · 분당 ${spec.gpPerMin} GP / ${spec.goldPerMin} G 생산`);
-    } else if (s.type === "HARBOR") {
-      showBanner(`⚓ 무역 항구 (무역선 운항 중) · 분당 ${spec.gpPerMin} GP / ${spec.goldPerMin} G 무역 수익`);
-    } else if (s.type === "SHOP") {
-      showBanner(`🏪 영지 상점 운영 중 · 분당 ${spec.gpPerMin} GP 패시브 수익`);
-    } else {
-      showBanner(`${spec.icon} ${spec.name} · 영지 자동 방어 가동 중 (공격력 ${spec.dmg || 0})`);
+    if (s.ownerId === state.userId) {
+      openStructureDetailModal(s);
+      return;
     }
+
+    const spec = STRUCTURE_SPECS[s.type];
+    showBanner(`${spec.icon} ${spec.name} (타 유저 시설)`);
+  }
+
+  function openStructureDetailModal(s) {
+    const spec = STRUCTURE_SPECS[s.type];
+    $("structDetailTitle").textContent = `${spec.icon} ${spec.name} 관리`;
+    let infoHtml = "";
+    let actionsHtml = "";
+
+    if (s.type === "MINE") {
+      const mr = calcMineRates(s);
+      infoHtml = `
+        <div>총 매장량: <strong style="color:#fde047;">${mr.maxRes.toLocaleString()} GP</strong> (랜덤 5,000~500,000 GP)</div>
+        <div>잔여 매장량: <strong style="color:${mr.remRes > 0 ? "#6ee7b7" : "#fb7185"};">${Math.round(mr.remRes).toLocaleString()} GP</strong></div>
+        <div>배치 광부: <strong style="color:#38bdf8;">${mr.miners} / ${MAX_MINERS_PER_MINE}명</strong></div>
+        <div>광부 1인 일일 채굴량(매장량의 1/2000): <strong>${mr.perMinerDailyGp.toFixed(1)} GP/일</strong></div>
+        <div>현재 총 채굴 속도: <strong style="color:#fde047;">${mr.totalDailyGp.toFixed(1)} GP/일</strong> (${mr.gpPerMin.toFixed(2)} GP/분)</div>
+      `;
+      actionsHtml += `
+        <button class="m-btn gold" id="hireMinerBtn" type="button" ${mr.miners >= MAX_MINERS_PER_MINE ? "disabled" : ""}>
+          ⛏️ 광부 추가 고용 (+1명 · ${MINER_HIRE_COST_GP} GP) [${mr.miners}/${MAX_MINERS_PER_MINE}]
+        </button>
+      `;
+    } else if (s.type === "TREE") {
+      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      infoHtml = `
+        <div>현재 단계: <strong style="color:#fde047;">Lv.${evo.stage} / 11</strong> (가치 배율 ${evo.valueMult}x)</div>
+        <div>누적 성장: <strong style="color:#6ee7b7;">+${evo.growthGp.toLocaleString()} GP</strong> (후속 묘목 구매 ${evo.afterCount}회 × 100 GP)</div>
+        <div>분당 수익: <strong>${(spec.gpPerMin * evo.valueMult).toFixed(1)} GP/분</strong></div>
+      `;
+    } else {
+      infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} GP/분</strong></div>`;
+    }
+
+    actionsHtml += `<button class="m-btn" id="deleteStructBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🗑️ 시설물 삭제 (철거)</button>`;
+
+    $("structDetailInfo").innerHTML = infoHtml;
+    $("structDetailActions").innerHTML = actionsHtml;
+    $("structDetailModal").classList.add("open");
+
+    const hireBtn = $("hireMinerBtn");
+    if (hireBtn) {
+      hireBtn.onclick = async () => {
+        const res = hireMinerOnMine(state, s.id, state.userId);
+        if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+        SFX.coin();
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
+        showBanner(`⛏️ 광부 고용 완료! 현재 ${res.miners}/${MAX_MINERS_PER_MINE}명 (-${res.costGp} GP)`);
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_hire_miner", { p_struct_id: s.id }); } catch (_) {}
+        }
+      };
+    }
+
+    $("deleteStructBtn").onclick = async () => {
+      const res = deleteStructureById(state, s.id, state.userId);
+      if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+      const entry = structMarkers.get(s.id);
+      if (entry) {
+        map.removeLayer(entry.marker);
+        if (entry.extraMarker) map.removeLayer(entry.extraMarker);
+        structMarkers.delete(s.id);
+      }
+      $("structDetailModal").classList.remove("open");
+      updateHUD();
+      saveLocal();
+      showBanner(`🗑️ ${spec.icon} ${spec.name} 철거가 완료되었습니다.`);
+      if (state.authenticated && supabase) {
+        try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.id }); } catch (_) {}
+      }
+    };
   }
 
   function damageEnemyDefense(s, skillMult = 1.0) {
@@ -1024,21 +1144,45 @@ export function initMyWorld() {
     monsterMarkers.delete(m.id);
     state.monsters = state.monsters.filter((x) => x.id !== m.id);
 
-    state.gpBalance += m.tpl.gp;
+    creditGp(m.tpl.gp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
 
-    // 30% chance to drop Enchant Stone!
-    let dropTxt = "";
-    if (Math.random() < 0.32) {
-      state.player.consumables.enchantStone = (state.player.consumables.enchantStone || 0) + 1;
-      dropTxt = " · 💎강화석 +1";
+    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
+    const drops = rollMonsterDrop(m.tpl.tier || 1);
+    const dropParts = [];
+    if (drops.potions > 0) {
+      state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + drops.potions;
+      dropParts.push(`💚포션+${drops.potions}`);
+    }
+    if (drops.bonusGpToken > 0) {
+      creditGp(drops.bonusGpToken);
+      dropParts.push(`🪙토큰+${drops.bonusGpToken}GP`);
+    }
+    if (drops.enchantStones > 0) {
+      state.player.consumables.enchantStone = (state.player.consumables.enchantStone || 0) + drops.enchantStones;
+      dropParts.push(`💎강화석+${drops.enchantStones}`);
+    }
+    if (drops.protectScrolls > 0) {
+      state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + drops.protectScrolls;
+      dropParts.push(`📜보호서+${drops.protectScrolls}`);
+    }
+    if (drops.gearId && ITEM_CATALOG[drops.gearId]) {
+      const meta = ITEM_CATALOG[drops.gearId];
+      state.player.inventory.push({
+        uid: `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        itemId: meta.id,
+        enchant: 0
+      });
+      dropParts.push(`${meta.icon}${meta.name}`);
+      showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}] 인벤토리에 획득했습니다!`, 5000);
     }
 
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
-    floatText(m.lat, m.lng, `+${m.tpl.gp} GP · +${m.tpl.exp} EXP${dropTxt}`, "#6ee7b7");
+    const dropTxt = dropParts.length ? ` · ${dropParts.join(" ")}` : "";
+    floatText(m.lat, m.lng, `+${m.tpl.gp} GP${dropTxt}`, "#6ee7b7");
     if (lvUp > 0) {
       showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lvUp * 5})`, 4500);
     }
@@ -1324,9 +1468,15 @@ export function initMyWorld() {
           const d = distMeters(ms.lat, ms.lng, castleLat, castleLng);
           if (d <= 22) {
             if (s.ownerId === state.userId) {
-              state.gpBalance += 2;
-              state.player.gold = (state.player.gold || 0) + 45;
-              floatText(castleLat, castleLng, "⛏️ 광부 납품 +2 GP", "#fde047");
+              const mr = calcMineRates(s);
+              const deliverGp = Math.min(mr.remRes, Math.max(0.5, mr.gpPerMin * 0.25));
+              if (deliverGp > 0) {
+                s.reserveRemainGp = Math.max(0, mr.remRes - deliverGp);
+                creditGp(deliverGp);
+                state.player.gold = (state.player.gold || 0) + Math.round(deliverGp * 20);
+                floatText(castleLat, castleLng, `⛏️ 광부${mr.miners} 납품 +${deliverGp.toFixed(1)} GP`, "#fde047");
+                renderSingleStructure(s);
+              }
             }
             ms.phase = "TO_MINE";
           } else {
@@ -1476,10 +1626,13 @@ export function initMyWorld() {
     if (inc.gpPerMin > 0 || inc.goldPerMin > 0) {
       const gpAdd = Math.max(1, Math.round(inc.gpPerMin / 6));
       const goldAdd = Math.round(inc.goldPerMin / 6);
-      state.gpBalance += gpAdd;
+      creditGp(gpAdd);
       state.player.gold = (state.player.gold || 0) + goldAdd;
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
+
+    // 60초 주기 DB GP 배치 플러시 (DB 부하 최소화)
+    flushGpDeltaToDb(false);
 
     // 현재 위치한 영지(내 점령 영지 포함)에서 몬스터 자동 리스폰
     const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -1891,6 +2044,12 @@ export function initMyWorld() {
 
   $("openEmpireBtn").onclick = () => openEmpireModal();
   $("closeEmpireBtn").onclick = () => $("empireModal").classList.remove("open");
+  $("closeStructDetailBtn").onclick = () => $("structDetailModal").classList.remove("open");
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushGpDeltaToDb(true);
+  });
+  window.addEventListener("pagehide", () => flushGpDeltaToDb(true));
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
