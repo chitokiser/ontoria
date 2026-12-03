@@ -179,6 +179,12 @@
       border-color: #34d399; color: #a7f3d0;
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
     }
+    .mounted-wrap { position: relative; width: 76px; height: 74px; display: flex; align-items: flex-end; justify-content: center; }
+    .warhorse-img { width: 72px; height: 56px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.72)); }
+    .mounted-rider { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; object-fit: contain; z-index: 2; }
+    .mounted-wrap.galloping { animation: gallopBounce 0.28s ease-in-out infinite; }
+    @keyframes gallopBounce { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+    .green-aura { filter: drop-shadow(0 0 10px #22c55e) !important; }
     .miner-img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
     .ship-img { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
     .gps-2x-tag {
@@ -401,6 +407,8 @@
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용">💚<span class="slot-badge" id="cntPotion">10</span></button>
+    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)">🧪<span class="slot-badge blue" id="cntGreen">3</span></button>
+    <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
   </div>
 
   <!-- Character Creation Modal (OpenMMO RPG) -->
@@ -490,7 +498,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203m";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203n";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

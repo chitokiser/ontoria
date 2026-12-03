@@ -89,11 +89,15 @@ export function createNewCharacter(charName, classId = "valkyrie_knight") {
     inventory: [starterWeapon, starterArmor],
     consumables: {
       hpPotion: 10,
+      greenPotion: 3,      // 🧪 초록 물약 (60초간 이동속도 1.8배)
       magicStone: 20,      // 💎 마정석 (사망 시 10개로 즉시 부활)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
       armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
       protectScroll: 3
     },
+    hasHorseReins: false,  // 🐴 OpenMMO 말고삐 보유 여부 (탑승 시 속도 ×3)
+    mounted: false,        // 현재 말 탑승 상태
+    greenBuffUntil: 0,     // 초록 물약 가속 종료 시각 (ms)
     flagPreset: "🚩",
     flagImage: null,       // 유저가 직접 업로드한 커스텀 깃발 이미지 (DataURL)
     totalKills: 0,

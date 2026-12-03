@@ -51,6 +51,7 @@ import {
   deleteStructureById,
   rollMonsterDrop,
   getTreeEvolution,
+  getHarborEvolution,
   getSpriteFrameUrl,
   getMinerFrameUrl,
   getNextAiTier,
@@ -139,6 +140,7 @@ export function initMyWorld() {
     userId: "local_player",
     gpBalance: 2500, // Starter GP for local/guest play; overridden by Supabase economy_accounts when signed in
     globalTreeCount: 12,
+    globalHarborCount: 0,
     player: null,
     pos: { lat: initLat, lng: initLng, targetLat: null, targetLng: null, anim: "idle", animUntil: 0, flip: false },
     gps: { lat: initLat, lng: initLng, tileKey: latLngToTile(initLat, initLng, TILE_ZOOM).key, active: false },
@@ -209,6 +211,7 @@ export function initMyWorld() {
       const payload = {
         gpBalance: state.gpBalance,
         globalTreeCount: state.globalTreeCount,
+        globalHarborCount: state.globalHarborCount,
         player: state.player,
         pos: { lat: state.pos.lat, lng: state.pos.lng },
         territories: state.territories,
@@ -224,13 +227,18 @@ export function initMyWorld() {
       if (!raw || !raw.player) return false;
       state.gpBalance = Number(raw.gpBalance ?? 2500);
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
+      state.globalHarborCount = Number(raw.globalHarborCount ?? 0);
       state.player = raw.player;
-      // 구버전 세이브 소모품·깃발 필드 자동 마이그레이션
+      // 구버전 세이브 소모품·깃발·탈것 필드 자동 마이그레이션
       const c = state.player.consumables || (state.player.consumables = {});
       if (c.magicStone === undefined) c.magicStone = 20;
+      if (c.greenPotion === undefined) c.greenPotion = 3;
       if (c.weaponScroll === undefined) c.weaponScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
       if (c.armorScroll === undefined) c.armorScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
       if (!state.player.flagPreset) state.player.flagPreset = "🚩";
+      if (state.player.hasHorseReins === undefined) state.player.hasHorseReins = false;
+      if (state.player.mounted === undefined) state.player.mounted = false;
+      if (state.player.greenBuffUntil === undefined) state.player.greenBuffUntil = 0;
       if (raw.pos?.lat && raw.pos?.lng) {
         state.pos.lat = raw.pos.lat;
         state.pos.lng = raw.pos.lng;
@@ -281,6 +289,40 @@ export function initMyWorld() {
       state.structures.forEach((s) => {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
       });
+
+      // 다른 유저가 점령한 영지 및 깃발 정보 동기화 (다른 유저 화면에도 영주 깃발 표시)
+      const { data: pubTerrs } = await supabase
+        .from("myworld_territories")
+        .select("tile_key, x, y, z, owner_id, owner_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
+        .not("owner_id", "is", null)
+        .limit(120);
+      if (Array.isArray(pubTerrs)) {
+        pubTerrs.forEach((row) => {
+          const b = tileToBounds(row.x, row.y, row.z || TILE_ZOOM);
+          const existing = state.territories[row.tile_key];
+          if (!existing || row.owner_id !== state.userId) {
+            state.territories[row.tile_key] = {
+              ...(existing || {}),
+              tileKey: row.tile_key,
+              z: row.z || TILE_ZOOM,
+              x: row.x,
+              y: row.y,
+              bounds: b,
+              ownerId: row.owner_id,
+              ownerName: row.owner_name || "영주",
+              isCapital: Boolean(row.is_capital),
+              isRivalPlayer: row.owner_id !== state.userId,
+              terrainType: row.terrain_type || "LAND",
+              tier: row.tier || 1,
+              castleHp: row.castle_hp || 12000,
+              castleMaxHp: row.castle_max_hp || 12000,
+              flagPreset: row.flag_preset || "🚩",
+              flagImage: row.flag_image || null
+            };
+          }
+        });
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+      }
       updateHUD();
     } catch (_) {}
   }
@@ -564,12 +606,18 @@ export function initMyWorld() {
         : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
-    const flagContent = state.player?.flagImage
-      ? `<img src="${state.player.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
-      : (state.player?.flagPreset || "🚩");
-    const flagBadge = isMine
-      ? `<div class="lord-flag">${flagContent} ${state.player?.charName || "내 영지"}</div>`
-      : "";
+    let flagBadge = "";
+    if (isMine) {
+      const flagContent = state.player?.flagImage
+        ? `<img src="${state.player.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
+        : (state.player?.flagPreset || "🚩");
+      flagBadge = `<div class="lord-flag">${flagContent} ${state.player?.charName || "내 영지"}</div>`;
+    } else if (isRival) {
+      const rFlag = terr.flagImage
+        ? `<img src="${terr.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
+        : (terr.flagPreset || (terr.ownerId === "rival_arthur" ? "🦁" : "👑"));
+      flagBadge = `<div class="lord-flag" style="background:linear-gradient(135deg,#7c3aed,#db2777);">${rFlag} ${terr.ownerName}</div>`;
+    }
     const castleHtml = `
       <div class="wm-marker castle-marker">
         ${flagBadge}
@@ -788,10 +836,11 @@ export function initMyWorld() {
         </div>
       `;
     } else if (s.type === "HARBOR") {
+      const hEvo = getHarborEvolution(s.harborOrder || 0, state.globalHarborCount, s.harborClaimedCount || 0);
       html = `
         <div class="wm-marker">
           <img class="struct-img" src="${ASSETS.harbor}" alt="항구" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 무역항</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 무역항 (+${hEvo.totalGrowthGp.toLocaleString()} GP)</div>
         </div>
       `;
     } else if (s.type === "ARCHER") {
@@ -955,6 +1004,18 @@ export function initMyWorld() {
         <div>누적 성장: <strong style="color:#6ee7b7;">+${evo.growthGp.toLocaleString()} GP</strong> (후속 묘목 구매 ${evo.afterCount}회 × 100 GP)</div>
         <div>분당 수익: <strong>${(spec.gpPerMin * evo.valueMult).toFixed(1)} GP/분</strong></div>
       `;
+    } else if (s.type === "HARBOR") {
+      const hEvo = getHarborEvolution(s.harborOrder || 0, state.globalHarborCount, s.harborClaimedCount || 0);
+      infoHtml = `
+        <div>무역항은 분당 자동 수익이 아닌 <strong>돈나무 방식(후속 무역항 개설 시 +150 GP 성장)</strong>으로 수익이 발생합니다.</div>
+        <div>내 이후 개설된 무역항: <strong style="color:#38bdf8;">${hEvo.afterCount}곳</strong></div>
+        <div>누적 무역 성장: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} GP</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} GP</strong></div>
+      `;
+      actionsHtml += `
+        <button class="m-btn gold" id="claimHarborBtn" type="button" ${hEvo.claimableGp <= 0 ? "disabled" : ""}>
+          💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} GP)
+        </button>
+      `;
     } else if (s.type === "GUARD") {
       const gs = getGuardStats(s);
       infoHtml = `
@@ -991,6 +1052,22 @@ export function initMyWorld() {
         if (state.authenticated && supabase) {
           try { await supabase.rpc("myworld_hire_miner", { p_struct_id: s.id }); } catch (_) {}
         }
+      };
+    }
+
+    const claimHarborBtn = $("claimHarborBtn");
+    if (claimHarborBtn) {
+      claimHarborBtn.onclick = () => {
+        const hEvo = getHarborEvolution(s.harborOrder || 0, state.globalHarborCount, s.harborClaimedCount || 0);
+        if (hEvo.claimableGp <= 0) return;
+        s.harborClaimedCount = hEvo.afterCount;
+        creditGp(hEvo.claimableGp);
+        SFX.coin();
+        showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} GP 수령 완료!`);
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
       };
     }
 
@@ -1104,10 +1181,49 @@ export function initMyWorld() {
     }
   }
 
-  function fireEnemyTowerAtPlayer(struct) {
+  function hurtAllyGuard(guard, rawDmg, sourceLabel) {
+    if (!guard || guard.hp <= 0) return;
+    const gs = getGuardStats(guard);
+    if (!guard.maxHp) { guard.maxHp = gs.maxHp; guard.hp = gs.maxHp; }
+    const dmg = Math.max(12, Math.round(rawDmg * 0.85));
+    guard.hp = Math.max(0, guard.hp - dmg);
+    floatText(guard.lat, guard.lng, `${sourceLabel} -${dmg}`, "#fb7185");
+    if (guard.hp <= 0) {
+      const entry = structMarkers.get(guard.id);
+      if (entry) {
+        map.removeLayer(entry.marker);
+        structMarkers.delete(guard.id);
+      }
+      state.structures = state.structures.filter((x) => x.id !== guard.id);
+      floatText(guard.lat, guard.lng, `💀 아군 가드 Lv.${gs.level} 전사!`, "#ef4444");
+      showBanner(`💀 원정 중이던 아군 가드 Lv.${gs.level}이(가) 전사했습니다!`, 4000);
+      saveLocal();
+    }
+  }
+
+  /**
+   * 적(경비병/타워/몬스터)이 가장 가까운 아군 타겟(플레이어 OR 원정 온 아군 가드) 탐색
+   */
+  function findNearestHostileToEnemy(lat, lng, maxRangeM) {
+    let best = null;
+    let bestD = maxRangeM;
+    if (!state.isDead) {
+      const dp = distMeters(lat, lng, state.pos.lat, state.pos.lng);
+      if (dp <= bestD) { bestD = dp; best = { kind: "player", lat: state.pos.lat, lng: state.pos.lng }; }
+    }
+    state.structures.forEach((g) => {
+      if (g.type === "GUARD" && g.ownerId === state.userId && (g.hp === undefined || g.hp > 0)) {
+        const dg = distMeters(lat, lng, g.lat, g.lng);
+        if (dg <= bestD) { bestD = dg; best = { kind: "guard", guard: g, lat: g.lat, lng: g.lng }; }
+      }
+    });
+    return best ? { ...best, dist: bestD } : null;
+  }
+
+  function fireEnemyTowerAtTarget(struct, target) {
     const isCannon = struct.type === "CANNON";
     const a = map.latLngToContainerPoint([struct.lat, struct.lng]);
-    const b = map.latLngToContainerPoint([state.pos.lat, state.pos.lng]);
+    const b = map.latLngToContainerPoint([target.lat, target.lng]);
     const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 
     const proj = document.createElement("div");
@@ -1123,8 +1239,14 @@ export function initMyWorld() {
     SFX[isCannon ? "cannon" : "tower"]();
     setTimeout(() => {
       proj.remove();
-      hurtPlayer(struct.dmg || (isCannon ? 95 : 48), isCannon ? "💣" : "🏹");
+      const dmg = struct.dmg || (isCannon ? 130 : 75);
+      if (target.kind === "guard") hurtAllyGuard(target.guard, dmg, isCannon ? "💣" : "🏹");
+      else hurtPlayer(dmg, isCannon ? "💣" : "🏹");
     }, isCannon ? 480 : 300);
+  }
+
+  function fireEnemyTowerAtPlayer(struct) {
+    fireEnemyTowerAtTarget(struct, { kind: "player", lat: state.pos.lat, lng: state.pos.lng });
   }
 
   // ============================================================
@@ -1323,13 +1445,36 @@ export function initMyWorld() {
   function buildPlayerIcon() {
     const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
     const flipStyle = state.pos.flip ? "transform:scaleX(-1);" : "";
-    const buffGlow = isInGpsLocalBuff() ? "filter:drop-shadow(0 0 10px #facc15);" : "";
+    const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
+    const buffGlow = hasGreen
+      ? "filter:drop-shadow(0 0 10px #22c55e);"
+      : isInGpsLocalBuff() ? "filter:drop-shadow(0 0 10px #facc15);" : "";
+    const isMoving = state.pos.targetLat !== null;
+
+    if (state.player?.mounted) {
+      const gallopCls = isMoving ? "galloping" : "";
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker">
+            <div class="mounted-wrap ${gallopCls}" style="${flipStyle}">
+              <img class="mounted-rider ${hasGreen ? "green-aura" : ""}" src="${url}" alt="발키리" />
+              <img class="warhorse-img" src="${ASSETS.warhorse}" alt="군마" />
+            </div>
+            <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
+          </div>
+        `,
+        iconSize: [96, 94],
+        iconAnchor: [48, 74]
+      });
+    }
+
     return L.divIcon({
       className: "",
       html: `
         <div class="wm-marker">
           <img class="wm-sprite-img" src="${url}" style="width:62px;height:62px;${flipStyle}${buffGlow}" alt="발키리" />
-          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}</div>
+          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
         </div>
       `,
       iconSize: [86, 82],
@@ -1574,11 +1719,15 @@ export function initMyWorld() {
           }
         }
       } else {
-        const stepM = 28; // 발키리 이동 속도
+        // 플레이어 기본 속도 시속 20 km/h (0.889 m/tick) × 초록물약(1.8) × 말고삐 탑승(3.0)
+        const baseStepM = (20000 / 3600) * 0.16;
+        const greenMult = now < (state.player.greenBuffUntil || 0) ? 1.8 : 1.0;
+        const horseMult = state.player.mounted ? 3.0 : 1.0;
+        const stepM = baseStepM * greenMult * horseMult;
         const ratio = Math.min(1, stepM / d);
         state.pos.lat += (state.pos.targetLat - state.pos.lat) * ratio;
         state.pos.lng += (state.pos.targetLng - state.pos.lng) * ratio;
-        if (now > state.pos.animUntil) state.pos.anim = d > 90 ? "run" : "walk";
+        if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
       }
       ensurePlayerMarker();
       playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
@@ -1618,6 +1767,8 @@ export function initMyWorld() {
         let animName = "mine";
         let carryHtml = "";
 
+        // 광부 이동 속도: 시속 17 km/h 정밀 튜닝 (0.755 m / 160ms tick)
+        const MINER_STEP_M = (17000 / 3600) * 0.16;
         if (ms.phase === "MINING") {
           animName = "mine";
           if (now >= ms.phaseUntil) {
@@ -1641,7 +1792,7 @@ export function initMyWorld() {
             }
             ms.phase = "TO_MINE";
           } else {
-            const ratio = Math.min(1, 15 / d);
+            const ratio = Math.min(1, MINER_STEP_M / d);
             ms.lat += (castleLat - ms.lat) * ratio;
             ms.lng += (castleLng - ms.lng) * ratio;
           }
@@ -1654,7 +1805,7 @@ export function initMyWorld() {
             ms.phase = "MINING";
             ms.phaseUntil = now + 3200;
           } else {
-            const ratio = Math.min(1, 16 / d);
+            const ratio = Math.min(1, MINER_STEP_M / d);
             ms.lat += (mineLat - ms.lat) * ratio;
             ms.lng += (mineLng - ms.lng) * ratio;
           }
@@ -1695,27 +1846,32 @@ export function initMyWorld() {
         const GUARD_STEP_M = (20000 / 3600) * 0.16; // 약 20 km/h (0.89 m/tick)
 
         if (!isMine) {
-          // 적 성 경비병: 100m 이내 접근 또는 공성 경보(aggro) 시 밀착(24m) 추격·교전
-          const distToPlayer = distMeters(s.lat, s.lng, state.pos.lat, state.pos.lng);
-          if (distToPlayer <= 100) s.aggro = true;
-          if (s.aggro && !state.isDead) {
-            if (distToPlayer > 24) {
-              const ratio = Math.min(1, GUARD_STEP_M / distToPlayer);
-              s.lat += (state.pos.lat - s.lat) * ratio;
-              s.lng += (state.pos.lng - s.lng) * ratio;
-              entry.marker.setLatLng([s.lat, s.lng]);
-              gAnim = "walk";
-            } else {
-              gAnim = "attack";
-              if (now - entry.lastShotAt >= 1500) {
-                entry.lastShotAt = now;
-                spawnSlashArc(state.pos.lat, state.pos.lng);
-                hurtPlayer(s.dmg || 120, "🛡️경비병");
+          // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드) 또는 공성 경보 시 밀착(24m) 교전!
+          const foe = findNearestHostileToEnemy(s.lat, s.lng, s.aggro ? 1500 : 100);
+          if (foe) {
+            if (foe.dist <= 100) s.aggro = true;
+            if (s.aggro) {
+              if (foe.dist > 24) {
+                const ratio = Math.min(1, GUARD_STEP_M / foe.dist);
+                s.lat += (foe.lat - s.lat) * ratio;
+                s.lng += (foe.lng - s.lng) * ratio;
+                entry.marker.setLatLng([s.lat, s.lng]);
+                gAnim = "walk";
+              } else {
+                gAnim = "attack";
+                if (now - entry.lastShotAt >= 1500) {
+                  entry.lastShotAt = now;
+                  spawnSlashArc(foe.lat, foe.lng);
+                  if (foe.kind === "guard") hurtAllyGuard(foe.guard, s.dmg || 120, "🔴적경비");
+                  else hurtPlayer(s.dmg || 120, "🛡️경비병");
+                }
               }
             }
           }
         } else {
-          // 내 경비대: 캐슬 공성 중이면 자동 출동하여 함께 싸우고, 종료 시 원래 위치로 복귀!
+          // 내 경비대: 캐슬 공성 중이면 자동 출동하여 적 경비병/성 공격, 종료 시 원래 위치로 복귀!
+          const gs = getGuardStats(s);
+          if (!s.maxHp) { s.maxHp = gs.maxHp; s.hp = gs.maxHp; }
           if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
           const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
           if (siegeTerr && siegeTerr.ownerId !== state.userId) {
@@ -1723,7 +1879,6 @@ export function initMyWorld() {
             const cLng = siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
             if (dCastle > 36) {
-              // 공성 지원 시 빠른 행군 (약 40 km/h)
               const ratio = Math.min(1, 2.2 / dCastle);
               s.lat += (cLat - s.lat) * ratio;
               s.lng += (cLng - s.lng) * ratio;
@@ -1733,10 +1888,9 @@ export function initMyWorld() {
               gAnim = "attack";
               if (now - entry.lastShotAt >= 1450) {
                 entry.lastShotAt = now;
-                const gs = getGuardStats(s);
                 siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - gs.dmg);
                 spawnSlashArc(cLat, cLng);
-                floatText(cLat, cLng, `🛡️가드Lv.${gs.level} -${gs.dmg}`, "#67e8f9");
+                floatText(cLat, cLng, `🛡️아군가드Lv.${gs.level} -${gs.dmg}`, "#67e8f9");
                 if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
                 else renderTerritoryTile(siegeTerr.tileKey);
               }
@@ -1755,7 +1909,8 @@ export function initMyWorld() {
           }
         }
         const gUrl = getGuardFrameUrl(s.level || 1, gAnim, animTick);
-        const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+        const hpPct = s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100;
+        const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>`;
         const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
         const guardLabel = isMine
           ? (state.activeSiegeTileKey ? `⚔️ [아군] 가드 Lv.${s.level || 1}` : `💚 아군 가드 Lv.${s.level || 1}`)
@@ -1768,28 +1923,16 @@ export function initMyWorld() {
         }));
       }
 
-      // 1) 내 경비대만 침입 몬스터 요격 (아처/캐논 공격타워는 내 영지의 사냥용 몬스터를 공격하지 않고 침입 유저/적 방어 전용!)
-      if (s.type === "GUARD" && s.ownerId === state.userId) {
-        const spec = STRUCTURE_SPECS[s.type];
-        if (now - entry.lastShotAt >= spec.cooldownMs) {
-          const target = state.monsters.find((m) => !m.dead && m.tileKey !== s.tileKey && distMeters(s.lat, s.lng, m.lat, m.lng) <= spec.rangeM);
-          if (target) {
-            entry.lastShotAt = now;
-            target.hp -= spec.dmg;
-            floatText(target.lat, target.lng, `🛡️-${spec.dmg}`, "#67e8f9");
-            if (target.hp <= 0) killMonster(target);
-          }
-        }
-      }
-
-      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 내 플레이어에게 실제 반격 사격!
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격!
       if ((s.type === "ARCHER" || s.type === "CANNON") && s.ownerId !== state.userId) {
-        const spec = STRUCTURE_SPECS[s.type];
         const cd = s.type === "CANNON" ? 3200 : 1900;
         const range = s.type === "CANNON" ? 320 : 280;
-        if (now - entry.lastShotAt >= cd && distMeters(s.lat, s.lng, state.pos.lat, state.pos.lng) <= range) {
-          entry.lastShotAt = now;
-          fireEnemyTowerAtPlayer(s);
+        if (now - entry.lastShotAt >= cd) {
+          const target = findNearestHostileToEnemy(s.lat, s.lng, range);
+          if (target) {
+            entry.lastShotAt = now;
+            fireEnemyTowerAtTarget(s, target);
+          }
         }
       }
     });
@@ -1803,30 +1946,30 @@ export function initMyWorld() {
       const mk = monsterMarkers.get(m.id);
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
       if (now >= m.frozenUntil && !state.isDead) {
-        const dPlayer = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
-        const dFromHome = distMeters(m.homeLat, m.homeLng, state.pos.lat, state.pos.lng);
+        const foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
+        const dFromHome = foe ? distMeters(m.homeLat, m.homeLng, foe.lat, foe.lng) : Infinity;
 
-        if (dFromHome <= 100 || dPlayer <= 100) {
+        if (foe && (dFromHome <= 100 || foe.dist <= 100 || m.siegeAggro)) {
           m.aggro = true;
         } else if (!m.siegeAggro) {
-          // 유저가 반경 100m를 벗어나 도망가면 추격 중단!
           m.aggro = false;
         }
 
-        if (m.aggro) {
-          if (dPlayer > 24) {
+        if (m.aggro && foe) {
+          if (foe.dist > 24) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
-            const ratio = Math.min(1, spd / dPlayer);
-            m.lat += (state.pos.lat - m.lat) * ratio;
-            m.lng += (state.pos.lng - m.lng) * ratio;
+            const ratio = Math.min(1, spd / foe.dist);
+            m.lat += (foe.lat - m.lat) * ratio;
+            m.lng += (foe.lng - m.lng) * ratio;
             if (mk) mk.setLatLng([m.lat, m.lng]);
             if (now > m.animUntil) m.anim = "walk";
           } else if (now - m.lastAtkAt >= 1650) {
             m.lastAtkAt = now;
             m.anim = "attack";
             m.animUntil = now + 450;
-            spawnSlashArc(state.pos.lat, state.pos.lng);
-            hurtPlayer(m.tpl.atk, "👹");
+            spawnSlashArc(foe.lat, foe.lng);
+            if (foe.kind === "guard") hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
+            else hurtPlayer(m.tpl.atk, "👹");
           }
         } else {
           // 도망간 유저를 쫓지 않고 원래 위치로 천천히 복귀
@@ -1915,6 +2058,9 @@ export function initMyWorld() {
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
     $("incomeRateVal").textContent = `+${inc.gpPerMin} GP/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
+    const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
+    $("cntGreen").textContent = gRem > 0 ? `${gRem}s` : (state.player.consumables?.greenPotion || 0);
+    $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
   }
 
   // ============================================================
@@ -2031,9 +2177,38 @@ export function initMyWorld() {
       body.innerHTML = `
         <div class="sec-lbl">🎒 보유 장비 (${p.inventory.length}) — 불필요한 장비는 상점에 매각 가능</div>
         ${ownedHtml}
+        <div class="sec-lbl" style="margin-top:12px;">🐴 OpenMMO 탈것 &amp; 🧪 신속 물약 상점</div>
+        <div class="gear-row">
+          <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
+          <button class="m-mini" id="buyGreenPotBtn">80 GP</button>
+        </div>
+        <div class="gear-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="${ASSETS.horseReins}" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" />
+            <div><strong>🐴 OpenMMO 말고삐</strong><br><small>말 탑승/하차 영구 해금 (이동 속도 ×3 · 60 km/h!)</small></div>
+          </div>
+          <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "1,200 GP"}</button>
+        </div>
         <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 상점 (GP 구매)</div>
         ${shopItemsHtml}
       `;
+
+      $("buyGreenPotBtn").onclick = () => {
+        if (state.gpBalance < 80) return showBanner("GP가 부족합니다 (80 GP 필요)");
+        state.gpBalance -= 80;
+        p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
+        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
+        showBanner("🧪 초록 물약 +3개 구매 완료!");
+      };
+      $("buyHorseReinsBtn").onclick = () => {
+        if (p.hasHorseReins) return;
+        if (state.gpBalance < 1200) return showBanner("GP가 부족합니다 (1,200 GP 필요)");
+        state.gpBalance -= 1200;
+        p.hasHorseReins = true;
+        p.mounted = true;
+        SFX.conquer(); renderRpgModalBody(); updateHUD(); saveLocal();
+        showBanner("🐴 OpenMMO 말고삐 구매 완료! 말에 탑승했습니다 (이동 속도 ×3 · 60 km/h)!");
+      };
 
       body.querySelectorAll("[data-equip]").forEach((btn) => {
         btn.onclick = () => {
@@ -2182,13 +2357,19 @@ export function initMyWorld() {
       `;
 
       body.querySelectorAll("[data-flag-preset]").forEach((btn) => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           p.flagPreset = btn.dataset.flagPreset;
           p.flagImage = null;
-          Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => renderTerritoryTile(t.tileKey));
+          Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => {
+            t.flagPreset = p.flagPreset; t.flagImage = null;
+            renderTerritoryTile(t.tileKey);
+          });
           saveLocal();
           renderRpgModalBody();
           showBanner(`${p.flagPreset} 영주 깃발이 모든 내 성에 교체되었습니다!`);
+          if (state.authenticated && supabase) {
+            try { await supabase.rpc("myworld_update_flag", { p_flag_preset: p.flagPreset, p_flag_image: null }); } catch (_) {}
+          }
         };
       });
 
@@ -2198,16 +2379,22 @@ export function initMyWorld() {
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
-          img.onload = () => {
+          img.onload = async () => {
             const cv = document.createElement("canvas");
             cv.width = 64; cv.height = 64;
             const ctx = cv.getContext("2d");
             ctx.drawImage(img, 0, 0, 64, 64);
             p.flagImage = cv.toDataURL("image/png", 0.85);
-            Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => renderTerritoryTile(t.tileKey));
+            Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => {
+              t.flagImage = p.flagImage;
+              renderTerritoryTile(t.tileKey);
+            });
             saveLocal();
             renderRpgModalBody();
-            showBanner("🖼️ 커스텀 깃발 이미지가 내 모든 성에 적용되었습니다!");
+            showBanner("🖼️ 커스텀 깃발 이미지가 내 모든 성(타 유저 화면 포함)에 적용되었습니다!");
+            if (state.authenticated && supabase) {
+              try { await supabase.rpc("myworld_update_flag", { p_flag_preset: p.flagPreset || "🚩", p_flag_image: p.flagImage }); } catch (_) {}
+            }
           };
           img.src = reader.result;
         };
@@ -2471,6 +2658,41 @@ export function initMyWorld() {
     state.player.hp = Math.min(d.maxHp, state.player.hp + Math.round(d.maxHp * 0.45));
     SFX.heal();
     floatText(state.pos.lat, state.pos.lng, "+HP 회복!", "#4ade80");
+    updateHUD();
+    saveLocal();
+  };
+
+  $("slotGreen").onclick = () => {
+    if (!state.player) return;
+    if ((state.player.consumables.greenPotion || 0) <= 0) {
+      if (state.gpBalance >= 80) {
+        state.gpBalance -= 80;
+        state.player.consumables.greenPotion = 3;
+        showBanner("🧪 초록 물약 3개를 80 GP로 구매했습니다!");
+      } else {
+        return showBanner("🧪 초록 물약과 GP가 부족합니다 (3개 80 GP)");
+      }
+    }
+    state.player.consumables.greenPotion -= 1;
+    state.player.greenBuffUntil = Date.now() + 60000;
+    SFX.heal();
+    spawnBurst(state.pos.lat, state.pos.lng, "#22c55e", 85);
+    showBanner("🧪 초록 물약 복용! 60초 동안 이동 속도가 1.8배 상승합니다!");
+    updateHUD();
+    saveLocal();
+  };
+
+  $("slotHorse").onclick = () => {
+    if (!state.player) return;
+    if (!state.player.hasHorseReins) {
+      openRpgModal("inventory");
+      showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 GP)를 구매하면 말에 탑승(속도 ×3)할 수 있습니다!");
+      return;
+    }
+    state.player.mounted = !state.player.mounted;
+    SFX.coin();
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
     updateHUD();
     saveLocal();
   };

@@ -58,6 +58,8 @@ export const ASSETS = {
   cannonTower: `${IMG_ROOT}towers/tower2.png`,
   harbor: `${IMG_ROOT}worldmap/shops/dock.png`,
   ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
+  horseReins: `${IMG_ROOT}worldmap/mounts/horse_reins.png`,
+  warhorse: `${IMG_ROOT}worldmap/mounts/warhorse.png`,
   treeStage: (stage) => `${IMG_ROOT}worldmap/tree/${Math.max(1, Math.min(11, stage))}.png`
 };
 
@@ -116,7 +118,7 @@ export const TIER_MONSTERS = {
 export const STRUCTURE_SPECS = {
   TREE:   { type: "TREE",   name: "돈나무 묘목", icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 2.0, goldPerMin: 40,  desc: "상점 1,000 GP 구매 시 이전에 심어진 모든 돈나무가 +100 GP씩 성장! (1~11단계 진화)" },
   MINE:   { type: "MINE",   name: "금광",        icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "광부가 자동 채굴하여 지속 GP·골드 수익 생산 (영지당 최대 4개)" },
-  HARBOR: { type: "HARBOR", name: "무역 항구",   icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 11.0, goldPerMin: 220, desc: "바다/강 인접 영지에 건설하여 무역선으로 지속 무역 수익 획득" },
+  HARBOR: { type: "HARBOR", name: "무역 항구",   icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,    goldPerMin: 0,   desc: "돈나무 방식 무역 수익: 누군가 새 항구를 개설할 때마다 기존 항구 +150 GP씩 성장!" },
   ARCHER: { type: "ARCHER", name: "아처 타워",   icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
   CANNON: { type: "CANNON", name: "캐논 타워",   icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
   GUARD:  { type: "GUARD",  name: "기사 경비대", icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "영지를 순찰하며 침입 몬스터와 적을 직접 요격" },
@@ -229,7 +231,15 @@ export function rollMonsterDrop(tier = 1) {
 }
 export const TREE_PURCHASE_COST_GP = 1000;
 export const TREE_GROWTH_PER_PURCHASE_GP = 100;
+export const HARBOR_GROWTH_PER_BUILD_GP = 150;
 const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
+
+export function getHarborEvolution(harborOrder, globalHarborCount, claimedCount = 0) {
+  const afterCount = Math.max(0, (globalHarborCount || 0) - (harborOrder || 0));
+  const totalGrowthGp = afterCount * HARBOR_GROWTH_PER_BUILD_GP;
+  const claimableGp = Math.max(0, (afterCount - (claimedCount || 0)) * HARBOR_GROWTH_PER_BUILD_GP);
+  return { afterCount, totalGrowthGp, claimableGp };
+}
 
 export function getTreeEvolution(plantOrder, globalTreeCount) {
   const afterCount = Math.max(0, (globalTreeCount || 0) - (plantOrder || 0));
@@ -519,12 +529,17 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   const pt = (lat && lng) ? { lat, lng } : randomPointInTile(b, 0.18);
 
   let plantOrder = null;
+  let harborOrder = null;
   if (structType === "TREE") {
     state.globalTreeCount = (state.globalTreeCount || 0) + 1;
     plantOrder = state.globalTreeCount;
+  } else if (structType === "HARBOR") {
+    state.globalHarborCount = (state.globalHarborCount || 0) + 1;
+    harborOrder = state.globalHarborCount;
   }
 
   const mineRes = structType === "MINE" ? rollMineReserveGp() : null;
+  const guardInit = structType === "GUARD" ? getGuardStats({ level: 1 }) : null;
   const newStruct = {
     id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     tileKey,
@@ -533,7 +548,10 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     lat: pt.lat,
     lng: pt.lng,
     plantOrder,
+    harborOrder,
+    harborClaimedCount: 0,
     ...(structType === "MINE" ? { reserveMaxGp: mineRes, reserveRemainGp: mineRes, miners: 1 } : {}),
+    ...(structType === "GUARD" ? { hp: guardInit.maxHp, maxHp: guardInit.maxHp, dmg: guardInit.dmg } : {}),
     level: 1,
     createdAt: Date.now()
   };
@@ -571,9 +589,8 @@ export function calcIncomePerMinute(state, myOwnerId) {
       gpPerMin += mr.gpPerMin * lakeBonus;
       goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
     } else if (s.type === "HARBOR") {
+      // 무역항은 분당 무조건 수익이 아니라, 후속 무역항 개설 시 +150 GP씩 성장하는 돈나무형 구조
       harborCount += 1;
-      gpPerMin += spec.gpPerMin;
-      goldPerMin += spec.goldPerMin;
     } else if (s.type === "SHOP") {
       gpPerMin += spec.gpPerMin;
       goldPerMin += spec.goldPerMin;
