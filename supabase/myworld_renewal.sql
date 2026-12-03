@@ -359,7 +359,8 @@ create or replace function public.myworld_update_presence(
   p_max_hp int default null,
   p_level int default null,
   p_char_name text default null,
-  p_is_mounted boolean default false
+  p_is_mounted boolean default false,
+  p_force_hp boolean default false
 ) returns jsonb
 language plpgsql
 security definer
@@ -380,7 +381,8 @@ begin
       char_name = coalesce(nullif(trim(p_char_name), ''), char_name),
       is_mounted = coalesce(p_is_mounted, false),
       hp = case
-        when v_cur_hp is not null and p_hp is not null and v_cur_hp < p_hp - 5 then v_cur_hp
+        when coalesce(p_force_hp, false) then coalesce(p_hp, hp)
+        when v_cur_hp is not null and v_cur_hp > 0 and p_hp is not null and v_cur_hp < p_hp - 5 then v_cur_hp
         else coalesce(p_hp, hp)
       end,
       updated_at = now()

@@ -473,14 +473,14 @@ export function initMyWorld() {
   let lastPresenceLng = null;
   let lastPresenceHp = null;
 
-  async function syncLiveMultiplayerPresence(force = false) {
+  async function syncLiveMultiplayerPresence(force = false, forceHp = false) {
     if (!state.authenticated || !supabase || !state.player?.created) return;
     const now = Date.now();
     const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 1;
     const hpChanged = lastPresenceHp === null || Math.abs(Math.round(state.player.hp) - lastPresenceHp) > 2;
     const hasOthers = state.otherPlayers.length > 0;
     // 주변에 다른 유저가 없고 정지 상태이면 4.5초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
-    if (!force && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 4500) return;
+    if (!force && !forceHp && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 4500) return;
 
     lastPresencePushAt = now;
     lastPresenceLat = state.pos.lat;
@@ -496,10 +496,11 @@ export function initMyWorld() {
         p_max_hp: d.maxHp,
         p_level: state.player.level,
         p_char_name: state.player.charName,
-        p_is_mounted: Boolean(state.player.mounted)
+        p_is_mounted: Boolean(state.player.mounted),
+        p_force_hp: Boolean(forceHp)
       });
-      // 서버에서 다른 유저의 PvP 공격으로 내 HP가 깎였다면 즉시 반영!
-      if (pres?.ok && typeof pres.hp === "number" && pres.hp < state.player.hp - 5) {
+      // 서버에서 다른 유저의 PvP 공격으로 내 HP가 깎였다면 즉시 반영! (단, 부활 직후 5초 무적 보호 중에는 무시)
+      if (!forceHp && Date.now() >= (state.reviveShieldUntil || 0) && pres?.ok && typeof pres.hp === "number" && pres.hp < state.player.hp - 5) {
         const diff = Math.round(state.player.hp - pres.hp);
         hurtPlayer(diff, "⚔️적유저");
       }
@@ -1752,6 +1753,7 @@ export function initMyWorld() {
 
   function hurtPlayer(rawDmg, sourceLabel) {
     if (!state.player || state.isDead) return;
+    if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const dmg = Math.max(15, Math.round(rawDmg - derived.def * 0.3));
@@ -3443,7 +3445,56 @@ export function initMyWorld() {
     }
   };
 
-  // 사망 모달 부활 버튼 (마정석 10개 즉시 부활 vs 무료 외곽 귀환)
+  function clearCombatOnRevive() {
+    state.isDead = false;
+    state.reviveShieldUntil = Date.now() + 5000; // 5초 부활 무적 보호막
+    state.inCombatUntil = 0;
+    state.activeSiegeTileKey = null;
+    state.pendingTarget = null;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pos.anim = "idle";
+    state.monsters.forEach((m) => { m.aggro = false; m.siegeAggro = false; });
+    state.structures.forEach((s) => { s.aggro = false; });
+  }
+
+  function findSafeRevivePoint() {
+    // 1순위: 내 본진(수도) 또는 내가 소유한 영지 성 옆 안전지대
+    const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const homeTerr = myOwned.find((t) => t.isCapital) || myOwned[0];
+    if (homeTerr?.bounds) {
+      const cLat = homeTerr.castleLat ?? homeTerr.bounds.centerLat;
+      const cLng = homeTerr.castleLng ?? homeTerr.bounds.centerLng;
+      return { lat: cLat - 0.00018, lng: cLng, label: homeTerr.isCapital ? "내 본진(수도) 안전지대" : `내 영지(${homeTerr.tileKey}) 안전지대` };
+    }
+    // 2순위: 보유 영지가 없으면 현재/GPS 타일의 4개 외곽 모서리 중 적/몬스터에서 가장 먼 안전지대 선택
+    const refKey = state.gps?.tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const terr = state.territories[refKey];
+    if (terr?.bounds) {
+      const b = terr.bounds;
+      const dLat = (b.north - b.south) * 0.08;
+      const dLng = (b.east - b.west) * 0.08;
+      const corners = [
+        { lat: b.south + dLat, lng: b.west + dLng },
+        { lat: b.south + dLat, lng: b.east - dLng },
+        { lat: b.north - dLat, lng: b.west + dLng },
+        { lat: b.north - dLat, lng: b.east - dLng }
+      ];
+      let best = corners[0];
+      let bestMinDist = -1;
+      corners.forEach((pt) => {
+        let minThreat = Infinity;
+        state.monsters.forEach((m) => { if (!m.dead) minThreat = Math.min(minThreat, distMeters(pt.lat, pt.lng, m.lat, m.lng)); });
+        state.structures.forEach((s) => { if (s.ownerId !== state.userId && !s.isWreck) minThreat = Math.min(minThreat, distMeters(pt.lat, pt.lng, s.lat, s.lng)); });
+        state.otherPlayers.forEach((op) => { if (op.last_lat && op.last_lng) minThreat = Math.min(minThreat, distMeters(pt.lat, pt.lng, op.last_lat, op.last_lng)); });
+        if (minThreat > bestMinDist) { bestMinDist = minThreat; best = pt; }
+      });
+      return { lat: best.lat, lng: best.lng, label: "영지 외곽 안전지대" };
+    }
+    return { lat: state.pos.lat, lng: state.pos.lng, label: "안전지대" };
+  }
+
+  // 사망 모달 부활 버튼 (마정석 10개 즉시 부활 vs 무료 안전지대 귀환 부활)
   $("reviveStoneBtn").onclick = () => {
     if (!state.player) return;
     if ((state.player.consumables.magicStone || 0) < 10) return showBanner("💎 마정석이 부족합니다 (10개 필요)");
@@ -3451,34 +3502,35 @@ export function initMyWorld() {
     const d = calcDerivedStats(state.player, isInGpsLocalBuff());
     state.player.hp = d.maxHp;
     state.player.mp = d.maxMp;
-    state.isDead = false;
-    state.pos.anim = "idle";
+    clearCombatOnRevive();
     $("deathModal").classList.remove("open");
     SFX.heal();
     spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 130);
-    showBanner("💎 마정석 10개로 제자리 즉시 부활했습니다! (HP/MP 100% 회복)");
+    showBanner("💎 마정석 10개로 제자리 즉시 부활했습니다! (HP/MP 100% · 5초 보호 무적)");
     updateHUD();
     saveLocal();
+    syncLiveMultiplayerPresence(true, true);
   };
 
   $("reviveRetreatBtn").onclick = () => {
     if (!state.player) return;
     const d = calcDerivedStats(state.player, isInGpsLocalBuff());
-    state.player.hp = Math.round(d.maxHp * 0.5);
-    state.player.mp = Math.round(d.maxMp * 0.5);
-    state.isDead = false;
-    state.pos.anim = "idle";
-    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    const terr = state.territories[curTile.key];
-    if (terr?.bounds) {
-      state.pos.lat = terr.bounds.south + (terr.bounds.north - terr.bounds.south) * 0.1;
-      state.pos.lng = terr.bounds.west + (terr.bounds.east - terr.bounds.west) * 0.1;
-      if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
-    }
+    state.player.hp = Math.round(d.maxHp * 0.8);
+    state.player.mp = Math.round(d.maxMp * 0.8);
+    clearCombatOnRevive();
+    const safePt = findSafeRevivePoint();
+    state.pos.lat = safePt.lat;
+    state.pos.lng = safePt.lng;
+    if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    map.panTo([state.pos.lat, state.pos.lng], { animate: true });
+    ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
     $("deathModal").classList.remove("open");
-    showBanner("🏰 영지 외곽으로 귀환 부활했습니다. 포션 및 장비 강화 후 재도전하세요!");
+    SFX.heal();
+    spawnBurst(state.pos.lat, state.pos.lng, "#34d399", 130);
+    showBanner(`🛡️ [${safePt.label}]에서 안전 부활했습니다! (HP/MP 80% · 5초 보호 무적)`, 5000);
     updateHUD();
     saveLocal();
+    syncLiveMultiplayerPresence(true, true);
   };
 
   document.addEventListener("visibilitychange", () => {
