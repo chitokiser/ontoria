@@ -508,11 +508,12 @@ export function getMapSheetUrl(classId, gender, appearance) {
 function loadMapSheet(url) {
   let entry = mapSheets.get(url);
   if (entry) return entry;
-  entry = { ready: false, failed: false, frames: [] };
+  entry = { ready: false, failed: false, frames: [], img: null, cw: 0, ch: 0 };
   mapSheets.set(url, entry);
   const img = new Image();
   img.onload = () => {
     const cw = img.naturalWidth / 8, ch = img.naturalHeight / 4;
+    entry.img = img; entry.cw = cw; entry.ch = ch;
     const jobs = [];
     for (let r = 0; r < 4; r++) {
       entry.frames[r] = [];
@@ -538,4 +539,64 @@ export function getMapFrameUrl(p, anim, tick) {
   const [row, n] = MAP_ROWS[anim] || MAP_ROWS.idle;
   const i = anim === "die" ? Math.min(n - 1, Math.max(0, tick)) : ((tick % n) + n) % n;
   return entry.frames[row]?.[i] || null;
+}
+
+
+// ------------------------------------------------------------
+// 말 탄 모습: 말만 렌더한 프레임 + 내 캐릭터 상반신(지도 시트 대기 프레임)을 안장 위치에 합성
+// ------------------------------------------------------------
+const HORSE_ROOT = "../assets/images/worldmap/mounts/openmmo/";
+const HORSE_SEATS = {"right_run_0":[102.6,93.1],"right_run_1":[102.7,91.5],"right_run_2":[102.4,92.6],"right_run_3":[102.3,94.9],"right_run_4":[102.7,95.0],"right_run_5":[103.2,95.2],"right_run_6":[103.1,94.9],"right_run_7":[102.5,94.0],"right_idle":[103.0,89.0],"down_run_0":[101.1,85.0],"down_run_1":[101.2,83.9],"down_run_2":[101.2,84.5],"down_run_3":[101.4,86.4],"down_run_4":[101.2,86.7],"down_run_5":[101.1,87.1],"down_run_6":[101.2,86.8],"down_run_7":[101.1,85.7],"down_idle":[100.2,81.9],"up_run_0":[100.9,75.6],"up_run_1":[100.8,74.3],"up_run_2":[100.8,75.3],"up_run_3":[100.6,77.3],"up_run_4":[100.8,77.1],"up_run_5":[100.9,76.9],"up_run_6":[100.8,76.7],"up_run_7":[100.9,76.4],"up_idle":[101.8,71.9]};
+const horseImgs = new Map();
+const riderFrames = new Map();
+
+function horseImg(key) {
+  let im = horseImgs.get(key);
+  if (!im) { im = new Image(); im.src = `${HORSE_ROOT}horse_${key}.webp`; horseImgs.set(key, im); }
+  return im;
+}
+
+function riderCrop(entry) {
+  if (entry.rider !== undefined) return entry.rider;
+  entry.rider = null;
+  const img = entry.img, cw = entry.cw, ch = entry.ch;
+  if (!img) return null;
+  const hipY = Math.round(ch * 0.54);
+  const cv = document.createElement("canvas");
+  cv.width = cw; cv.height = hipY;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(img, 0, 0, cw, hipY, 0, 0, cw, hipY);
+  const data = ctx.getImageData(0, hipY - 8, cw, 8).data;
+  let minX = cw, maxX = -1;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < cw; x++) if (data[(y * cw + x) * 4 + 3] > 60) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+  entry.rider = { canvas: cv, hipX: maxX >= minX ? (minX + maxX) / 2 : cw / 2, hipY };
+  return entry.rider;
+}
+
+/** 말 탄 내 캐릭터 프레임 URL. 준비 전이면 null (기존 기마 이미지로 대체). */
+export function getRiderFrameUrl(p, dir, moving, tick) {
+  if (!p) return null;
+  const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance);
+  const entry = loadMapSheet(sheetUrl);
+  if (!entry.ready) return null;
+  const view = dir === "up" || dir === "down" ? dir : "right";
+  const key = moving ? `${view}_run_${((tick % 8) + 8) % 8}` : `${view}_idle`;
+  const ck = `${sheetUrl}|${key}`;
+  const cached = riderFrames.get(ck);
+  if (cached) return cached.url || null;
+  const hi = horseImg(key);
+  if (!hi.complete || !hi.naturalWidth) return null;
+  const rider = riderCrop(entry);
+  if (!rider) return null;
+  const slot = { url: null };
+  riderFrames.set(ck, slot);
+  const cv = document.createElement("canvas");
+  cv.width = hi.naturalWidth; cv.height = hi.naturalHeight;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(hi, 0, 0);
+  const [sx, sy] = HORSE_SEATS[key] || [cv.width / 2, cv.height / 2];
+  const k = 1.35;
+  ctx.drawImage(rider.canvas, Math.round(sx - rider.hipX * k), Math.round(sy + 6 - rider.hipY * k), rider.canvas.width * k, rider.canvas.height * k);
+  cv.toBlob((b) => { slot.url = b ? URL.createObjectURL(b) : cv.toDataURL(); }, "image/png");
+  return null;
 }

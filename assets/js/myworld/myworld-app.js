@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl } from "./openmmo-ui.js?v=2";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl } from "./openmmo-ui.js?v=3";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -2556,7 +2556,7 @@ export function initMyWorld() {
 
     if (state.player?.mounted) {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
-      const mUrl = getRideFrameUrl(mDir, isMoving, animTick);
+      const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
       const mCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       return L.divIcon({
         className: "",
@@ -2606,7 +2606,7 @@ export function initMyWorld() {
     const isMoving = state.pos.targetLat !== null;
     if (mode === "mounted") {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
-      const mUrl = getRideFrameUrl(mDir, isMoving, animTick);
+      const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
       if (img.getAttribute("src") !== mUrl) img.src = mUrl;
       const nextCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       if (img.className !== nextCls) img.className = nextCls;

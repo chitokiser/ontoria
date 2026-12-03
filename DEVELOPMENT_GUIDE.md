@@ -248,7 +248,9 @@ npx serve -l 8766 .
 - 코드: `openmmo-ui.js`의 `getMapFrameUrl(player, anim, tick)`가 시트를 한 번 받아 프레임별 blob URL로 잘라 캐시.
   `myworld-app.js`의 `getPlayerClassSpriteUrl`이 이를 먼저 쓰고, 시트가 아직 없으면 예전 스프라이트로 대체.
   OpenMMO 프레임일 때 크기 58px, 사망 시 회전 없음(`.dead-lying.omo-dead`).
-- 아직 그대로인 것: 말 탄 모습의 기수(발키리 그림), 다른 유저 캐릭터(서버 `myworld_players`에 직업·외형 컬럼이 없어 구분 불가).
+- 말 탄 모습: 말만 렌더한 프레임 `assets/images/worldmap/mounts/openmmo/horse_{right|down|up}_{run_0~7|idle}.webp` 위에
+  내 캐릭터 시트의 대기 프레임 상반신(엉덩이 위)을 1.35배로 안장 좌표(`HORSE_SEATS`)에 합성 (`getRiderFrameUrl`). 준비 전에는 기존 발키리 기마 이미지.
+- 아직 그대로인 것: 다른 유저 캐릭터(서버 `myworld_players`에 직업·외형 컬럼이 없어 구분 불가 — 컬럼 추가 시 같은 함수로 확장 가능).
 
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
