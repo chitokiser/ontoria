@@ -927,7 +927,15 @@ export function initMyWorld() {
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_combat_logs", filter: `target_user_id=eq.${state.userId}` }, (payload) => {
           handleIncomingPvpCombatLog(payload.new);
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_gear_market" }, (payload) => {
+          if (payload.eventType === "INSERT" && payload.new?.status === "open") {
+            seenMarketIds.add(payload.new.id);
+            showGlobalTradeAd(payload.new);
+          }
+          fetchGlobalMarketListings(false);
+        })
         .subscribe();
+      fetchGlobalMarketListings(false);
     } catch (_) {}
   }
 
@@ -3574,9 +3582,10 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
 
-    // 60초 주기 DB GP 배치 플러시 + 10초 주기 실시간 멀티플레이어 위치/타워/경보 동기화
+    // 60초 주기 DB GP 배치 플러시 + 10초 주기 실시간 멀티플레이어 위치/타워/경보/글로벌거래소 동기화
     flushGpDeltaToDb(false);
     syncPublicTerritoriesAndAlerts();
+    fetchGlobalMarketListings(true);
 
     // 현재 위치한 영지(내 점령 영지 포함)에서 몬스터 자동 리스폰
     const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -3955,6 +3964,7 @@ export function initMyWorld() {
       `).join("");
 
       body.innerHTML = `
+        <button class="m-btn gold" id="goGlobalMarketSellBtn" type="button" style="margin-top:0;margin-bottom:10px;">📢 내 장비를 글로벌에 광고하고 매각하기 (거래소 →)</button>
         ${renderBagHTML({ p, catalog: ITEM_CATALOG, getStats: getItemEffectiveStats, getSellPrice: getSellPriceGp, sort: state.bagSort || "slot", selectedUid: state.bagSel || null })}
         <div class="sec-lbl" style="margin-top:12px;">🐴 OpenMMO 탈것 &amp; 🧪 신속 물약 상점</div>
         <div class="gear-row">
@@ -3997,6 +4007,13 @@ export function initMyWorld() {
         onSort: (v) => { state.bagSort = v; renderRpgModalBody(); },
         onSelect: (uid) => { state.bagSel = uid; }
       });
+      const goMktSellBtn = $("goGlobalMarketSellBtn");
+      if (goMktSellBtn) {
+        goMktSellBtn.onclick = () => {
+          $("rpgModal").classList.remove("open");
+          openMarketModal("sell");
+        };
+      }
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buySs);
@@ -4986,8 +5003,337 @@ export function initMyWorld() {
   });
   window.addEventListener("pagehide", () => flushGpDeltaToDb(true));
 
+  // ============================================================
+  // Global Gear Marketplace & Live Trade Ad Broadcast (글로벌 장비 거래소)
+  // ============================================================
+  let activeMarketTab = "browse";
+  let marketListings = [];
+  let marketInitialized = false;
+  let marketSellSelectedUid = null;
+  let globalAdHideTimer = null;
+  const seenMarketIds = new Set();
+  const notifiedSoldIds = new Set();
+
+  function escHtmlMarket(str) {
+    return String(str || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function showGlobalTradeAd(listing) {
+    if (!listing) return;
+    const bar = $("globalAdBar");
+    const txt = $("globalAdTxt");
+    if (!bar || !txt) return;
+    const enchTag = Number(listing.enchant || 0) > 0 ? ` +${listing.enchant}` : "";
+    const msgPart = listing.ad_message ? ` "${listing.ad_message}"` : "";
+    txt.textContent = `📢 [글로벌 광고] ${listing.seller_name}:${msgPart} — ${listing.item_icon || "⚔️"} ${listing.item_name}${enchTag} (${Number(listing.price_gp || 0).toLocaleString()} GP)`;
+    bar.classList.add("open");
+    SFX.drop();
+    if (globalAdHideTimer) clearTimeout(globalAdHideTimer);
+    globalAdHideTimer = setTimeout(() => {
+      bar.classList.remove("open");
+    }, 10500);
+  }
+
+  function updateMarketBadge() {
+    const b = $("marketBadge");
+    if (!b) return;
+    const cnt = marketListings.length;
+    b.textContent = cnt;
+    b.style.display = cnt > 0 ? "grid" : "none";
+  }
+
+  async function fetchGlobalMarketListings(announceNew = true) {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from("myworld_gear_market")
+        .select("*")
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (!error && Array.isArray(data)) {
+        if (marketInitialized && announceNew) {
+          const newest = data.find((r) => !seenMarketIds.has(r.id));
+          if (newest) showGlobalTradeAd(newest);
+        }
+        data.forEach((r) => seenMarketIds.add(r.id));
+        marketListings = data;
+        marketInitialized = true;
+        updateMarketBadge();
+        if ($("marketModal")?.classList.contains("open") && activeMarketTab === "browse") {
+          renderMarketModalBody();
+        }
+      }
+
+      // 내가 등록한 매물이 다른 유저에게 팔렸는지 확인 → GP 동기화 + 알림!
+      if (state.authenticated && state.userId && state.userId !== "local_player") {
+        const { data: soldRows } = await supabase
+          .from("myworld_gear_market")
+          .select("*")
+          .eq("seller_user_id", state.userId)
+          .eq("status", "sold")
+          .order("sold_at", { ascending: false })
+          .limit(10);
+        if (Array.isArray(soldRows)) {
+          let newlySold = null;
+          soldRows.forEach((r) => {
+            if (!notifiedSoldIds.has(r.id)) {
+              notifiedSoldIds.add(r.id);
+              if (marketInitialized) newlySold = r;
+            }
+          });
+          if (newlySold) {
+            const { data: acct } = await supabase
+              .from("economy_accounts")
+              .select("gp_balance")
+              .eq("user_id", state.userId)
+              .maybeSingle();
+            if (acct && typeof acct.gp_balance === "number") {
+              state.gpBalance = Number(acct.gp_balance);
+            }
+            SFX.enchantOk();
+            const enchTag = Number(newlySold.enchant || 0) > 0 ? ` +${newlySold.enchant}` : "";
+            showBanner(`💰 [글로벌 매각 완료!] ${newlySold.buyer_name || "구매자"}님이 내 ${newlySold.item_name}${enchTag}을(를) ${Number(newlySold.price_gp).toLocaleString()} GP에 구매했습니다!`, 6500);
+            updateHUD();
+            saveLocal();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  function renderMarketModalBody() {
+    const body = $("marketModalBody");
+    if (!body) return;
+    const p = state.player;
+
+    if (activeMarketTab === "browse") {
+      const headerHtml = `
+        <div class="info-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span>🌍 전 세계 유저가 광고·등록한 실시간 장비 매물 (<strong>${marketListings.length}건</strong>)</span>
+          <button class="m-mini" id="refreshMarketBtn" type="button">🔄 새로고침</button>
+        </div>
+      `;
+      if (!marketListings.length) {
+        body.innerHTML = `${headerHtml}<div class="info-box" style="text-align:center;color:#94a3b8;">아직 등록된 글로벌 장비 매물이 없습니다.<br><strong>📢 내 장비 광고·등록</strong> 탭에서 첫 매물을 올려보세요!</div>`;
+      } else {
+        body.innerHTML = headerHtml + marketListings.map((l) => {
+          const isMine = l.seller_user_id === state.userId;
+          const st = getItemEffectiveStats({ itemId: l.item_id, enchant: Number(l.enchant || 0) });
+          const enchBadge = Number(l.enchant || 0) > 0 ? `<span style="color:#fde047;font-weight:900;">+${l.enchant}</span>` : "";
+          const adLine = l.ad_message
+            ? `<div style="margin-top:4px;padding:4px 7px;border-radius:6px;background:rgba(168,85,247,0.18);border:1px solid rgba(192,132,252,0.35);color:#f5d0fe;font-size:0.75rem;">📢 "${escHtmlMarket(l.ad_message)}"</div>`
+            : "";
+          return `
+            <div class="gear-row" style="align-items:flex-start;gap:8px;">
+              <div style="flex:1;min-width:0;">
+                <strong>${escHtmlMarket(l.item_icon || "⚔️")} ${escHtmlMarket(l.item_name)} ${enchBadge}</strong>
+                <small style="color:#94a3b8;"> · 판매자: ${escHtmlMarket(l.seller_name)}</small><br>
+                <small style="color:#6ee7b7;">ATK +${st.atk} · DEF +${st.def} · HP +${st.hp}</small>
+                ${adLine}
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <strong style="color:#fde047;font-size:0.84rem;">🪙 ${Number(l.price_gp).toLocaleString()} GP</strong>
+                ${isMine
+                  ? `<button class="m-mini" data-mkt-cancel="${l.id}" style="border-color:#f97316;color:#fdba74;">↩️ 등록 취소</button>`
+                  : `<button class="m-mini eq" data-mkt-buy="${l.id}">🛒 구매</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const refBtn = $("refreshMarketBtn");
+      if (refBtn) refBtn.onclick = () => fetchGlobalMarketListings(false);
+
+      body.querySelectorAll("[data-mkt-cancel]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!state.authenticated || !supabase) return notifyError("로그인이 필요합니다.");
+          btn.disabled = true;
+          const { data, error } = await supabase.rpc("myworld_cancel_gear_listing", { p_listing_id: btn.dataset.mktCancel });
+          if (error || !data?.ok) {
+            btn.disabled = false;
+            return notifyError(data?.error || error?.message || "등록 취소에 실패했습니다.");
+          }
+          p.inventory.push({
+            uid: `mkt_ret_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            itemId: data.item_id,
+            enchant: Number(data.enchant || 0)
+          });
+          SFX.click();
+          showBanner(`↩️ [${data.item_name}${data.enchant > 0 ? ` +${data.enchant}` : ""}] 등록을 취소하고 인벤토리로 회수했습니다!`);
+          await fetchGlobalMarketListings(false);
+          updateHUD();
+          saveLocal();
+        };
+      });
+
+      body.querySelectorAll("[data-mkt-buy]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!state.authenticated || !supabase) return notifyError("글로벌 거래소 구매는 로그인 후 이용할 수 있습니다.");
+          const listing = marketListings.find((x) => x.id === btn.dataset.mktBuy);
+          if (!listing) return;
+          if (state.gpBalance < Number(listing.price_gp)) {
+            return notifyError(`GP가 부족합니다! (필요: ${Number(listing.price_gp).toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+          }
+          btn.disabled = true;
+          await flushGpDeltaToDb(true);
+          const { data, error } = await supabase.rpc("myworld_buy_gear_listing", {
+            p_listing_id: listing.id,
+            p_buyer_name: p?.charName || "영주"
+          });
+          if (error || !data?.ok) {
+            btn.disabled = false;
+            return notifyError(data?.error || error?.message || "구매에 실패했습니다.");
+          }
+          if (typeof data.new_gp_balance === "number") {
+            state.gpBalance = Number(data.new_gp_balance);
+          } else {
+            state.gpBalance = Math.max(0, state.gpBalance - Number(data.price_gp || 0));
+          }
+          p.inventory.push({
+            uid: `mkt_buy_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            itemId: data.item_id,
+            enchant: Number(data.enchant || 0)
+          });
+          SFX.buy();
+          const enchTag = Number(data.enchant || 0) > 0 ? ` +${data.enchant}` : "";
+          showBanner(`🛒 [${data.item_name}${enchTag}] 글로벌 거래소 구매 완료! (-${Number(data.price_gp).toLocaleString()} GP · 인벤토리 지급)`, 5500);
+          await fetchGlobalMarketListings(false);
+          updateHUD();
+          saveLocal();
+        };
+      });
+    } else {
+      // Sell & Global Advertise tab
+      const inv = p?.inventory || [];
+      if (!state.authenticated || !supabase) {
+        body.innerHTML = `<div class="info-box" style="color:#fca5a5;">🔒 내 장비를 글로벌에 광고하고 판매하려면 먼저 ONETORIA 계정으로 로그인해 주세요!</div>`;
+        return;
+      }
+      const selItem = inv.find((x) => x.uid === marketSellSelectedUid) || inv[0] || null;
+      if (selItem) marketSellSelectedUid = selItem.uid;
+      const selMeta = selItem ? ITEM_CATALOG[selItem.itemId] : null;
+      const suggestPrice = selItem ? Math.max(100, getSellPriceGp(selItem) * 2) : 500;
+
+      const formHtml = selItem && selMeta
+        ? `
+          <div class="info-box" style="border-color:#c084fc;background:rgba(124,58,237,0.14);">
+            <div style="font-weight:900;color:#f5d0fe;margin-bottom:6px;">📢 선택된 장비: ${selMeta.icon} ${selMeta.name}${selItem.enchant > 0 ? ` <span style="color:#fde047;">+${selItem.enchant}</span>` : ""}</div>
+            <label style="font-size:0.75rem;color:#cbd5e1;display:block;margin-bottom:3px;">판매 가격 (GP)</label>
+            <input type="number" id="marketPriceInput" class="input-box" min="10" max="100000000" step="10" value="${suggestPrice}" style="margin-bottom:8px;" />
+            <label style="font-size:0.75rem;color:#cbd5e1;display:block;margin-bottom:3px;">글로벌 광고 문구 (전 세계 접속 유저 상단 배너로 실시간 송출!)</label>
+            <input type="text" id="marketAdInput" class="input-box" maxlength="80" placeholder="예: 초특가 급처! ${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""} 선착순 판매합니다!" style="margin-bottom:8px;" />
+            <button class="m-btn gold" id="submitMarketListingBtn" type="button" style="margin-top:0;">📢 글로벌 광고 송출 &amp; 거래소 매각 등록</button>
+          </div>
+        `
+        : `<div class="info-box" style="text-align:center;color:#94a3b8;">등록할 수 있는 인벤토리 장비가 없습니다.</div>`;
+
+      const listHtml = inv.map((item) => {
+        const meta = ITEM_CATALOG[item.itemId];
+        if (!meta) return "";
+        const st = getItemEffectiveStats(item);
+        const equipped = p.equipment[meta.slot] === item.uid;
+        const isSel = item.uid === marketSellSelectedUid;
+        return `
+          <div class="gear-row" style="${isSel ? "border-color:#c084fc;background:rgba(168,85,247,0.14);" : ""}">
+            <div>
+              <strong>${meta.icon} ${meta.name} ${item.enchant > 0 ? `<span style="color:#fde047;">+${item.enchant}</span>` : ""}</strong> ${equipped ? `<span style="color:#38bdf8;font-size:0.72rem;">[장착중]</span>` : ""}<br>
+              <small>ATK +${st.atk} · DEF +${st.def} · HP +${st.hp}</small>
+            </div>
+            <button class="m-mini ${isSel ? "eq" : ""}" data-mkt-pick="${item.uid}">${isSel ? "선택됨" : "선택"}</button>
+          </div>
+        `;
+      }).join("");
+
+      body.innerHTML = formHtml + `<div class="sec-lbl" style="margin-top:10px;">🎒 내 보유 장비 선택 (장착 중인 장비도 등록 시 자동 해제되어 판매 가능)</div>` + listHtml;
+
+      body.querySelectorAll("[data-mkt-pick]").forEach((btn) => {
+        btn.onclick = () => {
+          marketSellSelectedUid = btn.dataset.mktPick;
+          renderMarketModalBody();
+        };
+      });
+
+      const subBtn = $("submitMarketListingBtn");
+      if (subBtn && selItem && selMeta) {
+        subBtn.onclick = async () => {
+          const priceGp = Math.floor(Number($("marketPriceInput")?.value || 0));
+          const adMsg = ($("marketAdInput")?.value || "").trim().slice(0, 80) || `${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""} 급처 판매합니다!`;
+          if (!Number.isFinite(priceGp) || priceGp < 10) {
+            return notifyError("판매 가격은 최소 10 GP 이상으로 입력해 주세요.");
+          }
+          subBtn.disabled = true;
+          const { data, error } = await supabase.rpc("myworld_list_gear_for_sale", {
+            p_seller_name: p?.charName || "영주",
+            p_item_id: selMeta.id,
+            p_item_name: selMeta.name,
+            p_item_icon: selMeta.icon,
+            p_slot: selMeta.slot,
+            p_enchant: Number(selItem.enchant || 0),
+            p_price_gp: priceGp,
+            p_ad_message: adMsg
+          });
+          if (error || !data?.ok) {
+            subBtn.disabled = false;
+            return notifyError(data?.error || error?.message || "글로벌 거래소 등록에 실패했습니다.");
+          }
+          // 인벤토리에서 제거 (장착 중이면 자동 해제)
+          if (p.equipment[selMeta.slot] === selItem.uid) {
+            p.equipment[selMeta.slot] = null;
+          }
+          p.inventory = p.inventory.filter((x) => x.uid !== selItem.uid);
+          marketSellSelectedUid = null;
+          seenMarketIds.add(data.id);
+          showGlobalTradeAd({
+            id: data.id,
+            seller_name: p?.charName || "영주",
+            item_name: selMeta.name,
+            item_icon: selMeta.icon,
+            enchant: Number(selItem.enchant || 0),
+            price_gp: priceGp,
+            ad_message: adMsg
+          });
+          showBanner(`📢 [${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""}] 글로벌 광고 송출 및 거래소 등록 완료! (${priceGp.toLocaleString()} GP)`, 5500);
+          activeMarketTab = "browse";
+          $("marketTabs")?.querySelectorAll("[data-mkt]").forEach((b) => b.classList.toggle("active", b.dataset.mkt === "browse"));
+          await fetchGlobalMarketListings(false);
+          renderMarketModalBody();
+          updateHUD();
+          saveLocal();
+        };
+      }
+    }
+  }
+
+  async function openMarketModal(tab = activeMarketTab) {
+    activeMarketTab = tab;
+    $("marketTabs")?.querySelectorAll("[data-mkt]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mkt === tab);
+    });
+    $("marketModal").classList.add("open");
+    renderMarketModalBody();
+    await fetchGlobalMarketListings(false);
+    renderMarketModalBody();
+  }
+
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
+  $("openMarketBtn").onclick = () => openMarketModal("browse");
+  $("closeMarketBtn").onclick = () => $("marketModal").classList.remove("open");
+  $("marketTabs")?.querySelectorAll("[data-mkt]").forEach((btn) => {
+    btn.onclick = () => openMarketModal(btn.dataset.mkt);
+  });
+  $("globalAdBar")?.addEventListener("click", () => {
+    $("globalAdBar").classList.remove("open");
+    openMarketModal("browse");
+  });
+  $("openAdMarketBtn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    $("globalAdBar").classList.remove("open");
+    openMarketModal("browse");
+  });
   $("openMissionBtn").onclick = () => openMissionModal(activeMissionTab);
   $("closeMissionBtn").onclick = () => $("missionModal").classList.remove("open");
   $("missionTabs")?.querySelectorAll("[data-mtab]").forEach((btn) => {

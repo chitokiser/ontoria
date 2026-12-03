@@ -505,7 +505,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.110</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.111</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -541,6 +541,12 @@
     <button class="place-cancel-btn" id="goHostCapitalBtn" type="button">🏃 수도로 이동</button>
   </div>
 
+  <!-- Global Gear Trade Ad Ticker Bar -->
+  <div class="place-bar" id="globalAdBar" style="background:linear-gradient(90deg,rgba(124,58,237,0.95),rgba(219,39,119,0.92));top:58px;cursor:pointer;">
+    <span id="globalAdTxt">📢 글로벌 장비 거래 광고</span>
+    <button class="place-cancel-btn" id="openAdMarketBtn" type="button">🏪 거래소 보기</button>
+  </div>
+
   <!-- Interactive Structure Placement Mode Bar -->
   <div class="place-bar" id="placeBar">
     <span id="placeBarTxt">📍 배치 모드 — 내 영지 안의 원하는 위치를 클릭하세요!</span>
@@ -557,6 +563,7 @@
       <a href="../games.html" class="round-btn" title="게임 허브로 나가기">✕</a>
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
+      <button class="round-btn" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" style="position:relative;">🏪<span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
       <button class="round-btn" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" style="position:relative;">🎯<span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
       <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
       <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
@@ -677,6 +684,19 @@
     </div>
   </div>
 
+  <!-- Global Gear Marketplace & Ad Modal -->
+  <div class="modal-bg" id="marketModal">
+    <div class="modal-card">
+      <h3>🏪 글로벌 장비 거래소 &amp; 광고</h3>
+      <div class="tab-row" id="marketTabs">
+        <button class="rpg-tab active" data-mkt="browse" type="button">🛒 글로벌 매물</button>
+        <button class="rpg-tab" data-mkt="sell" type="button">📢 내 장비 광고·등록</button>
+      </div>
+      <div id="marketModalBody" style="max-height:58vh;overflow-y:auto;"></div>
+      <button class="m-btn ghost" id="closeMarketBtn" type="button">닫기</button>
+    </div>
+  </div>
+
   <!-- Combat History Modal (실시간 전투 히스토리) -->
   <div class="modal-bg" id="combatLogModal">
     <div class="modal-card">
@@ -742,7 +762,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.110.1";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.111";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
