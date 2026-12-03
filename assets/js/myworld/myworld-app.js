@@ -616,8 +616,9 @@ export function initMyWorld() {
   function triggerTerritoryAggro(tileKey) {
     let alerted = 0;
     state.monsters.forEach((m) => {
-      if (m.tileKey === tileKey && !m.dead && !m.aggro) {
+      if (m.tileKey === tileKey && !m.dead && !m.siegeAggro) {
         m.aggro = true;
+        m.siegeAggro = true;
         alerted++;
       }
     });
@@ -628,7 +629,7 @@ export function initMyWorld() {
       }
     });
     if (alerted > 0) {
-      showBanner(`🚨 공성 경보! 영지 내 모든 경비병과 몬스터(${alerted}기)가 당신을 공격합니다!`, 4500);
+      showBanner(`🚨 공성 경보! 영지 내 모든 경비병과 몬스터(${alerted}기)가 합심해 당신을 공격합니다!`, 4500);
     }
   }
 
@@ -818,11 +819,13 @@ export function initMyWorld() {
     } else if (s.type === "GUARD") {
       const frame = getGuardFrameUrl(s.level || 1, "idle", animTick);
       const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+      const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
       html = `
         <div class="wm-marker">
           ${hpBar}
-          <img class="struct-img guard-img" src="${frame}" alt="경비대" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? `🛡️ 가드 Lv.${s.level || 1}` : "🛡️ 성 경비병"}</div>
+          ${allyRing}
+          <img class="struct-img guard-img ${isMine ? "ally-aura" : ""}" src="${frame}" alt="경비대" />
+          <div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${isMine ? `💚 아군 가드 Lv.${s.level || 1}` : "🔴 적 경비병"}</div>
         </div>
       `;
     }
@@ -1126,12 +1129,17 @@ export function initMyWorld() {
         tpl,
         lat: pt.lat,
         lng: pt.lng,
+        homeLat: pt.lat,
+        homeLng: pt.lng,
+        speedMult: 0.92 + Math.random() * 0.16,
         hp: tpl.hp,
         maxHp: tpl.hp,
         anim: "idle",
         animUntil: 0,
         frozenUntil: 0,
         lastAtkAt: 0,
+        aggro: false,
+        siegeAggro: false,
         dead: false
       };
       state.monsters.push(m);
@@ -1683,11 +1691,15 @@ export function initMyWorld() {
         }
         const gUrl = getGuardFrameUrl(s.level || 1, gAnim, animTick);
         const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+        const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
+        const guardLabel = isMine
+          ? (state.activeSiegeTileKey ? `⚔️ [아군] 가드 Lv.${s.level || 1}` : `💚 아군 가드 Lv.${s.level || 1}`)
+          : "🔴 적 경비병";
         entry.marker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker">${hpBar}<img class="struct-img guard-img" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? `🛡️ 가드 Lv.${s.level || 1}` : "🛡️ 성 경비병"}</div></div>`,
-          iconSize: [48, 60],
-          iconAnchor: [24, 52]
+          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img guard-img ${isMine ? "ally-aura" : ""}" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+          iconSize: [56, 62],
+          iconAnchor: [28, 52]
         }));
       }
 
@@ -1717,19 +1729,29 @@ export function initMyWorld() {
       }
     });
 
-    // 4. Monster AI: 실제 거리 기반 평균 시속 17 km/h (0.76 m/tick) 정밀 튜닝!
-    // 일반 어그로 반경 100m, 밀착 근접 교전 사거리 24m (캐슬 공격 시 영지 전체 몬스터 합심 어그로)
+    // 4. Monster AI: 평균 시속 17 km/h (0.76 m/tick) 정밀 튜닝!
+    // - 반경 100m 이내 접근 시 공격, 반경 100m 밖으로 도망가면 추격 중단 & 원위치 복귀!
+    // - 단, 캐슬 공성 중(siegeAggro)에는 영지 내 몬스터가 합심해 방어 공격!
     const MONSTER_STEP_M = (17000 / 3600) * 0.16; // 17 km/h -> 0.755 m per 160ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
       const mk = monsterMarkers.get(m.id);
+      if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
       if (now >= m.frozenUntil && !state.isDead) {
-        const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
-        if (d <= 100) m.aggro = true;
+        const dPlayer = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+        const dFromHome = distMeters(m.homeLat, m.homeLng, state.pos.lat, state.pos.lng);
+
+        if (dFromHome <= 100 || dPlayer <= 100) {
+          m.aggro = true;
+        } else if (!m.siegeAggro) {
+          // 유저가 반경 100m를 벗어나 도망가면 추격 중단!
+          m.aggro = false;
+        }
+
         if (m.aggro) {
-          if (d > 24) {
+          if (dPlayer > 24) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
-            const ratio = Math.min(1, spd / d);
+            const ratio = Math.min(1, spd / dPlayer);
             m.lat += (state.pos.lat - m.lat) * ratio;
             m.lng += (state.pos.lng - m.lng) * ratio;
             if (mk) mk.setLatLng([m.lat, m.lng]);
@@ -1741,8 +1763,18 @@ export function initMyWorld() {
             spawnSlashArc(state.pos.lat, state.pos.lng);
             hurtPlayer(m.tpl.atk, "👹");
           }
-        } else if (now > m.animUntil && m.anim !== "idle") {
-          m.anim = "idle";
+        } else {
+          // 도망간 유저를 쫓지 않고 원래 위치로 천천히 복귀
+          const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
+          if (dHome > 6) {
+            const ratio = Math.min(1, MONSTER_STEP_M / dHome);
+            m.lat += (m.homeLat - m.lat) * ratio;
+            m.lng += (m.homeLng - m.lng) * ratio;
+            if (mk) mk.setLatLng([m.lat, m.lng]);
+            if (now > m.animUntil) m.anim = "walk";
+          } else if (now > m.animUntil && m.anim !== "idle") {
+            m.anim = "idle";
+          }
         }
       } else if (now > m.animUntil && m.anim !== "idle") {
         m.anim = "idle";
@@ -1995,18 +2027,20 @@ export function initMyWorld() {
             <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (150GP)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
-            <input type="checkbox" id="useProtectChk" /> 실패 시 등급 하락 방지 (보호 주문서 1장 사용)
+            <input type="checkbox" id="useProtectChk" /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모)
           </label>
+          <div style="font-size:0.72rem;color:#fca5a5;margin-top:4px;">⚠️ 안전 인챈트: <strong>무기 +5 / 갑옷 +3</strong>까지 100% 성공 · 초과 시 실패하면 장비가 영구 파괴됩니다!</div>
         </div>
         <div id="enchantResultMsg" class="enchant-msg"></div>
         ${p.inventory.map((item) => {
           const meta = ITEM_CATALOG[item.itemId];
           const isW = meta?.slot === "weapon";
-          const info = getEnchantInfo(item.enchant || 0);
+          const info = getEnchantInfo(item.enchant || 0, meta?.slot || "weapon");
+          const riskTag = info.max ? "" : info.safe ? '<span style="color:#6ee7b7;">[안전 100%]</span>' : '<span style="color:#fb7185;">[실패시 파괴]</span>';
           return `
             <div class="gear-row">
               <div>
-                <strong>${meta.icon} ${meta.name} <span style="color:#fde047;">+${item.enchant || 0}</span></strong><br>
+                <strong>${meta.icon} ${meta.name} <span style="color:#fde047;">+${item.enchant || 0}</span></strong> ${riskTag}<br>
                 <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · ${isW ? "📜무기서" : "🛡️갑옷서"}${info.stoneCost} + ${info.gpCost} GP`}</small>
               </div>
               <button class="m-mini" data-ench="${item.uid}" ${info.max ? "disabled" : ""}>${info.max ? "MAX" : "강화"}</button>

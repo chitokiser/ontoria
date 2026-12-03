@@ -203,19 +203,31 @@ export function allocateStat(player, statKey) {
 
 /**
  * 인챈트(강화) 확률 및 비용 계산 (+0 -> +15)
+ * - 무기(weapon): 안전 인챈트 +5까지 100%, +6부터 확률 점차 하락 & 실패 시 파괴(증발)
+ * - 갑옷/방어구(armor/helmet/ring): 안전 인챈트 +3까지 100%, +4부터 확률 점차 하락 & 실패 시 파괴(증발)
  */
-export function getEnchantInfo(currentLevel = 0) {
+const WEAPON_RISKY_RATES = [0.65, 0.50, 0.38, 0.28, 0.20, 0.15, 0.11, 0.08, 0.06, 0.04]; // +6 .. +15
+const ARMOR_RISKY_RATES  = [0.65, 0.50, 0.38, 0.28, 0.20, 0.15, 0.11, 0.08, 0.06, 0.05, 0.04, 0.03]; // +4 .. +15
+
+export function getEnchantInfo(currentLevel = 0, slot = "weapon") {
+  const isWeapon = slot === "weapon";
+  const safeLimit = isWeapon ? 5 : 3;
   const next = currentLevel + 1;
-  if (currentLevel >= 15) return { max: true, rate: 0, stoneCost: 0, gpCost: 0 };
+  if (currentLevel >= 15) return { max: true, safe: false, safeLimit, rate: 0, stoneCost: 0, gpCost: 0 };
+
   let rate = 1.0;
-  if (next <= 3) rate = 1.0;
-  else if (next <= 6) rate = 0.8;
-  else if (next <= 9) rate = 0.55;
-  else if (next <= 12) rate = 0.35;
-  else rate = 0.2;
+  let safe = true;
+  if (next > safeLimit) {
+    safe = false;
+    const idx = next - safeLimit - 1;
+    const table = isWeapon ? WEAPON_RISKY_RATES : ARMOR_RISKY_RATES;
+    rate = table[Math.min(table.length - 1, Math.max(0, idx))];
+  }
 
   return {
     max: false,
+    safe,
+    safeLimit,
     next,
     rate,
     stoneCost: 1 + Math.floor(currentLevel / 3),
@@ -259,28 +271,30 @@ export function sellInventoryItem(player, itemUid) {
 }
 
 /**
- * 장비 인챈트 실행 (무기 -> 무기마법서, 방어구/장신구 -> 갑옷마법서)
+ * 장비 인챈트 실행 (무기 안전 +5 / 갑옷 안전 +3, 초과 실패 시 장비 영구 파괴·증발!)
  */
 export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
-  const item = (player.inventory || []).find((x) => x.uid === itemUid);
-  if (!item) return { ok: false, error: "장비를 찾을 수 없습니다." };
+  const idx = (player.inventory || []).findIndex((x) => x.uid === itemUid);
+  if (idx === -1) return { ok: false, error: "장비를 찾을 수 없습니다." };
+  const item = player.inventory[idx];
   const meta = ITEM_CATALOG[item.itemId];
-  const isWeapon = meta?.slot === "weapon";
+  const slot = meta?.slot || "weapon";
+  const isWeapon = slot === "weapon";
   const scrollKey = isWeapon ? "weaponScroll" : "armorScroll";
   const scrollLabel = isWeapon ? "무기 마법서" : "갑옷 마법서";
 
-  const info = getEnchantInfo(item.enchant || 0);
+  const info = getEnchantInfo(item.enchant || 0, slot);
   if (info.max) return { ok: false, error: "이미 최대 강화(+15)에 도달했습니다." };
 
   const scrolls = player.consumables?.[scrollKey] || 0;
   if (scrolls < info.stoneCost) return { ok: false, error: `${scrollLabel}가 부족합니다. (필요: ${info.stoneCost}장)` };
   if (gpBalance < info.gpCost) return { ok: false, error: `GP가 부족합니다. (필요: ${info.gpCost} GP)` };
-  if (useProtect && (player.consumables?.protectScroll || 0) < 1) {
+  if (useProtect && !info.safe && (player.consumables?.protectScroll || 0) < 1) {
     return { ok: false, error: "보호 주문서가 부족합니다." };
   }
 
   player.consumables[scrollKey] -= info.stoneCost;
-  if (useProtect) player.consumables.protectScroll -= 1;
+  if (useProtect && !info.safe) player.consumables.protectScroll -= 1;
 
   const success = Math.random() < info.rate;
   if (success) {
@@ -288,24 +302,35 @@ export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
     return {
       ok: true,
       success: true,
+      destroyed: false,
       newLevel: item.enchant,
       gpSpent: info.gpCost,
-      msg: `✨ ${scrollLabel} 강화 성공! +${item.enchant} 달성!`
+      msg: `✨ ${scrollLabel} 강화 성공! [${meta.name} +${item.enchant}] 달성!`
     };
   }
 
-  let dropped = false;
-  if (!useProtect && (item.enchant || 0) >= 7) {
-    item.enchant -= 1;
-    dropped = true;
+  // 안전 구간 초과 실패 시: 보호 주문서 미사용이면 장비 영구 파괴(증발)!
+  if (!info.safe && !useProtect) {
+    player.inventory.splice(idx, 1);
+    if (player.equipment && player.equipment[slot] === item.uid) {
+      player.equipment[slot] = null;
+    }
+    return {
+      ok: true,
+      success: false,
+      destroyed: true,
+      newLevel: 0,
+      gpSpent: info.gpCost,
+      msg: `💥 강화 실패! [${meta.name} +${item.enchant || 0}]이(가) 찬란한 빛을 내며 증발(파괴)했습니다!`
+    };
   }
+
   return {
     ok: true,
     success: false,
+    destroyed: false,
     newLevel: item.enchant || 0,
     gpSpent: info.gpCost,
-    msg: dropped
-      ? `💥 강화 실패! 강화 단계가 +${item.enchant}로 하락했습니다.`
-      : `💨 강화 실패! (${useProtect ? "보호 주문서로 단계 유지" : "안전 구간으로 단계 유지"})`
+    msg: `🛡️ 강화 실패! 보호 주문서로 [${meta.name} +${item.enchant || 0}]의 파괴를 막았습니다.`
   };
 }
