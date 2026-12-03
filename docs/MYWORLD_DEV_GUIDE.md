@@ -108,7 +108,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 - **현실 거리 기반 정밀 속도 · 100m 이탈 복귀 · 밀착 근접 전투:**
   - 몬스터 이동 속도: **평균 시속 17 km/h** (`4.72 m/s`, 160ms 틱당 `0.76m`), 일반 어그로 반경 **`100m`** (**유저가 100m 반경을 벗어나 도망가면 추격을 중단하고 원래 위치로 복귀**, 단 캐슬 공성 중에는 합심 방어).
   - 아군 가드 시각 식별: 내 경비대는 **에메랄드/시안 발광 링 + `⚔️ [아군] 가드 Lv.N` 배지**, 적 경비병은 **`🔴 적 경비병`** 으로 명확히 구분.
-  - 밀착 근접 교전 사거리: 플레이어↔몬스터/경비병 **`34m`** (자동 접근 후 검격 이펙트 `slash-arc`), 플레이어↔성 **`55m`**, 몬스터/경비병 근접 공격 **`24m`**
+  - 밀착 근접 교전 사거리: 칼을 든 모든 근접 유닛(플레이어·경비병·근접 몬스터) 사정거리 **`2m`** 통일 (자동 추격 후 2m 밀착 시 검격 이펙트 `slash-arc`)
 - **가드 개별 업그레이드 (`Lv.1 → Lv.10`):** 내 가드 클릭 시 개별 업그레이드 가능 (공격력/체력 대폭 상승 + `Lv.4+` `2_KNIGHT`, `Lv.7+` `3_KNIGHT` 외형 진화).
 - **전투 HP/MP 밸런스:** 전투 중(피격/공격 후 6.5초)에는 **HP 자연 회복이 중단**되며, 비전투 시 초당 `+12 HP`, MP는 초당 `+5 MP`만 회복됩니다. 스킬 사용 시 `35 ~ 95 MP`가 즉시 소모되며, HP가 0이 되면 영지 외곽으로 강제 후퇴합니다.
 
@@ -274,4 +274,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.2.4` | 수도 자동 천도 | 본진(수도)을 다른 유저에게 빼앗겼을 때 남은 영지가 있으면 **자동으로 새 본진(수도)으로 천도**되어 대포·투석기 생산이 끊기지 않도록 클라이언트·Supabase RPC 동시 보강 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.3.0` | 실시간PvP/GPS게이트/경제 | **타워 사거리 `30m`** 축소, **접속 시 GPS 위치 허용 필수 게이트(`gpsGateModal`)**, **말 탑승 유지비 분당 `10 GP`**(GP 부족 시 탑승 불가/자동 하차), **무역항 분당 고정수익 완전 제거 + 신규 항구/선박 건조 금액의 `1/10 GP` 누적 배당**, **영지 내 상점 제거**, **상대 방어 타워·시설 실시간 동기화(Realtime) & 침입 유저 실시간 위치 표시 및 직접 PvP 공격(`myworld_pvp_attack`)** 구현 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.3.1` | PvP 밀착교전/실시간동기화 | PvP 교전 시 캐릭터가 멀리 떨어져 보이던 원인 4종 해결: ① `supabase_realtime` 퍼블리케이션에 `myworld_players/structures/alerts/territories` 등록 및 `myworld_players` 실시간 구독 ② `renderOtherPlayers` 클릭 클로저 구좌표 버그 수정 ③ PvP 추격 중 이동하는 상대를 실시간 추적(`stopDist 24m`) + 일반 공격 `42m` 초과 시 원거리 타격 차단 및 자동 추격 ④ `myworld_pvp_attack` 호출 시 공격자 최신 좌표 즉시 동기화 + 서버 `130m` 초과 유령 타격 차단 + 타 유저 160ms 부드러운 위치 보간 및 `1.5s` 고속 동기화 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.3.2` | 근접 사거리 2m 통일 | 칼을 든 모든 근접 캐릭터(플레이어 PvP·몬스터·수비대·성 공성, 적/아군 기사 경비대, 근접 몬스터)의 근접 공격 사정거리(`MELEE_RANGE_M`)를 **`2m`**로 통일하고, PvP 및 몬스터 추격 시 대상이 이동해도 `2m` 이내로 완전히 붙을 때까지 실시간 추격하도록 개선 (원거리 이동식 대포 `140m`·투석기 `195m`·타워 `30m` 유지) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 

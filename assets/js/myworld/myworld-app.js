@@ -472,7 +472,7 @@ export function initMyWorld() {
   async function syncLiveMultiplayerPresence(force = false) {
     if (!state.authenticated || !supabase || !state.player?.created) return;
     const now = Date.now();
-    const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 3;
+    const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 1;
     const hpChanged = lastPresenceHp === null || Math.abs(Math.round(state.player.hp) - lastPresenceHp) > 2;
     const hasOthers = state.otherPlayers.length > 0;
     // 주변에 다른 유저가 없고 정지 상태이면 4.5초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
@@ -559,14 +559,16 @@ export function initMyWorld() {
     });
   }
 
+  const MELEE_RANGE_M = 2; // 칼을 든 근접 캐릭터 사정거리 2m
+
   function onOtherPlayerClick(op) {
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
-    if (d > 40) {
+    if (d > MELEE_RANGE_M) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
       moveValkyrieTo(tLat, tLng);
-      showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 공격 돌격합니다!`);
+      showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 근접(2m) 돌격합니다!`);
       return;
     }
     attackOtherPlayer(op, 1.0);
@@ -577,11 +579,11 @@ export function initMyWorld() {
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
-    // 일반 근접 PvP 공격은 반드시 42m 이내로 밀착해야 타격 (떨어져 있으면 자동 추격!)
-    if (skillMult === 1.0 && d > 42) {
+    // 칼을 든 일반 근접 PvP 공격은 반드시 2m 이내로 밀착해야 타격 (떨어져 있으면 자동 추격!)
+    if (skillMult === 1.0 && d > MELEE_RANGE_M) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
       moveValkyrieTo(tLat, tLng);
-      showBanner(`⚔️ [${op.char_name}]님이 이동하여 밀착 추격합니다!`);
+      showBanner(`⚔️ [${op.char_name}]님이 떨어져 있어 2m 근접 추격합니다!`);
       return;
     }
 
@@ -1124,11 +1126,13 @@ export function initMyWorld() {
     }
 
     const b = terr.bounds;
-    const dist = distMeters(state.pos.lat, state.pos.lng, b.centerLat, b.centerLng);
-    if (dist > 55) {
+    const cLat = terr.castleLat ?? b.centerLat;
+    const cLng = terr.castleLng ?? b.centerLng;
+    const dist = distMeters(state.pos.lat, state.pos.lng, cLat, cLng);
+    if (dist > MELEE_RANGE_M) {
       state.pendingTarget = { kind: "castle", id: tileKey };
-      moveValkyrieTo(b.centerLat - 0.00025, b.centerLng);
-      showBanner(`⚔️ ${terr.ownerName}의 성 앞으로 돌격합니다! (도착 즉시 근접 공성 개시)`);
+      moveValkyrieTo(cLat, cLng);
+      showBanner(`⚔️ ${terr.ownerName}의 성 앞으로 돌격합니다! (2m 밀착 즉시 근접 공성 개시)`);
       return;
     }
 
@@ -1455,10 +1459,10 @@ export function initMyWorld() {
     const isEnemyDefense = s.ownerId !== state.userId && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD");
     if (isEnemyDefense) {
       const d = distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng);
-      if (d > 34) {
+      if (d > MELEE_RANGE_M) {
         state.pendingTarget = { kind: "defense", id: s.id };
         moveValkyrieTo(s.lat, s.lng);
-        showBanner("⚔️ 적 성 수비대로 밀착 돌격합니다!");
+        showBanner("⚔️ 적 성 수비대로 2m 밀착 돌격합니다!");
         return;
       }
       damageEnemyDefense(s, 1.0);
@@ -1883,7 +1887,7 @@ export function initMyWorld() {
       return;
     }
     const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
-    if (d > 34) {
+    if (d > MELEE_RANGE_M) {
       state.pendingTarget = { kind: "monster", id: m.id };
       moveValkyrieTo(m.lat, m.lng);
       return;
@@ -2275,19 +2279,25 @@ export function initMyWorld() {
       if (otherMoved || animTick % 3 === 0) renderOtherPlayers();
     }
 
-    // PvP 추격 중 상대 유저가 움직이면 목표 좌표를 실시간으로 따라감
+    // PvP / 몬스터 추격 중 대상이 움직이면 목표 좌표를 실시간으로 따라감
     if (state.pendingTarget?.kind === "pvp") {
       const pvpOp = state.otherPlayers.find((x) => x.user_id === state.pendingTarget.id);
       if (pvpOp) {
         state.pos.targetLat = pvpOp.displayLat ?? pvpOp.last_lat;
         state.pos.targetLng = pvpOp.displayLng ?? pvpOp.last_lng;
       }
+    } else if (state.pendingTarget?.kind === "monster") {
+      const tm = state.monsters.find((x) => x.id === state.pendingTarget.id && !x.dead);
+      if (tm) {
+        state.pos.targetLat = tm.lat;
+        state.pos.targetLng = tm.lng;
+      }
     }
 
-    // 1. Valkyrie smooth movement + pending melee target auto-strike
+    // 1. Valkyrie smooth movement + pending melee target auto-strike (칼 사정거리 2m)
     if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
       const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
-      const stopDist = state.pendingTarget?.kind === "castle" ? 48 : state.pendingTarget?.kind === "pvp" ? 24 : state.pendingTarget ? 28 : 12;
+      const stopDist = MELEE_RANGE_M;
       if (d <= stopDist) {
         if (!state.pendingTarget) {
           state.pos.lat = state.pos.targetLat;
@@ -2458,7 +2468,7 @@ export function initMyWorld() {
           if (foe) {
             if (foe.dist <= 100) s.aggro = true;
             if (s.aggro) {
-              if (foe.dist > 24) {
+              if (foe.dist > MELEE_RANGE_M) {
                 const ratio = Math.min(1, GUARD_STEP_M / foe.dist);
                 s.lat += (foe.lat - s.lat) * ratio;
                 s.lng += (foe.lng - s.lng) * ratio;
@@ -2486,7 +2496,7 @@ export function initMyWorld() {
             const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
             const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
-            const stopRange = s.type === "CATAPULT" ? 195 : s.type === "MOBILE_CANNON" ? 140 : 36;
+            const stopRange = s.type === "CATAPULT" ? 195 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
             const marchStep = isSiegeEngine ? 1.45 : 2.2;
             if (dCastle > stopRange) {
               const ratio = Math.min(1, marchStep / dCastle);
@@ -2594,7 +2604,7 @@ export function initMyWorld() {
         }
 
         if (m.aggro && foe) {
-          if (foe.dist > 24) {
+          if (foe.dist > MELEE_RANGE_M) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
             const ratio = Math.min(1, spd / foe.dist);
             m.lat += (foe.lat - m.lat) * ratio;
