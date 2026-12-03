@@ -122,7 +122,20 @@ const SFX = {
   cannon:    () => { playTone(95, 0.35, "sine", 0.24, 0, 30); playTone(150, 0.2, "sawtooth", 0.14, 0, 42); },
   kill:      () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.05)); },
   conquer:   () => { [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.16, "triangle", 0.15, i * 0.08)); },
-  enchantOk: () => { [587, 880, 1174].forEach((f, i) => playTone(f, 0.12, "sine", 0.14, i * 0.06)); },
+  enchantOk: () => {
+    // 화려한 황금 팡파르 아르페지오 + 하이 스파클 + 폭죽 발사/터짐 사운드!
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+      playTone(f, 0.22, "triangle", 0.14, i * 0.055);
+      playTone(f * 1.5, 0.14, "sine", 0.06, i * 0.055 + 0.02);
+    });
+    // 폭죽 휘파람 상승음 + 3연발 폭죽 터짐 팡! 팡! 팡!
+    playTone(420, 0.18, "sine", 0.08, 0.18, 1680);
+    [0.36, 0.58, 0.82].forEach((delay, idx) => {
+      playTone(180 - idx * 20, 0.16, "sawtooth", 0.13, delay, 55);
+      playTone(1480 + idx * 220, 0.18, "sine", 0.09, delay + 0.03, 2400);
+      playTone(1960 + idx * 180, 0.15, "triangle", 0.07, delay + 0.06, 2800);
+    });
+  },
   enchantNo: () => { playTone(220, 0.18, "sawtooth", 0.13, 0, 95); },
   coin:      () => { playTone(980, 0.06, "sine", 0.1, 0, 1480); },
   buy:       () => { playTone(880, 0.06, "sine", 0.12, 0, 1320); playTone(1320, 0.09, "triangle", 0.12, 0.06, 1760); },
@@ -2412,6 +2425,93 @@ export function initMyWorld() {
     }
   }
 
+  function launchEnchantFireworks(bannerText = "✨ 인챈트 강화 대성공!! ✨") {
+    const banner = document.createElement("div");
+    banner.className = "enchant-celeb-banner";
+    banner.textContent = bannerText;
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 1950);
+
+    const canvas = document.createElement("canvas");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;pointer-events:none;";
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) { canvas.remove(); return; }
+    ctx.scale(dpr, dpr);
+
+    const palette = ["#fde047", "#f97316", "#38bdf8", "#f472b6", "#34d399", "#c084fc", "#ffffff"];
+    const particles = [];
+    const spawnBurstAt = (cx, cy, count = 56) => {
+      const baseColor = palette[Math.floor(Math.random() * palette.length)];
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.18;
+        const spd = 2.2 + Math.random() * 5.8;
+        particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          life: 1.0,
+          decay: 0.015 + Math.random() * 0.014,
+          size: 2.2 + Math.random() * 3.0,
+          color: Math.random() < 0.35 ? "#ffffff" : (Math.random() < 0.6 ? baseColor : palette[Math.floor(Math.random() * palette.length)])
+        });
+      }
+    };
+
+    // 7연발 화려한 축하 폭죽 시퀀스
+    const bursts = [
+      [0,    W * 0.50, H * 0.32, 70],
+      [160,  W * 0.28, H * 0.38, 54],
+      [260,  W * 0.72, H * 0.36, 54],
+      [440,  W * 0.40, H * 0.24, 60],
+      [560,  W * 0.62, H * 0.26, 60],
+      [780,  W * 0.32, H * 0.52, 50],
+      [900,  W * 0.68, H * 0.50, 50]
+    ];
+    bursts.forEach(([delay, bx, by, cnt]) => {
+      setTimeout(() => spawnBurstAt(bx, by, cnt), delay);
+    });
+
+    const startAt = performance.now();
+    function step(ts) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "lighter";
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vx *= 0.975;
+        p.vy = p.vy * 0.975 + 0.095;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (ts - startAt < 2350 || particles.length > 0) {
+        requestAnimationFrame(step);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
   function spawnDustPuff(lat, lng) {
     const pt = map.latLngToContainerPoint([lat, lng]);
     const el = document.createElement("div");
@@ -3558,6 +3658,9 @@ export function initMyWorld() {
           }
           state.gpBalance -= res.gpSpent;
           SFX[res.success ? "enchantOk" : "enchantNo"]();
+          if (res.success) {
+            launchEnchantFireworks(`🎆 +${res.newLevel} 인챈트 대성공!! 🎆`);
+          }
           renderRpgModalBody();
           const msgEl = $("enchantResultMsg");
           if (msgEl) {
