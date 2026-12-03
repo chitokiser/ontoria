@@ -259,6 +259,22 @@
     }
     .enchant-msg { font-size: 0.82rem; font-weight: 800; text-align: center; min-height: 20px; margin-bottom: 6px; }
 
+    /* Structure Placement Mode Banner */
+    .place-bar {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 1050;
+      display: none; align-items: center; gap: 10px;
+      padding: 8px 14px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(6, 182, 212, 0.95));
+      color: #04120c; font-size: 12px; font-weight: 900;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); white-space: nowrap;
+    }
+    .place-bar.open { display: flex; }
+    .place-cancel-btn {
+      padding: 3px 9px; border-radius: 999px; border: none; cursor: pointer;
+      background: rgba(5, 10, 20, 0.85); color: #fde047; font-size: 11px; font-weight: 800;
+    }
+    body.placing-mode #realMap { cursor: crosshair !important; }
+
     @media (max-width: 560px) {
       .hud-tl { width: 186px; padding: 7px 9px; }
       .top-banner { top: auto; bottom: 68px; max-width: 92vw; font-size: 10.5px; }
@@ -302,6 +318,12 @@
 
   <!-- Top-Center Live Territory & Buff Banner -->
   <div class="top-banner" id="topBanner">🗺️ 마이월드 (My World) 영지 로딩 중...</div>
+
+  <!-- Interactive Structure Placement Mode Bar -->
+  <div class="place-bar" id="placeBar">
+    <span id="placeBarTxt">📍 배치 모드 — 내 영지 안의 원하는 위치를 클릭하세요!</span>
+    <button class="place-cancel-btn" id="cancelPlaceBtn" type="button">✕ 취소</button>
+  </div>
 
   <!-- Top-Right GP Pill & Vertical Tool Dock -->
   <div class="hud-tr">
@@ -399,7 +421,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203e";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203f";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

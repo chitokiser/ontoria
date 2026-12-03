@@ -133,6 +133,8 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 🛡️ 경비대 (Knight) | **6명** | - | 350 GP | 영지 순찰 및 침입자 자동 근접 요격 |
 | 🏪 상점 (Shop) | **1개** | - | 1,000 GP | 영지 내 거래 보너스 및 패시브 GP 수익 |
 
+- **자유 위치 배치 정책:** 아처 타워, 캐논 타워, 금광, 기사 경비대, 돈나무, 항구, 상점 등 모든 시설물은 건설 버튼 선택 후 **배치 모드(Crosshair)**로 전환되며, **내가 점령한 영지 내부의 원하는 좌표(클릭 위치)**에 정확히 배치할 수 있습니다. (내 영지 바깥 클릭 시 배치 차단)
+
 ### 5.2 돈나무 성장 정책 & 이미지 단계 변화 (`1.png` ~ `11.png`)
 
 - **신규 영지 점령 시 미성장:** 유저가 신규 영지를 점령해 자동 설치되는 기본 돈나무 5그루는 글로벌 구매 순번(`globalTreeCount`)을 증가시키지 않으므로, 영지 점령만으로는 기존 돈나무가 성장하지 않습니다.
@@ -217,4 +219,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.3` | 공성 밸런스 | 캐슬 체력 대폭 상향(AI T1 6,000 ~ T5 95,000 HP / 타 유저 12,000+8,000×T) + 주인 없는 AI 성에도 티어별 기본 수비 타워(아처/캐논)와 경비병(Knight) 자동 배치 및 플레이어 반격 전투 구현 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.4` | 돈나무 정책 | 신규 영지 점령만으로 돈나무가 성장하지 않도록 변경(임의 자동 성장 시뮬레이션도 제거). 상점 묘목 가격 `200 → 1,000 GP` 상향 및 나를 포함한 누군가가 1,000 GP로 새 묘목 구매 시 기존 모든 돈나무가 `+100 GP`씩 성장하도록 공식·RPC·DB 동기화 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `supabase/myworld_renewal.sql`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.5` | 리스폰 정책 | 내가 점령한 영지에서도 10초 주기로 몬스터가 리스폰되며, 내 총 점령 영지 수에 비례해 몬스터 티어 상승(1개 T1 → 2~3개 T2 → 4~5개 T3 → 6~8개 T4 → 9개+ T5) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.0.6` | 배치 UX | 아처/캐논 타워, 금광, 경비대, 돈나무, 항구, 상점 등 모든 시설물을 **내 영지 내부의 원하는 위치(지도 클릭 좌표)**에 직접 배치할 수 있는 인터랙티브 배치 모드 도입 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 

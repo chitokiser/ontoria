@@ -131,6 +131,7 @@ export function initMyWorld() {
     skillCooldowns: {},
     selectedTileKey: null,
     activeRpgTab: "stats",
+    placementMode: null, // { type } when user is picking exact (lat, lng) inside owned territory
     lastIncomeTick: Date.now()
   };
 
@@ -999,8 +1000,80 @@ export function initMyWorld() {
     spawnBurst(lat, lng, "#38bdf8", 44);
   }
 
+  function enterPlacementMode(structType) {
+    const spec = STRUCTURE_SPECS[structType];
+    if (!spec) return;
+    if (state.gpBalance < spec.costGp) {
+      showBanner(`⚠️ GP가 부족합니다. (필요: ${spec.costGp.toLocaleString()} GP)`);
+      return;
+    }
+    const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    if (myTiles.length === 0) {
+      showBanner("⚠️ 먼저 성을 점령하여 내 영지를 확보해야 시설을 배치할 수 있습니다!");
+      return;
+    }
+    state.placementMode = { type: structType };
+    document.body.classList.add("placing-mode");
+    $("terrModal").classList.remove("open");
+    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} GP] 내 영지 안 원하는 위치를 클릭하세요!`;
+    $("placeBar").classList.add("open");
+  }
+
+  function exitPlacementMode() {
+    state.placementMode = null;
+    document.body.classList.remove("placing-mode");
+    $("placeBar").classList.remove("open");
+  }
+
+  async function placeStructureAt(lat, lng) {
+    if (!state.placementMode) return;
+    const type = state.placementMode.type;
+    const clickedTile = latLngToTile(lat, lng, TILE_ZOOM);
+    const terr = state.territories[clickedTile.key];
+
+    if (!terr || terr.ownerId !== state.userId) {
+      showBanner("⛔ 내가 점령한 영지 내부에만 시설을 배치할 수 있습니다!");
+      return;
+    }
+
+    const res = buildStructureOnTile(state, clickedTile.key, type, lat, lng, state.userId);
+    if (!res.ok) {
+      showBanner(`⚠️ ${res.error}`);
+      return;
+    }
+
+    SFX.coin();
+    spawnBurst(lat, lng, "#facc15", 90);
+    if (type === "TREE") {
+      state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
+      showBanner(`🌳 돈나무 묘목 배치 완료 (-1,000 GP) · 기존 돈나무 모두 +100 GP씩 성장!`);
+    } else {
+      renderSingleStructure(res.structure);
+      showBanner(`✅ ${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 원하는 위치에 배치 완료! (-${res.costGp.toLocaleString()} GP)`);
+    }
+
+    exitPlacementMode();
+    updateHUD();
+    saveLocal();
+
+    if (state.authenticated && supabase) {
+      try {
+        await supabase.rpc("myworld_build_structure", {
+          p_tile_key: clickedTile.key,
+          p_struct_type: type,
+          p_lat: lat,
+          p_lng: lng
+        });
+      } catch (_) {}
+    }
+  }
+
   map.on("click", (e) => {
     if (!state.player?.created) return;
+    if (state.placementMode) {
+      placeStructureAt(e.latlng.lat, e.latlng.lng);
+      return;
+    }
     moveValkyrieTo(e.latlng.lat, e.latlng.lng);
   });
 
@@ -1521,35 +1594,8 @@ export function initMyWorld() {
       }).join("");
 
       buildList.querySelectorAll("[data-build]").forEach((btn) => {
-        btn.onclick = async () => {
-          const type = btn.dataset.build;
-          const res = buildStructureOnTile(state, curKey, type, null, null, state.userId);
-          if (!res.ok) {
-            showBanner(`⚠️ ${res.error}`);
-            return;
-          }
-          SFX.coin();
-          // Re-render all trees if a tree was planted so earlier trees evolve immediately!
-          if (type === "TREE") {
-            state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-          } else {
-            renderSingleStructure(res.structure);
-          }
-          showBanner(`✅ ${STRUCTURE_SPECS[type].name} 건설 완료! (-${res.costGp} GP)`);
-          openTerritoryModal(curKey);
-          updateHUD();
-          saveLocal();
-
-          if (state.authenticated && supabase) {
-            try {
-              await supabase.rpc("myworld_build_structure", {
-                p_tile_key: curKey,
-                p_struct_type: type,
-                p_lat: res.structure.lat,
-                p_lng: res.structure.lng
-              });
-            } catch (_) {}
-          }
+        btn.onclick = () => {
+          enterPlacementMode(btn.dataset.build);
         };
       });
     }
@@ -1714,27 +1760,13 @@ export function initMyWorld() {
     saveLocal();
   };
 
-  $("quickBuildTree").onclick = () => {
-    const key = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    const res = buildStructureOnTile(state, key, "TREE", state.pos.lat, state.pos.lng, state.userId);
-    if (!res.ok) return showBanner(`⚠️ ${res.error}`);
-    SFX.coin();
-    state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-    showBanner(`🌳 돈나무 묘목 구매·식재 완료 (-1,000 GP) · 기존 돈나무 모두 +100 GP씩 성장!`);
-    updateHUD();
-    saveLocal();
-  };
+  $("cancelPlaceBtn").onclick = () => exitPlacementMode();
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.placementMode) exitPlacementMode();
+  });
 
-  $("quickBuildMine").onclick = () => {
-    const key = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    const res = buildStructureOnTile(state, key, "MINE", state.pos.lat, state.pos.lng, state.userId);
-    if (!res.ok) return showBanner(`⚠️ ${res.error}`);
-    SFX.coin();
-    renderSingleStructure(res.structure);
-    showBanner("⛏️ 금광 건설 완료! 광부가 즉시 채굴을 시작합니다.");
-    updateHUD();
-    saveLocal();
-  };
+  $("quickBuildTree").onclick = () => enterPlacementMode("TREE");
+  $("quickBuildMine").onclick = () => enterPlacementMode("MINE");
 
   // ============================================================
   // Boot Sequence
