@@ -1674,9 +1674,10 @@ export function initMyWorld() {
   }
 
   function moveValkyrieTo(lat, lng) {
+    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
-    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey)) {
-      showBanner("⛔ 내 영지 또는 내 영지와 인접한 영지로만 이동할 수 있습니다!");
+    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key)) {
+      notifyError("내 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
     state.pos.targetLat = lat;
@@ -2768,11 +2769,39 @@ export function initMyWorld() {
   // ============================================================
   // GPS Geolocation
   // ============================================================
+  function teleportPlayerTo(lat, lng, reasonMsg) {
+    state.pos.lat = lat;
+    state.pos.lng = lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pendingTarget = null;
+    state.activeSiegeTileKey = null;
+    state.gps.lat = lat;
+    state.gps.lng = lng;
+    state.gps.tileKey = latLngToTile(lat, lng, TILE_ZOOM).key;
+
+    ensurePlayerMarker();
+    playerMarker.setLatLng([lat, lng]);
+    map.setView([lat, lng], 15);
+    ensureSurroundingTerritories(lat, lng);
+    updateHUD();
+    updateBannerDefault();
+    saveLocal();
+    if (reasonMsg) {
+      SFX.mount();
+      showBanner(reasonMsg, 5000);
+    }
+  }
+
   function syncRealGPS(centerMap = false) {
     if (!navigator.geolocation) {
-      showBanner("📡 브라우저 GPS 미지원 — 현재 기본 좌표에서 플레이합니다.");
+      if (centerMap) {
+        const c = map.getCenter();
+        teleportPlayerTo(c.lat, c.lng, "📍 GPS 미지원 환경 — 현재 지도 중앙으로 캐릭터를 즉시 이동(탈출)했습니다!");
+      }
       return;
     }
+    if (centerMap) showBanner("📡 실제 내 GPS 위치를 불러와 캐릭터를 이동 중...", 4000);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude;
@@ -2782,21 +2811,22 @@ export function initMyWorld() {
         state.gps.tileKey = latLngToTile(lat, lng, TILE_ZOOM).key;
         state.gps.active = true;
 
-        if (centerMap || Object.values(state.territories).filter((t) => t.ownerId === state.userId).length === 0) {
-          state.pos.lat = lat;
-          state.pos.lng = lng;
-          map.setView([lat, lng], 15);
-          if (playerMarker) playerMarker.setLatLng([lat, lng]);
+        const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+        if (centerMap || ownedCount === 0) {
+          teleportPlayerTo(lat, lng, "📍 실제 내 GPS 위치로 즉시 이동 완료! 이 영지 내에서 전투력 2배 버프가 적용됩니다.");
+        } else {
+          ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+          updateHUD();
+          updateBannerDefault();
         }
-        ensureSurroundingTerritories(lat, lng);
-        updateHUD();
-        updateBannerDefault();
-        showBanner("📍 실제 GPS 동기화 완료! 내 GPS 영지 내에서 전투력 2배 버프가 적용됩니다.");
       },
       () => {
-        if (centerMap) showBanner("📡 GPS 권한이 거부되어 현재 위치로 유지됩니다.");
+        if (centerMap) {
+          const c = map.getCenter();
+          teleportPlayerTo(c.lat, c.lng, "📡 GPS 권한이 차단되어 현재 지도 화면 중앙으로 캐릭터를 즉시 이동(탈출)했습니다!");
+        }
       },
-      { enableHighAccuracy: true, timeout: 7000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
     );
   }
 

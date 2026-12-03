@@ -339,12 +339,13 @@ export function getNextAiTier(ownedTerritoryCount) {
  * - 내가 보유한 영지 내부 OR 내 영지와 8방향 인접한 영지
  * - 아직 보유 영지가 0개일 때는 현재 GPS 시작 영지 내부에서만 이동 가능
  */
-export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey) {
+export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null) {
   const myTiles = Object.values(territories).filter((t) => t.ownerId === myOwnerId);
   if (myTiles.length === 0) {
-    return targetTileKey === gpsTileKey;
+    return targetTileKey === gpsTileKey || (playerTileKey && targetTileKey === playerTileKey);
   }
   if (territories[targetTileKey]?.ownerId === myOwnerId) return true;
+  if (targetTileKey === gpsTileKey) return true; // 내 실제 GPS 위치 영지에서는 언제든 활동 가능
   const target = parseTileKey(targetTileKey);
   return myTiles.some((mt) => isAdjacentTile(parseTileKey(mt.tileKey), target));
 }
