@@ -488,8 +488,13 @@ export function initMyWorld() {
 
       if (Array.isArray(alerts) && alerts.length > 0) {
         const latest = alerts[0];
+        alerts.forEach((a) => {
+          if (a.tile_key && state.territories[a.tile_key]) {
+            state.territories[a.tile_key].underAttackUntil = Date.now() + 20 * 60 * 1000;
+          }
+        });
         const html = alerts.map((a) => `<div style="margin-bottom:6px;">${a.message}</div>`).join("");
-        const title = latest.alert_type === "CONQUERED" ? "🚨 내 영지가 점령당했습니다!" : "⚔️ 내 영지가 공격받고 있습니다!";
+        const title = latest.alert_type === "CONQUERED" ? "🚨 내 영지가 점령당했습니다!" : "⚔️ 내 영지가 공격(선전포고)받고 있습니다!";
         showTerritoryAlertModal(title, html, latest.tile_key);
         const ids = alerts.map((a) => a.id);
         await supabase.from("myworld_alerts").update({ is_read: true }).in("id", ids);
@@ -1499,6 +1504,12 @@ export function initMyWorld() {
         : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
+    const warSt = !isMine ? getTerritoryWarStatus(terr) : { state: "none", remainMs: 0 };
+    const warRibbon = warSt.state === "prep"
+      ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;">📯 선전포고 ${formatCountdownMmSs(warSt.remainMs)}</div>`
+      : warSt.state === "active"
+        ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#ef4444,#991b1b);color:#fef08a;">🔥 공성 가능!</div>`
+        : "";
     let flagBadge = "";
     if (isMine) {
       const flagContent = state.player?.flagImage
@@ -1517,7 +1528,7 @@ export function initMyWorld() {
     const castleHtml = `
       <div class="wm-marker castle-marker">
         ${flagBadge}
-        ${gpsRibbon}
+        ${warRibbon || gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>
         <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
@@ -1603,9 +1614,94 @@ export function initMyWorld() {
     }
   }
 
+  // ============================================================
+  // War Declaration (선전 포고 후 10분 뒤 공성 개시 + AI 몬스터 성 방어 집결)
+  // ============================================================
+  const WAR_PREP_MS = 10 * 60 * 1000;   // 선전 포고 후 10분 준비 시간
+  const WAR_WINDOW_MS = 30 * 60 * 1000; // 개전 후 30분 공성 가능 시간
+
+  function formatCountdownMmSs(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function getTerritoryWarStatus(terr) {
+    if (!terr || !terr.warStartAt) return { state: "none", remainMs: 0 };
+    const now = Date.now();
+    const expAt = terr.warExpiresAt || (terr.warStartAt + WAR_WINDOW_MS);
+    if (now < terr.warStartAt) {
+      return { state: "prep", remainMs: terr.warStartAt - now };
+    }
+    if (now <= expAt) {
+      return { state: "active", remainMs: expAt - now };
+    }
+    return { state: "none", remainMs: 0 };
+  }
+
+  function rallyAiMonstersToCastle(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr || terr.ownerId !== null) return 0;
+    ensureTileMonsters(tileKey);
+    const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+    const cLat = terr.castleLat ?? b.centerLat;
+    const cLng = terr.castleLng ?? b.centerLng;
+    let count = 0;
+    state.monsters.forEach((m, idx) => {
+      if (m.tileKey !== tileKey || m.dead) return;
+      const ang = (idx * 1.25) + 0.4;
+      const rad = 0.00038 + (idx % 3) * 0.00014;
+      m.rallyToCastle = true;
+      m.homeLat = cLat + Math.cos(ang) * rad;
+      m.homeLng = cLng + Math.sin(ang) * rad;
+      count++;
+    });
+    return count;
+  }
+
+  function declareWarOnTile(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr || terr.ownerId === state.userId) return;
+    const now = Date.now();
+    terr.warDeclaredAt = now;
+    terr.warStartAt = now + WAR_PREP_MS;
+    terr.warExpiresAt = now + WAR_PREP_MS + WAR_WINDOW_MS;
+    terr.warAttackerId = state.userId;
+    terr.warAttackerName = state.player?.charName || "적 영주";
+    terr.warOpenNotified = false;
+    SFX.alarm();
+
+    if (terr.ownerId === null) {
+      const rallied = rallyAiMonstersToCastle(tileKey);
+      showBanner(`📯 [선전 포고 완료!] 10분 후부터 캐슬 공격이 개시됩니다! AI 영지의 몬스터 ${rallied}마리가 성 방어를 위해 집결합니다!`, 6500, "ok");
+    } else {
+      showBanner(`📯 [${terr.ownerName}] 영지에 선전 포고 완료! 10분 준비 시간 후부터 캐슬 공성이 가능합니다!`, 6500, "ok");
+      if (state.authenticated && supabase && !String(terr.ownerId).startsWith("rival_")) {
+        supabase.rpc("myworld_report_attack", {
+          p_tile_key: tileKey,
+          p_attacker_name: `📯 [선전포고 · 10분후 개전] ${state.player?.charName || "적 영주"}`,
+          p_castle_hp: Math.round(terr.castleHp)
+        }).catch(() => {});
+      }
+    }
+    renderTerritoryTile(tileKey);
+    saveLocal();
+  }
+
   function attackCastle(tileKey, skillMult = 1.0) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
+
+    const ws = getTerritoryWarStatus(terr);
+    if (ws.state === "none") {
+      declareWarOnTile(tileKey);
+      return;
+    }
+    if (ws.state === "prep") {
+      notifyError(`선전 포고 준비 중입니다! ${formatCountdownMmSs(ws.remainMs)} 후에 캐슬 공격이 가능합니다!`);
+      return;
+    }
 
     state.inCombatUntil = Date.now() + 6500;
     state.activeSiegeTileKey = tileKey;
@@ -1663,6 +1759,10 @@ export function initMyWorld() {
     state.pendingTarget = null;
     const res = applyConquest(state, tileKey, state.userId, state.player.charName);
     if (!res) return;
+    res.territory.warDeclaredAt = null;
+    res.territory.warStartAt = null;
+    res.territory.warExpiresAt = null;
+    res.territory.underAttackUntil = null;
     trackMissionProgress("conquer", 1);
 
     // Clear hostile monsters on conquered tile
@@ -3631,28 +3731,34 @@ export function initMyWorld() {
           const detectRange = Math.max(130, atkRange);
           const marchStep = isSiegeEngine ? 1.45 : 2.2;
 
-          // 주변 가장 가까운 적 몬스터 또는 적 수비대(경비병/타워) 탐색
+          // 주변 가장 가까운 적 탐색 — 경비대·공성병기는 일반 사냥(필드 몬스터)에 사용 불가!
+          // (선전포고 10분 후 공성전 시 성 방어에 집결한 적 몬스터/수비대 또는 내 영지 방어 전투에만 참여)
           let nearEnemy = null;
           let bestEnemyDist = detectRange;
-          state.monsters.forEach((m) => {
-            if (m.dead) return;
-            const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
-            if (dm <= bestEnemyDist) {
-              bestEnemyDist = dm;
-              nearEnemy = { kind: "monster", target: m, lat: m.lat, lng: m.lng, dist: dm };
-            }
-          });
+          const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
+          const siegeActive = Boolean(siegeTerr && siegeTerr.ownerId !== state.userId && getTerritoryWarStatus(siegeTerr).state === "active");
+          if (siegeActive) {
+            state.monsters.forEach((m) => {
+              if (m.dead || m.tileKey !== siegeTerr.tileKey || (!m.rallyToCastle && !m.siegeAggro)) return;
+              const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
+              if (dm <= bestEnemyDist) {
+                bestEnemyDist = dm;
+                nearEnemy = { kind: "monster", target: m, lat: m.lat, lng: m.lng, dist: dm };
+              }
+            });
+          }
           state.structures.forEach((es) => {
             if (es.id === s.id || isOwnUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
+            const esTerr = state.territories[es.tileKey];
+            const canEngageEs = siegeActive || (esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
+            if (!canEngageEs) return;
             const de = distMeters(s.lat, s.lng, es.lat, es.lng);
             if (de <= bestEnemyDist) {
               bestEnemyDist = de;
               nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
             }
           });
-
-          const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
           if (nearEnemy) {
             s.dir = getMoveDirection(nearEnemy.lat - s.lat, nearEnemy.lng - s.lng);
             if (nearEnemy.dist > atkRange) {
@@ -3718,7 +3824,7 @@ export function initMyWorld() {
                 }
               }
             }
-          } else if (siegeTerr && siegeTerr.ownerId !== state.userId) {
+          } else if (siegeActive && siegeTerr && siegeTerr.ownerId !== state.userId) {
             const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
             const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
@@ -3923,6 +4029,21 @@ export function initMyWorld() {
     flushGpDeltaToDb(false);
     syncPublicTerritoriesAndAlerts();
     fetchGlobalMarketListings(true);
+
+    // 선전 포고 10분 카운트다운 갱신 & 개전 알림
+    Object.values(state.territories).forEach((t) => {
+      if (!t.warStartAt) return;
+      const ws = getTerritoryWarStatus(t);
+      if (ws.state === "prep") {
+        if (t.ownerId === null) rallyAiMonstersToCastle(t.tileKey);
+        renderTerritoryTile(t.tileKey);
+      } else if (ws.state === "active" && !t.warOpenNotified) {
+        t.warOpenNotified = true;
+        SFX.alarm();
+        showBanner(`🔥 [${t.cityName || t.ownerName || t.tileKey}] 선전 포고 10분 경과! 지금부터 캐슬 공성 및 병기 소환이 가능합니다!`, 6500, "ok");
+        renderTerritoryTile(t.tileKey);
+      }
+    });
 
     // 현재 위치한 영지(내 점령 영지 포함)에서 몬스터 자동 리스폰
     const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -4815,10 +4936,24 @@ export function initMyWorld() {
 
     const buildList = $("terrBuildList");
     if (!isMine) {
+      const ws = getTerritoryWarStatus(terr);
+      const warBtnHtml = ws.state === "prep"
+        ? `<button class="m-btn" type="button" disabled style="margin-top:8px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fed7aa;">📯 선전 포고 준비 중 · ${formatCountdownMmSs(ws.remainMs)} 후 공성 개시</button>`
+        : ws.state === "active"
+          ? `<div class="info-box" style="margin-top:8px;border-color:#ef4444;color:#fecaca;">🔥 <strong>공성 개시 상태!</strong> 지금 캐슬을 공격하고 공성 병기·경비대를 소환할 수 있습니다!</div>`
+          : `<button class="m-btn gold" id="declareWarTileBtn" type="button" style="margin-top:8px;">📯 선전 포고하기 (10분 준비 후 공성 개시)</button>`;
       buildList.innerHTML = `
-        <div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. 영지 중앙의 <strong>성(Castle)</strong>을 공격해 점령하면 돈나무·금광·타워를 건설할 수 있습니다!</div>
+        <div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. <strong>선전 포고 후 10분 뒤</strong>부터 캐슬을 공성해 점령할 수 있습니다! (AI 영지는 선전 포고 시 모든 몬스터가 성으로 집결해 방어합니다)</div>
+        ${warBtnHtml}
         ${state.isAdmin ? `<button class="m-btn gold" id="adminClaimHereBtn" type="button" style="margin-top:8px;">👑 [ADMIN] 이 위치에 내 영지 즉시 생성</button>` : ""}
       `;
+      const dwBtn = $("declareWarTileBtn");
+      if (dwBtn) {
+        dwBtn.onclick = () => {
+          declareWarOnTile(curKey);
+          openTerritoryModal(curKey);
+        };
+      }
       const adminClaimBtn = $("adminClaimHereBtn");
       if (adminClaimBtn) {
         adminClaimBtn.onclick = async () => {
@@ -4994,8 +5129,38 @@ export function initMyWorld() {
     return state.structures.filter((s) => s.ownerId === state.userId && isAllyCombatUnit(s.type));
   }
 
+  function canSummonArmyHere() {
+    const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const terr = state.territories[curKey];
+    if (!terr) {
+      return { ok: false, error: "경비대·공성 병기는 사냥에 소환할 수 없습니다! (선전포고 10분 후 공성전 또는 내 영지 방어 시에만 소환 가능)" };
+    }
+    const now = Date.now();
+    // 1) 적 영지 공성: 선전 포고 후 10분 경과(active) 시에만 소환 가능!
+    if (terr.ownerId !== state.userId) {
+      const ws = getTerritoryWarStatus(terr);
+      if (ws.state === "active") return { ok: true, mode: "siege" };
+      if (ws.state === "prep") {
+        return { ok: false, error: `선전 포고 준비 중(${formatCountdownMmSs(ws.remainMs)} 남음)입니다! 개전 후 병기·경비대를 소환할 수 있습니다.` };
+      }
+      return { ok: false, error: "경비대·공성 병기는 사냥에 소환할 수 없습니다! 먼저 적 성에 선전 포고 후 10분이 지나야 공성 소환이 가능합니다." };
+    }
+    // 2) 내 영지 방어: 누가 내 영지를 공격/선전포고 했을 때(피격 경보·성 체력 감소·적 유저 침입) 영주가 방어용으로 소환 가능!
+    const cLat = terr.castleLat ?? terr.bounds?.centerLat ?? state.pos.lat;
+    const cLng = terr.castleLng ?? terr.bounds?.centerLng ?? state.pos.lng;
+    const hasIntruder = state.otherPlayers.some((op) => op.user_id !== state.userId && distMeters(op.last_lat, op.last_lng, cLat, cLng) <= 650);
+    const underThreat = (terr.underAttackUntil && now < terr.underAttackUntil) || (terr.castleHp < terr.castleMaxHp) || hasIntruder || getTerritoryWarStatus(terr).state !== "none";
+    if (underThreat) return { ok: true, mode: "defense" };
+    return { ok: false, error: "평화로운 내 영지에서는 사냥용으로 경비대·공성 병기를 소환할 수 없습니다! (누군가 내 영지를 공격·침입했을 때만 방어용 소환 가능)" };
+  }
+
   function summonUnitToPlayer(unit, idx = 0, silent = false) {
     if (!unit) return { ok: false, costGp: 0 };
+    const allow = canSummonArmyHere();
+    if (!allow.ok) {
+      if (!silent) notifyError(allow.error);
+      return { ok: false, costGp: 0 };
+    }
     if (unit.isWreck) {
       if (!silent) notifyError("파손된 병기는 먼저 수리한 뒤 소환할 수 있습니다!");
       return { ok: false, costGp: 0 };
@@ -5061,7 +5226,7 @@ export function initMyWorld() {
 
     $("armySummary").innerHTML = `
       보유 전투 병력/공성병기: <strong style="color:#fde047;">${units.length}기</strong> (출전 가능 ${readyCnt}기 · 소환됨 <strong style="color:#38bdf8;">${summonedCnt}기</strong>${repairList.length > 0 ? ` · <strong style="color:#fb923c;">수리 필요 ${repairList.length}기</strong>` : ""})<br>
-      <small>지도에서 유닛을 직접 클릭하거나, 아래 목록에서 <strong>🔧 수리 · 📍 소환 · 🏰 본진 귀환</strong>을 바로 실행할 수 있습니다.</small>
+      <small style="color:#fca5a5;">⚔️ 사냥용 소환 불가 — <strong>선전 포고 10분 경과 후 공성전</strong> 또는 <strong>내 영지가 공격받을 때 방어용</strong>으로만 소환할 수 있습니다.</small>
     `;
 
     const repAllBtn = $("repairAllArmyBtn");
@@ -5167,6 +5332,8 @@ export function initMyWorld() {
       ? `⚡ 전체 소환 (${totalSummonCost.toLocaleString()} GP)`
       : "⚡ 전체 내 위치 소환";
     $("summonAllArmyBtn").onclick = () => {
+      const allow = canSummonArmyHere();
+      if (!allow.ok) return notifyError(allow.error);
       if (summonableUnits.length === 0) return notifyError("소환 가능한 병력이 없습니다!");
       if (state.gpBalance < totalSummonCost) {
         return notifyError(`전체 소환 GP가 부족합니다! (필요: ${totalSummonCost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
