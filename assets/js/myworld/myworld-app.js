@@ -6036,6 +6036,20 @@ export function initMyWorld() {
     btn.onclick = () => openCombatLogModal(btn.dataset.clog);
   });
 
+  function focusMyCharacter() {
+    if (!state.pos?.lat || !state.pos?.lng) return;
+    ensurePlayerMarker();
+    map.setView([state.pos.lat, state.pos.lng], Math.max(map.getZoom(), 17), { animate: true });
+    SFX.click();
+    spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 130);
+    spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 85);
+    floatText(state.pos.lat, state.pos.lng, "📍 내 캐릭터!", "#fde047");
+    showFrontToast(`📍 [${state.player?.charName || "내 캐릭터"}] 위치로 이동했습니다!`, "info", 2200);
+  }
+  const findMeBtn = $("findMeBtn");
+  if (findMeBtn) findMeBtn.onclick = () => focusMyCharacter();
+  document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
+
   $("gpsBtn").onclick = () => syncRealGPS(true);
   $("soundBtn").onclick = () => {
     soundOn = !soundOn;
