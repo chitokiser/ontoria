@@ -396,9 +396,10 @@
     <div class="modal-card">
       <h3>⚔️ 발키리 RPG · 인벤토리 · 인챈트</h3>
       <div class="tab-row">
-        <button class="rpg-tab active" data-tab="stats" type="button">📊 스탯/레벨</button>
-        <button class="rpg-tab" data-tab="inventory" type="button">🎒 장비/상점</button>
-        <button class="rpg-tab" data-tab="enchant" type="button">✨ 인챈트(+15)</button>
+        <button class="rpg-tab active" data-tab="stats" type="button">📊 스탯</button>
+        <button class="rpg-tab" data-tab="inventory" type="button">🎒 장비/매각</button>
+        <button class="rpg-tab" data-tab="enchant" type="button">📜 마법서강화</button>
+        <button class="rpg-tab" data-tab="flag" type="button">🚩 깃발/리셋</button>
       </div>
       <div id="rpgModalBody"></div>
       <button class="m-btn ghost" id="closeRpgBtn" type="button">닫기</button>
@@ -436,6 +437,16 @@
     </div>
   </div>
 
+  <!-- Death / Revive Modal (10 Magic Stones Instant Revive) -->
+  <div class="modal-bg" id="deathModal">
+    <div class="modal-card">
+      <h3>💀 전투 불능 (사망)</h3>
+      <div class="info-box" id="deathInfo"></div>
+      <button class="m-btn gold" id="reviveStoneBtn" type="button">💎 마정석 10개로 제자리 즉시 부활 (HP/MP 100%)</button>
+      <button class="m-btn ghost" id="reviveRetreatBtn" type="button">🏰 영지 외곽으로 귀환 부활 (무료 · HP 50%)</button>
+    </div>
+  </div>
+
   <!-- Rules & Dev Guide Modal -->
   <div class="modal-bg" id="guideModal">
     <div class="modal-card">
@@ -454,7 +465,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203i";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203j";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

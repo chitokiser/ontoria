@@ -173,13 +173,14 @@ const DROP_GEAR_BY_TIER = {
 };
 
 export function rollMonsterDrop(tier = 1) {
-  const drops = { potions: 0, bonusGpToken: 0, enchantStones: 0, protectScrolls: 0, gearId: null };
-  const r1 = Math.random();
-  if (r1 < 0.38) drops.potions = 1 + (tier >= 3 ? 1 : 0);
+  const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null };
+  if (Math.random() < 0.38) drops.potions = 1 + (tier >= 3 ? 1 : 0);
   if (Math.random() < 0.34) drops.bonusGpToken = Math.round((12 + tier * 18) * (0.8 + Math.random() * 0.5));
-  if (Math.random() < 0.28) drops.enchantStones = 1 + (tier >= 4 ? 1 : 0);
+  if (Math.random() < 0.35) drops.magicStones = 1 + (tier >= 3 ? 1 : 0); // 💎 마정석 드롭
+  if (Math.random() < 0.22) drops.weaponScrolls = 1;                     // 📜 무기 마법서 드롭
+  if (Math.random() < 0.22) drops.armorScrolls = 1;                      // 🛡️ 갑옷 마법서 드롭
   if (tier >= 2 && Math.random() < 0.08 + tier * 0.02) drops.protectScrolls = 1;
-  if (Math.random() < 0.09 + tier * 0.025) {
+  if (Math.random() < 0.12 + tier * 0.03) {
     const pool = DROP_GEAR_BY_TIER[Math.min(5, Math.max(1, tier))] || DROP_GEAR_BY_TIER[1];
     drops.gearId = pool[Math.floor(Math.random() * pool.length)];
   }

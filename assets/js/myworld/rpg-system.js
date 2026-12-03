@@ -89,9 +89,13 @@ export function createNewCharacter(charName, classId = "valkyrie_knight") {
     inventory: [starterWeapon, starterArmor],
     consumables: {
       hpPotion: 10,
-      enchantStone: 15,
+      magicStone: 20,      // 💎 마정석 (사망 시 10개로 즉시 부활)
+      weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
+      armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
       protectScroll: 3
     },
+    flagPreset: "🚩",
+    flagImage: null,       // 유저가 직접 업로드한 커스텀 깃발 이미지 (DataURL)
     totalKills: 0,
     totalConquests: 0
   };
@@ -143,10 +147,10 @@ export function calcDerivedStats(player, isGpsLocalBuff = false) {
     eqMp  += st.mp;
   }
 
-  const baseAtk = 65 + player.level * 18 + s.str * 9 + s.dex * 3 + eqAtk;
-  const def = 15 + player.level * 5 + s.vit * 4 + eqDef;
-  const maxHp = 850 + player.level * 110 + s.vit * 45 + eqHp;
-  const maxMp = 350 + player.level * 35 + s.int * 28 + eqMp;
+  const baseAtk = 65 + player.level * 22 + s.str * 9 + s.dex * 3 + eqAtk;
+  const def = 15 + player.level * 8 + s.vit * 4 + eqDef;
+  const maxHp = 850 + player.level * 130 + s.vit * 45 + eqHp;
+  const maxMp = 350 + player.level * 40 + s.int * 28 + eqMp;
   const critChance = Math.min(0.65, 0.08 + s.dex * 0.012);
   const spellPower = 1 + s.int * 0.025;
   const finalAtk = isGpsLocalBuff ? Math.round(baseAtk * 2) : Math.round(baseAtk);
@@ -220,23 +224,62 @@ export function getEnchantInfo(currentLevel = 0) {
 }
 
 /**
- * 장비 인챈트 실행
+ * 유저 사망 시 레벨에 비례한 경험치 하락 계산 (5% + Lv*1.5%, 최대 35%)
+ */
+export function applyDeathPenalty(player) {
+  const need = expForLevel(player.level);
+  const ratio = Math.min(0.35, 0.05 + player.level * 0.015);
+  const loss = Math.round(need * ratio);
+  const actualLoss = Math.min(player.exp || 0, loss);
+  player.exp = Math.max(0, (player.exp || 0) - actualLoss);
+  return { loss: actualLoss, ratioPct: Math.round(ratio * 100) };
+}
+
+/**
+ * 불필요한 장비 아이템 상점 매각 (장착 중이 아닌 아이템만 매각 가능)
+ */
+export function getSellPriceGp(invItem) {
+  const meta = ITEM_CATALOG[invItem?.itemId];
+  if (!meta) return 20;
+  const base = Math.max(40, Math.round((meta.costGp || 120) * 0.45));
+  return base + (invItem.enchant || 0) * 35;
+}
+
+export function sellInventoryItem(player, itemUid) {
+  const equippedUids = Object.values(player.equipment || {});
+  if (equippedUids.includes(itemUid)) {
+    return { ok: false, error: "장착 중인 장비는 먼저 해제하거나 다른 장비를 장착한 뒤 매각하세요." };
+  }
+  const idx = (player.inventory || []).findIndex((x) => x.uid === itemUid);
+  if (idx === -1) return { ok: false, error: "아이템을 찾을 수 없습니다." };
+  const [item] = player.inventory.splice(idx, 1);
+  const gp = getSellPriceGp(item);
+  const meta = ITEM_CATALOG[item.itemId];
+  return { ok: true, gp, itemName: meta?.name || "아이템" };
+}
+
+/**
+ * 장비 인챈트 실행 (무기 -> 무기마법서, 방어구/장신구 -> 갑옷마법서)
  */
 export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
   const item = (player.inventory || []).find((x) => x.uid === itemUid);
   if (!item) return { ok: false, error: "장비를 찾을 수 없습니다." };
+  const meta = ITEM_CATALOG[item.itemId];
+  const isWeapon = meta?.slot === "weapon";
+  const scrollKey = isWeapon ? "weaponScroll" : "armorScroll";
+  const scrollLabel = isWeapon ? "무기 마법서" : "갑옷 마법서";
 
   const info = getEnchantInfo(item.enchant || 0);
   if (info.max) return { ok: false, error: "이미 최대 강화(+15)에 도달했습니다." };
 
-  const stones = player.consumables?.enchantStone || 0;
-  if (stones < info.stoneCost) return { ok: false, error: `강화석이 부족합니다. (필요: ${info.stoneCost}개)` };
+  const scrolls = player.consumables?.[scrollKey] || 0;
+  if (scrolls < info.stoneCost) return { ok: false, error: `${scrollLabel}가 부족합니다. (필요: ${info.stoneCost}장)` };
   if (gpBalance < info.gpCost) return { ok: false, error: `GP가 부족합니다. (필요: ${info.gpCost} GP)` };
   if (useProtect && (player.consumables?.protectScroll || 0) < 1) {
     return { ok: false, error: "보호 주문서가 부족합니다." };
   }
 
-  player.consumables.enchantStone -= info.stoneCost;
+  player.consumables[scrollKey] -= info.stoneCost;
   if (useProtect) player.consumables.protectScroll -= 1;
 
   const success = Math.random() < info.rate;
@@ -247,7 +290,7 @@ export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
       success: true,
       newLevel: item.enchant,
       gpSpent: info.gpCost,
-      msg: `✨ 강화 성공! +${item.enchant} 달성!`
+      msg: `✨ ${scrollLabel} 강화 성공! +${item.enchant} 달성!`
     };
   }
 

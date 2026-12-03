@@ -25,6 +25,9 @@ import {
   getItemEffectiveStats,
   gainExp,
   allocateStat,
+  applyDeathPenalty,
+  getSellPriceGp,
+  sellInventoryItem,
   getEnchantInfo,
   attemptEnchant
 } from "./rpg-system.js";
@@ -213,6 +216,12 @@ export function initMyWorld() {
       state.gpBalance = Number(raw.gpBalance ?? 2500);
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
       state.player = raw.player;
+      // 구버전 세이브 소모품·깃발 필드 자동 마이그레이션
+      const c = state.player.consumables || (state.player.consumables = {});
+      if (c.magicStone === undefined) c.magicStone = 20;
+      if (c.weaponScroll === undefined) c.weaponScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
+      if (c.armorScroll === undefined) c.armorScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
+      if (!state.player.flagPreset) state.player.flagPreset = "🚩";
       if (raw.pos?.lat && raw.pos?.lng) {
         state.pos.lat = raw.pos.lat;
         state.pos.lng = raw.pos.lng;
@@ -537,8 +546,11 @@ export function initMyWorld() {
         : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
+    const flagContent = state.player?.flagImage
+      ? `<img src="${state.player.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
+      : (state.player?.flagPreset || "🚩");
     const flagBadge = isMine
-      ? `<div class="lord-flag">🚩 ${state.player?.charName || "내 영지"}</div>`
+      ? `<div class="lord-flag">${flagContent} ${state.player?.charName || "내 영지"}</div>`
       : "";
     const castleHtml = `
       <div class="wm-marker castle-marker">
@@ -963,7 +975,7 @@ export function initMyWorld() {
   }
 
   function hurtPlayer(rawDmg, sourceLabel) {
-    if (!state.player) return;
+    if (!state.player || state.isDead) return;
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const dmg = Math.max(15, Math.round(rawDmg - derived.def * 0.3));
@@ -976,21 +988,28 @@ export function initMyWorld() {
     updateHUD();
 
     if (state.player.hp <= 0) {
-      // 사망 및 후퇴 (어그로 해제 + HP 50% 부활)
-      state.player.hp = Math.round(derived.maxHp * 0.5);
+      state.isDead = true;
+      state.pos.anim = "die";
       state.pos.targetLat = null;
       state.pos.targetLng = null;
       state.monsters.forEach((m) => { m.aggro = false; });
       state.structures.forEach((s) => { s.aggro = false; });
-      const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      const terr = state.territories[curTile.key];
-      if (terr?.bounds) {
-        state.pos.lat = terr.bounds.south + (terr.bounds.north - terr.bounds.south) * 0.1;
-        state.pos.lng = terr.bounds.west + (terr.bounds.east - terr.bounds.west) * 0.1;
-        if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
-      }
-      showBanner("💀 전투 불능! 영지 외곽으로 후퇴했습니다. 💚 포션 회복·스탯 투자·장비 인챈트 후 재도전하세요!", 6000);
+
+      // 레벨에 비례한 경험치 하락 적용
+      const pen = applyDeathPenalty(state.player);
+      const stones = state.player.consumables?.magicStone || 0;
+      $("deathInfo").innerHTML = `
+        <div><strong>발키리가 전투 불능 상태가 되었습니다!</strong></div>
+        <div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${pen.loss.toLocaleString()} EXP</strong> 하락</div>
+        <div style="margin-top:6px;">보유 마정석: <strong style="color:#38bdf8;">💎 ${stones}개</strong> (즉시 부활 필요: 10개)</div>
+      `;
+      $("reviveStoneBtn").disabled = stones < 10;
+      $("reviveStoneBtn").textContent = stones >= 10
+        ? "💎 마정석 10개로 제자리 즉시 부활 (HP/MP 100%)"
+        : `💎 마정석 부족 (${stones}/10개)`;
+      $("deathModal").classList.add("open");
       updateHUD();
+      saveLocal();
     }
   }
 
@@ -1159,9 +1178,17 @@ export function initMyWorld() {
       creditGp(drops.bonusGpToken);
       dropParts.push(`🪙토큰+${drops.bonusGpToken}GP`);
     }
-    if (drops.enchantStones > 0) {
-      state.player.consumables.enchantStone = (state.player.consumables.enchantStone || 0) + drops.enchantStones;
-      dropParts.push(`💎강화석+${drops.enchantStones}`);
+    if (drops.magicStones > 0) {
+      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + drops.magicStones;
+      dropParts.push(`💎마정석+${drops.magicStones}`);
+    }
+    if (drops.weaponScrolls > 0) {
+      state.player.consumables.weaponScroll = (state.player.consumables.weaponScroll || 0) + drops.weaponScrolls;
+      dropParts.push(`📜무기서+${drops.weaponScrolls}`);
+    }
+    if (drops.armorScrolls > 0) {
+      state.player.consumables.armorScroll = (state.player.consumables.armorScroll || 0) + drops.armorScrolls;
+      dropParts.push(`🛡️갑옷서+${drops.armorScrolls}`);
     }
     if (drops.protectScrolls > 0) {
       state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + drops.protectScrolls;
@@ -1655,7 +1682,7 @@ export function initMyWorld() {
 
     $("hudName").textContent = `${state.player.charName} · LV.${state.player.level}`;
     $("hudGold").textContent = `🪙 ${(state.player.gold || 0).toLocaleString()}`;
-    $("hudStone").textContent = `💎 ${state.player.consumables?.enchantStone || 0}`;
+    $("hudStone").textContent = `💎 ${state.player.consumables?.magicStone || 0}`;
 
     $("hpBar").style.width = `${Math.min(100, (state.player.hp / d.maxHp) * 100)}%`;
     $("hpTxt").textContent = `${Math.round(state.player.hp)}/${d.maxHp}`;
@@ -1752,13 +1779,17 @@ export function initMyWorld() {
         if (!meta) return "";
         const st = getItemEffectiveStats(item);
         const equipped = p.equipment[meta.slot] === item.uid;
+        const sellGp = getSellPriceGp(item);
         return `
           <div class="gear-row">
             <div>
               <strong>${meta.icon} ${meta.name} ${item.enchant > 0 ? `<span style="color:#fde047;">+${item.enchant}</span>` : ""}</strong><br>
               <small>ATK +${st.atk} · DEF +${st.def} · HP +${st.hp}</small>
             </div>
-            <button class="m-mini ${equipped ? "eq" : ""}" data-equip="${item.uid}">${equipped ? "장착중" : "장착"}</button>
+            <div style="display:flex;gap:4px;">
+              <button class="m-mini ${equipped ? "eq" : ""}" data-equip="${item.uid}">${equipped ? "장착중" : "장착"}</button>
+              ${equipped ? "" : `<button class="m-mini" data-sell="${item.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${sellGp}GP</button>`}
+            </div>
           </div>
         `;
       }).join("");
@@ -1774,7 +1805,7 @@ export function initMyWorld() {
       `).join("");
 
       body.innerHTML = `
-        <div class="sec-lbl">🎒 보유 장비 (${p.inventory.length})</div>
+        <div class="sec-lbl">🎒 보유 장비 (${p.inventory.length}) — 불필요한 장비는 상점에 매각 가능</div>
         ${ownedHtml}
         <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 상점 (GP 구매)</div>
         ${shopItemsHtml}
@@ -1787,6 +1818,19 @@ export function initMyWorld() {
           const meta = ITEM_CATALOG[item.itemId];
           p.equipment[meta.slot] = item.uid;
           SFX.coin();
+          renderRpgModalBody();
+          updateHUD();
+          saveLocal();
+        };
+      });
+
+      body.querySelectorAll("[data-sell]").forEach((btn) => {
+        btn.onclick = () => {
+          const res = sellInventoryItem(p, btn.dataset.sell);
+          if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+          creditGp(res.gp);
+          SFX.coin();
+          showBanner(`💰 [${res.itemName}] 상점 매각 완료! (+${res.gp} GP)`);
           renderRpgModalBody();
           updateHUD();
           saveLocal();
@@ -1815,10 +1859,13 @@ export function initMyWorld() {
     } else if (state.activeRpgTab === "enchant") {
       body.innerHTML = `
         <div class="info-box">
-          <div>보유 강화석: <strong style="color:#38bdf8;">💎 ${p.consumables.enchantStone || 0}개</strong> · 보호 주문서: <strong style="color:#c084fc;">📜 ${p.consumables.protectScroll || 0}장</strong></div>
-          <div style="margin-top:6px;display:flex;gap:6px;">
-            <button class="m-mini" id="buyStoneBtn">💎 강화석 +5 (100 GP)</button>
-            <button class="m-mini" id="buyProtectBtn">📜 보호 주문서 +1 (150 GP)</button>
+          <div>📜 무기 마법서: <strong style="color:#f97316;">${p.consumables.weaponScroll || 0}장</strong> · 🛡️ 갑옷 마법서: <strong style="color:#38bdf8;">${p.consumables.armorScroll || 0}장</strong></div>
+          <div>💎 마정석(부활용): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
+            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (90GP)</button>
+            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (90GP)</button>
+            <button class="m-mini" id="buyMStoneBtn">💎 마정석+10 (120GP)</button>
+            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (150GP)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" /> 실패 시 등급 하락 방지 (보호 주문서 1장 사용)
@@ -1827,36 +1874,43 @@ export function initMyWorld() {
         <div id="enchantResultMsg" class="enchant-msg"></div>
         ${p.inventory.map((item) => {
           const meta = ITEM_CATALOG[item.itemId];
+          const isW = meta?.slot === "weapon";
           const info = getEnchantInfo(item.enchant || 0);
           return `
             <div class="gear-row">
               <div>
                 <strong>${meta.icon} ${meta.name} <span style="color:#fde047;">+${item.enchant || 0}</span></strong><br>
-                <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · 💎${info.stoneCost} + ${info.gpCost} GP`}</small>
+                <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · ${isW ? "📜무기서" : "🛡️갑옷서"}${info.stoneCost} + ${info.gpCost} GP`}</small>
               </div>
-              <button class="m-mini" data-ench="${item.uid}" ${info.max ? "disabled" : ""}>${info.max ? "MAX" : "인챈트"}</button>
+              <button class="m-mini" data-ench="${item.uid}" ${info.max ? "disabled" : ""}>${info.max ? "MAX" : "강화"}</button>
             </div>
           `;
         }).join("")}
       `;
 
-      $("buyStoneBtn").onclick = () => {
-        if (state.gpBalance < 100) return showBanner("GP가 부족합니다 (100 GP 필요)");
-        state.gpBalance -= 100;
-        p.consumables.enchantStone = (p.consumables.enchantStone || 0) + 5;
-        SFX.coin();
-        renderRpgModalBody();
-        updateHUD();
-        saveLocal();
+      $("buyWScrollBtn").onclick = () => {
+        if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
+        state.gpBalance -= 90;
+        p.consumables.weaponScroll = (p.consumables.weaponScroll || 0) + 3;
+        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
+      };
+      $("buyAScrollBtn").onclick = () => {
+        if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
+        state.gpBalance -= 90;
+        p.consumables.armorScroll = (p.consumables.armorScroll || 0) + 3;
+        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
+      };
+      $("buyMStoneBtn").onclick = () => {
+        if (state.gpBalance < 120) return showBanner("GP가 부족합니다 (120 GP 필요)");
+        state.gpBalance -= 120;
+        p.consumables.magicStone = (p.consumables.magicStone || 0) + 10;
+        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
         if (state.gpBalance < 150) return showBanner("GP가 부족합니다 (150 GP 필요)");
         state.gpBalance -= 150;
         p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
-        SFX.coin();
-        renderRpgModalBody();
-        updateHUD();
-        saveLocal();
+        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
 
       body.querySelectorAll("[data-ench]").forEach((btn) => {
@@ -1879,6 +1933,67 @@ export function initMyWorld() {
           saveLocal();
         };
       });
+    } else if (state.activeRpgTab === "flag") {
+      const presets = ["🚩", "🦁", "🐉", "🦅", "⚔️", "👑"];
+      body.innerHTML = `
+        <div class="info-box">
+          <strong>🚩 내 영지 성 깃발 커스터마이징</strong><br>
+          원하는 깃발 아이콘을 선택하거나, 내 이미지를 직접 업로드해 점령한 모든 성에 꽂을 수 있습니다.
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          ${presets.map((ic) => `<button class="m-mini ${!p.flagImage && p.flagPreset === ic ? "eq" : ""}" data-flag-preset="${ic}" style="font-size:1rem;padding:6px 12px;">${ic}</button>`).join("")}
+        </div>
+        <div class="gear-row">
+          <div><strong>🖼️ 내 이미지로 깃발 교체</strong><br><small>PNG/JPG 업로드 (자동 64×64 최적화)</small></div>
+          <label class="m-mini" style="cursor:pointer;">업로드<input type="file" id="flagFileInput" accept="image/*" style="display:none;" /></label>
+        </div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;" />
+        <div class="info-box" style="border-color:rgba(239,68,68,0.4);">
+          <strong>🔄 게임 리셋 (OpenMMO 캐릭터 &amp; 로컬 영지 초기화)</strong><br>
+          새 캐릭터 생성부터 처음 다시 테스트하거나 초기화할 때 사용합니다.
+        </div>
+        <button class="m-btn" id="resetGameBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🔄 게임 전체 리셋 후 다시 시작</button>
+      `;
+
+      body.querySelectorAll("[data-flag-preset]").forEach((btn) => {
+        btn.onclick = () => {
+          p.flagPreset = btn.dataset.flagPreset;
+          p.flagImage = null;
+          Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => renderTerritoryTile(t.tileKey));
+          saveLocal();
+          renderRpgModalBody();
+          showBanner(`${p.flagPreset} 영주 깃발이 모든 내 성에 교체되었습니다!`);
+        };
+      });
+
+      $("flagFileInput").onchange = (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const cv = document.createElement("canvas");
+            cv.width = 64; cv.height = 64;
+            const ctx = cv.getContext("2d");
+            ctx.drawImage(img, 0, 0, 64, 64);
+            p.flagImage = cv.toDataURL("image/png", 0.85);
+            Object.values(state.territories).filter((t) => t.ownerId === state.userId).forEach((t) => renderTerritoryTile(t.tileKey));
+            saveLocal();
+            renderRpgModalBody();
+            showBanner("🖼️ 커스텀 깃발 이미지가 내 모든 성에 적용되었습니다!");
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      $("resetGameBtn").onclick = () => {
+        if (!confirm("정말 마이월드 캐릭터와 로컬 영지 데이터를 모두 초기화하고 처음부터 시작할까요?")) return;
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem("onetoria_myworld_terrain_cache_v1");
+        location.reload();
+      };
     }
   }
 
@@ -2045,6 +2160,44 @@ export function initMyWorld() {
   $("openEmpireBtn").onclick = () => openEmpireModal();
   $("closeEmpireBtn").onclick = () => $("empireModal").classList.remove("open");
   $("closeStructDetailBtn").onclick = () => $("structDetailModal").classList.remove("open");
+
+  // 사망 모달 부활 버튼 (마정석 10개 즉시 부활 vs 무료 외곽 귀환)
+  $("reviveStoneBtn").onclick = () => {
+    if (!state.player) return;
+    if ((state.player.consumables.magicStone || 0) < 10) return showBanner("💎 마정석이 부족합니다 (10개 필요)");
+    state.player.consumables.magicStone -= 10;
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    state.player.hp = d.maxHp;
+    state.player.mp = d.maxMp;
+    state.isDead = false;
+    state.pos.anim = "idle";
+    $("deathModal").classList.remove("open");
+    SFX.heal();
+    spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 130);
+    showBanner("💎 마정석 10개로 제자리 즉시 부활했습니다! (HP/MP 100% 회복)");
+    updateHUD();
+    saveLocal();
+  };
+
+  $("reviveRetreatBtn").onclick = () => {
+    if (!state.player) return;
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    state.player.hp = Math.round(d.maxHp * 0.5);
+    state.player.mp = Math.round(d.maxMp * 0.5);
+    state.isDead = false;
+    state.pos.anim = "idle";
+    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    const terr = state.territories[curTile.key];
+    if (terr?.bounds) {
+      state.pos.lat = terr.bounds.south + (terr.bounds.north - terr.bounds.south) * 0.1;
+      state.pos.lng = terr.bounds.west + (terr.bounds.east - terr.bounds.west) * 0.1;
+      if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    }
+    $("deathModal").classList.remove("open");
+    showBanner("🏰 영지 외곽으로 귀환 부활했습니다. 포션 및 장비 강화 후 재도전하세요!");
+    updateHUD();
+    saveLocal();
+  };
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flushGpDeltaToDb(true);
