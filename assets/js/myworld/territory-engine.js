@@ -142,7 +142,7 @@ export const TIER_MONSTERS = {
 
 // 영지당 건설 제한 및 비용 (GP) — 타워 사거리 30m, 영지 상점 제거, 무역항 1/10 누적 배당
 export const STRUCTURE_SPECS = {
-  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 2.0, goldPerMin: 40,  desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무가 +100 GP씩 성장! (1~11단계 진화)" },
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 +100 GP씩 성장(1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
   MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
   HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
   ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 내 침입 적/타 유저를 빠르게 원거리 사격" },
@@ -423,6 +423,32 @@ export function getTreeEvolution(plantOrder, globalTreeCount) {
   const valueMult = Number((1 + growthGp / 1000).toFixed(2));
   const nextNeedGp = stage < 11 ? TREE_STAGE_GROWTH_GP[stage] - growthGp : 0;
   return { stage, afterCount, growthGp, valueMult, nextNeedGp, img: ASSETS.treeStage(stage) };
+}
+
+export function getTreeHarvestValueGp(tree, globalTreeCount) {
+  const evo = getTreeEvolution(tree?.plantOrder, globalTreeCount);
+  const idStr = String(tree?.id || "");
+  const isFree = Boolean(tree?.isStarterFree) || idStr.startsWith("init_") || idStr.startsWith("st_auto_") || idStr.startsWith("rival_");
+  const baseGp = isFree ? 0 : TREE_PURCHASE_COST_GP;
+  return {
+    baseGp,
+    growthGp: evo.growthGp,
+    harvestGp: baseGp + evo.growthGp,
+    isFree,
+    evo
+  };
+}
+
+export function harvestMoneyTreeById(state, structId, myOwnerId) {
+  const idx = state.structures.findIndex((x) => x.id === structId && x.type === "TREE" && x.ownerId === myOwnerId);
+  if (idx === -1) return { ok: false, error: "수확할 내 돈나무를 찾을 수 없습니다." };
+  const s = state.structures[idx];
+  const info = getTreeHarvestValueGp(s, state.globalTreeCount);
+  if (info.harvestGp <= 0) {
+    return { ok: false, error: "아직 수확할 GP가 없습니다! (누군가 1,000 GP 새 돈나무를 심을 때마다 +100 GP씩 성장합니다)" };
+  }
+  state.structures.splice(idx, 1);
+  return { ok: true, ...info, removed: s };
 }
 
 export function getSpriteFrameUrl(cfg, animName, tick) {
@@ -758,10 +784,8 @@ export function calcIncomePerMinute(state, myOwnerId) {
     const lakeBonus = terr?.terrainType === "LAKE" ? 1.1 : 1.0;
 
     if (s.type === "TREE") {
+      // 돈나무는 자동 분당 수익 없음 — 직접 수확(harvest)해야 GP를 획득하고 수확 후 나무 삭제!
       treeCount += 1;
-      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
-      gpPerMin += spec.gpPerMin * evo.valueMult * lakeBonus;
-      goldPerMin += spec.goldPerMin * evo.valueMult * lakeBonus;
     } else if (s.type === "MINE") {
       mineCount += 1;
       const mr = calcMineRates(s);

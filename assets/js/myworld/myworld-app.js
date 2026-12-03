@@ -65,6 +65,8 @@ import {
   deleteStructureById,
   rollMonsterDrop,
   getTreeEvolution,
+  getTreeHarvestValueGp,
+  harvestMoneyTreeById,
   getHarborEvolution,
   getSpriteFrameUrl,
   getMinerFrameUrl,
@@ -1414,11 +1416,11 @@ export function initMyWorld() {
     let size = [44, 52];
 
     if (s.type === "TREE") {
-      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      const th = getTreeHarvestValueGp(s, state.globalTreeCount);
       html = `
         <div class="wm-marker">
-          <img class="struct-img tree-img" src="${evo.img}" alt="돈나무" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">Lv.${evo.stage} (+${evo.growthGp.toLocaleString()} GP)</div>
+          <img class="struct-img tree-img" src="${th.evo.img}" alt="돈나무" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🌳 Lv.${th.evo.stage} (수확 ${th.harvestGp.toLocaleString()}GP)</div>
         </div>
       `;
     } else if (s.type === "MINE") {
@@ -1626,11 +1628,17 @@ export function initMyWorld() {
         </button>
       `;
     } else if (s.type === "TREE") {
-      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      const th = getTreeHarvestValueGp(s, state.globalTreeCount);
       infoHtml = `
-        <div>현재 단계: <strong style="color:#fde047;">Lv.${evo.stage} / 11</strong> (가치 배율 ${evo.valueMult}x)</div>
-        <div>누적 성장: <strong style="color:#6ee7b7;">+${evo.growthGp.toLocaleString()} GP</strong> (후속 묘목 구매 ${evo.afterCount}회 × 100 GP)</div>
-        <div>분당 수익: <strong>${(spec.gpPerMin * evo.valueMult).toFixed(1)} GP/분</strong></div>
+        <div>현재 단계: <strong style="color:#fde047;">🌳 Lv.${th.evo.stage} / 11</strong></div>
+        <div>기본 가치: <strong>${th.baseGp.toLocaleString()} GP</strong> · 누적 성장: <strong style="color:#6ee7b7;">+${th.growthGp.toLocaleString()} GP</strong> (후속 묘목 ${th.evo.afterCount}회 × 100 GP)</div>
+        <div style="margin-top:4px;font-size:13px;">수확 획득 GP: <strong style="color:#fde047;">💰 ${th.harvestGp.toLocaleString()} GP</strong></div>
+        <div style="color:#fca5a5;margin-top:4px;"><small>※ 돈나무는 자동 수익이 없으며, 수확해야 GP를 획득하고 수확한 돈나무는 즉시 삭제됩니다.</small></div>
+      `;
+      actionsHtml += `
+        <button class="m-btn gold" id="harvestTreeBtn" type="button" ${th.harvestGp <= 0 ? "disabled" : ""}>
+          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} GP · 수확 후 삭제)` : "🌱 성장 대기 중 (후속 묘목 식재 시 +100 GP)"}
+        </button>
       `;
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
@@ -1694,6 +1702,31 @@ export function initMyWorld() {
     $("structDetailInfo").innerHTML = infoHtml;
     $("structDetailActions").innerHTML = actionsHtml;
     $("structDetailModal").classList.add("open");
+
+    const harvestTreeBtn = $("harvestTreeBtn");
+    if (harvestTreeBtn) {
+      harvestTreeBtn.onclick = async () => {
+        const res = harvestMoneyTreeById(state, s.id, state.userId);
+        if (!res.ok) return notifyError(res.error);
+        creditGp(res.harvestGp);
+        const entry = structMarkers.get(s.id);
+        if (entry) {
+          map.removeLayer(entry.marker);
+          if (entry.extraMarker) map.removeLayer(entry.extraMarker);
+          structMarkers.delete(s.id);
+        }
+        $("structDetailModal").classList.remove("open");
+        SFX.buy();
+        spawnBurst(s.lat, s.lng, "#fde047", 110);
+        floatText(s.lat, s.lng, `🌾 수확 +${res.harvestGp.toLocaleString()} GP!`, "#fde047");
+        showBanner(`🌾 돈나무(Lv.${res.evo.stage}) 수확 완료! +${res.harvestGp.toLocaleString()} GP 획득 (수확된 돈나무 삭제됨)`, 4500);
+        updateHUD();
+        saveLocal();
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.id }); } catch (_) {}
+        }
+      };
+    }
 
     const hireBtn = $("hireMinerBtn");
     if (hireBtn) {
