@@ -85,10 +85,40 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
   },
+  hobgoblin: {
+    tier: 2, name: "T2 홉고블린 투사", hp: 22500, atk: 940, def: 360, exp: 360, gold: 240, gp: 26, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/openmmo/hobgoblin/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+  },
+  skeleton: {
+    tier: 2, name: "T2 해골 병사", hp: 25000, atk: 1020, def: 400, exp: 400, gold: 265, gp: 29, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/skeleton/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  gnoll: {
+    tier: 2, name: "T2 놀 추적자", hp: 26000, atk: 1050, def: 410, exp: 410, gold: 270, gp: 30, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/openmmo/gnoll/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+  },
+  floating_eye: {
+    tier: 2, name: "T2 부유 눈", hp: 27000, atk: 1180, def: 390, exp: 430, gold: 280, gp: 31, size: 44,
+    path: `${IMG_ROOT}worldmap/monsters/openmmo/floating_eye/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+  },
   pirate: {
     tier: 2, name: "T2 해적 돌격대", hp: 28000, atk: 1120, def: 440, exp: 440, gold: 290, gp: 32, size: 40,
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
+  },
+  forgotten_dead: {
+    tier: 2, name: "T2 잊혀진 망자", hp: 29500, atk: 1160, def: 450, exp: 445, gold: 290, gp: 32, size: 44,
+    path: `${IMG_ROOT}worldmap/monsters/zombie1/animation/`, pad: 0, start: 1,
+    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 6 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+  },
+  bugbear: {
+    tier: 2, name: "T2 버그베어 집행자", hp: 30500, atk: 1200, def: 470, exp: 450, gold: 295, gp: 33, size: 52,
+    path: `${IMG_ROOT}worldmap/monsters/openmmo/bugbear/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
   pirate2: {
     tier: 2, name: "T2 해적 선장", hp: 32000, atk: 1260, def: 490, exp: 460, gold: 300, gp: 34, size: 42,
@@ -100,15 +130,40 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
+  thief_king: {
+    tier: 3, name: "T3 도적왕", hp: 78000, atk: 2480, def: 980, exp: 790, gold: 520, gp: 54, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/pirate3/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "3_3-PIRATE_IDLE_", frames: 6 }, walk: { prefix: "3_3-PIRATE_WALK_", frames: 6 }, attack: { prefix: "3_3-PIRATE_ATTACK_", frames: 6 }, hit: { prefix: "3_3-PIRATE_HURT_", frames: 6 }, death: { prefix: "3_3-PIRATE_DIE_", frames: 6 } }
+  },
+  cursed_miner: {
+    tier: 3, name: "T3 저주받은 광부 망령", hp: 82000, atk: 2580, def: 1010, exp: 810, gold: 530, gp: 55, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/Zombie3/animation/`, pad: 0, start: 1,
+    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 5 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+  },
+  ogre: {
+    tier: 3, name: "T3 오우거 군주", hp: 84000, atk: 2520, def: 1040, exp: 820, gold: 540, gp: 56, size: 58,
+    path: `${IMG_ROOT}worldmap/monsters/openmmo/ogre/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+  },
   orc3: {
     tier: 3, name: "T3 강철 오크 군주", hp: 88000, atk: 2650, def: 1080, exp: 860, gold: 560, gp: 58, size: 68,
     path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
   },
+  troll_warrior: {
+    tier: 3, name: "T3 전투 트롤", hp: 94000, atk: 2800, def: 1140, exp: 900, gold: 590, gp: 61, size: 54,
+    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+  },
   troll: {
     tier: 3, name: "T3 거대 트롤", hp: 102000, atk: 2950, def: 1200, exp: 950, gold: 620, gp: 64, size: 50,
     path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+  },
+  troll_warlord: {
+    tier: 3, name: "T3 빙결 트롤 군주", hp: 108000, atk: 3100, def: 1260, exp: 990, gold: 650, gp: 67, size: 56,
+    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll3/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Run_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   terraclash: {
     tier: 4, name: "T4 테라클래시", hp: 240000, atk: 4800, def: 1950, exp: 1400, gold: 920, gp: 90, size: 52, isBoss: true,
@@ -135,8 +190,8 @@ export const MONSTER_TEMPLATES = {
 
 export const TIER_MONSTERS = {
   1: ["goblin", "kobold"],
-  2: ["orc", "pirate", "pirate2"],
-  3: ["orc2", "orc3", "troll"],
+  2: ["orc", "hobgoblin", "skeleton", "gnoll", "floating_eye", "pirate", "forgotten_dead", "bugbear", "pirate2"],
+  3: ["orc2", "thief_king", "cursed_miner", "ogre", "orc3", "troll_warrior", "troll", "troll_warlord"],
   4: ["terraclash", "dragon"],
   5: ["shadow_master", "barkan"]
 };
