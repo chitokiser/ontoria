@@ -108,11 +108,11 @@ export function randomPointInTile(bounds, paddingRatio = 0.16) {
 // ============================================================
 
 export const TERRAIN_META = {
-  LAND:    { id: "LAND",    label: "육지",       icon: "⛰️", color: "#22c55e", canHarbor: false, desc: "돈나무 · 금광 · 방어시설 건설" },
-  COASTAL: { id: "COASTAL", label: "해안 (바다 인접)", icon: "🏖️", color: "#06b6d4", canHarbor: true,  desc: "항구 건설 및 해상 무역 가능!" },
-  RIVER:   { id: "RIVER",   label: "강 수변",    icon: "🏞️", color: "#3b82f6", canHarbor: true,  desc: "강 인접 — 내륙 항구/수로 무역 가능" },
-  LAKE:    { id: "LAKE",    label: "호수 수변",  icon: "💧", color: "#38bdf8", canHarbor: false, desc: "호수 인접 — 자원 생산 보너스 +10%" },
-  SEA:     { id: "SEA",     label: "바다",       icon: "🌊", color: "#0284c7", canHarbor: true,  desc: "해상 구역 — 무역 항로 및 해상 항구" }
+  LAND:    { id: "LAND",    label: "육지",       icon: "⛰️", color: "#22c55e", canHarbor: false, canTradeShip: false, desc: "돈나무 · 금광 · 방어시설 건설" },
+  COASTAL: { id: "COASTAL", label: "해안 (바다 인접)", icon: "🏖️", color: "#06b6d4", canHarbor: true,  canTradeShip: true,  desc: "항구(무역선·고깃배) 건설 및 해상 무역 가능!" },
+  RIVER:   { id: "RIVER",   label: "강 수변",    icon: "🏞️", color: "#3b82f6", canHarbor: true,  canTradeShip: true,  desc: "강 인접 — 항구(무역선·고깃배) 건설 가능" },
+  LAKE:    { id: "LAKE",    label: "호수 수변",  icon: "💧", color: "#38bdf8", canHarbor: true,  canTradeShip: false, desc: "막힌 호수 — 항구(고깃배 전용, 무역선 불가) · 자원 +10%" },
+  SEA:     { id: "SEA",     label: "바다",       icon: "🌊", color: "#0284c7", canHarbor: true,  canTradeShip: true,  desc: "해상 구역 — 무역선·고깃배 항구 가능" }
 };
 
 const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v1";

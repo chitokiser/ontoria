@@ -44,6 +44,13 @@ import {
   MAX_MINERS_PER_MINE,
   MINER_HIRE_COST_GP,
   MAX_GUARD_LEVEL,
+  MAX_SHIPS_PER_HARBOR,
+  TRADE_SHIP_COST_GP,
+  FISHING_BOAT_COST_GP,
+  MAX_CASTLE_LEVEL,
+  getCastleUpgradeCostGp,
+  upgradeCastleOnTile,
+  buildBoatAtHarbor,
   getGuardStats,
   getGuardFrameUrl,
   upgradeGuardById,
@@ -111,6 +118,15 @@ const SFX = {
   enchantOk: () => { [587, 880, 1174].forEach((f, i) => playTone(f, 0.12, "sine", 0.14, i * 0.06)); },
   enchantNo: () => { playTone(220, 0.18, "sawtooth", 0.13, 0, 95); },
   coin:      () => { playTone(980, 0.06, "sine", 0.1, 0, 1480); },
+  buy:       () => { playTone(880, 0.06, "sine", 0.12, 0, 1320); playTone(1320, 0.09, "triangle", 0.12, 0.06, 1760); },
+  build:     () => { playTone(190, 0.08, "square", 0.14, 0, 110); playTone(260, 0.1, "triangle", 0.14, 0.09, 390); },
+  error:     () => { playTone(240, 0.1, "sawtooth", 0.14, 0, 140); playTone(150, 0.14, "sawtooth", 0.14, 0.09, 95); },
+  click:     () => { playTone(680, 0.03, "sine", 0.06, 0, 820); },
+  mount:     () => { [330, 440, 587].forEach((f, i) => playTone(f, 0.07, "triangle", 0.11, i * 0.045)); },
+  ship:      () => { playTone(185, 0.28, "sawtooth", 0.12, 0, 165); playTone(220, 0.22, "triangle", 0.1, 0.06, 200); },
+  flag:      () => { [523, 659, 784].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.06)); },
+  death:     () => { [320, 240, 160, 95].forEach((f, i) => playTone(f, 0.16, "sawtooth", 0.14, i * 0.08)); },
+  drop:      () => { [784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.09, "sine", 0.12, i * 0.045)); },
   heal:      () => { playTone(440, 0.1, "sine", 0.11, 0, 660); playTone(660, 0.12, "sine", 0.11, 0.07, 880); }
 };
 
@@ -198,7 +214,7 @@ export function initMyWorld() {
   }
 
   // Leaflet layer registries
-  const tileLayers = new Map();      // tileKey -> { rect, castleMarker }
+  const tileLayers = new Map();      // tileKey -> { rect, castleMarker, islandLayers }
   let empireBorderLines = [];        // 전체 점령지 외곽 통합 국경선 (L.polyline[])
   const structMarkers = new Map();   // structId -> { marker, extraMarker (miner/ship), lastShotAt, angle, minerState }
   const monsterMarkers = new Map();  // monsterId -> L.Marker
@@ -343,6 +359,16 @@ export function initMyWorld() {
         updateBannerDefault();
       }, duration);
     }
+  }
+
+  function notifyError(msg) {
+    SFX.error();
+    showBanner(`⛔ ${msg}`, 4800);
+  }
+
+  function notifySpend(actionLabel, costGp, sfxKey = "buy") {
+    if (SFX[sfxKey]) SFX[sfxKey]();
+    showBanner(`💸 ${actionLabel} (-${Number(costGp).toLocaleString()} GP 인출 · 잔여 ${Math.floor(state.gpBalance).toLocaleString()} GP)`, 4500);
   }
 
   function updateBannerDefault() {
@@ -527,12 +553,48 @@ export function initMyWorld() {
   }
 
   /**
-   * 물(강/호수/바다) 위에 스폰된 성·타워·경비병·몬스터가 있으면 안전한 육지로 자동 재배치
+   * 물(강/호수/바다) 위 접속 시 인공 섬 자동 생성(캐슬·몬스터 배치) / 일반 육지에서는 물 위 오브젝트 육지 보정
    */
   function relocateWaterEntitiesToDryLand(tileKey, paths) {
     const terr = state.territories[tileKey];
     if (!terr || !paths || paths.length === 0) return;
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+
+    // 유저가 강이나 호수 물 위에서 직접 접속한 경우 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
+    const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    if (playerTileKey === tileKey && isPointInWater(paths, state.pos.lat, state.pos.lng, 45)) {
+      if (!terr.waterIsland) {
+        terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115 };
+        terr.castleLat = state.pos.lat + 0.00032;
+        terr.castleLng = state.pos.lng + 0.00022;
+        showBanner("🏝️ 강/호수 수역 접속 감지! 물 위에 인공 섬을 생성하고 캐슬과 몬스터를 배치했습니다!", 5500);
+        renderTerritoryTile(tileKey);
+      }
+      // 섬 위로 몬스터 및 AI 수비대 배치
+      const isl = terr.waterIsland;
+      state.monsters.forEach((m, i) => {
+        if (m.tileKey !== tileKey || m.dead) return;
+        if (distMeters(m.lat, m.lng, isl.lat, isl.lng) > isl.radiusM - 15) {
+          const ang = (i * Math.PI * 2) / 5;
+          m.lat = isl.lat + Math.cos(ang) * 0.00055;
+          m.lng = isl.lng + Math.sin(ang) * 0.00055;
+          m.homeLat = m.lat; m.homeLng = m.lng;
+          const mk = monsterMarkers.get(m.id);
+          if (mk) mk.setLatLng([m.lat, m.lng]);
+        }
+      });
+      state.structures.forEach((s, i) => {
+        if (s.tileKey !== tileKey || s.type === "HARBOR") return;
+        if (distMeters(s.lat, s.lng, isl.lat, isl.lng) > isl.radiusM - 10) {
+          const ang = (i * Math.PI * 2) / 6;
+          s.lat = isl.lat + Math.cos(ang) * 0.00045;
+          s.lng = isl.lng + Math.sin(ang) * 0.00045;
+          if (s.homeLat !== undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+        }
+      });
+      renderAllStructures();
+      return;
+    }
 
     // 1. 성이 물 위라면 안전한 육지로 이동
     const cLat = terr.castleLat ?? b.centerLat;
@@ -609,6 +671,7 @@ export function initMyWorld() {
     if (existing) {
       map.removeLayer(existing.rect);
       if (existing.castleMarker) map.removeLayer(existing.castleMarker);
+      (existing.islandLayers || []).forEach((l) => map.removeLayer(l));
     }
 
     const isMine = terr.ownerId === state.userId;
@@ -684,6 +747,16 @@ export function initMyWorld() {
         <div class="wm-name-plate ${plateClass}">${badgeText}</div>
       </div>
     `;
+    // 강/호수 위 접속 시 생성된 인공 섬 렌더링 (모래 해변 + 녹색 초원)
+    const islandLayers = [];
+    if (terr.waterIsland) {
+      const isl = terr.waterIsland;
+      islandLayers.push(
+        L.circle([isl.lat, isl.lng], { radius: isl.radiusM, color: "#fbbf24", weight: 3, fillColor: "#fde68a", fillOpacity: 0.72, interactive: false }).addTo(map),
+        L.circle([isl.lat, isl.lng], { radius: isl.radiusM * 0.82, color: "#22c55e", weight: 1.5, fillColor: "#4ade80", fillOpacity: 0.85, interactive: false }).addTo(map)
+      );
+    }
+
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
     const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [74, 84], iconAnchor: [37, 48] });
@@ -694,7 +767,7 @@ export function initMyWorld() {
       onCastleClick(tileKey);
     });
 
-    tileLayers.set(tileKey, { rect, castleMarker });
+    tileLayers.set(tileKey, { rect, castleMarker, islandLayers });
   }
 
   function onCastleClick(tileKey) {
@@ -817,7 +890,7 @@ export function initMyWorld() {
     } else if (res.wasOtherPlayer) {
       showBanner(`⚔️ 타 유저 영지 점령! 기존 시설 ${res.transferredCount}개가 모두 내 소유로 귀속되었습니다! (+${bonusGp} GP)`, 6500);
     } else {
-      showBanner(`🏰 영지 정복 완료! 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} GP${lvUp ? " · 🎉 레벨업!" : ""}`, 5500);
+      showBanner(`🏰 추가 AI 영지 정복 완료! (+${bonusGp} GP${lvUp ? " · 🎉 레벨업!" : ""} · 이미 영지 보유 중이므로 무료 돈나무·금광은 미지급)`, 6000);
     }
 
     // Re-render grid so newly adjacent territories unlock
@@ -896,10 +969,13 @@ export function initMyWorld() {
       `;
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborOrder || 0, state.globalHarborCount, s.harborClaimedCount || 0);
+      const tShips = s.tradeShips || 0;
+      const fBoats = s.fishingBoats || 0;
+      const boatTag = (tShips + fBoats > 0) ? ` · ⛵${tShips} 🎣${fBoats}` : "";
       html = `
         <div class="wm-marker">
           <img class="struct-img" src="${ASSETS.harbor}" alt="항구" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 무역항 (+${hEvo.totalGrowthGp.toLocaleString()} GP)</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 항구 (+${hEvo.totalGrowthGp.toLocaleString()}GP${boatTag})</div>
         </div>
       `;
     } else if (s.type === "ARCHER") {
@@ -1065,15 +1141,29 @@ export function initMyWorld() {
       `;
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborOrder || 0, state.globalHarborCount, s.harborClaimedCount || 0);
+      const terr = state.territories[s.tileKey];
+      const isLake = terr?.terrainType === "LAKE";
+      const tShips = s.tradeShips || 0;
+      const fBoats = s.fishingBoats || 0;
+      const totalBoats = tShips + fBoats;
       infoHtml = `
-        <div>무역항은 분당 자동 수익이 아닌 <strong>돈나무 방식(후속 무역항 개설 시 +150 GP 성장)</strong>으로 수익이 발생합니다.</div>
-        <div>내 이후 개설된 무역항: <strong style="color:#38bdf8;">${hEvo.afterCount}곳</strong></div>
-        <div>누적 무역 성장: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} GP</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} GP</strong></div>
+        <div>무역항은 후속 무역항 개설 시 <strong>+150 GP</strong>씩 성장하며, 선박을 최대 <strong>${MAX_SHIPS_PER_HARBOR}대</strong>까지 건조할 수 있습니다.</div>
+        <div>보유 선박: <strong style="color:#38bdf8;">⛵ 무역선 ${tShips}대 · 🎣 고깃배 ${fBoats}대 (${totalBoats}/${MAX_SHIPS_PER_HARBOR})</strong></div>
+        <div>누적 무역 배당: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} GP</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} GP</strong></div>
+        ${isLake ? `<div style="color:#fca5a5;margin-top:4px;">💧 막혀있는 호수 지형: 무역선 건조 불가 (고깃배만 가능)</div>` : ""}
       `;
       actionsHtml += `
         <button class="m-btn gold" id="claimHarborBtn" type="button" ${hEvo.claimableGp <= 0 ? "disabled" : ""}>
           💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} GP)
         </button>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="m-btn" id="buildTradeShipBtn" type="button" style="flex:1;background:rgba(14,165,233,0.22);border:1px solid #38bdf8;color:#7dd3fc;" ${totalBoats >= MAX_SHIPS_PER_HARBOR ? "disabled" : ""}>
+            ⛵ 무역선 (${TRADE_SHIP_COST_GP} GP)
+          </button>
+          <button class="m-btn" id="buildFishBoatBtn" type="button" style="flex:1;background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;" ${totalBoats >= MAX_SHIPS_PER_HARBOR ? "disabled" : ""}>
+            🎣 고깃배 (${FISHING_BOAT_COST_GP} GP)
+          </button>
+        </div>
       `;
     } else if (s.type === "GUARD") {
       const gs = getGuardStats(s);
@@ -1123,6 +1213,32 @@ export function initMyWorld() {
         creditGp(hEvo.claimableGp);
         SFX.coin();
         showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} GP 수령 완료!`);
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
+      };
+    }
+
+    const buildTradeShipBtn = $("buildTradeShipBtn");
+    if (buildTradeShipBtn) {
+      buildTradeShipBtn.onclick = () => {
+        const res = buildBoatAtHarbor(state, s.id, "trade", state.userId);
+        if (!res.ok) return notifyError(res.error);
+        notifySpend(`⛵ 무역선 건조 완료 (${res.tradeShips + res.fishingBoats}/${MAX_SHIPS_PER_HARBOR}대)`, res.costGp, "ship");
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
+      };
+    }
+
+    const buildFishBoatBtn = $("buildFishBoatBtn");
+    if (buildFishBoatBtn) {
+      buildFishBoatBtn.onclick = () => {
+        const res = buildBoatAtHarbor(state, s.id, "fishing", state.userId);
+        if (!res.ok) return notifyError(res.error);
+        notifySpend(`🎣 고깃배 건조 완료 (${res.tradeShips + res.fishingBoats}/${MAX_SHIPS_PER_HARBOR}대)`, res.costGp, "ship");
         renderSingleStructure(s);
         openStructureDetailModal(s);
         updateHUD();
@@ -1573,14 +1689,15 @@ export function initMyWorld() {
     const spec = STRUCTURE_SPECS[structType];
     if (!spec) return;
     if (state.gpBalance < spec.costGp) {
-      showBanner(`⚠️ GP가 부족합니다. (필요: ${spec.costGp.toLocaleString()} GP)`);
+      notifyError(`GP가 부족합니다! (필요: ${spec.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
       return;
     }
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
-      showBanner("⚠️ 먼저 성을 점령하여 내 영지를 확보해야 시설을 배치할 수 있습니다!");
+      notifyError("먼저 성을 점령하여 내 영지를 확보해야 시설을 배치할 수 있습니다!");
       return;
     }
+    SFX.click();
     state.placementMode = { type: structType };
     document.body.classList.add("placing-mode");
     $("terrModal").classList.remove("open");
@@ -1639,14 +1756,14 @@ export function initMyWorld() {
       res.structure.waterRoute = match.route;
     }
 
-    SFX.coin();
+    SFX.build();
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
       state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-      showBanner(`🌳 돈나무 묘목 배치 완료 (-1,000 GP) · 기존 돈나무 모두 +100 GP씩 성장!`);
+      notifySpend("🌳 돈나무 묘목 구매·배치 완료 (기존 돈나무 모두 +100 GP씩 성장!)", res.costGp, "buy");
     } else {
       renderSingleStructure(res.structure);
-      showBanner(`✅ ${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 원하는 위치에 배치 완료! (-${res.costGp.toLocaleString()} GP)`);
+      notifySpend(`${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 건설 완료`, res.costGp, "build");
     }
 
     exitPlacementMode();
@@ -2272,20 +2389,20 @@ export function initMyWorld() {
       `;
 
       $("buyGreenPotBtn").onclick = () => {
-        if (state.gpBalance < 80) return showBanner("GP가 부족합니다 (80 GP 필요)");
+        if (state.gpBalance < 80) return notifyError(`GP가 부족합니다! (필요: 80 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
         state.gpBalance -= 80;
         p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
-        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
-        showBanner("🧪 초록 물약 +3개 구매 완료!");
+        renderRpgModalBody(); updateHUD(); saveLocal();
+        notifySpend("🧪 초록 물약 +3개 구매 완료", 80, "buy");
       };
       $("buyHorseReinsBtn").onclick = () => {
         if (p.hasHorseReins) return;
-        if (state.gpBalance < 1200) return showBanner("GP가 부족합니다 (1,200 GP 필요)");
+        if (state.gpBalance < 1200) return notifyError(`GP가 부족합니다! (필요: 1,200 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
         state.gpBalance -= 1200;
         p.hasHorseReins = true;
         p.mounted = true;
-        SFX.conquer(); renderRpgModalBody(); updateHUD(); saveLocal();
-        showBanner("🐴 OpenMMO 말고삐 구매 완료! 말에 탑승했습니다 (이동 속도 ×3 · 60 km/h)!");
+        renderRpgModalBody(); updateHUD(); saveLocal();
+        notifySpend("🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3)", 1200, "mount");
       };
 
       body.querySelectorAll("[data-equip]").forEach((btn) => {
@@ -2319,15 +2436,14 @@ export function initMyWorld() {
           const meta = ITEM_CATALOG[btn.dataset.buyGear];
           if (!meta) return;
           if (state.gpBalance < meta.costGp) {
-            showBanner(`GP가 부족합니다! (필요: ${meta.costGp} GP)`);
+            notifyError(`GP가 부족합니다! (필요: ${meta.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
             return;
           }
           state.gpBalance -= meta.costGp;
           const newItem = { uid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, itemId: meta.id, enchant: 0 };
           p.inventory.push(newItem);
           p.equipment[meta.slot] = newItem.uid;
-          SFX.coin();
-          showBanner(`⚔️ ${meta.name} 구매 및 장착 완료!`);
+          notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료`, meta.costGp, "buy");
           renderRpgModalBody();
           updateHUD();
           saveLocal();
@@ -2423,9 +2539,10 @@ export function initMyWorld() {
           ${presets.map((ic) => `<button class="m-mini ${!p.flagImage && p.flagPreset === ic ? "eq" : ""}" data-flag-preset="${ic}" style="font-size:1rem;padding:6px 12px;">${ic}</button>`).join("")}
         </div>
         <div class="gear-row">
-          <div><strong>🖼️ 내 이미지로 깃발 교체</strong><br><small>PNG/JPG 업로드 (자동 64×64 최적화)</small></div>
+          <div><strong>🖼️ 내 이미지로 깃발 교체</strong><br><small>권장 64~512px PNG/JPG (32px 미만 불가 · 초과 시 자동 축소)</small></div>
           <label class="m-mini" style="cursor:pointer;">업로드<input type="file" id="flagFileInput" accept="image/*" style="display:none;" /></label>
         </div>
+        <div id="flagStatusMsg" class="enchant-msg"></div>
         <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;" />
         <div class="info-box" style="border-color:rgba(239,68,68,0.4);">
           <strong>🔄 게임 리셋 (OpenMMO 캐릭터 &amp; 로컬 영지 초기화)</strong><br>
@@ -2454,10 +2571,24 @@ export function initMyWorld() {
       $("flagFileInput").onchange = (ev) => {
         const file = ev.target.files?.[0];
         if (!file) return;
+        const statusEl = $("flagStatusMsg");
+        const setFlagMsg = (txt, color) => {
+          if (statusEl) { statusEl.textContent = txt; statusEl.style.color = color; }
+        };
+
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
           img.onload = async () => {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (w < 32 || h < 32) {
+              const msg = `⚠️ 이미지 사이즈가 너무 작습니다 (${w}×${h}px). 최소 32×32px 이상 이미지를 선택해 주세요!`;
+              setFlagMsg(msg, "#fca5a5");
+              notifyError(msg);
+              return;
+            }
+            const isLarge = w > 1024 || h > 1024 || file.size > 2 * 1024 * 1024;
             const cv = document.createElement("canvas");
             cv.width = 64; cv.height = 64;
             const ctx = cv.getContext("2d");
@@ -2468,11 +2599,20 @@ export function initMyWorld() {
               renderTerritoryTile(t.tileKey);
             });
             saveLocal();
-            renderRpgModalBody();
-            showBanner("🖼️ 커스텀 깃발 이미지가 내 모든 성(타 유저 화면 포함)에 적용되었습니다!");
+            SFX.flag();
+            const okMsg = isLarge
+              ? `📐 이미지 사이즈가 큽니다 (${w}×${h}px) → 64×64px로 자동 축소 최적화하여 적용 완료했습니다!`
+              : `✅ 이미지 사이즈 적정 (${w}×${h}px) — 커스텀 깃발 이미지 적용이 완료되었습니다!`;
+            setFlagMsg(okMsg, "#6ee7b7");
+            showBanner(okMsg, 5500);
             if (state.authenticated && supabase) {
               try { await supabase.rpc("myworld_update_flag", { p_flag_preset: p.flagPreset || "🚩", p_flag_image: p.flagImage }); } catch (_) {}
             }
+          };
+          img.onerror = () => {
+            const msg = "⚠️ 올바른 이미지 파일이 아닙니다. PNG/JPG 파일을 선택해 주세요.";
+            setFlagMsg(msg, "#fca5a5");
+            notifyError(msg);
           };
           img.src = reader.result;
         };
@@ -2510,11 +2650,19 @@ export function initMyWorld() {
       <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${counts.GUARD} · 🏪${counts.SHOP}</div>
     `;
 
+    const cLv = terr.castleLevel || 1;
+    const cCost = getCastleUpgradeCostGp(cLv);
+    const castleUpgHtml = isMine
+      ? `<button class="m-btn gold" id="upgradeCastleBtn" type="button" style="margin-bottom:10px;" ${cLv >= MAX_CASTLE_LEVEL ? "disabled" : ""}>
+           ${cLv >= MAX_CASTLE_LEVEL ? `👑 캐슬 최대 레벨 달성 (Lv.${MAX_CASTLE_LEVEL} · ❤️${terr.castleMaxHp.toLocaleString()})` : `⬆️ 캐슬 업그레이드 (Lv.${cLv} → Lv.${cLv + 1} · ${cCost.toLocaleString()} GP · ❤️+6,000 HP)`}
+         </button>`
+      : "";
+
     const buildList = $("terrBuildList");
     if (!isMine) {
       buildList.innerHTML = `<div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. 영지 중앙의 <strong>성(Castle)</strong>을 공격해 점령하면 돈나무·금광·타워를 건설할 수 있습니다!</div>`;
     } else {
-      buildList.innerHTML = Object.values(STRUCTURE_SPECS).map((sp) => {
+      buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
         const disabledHarbor = sp.type === "HARBOR" && !tMeta.canHarbor;
         const isMax = curCnt >= sp.maxPerTile;
@@ -2528,6 +2676,22 @@ export function initMyWorld() {
           </div>
         `;
       }).join("");
+
+      const upgCastleBtn = $("upgradeCastleBtn");
+      if (upgCastleBtn) {
+        upgCastleBtn.onclick = async () => {
+          const res = upgradeCastleOnTile(state, curKey, state.userId);
+          if (!res.ok) return notifyError(res.error);
+          notifySpend(`🏰 캐슬 Lv.${res.newLevel} 업그레이드 완료 (최대 체력 ❤️${res.newMaxHp.toLocaleString()})`, res.costGp, "build");
+          renderTerritoryTile(curKey);
+          openTerritoryModal(curKey);
+          updateHUD();
+          saveLocal();
+          if (state.authenticated && supabase) {
+            try { await supabase.rpc("myworld_upgrade_castle", { p_tile_key: curKey }); } catch (_) {}
+          }
+        };
+      }
 
       buildList.querySelectorAll("[data-build]").forEach((btn) => {
         btn.onclick = () => {
@@ -2768,7 +2932,7 @@ export function initMyWorld() {
       return;
     }
     state.player.mounted = !state.player.mounted;
-    SFX.coin();
+    SFX.mount();
     if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
     showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
     updateHUD();

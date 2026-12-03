@@ -234,6 +234,59 @@ export const TREE_GROWTH_PER_PURCHASE_GP = 100;
 export const HARBOR_GROWTH_PER_BUILD_GP = 150;
 const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
 
+export const MAX_SHIPS_PER_HARBOR = 20;
+export const TRADE_SHIP_COST_GP = 300;
+export const FISHING_BOAT_COST_GP = 180;
+export const MAX_CASTLE_LEVEL = 10;
+
+export function getCastleUpgradeCostGp(castleLevel = 1) {
+  if (castleLevel >= MAX_CASTLE_LEVEL) return 0;
+  return 500 + castleLevel * 400;
+}
+
+export function upgradeCastleOnTile(state, tileKey, myOwnerId) {
+  const terr = state.territories[tileKey];
+  if (!terr || terr.ownerId !== myOwnerId) return { ok: false, error: "내가 점령한 영지의 성만 업그레이드할 수 있습니다." };
+  const lv = terr.castleLevel || 1;
+  if (lv >= MAX_CASTLE_LEVEL) return { ok: false, error: `이미 캐슬 최대 레벨(Lv.${MAX_CASTLE_LEVEL})입니다.` };
+  const cost = getCastleUpgradeCostGp(lv);
+  if (state.gpBalance < cost) return { ok: false, error: `GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)` };
+  state.gpBalance -= cost;
+  terr.castleLevel = lv + 1;
+  terr.castleMaxHp = (terr.castleMaxHp || 12000) + 6000;
+  terr.castleHp = terr.castleMaxHp;
+  return { ok: true, newLevel: terr.castleLevel, newMaxHp: terr.castleMaxHp, costGp: cost };
+}
+
+export function buildBoatAtHarbor(state, structId, boatKind, myOwnerId) {
+  const s = state.structures.find((x) => x.id === structId && x.type === "HARBOR" && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "내 무역항을 찾을 수 없습니다." };
+  const terr = state.territories[s.tileKey];
+  const terrainType = terr?.terrainType || "LAND";
+
+  // 막혀있는 호수(LAKE)는 무역선 생성 불가 (고깃배만 가능)
+  if (boatKind === "trade" && terrainType === "LAKE") {
+    return { ok: false, error: "막혀있는 호수에서는 무역선을 건조할 수 없습니다! 고깃배만 건조 가능합니다." };
+  }
+
+  const tradeCount = s.tradeShips || 0;
+  const fishCount = s.fishingBoats || 0;
+  if (tradeCount + fishCount >= MAX_SHIPS_PER_HARBOR) {
+    return { ok: false, error: `항구당 선박(무역선+고깃배)은 최대 ${MAX_SHIPS_PER_HARBOR}대까지 건조할 수 있습니다.` };
+  }
+
+  const cost = boatKind === "trade" ? TRADE_SHIP_COST_GP : FISHING_BOAT_COST_GP;
+  if (state.gpBalance < cost) {
+    return { ok: false, error: `GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)` };
+  }
+
+  state.gpBalance -= cost;
+  if (boatKind === "trade") s.tradeShips = tradeCount + 1;
+  else s.fishingBoats = fishCount + 1;
+
+  return { ok: true, costGp: cost, tradeShips: s.tradeShips || 0, fishingBoats: s.fishingBoats || 0 };
+}
+
 export function getHarborEvolution(harborOrder, globalHarborCount, claimedCount = 0) {
   const afterCount = Math.max(0, (globalHarborCount || 0) - (harborOrder || 0));
   const totalGrowthGp = afterCount * HARBOR_GROWTH_PER_BUILD_GP;
@@ -450,14 +503,15 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
       }
     });
   } else {
-    // AI 영지 점령 시 기존 AI 수비 타워/경비병 제거 후 기본 돈나무 5그루 + 금광 1개 자동 설치
+    // AI 영지 점령 시 기존 AI 수비 타워/경비병 제거
     state.structures = state.structures.filter((s) => !(s.tileKey === tileKey && s.isAiDefense));
+    // 무료 돈나무 5그루 + 금광 1개는 최초 첫 영지(본진/수도) 점령 시에만 지급!
+    // 이미 영지가 있는 유저가 다른 지역에서 AI 영지를 추가 점령할 때는 무료 지급하지 않음.
     const existingOnTile = state.structures.filter((s) => s.tileKey === tileKey);
-    if (existingOnTile.length === 0) {
+    if (isFirst && existingOnTile.length === 0) {
       const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
       const latR = (b.north - b.south) * 0.22;
       const lngR = (b.east - b.west) * 0.22;
-      // 신규 영지 점령 기본 돈나무 5그루는 globalTreeCount를 올리지 않음 (상점 1,000 GP 구매 시에만 +100 GP씩 성장)
       const currentPurchasedOrder = state.globalTreeCount || 0;
       for (let i = 0; i < 5; i++) {
         const ang = (i * Math.PI * 2) / 5;
@@ -466,8 +520,8 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
           tileKey,
           ownerId: myOwnerId,
           type: "TREE",
-          lat: b.centerLat + Math.cos(ang) * latR,
-          lng: b.centerLng + Math.sin(ang) * lngR,
+          lat: (terr.castleLat ?? b.centerLat) + Math.cos(ang) * latR,
+          lng: (terr.castleLng ?? b.centerLng) + Math.sin(ang) * lngR,
           plantOrder: currentPurchasedOrder,
           level: 1,
           createdAt: Date.now()
@@ -479,8 +533,8 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
         tileKey,
         ownerId: myOwnerId,
         type: "MINE",
-        lat: b.centerLat - latR * 0.85,
-        lng: b.centerLng + lngR * 0.85,
+        lat: (terr.castleLat ?? b.centerLat) - latR * 0.85,
+        lng: (terr.castleLng ?? b.centerLng) + lngR * 0.85,
         reserveMaxGp: starterRes,
         reserveRemainGp: starterRes,
         miners: 1,
@@ -591,8 +645,12 @@ export function calcIncomePerMinute(state, myOwnerId) {
       gpPerMin += mr.gpPerMin * lakeBonus;
       goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
     } else if (s.type === "HARBOR") {
-      // 무역항은 분당 무조건 수익이 아니라, 후속 무역항 개설 시 +150 GP씩 성장하는 돈나무형 구조
+      // 무역항 자체는 후속 개설 시 +150 GP 성장(돈나무형), 건조한 고깃배/무역선은 어획/교역 보조 수익 생산
       harborCount += 1;
+      const fishBoats = s.fishingBoats || 0;
+      const tradeBoats = s.tradeShips || 0;
+      gpPerMin += fishBoats * 1.4 + tradeBoats * 2.2;
+      goldPerMin += fishBoats * 30 + tradeBoats * 45;
     } else if (s.type === "SHOP") {
       gpPerMin += spec.gpPerMin;
       goldPerMin += spec.goldPerMin;
