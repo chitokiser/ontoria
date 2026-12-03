@@ -235,6 +235,28 @@
       background: rgba(15,23,42,0.85); color: #cbd5e1; font-weight: 800; font-size: 0.85rem; cursor: pointer;
     }
     .gender-btn.active { border-color: #facc15; background: rgba(250,204,21,0.18); color: #fde047; }
+    .loot-drop-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(10, 15, 28, 0.94); border: 1.5px solid #facc15; color: #fde047;
+      font-size: 10px; font-weight: 900; white-space: nowrap; cursor: pointer;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.72);
+      animation: lootBounce 1.15s ease-in-out infinite;
+    }
+    .loot-drop-pill.rare { border-color: #c084fc; color: #e9d5ff; box-shadow: 0 0 16px rgba(192, 132, 252, 0.9); }
+    @keyframes lootBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50%      { transform: translateY(-5px) scale(1.06); }
+    }
+    .beginner-guide-bar {
+      position: fixed; top: calc(48px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 985;
+      display: none; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.95), rgba(37, 99, 235, 0.95));
+      border: 1.5px solid #67e8f9; color: #fff; font-size: 11px; font-weight: 800;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); max-width: 90vw; white-space: nowrap;
+    }
+    .beginner-guide-bar.open { display: flex; }
     .tower-img { width: 54px; height: 54px; }
     .guard-img { width: 36px; height: 36px; }
     .guard-img.ally-aura {
@@ -493,7 +515,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.101</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.102</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -522,6 +544,12 @@
 
   <!-- Top-Center Live Territory & Buff Banner -->
   <div class="top-banner" id="topBanner">🗺️ 마이월드 (My World) 영지 로딩 중...</div>
+
+  <!-- Beginner Capital Guide Bar (타 유저 영지에서 시작한 초보자용 수도 안내) -->
+  <div class="beginner-guide-bar" id="beginnerGuideBar">
+    <span id="beginnerGuideTxt">🧭 초보 사냥터(수도) 안내</span>
+    <button class="place-cancel-btn" id="goHostCapitalBtn" type="button">🏃 수도로 이동</button>
+  </div>
 
   <!-- Interactive Structure Placement Mode Bar -->
   <div class="place-bar" id="placeBar">
@@ -709,7 +737,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.101";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.102";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
