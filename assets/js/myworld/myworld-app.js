@@ -202,7 +202,6 @@ export function initMyWorld() {
     structures: [],  // Array of structures across territories
     monsters: [],    // Active field monsters
     otherPlayers: [], // 실시간 접속 중인 다른 유저 목록 (PvP 직접 공격 대상)
-    groundDrops: [],  // 몬스터 처치 시 바닥에 떨어진 드랍 아이템 (주워야 획득!)
     combatHistory: [], // 실시간 전투 히스토리 (피격/공격/처치/PvP 로그)
     processedCombatLogIds: new Set(),
     skillCooldowns: {},
@@ -218,7 +217,6 @@ export function initMyWorld() {
     lastRegenAt: Date.now(),
     lastIncomeTick: Date.now()
   };
-  const dropMarkers = new Map(); // dropId -> L.Marker
 
   /**
    * GP 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
@@ -230,15 +228,21 @@ export function initMyWorld() {
     state.pendingGpDelta += val;
   }
 
+  function queueGpDelta(delta) {
+    const val = Number(delta || 0);
+    if (!Number.isFinite(val) || val === 0) return;
+    state.pendingGpDelta += val;
+  }
+
   /**
    * DB 부하 최소화 배치 플러시 (60초마다 또는 페이지 숨김 시 1회 RPC 호출)
    */
   async function flushGpDeltaToDb(force = false) {
     if (!state.authenticated || !supabase) return;
     const now = Date.now();
-    const delta = Math.floor(state.pendingGpDelta);
-    if (delta <= 0) return;
-    if (!force && now - state.lastGpFlushAt < 60000 && delta < 150) return;
+    const delta = Math.trunc(state.pendingGpDelta);
+    if (delta === 0) return;
+    if (!force && now - state.lastGpFlushAt < 60000 && Math.abs(delta) < 150) return;
 
     state.pendingGpDelta -= delta;
     state.lastGpFlushAt = now;
@@ -658,11 +662,13 @@ export function initMyWorld() {
       if (lat == null || lng == null) return;
       const pct = Math.max(0, Math.min(100, ((op.hp || 100) / (op.max_hp || 1000)) * 100));
       const isMoving = distMeters(lat, lng, op.last_lat, op.last_lng) > 3;
+      if (isMoving) op.rideDir = getMoveDirection(op.last_lat - lat, op.last_lng - lng);
+      const opDir = op.rideDir || (op.flip ? "left" : "right");
       const imgUrl = op.is_mounted
-        ? ASSETS.mountedValkyrie[isMoving ? animTick % 2 : 0]
+        ? getRideFrameUrl(opDir, isMoving, animTick)
         : getSpriteFrameUrl(ASSETS.valkyrie, isMoving ? "run" : "idle", animTick);
-      const sz = op.is_mounted ? 48 : 42;
-      const flipStyle = op.flip ? "transform:scaleX(-1);" : "";
+      const sz = op.is_mounted ? 60 : 42;
+      const flipStyle = (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
       const html = `
         <div class="wm-marker">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
@@ -1003,13 +1009,6 @@ export function initMyWorld() {
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
       active.add(state.gps.tileKey);
-      // 초보자가 타 유저 영지에서 시작한 경우: 해당 영주의 모든 영지(수도 포함)를 활성화해 이동/사냥 가능하게 함
-      const hostOwnerId = state.territories[state.gps.tileKey]?.ownerId || state.territories[playerTileKey]?.ownerId;
-      if (hostOwnerId && hostOwnerId !== state.userId) {
-        Object.values(state.territories).forEach((t) => {
-          if (t.ownerId === hostOwnerId) active.add(t.tileKey);
-        });
-      }
       return active;
     }
     // 점령 후에는 내 영지 + 바로 인접한 8방향 정복 가능 영지만 활성화
@@ -1064,18 +1063,9 @@ export function initMyWorld() {
       });
     } else if (ownedCount === 0) {
       const gpsT = parseTileKey(state.gps.tileKey);
-      const seen = new Set();
-      const pushB = (b) => { if (b && !seen.has(b.key)) { seen.add(b.key); candidateBounds.push(b); } };
-      pushB(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
+      candidateBounds.push(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
       if (playerTile.key !== state.gps.tileKey) {
-        pushB(tileToBounds(playerTile.x, playerTile.y, TILE_ZOOM));
-      }
-      // 타 유저 영지에서 시작한 초보자: 해당 영주의 모든 영지(수도 포함)를 지도에 표시!
-      const hostOwnerId = state.territories[state.gps.tileKey]?.ownerId || state.territories[playerTile.key]?.ownerId;
-      if (hostOwnerId && hostOwnerId !== state.userId) {
-        Object.values(state.territories).forEach((t) => {
-          if (t.ownerId === hostOwnerId && t.bounds) pushB(t.bounds);
-        });
+        candidateBounds.push(tileToBounds(playerTile.x, playerTile.y, TILE_ZOOM));
       }
     } else {
       const seen = new Set();
@@ -2205,10 +2195,7 @@ export function initMyWorld() {
     if (existing.length >= targetCount) return;
 
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-    // 보유 영지 0개인 초보자가 타 유저의 수도(Capital)에 진입하면 가장 약한 T1 몬스터가 출현해 성장 가능!
-    const spawnTier = isMine
-      ? getOwnedTerritoryMonsterTier(ownedCount)
-      : (ownedCount === 0 && terr.isCapital ? 1 : (terr.tier || 1));
+    const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
     const pool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
 
@@ -2350,68 +2337,6 @@ export function initMyWorld() {
     }
   }
 
-  function spawnGroundDrop(lat, lng, payload) {
-    const id = `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    // 몬스터 주변 4~12m 반경에 흩어져서 드랍
-    const ang = Math.random() * Math.PI * 2;
-    const spread = 0.00004 + Math.random() * 0.00007;
-    const dLat = lat + Math.cos(ang) * spread;
-    const dLng = lng + Math.sin(ang) * spread;
-    const drop = { id, lat: dLat, lng: dLng, expiresAt: Date.now() + 120000, ...payload };
-    state.groundDrops.push(drop);
-
-    const icon = L.divIcon({
-      className: "",
-      html: `<div class="loot-drop-pill ${drop.rare ? "rare" : ""}">${drop.icon} ${drop.label}</div>`,
-      iconSize: [96, 26],
-      iconAnchor: [48, 13]
-    });
-    const mk = L.marker([dLat, dLng], { icon, zIndexOffset: 620 }).addTo(map);
-    mk.on("click", (ev) => {
-      L.DomEvent.stopPropagation(ev);
-      const dist = distMeters(state.pos.lat, state.pos.lng, drop.lat, drop.lng);
-      if (dist <= 18) {
-        pickupGroundDrop(drop);
-      } else {
-        state.pendingTarget = { kind: "loot", id: drop.id };
-        moveValkyrieTo(drop.lat, drop.lng);
-      }
-    });
-    dropMarkers.set(id, mk);
-  }
-
-  function pickupGroundDrop(drop) {
-    if (!drop) return;
-    const idx = state.groundDrops.findIndex((x) => x.id === drop.id);
-    if (idx === -1) return;
-    state.groundDrops.splice(idx, 1);
-    const mk = dropMarkers.get(drop.id);
-    if (mk) { map.removeLayer(mk); dropMarkers.delete(drop.id); }
-
-    if (drop.kind === "gp") {
-      creditGp(drop.gp || 0);
-      if (drop.gold) state.player.gold = (state.player.gold || 0) + drop.gold;
-      SFX.coin();
-      floatText(drop.lat, drop.lng, `🪙 +${drop.gp} GP 획득!`, "#fde047");
-    } else if (drop.kind === "consumable") {
-      state.player.consumables[drop.key] = (state.player.consumables[drop.key] || 0) + (drop.qty || 1);
-      SFX.drop();
-      floatText(drop.lat, drop.lng, `${drop.icon} ${drop.label} 획득!`, "#6ee7b7");
-    } else if (drop.kind === "gear" && ITEM_CATALOG[drop.gearId]) {
-      const meta = ITEM_CATALOG[drop.gearId];
-      state.player.inventory.push({
-        uid: `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        itemId: meta.id,
-        enchant: 0
-      });
-      SFX.enchantOk();
-      floatText(drop.lat, drop.lng, `🎁 ${meta.icon}${meta.name} 획득!`, "#e9d5ff");
-      showBanner(`🎁 바닥 드랍 장비 [${meta.icon} ${meta.name}]을(를) 주워 획득했습니다!`, 4500);
-    }
-    updateHUD();
-    saveLocal();
-  }
-
   function killMonster(m) {
     m.dead = true;
     const mk = monsterMarkers.get(m.id);
@@ -2433,45 +2358,61 @@ export function initMyWorld() {
       }
     }
 
+    creditGp(m.tpl.gp);
+    state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
-    const drops = rollMonsterDrop(m.tpl.tier || 1);
-    const totalDropGp = (m.tpl.gp || 10) + (drops.bonusGpToken || 0);
-
-    // 몬스터 처치 전리품(돈·물약·마정석·강화서·장비)은 바닥에 드랍! 주워야 획득!
-    spawnGroundDrop(m.lat, m.lng, { kind: "gp", icon: "🪙", label: `${totalDropGp} GP`, gp: totalDropGp, gold: m.tpl.gold || 0 });
-    if (drops.potions > 0) {
-      spawnGroundDrop(m.lat, m.lng, { kind: "consumable", key: "hpPotion", qty: drops.potions, icon: "💚", label: `포션×${drops.potions}` });
-    }
-    if (drops.magicStones > 0) {
-      spawnGroundDrop(m.lat, m.lng, { kind: "consumable", key: "magicStone", qty: drops.magicStones, icon: "💎", label: `마정석×${drops.magicStones}` });
-    }
-    if (drops.weaponScrolls > 0) {
-      spawnGroundDrop(m.lat, m.lng, { kind: "consumable", key: "weaponScroll", qty: drops.weaponScrolls, icon: "📜", label: `무기서×${drops.weaponScrolls}` });
-    }
-    if (drops.armorScrolls > 0) {
-      spawnGroundDrop(m.lat, m.lng, { kind: "consumable", key: "armorScroll", qty: drops.armorScrolls, icon: "🛡️", label: `갑옷서×${drops.armorScrolls}` });
-    }
-    if (drops.protectScrolls > 0) {
-      spawnGroundDrop(m.lat, m.lng, { kind: "consumable", key: "protectScroll", qty: drops.protectScrolls, icon: "✨", label: `보호서×${drops.protectScrolls}`, rare: true });
-    }
-    if (drops.gearId && ITEM_CATALOG[drops.gearId]) {
-      const meta = ITEM_CATALOG[drops.gearId];
-      spawnGroundDrop(m.lat, m.lng, { kind: "gear", gearId: meta.id, icon: meta.icon, label: meta.name, rare: true });
-    }
-
     addCombatLog({
       category: "kill",
       icon: "🏆",
       title: `${m.tpl.name} 처치`,
-      detail: `+${m.tpl.exp} EXP · 바닥 드랍 ${totalDropGp} GP + 전리품 (클릭/접근하여 줍기)`,
+      detail: `+${m.tpl.gp} GP · +${m.tpl.exp} EXP`,
       lat: m.lat,
       lng: m.lng
     });
 
+    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
+    const drops = rollMonsterDrop(m.tpl.tier || 1);
+    const dropParts = [];
+    if (drops.potions > 0) {
+      state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + drops.potions;
+      dropParts.push(`💚포션+${drops.potions}`);
+    }
+    if (drops.bonusGpToken > 0) {
+      creditGp(drops.bonusGpToken);
+      dropParts.push(`🪙토큰+${drops.bonusGpToken}GP`);
+    }
+    if (drops.magicStones > 0) {
+      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + drops.magicStones;
+      dropParts.push(`💎마정석+${drops.magicStones}`);
+    }
+    if (drops.weaponScrolls > 0) {
+      state.player.consumables.weaponScroll = (state.player.consumables.weaponScroll || 0) + drops.weaponScrolls;
+      dropParts.push(`📜무기서+${drops.weaponScrolls}`);
+    }
+    if (drops.armorScrolls > 0) {
+      state.player.consumables.armorScroll = (state.player.consumables.armorScroll || 0) + drops.armorScrolls;
+      dropParts.push(`🛡️갑옷서+${drops.armorScrolls}`);
+    }
+    if (drops.protectScrolls > 0) {
+      state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + drops.protectScrolls;
+      dropParts.push(`📜보호서+${drops.protectScrolls}`);
+    }
+    if (drops.gearId && ITEM_CATALOG[drops.gearId]) {
+      const meta = ITEM_CATALOG[drops.gearId];
+      state.player.inventory.push({
+        uid: `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        itemId: meta.id,
+        enchant: 0
+      });
+      dropParts.push(`${meta.icon}${meta.name}`);
+      showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}] 인벤토리에 획득했습니다!`, 5000);
+    }
+
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
-    floatText(m.lat, m.lng, `🎁 전리품 드랍! (+${m.tpl.exp} EXP)`, "#fde047");
+    const dropTxt = dropParts.length ? ` · ${dropParts.join(" ")}` : "";
+    floatText(m.lat, m.lng, `+${m.tpl.gp} GP${dropTxt}`, "#6ee7b7");
     if (lvUp > 0) {
       showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lvUp * 5})`, 4500);
     }
@@ -2482,6 +2423,26 @@ export function initMyWorld() {
   // ============================================================
   // Valkyrie Player Rendering & Movement (4방향 애니메이션 + 사망 누운 자세)
   // ============================================================
+  // 기마 스프라이트: OpenMMO 3D 말(MAXDESIGN-3D "Horse", CC BY 4.0)을 우/하/상 3방향 × 질주 8프레임으로 렌더.
+  // 좌측은 우측을 좌우반전, 상/하는 마지막 좌우 방향(flip)에 맞춰 반전한다.
+  const RIDE_IMG_ROOT = "../assets/images/worldmap/mounts/openmmo/";
+  const RIDE_RUN_FRAMES = 8;
+  function getRideView(dir) {
+    return dir === "up" || dir === "down" ? dir : "right";
+  }
+  function getRideFrameUrl(dir, moving, tick) {
+    const view = getRideView(dir);
+    return moving
+      ? `${RIDE_IMG_ROOT}ride_${view}_run_${((tick % RIDE_RUN_FRAMES) + RIDE_RUN_FRAMES) % RIDE_RUN_FRAMES}.webp`
+      : `${RIDE_IMG_ROOT}ride_${view}_idle.webp`;
+  }
+  function isRideFlipped(dir, flip) {
+    return dir === "left" || ((dir === "up" || dir === "down") && !!flip);
+  }
+  function getRideClass(dir, flip, moving, extra = "") {
+    return `mounted-sprite ride-${getRideView(dir)}${isRideFlipped(dir, flip) ? " ride-flip" : ""}${moving ? " galloping" : " ride-idle"}${extra ? " " + extra : ""}`;
+  }
+
   function getMoveDirection(dLat, dLng) {
     if (Math.abs(dLat) > Math.abs(dLng) * 1.15) {
       return dLat >= 0 ? "up" : "down";
@@ -2530,14 +2491,14 @@ export function initMyWorld() {
     const isMoving = state.pos.targetLat !== null;
 
     if (state.player?.mounted) {
-      const gallopCls = isMoving ? "galloping" : "";
-      const frameIdx = isMoving ? (animTick % 2) : 0;
-      const mUrl = ASSETS.mountedValkyrie[frameIdx] || ASSETS.mountedValkyrie[0];
+      const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
+      const mUrl = getRideFrameUrl(mDir, isMoving, animTick);
+      const mCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="mounted-sprite ${dirCls} ${gallopCls} ${hasGreen ? "green-aura" : ""}" src="${mUrl}" alt="기마 발키리" />
+            <img class="${mCls}" src="${mUrl}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
         `,
@@ -2580,12 +2541,10 @@ export function initMyWorld() {
     const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
     const isMoving = state.pos.targetLat !== null;
     if (mode === "mounted") {
-      const dirCls = `dir-${state.pos.dir || (state.pos.flip ? "left" : "right")}`;
-      const gallopCls = isMoving ? "galloping" : "alive-breathe";
-      const frameIdx = isMoving ? (animTick % 2) : 0;
-      const mUrl = ASSETS.mountedValkyrie[frameIdx] || ASSETS.mountedValkyrie[0];
+      const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
+      const mUrl = getRideFrameUrl(mDir, isMoving, animTick);
       if (img.getAttribute("src") !== mUrl) img.src = mUrl;
-      const nextCls = `mounted-sprite ${dirCls} ${gallopCls} ${hasGreen ? "green-aura" : ""}`.trim();
+      const nextCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       if (img.className !== nextCls) img.className = nextCls;
     } else {
       const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
@@ -2700,7 +2659,7 @@ export function initMyWorld() {
   }
 
   function preloadCoreSprites() {
-    const urls = [...ASSETS.mountedValkyrie, ASSETS.mobileCannon, ASSETS.catapult, ...ASSETS.ships];
+    const urls = [...["right", "down", "up"].flatMap((v) => [getRideFrameUrl(v, false, 0), ...Array.from({ length: RIDE_RUN_FRAMES }, (_, i) => getRideFrameUrl(v, true, i))]), ASSETS.mobileCannon, ASSETS.catapult, ...ASSETS.ships];
     ["idle", "walk", "run", "attack", "die"].forEach((a) => {
       const cfg = ASSETS.valkyrie.anims[a];
       if (!cfg) return;
@@ -3038,9 +2997,6 @@ export function initMyWorld() {
             } else if (pt.kind === "pvp") {
               const op = state.otherPlayers.find((x) => x.user_id === pt.id);
               if (op) attackOtherPlayer(op, 1.0);
-            } else if (pt.kind === "loot") {
-              const dr = state.groundDrops.find((x) => x.id === pt.id);
-              if (dr) pickupGroundDrop(dr);
             }
           }
         }
@@ -3068,19 +3024,6 @@ export function initMyWorld() {
 
     if (playerMarker) {
       updatePlayerMarkerInPlace();
-    }
-
-    // 1.5. 바닥 드랍 아이템 근접(14m) 자동 줍기 & 2분 만료 정리
-    if (state.groundDrops.length > 0 && !state.isDead) {
-      for (const dr of state.groundDrops.slice()) {
-        if (now > dr.expiresAt) {
-          state.groundDrops = state.groundDrops.filter((x) => x.id !== dr.id);
-          const dmk = dropMarkers.get(dr.id);
-          if (dmk) { map.removeLayer(dmk); dropMarkers.delete(dr.id); }
-        } else if (distMeters(state.pos.lat, state.pos.lng, dr.lat, dr.lng) <= 14) {
-          pickupGroundDrop(dr);
-        }
-      }
     }
 
     // 2. Passive HP/MP regen (1초 주기: 전투 중 HP 자연회복 중단, MP 소량 회복)
@@ -3596,46 +3539,6 @@ export function initMyWorld() {
       ssBadge.style.background = (state.player.soulshotEnabled !== false && ssCnt > 0) ? "#0284c7" : "#475569";
     }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
-    updateBeginnerCapitalGuide();
-  }
-
-  function updateBeginnerCapitalGuide() {
-    const bar = $("beginnerGuideBar");
-    if (!bar) return;
-    const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
-    if (myOwned.length > 0 || state.isAdmin) {
-      bar.classList.remove("open");
-      return;
-    }
-    const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    const hostOwnerId = state.territories[state.gps.tileKey]?.ownerId || state.territories[curKey]?.ownerId;
-    if (!hostOwnerId || hostOwnerId === state.userId) {
-      bar.classList.remove("open");
-      return;
-    }
-    const hostTerrs = Object.values(state.territories).filter((t) => t.ownerId === hostOwnerId);
-    const hostCap = hostTerrs.find((t) => t.isCapital) || hostTerrs.sort((a, b) => (a.tier || 1) - (b.tier || 1))[0];
-    if (!hostCap?.bounds) {
-      bar.classList.remove("open");
-      return;
-    }
-    const capName = hostCap.cityName || `${hostCap.ownerName}의 수도`;
-    const isAtCap = curKey === hostCap.tileKey;
-    $("beginnerGuideTxt").textContent = isAtCap
-      ? `🌱 [${capName}] 도착! 가장 약한 T1 몬스터를 사냥해 성장·점령하세요!`
-      : `🧭 타 유저 영지 시작! T1 약한 몹 사냥터 [${capName}]로 이동 가능`;
-    const btn = $("goHostCapitalBtn");
-    if (btn) {
-      btn.style.display = isAtCap ? "none" : "inline-block";
-      btn.onclick = () => {
-        const cLat = hostCap.castleLat ?? hostCap.bounds.centerLat;
-        const cLng = hostCap.castleLng ?? hostCap.bounds.centerLng;
-        map.panTo([cLat, cLng], { animate: true });
-        moveValkyrieTo(cLat - 0.00025, cLng);
-        showBanner(`🏃 [${capName}] (T1 초보 사냥터)로 이동을 시작합니다!`, 4500);
-      };
-    }
-    bar.classList.add("open");
   }
 
   // ============================================================

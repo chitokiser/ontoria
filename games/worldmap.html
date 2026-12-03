@@ -273,34 +273,23 @@
       border-color: #34d399; color: #a7f3d0;
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
     }
+    /* 기마 스프라이트: OpenMMO 3D 말 렌더(우/하/상 × 질주 8프레임). 프레임 자체에 보폭·반동이 들어 있어 CSS 변형은 반전만 담당 */
     .mounted-sprite {
-      width: 48px; height: 48px; object-fit: contain;
-      filter: drop-shadow(0 3px 5px rgba(0,0,0,0.72));
-      transition: transform 0.14s ease;
+      width: 64px; height: 59px; object-fit: contain; margin-top: -10px;
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.65));
+      transform-origin: 50% 85%;
+      image-rendering: auto;
     }
-    .mounted-sprite.dir-left  { transform: scaleX(-1); }
-    .mounted-sprite.dir-right { transform: scaleX(1); }
-    .mounted-sprite.dir-up    { transform: scale(0.92, 1.05) skewX(-6deg); }
-    .mounted-sprite.dir-down  { transform: scale(1.06, 0.94) skewX(6deg); }
-    .mounted-sprite.galloping.dir-right { animation: gallopRight 0.28s ease-in-out infinite; }
-    .mounted-sprite.galloping.dir-left  { animation: gallopLeft 0.28s ease-in-out infinite; }
-    .mounted-sprite.galloping.dir-up    { animation: gallopUp 0.28s ease-in-out infinite; }
-    .mounted-sprite.galloping.dir-down  { animation: gallopDown 0.28s ease-in-out infinite; }
-    @keyframes gallopRight {
-      0%, 100% { transform: scaleX(1) translateY(0px) rotate(0deg); }
-      50%      { transform: scaleX(1) translateY(-4px) rotate(-4deg); }
+    .mounted-sprite.ride-flip { transform: scaleX(-1); }
+    .mounted-sprite.ride-idle { animation: rideIdle 2.4s ease-in-out infinite; }
+    .mounted-sprite.ride-idle.ride-flip { animation-name: rideIdleFlip; }
+    @keyframes rideIdle {
+      0%, 100% { transform: scale(1, 1); }
+      50%      { transform: scale(1, 1.015) translateY(-0.5px); }
     }
-    @keyframes gallopLeft {
-      0%, 100% { transform: scaleX(-1) translateY(0px) rotate(0deg); }
-      50%      { transform: scaleX(-1) translateY(-4px) rotate(-4deg); }
-    }
-    @keyframes gallopUp {
-      0%, 100% { transform: scale(0.92, 1.05) translateY(0px); }
-      50%      { transform: scale(0.88, 1.09) translateY(-5px); }
-    }
-    @keyframes gallopDown {
-      0%, 100% { transform: scale(1.06, 0.94) translateY(0px); }
-      50%      { transform: scale(1.10, 0.90) translateY(3px); }
+    @keyframes rideIdleFlip {
+      0%, 100% { transform: scaleX(-1); }
+      50%      { transform: scale(-1, 1.015) translateY(-0.5px); }
     }
     .siege-img {
       width: 48px; height: 48px; object-fit: contain;
@@ -515,7 +504,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.102</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.103</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -737,7 +726,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.102";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.103";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
