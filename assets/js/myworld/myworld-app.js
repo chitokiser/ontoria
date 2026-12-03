@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=6";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=7";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -4312,6 +4312,19 @@ export function initMyWorld() {
 
       bindBag(body, {
         onUnequip: (uid) => { unequipItem(p, uid); SFX.click(); renderRpgModalBody(); updateHUD(); saveLocal(); },
+        onToggleEquip: (uid, isEquipped) => {
+          if (isEquipped) {
+            unequipItem(p, uid);
+            SFX.click();
+          } else {
+            equipItem(p, uid, state.bagSlotKey);
+            SFX.coin();
+          }
+          state.bagSel = uid;
+          renderRpgModalBody();
+          updateHUD();
+          saveLocal();
+        },
         onSort: (v) => { state.bagSort = v; renderRpgModalBody(); },
         onSelect: (uid) => { state.bagSel = uid; }
       });

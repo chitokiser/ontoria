@@ -504,16 +504,27 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
         </select>
       </div>
       <div class="omo-bag-grid" style="--cols:${cols}">${cells.join("")}</div>
-      <div class="omo-details">${details || ""}${sel ? "" : `<div class="omo-detail-empty">아이템을 누르면 정보와 장착·인챈트·매각 버튼이 나옵니다.</div>`}</div>
+      <div class="omo-details">${details || ""}${sel ? "" : `<div class="omo-detail-empty">아이템을 누르면 상세 정보 · <strong>더블클릭(더블탭)으로 즉시 장착 / 해제</strong>할 수 있습니다.</div>`}</div>
     </div>`;
 }
 
-/** 가방 선택·정렬 상호작용 (재렌더 없이 상세 패널만 전환) */
-export function bindBag(container, { onSort, onSelect, onUnequip } = {}) {
+/** 가방 선택·정렬·더블클릭 장착/해제 상호작용 */
+export function bindBag(container, { onSort, onSelect, onUnequip, onToggleEquip } = {}) {
   container.querySelectorAll("[data-unequip]").forEach((b) => { b.onclick = () => onUnequip?.(b.dataset.unequip); });
+  let lastTapUid = null;
+  let lastTapAt = 0;
   container.querySelectorAll("[data-bag-sel]").forEach((cell) => {
     cell.onclick = () => {
       const uid = cell.dataset.bagSel;
+      const now = Date.now();
+      if (onToggleEquip && lastTapUid === uid && now - lastTapAt <= 380) {
+        lastTapUid = null;
+        lastTapAt = 0;
+        onToggleEquip(uid, cell.classList.contains("eq"));
+        return;
+      }
+      lastTapUid = uid;
+      lastTapAt = now;
       container.querySelectorAll("[data-bag-sel]").forEach((c) => c.classList.toggle("sel", c === cell));
       container.querySelectorAll("[data-detail]").forEach((dd) => dd.classList.toggle("on", dd.dataset.detail === uid));
       container.querySelector(".omo-detail-empty")?.remove();
