@@ -647,6 +647,10 @@ export function initMyWorld() {
         lng: row.attacker_lng,
         rawDirect: true
       });
+      if (state.isDead) {
+        state.revengeName = atkName;
+        setTimeout(() => showBanner(`💀 [${atkName}]에게 쓰러졌습니다! 💀 현상수배 게시판에서 복수 현상금을 걸 수 있습니다.`, 6500), 1800);
+      }
     }
     if (supabase) {
       supabase.from("myworld_combat_logs").update({ is_processed: true }).eq("id", row.id).then(() => {}).catch(() => {});
@@ -803,11 +807,12 @@ export function initMyWorld() {
         : getSpriteFrameUrl(ASSETS.valkyrie, isMoving ? "run" : "idle", animTick);
       const sz = op.is_mounted ? 60 : 42;
       const flipStyle = (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
+      const opChamp = getSeasonChampion(op.user_id);
       const html = `
-        <div class="wm-marker">
+        <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;${flipStyle}filter:drop-shadow(0 0 8px #f43f5e);" alt="${op.char_name}" />
-          <div class="wm-name-plate boss">⚔️ ${op.char_name} LV.${op.level || 1}</div>
+          <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
+          <div class="wm-name-plate boss">${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : "⚔️ "}${op.char_name} LV.${op.level || 1}</div>
         </div>
       `;
       const icon = L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
@@ -967,6 +972,7 @@ export function initMyWorld() {
           op.hp = data.targetHp;
           renderOtherPlayers();
           if (data.killed) {
+            onBountyPvpKill(op);
             creditGp(150);
             gainExp(state.player, 350);
             SFX.conquer();
@@ -1646,6 +1652,8 @@ export function initMyWorld() {
       : badgeText;
     const castleHtml = `
       <div class="wm-marker castle-marker">
+        ${seasonCastleFlag(terr.ownerId)}
+        ${bountyCastleTag(terr.ownerId)}
         ${flagBadge}
         ${warRibbon || gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${(isMine || isGuildAlly) ? "ally" : ""}" style="width:${hpPct}%"></div></div>
@@ -1900,8 +1908,10 @@ export function initMyWorld() {
   async function completeConquest(tileKey) {
     if (state.activeSiegeTileKey === tileKey) state.activeSiegeTileKey = null;
     state.pendingTarget = null;
+    const prevOwnerId = state.territories[tileKey]?.ownerId || null;
     const res = applyConquest(state, tileKey, state.userId, state.player.charName);
     if (!res) return;
+    if (prevOwnerId && prevOwnerId !== state.userId && /^[0-9a-f-]{36}$/i.test(prevOwnerId)) recordBountyEvent("invade", prevOwnerId);
     res.territory.warDeclaredAt = null;
     res.territory.warStartAt = null;
     res.territory.warExpiresAt = null;
@@ -2213,7 +2223,7 @@ export function initMyWorld() {
       `;
       actionsHtml += `
         <button class="m-btn gold" id="harvestTreeBtn" type="button" ${th.harvestGp <= 0 ? "disabled" : ""}>
-          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : "🌱 성장 대기 중 (후속 묘목 식재 시 +100 골드)"}
+          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : "🌱 성장 대기 중 (신규 묘목 식재 시 +50 골드 · 최대 10,000 골드)"}
         </button>
       `;
     } else if (s.type === "HARBOR") {
@@ -3126,6 +3136,14 @@ export function initMyWorld() {
       return;
     }
     if (mode === "dead") return; // 누운 사망 상태 유지
+    const myChamp = getSeasonChampion(state.userId);
+    const wmEl = el.querySelector(".wm-marker");
+    if (wmEl) {
+      wmEl.classList.toggle("champ", Boolean(myChamp));
+      [1, 2, 3].forEach((r) => wmEl.classList.toggle(`champ-r${r}`, myChamp?.rank === r));
+    }
+    if (wmEl) wmEl.classList.toggle("wanted", Boolean(getBounty(state.userId)?.wanted) && mode !== "boat");
+    const champPrefix = `${getBounty(state.userId)?.wanted ? "💀 " : ""}${myChamp ? `${myChamp.title} ` : ""}`;
     const wm = el.querySelector(".wm-marker");
     if (wm) {
       const wade = mode !== "boat" && (state.pos.depth === "shallow" || state.pos.depth === "deep");
@@ -3138,7 +3156,7 @@ export function initMyWorld() {
       if (img.getAttribute("src") !== bUrl) img.src = bUrl;
       img.style.transform = state.pos.flip ? "scaleX(-1)" : "";
       if (plate) {
-        const txt = `⛵ ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}`;
+        const txt = `⛵ ${champPrefix}${state.player?.charName || "발키리"} LV.${state.player?.level || 1}`;
         if (plate.textContent !== txt) plate.textContent = txt;
       }
       return;
@@ -3165,7 +3183,7 @@ export function initMyWorld() {
     }
     if (plate) {
       const prefix = mode === "mounted" ? "🐴 " : "";
-      const txt = `${prefix}${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}`;
+      const txt = `${prefix}${champPrefix}${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}`;
       if (plate.textContent !== txt) plate.textContent = txt;
     }
   }
@@ -3406,7 +3424,7 @@ export function initMyWorld() {
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
       state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-      notifySpend("🌳 돈나무 묘목 식재 완료! (900 골드가 기존 돈나무들에 1/N 균등 배당 · 최대 10,000 골드)", res.costGp, "buy");
+      notifySpend("🌳 돈나무 묘목 식재 완료! (기존 모든 돈나무 +50 골드 성장 · 최대 10,000 골드 수확)", res.costGp, "buy");
     } else {
       renderSingleStructure(res.structure);
       notifySpend(`${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 건설 완료`, res.costGp, "build");
@@ -4182,6 +4200,8 @@ export function initMyWorld() {
     fetchGlobalMarketListings(true);
     syncWorldBossState(true);
     checkScheduledWorldBossSpawn();
+    syncSeasonBoard(false);
+    syncBountyBoard(false);
 
     // 선전 포고 10분 카운트다운 갱신 & 개전 알림
     Object.values(state.territories).forEach((t) => {
@@ -6300,6 +6320,346 @@ export function initMyWorld() {
     });
     syncWorldBossState(true);
   }
+
+  // ============================================================
+  // 🏆 주간 시즌 랭킹 & 패권 칭호 (매주 일요일 24:00 UTC+7 결산) — 적용자: Claude
+  //  Supabase: myworld_season_board / myworld_claim_season_reward (supabase/myworld_season_ranking.sql)
+  // ============================================================
+  var SEASON_CATS = [
+    { key: "territories", icon: "🏰", name: "최다 영지", title: "제국왕", unit: (v) => `${Number(v).toLocaleString()}개 영지` },
+    { key: "power", icon: "⚔️", name: "최고 레벨", title: "최강자", unit: (v) => `LV.${Number(v).toLocaleString()}` },
+    { key: "boss", icon: "🐉", name: "보스 딜량", title: "딜량왕", unit: (v) => `${Number(v).toLocaleString()} 딜` }
+  ];
+  var SEASON_REWARD_TXT = ["50,000 골드 + 📜보호주문서 5", "30,000 골드 + 📜보호주문서 3", "15,000 골드 + 📜보호주문서 2"];
+  // var: 초기화 순서와 무관하게(성·캐릭터 렌더가 먼저 호출돼도) 안전하게 참조
+  var seasonBoard = null;
+  var seasonChampions = new Map(); // user_id -> { rank, title, cats[] }
+  var seasonTab = "territories";
+  var lastSeasonSyncAt = 0;
+  var seasonChampKey = "";
+
+  function getSeasonChampion(uid) {
+    return uid && seasonChampions ? seasonChampions.get(uid) || null : null;
+  }
+
+  function seasonCastleFlag(ownerId) {
+    const c = getSeasonChampion(ownerId);
+    if (!c) return "";
+    const medal = ["", "🥇", "🥈", "🥉"][c.rank] || "🏆";
+    return `<div class="champ-flag r${c.rank}">${medal} ${c.cats.map((x) => x.title).join("·")}</div>`;
+  }
+
+  async function syncSeasonBoard(force = false) {
+    if (!supabase) return;
+    const now = Date.now();
+    if (!force && now - lastSeasonSyncAt < 5 * 60 * 1000) return;
+    lastSeasonSyncAt = now;
+    try {
+      const { data, error } = await supabase.rpc("myworld_season_board");
+      if (error || !data?.ok) return;
+      seasonBoard = data;
+      const map = new Map();
+      for (const c of data.champions || []) {
+        const cat = SEASON_CATS.find((x) => x.key === c.category);
+        if (!cat) continue;
+        const rankTitle = c.rank === 1 ? cat.title : `${cat.title} ${c.rank}위`;
+        const prev = map.get(c.user_id);
+        const entry = { category: c.category, rank: c.rank, title: rankTitle };
+        if (!prev) map.set(c.user_id, { rank: c.rank, cats: [entry] });
+        else { prev.cats.push(entry); prev.rank = Math.min(prev.rank, c.rank); }
+      }
+      for (const v of map.values()) {
+        v.cats.sort((a, b) => a.rank - b.rank);
+        v.title = `${["", "👑", "🥈", "🥉"][v.rank]}${v.cats[0].title}`;
+      }
+      seasonChampions = map;
+      const badge = $("seasonBadge");
+      const unclaimed = (data.my_awards || []).length;
+      if (badge) { badge.style.display = unclaimed ? "" : "none"; badge.textContent = unclaimed ? String(unclaimed) : "!"; }
+      // 챔피언 구성이 바뀌면 성 깃발·내 캐릭터 표시 갱신
+      const key = (data.champions || []).map((c) => `${c.category}${c.rank}${c.user_id}`).join("|");
+      if (key !== seasonChampKey) {
+        seasonChampKey = key;
+        for (const k of tileLayers.keys()) {
+          const t = state.territories[k];
+          if (t?.ownerId) renderTerritoryTile(k);
+        }
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+      }
+      if ($("seasonModal")?.classList.contains("open")) renderSeasonModal();
+    } catch (_) {}
+  }
+
+  function renderSeasonModal() {
+    const body = $("seasonModalBody");
+    if (!body) return;
+    if (!seasonBoard) {
+      body.innerHTML = `<div class="info-box" style="text-align:center;color:#94a3b8;">${supabase ? "랭킹을 불러오는 중..." : "로그인 후 이용할 수 있습니다."}</div>`;
+      return;
+    }
+    const remMs = Math.max(0, new Date(seasonBoard.ends_at).getTime() - Date.now());
+    const d = Math.floor(remMs / 86400000), h = Math.floor((remMs % 86400000) / 3600000), m = Math.floor((remMs % 3600000) / 60000);
+    const cat = SEASON_CATS.find((c) => c.key === seasonTab) || SEASON_CATS[0];
+    const rows = seasonBoard[cat.key] || [];
+    const myIdx = rows.findIndex((r) => r.user_id === state.userId);
+    const medal = (i) => ["🥇", "🥈", "🥉"][i] || `#${i + 1}`;
+    const listHtml = rows.length
+      ? rows.map((r, i) => `
+          <div class="gear-row" style="${r.user_id === state.userId ? "border-color:#facc15;background:rgba(250,204,21,0.14);" : i < 3 ? "border-color:rgba(250,204,21,0.35);" : ""}">
+            <div><strong>${medal(i)} ${escHtmlMarket(r.char_name || "모험가")}</strong>${i < 3 ? ` <small style="color:#fde68a;">${i === 0 ? cat.title : `${cat.title} ${i + 1}위`} 후보</small>` : ""}</div>
+            <strong style="color:#fde047;">${cat.unit(r.score)}</strong>
+          </div>`).join("")
+      : `<div class="info-box" style="color:#94a3b8;text-align:center;">아직 기록이 없습니다. 지금 1위를 선점하세요!</div>`;
+
+    const champs = seasonBoard.champions || [];
+    const champHtml = champs.length
+      ? SEASON_CATS.map((c) => {
+          const list = champs.filter((x) => x.category === c.key).sort((a, b) => a.rank - b.rank);
+          if (!list.length) return "";
+          return `<div style="margin:3px 0;"><strong>${c.icon} ${c.title}</strong> · ${list.map((x) => `${["", "👑", "🥈", "🥉"][x.rank]} ${escHtmlMarket(x.char_name || "모험가")}`).join(" · ")}</div>`;
+        }).join("")
+      : `<div style="color:#94a3b8;">첫 결산 전입니다. 이번 주 Top 3가 첫 챔피언이 됩니다!</div>`;
+
+    const myAwards = seasonBoard.my_awards || [];
+    const awardHtml = myAwards.length
+      ? myAwards.map((a) => {
+          const c = SEASON_CATS.find((x) => x.key === a.category);
+          return `
+            <div class="gear-row" style="border-color:#facc15;background:rgba(250,204,21,0.12);">
+              <div><strong>${c?.icon || "🏆"} ${c?.title || a.category} ${a.rank}위</strong> <small>(${a.week_start} 주)</small><br><small>${Number(a.gold_reward).toLocaleString()} 골드 + 📜보호주문서 ${a.scroll_reward}</small></div>
+              <button class="m-btn gold" type="button" data-claim-season="${a.week_start}|${a.category}" style="width:auto;padding:6px 12px;margin:0;">수령</button>
+            </div>`;
+        }).join("")
+      : "";
+
+    body.innerHTML = `
+      <div class="info-box" style="text-align:center;border-color:#facc15;">
+        <div style="font-weight:900;color:#fde047;">⏳ 이번 주 결산까지 ${d}일 ${h}시간 ${m}분</div>
+        <small style="color:#cbd5e1;">매주 일요일 24:00 (UTC+7) 결산 · 부문별 Top 3에게 머리 위 왕관·오라, 성 깃발, 시즌 보상 지급</small>
+      </div>
+      ${awardHtml ? `<div class="sec-lbl" style="margin-top:8px;">🎁 받을 시즌 보상</div>${awardHtml}` : ""}
+      <div class="sec-lbl" style="margin-top:8px;">👑 현재 챔피언 (지난 주 결산 · 다음 결산까지 칭호 유지)</div>
+      <div class="info-box" style="font-size:0.82rem;">${champHtml}</div>
+      <div class="season-tabs">
+        ${SEASON_CATS.map((c) => `<button type="button" data-season-tab="${c.key}" class="${c.key === cat.key ? "active" : ""}">${c.icon} ${c.name}</button>`).join("")}
+      </div>
+      <div class="sec-lbl">🏆 이번 주 실시간 TOP 10 · ${cat.title} 레이스${myIdx >= 0 ? ` · 내 순위 ${myIdx + 1}위` : ""}</div>
+      ${listHtml}
+      <div class="info-box" style="font-size:0.78rem;color:#cbd5e1;margin-top:8px;">
+        보상: 🥇 ${SEASON_REWARD_TXT[0]} · 🥈 ${SEASON_REWARD_TXT[1]} · 🥉 ${SEASON_REWARD_TXT[2]}<br>
+        영지 수·레벨은 결산 순간 기준, 보스 딜량은 그 주 월드 보스 누적 딜량 기준입니다.
+      </div>
+    `;
+    body.querySelectorAll("[data-season-tab]").forEach((b) => {
+      b.onclick = () => { seasonTab = b.dataset.seasonTab; renderSeasonModal(); };
+    });
+    body.querySelectorAll("[data-claim-season]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const [week, category] = btn.dataset.claimSeason.split("|");
+        const { data, error } = await supabase.rpc("myworld_claim_season_reward", { p_week_start: week, p_category: category });
+        if (error || !data?.ok) {
+          btn.disabled = false;
+          return notifyError(data?.error || error?.message || "시즌 보상 수령 실패");
+        }
+        state.gpBalance = Number(data.newGoldBalance ?? (state.gpBalance + Number(data.goldReward || 0)));
+        if (!state.player.consumables) state.player.consumables = {};
+        state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + Number(data.scrollReward || 0);
+        SFX.enchantOk();
+        launchEnchantFireworks(`🏆 시즌 ${data.rank}위 보상 수령! 🏆`);
+        showBanner(`🏆 주간 시즌 ${data.rank}위 보상! +${Number(data.goldReward).toLocaleString()} 골드 · 📜보호주문서 +${data.scrollReward}`, 6500, "ok");
+        updateHUD();
+        saveLocal();
+        await syncSeasonBoard(true);
+        renderSeasonModal();
+      };
+    });
+  }
+
+  async function openSeasonModal() {
+    $("seasonModal").classList.add("open");
+    renderSeasonModal();
+    await syncSeasonBoard(true);
+    renderSeasonModal();
+  }
+  $("openSeasonBtn")?.addEventListener("click", () => openSeasonModal());
+  $("closeSeasonBtn")?.addEventListener("click", () => $("seasonModal").classList.remove("open"));
+
+  // ============================================================
+  // 💀 현상수배(Bounty) & 복수전 — 적용자: Claude
+  //  Supabase: myworld_bounty_board / myworld_bounty_event / myworld_post_bounty / myworld_claim_bounty
+  //  (supabase/myworld_bounty.sql) · 악명 30 이상 = 🔴 현상수배
+  // ============================================================
+  var bountyBoard = null;
+  var bountyMap = new Map(); // user_id -> row
+  var lastBountySyncAt = 0;
+  var bountyKey = "";
+
+  function getBounty(uid) {
+    return uid && bountyMap ? bountyMap.get(uid) || null : null;
+  }
+
+  function bountyCastleTag(ownerId) {
+    const b = getBounty(ownerId);
+    if (!b?.wanted) return "";
+    return `<div class="wanted-tag">🔴 현상수배 ${Number(b.bounty_gold).toLocaleString()}G</div>`;
+  }
+
+  async function syncBountyBoard(force = false) {
+    if (!supabase) return;
+    const now = Date.now();
+    if (!force && now - lastBountySyncAt < 60 * 1000) return;
+    lastBountySyncAt = now;
+    try {
+      const { data, error } = await supabase.rpc("myworld_bounty_board");
+      if (error || !data?.ok) return;
+      bountyBoard = data;
+      const m = new Map();
+      for (const r of data.list || []) m.set(r.user_id, r);
+      bountyMap = m;
+      const wantedCount = (data.list || []).filter((r) => r.wanted).length;
+      const badge = $("bountyBadge");
+      if (badge) { badge.style.display = wantedCount ? "" : "none"; badge.textContent = String(wantedCount); }
+      const key = (data.list || []).filter((r) => r.wanted).map((r) => `${r.user_id}:${r.bounty_gold}`).join("|");
+      if (key !== bountyKey) {
+        bountyKey = key;
+        for (const k of tileLayers.keys()) {
+          const t = state.territories[k];
+          if (t?.ownerId) renderTerritoryTile(k);
+        }
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+      }
+      if ($("bountyModal")?.classList.contains("open")) renderBountyModal();
+    } catch (_) {}
+  }
+
+  async function recordBountyEvent(kind, victimId) {
+    if (!state.authenticated || !supabase || !victimId) return;
+    try {
+      const { data } = await supabase.rpc("myworld_bounty_event", { p_kind: kind, p_victim: victimId });
+      if (data?.ok && !data.dup) {
+        if (data.wanted) {
+          showBanner(`🔴 악명 ${data.infamy} — 당신은 현상수배 영주가 되었습니다! 현상금 ${Number(data.bounty).toLocaleString()} 골드가 걸려 모두가 당신을 노립니다!`, 6500);
+        } else {
+          floatText(state.pos.lat, state.pos.lng, `악명 +${kind === "invade" ? 15 : 10}`, "#f87171");
+        }
+        syncBountyBoard(true);
+      }
+    } catch (_) {}
+  }
+
+  async function onBountyPvpKill(op) {
+    if (!state.authenticated || !supabase || !op?.user_id) return;
+    try {
+      const target = getBounty(op.user_id);
+      if (target && Number(target.bounty_gold) > 0) {
+        const { data } = await supabase.rpc("myworld_claim_bounty", { p_target: op.user_id });
+        if (data?.ok) {
+          state.gpBalance = Number(data.newGoldBalance ?? (state.gpBalance + Number(data.reward || 0)));
+          SFX.enchantOk();
+          launchEnchantFireworks(`💀 현상수배범 [${data.targetName || op.char_name}] 처치! 💰`);
+          showBanner(`💰 현상금 사냥 성공! [${data.targetName || op.char_name}] 처치 → 현상금 +${Number(data.reward).toLocaleString()} 골드!`, 7000, "ok");
+          updateHUD();
+          saveLocal();
+        }
+      }
+    } catch (_) {}
+    recordBountyEvent("pvp_kill", op.user_id);
+  }
+
+  function renderBountyModal() {
+    const body = $("bountyModalBody");
+    if (!body) return;
+    if (!bountyBoard) {
+      body.innerHTML = `<div class="info-box" style="text-align:center;color:#94a3b8;">${supabase ? "현상수배 게시판을 불러오는 중..." : "로그인 후 이용할 수 있습니다."}</div>`;
+      return;
+    }
+    const list = bountyBoard.list || [];
+    const me = getBounty(state.userId);
+    const ago = (t) => {
+      if (!t) return "";
+      const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000));
+      return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
+    };
+    const rowHtml = (r) => {
+      const isMe = r.user_id === state.userId;
+      const isRevenge = state.revengeName && r.char_name === state.revengeName;
+      return `
+        <div class="gear-row" style="flex-wrap:wrap;gap:6px;${r.wanted ? "border-color:#ef4444;background:rgba(127,29,29,0.28);" : ""}${isMe ? "outline:1px dashed #facc15;" : ""}">
+          <div style="flex:1;min-width:150px;">
+            <strong>${r.wanted ? "🔴" : "⚪"} ${escHtmlMarket(r.char_name || "모험가")}</strong> <small>LV.${r.level || 1}</small>
+            ${isRevenge ? `<small style="color:#fca5a5;font-weight:900;"> · 나를 쓰러뜨린 자</small>` : ""}${isMe ? `<small style="color:#fde68a;"> · 나</small>` : ""}<br>
+            <small>악명 ${r.infamy} · 침공 ${r.invasions} · PvP 처치 ${r.kills}${r.posted_gold > 0 ? ` · 유저 현상금 ${Number(r.posted_gold).toLocaleString()}G` : ""} · ${ago(r.seen_at)} 목격</small>
+          </div>
+          <strong style="color:#fca5a5;">💰 ${Number(r.bounty_gold).toLocaleString()} 골드</strong>
+          ${isMe ? "" : `
+          <div style="display:flex;gap:6px;width:100%;">
+            ${r.last_lat != null ? `<button class="m-btn ghost" type="button" data-bounty-track="${r.user_id}" style="flex:1;margin:0;padding:6px;">📍 추적</button>` : ""}
+            <input type="number" min="1000" step="1000" value="1000" data-bounty-amt="${r.user_id}" style="flex:1;min-width:0;padding:6px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:16px;" />
+            <button class="m-btn" type="button" data-bounty-post="${r.user_id}" style="flex:1;margin:0;padding:6px;background:linear-gradient(135deg,#dc2626,#7f1d1d);">💰 현상금 걸기</button>
+          </div>`}
+        </div>`;
+    };
+    const wanted = list.filter((r) => r.wanted);
+    const others = list.filter((r) => !r.wanted);
+    const recentHtml = (bountyBoard.recent || []).map((l) => `
+      <div style="font-size:0.78rem;margin:2px 0;">${l.kind === "claim"
+        ? `💀 <strong>${escHtmlMarket(l.actor_name)}</strong>님이 [${escHtmlMarket(l.target_name)}] 처치 → 현상금 ${Number(l.amount).toLocaleString()}G 획득`
+        : `💰 <strong>${escHtmlMarket(l.actor_name)}</strong>님이 [${escHtmlMarket(l.target_name)}]에게 현상금 ${Number(l.amount).toLocaleString()}G 추가`} <small style="color:#94a3b8;">${ago(l.created_at)}</small></div>`).join("");
+
+    body.innerHTML = `
+      <div class="info-box" style="border-color:#ef4444;font-size:0.8rem;">
+        타 유저 영지 침공 <strong>악명 +15</strong> · PvP 처치 <strong>악명 +10</strong> (행위마다 현상금 자동 적립)<br>
+        악명 <strong>${bountyBoard.threshold || 30}</strong> 이상이면 지도에 <strong style="color:#fca5a5;">🔴 현상수배 영주</strong>로 표시됩니다.
+        현상수배자를 PvP로 처치하면 <strong>누적 현상금 전액</strong>을 골드로 획득!
+      </div>
+      <div class="info-box" style="text-align:center;${me?.wanted ? "border-color:#ef4444;" : ""}">
+        ${me ? `내 악명 <strong>${me.infamy}</strong> · 내게 걸린 현상금 <strong style="color:#fca5a5;">${Number(me.bounty_gold).toLocaleString()} 골드</strong>${me.wanted ? " · 🔴 현상수배 중!" : ""}` : "내 악명 0 · 깨끗한 영주입니다 😇"}
+      </div>
+      <div class="sec-lbl" style="margin-top:8px;">🔴 현상수배 영주 (${wanted.length})</div>
+      ${wanted.length ? wanted.map(rowHtml).join("") : `<div class="info-box" style="color:#94a3b8;text-align:center;">지금은 현상수배 중인 영주가 없습니다.</div>`}
+      ${others.length ? `<div class="sec-lbl" style="margin-top:8px;">⚪ 악명 기록 (현상금 걸기 가능)</div>${others.map(rowHtml).join("")}` : ""}
+      ${recentHtml ? `<div class="sec-lbl" style="margin-top:8px;">📰 최근 현상금 소식</div><div class="info-box">${recentHtml}</div>` : ""}
+    `;
+    body.querySelectorAll("[data-bounty-track]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = getBounty(btn.dataset.bountyTrack);
+        if (!r || r.last_lat == null) return;
+        $("bountyModal").classList.remove("open");
+        map.setView([r.last_lat, r.last_lng], Math.max(map.getZoom(), 16));
+        showBanner(`📍 [${r.char_name}]의 마지막 목격 위치입니다 (${ago(r.seen_at)}). 현상금 ${Number(r.bounty_gold).toLocaleString()} 골드!`, 5000);
+      };
+    });
+    body.querySelectorAll("[data-bounty-post]").forEach((btn) => {
+      btn.onclick = async () => {
+        const uid = btn.dataset.bountyPost;
+        const amt = Math.floor(Number(body.querySelector(`[data-bounty-amt="${uid}"]`)?.value || 0));
+        if (!(amt >= 1000)) return notifyError("현상금은 최소 1,000 골드입니다.");
+        if (amt > state.gpBalance) return notifyError("골드가 부족합니다.");
+        btn.disabled = true;
+        await flushGpDeltaToDb(true); // 서버 골드를 최신으로 맞춘 뒤 차감
+        const { data, error } = await supabase.rpc("myworld_post_bounty", { p_target: uid, p_amount: amt });
+        btn.disabled = false;
+        if (error || !data?.ok) return notifyError(data?.error || error?.message || "현상금 걸기 실패");
+        state.gpBalance = Number(data.newGoldBalance ?? Math.max(0, state.gpBalance - amt));
+        SFX.alarm?.();
+        showBanner(`💰 [${getBounty(uid)?.char_name || "대상"}]에게 현상금 ${amt.toLocaleString()} 골드를 걸었습니다! (총 ${Number(data.bounty).toLocaleString()} 골드)`, 5500, "ok");
+        updateHUD();
+        saveLocal();
+        await syncBountyBoard(true);
+        renderBountyModal();
+      };
+    });
+  }
+
+  async function openBountyModal() {
+    $("bountyModal").classList.add("open");
+    renderBountyModal();
+    await syncBountyBoard(true);
+    renderBountyModal();
+  }
+  $("openBountyBtn")?.addEventListener("click", () => openBountyModal());
+  $("closeBountyBtn")?.addEventListener("click", () => $("bountyModal").classList.remove("open"));
 
   function renderBossRaidModal() {
     const body = $("bossRaidModalBody");

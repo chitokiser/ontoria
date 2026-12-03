@@ -200,7 +200,7 @@ export const MAX_TOWERS_PER_TILE = 20;
 
 // 영지당 건설 제한 및 비용 (골드) — 전체 물가 ×10 상향 · 타워 영지당 합산 20개 이하(사거리 30m)
 export const STRUCTURE_SPECS = {
-  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000,  gpPerMin: 0,   goldPerMin: 0,   desc: "1,000 골드 묘목 구매 시 90%(900 골드)를 기존 모든 돈나무에 1/N 균등 배당(10% 소각 · 최대 10,000 골드 상한) · 수확 시 골드 획득 및 나무 삭제!" },
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000,  gpPerMin: 0,   goldPerMin: 0,   desc: "1,000 골드 묘목 식재 시 기존 모든 돈나무가 +50 골드씩 성장 (최대 10,000 골드 수확 · 수확 후 나무 삭제)" },
   MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 5000,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 골드 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
   HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 8000,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 골드가 기존 항구 배당으로 누적!" },
   ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 20, costGp: 3000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 원거리 사격 (방어 타워 영지당 합산 최대 20개)" },
@@ -426,8 +426,7 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   return drops;
 }
 export const TREE_PURCHASE_COST_GP = 1000;
-export const TREE_POOL_SHARE_RATE = 0.9; // 판매액 90%(900 골드)를 기존 나무 수(N)로 균등 배당, 10%(100 골드) 소각
-export const TREE_GROWTH_PER_PURCHASE_GP = 900;
+export const TREE_GROWTH_PER_PURCHASE_GP = 50; // 신규 돈나무 1그루 식재 시 기존 모든 돈나무 +50 골드 성장
 export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 수확 상한선 10,000 골드
 export const HARBOR_GROWTH_PER_BUILD_GP = 1500;
 const TREE_STAGE_GROWTH_GP = [0, 300, 700, 1200, 2000, 3000, 4200, 5500, 7000, 8500, 10000];
@@ -507,7 +506,7 @@ export function getTreeEvolution(treeOrOrder, globalTreeCount, globalTreePoolPer
   } else {
     const plantOrder = typeof treeOrOrder === "object" ? (treeOrOrder?.plantOrder || 0) : (treeOrOrder || 0);
     afterCount = Math.max(0, (globalTreeCount || 0) - plantOrder);
-    growthGp = Math.min(TREE_MAX_GROWTH_GP, afterCount * 100);
+    growthGp = Math.min(TREE_MAX_GROWTH_GP, afterCount * TREE_GROWTH_PER_PURCHASE_GP);
   }
   let stage = 1;
   for (let i = TREE_STAGE_GROWTH_GP.length - 1; i >= 0; i--) {
@@ -542,7 +541,7 @@ export function harvestMoneyTreeById(state, structId, myOwnerId) {
   const s = state.structures[idx];
   const info = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
   if (info.harvestGp <= 0) {
-    return { ok: false, error: "아직 누적된 배당 골드가 없습니다! (새 돈나무 1,000 골드가 심어질 때마다 900 골드가 기존 나무들에 1/N 균등 배당됩니다)" };
+    return { ok: false, error: "아직 누적된 성장 골드가 없습니다! (신규 돈나무가 1그루 심어질 때마다 기존 모든 돈나무가 +50 골드씩 최대 10,000 골드까지 성장합니다)" };
   }
   state.structures.splice(idx, 1);
   return { ok: true, ...info, removed: s };
@@ -877,12 +876,8 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   let startPoolPerTree = null;
   let harborStartPoolGp = null;
   if (structType === "TREE") {
-    // 배당 풀 90%(900 골드) ÷ 기존 살아있는 돈나무 수(N) 균등분배 (10% 소각)
-    const activeTrees = state.structures.filter((x) => x.type === "TREE").length;
-    const poolDist = Math.round(spec.costGp * TREE_POOL_SHARE_RATE);
-    if (activeTrees > 0) {
-      state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + (poolDist / activeTrees);
-    }
+    // 신규 돈나무 1그루 식재 시 기존 모든 살아있는 돈나무 +50 골드 성장 (최대 10,000 골드 수확 상한)
+    state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + TREE_GROWTH_PER_PURCHASE_GP;
     state.globalTreeCount = (state.globalTreeCount || 0) + 1;
     plantOrder = state.globalTreeCount;
     startPoolPerTree = Number(state.globalTreePoolPerTree || 0);
