@@ -127,6 +127,7 @@ const SFX = {
   ship:      () => { playTone(185, 0.28, "sawtooth", 0.12, 0, 165); playTone(220, 0.22, "triangle", 0.1, 0.06, 200); },
   flag:      () => { [523, 659, 784].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.06)); },
   death:     () => { [320, 240, 160, 95].forEach((f, i) => playTone(f, 0.16, "sawtooth", 0.14, i * 0.08)); },
+  alarm:     () => { [740, 520, 740, 520, 880].forEach((f, i) => playTone(f, 0.14, "sawtooth", 0.16, i * 0.12)); },
   drop:      () => { [784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.09, "sine", 0.12, i * 0.045)); },
   heal:      () => { playTone(440, 0.1, "sine", 0.11, 0, 660); playTone(660, 0.12, "sine", 0.11, 0.07, 880); }
 };
@@ -283,6 +284,91 @@ export function initMyWorld() {
     }
   }
 
+  let lastAttackReportAt = {};
+  let alertModalTileKey = null;
+
+  function showTerritoryAlertModal(title, htmlMsg, tileKey) {
+    alertModalTileKey = tileKey || null;
+    $("alertModalTitle").textContent = title;
+    $("alertModalBody").innerHTML = htmlMsg;
+    $("alertJumpBtn").style.display = tileKey ? "block" : "none";
+    $("alertModal").classList.add("open");
+    SFX.alarm();
+  }
+
+  async function syncPublicTerritoriesAndAlerts() {
+    if (!state.authenticated || !supabase) return;
+    try {
+      // 1. 공개 영지 및 상대 영주 깃발 동기화 + 내 영지 상실 감지
+      const { data: pubTerrs } = await supabase
+        .from("myworld_territories")
+        .select("tile_key, x, y, z, owner_id, owner_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
+        .not("owner_id", "is", null)
+        .limit(150);
+
+      let lostTileAlert = null;
+      if (Array.isArray(pubTerrs)) {
+        pubTerrs.forEach((row) => {
+          const b = tileToBounds(row.x, row.y, row.z || TILE_ZOOM);
+          const existing = state.territories[row.tile_key];
+          // 이전에 내 영지였는데 다른 유저 소유로 바뀐 경우 즉시 감지!
+          if (existing && existing.ownerId === state.userId && row.owner_id !== state.userId) {
+            lostTileAlert = { tileKey: row.tile_key, attacker: row.owner_name || "적 영주" };
+          }
+          if (!existing || row.owner_id !== state.userId) {
+            state.territories[row.tile_key] = {
+              ...(existing || {}),
+              tileKey: row.tile_key,
+              z: row.z || TILE_ZOOM,
+              x: row.x,
+              y: row.y,
+              bounds: b,
+              ownerId: row.owner_id,
+              ownerName: row.owner_name || "영주",
+              isCapital: Boolean(row.is_capital),
+              isRivalPlayer: row.owner_id !== state.userId,
+              terrainType: row.terrain_type || "LAND",
+              tier: row.tier || 1,
+              castleHp: row.castle_hp || 12000,
+              castleMaxHp: row.castle_max_hp || 12000,
+              flagPreset: row.flag_preset || "🚩",
+              flagImage: row.flag_image || null
+            };
+          } else if (existing && row.owner_id === state.userId) {
+            existing.flagPreset = row.flag_preset || existing.flagPreset;
+            existing.flagImage = row.flag_image || existing.flagImage;
+          }
+        });
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+      }
+
+      // 2. 미확인 공격/점령 경보 조회 (myworld_alerts)
+      const { data: alerts } = await supabase
+        .from("myworld_alerts")
+        .select("id, alert_type, tile_key, attacker_name, message, created_at")
+        .eq("user_id", state.userId)
+        .eq("is_read", false)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (Array.isArray(alerts) && alerts.length > 0) {
+        const latest = alerts[0];
+        const html = alerts.map((a) => `<div style="margin-bottom:6px;">${a.message}</div>`).join("");
+        const title = latest.alert_type === "CONQUERED" ? "🚨 내 영지가 점령당했습니다!" : "⚔️ 내 영지가 공격받고 있습니다!";
+        showTerritoryAlertModal(title, html, latest.tile_key);
+        const ids = alerts.map((a) => a.id);
+        await supabase.from("myworld_alerts").update({ is_read: true }).in("id", ids);
+      } else if (lostTileAlert) {
+        showTerritoryAlertModal(
+          "🚨 내 영지가 점령당했습니다!",
+          `<div><strong>[${lostTileAlert.attacker}]</strong>님이 당신의 영지(<code>${lostTileAlert.tileKey}</code>)를 점령했습니다!</div>`,
+          lostTileAlert.tileKey
+        );
+      }
+      updateHUD();
+    } catch (_) {}
+  }
+
   async function trySupabaseAuth() {
     if (!isConfigured || !supabase) return;
     try {
@@ -309,40 +395,15 @@ export function initMyWorld() {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
       });
 
-      // 다른 유저가 점령한 영지 및 깃발 정보 동기화 (다른 유저 화면에도 영주 깃발 표시)
-      const { data: pubTerrs } = await supabase
-        .from("myworld_territories")
-        .select("tile_key, x, y, z, owner_id, owner_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
-        .not("owner_id", "is", null)
-        .limit(120);
-      if (Array.isArray(pubTerrs)) {
-        pubTerrs.forEach((row) => {
-          const b = tileToBounds(row.x, row.y, row.z || TILE_ZOOM);
-          const existing = state.territories[row.tile_key];
-          if (!existing || row.owner_id !== state.userId) {
-            state.territories[row.tile_key] = {
-              ...(existing || {}),
-              tileKey: row.tile_key,
-              z: row.z || TILE_ZOOM,
-              x: row.x,
-              y: row.y,
-              bounds: b,
-              ownerId: row.owner_id,
-              ownerName: row.owner_name || "영주",
-              isCapital: Boolean(row.is_capital),
-              isRivalPlayer: row.owner_id !== state.userId,
-              terrainType: row.terrain_type || "LAND",
-              tier: row.tier || 1,
-              castleHp: row.castle_hp || 12000,
-              castleMaxHp: row.castle_max_hp || 12000,
-              flagPreset: row.flag_preset || "🚩",
-              flagImage: row.flag_image || null
-            };
-          }
-        });
-        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
-      }
-      updateHUD();
+      await syncPublicTerritoriesAndAlerts();
+
+      // Supabase Realtime: 내 영지가 공격받거나 점령당하면 실시간 즉시 경보!
+      supabase
+        .channel(`myworld_alerts_${state.userId}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_alerts", filter: `user_id=eq.${state.userId}` }, () => {
+          syncPublicTerritoriesAndAlerts();
+        })
+        .subscribe();
     } catch (_) {}
   }
 
@@ -856,6 +917,18 @@ export function initMyWorld() {
       completeConquest(tileKey);
     } else {
       renderTerritoryTile(tileKey);
+      // 다른 실제 유저의 영지를 공격 중이라면 15초 주기로 상대방에게 침공 경보 전송!
+      if (state.authenticated && supabase && terr.ownerId && terr.ownerId !== state.userId && !String(terr.ownerId).startsWith("rival_")) {
+        const now = Date.now();
+        if (now - (lastAttackReportAt[tileKey] || 0) >= 15000) {
+          lastAttackReportAt[tileKey] = now;
+          supabase.rpc("myworld_report_attack", {
+            p_tile_key: tileKey,
+            p_attacker_name: state.player?.charName || "적 영주",
+            p_castle_hp: Math.round(terr.castleHp)
+          }).catch(() => {});
+        }
+      }
     }
   }
 
@@ -900,7 +973,7 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
 
-    // Sync to Supabase if authenticated
+    // Sync to Supabase if authenticated (내 깃발 정보 함께 저장 + 이전 영주에게 점령 경보 자동 발송)
     if (state.authenticated && supabase) {
       try {
         await supabase.rpc("myworld_conquer_territory", {
@@ -909,7 +982,9 @@ export function initMyWorld() {
           p_y: res.territory.y,
           p_terrain: res.territory.terrainType || "LAND",
           p_center_lat: res.territory.bounds.centerLat,
-          p_center_lng: res.territory.bounds.centerLng
+          p_center_lng: res.territory.bounds.centerLng,
+          p_flag_preset: state.player?.flagPreset || "🚩",
+          p_flag_image: state.player?.flagImage || null
         });
       } catch (_) {}
     }
@@ -2256,8 +2331,11 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
 
-    // 60초 주기 DB GP 배치 플러시 (DB 부하 최소화)
+    // 60초 주기 DB GP 배치 플러시 + 20초 주기 타 유저 영지/침공 경보 동기화
     flushGpDeltaToDb(false);
+    if (Math.floor(Date.now() / 10000) % 2 === 0) {
+      syncPublicTerritoriesAndAlerts();
+    }
 
     // 현재 위치한 영지(내 점령 영지 포함)에서 몬스터 자동 리스폰
     const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -2895,6 +2973,15 @@ export function initMyWorld() {
   $("openEmpireBtn").onclick = () => openEmpireModal();
   $("closeEmpireBtn").onclick = () => $("empireModal").classList.remove("open");
   $("closeStructDetailBtn").onclick = () => $("structDetailModal").classList.remove("open");
+  $("closeAlertBtn").onclick = () => $("alertModal").classList.remove("open");
+  $("alertJumpBtn").onclick = () => {
+    $("alertModal").classList.remove("open");
+    if (!alertModalTileKey) return;
+    const t = state.territories[alertModalTileKey];
+    if (t?.bounds) {
+      map.setView([t.castleLat ?? t.bounds.centerLat, t.castleLng ?? t.bounds.centerLng], 15);
+    }
+  };
 
   // 사망 모달 부활 버튼 (마정석 10개 즉시 부활 vs 무료 외곽 귀환)
   $("reviveStoneBtn").onclick = () => {

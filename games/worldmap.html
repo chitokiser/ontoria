@@ -139,18 +139,18 @@
     .wm-sprite-img.frozen { filter: hue-rotate(165deg) brightness(1.4) drop-shadow(0 0 10px #38bdf8) !important; }
     .castle-img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0,0,0,0.75)); }
     .lord-flag {
-      position: absolute; top: -18px; right: -8px; z-index: 5;
-      display: flex; align-items: center; gap: 2px;
-      padding: 2px 6px; border-radius: 6px 6px 6px 0;
+      position: absolute; top: -26px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; align-items: center; gap: 3px;
+      padding: 2px 7px; border-radius: 7px 7px 7px 0;
       background: linear-gradient(135deg, #dc2626, #f59e0b);
-      border: 1px solid #fef08a; color: #fff;
-      font-size: 9px; font-weight: 900; white-space: nowrap;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.55);
+      border: 1.5px solid #fef08a; color: #fff;
+      font-size: 10px; font-weight: 900; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.65);
       animation: flagWave 1.8s ease-in-out infinite;
       transform-origin: left bottom;
     }
     .lord-flag::before {
-      content: ""; position: absolute; left: -2px; top: 0; width: 2px; height: 24px;
+      content: ""; position: absolute; left: -2px; top: 0; width: 2.5px; height: 28px;
       background: #fde047; border-radius: 2px;
     }
     @keyframes flagWave {
@@ -481,6 +481,16 @@
     </div>
   </div>
 
+  <!-- Urgent Territory Under Attack / Conquered Alert Modal -->
+  <div class="modal-bg" id="alertModal">
+    <div class="modal-card" style="border-color:#ef4444;">
+      <h3 id="alertModalTitle" style="color:#fca5a5;">🚨 영지 긴급 경보!</h3>
+      <div class="info-box" id="alertModalBody" style="border-color:rgba(239,68,68,0.45);"></div>
+      <button class="m-btn gold" id="alertJumpBtn" type="button">📍 해당 영지로 즉시 이동</button>
+      <button class="m-btn ghost" id="closeAlertBtn" type="button">확인</button>
+    </div>
+  </div>
+
   <!-- Death / Revive Modal (10 Magic Stones Instant Revive) -->
   <div class="modal-bg" id="deathModal">
     <div class="modal-card">
@@ -509,7 +519,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203s";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203t";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
