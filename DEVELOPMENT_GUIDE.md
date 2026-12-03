@@ -310,6 +310,18 @@ npx serve -l 8766 .
 - 렌더 도구: OpenMMO 클라이언트 portrait 페이지에 `mode=ride` 추가(`CharacterPreview.setupRide / ridePoseAt / setRideYaw`),
   카메라 `camY=3.3&camD=6.6&lookY=1.25`, 방향 yaw: 오른쪽 π/2, 아래 π/4, 위 3π/4. 자르기 상자 (42,8)-(352,293) → 196×180.
 
+### 9-15. 손에 든 무기·방패 표시 (2026-12-03 · 적용자: Claude)
+- 장착한 무기(`equipment.weapon`)와 방패(`equipment.shield`)를 지도 캐릭터와 말 탄 모습에 그대로 그린다.
+  - 창 계열(발키리 창·은빛 할버드·화염 룬 랜스) → 창, 활 계열(장궁·명궁·신궁) → 활, 그 밖의 근접 무기(드래곤 슬레이어 등) → 장검.
+  - 방패: 나무 방패·까마귀 문장 방패·거울 방패 → OpenMMO의 같은 이름 3D 방패. 활은 양손 무기라 방패는 그리지 않음.
+- 방식: 몸(갑옷·날개 포함)과 말은 깊이만 남기고(colorWrite=false) 무기/방패만 보이게 렌더한 **투명 레이어**를 만들고,
+  지도/기마 시트의 같은 칸 위에 겹친다(`openmmo-ui.js` `getHeldLayers` · `withHeld`). 몸 뒤로 가는 부분은 렌더 단계에서 가려짐.
+  - 레이어: `assets/images/openmmo/held/map/{m|f|v}_{spear|sword|bow|wooden|raven|mirror}.webp` (지도 시트와 같은 8×4 칸),
+    `assets/images/openmmo/held/ride/...` (기마 시트와 같은 9×3 칸). m=남성, f=여성(발키리 외), v=발키리.
+  - 지도용 애니메이션은 기존 시트와 같은 대기/달리기/공격/사망이라 손 위치가 정확히 맞는다. 창은 세워 든 모습이 되도록 손잡이 기준으로 돌려 짧게(×0.7), 장검·활은 지도에서 잘 보이게 1.3배.
+- 렌더 도구: OpenMMO portrait 페이지 `main=<아이템>&off=<방패>&mask=1` (+ `window.__propAdj`, `__noGrip`).
+- 참고: 성직자(메이스)·도적(단검)은 시트에 기본 무기가 그려져 있어, 다른 무기를 들면 두 개가 함께 보일 수 있음.
+
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.

@@ -578,14 +578,78 @@ function loadMapSheet(url) {
   return entry;
 }
 
+// ------------------------------------------------------------
+// 손에 든 무기·방패 레이어 (적용자: Claude)
+//  assets/images/openmmo/held/{map|ride}/{몸 m|f|v}_{spear|sword|bow|wooden|raven|mirror}.webp
+//  몸통은 깊이만 남기고 무기/방패만 렌더한 투명 레이어 → 몸 뒤로 가는 부분은 자동으로 가려짐.
+//  지도·기마 시트와 칸 배치가 같아 같은 칸끼리 겹쳐 그린다.
+// ------------------------------------------------------------
+const HELD_ROOT = `${IMG}held/`;
+const HELD_SHIELD = { wooden_shield: "wooden", raven_shield: "raven", mirror_shield: "mirror" };
+function equippedItemId(p, slot) {
+  const uid = p?.equipment?.[slot];
+  if (!uid) return null;
+  return (p.inventory || []).find((x) => x.uid === uid)?.itemId || null;
+}
+/** 장착 무기/방패 → 그릴 레이어 목록 (방패 먼저, 무기 위). 활은 양손이라 방패를 들지 않음. */
+export function getHeldLayers(p) {
+  const w = equippedItemId(p, "weapon");
+  const sh = equippedItemId(p, "shield");
+  const wk = !w ? null : /bow/.test(w) ? "bow" : /spear|halberd|lance|pike/.test(w) ? "spear" : "sword";
+  const out = [];
+  if (sh && HELD_SHIELD[sh] && wk !== "bow") out.push(HELD_SHIELD[sh]);
+  if (wk) out.push(wk);
+  return out;
+}
+function heldBody(p) {
+  if (p?.gender === "male") return "m";
+  return (CLASS_VISUAL[p?.charClass]?.female || "valkyrie") === "valkyrie" ? "v" : "f";
+}
+const heldImgs = new Map();
+function heldImg(kind, body, layer) {
+  const url = `${HELD_ROOT}${kind}/${body}_${layer}.webp`;
+  let e = heldImgs.get(url);
+  if (!e) {
+    e = { img: new Image(), ok: false, failed: false };
+    e.img.onload = () => { e.ok = true; };
+    e.img.onerror = () => { e.failed = true; };
+    e.img.src = url;
+    heldImgs.set(url, e);
+  }
+  return e;
+}
+const heldFrames = new Map();
+/** 기본 프레임 위에 무기/방패를 합성한 URL. 준비 중이면 기본 프레임을 그대로 돌려준다. */
+function withHeld(baseUrl, baseImg, kind, p, col, row, cw, ch, sheetKey) {
+  const layers = getHeldLayers(p);
+  if (!layers.length || !baseImg || !baseUrl) return baseUrl;
+  const ck = `${sheetKey}|${kind}|${row}|${col}|${layers.join("+")}`;
+  const hit = heldFrames.get(ck);
+  if (hit) return hit.url || baseUrl;
+  const body = heldBody(p);
+  const imgs = layers.map((l) => heldImg(kind, body, l));
+  if (imgs.some((e) => !e.ok && !e.failed)) return baseUrl;
+  const slot = { url: null };
+  heldFrames.set(ck, slot);
+  const cv = document.createElement("canvas");
+  cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(baseImg, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+  for (const e of imgs) if (e.ok) ctx.drawImage(e.img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+  cv.toBlob((b) => { slot.url = b ? URL.createObjectURL(b) : cv.toDataURL(); }, "image/png");
+  return baseUrl;
+}
+
 /** 지도용 프레임 URL. 시트가 아직 준비되지 않았으면 null (기존 스프라이트로 대체). */
 export function getMapFrameUrl(p, anim, tick) {
   if (!p) return null;
-  const entry = loadMapSheet(getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)));
+  const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p));
+  const entry = loadMapSheet(sheetUrl);
   if (!entry.ready) return null;
   const [row, n] = MAP_ROWS[anim] || MAP_ROWS.idle;
   const i = anim === "die" ? Math.min(n - 1, Math.max(0, tick)) : ((tick % n) + n) % n;
-  return entry.frames[row]?.[i] || null;
+  const base = entry.frames[row]?.[i] || null;
+  return withHeld(base, entry.img, "map", p, i, row, entry.cw, entry.ch, sheetUrl);
 }
 
 
@@ -660,10 +724,11 @@ const RIDE_ROWS = { right: 0, down: 1, up: 2 };
 function loadRideSheet(url) {
   let entry = rideSheets.get(url);
   if (entry) return entry;
-  entry = { ready: false, failed: false, frames: [] };
+  entry = { ready: false, failed: false, frames: [], img: null };
   rideSheets.set(url, entry);
   const img = new Image();
   img.onload = () => {
+    entry.img = img;
     const cw = img.naturalWidth / 9, ch = img.naturalHeight / 3;
     const jobs = [];
     for (let r = 0; r < 3; r++) {
@@ -690,7 +755,8 @@ export function getRiderFrameUrl(p, dir, moving, tick) {
   if (rs.ready) {
     const v = dir === "up" || dir === "down" ? dir : "right";
     const col = moving ? 1 + (((tick % 8) + 8) % 8) : 0;
-    return rs.frames[RIDE_ROWS[v]]?.[col] || null;
+    const base = rs.frames[RIDE_ROWS[v]]?.[col] || null;
+    return withHeld(base, rs.img, "ride", p, col, RIDE_ROWS[v], rs.img.naturalWidth / 9, rs.img.naturalHeight / 3, rideUrl);
   }
   if (!rs.failed) return null;
   // 시트가 없을 때만 예전 방식(말 프레임 + 상반신 합성)으로 대체
