@@ -105,7 +105,7 @@ export function getItemIconUrl(itemId) {
 const CONSUMABLES = [
   { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
   { key: "greenPotion", name: "신속의 초록 물약", icon: "greater_healing_potion", desc: "60초 동안 이동 속도 ×1.8." },
-  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
+  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "오직 몬스터 사냥으로만 획득 · 사망 부활(10개) 및 공성 장비 제작 필수 재료." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
   { key: "protectScroll", name: "보호 주문서", icon: "scroll_bundle", desc: "인챈트 실패 시 장비 파괴를 막습니다." },

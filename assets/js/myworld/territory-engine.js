@@ -150,8 +150,8 @@ export const STRUCTURE_SPECS = {
   GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
   GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
   GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 650,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
-  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 900,  gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
-  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
+  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 900,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
 };
 
 // 돈나무 성장 정책:
@@ -751,7 +751,19 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     return { ok: false, error: `GP가 부족합니다. (필요: ${spec.costGp.toLocaleString()} GP)` };
   }
 
+  const needStones = Number(spec.magicStoneCost || 0);
+  if (needStones > 0) {
+    const curStones = Number(state.player?.consumables?.magicStone || 0);
+    if (curStones < needStones) {
+      return { ok: false, error: `💎 마정석이 부족합니다! (필요: ${needStones}개 / 보유: ${curStones}개 · 몬스터 사냥으로만 획득 가능)` };
+    }
+  }
+
   state.gpBalance -= spec.costGp;
+  if (needStones > 0) {
+    if (!state.player.consumables) state.player.consumables = {};
+    state.player.consumables.magicStone = Math.max(0, Number(state.player.consumables.magicStone || 0) - needStones);
+  }
 
   const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
   const pt = (lat && lng) ? { lat, lng } : randomPointInTile(b, 0.18);
@@ -787,7 +799,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   };
   state.structures.push(newStruct);
 
-  return { ok: true, structure: newStruct, costGp: spec.costGp };
+  return { ok: true, structure: newStruct, costGp: spec.costGp, magicStoneCost: needStones };
 }
 
 /**

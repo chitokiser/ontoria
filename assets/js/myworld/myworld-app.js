@@ -301,7 +301,7 @@ export function initMyWorld() {
       state.player = raw.player;
       // 구버전 세이브 소모품·깃발·탈것 필드 자동 마이그레이션
       const c = state.player.consumables || (state.player.consumables = {});
-      if (c.magicStone === undefined) c.magicStone = 20;
+      if (c.magicStone === undefined) c.magicStone = 0;
       if (c.greenPotion === undefined) c.greenPotion = 3;
       if (c.weaponScroll === undefined) c.weaponScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
       if (c.armorScroll === undefined) c.armorScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
@@ -2758,6 +2758,14 @@ export function initMyWorld() {
       notifyError(`GP가 부족합니다! (필요: ${spec.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
       return;
     }
+    const needStones = Number(spec.magicStoneCost || 0);
+    if (needStones > 0) {
+      const curStones = Number(state.player?.consumables?.magicStone || 0);
+      if (curStones < needStones) {
+        notifyError(`💎 마정석이 부족합니다! (필요: ${needStones}개 / 보유: ${curStones}개 · 몬스터 사냥으로만 획득 가능)`);
+        return;
+      }
+    }
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
       notifyError("먼저 성을 점령하여 내 영지를 확보해야 시설을 배치할 수 있습니다!");
@@ -2767,7 +2775,8 @@ export function initMyWorld() {
     state.placementMode = { type: structType };
     document.body.classList.add("placing-mode");
     $("terrModal").classList.remove("open");
-    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} GP] 내 영지 안 원하는 위치를 클릭하세요!`;
+    const stoneTag = needStones > 0 ? ` + 💎마정석 ${needStones}개` : "";
+    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} GP${stoneTag}] 내 영지 안 원하는 위치를 클릭하세요!`;
     $("placeBar").classList.add("open");
   }
 
@@ -2800,6 +2809,9 @@ export function initMyWorld() {
       if (paths.length > 0 && isPointInWater(paths, lat, lng, 45)) {
         state.structures = state.structures.filter((x) => x.id !== res.structure.id);
         state.gpBalance += res.costGp;
+        if (res.magicStoneCost > 0 && state.player?.consumables) {
+          state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + res.magicStoneCost;
+        }
         showBanner("⛔ 물(강·바다·호수) 위에는 무역항 외의 육상 시설을 배치할 수 없습니다!", 4500);
         updateHUD();
         return;
@@ -3700,7 +3712,7 @@ export function initMyWorld() {
       { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 GP · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
       { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 GP · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
       { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 GP · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
-      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 GP · 💎마정석×5", gp: 150, exp: 0, items: { magicStone: 5 } },
+      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 GP · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
       { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 GP · +500 EXP", gp: 350, exp: 500, items: {} }
     ];
   }
@@ -3771,7 +3783,7 @@ export function initMyWorld() {
           `;
         }).join("")}
         <button class="m-btn gold" id="claimDailyAllClearBtn" type="button" style="margin-top:10px;" ${(!allReady) ? "disabled" : ""}>
-          ${ms.daily.allClearClaimed ? "✅ 일일 미션 올클리어 보너스 수령 완료!" : allReady ? "🏆 올클리어 보너스 수령 (+500 GP · 💎마정석×10 · ✨보호서×1)" : `🏆 5개 모두 수령 시 올클리어 보너스 (+500 GP · 💎×10 · ✨×1)`}
+          ${ms.daily.allClearClaimed ? "✅ 일일 미션 올클리어 보너스 수령 완료!" : allReady ? "🏆 올클리어 보너스 수령 (+500 GP · 📜무기서×3 · 🛡️갑옷서×3 · ✨보호서×1)" : `🏆 5개 모두 수령 시 올클리어 보너스 (+500 GP · 📜×3 · 🛡️×3 · ✨×1)`}
         </button>
       `;
 
@@ -3790,7 +3802,7 @@ export function initMyWorld() {
           if (!allReady) return;
           ms.daily.allClearClaimed = true;
           launchEnchantFireworks("🏆 일일 미션 올클리어 달성!! 🏆");
-          grantMissionReward(500, 300, { magicStone: 10, protectScroll: 1 }, "일일 미션 올클리어");
+          grantMissionReward(500, 300, { weaponScroll: 3, armorScroll: 3, protectScroll: 1 }, "일일 미션 올클리어");
           openMissionModal("daily");
         };
       }
@@ -4087,11 +4099,10 @@ export function initMyWorld() {
       body.innerHTML = `
         <div class="info-box">
           <div>📜 무기 마법서: <strong style="color:#f97316;">${p.consumables.weaponScroll || 0}장</strong> · 🛡️ 갑옷 마법서: <strong style="color:#38bdf8;">${p.consumables.armorScroll || 0}장</strong></div>
-          <div>💎 마정석(부활용): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
+          <div>💎 마정석(공성병기·부활 전용 / <strong>몬스터 사냥으로만 획득</strong>): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
             <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (90GP)</button>
             <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (90GP)</button>
-            <button class="m-mini" id="buyMStoneBtn">💎 마정석+10 (120GP)</button>
             <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (150GP)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
@@ -4131,14 +4142,6 @@ export function initMyWorld() {
         queueGpDelta(-90);
         payLordTaxIfLandless(90, "shop_tax");
         p.consumables.armorScroll = (p.consumables.armorScroll || 0) + 3;
-        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
-      };
-      $("buyMStoneBtn").onclick = () => {
-        if (state.gpBalance < 120) return showBanner("GP가 부족합니다 (120 GP 필요)");
-        state.gpBalance -= 120;
-        queueGpDelta(-120);
-        payLordTaxIfLandless(120, "shop_tax");
-        p.consumables.magicStone = (p.consumables.magicStone || 0) + 10;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
@@ -4398,7 +4401,7 @@ export function initMyWorld() {
     const cCost = getCastleUpgradeCostGp(cLv);
     const castleUpgHtml = isMine
       ? `<button class="m-btn gold" id="upgradeCastleBtn" type="button" style="margin-bottom:10px;" ${cLv >= MAX_CASTLE_LEVEL ? "disabled" : ""}>
-           ${cLv >= MAX_CASTLE_LEVEL ? `👑 캐슬 최대 레벨 달성 (Lv.${MAX_CASTLE_LEVEL} · ❤️${terr.castleMaxHp.toLocaleString()})` : `⬆️ 캐슬 업그레이드 (Lv.${cLv} → Lv.${cLv + 1} · ${cCost.toLocaleString()} GP · ❤️+6,000 HP)`}
+           ${cLv >= MAX_CASTLE_LEVEL ? `👑 캐슬 최대 레벨 달성 (Lv.${MAX_CASTLE_LEVEL} · ❤️${terr.castleMaxHp.toLocaleString()})` : `⬆️ 캐슬 업그레이드 (Lv.${cLv} → Lv.${cLv + 1} · ${cCost.toLocaleString()} GP · ❤️+60,000 HP)`}
          </button>`
       : "";
 
@@ -4427,7 +4430,7 @@ export function initMyWorld() {
               <strong>${sp.icon} ${sp.name} (${curCnt}/${sp.maxPerTile})</strong><br>
               <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP`}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
           </div>
         `;
       }).join("");

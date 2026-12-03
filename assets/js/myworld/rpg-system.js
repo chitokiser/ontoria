@@ -136,7 +136,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
     consumables: {
       hpPotion: 10,
       greenPotion: 3,      // 🧪 초록 물약 (60초간 이동속도 1.8배)
-      magicStone: 20,      // 💎 마정석 (사망 시 10개로 즉시 부활)
+      magicStone: 0,       // 💎 마정석 (몬스터 사냥 전용 획득 · 사망 부활 10개 / 공성 병기 제작 필수)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
       armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
       protectScroll: 3,
