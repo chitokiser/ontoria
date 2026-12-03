@@ -105,7 +105,7 @@ export function getItemIconUrl(itemId) {
 const CONSUMABLES = [
   { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
   { key: "greenPotion", name: "신속의 초록 물약", icon: "greater_healing_potion", desc: "60초 동안 이동 속도 ×1.8." },
-  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "오직 몬스터 사냥으로만 획득 · 사망 부활(10개) 및 공성 장비 제작 필수 재료." },
+  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
   { key: "protectScroll", name: "보호 주문서", icon: "scroll_bundle", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
@@ -487,4 +487,55 @@ export function bindBag(container, { onSort, onSelect } = {}) {
   });
   const sortSel = container.querySelector("[data-bag-sort]");
   if (sortSel) sortSel.onchange = () => onSort?.(sortSel.value);
+}
+
+// ------------------------------------------------------------
+// 지도 위 캐릭터 스프라이트 (OpenMMO 모델 렌더 시트 → 프레임 blob URL)
+// 시트: 8열 × 4행 (0 대기 4 · 1 달리기 8 · 2 공격 6 · 3 사망 6)
+// ------------------------------------------------------------
+const MAP_ROOT = `${IMG}map/`;
+const MAP_ROWS = { idle: [0, 4], walk: [1, 8], run: [1, 8], attack: [2, 6], die: [3, 6] };
+const mapSheets = new Map();
+
+export function getMapSheetUrl(classId, gender, appearance) {
+  const g = gender === "male" ? "male" : "female";
+  const vis = CLASS_VISUAL[classId]?.[g] || (g === "male" ? "knight" : "valkyrie");
+  if (vis === "knighthelm") return `${MAP_ROOT}male_knighthelm.webp`;
+  const a = normalizeAppearance(classId, g, appearance);
+  return `${MAP_ROOT}${g}_${vis}_${a.hair}.webp`;
+}
+
+function loadMapSheet(url) {
+  let entry = mapSheets.get(url);
+  if (entry) return entry;
+  entry = { ready: false, failed: false, frames: [] };
+  mapSheets.set(url, entry);
+  const img = new Image();
+  img.onload = () => {
+    const cw = img.naturalWidth / 8, ch = img.naturalHeight / 4;
+    const jobs = [];
+    for (let r = 0; r < 4; r++) {
+      entry.frames[r] = [];
+      for (let c = 0; c < 8; c++) {
+        const cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        cv.getContext("2d").drawImage(img, c * cw, r * ch, cw, ch, 0, 0, cw, ch);
+        jobs.push(new Promise((res) => cv.toBlob((b) => { entry.frames[r][c] = b ? URL.createObjectURL(b) : cv.toDataURL(); res(); }, "image/png")));
+      }
+    }
+    Promise.all(jobs).then(() => { entry.ready = true; });
+  };
+  img.onerror = () => { entry.failed = true; };
+  img.src = url;
+  return entry;
+}
+
+/** 지도용 프레임 URL. 시트가 아직 준비되지 않았으면 null (기존 스프라이트로 대체). */
+export function getMapFrameUrl(p, anim, tick) {
+  if (!p) return null;
+  const entry = loadMapSheet(getMapSheetUrl(p.charClass, p.gender, p.appearance));
+  if (!entry.ready) return null;
+  const [row, n] = MAP_ROWS[anim] || MAP_ROWS.idle;
+  const i = anim === "die" ? Math.min(n - 1, Math.max(0, tick)) : ((tick % n) + n) % n;
+  return entry.frames[row]?.[i] || null;
 }

@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl } from "./openmmo-ui.js?v=1";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl } from "./openmmo-ui.js?v=2";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -2506,6 +2506,8 @@ export function initMyWorld() {
 
   function getPlayerClassSpriteUrl(animName, tick) {
     const p = state.player;
+    const omoFrame = getMapFrameUrl(p, animName, tick);
+    if (omoFrame) return omoFrame;
     const cls = VALKYRIE_CLASSES[p?.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
     const isMale = p?.gender === "male";
     if (cls.spriteKind === "knight") {
@@ -2526,7 +2528,7 @@ export function initMyWorld() {
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="wm-sprite-img dead-lying" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 캐릭터" />
+            <img class="wm-sprite-img dead-lying${/^(blob|data):/.test(deadUrl) ? " omo-dead" : ""}" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 캐릭터" />
             <div class="wm-name-plate boss">💀 ${state.player?.charName || "발키리"} (사망)</div>
           </div>
         `,
@@ -2565,7 +2567,7 @@ export function initMyWorld() {
       className: "",
       html: `
         <div class="wm-marker" style="pointer-events:none;">
-          <img class="wm-sprite-img" src="${url}" style="width:42px;height:42px;${flipStyle}${buffGlow}" alt="발키리" />
+          <img class="wm-sprite-img" src="${url}" style="${/^(blob|data):/.test(url) ? "width:58px;height:58px;margin-top:-14px;" : "width:42px;height:42px;"}${flipStyle}${buffGlow}" alt="발키리" />
           <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
         </div>
       `,
@@ -2603,6 +2605,9 @@ export function initMyWorld() {
     } else {
       const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
       if (img.getAttribute("src") !== url) img.src = url;
+      const omoBig = /^(blob|data):/.test(url); // omo-big
+      const sz = omoBig ? "58px" : "42px";
+      if (img.style.width !== sz) { img.style.width = sz; img.style.height = sz; img.style.marginTop = omoBig ? "-14px" : ""; }
       const breatheCls = state.pos.anim === "idle" ? "alive-breathe" : "";
       const nextCls = `wm-sprite-img ${breatheCls}`.trim();
       if (img.className !== nextCls) img.className = nextCls;

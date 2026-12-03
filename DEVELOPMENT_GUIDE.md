@@ -240,6 +240,16 @@ npx serve -l 8766 .
    WASM 빌드가 없으면 `src/lib/wasm/onlinerpg_shared.js` 임시 스텁 필요.
 3. 발 기준으로 440×660 크롭 → WebP(q82)로 저장.
 
+### 9-8. 지도 위 캐릭터도 OpenMMO 모델로 (2026-12-03 · 적용자: Claude)
+- 문제: 생성 화면은 OpenMMO 모델인데 지도 위 내 캐릭터는 예전 2D 스프라이트(발키리/기사/영웅)라 다른 캐릭터처럼 보였음.
+- 변경: 외형(직업·성별·머리)별 OpenMMO 모델을 3/4 오른쪽 방향으로 렌더한 **스프라이트 시트 57장** 추가
+  `assets/images/openmmo/map/{성별}_{외형}_{머리}.webp` (남성 발키리는 `male_knighthelm.webp`).
+  시트 = 8열×4행, 칸 128px: 0행 대기 4 · 1행 달리기 8 · 2행 공격 6 · 3행 쓰러짐 6.
+- 코드: `openmmo-ui.js`의 `getMapFrameUrl(player, anim, tick)`가 시트를 한 번 받아 프레임별 blob URL로 잘라 캐시.
+  `myworld-app.js`의 `getPlayerClassSpriteUrl`이 이를 먼저 쓰고, 시트가 아직 없으면 예전 스프라이트로 대체.
+  OpenMMO 프레임일 때 크기 58px, 사망 시 회전 없음(`.dead-lying.omo-dead`).
+- 아직 그대로인 것: 말 탄 모습의 기수(발키리 그림), 다른 유저 캐릭터(서버 `myworld_players`에 직업·외형 컬럼이 없어 구분 불가).
+
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.
