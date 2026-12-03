@@ -203,7 +203,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
       armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
       protectScroll: 3,
-      soulshot: 50,        // ⚡ 정탄 (1 GP/개 · 공격 시 1개 소모 · 피해 ×1.5 + 폭발 연출)
+      soulshot: 50,        // ⚡ 정탄 (1 골드/개 · 공격 시 1개 소모 · 피해 ×1.5 + 폭발 연출)
       arrow: 100           // 🏹 화살 (활 장착 시 30m 사격 · 1발 소모)
     },
     soulshotEnabled: true,
@@ -422,7 +422,7 @@ export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
 
   const scrolls = player.consumables?.[scrollKey] || 0;
   if (scrolls < info.stoneCost) return { ok: false, error: `${scrollLabel}가 부족합니다. (필요: ${info.stoneCost}장)` };
-  if (gpBalance < info.gpCost) return { ok: false, error: `GP가 부족합니다. (필요: ${info.gpCost} GP)` };
+  if (gpBalance < info.gpCost) return { ok: false, error: `골드가 부족합니다. (필요: ${info.gpCost} 골드)` };
   if (useProtect && !info.safe && (player.consumables?.protectScroll || 0) < 1) {
     return { ok: false, error: "보호 주문서가 부족합니다." };
   }

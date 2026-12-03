@@ -487,7 +487,7 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
             ? `<button type="button" class="m-mini" data-unequip="${it.uid}">해제</button>`
             : `<button type="button" class="m-mini" data-equip="${it.uid}">장착</button>`}
           <button type="button" class="m-mini" data-go-ench="${it.uid}" style="border-color:#c084fc;color:#d8b4fe;">인챈트</button>
-          ${equipped ? "" : `<button type="button" class="m-mini" data-sell="${it.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${getSellPrice(it)}GP</button>`}
+          ${equipped ? "" : `<button type="button" class="m-mini" data-sell="${it.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${getSellPrice(it)}골드</button>`}
         </div>
       </div>`;
   }).join("");

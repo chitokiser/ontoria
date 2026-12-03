@@ -11,7 +11,7 @@
   <meta property="og:site_name" content="ONETORIA" />
   <meta property="og:url" content="https://onetoria.netlify.app/games/worldmap.html" />
   <meta property="og:title" content="마이월드 (My World) | ONETORIA GPS 영지 전략 RPG" />
-  <meta property="og:description" content="내 위치의 성을 정복하고 인접 영지를 확장하며 돈나무·금광·항구 무역으로 GP를 버는 실시간 GPS 전략 RPG." />
+  <meta property="og:description" content="내 위치의 성을 정복하고 인접 영지를 확장하며 돈나무·금광·항구 무역으로 골드를 버는 실시간 GPS 전략 RPG." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <link rel="icon" type="image/jpeg" href="../logo/onetoria_logo_1795838569874.jpg" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
@@ -69,7 +69,7 @@
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     }
 
-    /* Top-Right GP Pill & Vertical Tool Dock */
+    /* Top-Right 골드 Pill & Vertical Tool Dock */
     .hud-tr {
       position: fixed; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); z-index: 1000;
       display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
@@ -554,7 +554,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.128</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.129</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -610,7 +610,7 @@
     <button class="place-cancel-btn" id="cancelPlaceBtn" type="button">✕ 취소</button>
   </div>
 
-  <!-- Top-Right GP Pill & Vertical Tool Dock -->
+  <!-- Top-Right 골드 Pill & Vertical Tool Dock -->
   <div class="hud-tr">
     <div class="gp-pill" title="마이월드 골드 (게임 종료 후 마이페이지에서 GP로 환전 가능)">
       <span>🪙 <span id="myGpVal">0</span> 골드</span>
@@ -636,8 +636,8 @@
 
   <!-- Bottom-Center Combat & Quick Build Dock -->
   <div class="skill-dock">
-    <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 GP / 기존 나무 +100 GP 성장)">🌳<span class="slot-badge blue">50</span></button>
-    <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 GP)">⛏️<span class="slot-badge blue">4</span></button>
+    <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 골드 / 기존 나무 +100 골드 성장)">🌳<span class="slot-badge blue">50</span></button>
+    <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 골드)">⛏️<span class="slot-badge blue">4</span></button>
     <button class="slot-btn" data-skill="slash" type="button" title="⚔️ 발키리 베기 (MP 0)">⚔️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="lightning" type="button" title="⚡ 천둥 창격 (MP 35)">⚡<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
@@ -819,9 +819,9 @@
       <h3>📘 마이월드 (My World) 플레이 &amp; 개발 가이드</h3>
       <div class="info-box">
         <strong>1. 필수 GPS 접속 &amp; 본진(수도) 정복:</strong> 위치(GPS) 권한 허용 후 접속 위치의 첫 성을 점령하면 본진(수도)으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다. (추가 점령 시 미지급)<br><br>
-        <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 GP</strong>가 소모됩니다.<br><br>
+        <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 골드</strong>가 소모됩니다.<br><br>
         <strong>3. 2단계 파괴(수리) &amp; 전 병기 업그레이드:</strong> 타워·이동식 대포·공성 투석기·경비대는 1차 파손 시 완파 전 <strong>🔧 수리</strong>로 재사용 가능하며, 모든 생산 병기·타워는 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
-        <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 GP</strong> 돈나무 묘목 구매 시 기존 모든 돈나무가 <strong>+100 GP씩</strong> 성장(<code>1~11.png</code>)합니다. 무역항은 새 항구(800 GP) 개설 또는 선박(무역선 300 GP / 고깃배 180 GP, 최대 20대) 건조 시 <strong>금액의 1/10 GP</strong>가 배당으로 누적됩니다.<br><br>
+        <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 골드</strong> 돈나무 묘목 구매 시 기존 모든 돈나무가 <strong>+100 골드씩</strong> 성장(<code>1~11.png</code>)합니다. 무역항은 새 항구(800 골드) 개설 또는 선박(무역선 300 골드 / 고깃배 180 골드, 최대 20대) 건조 시 <strong>금액의 1/10 골드</strong>가 배당으로 누적됩니다.<br><br>
         <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br>
         전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
       </div>
@@ -830,7 +830,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.128";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.129";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

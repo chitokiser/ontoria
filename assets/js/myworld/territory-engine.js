@@ -143,11 +143,11 @@ export const TIER_MONSTERS = {
 
 export const MAX_TOWERS_PER_TILE = 20;
 
-// 영지당 건설 제한 및 비용 (GP) — 전체 물가 ×10 상향 · 타워 영지당 합산 20개 이하(사거리 30m)
+// 영지당 건설 제한 및 비용 (골드) — 전체 물가 ×10 상향 · 타워 영지당 합산 20개 이하(사거리 30m)
 export const STRUCTURE_SPECS = {
-  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000,  gpPerMin: 0,   goldPerMin: 0,   desc: "1,000 GP 묘목 구매 시 90%(900 GP)를 기존 모든 돈나무에 1/N 균등 배당(10% 소각 · 최대 10,000 GP 상한) · 수확 시 GP 획득 및 나무 삭제!" },
-  MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 5000,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
-  HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 8000,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000,  gpPerMin: 0,   goldPerMin: 0,   desc: "1,000 골드 묘목 구매 시 90%(900 골드)를 기존 모든 돈나무에 1/N 균등 배당(10% 소각 · 최대 10,000 골드 상한) · 수확 시 골드 획득 및 나무 삭제!" },
+  MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 5000,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 골드 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
+  HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 8000,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 골드가 기존 항구 배당으로 누적!" },
   ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 20, costGp: 3000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 원거리 사격 (방어 타워 영지당 합산 최대 20개)" },
   CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 20, costGp: 4500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 광역 포격 (방어 타워 영지당 합산 최대 20개)" },
   GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 3500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
@@ -159,7 +159,7 @@ export const STRUCTURE_SPECS = {
 
 // 돈나무 성장 정책:
 // - 신규 영지 점령으로 자동 설치되는 기본 돈나무는 기존 나무를 성장시키지 않음
-// - 나를 포함한 누군가가 상점에서 10,000 GP로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +1,000 GP씩 성장
+// - 나를 포함한 누군가가 상점에서 10,000 골드로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +1,000 골드씩 성장
 export const MINE_RESERVE_MIN_GP = 5000;
 export const MINE_RESERVE_MAX_GP = 500000;
 export const MAX_MINERS_PER_MINE = 20;
@@ -167,7 +167,7 @@ export const MINER_HIRE_COST_GP = 2500;
 export const MINER_DAILY_FRACTION = 1 / 2000; // 광부 1명당 하루 매장량의 1/2000 채굴
 
 export function rollMineReserveGp() {
-  // 5,000 ~ 500,000 GP 랜덤 매장량 (100 GP 단위 반올림)
+  // 5,000 ~ 500,000 골드 랜덤 매장량 (100 골드 단위 반올림)
   const raw = MINE_RESERVE_MIN_GP + Math.random() * (MINE_RESERVE_MAX_GP - MINE_RESERVE_MIN_GP);
   return Math.round(raw / 100) * 100;
 }
@@ -187,7 +187,7 @@ export function hireMinerOnMine(state, structId, myOwnerId) {
   if (!s) return { ok: false, error: "내 금광을 찾을 수 없습니다." };
   const cur = s.miners || 1;
   if (cur >= MAX_MINERS_PER_MINE) return { ok: false, error: `광부는 금광당 최대 ${MAX_MINERS_PER_MINE}명까지 고용할 수 있습니다.` };
-  if (state.gpBalance < MINER_HIRE_COST_GP) return { ok: false, error: `GP가 부족합니다. (필요: ${MINER_HIRE_COST_GP} GP)` };
+  if (state.gpBalance < MINER_HIRE_COST_GP) return { ok: false, error: `골드가 부족합니다. (필요: ${MINER_HIRE_COST_GP} 골드)` };
   state.gpBalance -= MINER_HIRE_COST_GP;
   s.miners = cur + 1;
   return { ok: true, miners: s.miners, costGp: MINER_HIRE_COST_GP };
@@ -281,7 +281,7 @@ export function upgradeCombatStructureById(state, structId, myOwnerId) {
   if (s.isWreck) return { ok: false, error: "파손된 시설은 먼저 수리한 뒤 업그레이드할 수 있습니다." };
   const st = getCombatStructureStats(s);
   if (st.level >= MAX_GUARD_LEVEL) return { ok: false, error: `이미 최대 레벨(Lv.${MAX_GUARD_LEVEL})입니다.` };
-  if (state.gpBalance < st.upgradeCostGp) return { ok: false, error: `GP가 부족합니다. (필요: ${st.upgradeCostGp.toLocaleString()} GP)` };
+  if (state.gpBalance < st.upgradeCostGp) return { ok: false, error: `골드가 부족합니다. (필요: ${st.upgradeCostGp.toLocaleString()} 골드)` };
   state.gpBalance -= st.upgradeCostGp;
   s.level = st.level + 1;
   const nextSt = getCombatStructureStats(s);
@@ -299,7 +299,7 @@ export function repairCombatStructureById(state, structId, myOwnerId) {
     return { ok: false, error: "이미 최대 내구도 상태입니다." };
   }
   const cost = st.repairCostGp;
-  if (state.gpBalance < cost) return { ok: false, error: `수리 GP가 부족합니다. (필요: ${cost.toLocaleString()} GP)` };
+  if (state.gpBalance < cost) return { ok: false, error: `수리 골드가 부족합니다. (필요: ${cost.toLocaleString()} 골드)` };
   state.gpBalance -= cost;
   s.isWreck = false;
   s.wreckHp = null;
@@ -322,7 +322,7 @@ export function deleteStructureById(state, structId, myOwnerId) {
 }
 
 /**
- * 몬스터 처치 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호주문서 · 장비 아이템)
+ * 몬스터 처치 드롭 테이블 (물약 · 골드 토큰 · 강화석 · 보호주문서 · 장비 아이템)
  * - 보스급 레이드 몬스터(T4~T5 isBoss) 전용 희귀 16종 장비는 상점 구매 불가 · 보스 처치 시 낮은 확률로만 드롭!
  */
 export const BOSS_RAID_DROP_GEAR = [
@@ -371,9 +371,9 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   return drops;
 }
 export const TREE_PURCHASE_COST_GP = 1000;
-export const TREE_POOL_SHARE_RATE = 0.9; // 판매액 90%(900 GP)를 기존 나무 수(N)로 균등 배당, 10%(100 GP) 소각
+export const TREE_POOL_SHARE_RATE = 0.9; // 판매액 90%(900 골드)를 기존 나무 수(N)로 균등 배당, 10%(100 골드) 소각
 export const TREE_GROWTH_PER_PURCHASE_GP = 900;
-export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 수확 상한선 10,000 GP
+export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 수확 상한선 10,000 골드
 export const HARBOR_GROWTH_PER_BUILD_GP = 1500;
 const TREE_STAGE_GROWTH_GP = [0, 300, 700, 1200, 2000, 3000, 4200, 5500, 7000, 8500, 10000];
 
@@ -393,7 +393,7 @@ export function upgradeCastleOnTile(state, tileKey, myOwnerId) {
   const lv = terr.castleLevel || 1;
   if (lv >= MAX_CASTLE_LEVEL) return { ok: false, error: `이미 캐슬 최대 레벨(Lv.${MAX_CASTLE_LEVEL})입니다.` };
   const cost = getCastleUpgradeCostGp(lv);
-  if (state.gpBalance < cost) return { ok: false, error: `GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)` };
+  if (state.gpBalance < cost) return { ok: false, error: `골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)` };
   state.gpBalance -= cost;
   terr.castleLevel = lv + 1;
   terr.castleMaxHp = (terr.castleMaxHp || 120000) + 60000;
@@ -420,14 +420,14 @@ export function buildBoatAtHarbor(state, structId, boatKind, myOwnerId) {
 
   const cost = boatKind === "trade" ? TRADE_SHIP_COST_GP : FISHING_BOAT_COST_GP;
   if (state.gpBalance < cost) {
-    return { ok: false, error: `GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)` };
+    return { ok: false, error: `골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)` };
   }
 
   state.gpBalance -= cost;
   if (boatKind === "trade") s.tradeShips = tradeCount + 1;
   else s.fishingBoats = fishCount + 1;
 
-  // 선박 건조 금액의 1/10 GP가 기존 무역항 배당 풀(globalHarborPoolGp)에 누적 성장!
+  // 선박 건조 금액의 1/10 골드가 기존 무역항 배당 풀(globalHarborPoolGp)에 누적 성장!
   const dividendAdd = Math.round(cost * 0.1);
   state.globalHarborPoolGp = (state.globalHarborPoolGp || 0) + dividendAdd;
 
@@ -470,7 +470,7 @@ export function getTreeHarvestValueGp(tree, globalTreeCount, globalTreePoolPerTr
   const evo = getTreeEvolution(tree, globalTreeCount, globalTreePoolPerTree);
   const idStr = String(tree?.id || "");
   const isFree = Boolean(tree?.isStarterFree) || idStr.startsWith("init_") || idStr.startsWith("st_auto_") || idStr.startsWith("rival_");
-  // 배당 풀(90% ÷ N) 균등분배 방식: 누적 배당금(최대 10,000 GP)만 수확하여 인플레이션·무한복사 원천 차단!
+  // 배당 풀(90% ÷ N) 균등분배 방식: 누적 배당금(최대 10,000 골드)만 수확하여 인플레이션·무한복사 원천 차단!
   const harvestGp = Math.min(TREE_MAX_GROWTH_GP, evo.growthGp);
   return {
     baseGp: 0,
@@ -487,7 +487,7 @@ export function harvestMoneyTreeById(state, structId, myOwnerId) {
   const s = state.structures[idx];
   const info = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
   if (info.harvestGp <= 0) {
-    return { ok: false, error: "아직 누적된 배당 GP가 없습니다! (새 돈나무 1,000 GP가 심어질 때마다 900 GP가 기존 나무들에 1/N 균등 배당됩니다)" };
+    return { ok: false, error: "아직 누적된 배당 골드가 없습니다! (새 돈나무 1,000 골드가 심어질 때마다 900 골드가 기존 나무들에 1/N 균등 배당됩니다)" };
   }
   state.structures.splice(idx, 1);
   return { ok: true, ...info, removed: s };
@@ -794,7 +794,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   }
 
   if (state.gpBalance < spec.costGp) {
-    return { ok: false, error: `GP가 부족합니다. (필요: ${spec.costGp.toLocaleString()} GP)` };
+    return { ok: false, error: `골드가 부족합니다. (필요: ${spec.costGp.toLocaleString()} 골드)` };
   }
 
   const needStones = Number(spec.magicStoneCost || 0);
@@ -818,7 +818,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   let startPoolPerTree = null;
   let harborStartPoolGp = null;
   if (structType === "TREE") {
-    // 배당 풀 90%(900 GP) ÷ 기존 살아있는 돈나무 수(N) 균등분배 (10% 소각)
+    // 배당 풀 90%(900 골드) ÷ 기존 살아있는 돈나무 수(N) 균등분배 (10% 소각)
     const activeTrees = state.structures.filter((x) => x.type === "TREE").length;
     const poolDist = Math.round(spec.costGp * TREE_POOL_SHARE_RATE);
     if (activeTrees > 0) {
@@ -828,7 +828,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     plantOrder = state.globalTreeCount;
     startPoolPerTree = Number(state.globalTreePoolPerTree || 0);
   } else if (structType === "HARBOR") {
-    // 새 무역항 개설 시 금액의 1/10 GP가 기존 무역항 배당 풀에 누적!
+    // 새 무역항 개설 시 금액의 1/10 골드가 기존 무역항 배당 풀에 누적!
     const dividendAdd = Math.round(spec.costGp * 0.1);
     state.globalHarborPoolGp = (state.globalHarborPoolGp || 0) + dividendAdd;
     harborStartPoolGp = state.globalHarborPoolGp;
@@ -858,7 +858,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
 }
 
 /**
- * 전체 영지의 분당 GP / 골드 생산량 계산
+ * 전체 영지의 분당 골드 / 골드 생산량 계산
  */
 export function calcIncomePerMinute(state, myOwnerId) {
   let gpPerMin = 0;
@@ -876,7 +876,7 @@ export function calcIncomePerMinute(state, myOwnerId) {
     const lakeBonus = terr?.terrainType === "LAKE" ? 1.1 : 1.0;
 
     if (s.type === "TREE") {
-      // 돈나무는 자동 분당 수익 없음 — 직접 수확(harvest)해야 GP를 획득하고 수확 후 나무 삭제!
+      // 돈나무는 자동 분당 수익 없음 — 직접 수확(harvest)해야 골드를 획득하고 수확 후 나무 삭제!
       treeCount += 1;
     } else if (s.type === "MINE") {
       mineCount += 1;
@@ -884,7 +884,7 @@ export function calcIncomePerMinute(state, myOwnerId) {
       gpPerMin += mr.gpPerMin * lakeBonus;
       goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
     } else if (s.type === "HARBOR") {
-      // 무역항 분당 무조건 수익 완전 제거! 신규 무역항/선박 건조 금액의 1/10 GP가 배당으로 누적
+      // 무역항 분당 무조건 수익 완전 제거! 신규 무역항/선박 건조 금액의 1/10 골드가 배당으로 누적
       harborCount += 1;
     }
   }

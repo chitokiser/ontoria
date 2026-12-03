@@ -236,10 +236,10 @@ export function initMyWorld() {
   };
 
   /**
-   * GP 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
+   * 골드 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
    */
   // ============================================================
-  // Crash-Proof GP Settlement Journal (입장·퇴장·강제종료 100% 정확 정산)
+  // Crash-Proof 골드 Settlement Journal (입장·퇴장·강제종료 100% 정확 정산)
   // ============================================================
   const GP_JOURNAL_KEY = "onetoria_myworld_gp_journal_v1";
   let gpFlushInFlight = false;
@@ -299,7 +299,7 @@ export function initMyWorld() {
   /**
    * 마이월드 인게임 골드(myworld_players.gold_balance) 동기화
    * - 게임 중에는 economy_accounts.gp_balance를 직접 건드리지 않으며,
-   * - 게임 종료 후 마이페이지에서 마이월드 골드 ↔ ONETORIA GP를 정확히 환전합니다!
+   * - 게임 종료 후 마이페이지에서 마이월드 골드 ↔ ONETORIA 골드를 정확히 환전합니다!
    */
   async function flushGpDeltaToDb(force = false, closeSession = false) {
     if (!state.authenticated || !supabase) return;
@@ -953,7 +953,7 @@ export function initMyWorld() {
             creditGp(150);
             gainExp(state.player, 350);
             SFX.conquer();
-            showBanner(`🏆 PvP 승리! [${op.char_name}]님을 처치했습니다! (+150 GP · +350 EXP)`, 5000);
+            showBanner(`🏆 PvP 승리! [${op.char_name}]님을 처치했습니다! (+150 골드 · +350 EXP)`, 5000);
             updateHUD();
           }
         } else if (data?.reason === "too_far") {
@@ -1063,7 +1063,7 @@ export function initMyWorld() {
       }
 
       // PC ↔ 모바일 단일 캐릭터 + 인게임 골드(gold_balance, 최초 0 골드) 클라우드 동기화
-      // (게임 중에는 economy_accounts GP를 건드리지 않고, 마이페이지에서 골드 ↔ GP 환전!)
+      // (게임 중에는 economy_accounts 골드를 건드리지 않고, 마이페이지에서 골드 ↔ 골드 환전!)
       const { data: cloudRow } = await supabase
         .from("myworld_players")
         .select("*")
@@ -1211,7 +1211,7 @@ export function initMyWorld() {
 
   function notifySpend(actionLabel, costGp, sfxKey = "buy") {
     if (SFX[sfxKey]) SFX[sfxKey]();
-    showBanner(`💸 ${actionLabel} (-${Number(costGp).toLocaleString()} GP 인출 · 잔여 ${Math.floor(state.gpBalance).toLocaleString()} GP)`, 4500, "ok");
+    showBanner(`💸 ${actionLabel} (-${Number(costGp).toLocaleString()} 골드 인출 · 잔여 ${Math.floor(state.gpBalance).toLocaleString()} 골드)`, 4500, "ok");
   }
 
   function updateBannerDefault() {
@@ -1874,11 +1874,11 @@ export function initMyWorld() {
     launchEnchantFireworks(`🎆 ${celebTitle} 캐슬 점령 대성공!! 👑`);
 
     if (res.isFirst) {
-      showBanner(`👑 수도(본진) 점령 성공! 기본 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} GP!`, 6500);
+      showBanner(`👑 수도(본진) 점령 성공! 기본 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} 골드!`, 6500);
     } else if (res.wasOtherPlayer) {
-      showBanner(`⚔️ 타 유저 영지 점령! 기존 시설 ${res.transferredCount}개가 모두 내 소유로 귀속되었습니다! (+${bonusGp} GP)`, 6500);
+      showBanner(`⚔️ 타 유저 영지 점령! 기존 시설 ${res.transferredCount}개가 모두 내 소유로 귀속되었습니다! (+${bonusGp} 골드)`, 6500);
     } else {
-      showBanner(`🏰 추가 AI 영지 정복 완료! (+${bonusGp} GP${lvUp ? " · 🎉 레벨업!" : ""} · 이미 영지 보유 중이므로 무료 돈나무·금광은 미지급)`, 6000);
+      showBanner(`🏰 추가 AI 영지 정복 완료! (+${bonusGp} 골드${lvUp ? " · 🎉 레벨업!" : ""} · 이미 영지 보유 중이므로 무료 돈나무·금광은 미지급)`, 6000);
     }
 
     // Re-render grid so newly adjacent territories unlock
@@ -1938,7 +1938,7 @@ export function initMyWorld() {
       html = `
         <div class="wm-marker">
           <img class="struct-img tree-img" src="${th.evo.img}" alt="돈나무" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🌳 Lv.${th.evo.stage} (수확 ${th.harvestGp.toLocaleString()}GP)</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🌳 Lv.${th.evo.stage} (수확 ${th.harvestGp.toLocaleString()}골드)</div>
         </div>
       `;
     } else if (s.type === "MINE") {
@@ -1951,7 +1951,7 @@ export function initMyWorld() {
       const mr = calcMineRates(s);
       const mineLabel = mr.remRes <= 0
         ? "⛏️ 고갈 (삭제 가능)"
-        : `⛏️ 광부${mr.miners} · ${Math.round(mr.remRes).toLocaleString()}GP`;
+        : `⛏️ 광부${mr.miners} · ${Math.round(mr.remRes).toLocaleString()}골드`;
       html = `
         <div class="wm-marker">
           <img class="struct-img" src="${ASSETS.goldMine}" alt="금광" />
@@ -1966,7 +1966,7 @@ export function initMyWorld() {
       html = `
         <div class="wm-marker">
           <img class="struct-img" src="${ASSETS.harbor}" alt="항구" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 항구 (+${hEvo.claimableGp.toLocaleString()}GP${boatTag})</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 항구 (+${hEvo.claimableGp.toLocaleString()}골드${boatTag})</div>
         </div>
       `;
     } else if (s.type === "ARCHER") {
@@ -2133,28 +2133,28 @@ export function initMyWorld() {
     if (s.type === "MINE") {
       const mr = calcMineRates(s);
       infoHtml = `
-        <div>총 매장량: <strong style="color:#fde047;">${mr.maxRes.toLocaleString()} GP</strong> (랜덤 5,000~500,000 GP)</div>
-        <div>잔여 매장량: <strong style="color:${mr.remRes > 0 ? "#6ee7b7" : "#fb7185"};">${Math.round(mr.remRes).toLocaleString()} GP</strong></div>
+        <div>총 매장량: <strong style="color:#fde047;">${mr.maxRes.toLocaleString()} 골드</strong> (랜덤 5,000~500,000 골드)</div>
+        <div>잔여 매장량: <strong style="color:${mr.remRes > 0 ? "#6ee7b7" : "#fb7185"};">${Math.round(mr.remRes).toLocaleString()} 골드</strong></div>
         <div>배치 광부: <strong style="color:#38bdf8;">${mr.miners} / ${MAX_MINERS_PER_MINE}명</strong></div>
-        <div>광부 1인 일일 채굴량(매장량의 1/2000): <strong>${mr.perMinerDailyGp.toFixed(1)} GP/일</strong></div>
-        <div>현재 총 채굴 속도: <strong style="color:#fde047;">${mr.totalDailyGp.toFixed(1)} GP/일</strong> (${mr.gpPerMin.toFixed(2)} GP/분)</div>
+        <div>광부 1인 일일 채굴량(매장량의 1/2000): <strong>${mr.perMinerDailyGp.toFixed(1)} 골드/일</strong></div>
+        <div>현재 총 채굴 속도: <strong style="color:#fde047;">${mr.totalDailyGp.toFixed(1)} 골드/일</strong> (${mr.gpPerMin.toFixed(2)} 골드/분)</div>
       `;
       actionsHtml += `
         <button class="m-btn gold" id="hireMinerBtn" type="button" ${mr.miners >= MAX_MINERS_PER_MINE ? "disabled" : ""}>
-          ⛏️ 광부 추가 고용 (+1명 · ${MINER_HIRE_COST_GP} GP) [${mr.miners}/${MAX_MINERS_PER_MINE}]
+          ⛏️ 광부 추가 고용 (+1명 · ${MINER_HIRE_COST_GP} 골드) [${mr.miners}/${MAX_MINERS_PER_MINE}]
         </button>
       `;
     } else if (s.type === "TREE") {
       const th = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
       infoHtml = `
         <div>현재 단계: <strong style="color:#fde047;">🌳 Lv.${th.evo.stage} / 11</strong></div>
-        <div>기본 가치: <strong>${th.baseGp.toLocaleString()} GP</strong> · 누적 성장: <strong style="color:#6ee7b7;">+${th.growthGp.toLocaleString()} GP</strong> (후속 묘목 ${th.evo.afterCount}회 × 100 GP)</div>
-        <div style="margin-top:4px;font-size:13px;">수확 획득 GP: <strong style="color:#fde047;">💰 ${th.harvestGp.toLocaleString()} GP</strong></div>
-        <div style="color:#fca5a5;margin-top:4px;"><small>※ 돈나무는 자동 수익이 없으며, 수확해야 GP를 획득하고 수확한 돈나무는 즉시 삭제됩니다.</small></div>
+        <div>기본 가치: <strong>${th.baseGp.toLocaleString()} 골드</strong> · 누적 성장: <strong style="color:#6ee7b7;">+${th.growthGp.toLocaleString()} 골드</strong> (후속 묘목 ${th.evo.afterCount}회 × 100 골드)</div>
+        <div style="margin-top:4px;font-size:13px;">수확 획득 골드: <strong style="color:#fde047;">💰 ${th.harvestGp.toLocaleString()} 골드</strong></div>
+        <div style="color:#fca5a5;margin-top:4px;"><small>※ 돈나무는 자동 수익이 없으며, 수확해야 골드를 획득하고 수확한 돈나무는 즉시 삭제됩니다.</small></div>
       `;
       actionsHtml += `
         <button class="m-btn gold" id="harvestTreeBtn" type="button" ${th.harvestGp <= 0 ? "disabled" : ""}>
-          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} GP · 수확 후 삭제)` : "🌱 성장 대기 중 (후속 묘목 식재 시 +100 GP)"}
+          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : "🌱 성장 대기 중 (후속 묘목 식재 시 +100 골드)"}
         </button>
       `;
     } else if (s.type === "HARBOR") {
@@ -2165,21 +2165,21 @@ export function initMyWorld() {
       const fBoats = s.fishingBoats || 0;
       const totalBoats = tShips + fBoats;
       infoHtml = `
-        <div>무역항은 분당 자동 수익이 없으며, 누군가 <strong>새 무역항(800 GP) 개설 또는 선박 건조 시 금액의 1/10 GP</strong>가 기존 항구 배당으로 누적 성장합니다!</div>
+        <div>무역항은 분당 자동 수익이 없으며, 누군가 <strong>새 무역항(800 골드) 개설 또는 선박 건조 시 금액의 1/10 골드</strong>가 기존 항구 배당으로 누적 성장합니다!</div>
         <div>보유 선박: <strong style="color:#38bdf8;">⛵ 무역선 ${tShips}대 · 🎣 고깃배 ${fBoats}대 (${totalBoats}/${MAX_SHIPS_PER_HARBOR})</strong></div>
-        <div>누적 무역 성장: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} GP</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} GP</strong></div>
+        <div>누적 무역 성장: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} 골드</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} 골드</strong></div>
         ${isLake ? `<div style="color:#fca5a5;margin-top:4px;">💧 막혀있는 호수 지형: 무역선 건조 불가 (고깃배만 가능)</div>` : ""}
       `;
       actionsHtml += `
         <button class="m-btn gold" id="claimHarborBtn" type="button" ${hEvo.claimableGp <= 0 ? "disabled" : ""}>
-          💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} GP)
+          💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} 골드)
         </button>
         <div style="display:flex;gap:6px;margin-top:6px;">
           <button class="m-btn" id="buildTradeShipBtn" type="button" style="flex:1;background:rgba(14,165,233,0.22);border:1px solid #38bdf8;color:#7dd3fc;" ${totalBoats >= MAX_SHIPS_PER_HARBOR ? "disabled" : ""}>
-            ⛵ 무역선 (${TRADE_SHIP_COST_GP} GP)
+            ⛵ 무역선 (${TRADE_SHIP_COST_GP} 골드)
           </button>
           <button class="m-btn" id="buildFishBoatBtn" type="button" style="flex:1;background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;" ${totalBoats >= MAX_SHIPS_PER_HARBOR ? "disabled" : ""}>
-            🎣 고깃배 (${FISHING_BOAT_COST_GP} GP)
+            🎣 고깃배 (${FISHING_BOAT_COST_GP} 골드)
           </button>
         </div>
       `;
@@ -2201,17 +2201,17 @@ export function initMyWorld() {
       if (cs.repairCostGp > 0) {
         actionsHtml += `
           <button class="m-btn" id="repairStructBtn" type="button" style="background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;margin-bottom:6px;">
-            🔧 ${s.isWreck ? "파손 복구 수리" : "내구도 수리"} (${cs.repairCostGp.toLocaleString()} GP)
+            🔧 ${s.isWreck ? "파손 복구 수리" : "내구도 수리"} (${cs.repairCostGp.toLocaleString()} 골드)
           </button>
         `;
       }
       actionsHtml += `
         <button class="m-btn gold" id="upgradeGuardBtn" type="button" ${cs.level >= MAX_GUARD_LEVEL || s.isWreck ? "disabled" : ""}>
-          ${s.isWreck ? "🔧 수리 후 업그레이드 가능" : cs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${cs.level} → Lv.${cs.level + 1} · ${cs.upgradeCostGp.toLocaleString()} GP)`}
+          ${s.isWreck ? "🔧 수리 후 업그레이드 가능" : cs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${cs.level} → Lv.${cs.level + 1} · ${cs.upgradeCostGp.toLocaleString()} 골드)`}
         </button>
       `;
     } else {
-      infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} GP/분</strong></div>`;
+      infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} 골드/분</strong></div>`;
     }
 
     actionsHtml += `<button class="m-btn" id="deleteStructBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🗑️ 시설물 삭제 (철거)</button>`;
@@ -2235,8 +2235,8 @@ export function initMyWorld() {
         $("structDetailModal").classList.remove("open");
         SFX.buy();
         spawnBurst(s.lat, s.lng, "#fde047", 110);
-        floatText(s.lat, s.lng, `🌾 수확 +${res.harvestGp.toLocaleString()} GP!`, "#fde047");
-        showBanner(`🌾 돈나무(Lv.${res.evo.stage}) 수확 완료! +${res.harvestGp.toLocaleString()} GP 획득 (수확된 돈나무 삭제됨)`, 4500);
+        floatText(s.lat, s.lng, `🌾 수확 +${res.harvestGp.toLocaleString()} 골드!`, "#fde047");
+        showBanner(`🌾 돈나무(Lv.${res.evo.stage}) 수확 완료! +${res.harvestGp.toLocaleString()} 골드 획득 (수확된 돈나무 삭제됨)`, 4500);
         updateHUD();
         saveLocal();
         if (state.authenticated && supabase) {
@@ -2256,7 +2256,7 @@ export function initMyWorld() {
         openStructureDetailModal(s);
         updateHUD();
         saveLocal();
-        showBanner(`⛏️ 광부 고용 완료! 현재 ${res.miners}/${MAX_MINERS_PER_MINE}명 (-${res.costGp} GP)`);
+        showBanner(`⛏️ 광부 고용 완료! 현재 ${res.miners}/${MAX_MINERS_PER_MINE}명 (-${res.costGp} 골드)`);
         if (state.authenticated && supabase) {
           try { await supabase.rpc("myworld_hire_miner", { p_struct_id: s.id }); } catch (_) {}
         }
@@ -2271,7 +2271,7 @@ export function initMyWorld() {
         s.harborClaimedGp = (s.harborClaimedGp || 0) + hEvo.claimableGp;
         creditGp(hEvo.claimableGp);
         SFX.buy();
-        showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} GP 수령 완료!`);
+        showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} 골드 수령 완료!`);
         renderSingleStructure(s);
         openStructureDetailModal(s);
         updateHUD();
@@ -2382,7 +2382,7 @@ export function initMyWorld() {
         const rewardGp = s.type === "CANNON" ? 30 : s.type === "ARCHER" ? 20 : 15;
         creditGp(rewardGp);
         SFX.kill();
-        floatText(s.lat, s.lng, `🔧 1차 파손! (완파 가능) +${rewardGp} GP`, "#fb923c");
+        floatText(s.lat, s.lng, `🔧 1차 파손! (완파 가능) +${rewardGp} 골드`, "#fb923c");
         renderSingleStructure(s);
         updateHUD();
         saveLocal();
@@ -2407,7 +2407,7 @@ export function initMyWorld() {
       creditGp(rewardGp);
       const lvUp = gainExp(state.player, rewardExp);
       SFX.kill();
-      floatText(s.lat, s.lng, `💥 완파! +${rewardGp} GP`, "#6ee7b7");
+      floatText(s.lat, s.lng, `💥 완파! +${rewardGp} 골드`, "#6ee7b7");
       if (lvUp > 0) showBanner(`🎉 레벨업! LV.${state.player.level} 달성!`, 4000);
       updateHUD();
       saveLocal();
@@ -2762,7 +2762,7 @@ export function initMyWorld() {
       }
     }
 
-    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 마정석 · 강화서 · 보호 주문서 · 일반/보스 레이드 전용 장비)
+    // 몬스터 드롭 테이블 (물약 · 골드 토큰 · 마정석 · 강화서 · 보호 주문서 · 일반/보스 레이드 전용 장비)
     const drops = rollMonsterDrop(m.tpl.tier || 1, Boolean(m.tpl?.isBoss));
     const totalRawGp = (m.tpl.gp || 0) + (drops.bonusGpToken || 0);
     const huntTax = payLordTaxIfLandless(totalRawGp, "hunt_tax", m.tileKey);
@@ -2776,7 +2776,7 @@ export function initMyWorld() {
       category: "kill",
       icon: "🏆",
       title: `${m.tpl.name} 처치`,
-      detail: `+${netEarnedGp} GP${huntTax.taxGp > 0 ? ` (영주상납 -${huntTax.taxGp} GP)` : ""} · +${m.tpl.exp} EXP`,
+      detail: `+${netEarnedGp} 골드${huntTax.taxGp > 0 ? ` (영주상납 -${huntTax.taxGp} 골드)` : ""} · +${m.tpl.exp} EXP`,
       lat: m.lat,
       lng: m.lng
     });
@@ -2787,10 +2787,10 @@ export function initMyWorld() {
       dropParts.push(`💚포션+${drops.potions}`);
     }
     if (drops.bonusGpToken > 0) {
-      dropParts.push(`🪙토큰+${drops.bonusGpToken}GP`);
+      dropParts.push(`🪙토큰+${drops.bonusGpToken}골드`);
     }
     if (huntTax.taxGp > 0) {
-      dropParts.push(`🏛️세금-${huntTax.taxGp}GP(${huntTax.lordName})`);
+      dropParts.push(`🏛️세금-${huntTax.taxGp}골드(${huntTax.lordName})`);
     }
     if (drops.magicStones > 0) {
       state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + drops.magicStones;
@@ -2829,7 +2829,7 @@ export function initMyWorld() {
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
     const dropTxt = dropParts.length ? ` · ${dropParts.join(" ")}` : "";
-    floatText(m.lat, m.lng, `+${m.tpl.gp} GP${dropTxt}`, "#6ee7b7");
+    floatText(m.lat, m.lng, `+${m.tpl.gp} 골드${dropTxt}`, "#6ee7b7");
     if (lvUp > 0) {
       showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lvUp * 5})`, 4500);
     }
@@ -3251,7 +3251,7 @@ export function initMyWorld() {
     const spec = STRUCTURE_SPECS[structType];
     if (!spec) return;
     if (state.gpBalance < spec.costGp) {
-      notifyError(`GP가 부족합니다! (필요: ${spec.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+      notifyError(`골드가 부족합니다! (필요: ${spec.costGp.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
       return;
     }
     const needStones = Number(spec.magicStoneCost || 0);
@@ -3272,7 +3272,7 @@ export function initMyWorld() {
     document.body.classList.add("placing-mode");
     $("terrModal").classList.remove("open");
     const stoneTag = needStones > 0 ? ` + 💎마정석 ${needStones}개` : "";
-    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} GP${stoneTag}] 내 영지 안 원하는 위치를 클릭하세요!`;
+    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} 골드${stoneTag}] 내 영지 안 원하는 위치를 클릭하세요!`;
     $("placeBar").classList.add("open");
   }
 
@@ -3347,7 +3347,7 @@ export function initMyWorld() {
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
       state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-      notifySpend("🌳 돈나무 묘목 식재 완료! (900 GP가 기존 돈나무들에 1/N 균등 배당 · 최대 10,000 GP)", res.costGp, "buy");
+      notifySpend("🌳 돈나무 묘목 식재 완료! (900 골드가 기존 돈나무들에 1/N 균등 배당 · 최대 10,000 골드)", res.costGp, "buy");
     } else {
       renderSingleStructure(res.structure);
       notifySpend(`${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 건설 완료`, res.costGp, "build");
@@ -3614,7 +3614,7 @@ export function initMyWorld() {
           state.lastShallowInfoAt = now;
           showBanner("🌊 얕은 물에 들어섰습니다. 걸어서 건널 수 있지만 이동 속도가 느려집니다.", 3000);
         }
-        // 말 탑승 중 이동 거리 10m당 -1 GP 차감 (GP 부족 시 자동 하차!)
+        // 말 탑승 중 이동 거리 10m당 -1 골드 차감 (골드 부족 시 자동 하차!)
         if (state.player.mounted && !blockedDeep) {
           const movedM = Math.min(d, stepM);
           state.horseDistAccM = (state.horseDistAccM || 0) + movedM;
@@ -3630,11 +3630,11 @@ export function initMyWorld() {
               state.player.mounted = false;
               state.horseDistAccM = 0;
               if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-              notifyError("GP가 부족하여 말에서 자동 하차했습니다! (말 이동비: 10m당 1 GP)");
+              notifyError("골드가 부족하여 말에서 자동 하차했습니다! (말 이동비: 10m당 1 골드)");
             } else {
               state.gpBalance -= steps10m;
               queueGpDelta(-steps10m);
-              if (animTick % 6 === 0) floatText(state.pos.lat, state.pos.lng, `🐴 -${steps10m} GP`, "#fbbf24");
+              if (animTick % 6 === 0) floatText(state.pos.lat, state.pos.lng, `🐴 -${steps10m} 골드`, "#fbbf24");
             }
           }
           if (animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
@@ -3670,7 +3670,7 @@ export function initMyWorld() {
       if (!entry) return;
 
       if (s.type === "MINE" && entry.extraMarker && entry.minerState) {
-        // 광부 루프: 금광 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+GP/+G) -> 금광 복귀(TO_MINE)
+        // 광부 루프: 금광 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+골드/+G) -> 금광 복귀(TO_MINE)
         const ms = entry.minerState;
         const terr = state.territories[s.tileKey];
         const castleLat = terr?.bounds?.centerLat ?? s.lat;
@@ -3699,7 +3699,7 @@ export function initMyWorld() {
                 s.reserveRemainGp = Math.max(0, mr.remRes - deliverGp);
                 creditGp(deliverGp);
                 state.player.gold = (state.player.gold || 0) + Math.round(deliverGp * 20);
-                floatText(castleLat, castleLng, `⛏️ 광부${mr.miners} 납품 +${deliverGp.toFixed(1)} GP`, "#fde047");
+                floatText(castleLat, castleLng, `⛏️ 광부${mr.miners} 납품 +${deliverGp.toFixed(1)} 골드`, "#fde047");
                 renderSingleStructure(s);
               }
             }
@@ -4112,7 +4112,7 @@ export function initMyWorld() {
       const goldAdd = Math.round(inc.goldPerMin / 6);
       creditGp(gpAdd);
       state.player.gold = (state.player.gold || 0) + goldAdd;
-      floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
+      floatText(state.pos.lat, state.pos.lng, `+${gpAdd} 골드`, "#fde047");
     }
 
     // 60초 주기 DB 골드 저장 + 10초 주기 실시간 멀티플레이어·글로벌거래소·월드보스 레이드 동기화
@@ -4259,11 +4259,11 @@ export function initMyWorld() {
     const ms = ensureMissionState();
     const d = ms.daily;
     return [
-      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 GP · ⚡정탄×30",             gp: 100, exp: 0,   items: { soulshot: 30 } },
-      { id: "d_kill5",  icon: "👹", title: "필드 몬스터 5마리 처치",          cur: d.kills || 0,    goal: 5, rewardTxt: "+250 GP · +350 EXP",              gp: 250, exp: 350, items: {} },
-      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 GP · 💚포션×3",              gp: 150, exp: 0,   items: { hpPotion: 3 } },
-      { id: "d_upg1",   icon: "✨", title: "장비 인챈트 또는 병기 업그레이드", cur: d.upgrades || 0, goal: 1, rewardTxt: "+200 GP · 📜무기서×1 🛡️갑옷서×1", gp: 200, exp: 0,   items: { weaponScroll: 1, armorScroll: 1 } },
-      { id: "d_siege3", icon: "⚔️", title: "적 성 공성 또는 PvP 공격 3회",    cur: d.siegePvp || 0, goal: 3, rewardTxt: "+300 GP · +500 EXP",              gp: 300, exp: 500, items: {} }
+      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 골드 · ⚡정탄×30",             gp: 100, exp: 0,   items: { soulshot: 30 } },
+      { id: "d_kill5",  icon: "👹", title: "필드 몬스터 5마리 처치",          cur: d.kills || 0,    goal: 5, rewardTxt: "+250 골드 · +350 EXP",              gp: 250, exp: 350, items: {} },
+      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 골드 · 💚포션×3",              gp: 150, exp: 0,   items: { hpPotion: 3 } },
+      { id: "d_upg1",   icon: "✨", title: "장비 인챈트 또는 병기 업그레이드", cur: d.upgrades || 0, goal: 1, rewardTxt: "+200 골드 · 📜무기서×1 🛡️갑옷서×1", gp: 200, exp: 0,   items: { weaponScroll: 1, armorScroll: 1 } },
+      { id: "d_siege3", icon: "⚔️", title: "적 성 공성 또는 PvP 공격 3회",    cur: d.siegePvp || 0, goal: 3, rewardTxt: "+300 골드 · +500 EXP",              gp: 300, exp: 500, items: {} }
     ];
   }
 
@@ -4273,12 +4273,12 @@ export function initMyWorld() {
     const c = b.claimed || {};
     // 순차 잠금 + 실제 행동 검증: 이전 단계를 완료·수령해야 다음 단계가 열리고, 과거 기록으로 자동 완료되지 않음!
     return [
-      { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 GP · +400 EXP", gp: 300, exp: 400, items: {} },
-      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 GP · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
-      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 GP · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
-      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 GP · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
-      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 GP · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
-      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 GP · +500 EXP", gp: 350, exp: 500, items: {} }
+      { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
+      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
+      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
+      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
+      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 골드 · +500 EXP", gp: 350, exp: 500, items: {} }
     ];
   }
 
@@ -4348,7 +4348,7 @@ export function initMyWorld() {
           `;
         }).join("")}
         <button class="m-btn gold" id="claimDailyAllClearBtn" type="button" style="margin-top:10px;" ${(!allReady) ? "disabled" : ""}>
-          ${ms.daily.allClearClaimed ? "✅ 일일 미션 올클리어 보너스 수령 완료!" : allReady ? "🏆 올클리어 보너스 수령 (+500 GP · 📜무기서×3 · 🛡️갑옷서×3 · ✨보호서×1)" : `🏆 5개 모두 수령 시 올클리어 보너스 (+500 GP · 📜×3 · 🛡️×3 · ✨×1)`}
+          ${ms.daily.allClearClaimed ? "✅ 일일 미션 올클리어 보너스 수령 완료!" : allReady ? "🏆 올클리어 보너스 수령 (+500 골드 · 📜무기서×3 · 🛡️갑옷서×3 · ✨보호서×1)" : `🏆 5개 모두 수령 시 올클리어 보너스 (+500 골드 · 📜×3 · 🛡️×3 · ✨×1)`}
         </button>
       `;
 
@@ -4382,7 +4382,7 @@ export function initMyWorld() {
         </div>
         <div class="info-box" style="border-color:rgba(56,189,248,0.45);">
           <strong>🌱 마이월드 초보자 핵심 조작법 (완료 ${doneCnt}/${steps.length})</strong><br>
-          • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 GP)<br>
+          • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 골드)<br>
           • <strong>시설 건설 &amp; 수리:</strong> 내 영지(🏰)에서 자유 배치 · 1차 파손 시 완파 전 <strong>🔧 수리</strong> 가능<br>
           • <strong>타 유저 영지 시작 시:</strong> 해당 영주의 <strong>수도(T1 사냥터)</strong>로 이동해 사냥·성장하세요!
         </div>
@@ -4500,7 +4500,7 @@ export function initMyWorld() {
             <div style="display:flex;gap:4px;">
               <button class="m-mini ${equipped ? "eq" : ""}" data-equip="${item.uid}">${equipped ? "장착중" : "장착"}</button>
               <button class="m-mini" data-go-ench="${item.uid}" style="border-color:#c084fc;color:#d8b4fe;">✨인챈트</button>
-              ${equipped ? "" : `<button class="m-mini" data-sell="${item.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${sellGp}GP</button>`}
+              ${equipped ? "" : `<button class="m-mini" data-sell="${item.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${sellGp}골드</button>`}
             </div>
           </div>
         `;
@@ -4512,7 +4512,7 @@ export function initMyWorld() {
             <strong>${meta.icon} ${meta.name}</strong> <small>[${meta.slot.toUpperCase()}]</small><br>
             <small>ATK +${meta.atk} · DEF +${meta.def} · HP +${meta.hp}</small>
           </div>
-          <button class="m-mini" data-buy-gear="${meta.id}">${meta.costGp.toLocaleString()} GP</button>
+          <button class="m-mini" data-buy-gear="${meta.id}">${meta.costGp.toLocaleString()} 골드</button>
         </div>
       `).join("");
 
@@ -4525,47 +4525,47 @@ export function initMyWorld() {
             <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;" alt="HP 회복 빨간 물약" />
             <div>
               <strong>❤️ HP 회복 빨간 물약 — 보유: ${(p.consumables?.hpPotion || 0).toLocaleString()}개</strong><br>
-              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 GP)</small>
+              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 골드)</small>
             </div>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-hp="10">10개(500GP)</button>
-            <button class="m-mini" data-buy-hp="50">50개(2,500GP)</button>
+            <button class="m-mini" data-buy-hp="10">10개(500골드)</button>
+            <button class="m-mini" data-buy-hp="50">50개(2,500골드)</button>
           </div>
         </div>
         <div class="gear-row">
           <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
-          <button class="m-mini" id="buyGreenPotBtn">800 GP</button>
+          <button class="m-mini" id="buyGreenPotBtn">800 골드</button>
         </div>
         <div class="gear-row">
           <div style="display:flex;align-items:center;gap:8px;">
             <img src="${ASSETS.horseReins}" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" />
             <div><strong>🐴 OpenMMO 말고삐</strong><br><small>말 탑승/하차 영구 해금 (이동 속도 ×3 · 60 km/h!)</small></div>
           </div>
-          <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "12,000 GP"}</button>
+          <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "12,000 골드"}</button>
         </div>
-        <div class="sec-lbl" style="margin-top:12px;">⚡ 정탄(개당 10 GP) &amp; 🏹 화살(발당 10 GP) 상점</div>
+        <div class="sec-lbl" style="margin-top:12px;">⚡ 정탄(개당 10 골드) &amp; 🏹 화살(발당 10 골드) 상점</div>
         <div class="gear-row">
           <div>
             <strong>⚡ 정령탄 (정탄) — 보유: ${(p.consumables?.soulshot || 0).toLocaleString()}개</strong><br>
-            <small>공격 시 1개 자동 소비 · 피해 ×1.5 + 폭발 사운드·이펙트! (개당 10 GP)</small>
+            <small>공격 시 1개 자동 소비 · 피해 ×1.5 + 폭발 사운드·이펙트! (개당 10 골드)</small>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-ss="100">100개(1,000GP)</button>
-            <button class="m-mini" data-buy-ss="500">500개(5,000GP)</button>
+            <button class="m-mini" data-buy-ss="100">100개(1,000골드)</button>
+            <button class="m-mini" data-buy-ss="500">500개(5,000골드)</button>
           </div>
         </div>
         <div class="gear-row">
           <div>
             <strong>🏹 화살 — 보유: ${(p.consumables?.arrow || 0).toLocaleString()}발</strong><br>
-            <small>활 무기(사거리 30m) 장착 시 1발씩 소비 (발당 10 GP)</small>
+            <small>활 무기(사거리 30m) 장착 시 1발씩 소비 (발당 10 골드)</small>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-arrow="100">100발(1,000GP)</button>
-            <button class="m-mini" data-buy-arrow="500">500발(5,000GP)</button>
+            <button class="m-mini" data-buy-arrow="100">100발(1,000골드)</button>
+            <button class="m-mini" data-buy-arrow="500">500발(5,000골드)</button>
           </div>
         </div>
-        <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 · 활 상점 (GP 구매)</div>
+        <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 · 활 상점 (골드 구매)</div>
         <div class="info-box" style="margin-bottom:8px;border-color:rgba(250,204,21,0.4);background:rgba(250,204,21,0.08);font-size:0.74rem;color:#fef08a;">
           👑 <strong>보스 레이드 전용 희귀 16종 장비</strong>(드래곤 슬레이어·발할라 신궁·이지스 갑주·발할라 왕관·거울 방패·제국 영주의 인장 등)는 상점 판매 불가 · <strong>보스급 레이드 몬스터(T4~T5)</strong> 사냥 시 낮은 확률로만 획득 가능합니다!
         </div>
@@ -4600,56 +4600,56 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-hp]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buyHp);
-          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 GP
-          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 골드
+          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
           const tax = payLordTaxIfLandless(cost, "shop_tax");
           p.consumables.hpPotion = (p.consumables.hpPotion || 0) + qty;
           renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`❤️ HP 회복 빨간 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.hpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
+          notifySpend(`❤️ HP 회복 빨간 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.hpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
         };
       });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buySs);
-          const cost = qty * 10; // 정탄 개당 10 GP
-          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
+          const cost = qty * 10; // 정탄 개당 10 골드
+          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
           const tax = payLordTaxIfLandless(cost, "shop_tax");
           p.consumables.soulshot = (p.consumables.soulshot || 0) + qty;
           p.soulshotEnabled = true;
           renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
+          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
         };
       });
       body.querySelectorAll("[data-buy-arrow]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buyArrow);
-          const cost = qty * 10; // 화살 발당 10 GP
-          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
+          const cost = qty * 10; // 화살 발당 10 골드
+          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
           const tax = payLordTaxIfLandless(cost, "shop_tax");
           p.consumables.arrow = (p.consumables.arrow || 0) + qty;
           renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
+          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
         };
       });
 
       $("buyGreenPotBtn").onclick = () => {
-        if (state.gpBalance < 800) return notifyError(`GP가 부족합니다! (필요: 800 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        if (state.gpBalance < 800) return notifyError(`골드가 부족합니다! (필요: 800 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
         state.gpBalance -= 800;
         queueGpDelta(-800);
         const tax = payLordTaxIfLandless(800, "shop_tax");
         p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 800, "buy");
+        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, 800, "buy");
       };
       $("buyHorseReinsBtn").onclick = () => {
         if (p.hasHorseReins) return;
-        if (state.gpBalance < 12000) return notifyError(`GP가 부족합니다! (필요: 12,000 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        if (state.gpBalance < 12000) return notifyError(`골드가 부족합니다! (필요: 12,000 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
         state.gpBalance -= 12000;
         queueGpDelta(-12000);
         const tax = payLordTaxIfLandless(12000, "shop_tax");
@@ -4657,7 +4657,7 @@ export function initMyWorld() {
         p.mounted = true;
         state.horseDistAccM = 0;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 GP)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 12000, "mount");
+        notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 골드)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, 12000, "mount");
       };
 
       body.querySelectorAll("[data-equip]").forEach((btn) => {
@@ -4686,7 +4686,7 @@ export function initMyWorld() {
           if (!res.ok) return showBanner(`⚠️ ${res.error}`);
           creditGp(res.gp);
           SFX.coin();
-          showBanner(`💰 [${res.itemName}] 상점 매각 완료! (+${res.gp} GP)`);
+          showBanner(`💰 [${res.itemName}] 상점 매각 완료! (+${res.gp} 골드)`);
           renderRpgModalBody();
           updateHUD();
           saveLocal();
@@ -4700,7 +4700,7 @@ export function initMyWorld() {
             return notifyError("👑 이 장비는 상점에서 구매할 수 없습니다! 보스급 레이드 몬스터 사냥으로만 획득 가능합니다.");
           }
           if (state.gpBalance < meta.costGp) {
-            notifyError(`GP가 부족합니다! (필요: ${meta.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+            notifyError(`골드가 부족합니다! (필요: ${meta.costGp.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
             return;
           }
           state.gpBalance -= meta.costGp;
@@ -4709,7 +4709,7 @@ export function initMyWorld() {
           const newItem = { uid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, itemId: meta.id, enchant: 0 };
           p.inventory.push(newItem);
           equipItem(p, newItem.uid);
-          notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, meta.costGp, "buy");
+          notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, meta.costGp, "buy");
           renderRpgModalBody();
           updateHUD();
           saveLocal();
@@ -4721,9 +4721,9 @@ export function initMyWorld() {
           <div>📜 무기 마법서: <strong style="color:#f97316;">${p.consumables.weaponScroll || 0}장</strong> · 🛡️ 갑옷 마법서: <strong style="color:#38bdf8;">${p.consumables.armorScroll || 0}장</strong></div>
           <div>💎 마정석(공성병기·부활 전용 / <strong>몬스터 사냥으로만 획득</strong>): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
-            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900GP)</button>
-            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900GP)</button>
-            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (1,500GP)</button>
+            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900골드)</button>
+            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900골드)</button>
+            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (1,500골드)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모)
@@ -4740,7 +4740,7 @@ export function initMyWorld() {
             <div class="gear-row">
               <div>
                 <strong>${meta.icon} ${meta.name} <span style="color:#fde047;">+${item.enchant || 0}</span></strong> ${riskTag}<br>
-                <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · ${isW ? "📜무기서" : "🛡️갑옷서"}${info.stoneCost} + ${info.gpCost} GP`}</small>
+                <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · ${isW ? "📜무기서" : "🛡️갑옷서"}${info.stoneCost} + ${info.gpCost} 골드`}</small>
               </div>
               <button class="m-mini" data-ench="${item.uid}" ${info.max ? "disabled" : ""}>${info.max ? "MAX" : "강화"}</button>
             </div>
@@ -4749,7 +4749,7 @@ export function initMyWorld() {
       `;
 
       $("buyWScrollBtn").onclick = () => {
-        if (state.gpBalance < 900) return showBanner("GP가 부족합니다 (900 GP 필요)");
+        if (state.gpBalance < 900) return showBanner("골드가 부족합니다 (900 골드 필요)");
         state.gpBalance -= 900;
         queueGpDelta(-900);
         payLordTaxIfLandless(900, "shop_tax");
@@ -4757,7 +4757,7 @@ export function initMyWorld() {
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyAScrollBtn").onclick = () => {
-        if (state.gpBalance < 900) return showBanner("GP가 부족합니다 (900 GP 필요)");
+        if (state.gpBalance < 900) return showBanner("골드가 부족합니다 (900 골드 필요)");
         state.gpBalance -= 900;
         queueGpDelta(-900);
         payLordTaxIfLandless(900, "shop_tax");
@@ -4765,7 +4765,7 @@ export function initMyWorld() {
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
-        if (state.gpBalance < 1500) return showBanner("GP가 부족합니다 (1,500 GP 필요)");
+        if (state.gpBalance < 1500) return showBanner("골드가 부족합니다 (1,500 골드 필요)");
         state.gpBalance -= 1500;
         queueGpDelta(-1500);
         payLordTaxIfLandless(1500, "shop_tax");
@@ -5023,7 +5023,7 @@ export function initMyWorld() {
     const cCost = getCastleUpgradeCostGp(cLv);
     const castleUpgHtml = isMine
       ? `<button class="m-btn gold" id="upgradeCastleBtn" type="button" style="margin-bottom:10px;" ${cLv >= MAX_CASTLE_LEVEL ? "disabled" : ""}>
-           ${cLv >= MAX_CASTLE_LEVEL ? `👑 캐슬 최대 레벨 달성 (Lv.${MAX_CASTLE_LEVEL} · ❤️${terr.castleMaxHp.toLocaleString()})` : `⬆️ 캐슬 업그레이드 (Lv.${cLv} → Lv.${cLv + 1} · ${cCost.toLocaleString()} GP · ❤️+60,000 HP)`}
+           ${cLv >= MAX_CASTLE_LEVEL ? `👑 캐슬 최대 레벨 달성 (Lv.${MAX_CASTLE_LEVEL} · ❤️${terr.castleMaxHp.toLocaleString()})` : `⬆️ 캐슬 업그레이드 (Lv.${cLv} → Lv.${cLv + 1} · ${cCost.toLocaleString()} 골드 · ❤️+60,000 HP)`}
          </button>`
       : "";
 
@@ -5068,7 +5068,7 @@ export function initMyWorld() {
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
               <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp.toLocaleString()} GP${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
           </div>
         `;
       }).join("");
@@ -5123,7 +5123,7 @@ export function initMyWorld() {
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     const inc = calcIncomePerMinute(state, state.userId);
     $("empireSummary").innerHTML = `
-      보유 영지: <strong style="color:#fde047;">${myTiles.length}개</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} GP / +${inc.goldPerMin} G</strong><br>
+      보유 영지: <strong style="color:#fde047;">${myTiles.length}개</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
       월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> (먼저 심은 나무일수록 가치·단계 상승!)
     `;
     const adminSectionHtml = state.isAdmin
@@ -5262,7 +5262,7 @@ export function initMyWorld() {
     const cs = getCombatStructureStats(unit);
     const summonCost = cs.summonCostGp || Math.max(10, Math.round((STRUCTURE_SPECS[unit.type]?.costGp || 300) * 0.1));
     if (state.gpBalance < summonCost) {
-      if (!silent) notifyError(`소환 GP가 부족합니다! (필요: ${summonCost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+      if (!silent) notifyError(`소환 골드가 부족합니다! (필요: ${summonCost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
       return { ok: false, costGp: 0 };
     }
     state.gpBalance -= summonCost;
@@ -5327,12 +5327,12 @@ export function initMyWorld() {
     if (repAllBtn) {
       repAllBtn.disabled = repairList.length === 0;
       repAllBtn.textContent = repairList.length > 0
-        ? `🔧 파손/손상 병기 전체 수리 (${repairList.length}기 · ${totalRepairCost.toLocaleString()} GP)`
+        ? `🔧 파손/손상 병기 전체 수리 (${repairList.length}기 · ${totalRepairCost.toLocaleString()} 골드)`
         : "✅ 모든 병기·병력 내구도 100% (수리 불필요)";
       repAllBtn.onclick = () => {
         if (repairList.length === 0) return;
         if (state.gpBalance < totalRepairCost) {
-          return notifyError(`전체 수리 GP가 부족합니다! (필요: ${totalRepairCost.toLocaleString()} GP)`);
+          return notifyError(`전체 수리 골드가 부족합니다! (필요: ${totalRepairCost.toLocaleString()} 골드)`);
         }
         let repaired = 0;
         let spent = 0;
@@ -5365,7 +5365,7 @@ export function initMyWorld() {
               ? `<span style="color:#38bdf8;">📍 내 위치 소환됨</span>`
               : `<span style="color:#86efac;">🏰 본진 대기</span>`;
           const repairBtnHtml = cs.repairCostGp > 0
-            ? `<button class="m-mini" style="border-color:#fb923c;color:#fed7aa;background:rgba(249,115,22,0.22);" data-repair-idx="${idx}">🔧 ${cs.repairCostGp}GP</button>`
+            ? `<button class="m-mini" style="border-color:#fb923c;color:#fed7aa;background:rgba(249,115,22,0.22);" data-repair-idx="${idx}">🔧 ${cs.repairCostGp}골드</button>`
             : "";
           return `
             <div class="gear-row">
@@ -5375,7 +5375,7 @@ export function initMyWorld() {
               </div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                 ${repairBtnHtml}
-                <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환 (${cs.summonCostGp}GP)</button>
+                <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환 (${cs.summonCostGp}골드)</button>
                 <button class="m-mini" style="border-color:#34d399;color:#6ee7b7;background:rgba(16,185,129,0.16);" data-recall-idx="${idx}">🏰 본진</button>
               </div>
             </div>
@@ -5425,14 +5425,14 @@ export function initMyWorld() {
     const summonableUnits = units.filter((u) => !u.isWreck);
     const totalSummonCost = summonableUnits.reduce((acc, u) => acc + getCombatStructureStats(u).summonCostGp, 0);
     $("summonAllArmyBtn").textContent = summonableUnits.length > 0
-      ? `⚡ 전체 소환 (${totalSummonCost.toLocaleString()} GP)`
+      ? `⚡ 전체 소환 (${totalSummonCost.toLocaleString()} 골드)`
       : "⚡ 전체 내 위치 소환";
     $("summonAllArmyBtn").onclick = () => {
       const allow = canSummonArmyHere();
       if (!allow.ok) return notifyError(allow.error);
       if (summonableUnits.length === 0) return notifyError("소환 가능한 병력이 없습니다!");
       if (state.gpBalance < totalSummonCost) {
-        return notifyError(`전체 소환 GP가 부족합니다! (필요: ${totalSummonCost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        return notifyError(`전체 소환 골드가 부족합니다! (필요: ${totalSummonCost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
       }
       let okCnt = 0;
       let spent = 0;
@@ -5663,7 +5663,7 @@ export function initMyWorld() {
   if (exitHubBtn) {
     exitHubBtn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      showFrontToast("🪙 GP 거래기록 정산 중...", "info", 2000);
+      showFrontToast("🪙 골드 거래기록 정산 중...", "info", 2000);
       await Promise.allSettled([flushGpDeltaToDb(true, true), syncProfileToSupabase()]);
       window.location.href = exitHubBtn.getAttribute("href") || "../games.html";
     });
@@ -5691,7 +5691,7 @@ export function initMyWorld() {
     if (!bar || !txt) return;
     const enchTag = Number(listing.enchant || 0) > 0 ? ` +${listing.enchant}` : "";
     const msgPart = listing.ad_message ? ` "${listing.ad_message}"` : "";
-    txt.textContent = `📢 [글로벌 광고] ${listing.seller_name}:${msgPart} — ${listing.item_icon || "⚔️"} ${listing.item_name}${enchTag} (${Number(listing.price_gp || 0).toLocaleString()} GP)`;
+    txt.textContent = `📢 [글로벌 광고] ${listing.seller_name}:${msgPart} — ${listing.item_icon || "⚔️"} ${listing.item_name}${enchTag} (${Number(listing.price_gp || 0).toLocaleString()} 골드)`;
     bar.classList.add("open");
     SFX.drop();
     if (globalAdHideTimer) clearTimeout(globalAdHideTimer);
@@ -5731,7 +5731,7 @@ export function initMyWorld() {
         }
       }
 
-      // 내가 등록한 매물이 다른 유저에게 팔렸는지 확인 → GP 동기화 + 알림!
+      // 내가 등록한 매물이 다른 유저에게 팔렸는지 확인 → 골드 동기화 + 알림!
       if (state.authenticated && state.userId && state.userId !== "local_player") {
         const { data: soldRows } = await supabase
           .from("myworld_gear_market")
@@ -5759,7 +5759,7 @@ export function initMyWorld() {
             }
             SFX.enchantOk();
             const enchTag = Number(newlySold.enchant || 0) > 0 ? ` +${newlySold.enchant}` : "";
-            showBanner(`💰 [글로벌 매각 완료!] ${newlySold.buyer_name || "구매자"}님이 내 ${newlySold.item_name}${enchTag}을(를) ${Number(newlySold.price_gp).toLocaleString()} GP에 구매했습니다!`, 6500);
+            showBanner(`💰 [글로벌 매각 완료!] ${newlySold.buyer_name || "구매자"}님이 내 ${newlySold.item_name}${enchTag}을(를) ${Number(newlySold.price_gp).toLocaleString()} 골드에 구매했습니다!`, 6500);
             updateHUD();
             saveLocal();
           }
@@ -5799,7 +5799,7 @@ export function initMyWorld() {
                 ${adLine}
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-                <strong style="color:#fde047;font-size:0.84rem;">🪙 ${Number(l.price_gp).toLocaleString()} GP</strong>
+                <strong style="color:#fde047;font-size:0.84rem;">🪙 ${Number(l.price_gp).toLocaleString()} 골드</strong>
                 ${isMine
                   ? `<button class="m-mini" data-mkt-cancel="${l.id}" style="border-color:#f97316;color:#fdba74;">↩️ 등록 취소</button>`
                   : `<button class="m-mini eq" data-mkt-buy="${l.id}">🛒 구매</button>`
@@ -5841,7 +5841,7 @@ export function initMyWorld() {
           const listing = marketListings.find((x) => x.id === btn.dataset.mktBuy);
           if (!listing) return;
           if (state.gpBalance < Number(listing.price_gp)) {
-            return notifyError(`GP가 부족합니다! (필요: ${Number(listing.price_gp).toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+            return notifyError(`골드가 부족합니다! (필요: ${Number(listing.price_gp).toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
           }
           btn.disabled = true;
           await flushGpDeltaToDb(true);
@@ -5865,7 +5865,7 @@ export function initMyWorld() {
           });
           SFX.buy();
           const enchTag = Number(data.enchant || 0) > 0 ? ` +${data.enchant}` : "";
-          showBanner(`🛒 [${data.item_name}${enchTag}] 글로벌 거래소 구매 완료! (-${Number(data.price_gp).toLocaleString()} GP · 인벤토리 지급)`, 5500);
+          showBanner(`🛒 [${data.item_name}${enchTag}] 글로벌 거래소 구매 완료! (-${Number(data.price_gp).toLocaleString()} 골드 · 인벤토리 지급)`, 5500);
           await fetchGlobalMarketListings(false);
           updateHUD();
           saveLocal();
@@ -5887,7 +5887,7 @@ export function initMyWorld() {
         ? `
           <div class="info-box" style="border-color:#c084fc;background:rgba(124,58,237,0.14);">
             <div style="font-weight:900;color:#f5d0fe;margin-bottom:6px;">📢 선택된 장비: ${selMeta.icon} ${selMeta.name}${selItem.enchant > 0 ? ` <span style="color:#fde047;">+${selItem.enchant}</span>` : ""}</div>
-            <label style="font-size:0.75rem;color:#cbd5e1;display:block;margin-bottom:3px;">판매 가격 (GP)</label>
+            <label style="font-size:0.75rem;color:#cbd5e1;display:block;margin-bottom:3px;">판매 가격 (골드)</label>
             <input type="number" id="marketPriceInput" class="input-box" min="10" max="100000000" step="10" value="${suggestPrice}" style="margin-bottom:8px;" />
             <label style="font-size:0.75rem;color:#cbd5e1;display:block;margin-bottom:3px;">글로벌 광고 문구 (전 세계 접속 유저 상단 배너로 실시간 송출!)</label>
             <input type="text" id="marketAdInput" class="input-box" maxlength="80" placeholder="예: 초특가 급처! ${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""} 선착순 판매합니다!" style="margin-bottom:8px;" />
@@ -5928,7 +5928,7 @@ export function initMyWorld() {
           const priceGp = Math.floor(Number($("marketPriceInput")?.value || 0));
           const adMsg = ($("marketAdInput")?.value || "").trim().slice(0, 80) || `${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""} 급처 판매합니다!`;
           if (!Number.isFinite(priceGp) || priceGp < 10) {
-            return notifyError("판매 가격은 최소 10 GP 이상으로 입력해 주세요.");
+            return notifyError("판매 가격은 최소 10 골드 이상으로 입력해 주세요.");
           }
           subBtn.disabled = true;
           const { data, error } = await supabase.rpc("myworld_list_gear_for_sale", {
@@ -5959,7 +5959,7 @@ export function initMyWorld() {
             price_gp: priceGp,
             ad_message: adMsg
           });
-          showBanner(`📢 [${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""}] 글로벌 광고 송출 및 거래소 등록 완료! (${priceGp.toLocaleString()} GP)`, 5500);
+          showBanner(`📢 [${selMeta.name}${selItem.enchant > 0 ? ` +${selItem.enchant}` : ""}] 글로벌 광고 송출 및 거래소 등록 완료! (${priceGp.toLocaleString()} 골드)`, 5500);
           activeMarketTab = "browse";
           $("marketTabs")?.querySelectorAll("[data-mkt]").forEach((b) => b.classList.toggle("active", b.dataset.mkt === "browse"));
           await fetchGlobalMarketListings(false);
@@ -6434,9 +6434,9 @@ export function initMyWorld() {
       if (state.gpBalance >= 40) {
         state.gpBalance -= 40;
         state.player.consumables.hpPotion = 5;
-        showBanner("💚 HP 포션 5개를 40 GP로 보급했습니다!");
+        showBanner("💚 HP 포션 5개를 40 골드로 보급했습니다!");
       } else {
-        showBanner("포션과 GP가 부족합니다.");
+        showBanner("포션과 골드가 부족합니다.");
         return;
       }
     }
@@ -6454,7 +6454,7 @@ export function initMyWorld() {
     const curGreen = state.player.consumables?.greenPotion || 0;
     if (curGreen <= 0) {
       openRpgModal("inventory");
-      return notifyError("🧪 초록 물약이 부족합니다! 장비/매각 상점에서 구매하세요 (3개 80 GP)");
+      return notifyError("🧪 초록 물약이 부족합니다! 장비/매각 상점에서 구매하세요 (3개 80 골드)");
     }
     state.player.consumables.greenPotion = curGreen - 1;
     state.player.greenBuffUntil = Date.now() + 60000;
@@ -6471,7 +6471,7 @@ export function initMyWorld() {
     const cnt = state.player.consumables?.soulshot || 0;
     if (cnt <= 0) {
       openRpgModal("inventory");
-      return showBanner("⚡ 정탄이 없습니다! 장비/매각 탭에서 개당 1 GP에 구매하세요!");
+      return showBanner("⚡ 정탄이 없습니다! 장비/매각 탭에서 개당 1 골드에 구매하세요!");
     }
     state.player.soulshotEnabled = state.player.soulshotEnabled === false ? true : false;
     SFX.click();
@@ -6484,19 +6484,19 @@ export function initMyWorld() {
     if (!state.player) return;
     if (!state.player.hasHorseReins) {
       openRpgModal("inventory");
-      showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 GP)를 구매하면 말에 탑승(속도 ×3 · 10m당 1 GP)할 수 있습니다!");
+      showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 골드)를 구매하면 말에 탑승(속도 ×3 · 10m당 1 골드)할 수 있습니다!");
       return;
     }
     if (!state.player.mounted) {
       if (state.gpBalance < 1) {
-        return notifyError(`GP가 부족하여 말을 탈 수 없습니다! (10m당 1 GP 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        return notifyError(`골드가 부족하여 말을 탈 수 없습니다! (10m당 1 골드 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
       }
       state.horseDistAccM = 0;
     }
     state.player.mounted = !state.player.mounted;
     SFX.mount();
     if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-    showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h · 10m당 -1 GP 소모)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
+    showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h · 10m당 -1 골드 소모)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
     updateHUD();
     saveLocal();
   };
