@@ -2395,6 +2395,7 @@ export function initMyWorld() {
             </div>
             <div style="display:flex;gap:4px;">
               <button class="m-mini ${equipped ? "eq" : ""}" data-equip="${item.uid}">${equipped ? "장착중" : "장착"}</button>
+              <button class="m-mini" data-go-ench="${item.uid}" style="border-color:#c084fc;color:#d8b4fe;">✨인챈트</button>
               ${equipped ? "" : `<button class="m-mini" data-sell="${item.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${sellGp}GP</button>`}
             </div>
           </div>
@@ -2457,6 +2458,13 @@ export function initMyWorld() {
           renderRpgModalBody();
           updateHUD();
           saveLocal();
+        };
+      });
+
+      body.querySelectorAll("[data-go-ench]").forEach((btn) => {
+        btn.onclick = () => {
+          SFX.click();
+          openRpgModal("enchant");
         };
       });
 
