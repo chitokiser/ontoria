@@ -369,6 +369,19 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
+  async function syncProfileToSupabase() {
+    if (!state.authenticated || !supabase || !state.player?.created) return;
+    try {
+      await supabase.rpc("myworld_sync_profile", {
+        p_char_name: state.player.charName,
+        p_char_class: state.player.charClass || "valkyrie_knight",
+        p_level: state.player.level || 1,
+        p_flag_preset: state.player.flagPreset || "🚩",
+        p_flag_image: state.player.flagImage || null
+      });
+    } catch (_) {}
+  }
+
   async function trySupabaseAuth() {
     if (!isConfigured || !supabase) return;
     try {
@@ -395,6 +408,7 @@ export function initMyWorld() {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
       });
 
+      await syncProfileToSupabase();
       await syncPublicTerritoriesAndAlerts();
 
       // Supabase Realtime: 내 영지가 공격받거나 점령당하면 실시간 즉시 경보!
@@ -984,7 +998,8 @@ export function initMyWorld() {
           p_center_lat: res.territory.bounds.centerLat,
           p_center_lng: res.territory.bounds.centerLng,
           p_flag_preset: state.player?.flagPreset || "🚩",
-          p_flag_image: state.player?.flagImage || null
+          p_flag_image: state.player?.flagImage || null,
+          p_owner_name: state.player?.charName || null
         });
       } catch (_) {}
     }
@@ -2411,6 +2426,7 @@ export function initMyWorld() {
       $("charCreateModal").classList.remove("open");
       startWorldAfterChar();
       saveLocal();
+      syncProfileToSupabase();
     };
   }
 
