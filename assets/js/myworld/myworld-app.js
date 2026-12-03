@@ -2330,7 +2330,7 @@ export function initMyWorld() {
     setTimeout(() => {
       proj.remove();
       if (!target.dead) {
-        const dmg = STRUCTURE_SPECS[struct.type].dmg;
+        const dmg = getCombatStructureStats(struct).dmg || STRUCTURE_SPECS[struct.type].dmg;
         target.hp -= dmg;
         floatText(target.lat, target.lng, `-${dmg}`, isCannon ? "#f97316" : "#c084fc");
         if (target.hp <= 0) killMonster(target);
@@ -3217,16 +3217,17 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0, SHOP: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
 
+    const guardTotal = counts.GUARD + counts.GUARD_AXE + counts.GUARD_PALADIN;
     $("terrModalTitle").textContent = `${terr.isCapital ? "👑 본진(수도)" : "🏰 영지 관리"} [${curKey}]`;
     $("terrModalInfo").innerHTML = `
       <div>소유 영주: <strong style="color:${isMine ? "#fde047" : "#fb7185"};">${terr.ownerName}</strong> · 타일 크기: <strong>${(lenM / 1000).toFixed(2)} km × ${(lenM / 1000).toFixed(2)} km</strong> (${lenM}m)</div>
       <div>지형 구분: <strong>${tMeta.icon} ${tMeta.label}</strong> — <small>${tMeta.desc}</small></div>
-      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${counts.GUARD} · 🏪${counts.SHOP}</div>
+      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
     `;
 
     const cLv = terr.castleLevel || 1;

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>마이월드 (My World) — ONETORIA GPS 영지 전략 시뮬레이션 RPG</title>
   <meta name="description" content="실제 Google Maps 기반 Level-15 영지 정복, 돈나무 가치 진화, 금광·광부, 해안 항구 무역, 타워 디펜스, OpenMMO 인챈트 RPG — 마이월드." />
   <meta name="robots" content="index, follow" />
@@ -29,7 +29,7 @@
 
     /* Top-Left Valkyrie RPG HUD */
     .hud-tl {
-      position: fixed; top: 10px; left: 10px; z-index: 1000;
+      position: fixed; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); z-index: 1000;
       width: 222px; padding: 9px 11px; border-radius: 14px;
       background: rgba(10, 15, 28, 0.9); backdrop-filter: blur(10px);
       border: 1px solid rgba(250, 204, 21, 0.35);
@@ -71,7 +71,7 @@
 
     /* Top-Right GP Pill & Vertical Tool Dock */
     .hud-tr {
-      position: fixed; top: 10px; right: 10px; z-index: 1000;
+      position: fixed; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); z-index: 1000;
       display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
     }
     .gp-pill {
@@ -98,7 +98,7 @@
 
     /* Bottom-Center Action & Skill Dock */
     .skill-dock {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 1000;
+      position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 1000;
       display: flex; align-items: center; gap: 6px;
       padding: 7px 10px; border-radius: 16px;
       background: rgba(10, 15, 28, 0.92); backdrop-filter: blur(12px);
@@ -110,8 +110,9 @@
       position: relative; width: 44px; height: 44px; flex-shrink: 0;
       border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.16);
       background: rgba(30, 41, 59, 0.9); color: #fff; font-size: 20px;
-      display: grid; place-items: center; cursor: pointer;
+      display: grid; place-items: center; cursor: pointer; transition: transform 0.12s;
     }
+    .slot-btn:active { transform: scale(0.95); }
     .slot-btn:hover { border-color: #facc15; }
     .slot-btn.cd { opacity: 0.45; }
     .slot-badge {
@@ -303,9 +304,10 @@
     .m-mini.eq { background: #10b981; border-color: #10b981; color: #04120c; }
     .m-mini:disabled { opacity: 0.4; cursor: default; }
     .m-btn {
-      width: 100%; padding: 10px 12px; border-radius: 10px; border: none; cursor: pointer;
-      font-weight: 800; font-size: 0.85rem; margin-top: 6px;
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: none; cursor: pointer;
+      font-weight: 800; font-size: 0.88rem; margin-top: 6px; transition: transform 0.12s;
     }
+    .m-btn:active { transform: scale(0.97); }
     .m-btn.gold { background: linear-gradient(135deg, #facc15, #d97706); color: #050a14; }
     .m-btn.ghost { background: rgba(255, 255, 255, 0.09); color: #e2e8f0; }
     .class-card {
@@ -318,9 +320,9 @@
     .class-card p { font-size: 0.75rem; color: #cbd5e1; margin-bottom: 4px; }
     .class-stats { font-size: 0.72rem; font-family: "JetBrains Mono", monospace; color: #fde047; }
     .input-box {
-      width: 100%; padding: 9px 12px; border-radius: 10px; margin-bottom: 10px;
+      width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
       border: 1px solid rgba(255,255,255,0.2); background: rgba(4, 8, 18, 0.85);
-      color: #fff; font-size: 0.88rem; font-weight: 700;
+      color: #fff; font-size: 16px; font-weight: 700;
     }
     .enchant-msg { font-size: 0.82rem; font-weight: 800; text-align: center; min-height: 20px; margin-bottom: 6px; }
 
@@ -341,9 +343,12 @@
     body.placing-mode #realMap { cursor: crosshair !important; }
 
     @media (max-width: 560px) {
-      .hud-tl { width: 186px; padding: 7px 9px; }
-      .top-banner { top: auto; bottom: 68px; max-width: 92vw; font-size: 10.5px; }
-      .slot-btn { width: 40px; height: 40px; font-size: 18px; }
+      .hud-tl { width: 176px; padding: 7px 9px; font-size: 11px; }
+      .top-banner { top: auto; bottom: calc(70px + env(safe-area-inset-bottom)); max-width: 92vw; font-size: 11px; }
+      .slot-btn { width: 42px; height: 42px; font-size: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
@@ -518,12 +523,11 @@
     <div class="modal-card">
       <h3>📘 마이월드 (My World) 플레이 &amp; 개발 가이드</h3>
       <div class="info-box">
-        <strong>1. 영지 정복 &amp; 수도(본진):</strong> 접속한 GPS 위치의 T1 성을 공격해 점령하면 본진으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다.<br><br>
-        <strong>2. 인접 영지 확장 &amp; PvP 점령:</strong> 내 영지와 인접한 AI 영지(티어 점진 상승) 또는 다른 유저 영지로 이동해 사냥·점령할 수 있습니다. 타 유저 영지를 점령하면 그 영지의 <strong>모든 자원(돈나무·금광·타워·항구)이 내 소유</strong>가 됩니다.<br><br>
-        <strong>3. 돈나무 성장 정책:</strong> 한 영지당 <strong>돈나무 최대 50그루, 금광 최대 4개</strong>. 신규 영지 점령만으로는 성장하지 않으며, 나를 포함한 누군가가 상점에서 <strong>1,000 GP</strong>로 새 묘목을 구매할 때마다 기존 돈나무가 <strong>+100 GP씩</strong> 성장하며 이미지가 <code>1.png → 11.png</code>로 진화합니다.<br><br>
-        <strong>4. 바다·강·호수 &amp; 항구 무역:</strong> 바다(해안) 또는 강 인접 영지에는 항구를 세워 무역선으로 지속 GP를 벌 수 있습니다.<br><br>
-        <strong>5. GPS 현장 2배 버프:</strong> 실제 내 GPS 위치의 영지 안에서 전투하면 <strong>전투력이 2배</strong> 상승합니다.<br><br>
-        <strong>6. 타일 공식 (Zoom 15):</strong> <code>(40,075,016.686 × cos(위도)) / 2^15</code> ≈ 1.22 km × 1.22 km.<br>
+        <strong>1. 필수 GPS 접속 &amp; 본진(수도) 정복:</strong> 위치(GPS) 권한 허용 후 접속 위치의 첫 성을 점령하면 본진(수도)으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다. (추가 점령 시 미지급)<br><br>
+        <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 GP</strong>가 소모됩니다.<br><br>
+        <strong>3. 2단계 파괴(수리) &amp; 전 병기 업그레이드:</strong> 타워·이동식 대포·공성 투석기·경비대는 1차 파손 시 완파 전 <strong>🔧 수리</strong>로 재사용 가능하며, 모든 생산 병기·타워는 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
+        <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 GP</strong> 돈나무 묘목 구매 시 기존 모든 돈나무가 <strong>+100 GP씩</strong> 성장(<code>1~11.png</code>)합니다. 무역항은 새 항구(800 GP) 개설 또는 선박(무역선 300 GP / 고깃배 180 GP, 최대 20대) 건조 시 <strong>금액의 1/10 GP</strong>가 배당으로 누적됩니다.<br><br>
+        <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br>
         전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
       </div>
       <button class="m-btn gold" id="closeGuideBtn" type="button">확인</button>
@@ -531,9 +535,10 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203aa";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ab";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
+  <script src="../assets/js/pwa.js" defer></script>
 </body>
 </html>

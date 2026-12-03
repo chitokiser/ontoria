@@ -263,3 +263,195 @@ begin
   );
 end;
 $$;
+
+
+-- ============================================================
+-- v2.0.9 ~ v2.3.4 Schema & RPC Extensions (Idempotent Sync)
+-- ============================================================
+
+alter table public.myworld_players
+  add column if not exists flag_preset text default '🚩',
+  add column if not exists flag_image text,
+  add column if not exists is_mounted boolean not null default false;
+
+alter table public.myworld_territories
+  add column if not exists castle_level int not null default 1,
+  add column if not exists owner_flag_preset text default '🚩',
+  add column if not exists owner_flag_image text;
+
+alter table public.myworld_structures
+  add column if not exists reserve_max_gp numeric(14,2),
+  add column if not exists reserve_remain_gp numeric(14,2),
+  add column if not exists miners int not null default 1,
+  add column if not exists is_deleted boolean not null default false;
+
+create table if not exists public.myworld_alerts (
+  id bigserial primary key,
+  user_id uuid not null,
+  alert_type text not null,
+  tile_key text not null,
+  attacker_name text not null,
+  message text not null,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.myworld_alerts enable row level security;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies where schemaname = 'public' and tablename = 'myworld_alerts' and policyname = 'myworld_alerts_own_read'
+  ) then
+    create policy myworld_alerts_own_read on public.myworld_alerts for select using (auth.uid() = user_id);
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname = 'public' and tablename = 'myworld_alerts' and policyname = 'myworld_alerts_own_update'
+  ) then
+    create policy myworld_alerts_own_update on public.myworld_alerts for update using (auth.uid() = user_id);
+  end if;
+end $$;
+
+-- Realtime publication sync (myworld_players, myworld_structures, myworld_alerts, myworld_territories)
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'myworld_players') then
+    alter publication supabase_realtime add table public.myworld_players;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'myworld_structures') then
+    alter publication supabase_realtime add table public.myworld_structures;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'myworld_alerts') then
+    alter publication supabase_realtime add table public.myworld_alerts;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'myworld_territories') then
+    alter publication supabase_realtime add table public.myworld_territories;
+  end if;
+end $$;
+
+-- 60s Batch GP Flush RPC
+create or replace function public.myworld_flush_gp_delta(p_delta numeric)
+returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clamped numeric := greatest(-5000, least(5000, coalesce(p_delta, 0)));
+  v_new_bal numeric;
+begin
+  if v_uid is null or v_clamped = 0 then
+    return jsonb_build_object('ok', false);
+  end if;
+  update public.economy_accounts
+  set gp_balance = greatest(0, gp_balance + v_clamped), updated_at = now()
+  where user_id = v_uid
+  returning gp_balance into v_new_bal;
+  return jsonb_build_object('ok', true, 'gp_balance', v_new_bal);
+end;
+$$;
+
+-- Live Multiplayer Presence Sync RPC
+create or replace function public.myworld_update_presence(
+  p_lat double precision,
+  p_lng double precision,
+  p_hp int default null,
+  p_max_hp int default null,
+  p_level int default null,
+  p_char_name text default null,
+  p_is_mounted boolean default false
+) returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_cur_hp int;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false);
+  end if;
+  select hp into v_cur_hp from public.myworld_players where user_id = v_uid;
+  update public.myworld_players
+  set last_lat = p_lat,
+      last_lng = p_lng,
+      max_hp = coalesce(p_max_hp, max_hp),
+      level = coalesce(p_level, level),
+      char_name = coalesce(nullif(trim(p_char_name), ''), char_name),
+      is_mounted = coalesce(p_is_mounted, false),
+      hp = case
+        when v_cur_hp is not null and p_hp is not null and v_cur_hp < p_hp - 5 then v_cur_hp
+        else coalesce(p_hp, hp)
+      end,
+      updated_at = now()
+  where user_id = v_uid
+  returning hp into v_cur_hp;
+  return jsonb_build_object('ok', true, 'hp', v_cur_hp);
+end;
+$$;
+
+-- Real-time Server-Validated PvP Attack RPC
+create or replace function public.myworld_pvp_attack(
+  p_target_user_id uuid,
+  p_damage int,
+  p_attacker_name text default '적 영주',
+  p_attacker_lat double precision default null,
+  p_attacker_lng double precision default null
+) returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_hp int;
+  v_max_hp int;
+  v_tlat double precision;
+  v_tlng double precision;
+  v_dist_m double precision := 0;
+  v_dmg int := greatest(1, least(coalesce(p_damage, 100), 5000));
+  v_new_hp int;
+begin
+  if v_uid is null or p_target_user_id is null or p_target_user_id = v_uid then
+    return jsonb_build_object('ok', false, 'reason', 'invalid');
+  end if;
+
+  if p_attacker_lat is not null and p_attacker_lng is not null then
+    update public.myworld_players
+    set last_lat = p_attacker_lat, last_lng = p_attacker_lng, updated_at = now()
+    where user_id = v_uid;
+  end if;
+
+  select hp, max_hp, last_lat, last_lng
+    into v_hp, v_max_hp, v_tlat, v_tlng
+  from public.myworld_players
+  where user_id = p_target_user_id
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if p_attacker_lat is not null and p_attacker_lng is not null and v_tlat is not null and v_tlng is not null then
+    v_dist_m := 6371000.0 * 2.0 * asin(sqrt(
+      power(sin(radians(v_tlat - p_attacker_lat) / 2.0), 2) +
+      cos(radians(p_attacker_lat)) * cos(radians(v_tlat)) *
+      power(sin(radians(v_tlng - p_attacker_lng) / 2.0), 2)
+    ));
+    if v_dist_m > 130.0 then
+      return jsonb_build_object('ok', false, 'reason', 'too_far', 'distanceM', round(v_dist_m));
+    end if;
+  end if;
+
+  v_new_hp := greatest(0, coalesce(v_hp, 1000) - v_dmg);
+  update public.myworld_players
+  set hp = v_new_hp, updated_at = now()
+  where user_id = p_target_user_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'targetHp', v_new_hp,
+    'maxHp', coalesce(v_max_hp, 1000),
+    'killed', (v_new_hp <= 0)
+  );
+end;
+$$;
