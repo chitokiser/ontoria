@@ -339,6 +339,14 @@ export function initMyWorld() {
             existing.flagImage = row.flag_image || existing.flagImage;
           }
         });
+        // 수도(본진) 함락 시 남은 내 영지가 있으면 자동으로 새 수도(천도) 지정!
+        const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+        if (myOwned.length > 0 && !myOwned.some((t) => t.isCapital)) {
+          const nextCap = myOwned.sort((a, b) => (a.conqueredAt || 0) - (b.conqueredAt || 0))[0];
+          nextCap.isCapital = true;
+          saveLocal();
+          showBanner(`👑 기존 수도가 함락되어 영지 [${nextCap.tileKey}]로 자동 천도(새 본진 지정)되었습니다!`, 6000);
+        }
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
       }
 
@@ -1996,6 +2004,14 @@ export function initMyWorld() {
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         if (now > state.pos.animUntil) state.pos.anim = "idle";
+        // 수도(본진) 함락 시 남은 내 영지가 있으면 자동으로 새 수도(천도) 지정!
+        const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+        if (myOwned.length > 0 && !myOwned.some((t) => t.isCapital)) {
+          const nextCap = myOwned.sort((a, b) => (a.conqueredAt || 0) - (b.conqueredAt || 0))[0];
+          nextCap.isCapital = true;
+          saveLocal();
+          showBanner(`👑 기존 수도가 함락되어 영지 [${nextCap.tileKey}]로 자동 천도(새 본진 지정)되었습니다!`, 6000);
+        }
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
         updateBannerDefault();
 
@@ -2959,7 +2975,15 @@ export function initMyWorld() {
         if (centerMap || ownedCount === 0) {
           teleportPlayerTo(lat, lng, "📍 실제 내 GPS 위치로 즉시 이동 완료! 이 영지 내에서 전투력 2배 버프가 적용됩니다.");
         } else {
-          ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+          // 수도(본진) 함락 시 남은 내 영지가 있으면 자동으로 새 수도(천도) 지정!
+        const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+        if (myOwned.length > 0 && !myOwned.some((t) => t.isCapital)) {
+          const nextCap = myOwned.sort((a, b) => (a.conqueredAt || 0) - (b.conqueredAt || 0))[0];
+          nextCap.isCapital = true;
+          saveLocal();
+          showBanner(`👑 기존 수도가 함락되어 영지 [${nextCap.tileKey}]로 자동 천도(새 본진 지정)되었습니다!`, 6000);
+        }
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
           updateHUD();
           updateBannerDefault();
         }
