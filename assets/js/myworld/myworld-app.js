@@ -1326,19 +1326,24 @@ export function initMyWorld() {
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
     `;
-    // 강/호수 위 접속 시 생성된 인공 섬 렌더링 (모래 해변 + 녹색 초원)
+    // 순수 바다(SEA) 위에 점령된 성(관리자 해상 영지 생성 등)이 있으면 반드시 인공 섬을 자동 생성해 섬 위에 성을 배치!
+    const castleLat = terr.castleLat ?? b.centerLat;
+    const castleLng = terr.castleLng ?? b.centerLng;
+    if (terr.terrainType === "SEA" && terr.ownerId && !terr.waterIsland) {
+      terr.waterIsland = { lat: castleLat, lng: castleLng, radiusM: 175 };
+    }
+
+    // 강/호수/바다 위 인공 섬 렌더링 (모래 해변 + 녹색 초원)
     const islandLayers = [];
     if (terr.waterIsland) {
       const isl = terr.waterIsland;
       islandLayers.push(
-        L.circle([isl.lat, isl.lng], { radius: isl.radiusM, color: "#fbbf24", weight: 3, fillColor: "#fde68a", fillOpacity: 0.72, interactive: false }).addTo(map),
-        L.circle([isl.lat, isl.lng], { radius: isl.radiusM * 0.82, color: "#22c55e", weight: 1.5, fillColor: "#4ade80", fillOpacity: 0.85, interactive: false }).addTo(map)
+        L.circle([isl.lat, isl.lng], { radius: isl.radiusM, color: "#fbbf24", weight: 3, fillColor: "#fde68a", fillOpacity: 0.78, interactive: false }).addTo(map),
+        L.circle([isl.lat, isl.lng], { radius: isl.radiusM * 0.82, color: "#22c55e", weight: 1.5, fillColor: "#4ade80", fillOpacity: 0.9, interactive: false }).addTo(map)
       );
     }
 
-    const castleLat = terr.castleLat ?? b.centerLat;
-    const castleLng = terr.castleLng ?? b.centerLng;
-    // 순수 바다(SEA) 미점령 타일 위에는 AI 캐슬을 띄우지 않음! (해상 무역 구역 유지)
+    // 순수 바다(SEA) 미점령 타일 위에는 AI 캐슬을 띄우지 않음! (점령된 바다 타일은 위 인공 섬 위에 표시)
     let castleMarker = null;
     if (!(terr.terrainType === "SEA" && !terr.ownerId)) {
       const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
