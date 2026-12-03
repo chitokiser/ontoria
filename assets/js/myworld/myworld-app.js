@@ -74,6 +74,7 @@ import {
   hireMinerOnMine,
   deleteStructureById,
   rollMonsterDrop,
+  BOSS_RAID_DROP_GEAR,
   getTreeEvolution,
   getTreeHarvestValueGp,
   harvestMoneyTreeById,
@@ -1148,8 +1149,12 @@ export function initMyWorld() {
           }
           fetchGlobalMarketListings(false);
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_world_bosses" }, (payload) => {
+          syncWorldBossState(payload.eventType === "INSERT");
+        })
         .subscribe();
       fetchGlobalMarketListings(false);
+      syncWorldBossState(false);
     } catch (_) {}
   }
 
@@ -4110,10 +4115,12 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
 
-    // 60초 주기 DB GP 배치 플러시 + 10초 주기 실시간 멀티플레이어 위치/타워/경보/글로벌거래소 동기화
+    // 60초 주기 DB 골드 저장 + 10초 주기 실시간 멀티플레이어·글로벌거래소·월드보스 레이드 동기화
     flushGpDeltaToDb(false);
     syncPublicTerritoriesAndAlerts();
     fetchGlobalMarketListings(true);
+    syncWorldBossState(true);
+    checkScheduledWorldBossSpawn();
 
     // 선전 포고 10분 카운트다운 갱신 & 개전 알림
     Object.values(state.territories).forEach((t) => {
@@ -5974,6 +5981,384 @@ export function initMyWorld() {
     await fetchGlobalMarketListings(false);
     renderMarketModalBody();
   }
+
+  // ============================================================
+  // Scheduled World Boss Raid (매일 12시 · 20시 · 22시 정시 출현 + 실시간 협동 레이드)
+  // ============================================================
+  const WORLD_BOSS_HOURS = [12, 20, 22];
+  const WORLD_BOSS_ROSTER = [
+    { key: "dragon", name: "🔥 고대 흑룡 발라카스 (월드 보스)", maxHp: 5000000 },
+    { key: "barkan", name: "💀 파멸군주 바르칸 (월드 보스)", maxHp: 6000000 },
+    { key: "shadow_master", name: "🌑 심연의 그림자 군주 (월드 보스)", maxHp: 5500000 },
+    { key: "terraclash", name: "🌋 대지파괴자 테라클래시 (월드 보스)", maxHp: 4500000 }
+  ];
+  let activeWorldBoss = null;
+  let worldBossMarker = null;
+  let worldBossRanking = [];
+  let unclaimedBossRewards = [];
+  let lastWorldBossHitAt = 0;
+  let lastNotifiedBossId = null;
+  let lastAutoSpawnSlot = "";
+
+  function getNextScheduledRaidLabel() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const nextH = WORLD_BOSS_HOURS.find((hh) => hh > h || (hh === h && m === 0));
+    if (nextH !== undefined) {
+      const target = new Date(now);
+      target.setHours(nextH, 0, 0, 0);
+      const diffMin = Math.max(1, Math.ceil((target - now) / 60000));
+      const hh = Math.floor(diffMin / 60);
+      const mm = diffMin % 60;
+      return `오늘 ${String(nextH).padStart(2, "0")}:00 (${hh > 0 ? `${hh}시간 ` : ""}${mm}분 후)`;
+    }
+    return `내일 ${String(WORLD_BOSS_HOURS[0]).padStart(2, "0")}:00`;
+  }
+
+  function renderWorldBossMarkerOnMap() {
+    if (worldBossMarker) {
+      try { map.removeLayer(worldBossMarker); } catch (_) {}
+      worldBossMarker = null;
+    }
+    const bar = $("worldBossBar");
+    const txt = $("worldBossBarTxt");
+    const badge = $("bossRaidBadge");
+
+    if (!activeWorldBoss || activeWorldBoss.status !== "active") {
+      if (bar) bar.classList.remove("open");
+      if (badge) {
+        badge.textContent = unclaimedBossRewards.length > 0 ? "🎁" : "!";
+        badge.style.display = unclaimedBossRewards.length > 0 ? "grid" : "none";
+      }
+      return;
+    }
+
+    const b = activeWorldBoss;
+    const remMs = Math.max(0, new Date(b.expires_at).getTime() - Date.now());
+    const hpPct = Math.max(0, Math.min(100, (Number(b.hp) / Math.max(1, Number(b.max_hp))) * 100));
+    if (txt) {
+      txt.textContent = `🐉 ${b.boss_name} · ❤️${Number(b.hp).toLocaleString()} (${hpPct.toFixed(1)}%) · ⏱️${formatCountdownMmSs(remMs)}`;
+    }
+    if (bar) bar.classList.add("open");
+    if (badge) {
+      badge.textContent = "LIVE";
+      badge.style.display = "grid";
+    }
+
+    const tpl = MONSTER_TEMPLATES[b.boss_key] || MONSTER_TEMPLATES.dragon;
+    const imgUrl = getSpriteFrameUrl(tpl, "idle", 0);
+    const icon = L.divIcon({
+      className: "",
+      html: `
+        <div class="wm-marker" style="cursor:pointer;">
+          <div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fef08a;font-size:10px;">🐉 WORLD BOSS · ${hpPct.toFixed(1)}%</div>
+          <div class="wm-hp-bar" style="width:92px;height:7px;border-color:#fde047;"><div class="wm-hp-fill" style="width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#facc15);"></div></div>
+          <img class="wm-sprite-img alive-breathe" src="${imgUrl}" style="width:108px;height:108px;filter:drop-shadow(0 0 18px #ef4444) drop-shadow(0 6px 10px rgba(0,0,0,0.85));" alt="월드 보스" />
+          <div class="wm-name-plate boss" style="font-size:11px;border-color:#fde047;">${escHtmlMarket(b.boss_name)}</div>
+        </div>
+      `,
+      iconSize: [124, 134],
+      iconAnchor: [62, 92]
+    });
+    worldBossMarker = L.marker([b.lat, b.lng], { icon, zIndexOffset: 920 }).addTo(map);
+    worldBossMarker.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      attackWorldBoss(1.0);
+    });
+  }
+
+  function warpToWorldBoss() {
+    if (!activeWorldBoss || activeWorldBoss.status !== "active") {
+      return notifyError("현재 출현 중인 월드 보스가 없습니다!");
+    }
+    const offsetLat = activeWorldBoss.lat - 0.00018;
+    const offsetLng = activeWorldBoss.lng + 0.00012;
+    state.pos.lat = offsetLat;
+    state.pos.lng = offsetLng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    ensurePlayerMarker();
+    playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    map.setView([activeWorldBoss.lat, activeWorldBoss.lng], 17, { animate: true });
+    $("bossRaidModal")?.classList.remove("open");
+    SFX.conquer();
+    spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 120);
+    showBanner(`⚡ 월드 보스 [${activeWorldBoss.boss_name}] 레이드 현장으로 즉시 워프했습니다! 보스를 클릭해 협동 공격하세요!`, 5500, "ok");
+  }
+
+  async function attackWorldBoss(skillMult = 1.0) {
+    if (!activeWorldBoss || activeWorldBoss.status !== "active") return;
+    if (!state.authenticated || !supabase) return notifyError("월드 보스 레이드 참전은 로그인 후 가능합니다!");
+    if (state.isDead) return;
+    const now = Date.now();
+    if (now - lastWorldBossHitAt < 650) return;
+
+    const d = distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng);
+    const weapon = getEquippedWeaponMeta(state.player);
+    const atkRange = weapon?.weaponKind === "bow" ? 42 : 28;
+    if (d > atkRange) {
+      moveValkyrieTo(activeWorldBoss.lat, activeWorldBoss.lng);
+      showBanner(`🏃 월드 보스에게 접근 중... (${Math.round(d)}m)`);
+      return;
+    }
+
+    lastWorldBossHitAt = now;
+    state.inCombatUntil = now + 6500;
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const isCrit = Math.random() < derived.critChance;
+    const ssBonus = (state.player.soulshotEnabled !== false && (state.player.consumables?.soulshot || 0) > 0) ? 1.5 : 1.0;
+    if (ssBonus > 1) state.player.consumables.soulshot -= 1;
+    const dmg = Math.max(50, Math.round(derived.atk * skillMult * ssBonus * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
+
+    state.pos.anim = "attack";
+    state.pos.animUntil = now + 420;
+    state.pos.flip = activeWorldBoss.lng < state.pos.lng;
+    SFX[isCrit ? "crit" : "slash"]();
+    shakeMap(isCrit);
+    spawnSlashArc(activeWorldBoss.lat, activeWorldBoss.lng);
+    spawnBurst(activeWorldBoss.lat, activeWorldBoss.lng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 130 : 85);
+    floatText(activeWorldBoss.lat, activeWorldBoss.lng, `${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
+
+    // 보스 반격 (35% 확률 광역 브레스)
+    if (Math.random() < 0.35) {
+      hurtPlayer(Math.round((activeWorldBoss.atk || 3200) * 0.45), `🐉 ${activeWorldBoss.boss_name}`, { category: "hit", lat: activeWorldBoss.lat, lng: activeWorldBoss.lng });
+    }
+
+    const { data, error } = await supabase.rpc("myworld_hit_world_boss", {
+      p_boss_id: activeWorldBoss.id,
+      p_char_name: state.player?.charName || "영주",
+      p_damage: dmg
+    });
+    if (!error && data?.ok) {
+      activeWorldBoss.hp = Number(data.hp);
+      activeWorldBoss.status = data.status;
+      if (data.status === "defeated") {
+        SFX.enchantOk();
+        launchEnchantFireworks(`🏆 월드 보스 토벌 성공!! 🐉 보상 수령 가능!`);
+        showBanner(`🏆 [월드 보스 토벌 완료!] 🐉 버튼에서 기여도 순위 보상(골드·마정석·보스 16종 장비)을 수령하세요!`, 7000, "ok");
+        await syncWorldBossState(false);
+      } else {
+        renderWorldBossMarkerOnMap();
+      }
+      updateHUD();
+    }
+  }
+
+  async function syncWorldBossState(announceNew = true) {
+    if (!supabase) return;
+    try {
+      const { data: bosses } = await supabase
+        .from("myworld_world_bosses")
+        .select("*")
+        .in("status", ["active", "defeated"])
+        .order("spawned_at", { ascending: false })
+        .limit(8);
+      const nowMs = Date.now();
+      const live = Array.isArray(bosses)
+        ? bosses.find((b) => b.status === "active" && new Date(b.expires_at).getTime() > nowMs)
+        : null;
+
+      if (live && announceNew && lastNotifiedBossId !== live.id) {
+        lastNotifiedBossId = live.id;
+        SFX.alarm();
+        showBanner(`🐉 [전 서버 월드 보스 출현!] ${live.boss_name} 등장! 상단 바 또는 🐉 버튼으로 즉시 참전하세요!`, 7000, "ok");
+      }
+      activeWorldBoss = live || null;
+
+      if (activeWorldBoss) {
+        const { data: ranks } = await supabase
+          .from("myworld_boss_damage")
+          .select("user_id, char_name, total_damage, hits")
+          .eq("boss_id", activeWorldBoss.id)
+          .order("total_damage", { ascending: false })
+          .limit(10);
+        worldBossRanking = Array.isArray(ranks) ? ranks : [];
+      } else {
+        worldBossRanking = [];
+      }
+
+      // 미수령 토벌 보상 조회
+      if (state.authenticated && state.userId && state.userId !== "local_player") {
+        const defeatedIds = (bosses || []).filter((b) => b.status === "defeated").map((b) => b.id);
+        if (defeatedIds.length > 0) {
+          const { data: myRows } = await supabase
+            .from("myworld_boss_damage")
+            .select("boss_id, total_damage, reward_claimed")
+            .eq("user_id", state.userId)
+            .eq("reward_claimed", false)
+            .in("boss_id", defeatedIds);
+          const bossMap = new Map((bosses || []).map((b) => [b.id, b]));
+          unclaimedBossRewards = (myRows || []).map((r) => ({ ...r, boss: bossMap.get(r.boss_id) })).filter((x) => x.boss);
+        } else {
+          unclaimedBossRewards = [];
+        }
+      }
+
+      renderWorldBossMarkerOnMap();
+      if ($("bossRaidModal")?.classList.contains("open")) {
+        renderBossRaidModal();
+      }
+    } catch (_) {}
+  }
+
+  async function checkScheduledWorldBossSpawn() {
+    if (!state.authenticated || !supabase || activeWorldBoss) return;
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    if (!WORLD_BOSS_HOURS.includes(h) || m > 5) return;
+    const slotKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}-${h}`;
+    if (lastAutoSpawnSlot === slotKey) return;
+    lastAutoSpawnSlot = slotKey;
+    const pick = WORLD_BOSS_ROSTER[(now.getDate() + h) % WORLD_BOSS_ROSTER.length];
+    const tKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    await supabase.rpc("myworld_spawn_world_boss", {
+      p_tile_key: tKey,
+      p_lat: state.pos.lat + 0.00055,
+      p_lng: state.pos.lng + 0.00045,
+      p_boss_key: pick.key,
+      p_boss_name: pick.name,
+      p_max_hp: pick.maxHp
+    });
+    syncWorldBossState(true);
+  }
+
+  function renderBossRaidModal() {
+    const body = $("bossRaidModalBody");
+    if (!body) return;
+    const b = activeWorldBoss;
+
+    let liveHtml = "";
+    if (b && b.status === "active") {
+      const remMs = Math.max(0, new Date(b.expires_at).getTime() - Date.now());
+      const hpPct = Math.max(0, Math.min(100, (Number(b.hp) / Math.max(1, Number(b.max_hp))) * 100));
+      const rankHtml = worldBossRanking.length
+        ? worldBossRanking.map((r, i) => `
+            <div class="gear-row" style="${r.user_id === state.userId ? "border-color:#facc15;background:rgba(250,204,21,0.12);" : ""}">
+              <div><strong>#${i + 1} ${escHtmlMarket(r.char_name)}</strong> <small>(${r.hits}타)</small></div>
+              <strong style="color:#fde047;">⚔️ ${Number(r.total_damage).toLocaleString()}</strong>
+            </div>
+          `).join("")
+        : `<div class="info-box" style="color:#94a3b8;text-align:center;">아직 타격한 유저가 없습니다! 첫 타격으로 1위를 선점하세요!</div>`;
+      liveHtml = `
+        <div class="info-box" style="border-color:#ef4444;background:rgba(185,28,28,0.18);">
+          <div style="font-size:0.95rem;font-weight:900;color:#fef08a;">${escHtmlMarket(b.boss_name)}</div>
+          <div style="margin:6px 0 4px;">HP: <strong>${Number(b.hp).toLocaleString()} / ${Number(b.max_hp).toLocaleString()}</strong> (${hpPct.toFixed(1)}%) · ⏱️ ${formatCountdownMmSs(remMs)} 남음</div>
+          <div class="wm-hp-bar" style="width:100%;height:8px;"><div class="wm-hp-fill" style="width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#facc15);"></div></div>
+          <button class="m-btn gold" id="modalWarpBossBtn" type="button" style="margin-top:10px;">⚡ 레이드 현장으로 즉시 워프 · 참전하기</button>
+        </div>
+        <div class="sec-lbl" style="margin-top:10px;">🏆 실시간 딜량 기여도 TOP 10</div>
+        ${rankHtml}
+      `;
+    } else {
+      liveHtml = `
+        <div class="info-box" style="text-align:center;">
+          <div style="font-size:0.92rem;font-weight:800;color:#fde047;">⏰ 다음 정시 월드 보스 출현</div>
+          <div style="font-size:1rem;font-weight:900;color:#67e8f9;margin:6px 0;">${getNextScheduledRaidLabel()}</div>
+          <small style="color:#94a3b8;">매일 <strong>12:00 · 20:00 · 22:00</strong> 전 서버 동시 출현 · 30분 제한시간</small>
+        </div>
+      `;
+    }
+
+    const rewardHtml = unclaimedBossRewards.length
+      ? `<div class="sec-lbl" style="margin-top:12px;">🎁 미수령 월드 보스 토벌 보상</div>` + unclaimedBossRewards.map((item) => `
+          <div class="gear-row" style="border-color:#10b981;background:rgba(16,185,129,0.12);">
+            <div>
+              <strong>${escHtmlMarket(item.boss.boss_name)}</strong><br>
+              <small>내 누적 딜량: ⚔️ ${Number(item.total_damage).toLocaleString()} · 막타: ${escHtmlMarket(item.boss.killer_name || "-")}</small>
+            </div>
+            <button class="m-mini eq" data-claim-boss="${item.boss_id}">🎁 보상 수령</button>
+          </div>
+        `).join("")
+      : "";
+
+    const ruleHtml = `
+      <div class="info-box" style="margin-top:10px;font-size:0.75rem;color:#cbd5e1;line-height:1.55;">
+        <strong>🏆 기여도 순위 보상 테이블</strong><br>
+        • <strong>1위:</strong> 20,000 골드 · 💎마정석 15개 · 보스 전용 16종 장비 <strong>35%</strong><br>
+        • <strong>2~3위:</strong> 12,000 골드 · 💎마정석 10개 · 보스 전용 16종 장비 <strong>22%</strong><br>
+        • <strong>4~10위:</strong> 6,000 골드 · 💎마정석 6개 · 보스 전용 16종 장비 <strong>12%</strong><br>
+        • <strong>참여 전원:</strong> 3,000 골드 · 💎마정석 3개 · 보스 전용 16종 장비 <strong>6%</strong><br>
+        • <strong>⚡ 막타 보너스:</strong> 추가 +5,000 골드 · 💎마정석 +5개
+      </div>
+    `;
+
+    const adminHtml = state.isAdmin
+      ? `<button class="m-btn" id="adminSpawnBossBtn" type="button" style="margin-top:10px;background:rgba(220,38,38,0.28);border:1px solid #ef4444;color:#fecaca;">👑 [ADMIN] 내 위치에 월드 보스 즉시 소환</button>`
+      : "";
+
+    body.innerHTML = liveHtml + rewardHtml + ruleHtml + adminHtml;
+
+    $("modalWarpBossBtn")?.addEventListener("click", () => warpToWorldBoss());
+
+    body.querySelectorAll("[data-claim-boss]").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const { data, error } = await supabase.rpc("myworld_claim_boss_reward", { p_boss_id: btn.dataset.claimBoss });
+        if (error || !data?.ok) {
+          btn.disabled = false;
+          return notifyError(data?.error || error?.message || "보상 수령 실패");
+        }
+        state.gpBalance = Number(data.newGoldBalance ?? (state.gpBalance + Number(data.goldReward || 0)));
+        if (!state.player.consumables) state.player.consumables = {};
+        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + Number(data.stoneReward || 0);
+
+        let rareTxt = "";
+        if (Math.random() * 100 < Number(data.rarePct || 6)) {
+          const gid = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
+          const meta = ITEM_CATALOG[gid];
+          if (meta) {
+            state.player.inventory.push({
+              uid: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              itemId: meta.id,
+              enchant: 0
+            });
+            rareTxt = ` · 👑 희귀 보스 장비 [${meta.icon} ${meta.name}] 당첨!!`;
+            launchEnchantFireworks(`👑 월드 보스 전설 드롭! [${meta.name}] 획득!! 👑`);
+          }
+        }
+        SFX.enchantOk();
+        showBanner(`🎁 월드 보스 ${data.rank}위${data.isKiller ? " (막타!)" : ""} 보상 수령! +${Number(data.goldReward).toLocaleString()} 골드 · 💎마정석 +${data.stoneReward}개${rareTxt}`, 7000, "ok");
+        updateHUD();
+        saveLocal();
+        await syncWorldBossState(false);
+        renderBossRaidModal();
+      };
+    });
+
+    $("adminSpawnBossBtn")?.addEventListener("click", async () => {
+      const pick = WORLD_BOSS_ROSTER[Math.floor(Math.random() * WORLD_BOSS_ROSTER.length)];
+      const tKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      const { data, error } = await supabase.rpc("myworld_spawn_world_boss", {
+        p_tile_key: tKey,
+        p_lat: state.pos.lat + 0.00032,
+        p_lng: state.pos.lng + 0.00026,
+        p_boss_key: pick.key,
+        p_boss_name: pick.name,
+        p_max_hp: pick.maxHp
+      });
+      if (error || !data?.ok) return notifyError(data?.error || error?.message || "소환 실패");
+      showBanner(`👑 [ADMIN] ${pick.name} 전 서버 소환 완료!`, 5000, "ok");
+      await syncWorldBossState(false);
+      renderBossRaidModal();
+    });
+  }
+
+  async function openBossRaidModal() {
+    $("bossRaidModal").classList.add("open");
+    renderBossRaidModal();
+    await syncWorldBossState(false);
+    renderBossRaidModal();
+  }
+
+  $("openBossRaidBtn")?.addEventListener("click", () => openBossRaidModal());
+  $("closeBossRaidBtn")?.addEventListener("click", () => $("bossRaidModal").classList.remove("open"));
+  $("worldBossBar")?.addEventListener("click", () => openBossRaidModal());
+  $("warpWorldBossBtn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    warpToWorldBoss();
+  });
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
