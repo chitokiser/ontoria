@@ -204,6 +204,7 @@ export function initMyWorld() {
     otherPlayers: [], // 실시간 접속 중인 다른 유저 목록 (PvP 직접 공격 대상)
     combatHistory: [], // 실시간 전투 히스토리 (피격/공격/처치/PvP 로그)
     processedCombatLogIds: new Set(),
+    missionState: null, // 초보자 6단계 가이드 + 일일 미션 진행/수령 상태
     skillCooldowns: {},
     selectedTileKey: null,
     activeRpgTab: "stats",
@@ -280,7 +281,8 @@ export function initMyWorld() {
         player: state.player,
         pos: { lat: state.pos.lat, lng: state.pos.lng },
         territories: state.territories,
-        structures: state.structures
+        structures: state.structures,
+        missionState: state.missionState
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch (_) {}
@@ -304,6 +306,7 @@ export function initMyWorld() {
       if (state.player.hasHorseReins === undefined) state.player.hasHorseReins = false;
       if (state.player.mounted === undefined) state.player.mounted = false;
       if (state.player.greenBuffUntil === undefined) state.player.greenBuffUntil = 0;
+      if (raw.missionState) state.missionState = raw.missionState;
       if (raw.pos?.lat && raw.pos?.lng) {
         state.pos.lat = raw.pos.lat;
         state.pos.lng = raw.pos.lng;
@@ -810,6 +813,7 @@ export function initMyWorld() {
       lat: tLat,
       lng: tLng
     });
+    trackMissionProgress("siege_pvp", 1);
 
     if (state.authenticated && supabase) {
       try {
@@ -2361,6 +2365,8 @@ export function initMyWorld() {
     creditGp(m.tpl.gp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
+    trackMissionProgress("kill", 1);
+    trackMissionProgress("loot", 1);
     addCombatLog({
       category: "kill",
       icon: "🏆",
@@ -2779,6 +2785,8 @@ export function initMyWorld() {
     }
 
     SFX.build();
+    trackMissionProgress("build", 1);
+    if (isAllyCombatUnit(type)) trackMissionProgress("army", 1);
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
       state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
@@ -3539,6 +3547,218 @@ export function initMyWorld() {
       ssBadge.style.background = (state.player.soulshotEnabled !== false && ssCnt > 0) ? "#0284c7" : "#475569";
     }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
+    updateMissionBadge();
+  }
+
+  // ============================================================
+  // Daily Missions (매일 00:00 리셋) & Beginner 6-Step Guide
+  // ============================================================
+  function getTodayDateKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function ensureMissionState() {
+    const today = getTodayDateKey();
+    if (!state.missionState) {
+      state.missionState = {
+        beginner: { kills: 0, loots: 0, enchants: 0, builds: 0, customs: 0, army: 0, claimed: {} },
+        dailyDate: today,
+        daily: { login: 1, kills: 0, loots: 0, upgrades: 0, siegePvp: 0, claimed: {}, allClearClaimed: false }
+      };
+    }
+    if (!state.missionState.beginner) {
+      state.missionState.beginner = { kills: 0, loots: 0, enchants: 0, builds: 0, customs: 0, army: 0, claimed: {} };
+    }
+    if (state.missionState.dailyDate !== today || !state.missionState.daily) {
+      state.missionState.dailyDate = today;
+      state.missionState.daily = { login: 1, kills: 0, loots: 0, upgrades: 0, siegePvp: 0, claimed: {}, allClearClaimed: false };
+    }
+    return state.missionState;
+  }
+
+  function trackMissionProgress(eventType, amount = 1) {
+    const ms = ensureMissionState();
+    if (eventType === "kill") {
+      ms.beginner.kills = (ms.beginner.kills || 0) + amount;
+      ms.daily.kills = (ms.daily.kills || 0) + amount;
+    } else if (eventType === "loot") {
+      ms.beginner.loots = (ms.beginner.loots || 0) + amount;
+      ms.daily.loots = (ms.daily.loots || 0) + amount;
+    } else if (eventType === "enchant") {
+      ms.beginner.enchants = (ms.beginner.enchants || 0) + amount;
+      ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
+    } else if (eventType === "upgrade") {
+      ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
+    } else if (eventType === "build") {
+      ms.beginner.builds = (ms.beginner.builds || 0) + amount;
+    } else if (eventType === "custom") {
+      ms.beginner.customs = (ms.beginner.customs || 0) + amount;
+    } else if (eventType === "army") {
+      ms.beginner.army = (ms.beginner.army || 0) + amount;
+    } else if (eventType === "siege_pvp") {
+      ms.daily.siegePvp = (ms.daily.siegePvp || 0) + amount;
+    }
+    updateMissionBadge();
+  }
+
+  function getDailyMissionDefs() {
+    const ms = ensureMissionState();
+    const d = ms.daily;
+    return [
+      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 GP · ⚡정탄×30",             gp: 100, exp: 0,   items: { soulshot: 30 } },
+      { id: "d_kill5",  icon: "👹", title: "필드 몬스터 5마리 처치",          cur: d.kills || 0,    goal: 5, rewardTxt: "+250 GP · +350 EXP",              gp: 250, exp: 350, items: {} },
+      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 GP · 💚포션×3",              gp: 150, exp: 0,   items: { hpPotion: 3 } },
+      { id: "d_upg1",   icon: "✨", title: "장비 인챈트 또는 병기 업그레이드", cur: d.upgrades || 0, goal: 1, rewardTxt: "+200 GP · 📜무기서×1 🛡️갑옷서×1", gp: 200, exp: 0,   items: { weaponScroll: 1, armorScroll: 1 } },
+      { id: "d_siege3", icon: "⚔️", title: "적 성 공성 또는 PvP 공격 3회",    cur: d.siegePvp || 0, goal: 3, rewardTxt: "+300 GP · +500 EXP",              gp: 300, exp: 500, items: {} }
+    ];
+  }
+
+  function getBeginnerStepDefs() {
+    const ms = ensureMissionState();
+    const b = ms.beginner;
+    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+    const myStructCount = state.structures.filter((s) => s.ownerId === state.userId).length;
+    const myArmyCount = getMyArmyUnits().length;
+    const hasCityOrFlag = Object.values(state.territories).some((t) => t.ownerId === state.userId && t.cityName) || Boolean(state.player?.flagImage);
+    return [
+      { id: "b_step1", icon: "🏰", title: "STEP 1. 첫 영지(본진/수도) 점령",     desc: "내 위치 성을 공격해 점령하세요. (타 유저 영지 시작 시 수도 T1 사냥터에서 성장!)", cur: ownedCount, goal: 1, rewardTxt: "+300 GP · +400 EXP", gp: 300, exp: 400, items: {} },
+      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "영지 내 몬스터를 3마리 처치해 GP와 경험치·아이템을 획득하세요.", cur: Math.max(b.kills || 0, state.player?.totalKills || 0), goal: 3, rewardTxt: "+200 GP · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
+      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기(+5 안전) 또는 갑옷(+3 안전)을 강화해 보세요.", cur: b.enchants || 0, goal: 1, rewardTxt: "+200 GP · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·아처/캐논 타워·항구 중 원하는 위치에 배치하세요.", cur: Math.max(b.builds || 0, myStructCount > 6 ? 1 : 0), goal: 1, rewardTxt: "+250 GP · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
+      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 내 도시 이름을 짓거나 🚩 깃발을 교체해 나만의 제국을 꾸미세요.", cur: Math.max(b.customs || 0, hasCityOrFlag ? 1 : 0), goal: 1, rewardTxt: "+150 GP · 💎마정석×5", gp: 150, exp: 0, items: { magicStone: 5 } },
+      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "본진에서 경비대·이동식 대포·투석기를 생산하거나 🪖 군단 지휘에서 소환하세요.", cur: Math.max(b.army || 0, myArmyCount > 0 ? 1 : 0), goal: 1, rewardTxt: "+350 GP · +500 EXP", gp: 350, exp: 500, items: {} }
+    ];
+  }
+
+  function countClaimableMissions() {
+    if (!state.player?.created) return 0;
+    const ms = ensureMissionState();
+    let cnt = 0;
+    const dailies = getDailyMissionDefs();
+    dailies.forEach((m) => { if (m.cur >= m.goal && !ms.daily.claimed[m.id]) cnt++; });
+    if (dailies.every((m) => ms.daily.claimed[m.id]) && !ms.daily.allClearClaimed) cnt++;
+    getBeginnerStepDefs().forEach((m) => { if (m.cur >= m.goal && !ms.beginner.claimed[m.id]) cnt++; });
+    return cnt;
+  }
+
+  function updateMissionBadge() {
+    const badge = $("missionBadge");
+    if (!badge) return;
+    const cnt = countClaimableMissions();
+    badge.textContent = cnt;
+    badge.style.display = cnt > 0 ? "grid" : "none";
+  }
+
+  function grantMissionReward(gp, exp, items = {}, title = "미션 보상") {
+    if (gp > 0) creditGp(gp);
+    if (exp > 0) gainExp(state.player, exp);
+    if (!state.player.consumables) state.player.consumables = {};
+    Object.entries(items || {}).forEach(([k, v]) => {
+      state.player.consumables[k] = (state.player.consumables[k] || 0) + v;
+    });
+    SFX.enchantOk();
+    showBanner(`🎁 [${title}] 보상 수령 완료!`, 4000);
+    updateHUD();
+    saveLocal();
+  }
+
+  let activeMissionTab = "daily";
+  function openMissionModal(tab = activeMissionTab) {
+    activeMissionTab = tab;
+    $("missionTabs")?.querySelectorAll("[data-mtab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mtab === tab);
+    });
+    const body = $("missionModalBody");
+    const ms = ensureMissionState();
+
+    if (tab === "daily") {
+      const dailies = getDailyMissionDefs();
+      const claimedCnt = dailies.filter((m) => ms.daily.claimed[m.id]).length;
+      const allReady = claimedCnt === dailies.length && !ms.daily.allClearClaimed;
+      body.innerHTML = `
+        <div class="info-box">
+          <strong>📅 오늘의 일일 미션 (${ms.dailyDate})</strong> — 매일 00:00 자동 초기화<br>
+          진행 현황: <strong style="color:#fde047;">${claimedCnt} / ${dailies.length} 완료</strong>
+        </div>
+        ${dailies.map((m) => {
+          const done = m.cur >= m.goal;
+          const claimed = Boolean(ms.daily.claimed[m.id]);
+          const pct = Math.min(100, Math.round((m.cur / m.goal) * 100));
+          return `
+            <div class="gear-row" style="${done && !claimed ? "border-color:#facc15;background:rgba(250,204,21,0.12);" : ""}">
+              <div style="flex:1;min-width:0;">
+                <strong>${m.icon} ${m.title} (${Math.min(m.cur, m.goal)}/${m.goal})</strong><br>
+                <small style="color:#6ee7b7;">보상: ${m.rewardTxt}</small>
+                <div class="wm-hp-bar" style="width:100%;height:5px;margin-top:4px;"><div class="wm-hp-fill ally" style="width:${pct}%"></div></div>
+              </div>
+              <button class="m-mini ${claimed ? "eq" : ""}" data-claim-daily="${m.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : `${pct}%`}</button>
+            </div>
+          `;
+        }).join("")}
+        <button class="m-btn gold" id="claimDailyAllClearBtn" type="button" style="margin-top:10px;" ${(!allReady) ? "disabled" : ""}>
+          ${ms.daily.allClearClaimed ? "✅ 일일 미션 올클리어 보너스 수령 완료!" : allReady ? "🏆 올클리어 보너스 수령 (+500 GP · 💎마정석×10 · ✨보호서×1)" : `🏆 5개 모두 수령 시 올클리어 보너스 (+500 GP · 💎×10 · ✨×1)`}
+        </button>
+      `;
+
+      body.querySelectorAll("[data-claim-daily]").forEach((btn) => {
+        btn.onclick = () => {
+          const m = dailies.find((x) => x.id === btn.dataset.claimDaily);
+          if (!m || m.cur < m.goal || ms.daily.claimed[m.id]) return;
+          ms.daily.claimed[m.id] = true;
+          grantMissionReward(m.gp, m.exp, m.items, m.title);
+          openMissionModal("daily");
+        };
+      });
+      const allBtn = $("claimDailyAllClearBtn");
+      if (allBtn) {
+        allBtn.onclick = () => {
+          if (!allReady) return;
+          ms.daily.allClearClaimed = true;
+          launchEnchantFireworks("🏆 일일 미션 올클리어 달성!! 🏆");
+          grantMissionReward(500, 300, { magicStone: 10, protectScroll: 1 }, "일일 미션 올클리어");
+          openMissionModal("daily");
+        };
+      }
+    } else {
+      const steps = getBeginnerStepDefs();
+      const doneCnt = steps.filter((s) => ms.beginner.claimed[s.id]).length;
+      body.innerHTML = `
+        <div class="info-box" style="border-color:rgba(56,189,248,0.45);">
+          <strong>🌱 마이월드 초보자 핵심 조작법 (완료 ${doneCnt}/${steps.length})</strong><br>
+          • <strong>GPS 2배 버프:</strong> 실제 내 GPS 위치 영지에서는 전투력이 <strong>2배</strong>!<br>
+          • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 GP)<br>
+          • <strong>시설 건설 &amp; 수리:</strong> 내 영지(🏰)에서 자유 배치 · 1차 파손 시 완파 전 <strong>🔧 수리</strong> 가능<br>
+          • <strong>타 유저 영지 시작 시:</strong> 해당 영주의 <strong>수도(T1 사냥터)</strong>로 이동해 사냥·성장하세요!
+        </div>
+        ${steps.map((m) => {
+          const done = m.cur >= m.goal;
+          const claimed = Boolean(ms.beginner.claimed[m.id]);
+          return `
+            <div class="gear-row" style="${done && !claimed ? "border-color:#38bdf8;background:rgba(56,189,248,0.12);" : ""}">
+              <div style="flex:1;min-width:0;">
+                <strong>${m.icon} ${m.title} (${Math.min(m.cur, m.goal)}/${m.goal})</strong><br>
+                <small style="color:#cbd5e1;">${m.desc}</small><br>
+                <small style="color:#fde047;">보상: ${m.rewardTxt}</small>
+              </div>
+              <button class="m-mini ${claimed ? "eq" : ""}" data-claim-beg="${m.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : "진행중"}</button>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      body.querySelectorAll("[data-claim-beg]").forEach((btn) => {
+        btn.onclick = () => {
+          const m = steps.find((x) => x.id === btn.dataset.claimBeg);
+          if (!m || m.cur < m.goal || ms.beginner.claimed[m.id]) return;
+          ms.beginner.claimed[m.id] = true;
+          grantMissionReward(m.gp, m.exp, m.items, m.title);
+          openMissionModal("beginner");
+        };
+      });
+    }
+
+    $("missionModal").classList.add("open");
   }
 
   // ============================================================
@@ -3875,6 +4095,7 @@ export function initMyWorld() {
             return;
           }
           state.gpBalance -= res.gpSpent;
+          trackMissionProgress("enchant", 1);
           SFX[res.success ? "enchantOk" : "enchantNo"]();
           if (res.success) {
             launchEnchantFireworks(`🎆 +${res.newLevel} 인챈트 대성공!! 🎆`);
@@ -4323,6 +4544,7 @@ export function initMyWorld() {
     unit.lng = targetLng;
     renderSingleStructure(unit);
     spawnBurst(targetLat, targetLng, "#38bdf8", 68);
+    trackMissionProgress("army", 1);
     return { ok: true, costGp: summonCost };
   }
 
@@ -4690,6 +4912,11 @@ export function initMyWorld() {
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
+  $("openMissionBtn").onclick = () => openMissionModal(activeMissionTab);
+  $("closeMissionBtn").onclick = () => $("missionModal").classList.remove("open");
+  $("missionTabs")?.querySelectorAll("[data-mtab]").forEach((btn) => {
+    btn.onclick = () => openMissionModal(btn.dataset.mtab);
+  });
   $("openArmyBtn").onclick = () => openArmyModal();
   $("closeArmyBtn").onclick = () => $("armyModal").classList.remove("open");
   $("openCombatLogBtn").onclick = () => openCombatLogModal("all");
