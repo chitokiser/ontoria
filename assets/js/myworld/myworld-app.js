@@ -812,16 +812,27 @@ export function initMyWorld() {
   }
 
   // ============================================================
-  // Field Monsters Spawning & Combat
+  // Field Monsters Spawning & Respawn (내 점령 영지에서도 점령 수에 비례한 티어로 리스폰)
   // ============================================================
+  function getOwnedTerritoryMonsterTier(ownedCount) {
+    if (ownedCount <= 1) return 1;
+    if (ownedCount <= 3) return 2;
+    if (ownedCount <= 5) return 3;
+    if (ownedCount <= 8) return 4;
+    return 5;
+  }
+
   function ensureTileMonsters(tileKey) {
     const terr = state.territories[tileKey];
-    if (!terr || terr.ownerId === state.userId) return;
+    if (!terr) return;
+    const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
-    const targetCount = terr.tier === 1 ? 4 : 5;
+    const targetCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
     if (existing.length >= targetCount) return;
 
-    const pool = TIER_MONSTERS[terr.tier] || TIER_MONSTERS[1];
+    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+    const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
+    const pool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
 
     for (let i = existing.length; i < targetCount; i++) {
@@ -1208,7 +1219,7 @@ export function initMyWorld() {
     updateHUD();
   }
 
-  // Economy Income Tick (every 10 seconds -> 1/6th of per-minute income)
+  // Economy Income & Monster Respawn Tick (every 10 seconds)
   function economyTick() {
     if (!state.player?.created) return;
     const inc = calcIncomePerMinute(state, state.userId);
@@ -1219,6 +1230,10 @@ export function initMyWorld() {
       state.player.gold = (state.player.gold || 0) + goldAdd;
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
+
+    // 현재 위치한 영지(내 점령 영지 포함)에서 몬스터 자동 리스폰
+    const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    ensureTileMonsters(curTileKey);
 
     updateHUD();
     saveLocal();

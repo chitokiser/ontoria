@@ -102,6 +102,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 
 - 타 유저 영지 성 체력: `12,000 + Tier × 8,000 HP`
 - AI 성 수비 타워/경비병은 클릭 또는 광역 스킬로 개별 격파할 수 있으며 처치 시 GP와 EXP를 획득합니다.
+- **내 점령 영지 몬스터 리스폰 정책:** 내가 점령한 영지 내부에서도 10초 주기로 몬스터가 리스폰되며, 리스폰 몬스터의 티어는 **내 총 점령 영지 수에 비례**해 상승합니다(`1개: T1`, `2~3개: T2`, `4~5개: T3`, `6~8개: T4`, `9개 이상: T5`). 내 영지에 설치한 아처/캐논 타워와 경비대가 리스폰 몬스터를 자동 요격합니다.
 
 ### 4.3 타 유저 영지 점령 시 자원 귀속
 
@@ -215,4 +216,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.2` | 최적화/비주얼 | 미점령 영지 리소스 최적화(전장의 안개: 첫 점령 전 시작 1칸만 로드, 이후 내 영지+8방향 인접 타일만 표시, 미점령 타일 몬스터/타 유저 시설은 진입 시 지연 로드) + 성(Castle) PNG 외곽 배경 투명 처리 | `assets/js/myworld/myworld-app.js`, `assets/js/myworld/territory-engine.js`, `assets/images/towers/중세 판타지 성채 게임 아이콘.png`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.3` | 공성 밸런스 | 캐슬 체력 대폭 상향(AI T1 6,000 ~ T5 95,000 HP / 타 유저 12,000+8,000×T) + 주인 없는 AI 성에도 티어별 기본 수비 타워(아처/캐논)와 경비병(Knight) 자동 배치 및 플레이어 반격 전투 구현 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.4` | 돈나무 정책 | 신규 영지 점령만으로 돈나무가 성장하지 않도록 변경(임의 자동 성장 시뮬레이션도 제거). 상점 묘목 가격 `200 → 1,000 GP` 상향 및 나를 포함한 누군가가 1,000 GP로 새 묘목 구매 시 기존 모든 돈나무가 `+100 GP`씩 성장하도록 공식·RPC·DB 동기화 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `supabase/myworld_renewal.sql`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.0.5` | 리스폰 정책 | 내가 점령한 영지에서도 10초 주기로 몬스터가 리스폰되며, 내 총 점령 영지 수에 비례해 몬스터 티어 상승(1개 T1 → 2~3개 T2 → 4~5개 T3 → 6~8개 T4 → 9개+ T5) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
