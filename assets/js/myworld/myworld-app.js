@@ -276,27 +276,83 @@ export function initMyWorld() {
   }
 
   // ============================================================
-  // Territory Grid Initialization & Rendering
+  // Territory Grid Initialization & Fog-of-War Resource Optimization
   // ============================================================
-  function ensureSurroundingTerritories(centerLat, centerLng) {
-    const center = latLngToTile(centerLat, centerLng, TILE_ZOOM);
-    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-    const around = getSurroundingTiles(center.x, center.y, 2, TILE_ZOOM);
+  function getActiveTileKeys() {
+    const active = new Set();
+    const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    if (myTiles.length === 0) {
+      // 첫 본진(수도) 점령 전에는 현재 GPS 시작 영지 1칸만 로드하여 리소스 최소화
+      active.add(state.gps.tileKey);
+      return active;
+    }
+    // 점령 후에는 내 영지 + 바로 인접한 8방향 정복 가능 영지만 활성화 (그 외 미점령 영역은 비표시)
+    myTiles.forEach((mt) => {
+      active.add(mt.tileKey);
+      getSurroundingTiles(mt.x, mt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
+    });
+    return active;
+  }
 
-    around.forEach((b) => {
+  function cullInactiveMapEntities(activeKeys, playerTileKey) {
+    // 1. 비활성 타일의 경계선 및 성 마커 제거
+    for (const [k, layer] of tileLayers) {
+      if (!activeKeys.has(k)) {
+        map.removeLayer(layer.rect);
+        if (layer.castleMarker) map.removeLayer(layer.castleMarker);
+        tileLayers.delete(k);
+      }
+    }
+
+    // 2. 플레이어가 진입하지 않은 미점령 타일의 몬스터는 제거하여 DOM/CPU 리소스 절약
+    state.monsters = state.monsters.filter((m) => {
+      const keep = m.tileKey === playerTileKey;
+      if (!keep) {
+        const mk = monsterMarkers.get(m.id);
+        if (mk) map.removeLayer(mk);
+        monsterMarkers.delete(m.id);
+      }
+      return keep;
+    });
+  }
+
+  function ensureSurroundingTerritories(centerLat, centerLng) {
+    const playerTile = latLngToTile(centerLat, centerLng, TILE_ZOOM);
+    const ownedList = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const ownedCount = ownedList.length;
+
+    // 0개 보유 시 시작 타일 1개만 생성, 1개 이상 보유 시 내 영지 + 8방향 인접 타일만 생성
+    const candidateBounds = [];
+    if (ownedCount === 0) {
+      const gpsT = parseTileKey(state.gps.tileKey);
+      candidateBounds.push(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
+    } else {
+      const seen = new Set();
+      ownedList.forEach((mt) => {
+        getSurroundingTiles(mt.x, mt.y, 1, TILE_ZOOM).forEach((b) => {
+          if (!seen.has(b.key)) {
+            seen.add(b.key);
+            candidateBounds.push(b);
+          }
+        });
+      });
+    }
+
+    const capTile = ownedList.find((t) => t.isCapital) || ownedList[0];
+
+    candidateBounds.forEach((b) => {
       if (!state.territories[b.key]) {
         const isStartTile = b.key === state.gps.tileKey && ownedCount === 0;
-        const dx = b.x - center.x;
-        const dy = b.y - center.y;
+        const dx = capTile ? b.x - capTile.x : 0;
+        const dy = capTile ? b.y - capTile.y : 0;
 
-        // Seed 2 adjacent rival player territories so player can experience PvP hunting & conquest immediately
-        if (dx === 1 && dy === 0 && !Object.values(state.territories).some((t) => t.ownerId === "rival_arthur")) {
+        // 첫 영지 점령 후 인접 방향에 타 유저 영지 2곳 시드 (PvP 사냥/자원 인수 점령 체험용)
+        if (ownedCount > 0 && dx === 1 && dy === 0 && !Object.values(state.territories).some((t) => t.ownerId === "rival_arthur")) {
           seedRivalTerritory(state, b, "rival_arthur", "로드 아서", 2);
-        } else if (dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
+        } else if (ownedCount > 0 && dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
           seedRivalTerritory(state, b, "rival_selena", "여제 셀레나", 3);
         } else {
-          const distFromCenter = Math.max(Math.abs(dx), Math.abs(dy));
-          const tier = isStartTile ? 1 : Math.min(5, getNextAiTier(ownedCount) + Math.max(0, distFromCenter - 1));
+          const tier = isStartTile ? 1 : Math.min(5, getNextAiTier(ownedCount));
           const cachedTerrain = getCachedOrDefaultTerrain(b.key);
           state.territories[b.key] = createTerritoryData(b, {
             ownerId: null,
@@ -307,7 +363,7 @@ export function initMyWorld() {
         }
       }
 
-      // Async Overpass API water/coastal classification
+      // Overpass API 수역 판별도 활성 타일에 한해서만 요청
       const terr = state.territories[b.key];
       classifyTileTerrain(b, (detected) => {
         if (terr && terr.terrainType !== detected) {
@@ -320,12 +376,11 @@ export function initMyWorld() {
       renderTerritoryTile(b.key);
     });
 
-    // Ensure monsters exist in current & adjacent hostile tiles
-    ensureTileMonsters(center.key);
-    getSurroundingTiles(center.x, center.y, 1, TILE_ZOOM).forEach((b) => {
-      ensureTileMonsters(b.key);
-    });
+    const activeKeys = getActiveTileKeys();
+    cullInactiveMapEntities(activeKeys, playerTile.key);
 
+    // 몬스터는 플레이어가 현재 위치한 미점령 영지에만 지연 스폰 (Lazy Spawn)
+    ensureTileMonsters(playerTile.key);
     renderAllStructures();
   }
 
@@ -516,9 +571,14 @@ export function initMyWorld() {
 
   // ============================================================
   // Structures Rendering (Trees 1..11, Gold Mine + Miner, Towers, Guards, Shop, Harbor + Ships)
+  // 리소스 최적화: 내 소유 시설 + 플레이어가 현재 진입한 타 유저 영지 시설만 렌더링
   // ============================================================
   function renderAllStructures() {
-    const validIds = new Set(state.structures.map((s) => s.id));
+    const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const visibleStructs = state.structures.filter(
+      (s) => s.ownerId === state.userId || s.tileKey === playerTileKey
+    );
+    const validIds = new Set(visibleStructs.map((s) => s.id));
     for (const [id, entry] of structMarkers) {
       if (!validIds.has(id)) {
         map.removeLayer(entry.marker);
@@ -527,7 +587,7 @@ export function initMyWorld() {
       }
     }
 
-    state.structures.forEach((s) => renderSingleStructure(s));
+    visibleStructs.forEach((s) => renderSingleStructure(s));
   }
 
   function renderSingleStructure(s) {

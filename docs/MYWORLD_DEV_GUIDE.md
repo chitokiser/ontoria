@@ -104,6 +104,13 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
   - 영지 소유권이 새로운 영주(공격자)로 즉시 이전됩니다.
   - 해당 영지에 설치되어 있던 **모든 돈나무, 금광, 항구, 타워, 경비대, 상점 자원 역시 새로운 영주의 소유**가 됩니다.
 
+### 4.4 미점령 영지 리소스 최적화 (전장의 안개 · Lazy Loading 정책)
+
+- **첫 본진 점령 전 (보유 영지 0개):** 현재 접속한 GPS 시작 영지 **1칸**만 렌더링 및 몬스터 스폰 (주변 미점령 타일 비표시).
+- **영지 점령 후 (보유 영지 1개 이상):** **내 영지**와 **8방향 인접 정복 가능 영지**의 경계선·성(Castle)만 렌더링하며, 도달 불가능한 외곽 타일은 지도에서 자동 언로드(Culling)합니다.
+- **몬스터·타 유저 시설 지연 로드 (Lazy Load):** 미점령 인접 영지의 몬스터와 타 유저 영지 내부 시설은 **플레이어가 해당 영지에 직접 진입했을 때만** 스폰·렌더링하여 DOM/CPU/네트워크 리소스를 최소화합니다.
+- **성(Castle) 에셋 투명 배경:** `중세 판타지 성채 게임 아이콘.png`는 외곽 흰색 배경을 투명(Alpha) 처리 및 여백 크롭하여 Google Maps 위에서 이질감 없이 표시됩니다.
+
 ---
 
 ## 5. 영지 경제 · 돈나무 가치 진화 · 시설 한도
@@ -199,4 +206,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 |---|---|---|---|---|
 | 2026-12-03 | `v2.0.0` | 전면 리뉴얼 | GPS 보물찾기 월드맵 → **마이월드(My World)** 전면 개편: Google Maps Zoom-15 영지 그리드, 바다·강·호수 구분, 첫 영지 수도 지정 + 돈나무 5·금광 1 자동 설치, 영지당 MAX 돈나무 50/금광 4, 돈나무 후속 식재 기반 1~11단계 가치/이미지 진화, GPS 현장 전투력 2배, 인접 영지 이동/타 유저 영지 자원 귀속 점령, 발키리·광부·경비대·타워·상점·성 에셋 연동, OpenMMO 기반 캐릭터 생성/인벤토리/+15 인챈트 적용 | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`, `games.html` |
 | 2026-12-03 | `v2.0.1` | 문서 정책 | 기획·정책 변경 시 `docs/MYWORLD_DEV_GUIDE.md` 필수 동기화 규칙, 체크리스트, Changelog 및 에이전트 룰(`.agents/rules/myworld-doc-sync.md`) 도입 | `docs/MYWORLD_DEV_GUIDE.md`, `DEVELOPMENT_GUIDE.md`, `.agents/rules/myworld-doc-sync.md` |
+| 2026-12-03 | `v2.0.2` | 최적화/비주얼 | 미점령 영지 리소스 최적화(전장의 안개: 첫 점령 전 시작 1칸만 로드, 이후 내 영지+8방향 인접 타일만 표시, 미점령 타일 몬스터/타 유저 시설은 진입 시 지연 로드) + 성(Castle) PNG 외곽 배경 투명 처리 | `assets/js/myworld/myworld-app.js`, `assets/js/myworld/territory-engine.js`, `assets/images/towers/중세 판타지 성채 게임 아이콘.png`, `docs/MYWORLD_DEV_GUIDE.md` |
 

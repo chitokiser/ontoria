@@ -46,7 +46,7 @@ export const ASSETS = {
       hit:    { prefix: "Knight_01__HURT_",   frames: 10 }
     }
   },
-  castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`),
+  castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
   goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
   shop: `${IMG_ROOT}shops/shop2.png`,
   archerTower: `${IMG_ROOT}towers/tower.png`,
