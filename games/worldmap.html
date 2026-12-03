@@ -496,6 +496,7 @@
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
+  <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=1" />
 </head>
 <body>
   <div id="realMap"></div>
@@ -504,7 +505,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.104</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.105</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -576,9 +577,9 @@
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용">💚<span class="slot-badge" id="cntPotion">10</span></button>
-    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)">🧪<span class="slot-badge blue" id="cntGreen">3</span></button>
-    <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)">⚡<span class="slot-badge blue" id="cntSoulshot">50</span></button>
+    <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span></button>
+    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/greater_healing_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
+    <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
     <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
   </div>
 
@@ -740,7 +741,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.104";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.105";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

@@ -81,7 +81,7 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc: {
-    tier: 2, name: "T2 오크 전사", hp: 7200, atk: 440, def: 60, exp: 380, gold: 250, gp: 28, size: 40,
+    tier: 2, name: "T2 오크 전사", hp: 7200, atk: 440, def: 60, exp: 380, gold: 250, gp: 28, size: 58,
     path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
   },
@@ -96,12 +96,12 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
   },
   orc2: {
-    tier: 3, name: "T3 오크 대장", hp: 15600, atk: 700, def: 110, exp: 760, gold: 500, gp: 52, size: 44,
+    tier: 3, name: "T3 오크 대장", hp: 15600, atk: 700, def: 110, exp: 760, gold: 500, gp: 52, size: 64,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
   orc3: {
-    tier: 3, name: "T3 강철 오크 군주", hp: 17600, atk: 760, def: 125, exp: 860, gold: 560, gp: 58, size: 46,
+    tier: 3, name: "T3 강철 오크 군주", hp: 17600, atk: 760, def: 125, exp: 860, gold: 560, gp: 58, size: 68,
     path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
   },
