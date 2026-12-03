@@ -4276,7 +4276,20 @@ export function initMyWorld() {
       body.innerHTML = `
         <button class="m-btn gold" id="goGlobalMarketSellBtn" type="button" style="margin-top:0;margin-bottom:10px;">📢 내 장비를 글로벌에 광고하고 매각하기 (거래소 →)</button>
         ${renderBagHTML({ p, catalog: ITEM_CATALOG, getStats: getItemEffectiveStats, getSellPrice: getSellPriceGp, sort: state.bagSort || "slot", selectedUid: state.bagSel || null })}
-        <div class="sec-lbl" style="margin-top:12px;">🐴 OpenMMO 탈것 &amp; 🧪 신속 물약 상점</div>
+        <div class="sec-lbl" style="margin-top:12px;">❤️ 회복 물약 · 🧪 신속 물약 · 🐴 탈것 상점</div>
+        <div class="gear-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;" alt="HP 회복 빨간 물약" />
+            <div>
+              <strong>❤️ HP 회복 빨간 물약 — 보유: ${(p.consumables?.hpPotion || 0).toLocaleString()}개</strong><br>
+              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 GP)</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="m-mini" data-buy-hp="10">10개(500GP)</button>
+            <button class="m-mini" data-buy-hp="50">50개(2,500GP)</button>
+          </div>
+        </div>
         <div class="gear-row">
           <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
           <button class="m-mini" id="buyGreenPotBtn">800 GP</button>
@@ -4341,6 +4354,19 @@ export function initMyWorld() {
           openMarketModal("sell");
         };
       }
+      body.querySelectorAll("[data-buy-hp]").forEach((btn) => {
+        btn.onclick = () => {
+          const qty = Number(btn.dataset.buyHp);
+          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 GP
+          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+          state.gpBalance -= cost;
+          queueGpDelta(-cost);
+          const tax = payLordTaxIfLandless(cost, "shop_tax");
+          p.consumables.hpPotion = (p.consumables.hpPotion || 0) + qty;
+          renderRpgModalBody(); updateHUD(); saveLocal();
+          notifySpend(`❤️ HP 회복 빨간 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.hpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
+        };
+      });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buySs);

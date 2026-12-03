@@ -310,4 +310,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v0.117` | 레벨 중심 데미지 대폭 상향 (장비 독식 방지) | 장비만 좋은 저레벨 유저의 독식을 방지하기 위해 `calcDerivedStats`의 레벨 기여도를 대폭 상향: **레벨 기본 ATK `Lv×140 + Lv²×18`**, **레벨 데미지 배율 `1 + (Lv-1)×8%`**, **레벨 DEF `Lv×35 + Lv²×4`**, **레벨 HP `Lv×450 + Lv²×35`** 적용 | `assets/js/myworld/rpg-system.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v0.118` | 공성 병기 무거운 무쇠(Cast-Iron) 스타일 색상 변경 | 이동식 대포·공성 투석기(`.siege-img`)의 밝은 주황색 톤을 제거하고 묵직한 **무쇠(다크 건메탈 스틸)** 메탈릭 톤과 깊은 그림자로 변경 | `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v0.119` | PC↔모바일 동기화 시 고레벨 캐릭터 우선 보존 | 동일 계정으로 모바일 저레벨 캐릭터(예: Lv.1)가 먼저 클라우드에 올라간 상태에서도 PC의 고레벨 캐릭터(예: Lv.6)가 덮어쓰이지 않고 **더 높은 레벨/경험치 캐릭터를 최우선 보존·클라우드 동기화**하도록 보강 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v0.120` | 상점에 HP 회복 빨간 물약 판매 추가 | RPG 상점(`🎒 장비/매각` 탭)에 **❤️ HP 회복 빨간 물약**(`10개 500 GP` / `50개 2,500 GP`, 개당 50 GP · 무영지 10% 영주 수수료 연동) 구매 상품 추가 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
