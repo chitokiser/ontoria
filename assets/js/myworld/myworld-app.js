@@ -420,8 +420,69 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
-  async function syncLiveMultiplayerPresence() {
+  function mergeOtherPlayersList(rows) {
+    const prevMap = new Map(state.otherPlayers.map((p) => [p.user_id, p]));
+    state.otherPlayers = rows.map((row) => {
+      const prev = prevMap.get(row.user_id);
+      const displayLat = prev?.displayLat ?? row.last_lat;
+      const displayLng = prev?.displayLng ?? row.last_lng;
+      return { ...row, displayLat, displayLng, flip: prev?.flip || false };
+    });
+    renderOtherPlayers();
+  }
+
+  function handleRealtimePlayerRow(row) {
+    if (!row || !row.user_id || !state.player?.created) return;
+    if (row.user_id === state.userId) {
+      // 내가 다른 유저에게 PvP 피격 당했을 때 실시간 즉시 반영!
+      if (typeof row.hp === "number" && row.hp < state.player.hp - 5) {
+        const diff = Math.round(state.player.hp - row.hp);
+        hurtPlayer(diff, "⚔️적유저");
+      }
+      return;
+    }
+    if (row.last_lat == null || row.last_lng == null) return;
+    const idx = state.otherPlayers.findIndex((p) => p.user_id === row.user_id);
+    if (idx >= 0) {
+      const prev = state.otherPlayers[idx];
+      const flip = row.last_lng < (prev.displayLng ?? prev.last_lng ?? row.last_lng);
+      state.otherPlayers[idx] = {
+        ...prev,
+        ...row,
+        displayLat: prev.displayLat ?? row.last_lat,
+        displayLng: prev.displayLng ?? row.last_lng,
+        flip
+      };
+    } else {
+      state.otherPlayers.push({
+        ...row,
+        displayLat: row.last_lat,
+        displayLng: row.last_lng,
+        flip: false
+      });
+    }
+    renderOtherPlayers();
+  }
+
+  let lastPresencePushAt = 0;
+  let lastPresenceLat = null;
+  let lastPresenceLng = null;
+  let lastPresenceHp = null;
+
+  async function syncLiveMultiplayerPresence(force = false) {
     if (!state.authenticated || !supabase || !state.player?.created) return;
+    const now = Date.now();
+    const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 3;
+    const hpChanged = lastPresenceHp === null || Math.abs(Math.round(state.player.hp) - lastPresenceHp) > 2;
+    const hasOthers = state.otherPlayers.length > 0;
+    // 주변에 다른 유저가 없고 정지 상태이면 4.5초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
+    if (!force && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 4500) return;
+
+    lastPresencePushAt = now;
+    lastPresenceLat = state.pos.lat;
+    lastPresenceLng = state.pos.lng;
+    lastPresenceHp = Math.round(state.player.hp);
+
     try {
       const d = calcDerivedStats(state.player, isInGpsLocalBuff());
       const { data: pres } = await supabase.rpc("myworld_update_presence", {
@@ -449,8 +510,7 @@ export function initMyWorld() {
         .not("last_lat", "is", null)
         .limit(40);
 
-      state.otherPlayers = Array.isArray(others) ? others : [];
-      renderOtherPlayers();
+      if (Array.isArray(others)) mergeOtherPlayersList(others);
     } catch (_) {}
   }
 
@@ -464,27 +524,35 @@ export function initMyWorld() {
     }
 
     state.otherPlayers.forEach((op) => {
-      if (!op.last_lat || !op.last_lng) return;
+      const lat = op.displayLat ?? op.last_lat;
+      const lng = op.displayLng ?? op.last_lng;
+      if (lat == null || lng == null) return;
       const pct = Math.max(0, Math.min(100, ((op.hp || 100) / (op.max_hp || 1000)) * 100));
-      const imgUrl = op.is_mounted ? ASSETS.mountedValkyrie[0] : getSpriteFrameUrl(ASSETS.valkyrie, "idle", animTick);
+      const isMoving = distMeters(lat, lng, op.last_lat, op.last_lng) > 3;
+      const imgUrl = op.is_mounted
+        ? ASSETS.mountedValkyrie[isMoving ? animTick % 2 : 0]
+        : getSpriteFrameUrl(ASSETS.valkyrie, isMoving ? "run" : "idle", animTick);
       const sz = op.is_mounted ? 48 : 42;
+      const flipStyle = op.flip ? "transform:scaleX(-1);" : "";
       const html = `
         <div class="wm-marker">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;filter:drop-shadow(0 0 8px #f43f5e);" alt="${op.char_name}" />
+          <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;${flipStyle}filter:drop-shadow(0 0 8px #f43f5e);" alt="${op.char_name}" />
           <div class="wm-name-plate boss">⚔️ ${op.char_name} LV.${op.level || 1}</div>
         </div>
       `;
       const icon = L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
       const existing = otherPlayerMarkers.get(op.user_id);
       if (existing) {
-        existing.setLatLng([op.last_lat, op.last_lng]);
+        existing.setLatLng([lat, lng]);
         existing.setIcon(icon);
       } else {
-        const mk = L.marker([op.last_lat, op.last_lng], { icon, zIndexOffset: 850 }).addTo(map);
+        const targetUid = op.user_id;
+        const mk = L.marker([lat, lng], { icon, zIndexOffset: 850 }).addTo(map);
         mk.on("click", (ev) => {
           L.DomEvent.stopPropagation(ev);
-          onOtherPlayerClick(op);
+          const latestOp = state.otherPlayers.find((x) => x.user_id === targetUid);
+          if (latestOp) onOtherPlayerClick(latestOp);
         });
         otherPlayerMarkers.set(op.user_id, mk);
       }
@@ -492,10 +560,12 @@ export function initMyWorld() {
   }
 
   function onOtherPlayerClick(op) {
-    const d = distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng);
+    const tLat = op.displayLat ?? op.last_lat;
+    const tLng = op.displayLng ?? op.last_lng;
+    const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
     if (d > 40) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
-      moveValkyrieTo(op.last_lat, op.last_lng);
+      moveValkyrieTo(tLat, tLng);
       showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 공격 돌격합니다!`);
       return;
     }
@@ -504,23 +574,36 @@ export function initMyWorld() {
 
   async function attackOtherPlayer(op, skillMult = 1.0) {
     if (!op) return;
+    const tLat = op.displayLat ?? op.last_lat;
+    const tLng = op.displayLng ?? op.last_lng;
+    const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
+    // 일반 근접 PvP 공격은 반드시 42m 이내로 밀착해야 타격 (떨어져 있으면 자동 추격!)
+    if (skillMult === 1.0 && d > 42) {
+      state.pendingTarget = { kind: "pvp", id: op.user_id };
+      moveValkyrieTo(tLat, tLng);
+      showBanner(`⚔️ [${op.char_name}]님이 이동하여 밀착 추격합니다!`);
+      return;
+    }
+
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
     const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
-    state.pos.flip = op.last_lng < state.pos.lng;
+    state.pos.flip = tLng < state.pos.lng;
     SFX[isCrit ? "crit" : "slash"]();
-    spawnSlashArc(op.last_lat, op.last_lng);
-    floatText(op.last_lat, op.last_lng, `PvP ${isCrit ? "CRIT " : ""}-${dmg}`, "#f43f5e");
+    spawnSlashArc(tLat, tLng);
+    floatText(tLat, tLng, `PvP ${isCrit ? "CRIT " : ""}-${dmg}`, "#f43f5e");
 
     if (state.authenticated && supabase) {
       try {
         const { data } = await supabase.rpc("myworld_pvp_attack", {
           p_target_user_id: op.user_id,
           p_damage: dmg,
-          p_attacker_name: state.player.charName
+          p_attacker_name: state.player.charName,
+          p_attacker_lat: state.pos.lat,
+          p_attacker_lng: state.pos.lng
         });
         if (data?.ok) {
           op.hp = data.targetHp;
@@ -532,6 +615,12 @@ export function initMyWorld() {
             showBanner(`🏆 PvP 승리! [${op.char_name}]님을 처치했습니다! (+150 GP · +350 EXP)`, 5000);
             updateHUD();
           }
+        } else if (data?.reason === "too_far") {
+          // 상대 실제 좌표가 멀어졌다면 최신 좌표 동기화 후 추격
+          syncLiveMultiplayerPresence(true);
+          state.pendingTarget = { kind: "pvp", id: op.user_id };
+          moveValkyrieTo(op.last_lat, op.last_lng);
+          showBanner(`⚔️ [${op.char_name}]님과의 거리가 멀어 밀착 추격합니다! (${data.distanceM || ""}m)`);
         }
       } catch (_) {}
     }
@@ -579,7 +668,7 @@ export function initMyWorld() {
       await syncProfileToSupabase();
       await syncPublicTerritoriesAndAlerts();
 
-      // Supabase Realtime: 내 영지 경보 + 상대방 시설(타워 등) 설치 실시간 감지!
+      // Supabase Realtime: 내 영지 경보 + 상대방 시설(타워 등) + 실시간 유저 위치/PvP HP 동기화!
       supabase
         .channel(`myworld_live_${state.userId}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_alerts", filter: `user_id=eq.${state.userId}` }, () => {
@@ -587,6 +676,9 @@ export function initMyWorld() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_structures" }, () => {
           syncPublicTerritoriesAndAlerts();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_players" }, (payload) => {
+          handleRealtimePlayerRow(payload.new);
         })
         .subscribe();
     } catch (_) {}
@@ -2163,10 +2255,39 @@ export function initMyWorld() {
     const now = Date.now();
     animTick += 1;
 
+    // 0.5. 타 유저 실시간 부드러운 위치 보간 (텔레포트 방지 + PvP 밀착 이동 표현)
+    if (state.otherPlayers.length > 0) {
+      let otherMoved = false;
+      state.otherPlayers.forEach((op) => {
+        if (op.last_lat == null || op.last_lng == null) return;
+        if (op.displayLat == null) op.displayLat = op.last_lat;
+        if (op.displayLng == null) op.displayLng = op.last_lng;
+        const gap = distMeters(op.displayLat, op.displayLng, op.last_lat, op.last_lng);
+        if (gap > 1.5) {
+          op.flip = op.last_lng < op.displayLng;
+          // 180m 이상 원거리 점프(로그인/순간이동)는 즉시 스냅, 일반 이동은 부드럽게 추적
+          const lerp = gap > 180 ? 1.0 : 0.35;
+          op.displayLat += (op.last_lat - op.displayLat) * lerp;
+          op.displayLng += (op.last_lng - op.displayLng) * lerp;
+          otherMoved = true;
+        }
+      });
+      if (otherMoved || animTick % 3 === 0) renderOtherPlayers();
+    }
+
+    // PvP 추격 중 상대 유저가 움직이면 목표 좌표를 실시간으로 따라감
+    if (state.pendingTarget?.kind === "pvp") {
+      const pvpOp = state.otherPlayers.find((x) => x.user_id === state.pendingTarget.id);
+      if (pvpOp) {
+        state.pos.targetLat = pvpOp.displayLat ?? pvpOp.last_lat;
+        state.pos.targetLng = pvpOp.displayLng ?? pvpOp.last_lng;
+      }
+    }
+
     // 1. Valkyrie smooth movement + pending melee target auto-strike
     if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
       const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
-      const stopDist = state.pendingTarget?.kind === "castle" ? 48 : state.pendingTarget ? 28 : 12;
+      const stopDist = state.pendingTarget?.kind === "castle" ? 48 : state.pendingTarget?.kind === "pvp" ? 24 : state.pendingTarget ? 28 : 12;
       if (d <= stopDist) {
         if (!state.pendingTarget) {
           state.pos.lat = state.pos.targetLat;
@@ -3359,7 +3480,7 @@ export function initMyWorld() {
     updateBannerDefault();
     setInterval(gameTick, 160);
     setInterval(economyTick, 10000);
-    setInterval(syncLiveMultiplayerPresence, 5000);
+    setInterval(() => syncLiveMultiplayerPresence(false), 1500);
   }
 
   function requestMandatoryGpsAndBoot() {
