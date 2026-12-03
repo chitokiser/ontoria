@@ -75,6 +75,7 @@ import {
   getNextAiTier,
   canMoveToTile,
   AI_CASTLE_HP_BY_TIER,
+  getAiDifficultyScale,
   createTerritoryData,
   seedAiCastleDefenses,
   applyConquest,
@@ -215,6 +216,7 @@ export function initMyWorld() {
     pendingGpDelta: 0,
     lastGpFlushAt: Date.now(),
     lastHorseUpkeepAt: Date.now(),
+    horseDistAccM: 0,
     inCombatUntil: 0,
     lastRegenAt: Date.now(),
     lastIncomeTick: Date.now()
@@ -315,8 +317,10 @@ export function initMyWorld() {
       if (raw.territories) {
         Object.values(raw.territories).forEach((t) => {
           t.bounds = tileToBounds(t.x, t.y, t.z || TILE_ZOOM);
-          // 기존 로컬 저장의 낮은 구버전 AI 캐슬 체력 자동 상향
-          const minHp = t.ownerId === null ? (AI_CASTLE_HP_BY_TIER[t.tier] || 6000) : 12000;
+          // 기존 로컬 저장의 낮은 구버전 캐슬 체력(×10 상향 기준) 자동 보정
+          const minHp = t.ownerId === null
+            ? Math.round((AI_CASTLE_HP_BY_TIER[t.tier] || 120000) * (t.aiDifficultyScale || 1))
+            : 120000;
           if ((t.castleMaxHp || 0) < minHp) {
             t.castleMaxHp = minHp;
             t.castleHp = minHp;
@@ -325,6 +329,16 @@ export function initMyWorld() {
         });
       }
       if (Array.isArray(raw.structures)) {
+        raw.structures.forEach((s) => {
+          if (s.type === "ARCHER" || s.type === "CANNON") {
+            const st = getCombatStructureStats(s);
+            if ((s.maxHp || 0) < st.maxHp) {
+              const ratio = s.maxHp > 0 && s.hp !== undefined ? Math.min(1, s.hp / s.maxHp) : 1;
+              s.maxHp = st.maxHp;
+              s.hp = s.isWreck ? 0 : Math.round(st.maxHp * ratio);
+            }
+          }
+        });
         state.structures = raw.structures;
       }
       return true;
@@ -1104,7 +1118,8 @@ export function initMyWorld() {
             ownerId: null,
             ownerName: `AI T${tier} 수비군`,
             terrainType: cachedTerrain,
-            tier
+            tier,
+            ownedCount: isStartTile ? 0 : ownedCount
           });
         }
       }
@@ -1134,7 +1149,7 @@ export function initMyWorld() {
     // 현재 진입한 미점령 AI 영지에는 기본 수비 타워/경비병 및 몬스터를 지연 스폰 (Lazy Spawn)
     const curTerr = state.territories[playerTile.key];
     if (curTerr && curTerr.ownerId === null) {
-      seedAiCastleDefenses(state, curTerr);
+      seedAiCastleDefenses(state, curTerr, [], ownedCount);
     }
     ensureTileMonsters(playerTile.key);
     renderEmpireBorder();
@@ -1499,8 +1514,11 @@ export function initMyWorld() {
     const lvUp = gainExp(state.player, bonusExp);
 
     SFX.conquer();
+    SFX.enchantOk();
     shakeMap(true);
     spawnBurst(res.territory.bounds.centerLat, res.territory.bounds.centerLng, "#facc15", 190);
+    const celebTitle = res.territory.cityName || (res.isFirst ? "내 수도" : "새 영지");
+    launchEnchantFireworks(`🎆 ${celebTitle} 캐슬 점령 대성공!! 👑`);
 
     if (res.isFirst) {
       showBanner(`👑 수도(본진) 점령 성공! 기본 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} GP!`, 6500);
@@ -2198,7 +2216,9 @@ export function initMyWorld() {
     if (!terr) return;
     const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
-    const targetCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
+    const baseCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
+    // 수도 영지는 몬스터 생성량 2배 (초보자/유저 사냥 원활화)
+    const targetCount = terr.isCapital ? baseCount * 2 : baseCount;
     if (existing.length >= targetCount) return;
 
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
@@ -2344,6 +2364,26 @@ export function initMyWorld() {
     }
   }
 
+  // 영지가 없는 유저(보유 영지 0개)가 타 유저 영지에서 사냥·상점 이용 시 10% 자동 영주 상납
+  function payLordTaxIfLandless(amountGp, reason = "hunt_tax", tileKeyOverride = null) {
+    if (!amountGp || amountGp <= 0) return { taxGp: 0, lordName: null };
+    const myOwnedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+    if (myOwnedCount > 0) return { taxGp: 0, lordName: null };
+    const tKey = tileKeyOverride || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const terr = state.territories[tKey];
+    if (!terr || !terr.ownerId || terr.ownerId === state.userId) return { taxGp: 0, lordName: null };
+    const taxGp = Math.max(1, Math.round(amountGp * 0.1));
+    const isRealLord = !String(terr.ownerId).startsWith("rival_") && terr.ownerId !== "local_player";
+    if (state.authenticated && supabase && isRealLord) {
+      supabase.rpc("myworld_pay_lord_tax", {
+        p_lord_user_id: terr.ownerId,
+        p_tax_gp: taxGp,
+        p_reason: reason
+      }).catch(() => {});
+    }
+    return { taxGp, lordName: terr.ownerName || "영주" };
+  }
+
   function killMonster(m) {
     m.dead = true;
     const mk = monsterMarkers.get(m.id);
@@ -2365,7 +2405,12 @@ export function initMyWorld() {
       }
     }
 
-    creditGp(m.tpl.gp);
+    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
+    const drops = rollMonsterDrop(m.tpl.tier || 1);
+    const totalRawGp = (m.tpl.gp || 0) + (drops.bonusGpToken || 0);
+    const huntTax = payLordTaxIfLandless(totalRawGp, "hunt_tax", m.tileKey);
+    const netEarnedGp = Math.max(0, totalRawGp - huntTax.taxGp);
+    creditGp(netEarnedGp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
     trackMissionProgress("kill", 1);
@@ -2374,21 +2419,21 @@ export function initMyWorld() {
       category: "kill",
       icon: "🏆",
       title: `${m.tpl.name} 처치`,
-      detail: `+${m.tpl.gp} GP · +${m.tpl.exp} EXP`,
+      detail: `+${netEarnedGp} GP${huntTax.taxGp > 0 ? ` (영주상납 -${huntTax.taxGp} GP)` : ""} · +${m.tpl.exp} EXP`,
       lat: m.lat,
       lng: m.lng
     });
 
-    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
-    const drops = rollMonsterDrop(m.tpl.tier || 1);
     const dropParts = [];
     if (drops.potions > 0) {
       state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + drops.potions;
       dropParts.push(`💚포션+${drops.potions}`);
     }
     if (drops.bonusGpToken > 0) {
-      creditGp(drops.bonusGpToken);
       dropParts.push(`🪙토큰+${drops.bonusGpToken}GP`);
+    }
+    if (huntTax.taxGp > 0) {
+      dropParts.push(`🏛️세금-${huntTax.taxGp}GP(${huntTax.lordName})`);
     }
     if (drops.magicStones > 0) {
       state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + drops.magicStones;
@@ -3024,7 +3069,31 @@ export function initMyWorld() {
         state.pos.flip = dLngStep < 0;
         state.pos.lat += dLatStep;
         state.pos.lng += dLngStep;
-        if (state.player.mounted && animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
+        // 말 탑승 중 이동 거리 10m당 -1 GP 차감 (GP 부족 시 자동 하차!)
+        if (state.player.mounted) {
+          const movedM = Math.min(d, stepM);
+          state.horseDistAccM = (state.horseDistAccM || 0) + movedM;
+          if (state.horseDistAccM >= 10) {
+            const steps10m = Math.floor(state.horseDistAccM / 10);
+            state.horseDistAccM -= steps10m * 10;
+            if (state.gpBalance < steps10m) {
+              const paid = Math.max(0, Math.floor(state.gpBalance));
+              if (paid > 0) {
+                state.gpBalance -= paid;
+                queueGpDelta(-paid);
+              }
+              state.player.mounted = false;
+              state.horseDistAccM = 0;
+              if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+              notifyError("GP가 부족하여 말에서 자동 하차했습니다! (말 이동비: 10m당 1 GP)");
+            } else {
+              state.gpBalance -= steps10m;
+              queueGpDelta(-steps10m);
+              if (animTick % 6 === 0) floatText(state.pos.lat, state.pos.lng, `🐴 -${steps10m} GP`, "#fbbf24");
+            }
+          }
+          if (animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
+        }
         if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
       }
       ensurePlayerMarker();
@@ -3488,19 +3557,6 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
 
-    // 말 탑승 유지비: 분당 10 GP 소모 (GP 부족 시 자동 하차!)
-    if (state.player.mounted && Date.now() - state.lastHorseUpkeepAt >= 60000) {
-      state.lastHorseUpkeepAt = Date.now();
-      if (state.gpBalance < 10) {
-        state.player.mounted = false;
-        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-        notifyError("GP가 부족하여 말에서 자동 하차했습니다! (말 유지비: 분당 10 GP)");
-      } else {
-        state.gpBalance -= 10;
-        floatText(state.pos.lat, state.pos.lng, "🐴 말 유지비 -10 GP", "#fbbf24");
-      }
-    }
-
     // 60초 주기 DB GP 배치 플러시 + 10초 주기 실시간 멀티플레이어 위치/타워/경보 동기화
     flushGpDeltaToDb(false);
     syncPublicTerritoriesAndAlerts();
@@ -3554,7 +3610,8 @@ export function initMyWorld() {
     $("incomeRateVal").textContent = `+${inc.gpPerMin} GP/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
-    $("cntGreen").textContent = gRem > 0 ? `${gRem}s` : (state.player.consumables?.greenPotion || 0);
+    const gCnt = state.player.consumables?.greenPotion || 0;
+    $("cntGreen").textContent = gRem > 0 ? `${gCnt}(${gRem}s)` : gCnt;
     const ssCnt = state.player.consumables?.soulshot || 0;
     const ssBadge = $("cntSoulshot");
     if (ssBadge) {
@@ -3930,10 +3987,11 @@ export function initMyWorld() {
           if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
+          const tax = payLordTaxIfLandless(cost, "shop_tax");
           p.consumables.soulshot = (p.consumables.soulshot || 0) + qty;
           p.soulshotEnabled = true;
           renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)`, cost, "buy");
+          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
         };
       });
       body.querySelectorAll("[data-buy-arrow]").forEach((btn) => {
@@ -3943,27 +4001,33 @@ export function initMyWorld() {
           if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
+          const tax = payLordTaxIfLandless(cost, "shop_tax");
           p.consumables.arrow = (p.consumables.arrow || 0) + qty;
           renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)`, cost, "buy");
+          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, cost, "buy");
         };
       });
 
       $("buyGreenPotBtn").onclick = () => {
         if (state.gpBalance < 80) return notifyError(`GP가 부족합니다! (필요: 80 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
         state.gpBalance -= 80;
+        queueGpDelta(-80);
+        const tax = payLordTaxIfLandless(80, "shop_tax");
         p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend("🧪 초록 물약 +3개 구매 완료", 80, "buy");
+        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 80, "buy");
       };
       $("buyHorseReinsBtn").onclick = () => {
         if (p.hasHorseReins) return;
         if (state.gpBalance < 1200) return notifyError(`GP가 부족합니다! (필요: 1,200 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
         state.gpBalance -= 1200;
+        queueGpDelta(-1200);
+        const tax = payLordTaxIfLandless(1200, "shop_tax");
         p.hasHorseReins = true;
         p.mounted = true;
+        state.horseDistAccM = 0;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend("🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3)", 1200, "mount");
+        notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 GP)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 1200, "mount");
       };
 
       body.querySelectorAll("[data-equip]").forEach((btn) => {
@@ -4008,10 +4072,12 @@ export function initMyWorld() {
             return;
           }
           state.gpBalance -= meta.costGp;
+          queueGpDelta(-meta.costGp);
+          const tax = payLordTaxIfLandless(meta.costGp, "shop_tax");
           const newItem = { uid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, itemId: meta.id, enchant: 0 };
           p.inventory.push(newItem);
           p.equipment[meta.slot] = newItem.uid;
-          notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료`, meta.costGp, "buy");
+          notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, meta.costGp, "buy");
           renderRpgModalBody();
           updateHUD();
           saveLocal();
@@ -4054,24 +4120,32 @@ export function initMyWorld() {
       $("buyWScrollBtn").onclick = () => {
         if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
         state.gpBalance -= 90;
+        queueGpDelta(-90);
+        payLordTaxIfLandless(90, "shop_tax");
         p.consumables.weaponScroll = (p.consumables.weaponScroll || 0) + 3;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyAScrollBtn").onclick = () => {
         if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
         state.gpBalance -= 90;
+        queueGpDelta(-90);
+        payLordTaxIfLandless(90, "shop_tax");
         p.consumables.armorScroll = (p.consumables.armorScroll || 0) + 3;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyMStoneBtn").onclick = () => {
         if (state.gpBalance < 120) return showBanner("GP가 부족합니다 (120 GP 필요)");
         state.gpBalance -= 120;
+        queueGpDelta(-120);
+        payLordTaxIfLandless(120, "shop_tax");
         p.consumables.magicStone = (p.consumables.magicStone || 0) + 10;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
         if (state.gpBalance < 150) return showBanner("GP가 부족합니다 (150 GP 필요)");
         state.gpBalance -= 150;
+        queueGpDelta(-150);
+        payLordTaxIfLandless(150, "shop_tax");
         p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
@@ -4967,20 +5041,17 @@ export function initMyWorld() {
 
   $("slotGreen").onclick = () => {
     if (!state.player) return;
-    if ((state.player.consumables.greenPotion || 0) <= 0) {
-      if (state.gpBalance >= 80) {
-        state.gpBalance -= 80;
-        state.player.consumables.greenPotion = 3;
-        showBanner("🧪 초록 물약 3개를 80 GP로 구매했습니다!");
-      } else {
-        return showBanner("🧪 초록 물약과 GP가 부족합니다 (3개 80 GP)");
-      }
+    const curGreen = state.player.consumables?.greenPotion || 0;
+    if (curGreen <= 0) {
+      openRpgModal("inventory");
+      return notifyError("🧪 초록 물약이 부족합니다! 장비/매각 상점에서 구매하세요 (3개 80 GP)");
     }
-    state.player.consumables.greenPotion -= 1;
+    state.player.consumables.greenPotion = curGreen - 1;
     state.player.greenBuffUntil = Date.now() + 60000;
     SFX.heal();
     spawnBurst(state.pos.lat, state.pos.lng, "#22c55e", 85);
-    showBanner("🧪 초록 물약 복용! 60초 동안 이동 속도가 1.8배 상승합니다!");
+    floatText(state.pos.lat, state.pos.lng, "🧪 초록물약 -1", "#4ade80");
+    showBanner(`🧪 초록 물약 1개 복용! (남은 수량: ${state.player.consumables.greenPotion}개 · 60초간 이동속도 ×1.8)`);
     updateHUD();
     saveLocal();
   };
@@ -5003,19 +5074,19 @@ export function initMyWorld() {
     if (!state.player) return;
     if (!state.player.hasHorseReins) {
       openRpgModal("inventory");
-      showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 GP)를 구매하면 말에 탑승(속도 ×3 · 분당 10 GP)할 수 있습니다!");
+      showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 GP)를 구매하면 말에 탑승(속도 ×3 · 10m당 1 GP)할 수 있습니다!");
       return;
     }
     if (!state.player.mounted) {
-      if (state.gpBalance < 10) {
-        return notifyError(`GP가 부족하여 말을 탈 수 없습니다! (분당 10 GP 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+      if (state.gpBalance < 1) {
+        return notifyError(`GP가 부족하여 말을 탈 수 없습니다! (10m당 1 GP 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
       }
-      state.lastHorseUpkeepAt = Date.now();
+      state.horseDistAccM = 0;
     }
     state.player.mounted = !state.player.mounted;
     SFX.mount();
     if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-    showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h · 분당 10 GP 소모)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
+    showBanner(state.player.mounted ? "🐴 말에 탑승했습니다! (이동 속도 ×3 · 시속 60 km/h · 10m당 -1 GP 소모)" : "🚶 말에서 내렸습니다. (기본 시속 20 km/h)");
     updateHUD();
     saveLocal();
   };

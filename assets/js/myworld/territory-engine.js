@@ -142,7 +142,7 @@ export const TIER_MONSTERS = {
 
 // 영지당 건설 제한 및 비용 (GP) — 타워 사거리 30m, 영지 상점 제거, 무역항 1/10 누적 배당
 export const STRUCTURE_SPECS = {
-  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 +100 GP씩 성장(1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 +100 GP씩 성장(최대 +10,000 GP 상한 · 1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
   MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
   HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
   ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 내 침입 적/타 유저를 빠르게 원거리 사격" },
@@ -245,7 +245,7 @@ export function getCombatStructureStats(s) {
     base = {
       level: lv,
       dmg: Math.round((spec.dmg || 220) * (1 + (lv - 1) * 0.28)),
-      maxHp: 1600 + (lv - 1) * 550,
+      maxHp: 16000 + (lv - 1) * 5500,
       upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 280 + lv * 200,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };
@@ -254,7 +254,7 @@ export function getCombatStructureStats(s) {
     base = {
       level: lv,
       dmg: Math.round((spec.dmg || 110) * (1 + (lv - 1) * 0.28)),
-      maxHp: 1200 + (lv - 1) * 420,
+      maxHp: 12000 + (lv - 1) * 4200,
       upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 200 + lv * 150,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };
@@ -345,6 +345,7 @@ export function rollMonsterDrop(tier = 1) {
 }
 export const TREE_PURCHASE_COST_GP = 1000;
 export const TREE_GROWTH_PER_PURCHASE_GP = 100;
+export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 성장 상한선 10,000 GP
 export const HARBOR_GROWTH_PER_BUILD_GP = 150;
 const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
 
@@ -367,7 +368,7 @@ export function upgradeCastleOnTile(state, tileKey, myOwnerId) {
   if (state.gpBalance < cost) return { ok: false, error: `GP가 부족합니다! (필요: ${cost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)` };
   state.gpBalance -= cost;
   terr.castleLevel = lv + 1;
-  terr.castleMaxHp = (terr.castleMaxHp || 12000) + 6000;
+  terr.castleMaxHp = (terr.castleMaxHp || 120000) + 60000;
   terr.castleHp = terr.castleMaxHp;
   return { ok: true, newLevel: terr.castleLevel, newMaxHp: terr.castleMaxHp, costGp: cost };
 }
@@ -415,7 +416,7 @@ export function getHarborEvolution(harborStartPoolGp, globalHarborPoolGp, claime
 
 export function getTreeEvolution(plantOrder, globalTreeCount) {
   const afterCount = Math.max(0, (globalTreeCount || 0) - (plantOrder || 0));
-  const growthGp = afterCount * TREE_GROWTH_PER_PURCHASE_GP;
+  const growthGp = Math.min(TREE_MAX_GROWTH_GP, afterCount * TREE_GROWTH_PER_PURCHASE_GP);
   let stage = 1;
   for (let i = TREE_STAGE_GROWTH_GP.length - 1; i >= 0; i--) {
     if (growthGp >= TREE_STAGE_GROWTH_GP[i]) {
@@ -504,15 +505,21 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
 
 /**
  * 영지 초기 생성 (AI 영지 또는 시뮬레이션 타 유저 영지)
- * 캐슬 HP를 공성전 체감에 맞게 티어별로 대폭 상향
+ * 캐슬 기본 체력 10배 상향 + 2번째 AI 영지부터 보유 영지 수에 따라 제곱(n²) 난이도 적용
  */
 export const AI_CASTLE_HP_BY_TIER = {
-  1: 12000,
-  2: 28000,
-  3: 55000,
-  4: 95000,
-  5: 160000
+  1: 120000,
+  2: 280000,
+  3: 550000,
+  4: 950000,
+  5: 1600000
 };
+
+export function getAiDifficultyScale(ownedTerritoryCount = 0) {
+  if (ownedTerritoryCount <= 0) return 1; // 최초 1번째 AI 영지는 쉬움(×1)
+  const n = ownedTerritoryCount + 1;
+  return n * n; // 2번째 ×4, 3번째 ×9, 4번째 ×16, 5번째 ×25 ... 제곱 상승
+}
 
 export const AI_CASTLE_DEFENSE_BY_TIER = {
   1: { archers: 2, cannons: 0, guards: 3, guardHp: 1800,  guardAtk: 120, towerDmg: 110 },
@@ -529,12 +536,14 @@ export function createTerritoryData(bounds, options = {}) {
     isCapital = false,
     terrainType = "LAND",
     tier = 1,
-    isRivalPlayer = false
+    isRivalPlayer = false,
+    ownedCount = 0
   } = options;
 
+  const aiScale = (!ownerId && !isRivalPlayer) ? getAiDifficultyScale(ownedCount) : 1;
   const castleMaxHp = isRivalPlayer
-    ? 12000 + tier * 8000
-    : (AI_CASTLE_HP_BY_TIER[tier] || 6000);
+    ? 120000 + tier * 80000
+    : Math.round((AI_CASTLE_HP_BY_TIER[tier] || 120000) * aiScale);
 
   return {
     tileKey: bounds.key,
@@ -548,6 +557,7 @@ export function createTerritoryData(bounds, options = {}) {
     isRivalPlayer,
     terrainType,
     tier,
+    aiDifficultyScale: aiScale,
     castleHp: castleMaxHp,
     castleMaxHp,
     castleLevel: 1,
@@ -558,12 +568,14 @@ export function createTerritoryData(bounds, options = {}) {
 /**
  * 주인이 없는 AI 성 주변에 기본 수비 타워(아처/캐논)와 성 수비 경비병(Knight) 자동 배치
  */
-export function seedAiCastleDefenses(state, terr, waterPaths = []) {
+export function seedAiCastleDefenses(state, terr, waterPaths = [], ownedCount = 0) {
   if (!terr || terr.ownerId !== null) return;
   const alreadySeeded = state.structures.some((s) => s.tileKey === terr.tileKey && s.isAiDefense);
   if (alreadySeeded) return;
 
   const cfg = AI_CASTLE_DEFENSE_BY_TIER[terr.tier] || AI_CASTLE_DEFENSE_BY_TIER[1];
+  const aiScale = terr.aiDifficultyScale || getAiDifficultyScale(ownedCount);
+  const atkScale = Math.max(1, Math.round(Math.sqrt(aiScale)));
   const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || 15);
   const cLat = terr.castleLat ?? b.centerLat;
   const cLng = terr.castleLng ?? b.centerLng;
@@ -574,6 +586,7 @@ export function seedAiCastleDefenses(state, terr, waterPaths = []) {
   let idx = 0;
   for (let i = 0; i < cfg.archers; i++, idx++) {
     const ang = (idx * Math.PI * 2) / Math.max(1, totalTowers) + Math.PI / 4;
+    const archerHp = Math.round(18000 * terr.tier * aiScale);
     state.structures.push({
       id: `aidef_${terr.tileKey}_a_${i}`,
       tileKey: terr.tileKey,
@@ -582,15 +595,16 @@ export function seedAiCastleDefenses(state, terr, waterPaths = []) {
       type: "ARCHER",
       lat: cLat + Math.cos(ang) * towerR,
       lng: cLng + Math.sin(ang) * towerR,
-      hp: 1800 * terr.tier,
-      maxHp: 1800 * terr.tier,
-      dmg: cfg.towerDmg,
+      hp: archerHp,
+      maxHp: archerHp,
+      dmg: Math.round(cfg.towerDmg * atkScale),
       level: terr.tier,
       createdAt: Date.now()
     });
   }
   for (let i = 0; i < cfg.cannons; i++, idx++) {
     const ang = (idx * Math.PI * 2) / Math.max(1, totalTowers) + Math.PI / 4;
+    const cannonHp = Math.round(26000 * terr.tier * aiScale);
     state.structures.push({
       id: `aidef_${terr.tileKey}_c_${i}`,
       tileKey: terr.tileKey,
@@ -599,15 +613,16 @@ export function seedAiCastleDefenses(state, terr, waterPaths = []) {
       type: "CANNON",
       lat: cLat + Math.cos(ang) * towerR,
       lng: cLng + Math.sin(ang) * towerR,
-      hp: 2600 * terr.tier,
-      maxHp: 2600 * terr.tier,
-      dmg: Math.round(cfg.towerDmg * 1.75),
+      hp: cannonHp,
+      maxHp: cannonHp,
+      dmg: Math.round(cfg.towerDmg * 1.75 * atkScale),
       level: terr.tier,
       createdAt: Date.now()
     });
   }
   for (let i = 0; i < cfg.guards; i++) {
     const ang = (i * Math.PI * 2) / Math.max(1, cfg.guards);
+    const gHp = Math.round(cfg.guardHp * aiScale);
     state.structures.push({
       id: `aidef_${terr.tileKey}_g_${i}`,
       tileKey: terr.tileKey,
@@ -616,9 +631,9 @@ export function seedAiCastleDefenses(state, terr, waterPaths = []) {
       type: "GUARD",
       lat: cLat + Math.cos(ang) * guardR,
       lng: cLng + Math.sin(ang) * guardR,
-      hp: cfg.guardHp,
-      maxHp: cfg.guardHp,
-      dmg: cfg.guardAtk,
+      hp: gHp,
+      maxHp: gHp,
+      dmg: Math.round(cfg.guardAtk * atkScale),
       level: terr.tier,
       createdAt: Date.now()
     });
@@ -642,7 +657,7 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
   terr.ownerName = myName;
   terr.isRivalPlayer = false;
   terr.isCapital = isFirst ? true : false;
-  terr.castleMaxHp = Math.max(terr.castleMaxHp, 12000);
+  terr.castleMaxHp = Math.max(terr.castleMaxHp, 120000);
   terr.castleHp = terr.castleMaxHp;
   terr.conqueredAt = Date.now();
 
