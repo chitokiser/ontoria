@@ -481,7 +481,8 @@ export function getNextAiTier(ownedTerritoryCount) {
  * - 내가 보유한 영지 내부 OR 내 영지와 8방향 인접한 영지
  * - 아직 보유 영지가 0개일 때는 현재 GPS 시작 영지 내부에서만 이동 가능
  */
-export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null) {
+export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null, isAdmin = false) {
+  if (isAdmin) return true; // 관리자는 지구상 모든 영지에 무제한 접근 가능
   const myTiles = Object.values(territories).filter((t) => t.ownerId === myOwnerId);
   if (myTiles.length === 0) {
     return targetTileKey === gpsTileKey || (playerTileKey && targetTileKey === playerTileKey);

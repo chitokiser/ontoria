@@ -167,8 +167,10 @@ export function initMyWorld() {
   mapLayers.street.addTo(map);
 
   // Runtime state
+  const ADMIN_EMAILS = ["daguri75@gmail.com"];
   const state = {
     authenticated: false,
+    isAdmin: false,
     userId: "local_player",
     gpBalance: 2500, // Starter GP for local/guest play; overridden by Supabase economy_accounts when signed in
     globalTreeCount: 12,
@@ -760,6 +762,12 @@ export function initMyWorld() {
       if (!session?.user) return;
       state.authenticated = true;
       state.userId = session.user.id;
+      const userEmail = (session.user.email || "").toLowerCase();
+      state.isAdmin = ADMIN_EMAILS.includes(userEmail);
+      if (state.isAdmin) {
+        map.setMinZoom(3); // 관리자는 지구 전체 줌아웃 가능!
+        showBanner("👑 ADMIN 전지구 모드 활성화! 지구상 모든 영지 시야 개방 · 무제한 이동 · 전지구 워프 가능", 5500);
+      }
 
       // Sync GP balance from economy_accounts
       const { data: acct } = await supabase
@@ -781,6 +789,10 @@ export function initMyWorld() {
 
       await syncProfileToSupabase();
       await syncPublicTerritoriesAndAlerts();
+      if (state.isAdmin) {
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+        updateHUD();
+      }
 
       // Supabase Realtime: 내 영지 경보 + 상대방 시설(타워 등) + 실시간 유저 위치/PvP HP 동기화!
       supabase
@@ -889,6 +901,10 @@ export function initMyWorld() {
   // ============================================================
   function getActiveTileKeys() {
     const active = new Set();
+    if (state.isAdmin) {
+      Object.keys(state.territories).forEach((k) => active.add(k));
+      return active;
+    }
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     active.add(playerTileKey); // 플레이어가 서 있는 타일은 절대 언로드하지 않음!
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
@@ -931,9 +947,22 @@ export function initMyWorld() {
     const ownedList = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     const ownedCount = ownedList.length;
 
-    // 0개 보유 시 시작 타일 1개만 생성, 1개 이상 보유 시 내 영지 + 8방향 인접 타일만 생성
+    // 관리자: 지구상 모든 기존 영지 + 현재 위치 주변 3x3 타일 모두 시야 개방!
+    // 일반 유저: 0개 보유 시 시작 타일 1개, 1개 이상 보유 시 내 영지 + 8방향 인접 타일만 생성
     const candidateBounds = [];
-    if (ownedCount === 0) {
+    if (state.isAdmin) {
+      const seen = new Set();
+      getSurroundingTiles(playerTile.x, playerTile.y, 1, TILE_ZOOM).forEach((b) => {
+        seen.add(b.key);
+        candidateBounds.push(b);
+      });
+      Object.values(state.territories).forEach((t) => {
+        if (!seen.has(t.tileKey) && t.bounds) {
+          seen.add(t.tileKey);
+          candidateBounds.push(t.bounds);
+        }
+      });
+    } else if (ownedCount === 0) {
       const gpsT = parseTileKey(state.gps.tileKey);
       candidateBounds.push(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
       if (playerTile.key !== state.gps.tileKey) {
@@ -1132,7 +1161,7 @@ export function initMyWorld() {
 
     const isMine = terr.ownerId === state.userId;
     const isRival = Boolean(terr.ownerId && !isMine);
-    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey);
+    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin);
     const isGpsTile = tileKey === state.gps.tileKey;
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
 
@@ -1235,7 +1264,7 @@ export function initMyWorld() {
       return;
     }
 
-    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey)) {
+    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin)) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
       return;
     }
@@ -1393,9 +1422,9 @@ export function initMyWorld() {
   // ============================================================
   function renderAllStructures() {
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    const visibleStructs = state.structures.filter(
-      (s) => s.ownerId === state.userId || s.tileKey === playerTileKey
-    );
+    const visibleStructs = state.isAdmin
+      ? state.structures
+      : state.structures.filter((s) => s.ownerId === state.userId || s.tileKey === playerTileKey);
     const validIds = new Set(visibleStructs.map((s) => s.id));
     for (const [id, entry] of structMarkers) {
       if (!validIds.has(id)) {
@@ -2145,7 +2174,7 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (m.dead) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key)) {
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -2421,7 +2450,7 @@ export function initMyWorld() {
   function moveValkyrieTo(lat, lng) {
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
-    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key)) {
+    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) {
       notifyError("내 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -2588,7 +2617,7 @@ export function initMyWorld() {
     Object.values(state.territories).forEach((t) => {
       if (t.ownerId === state.userId) return;
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key)) return;
+      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= sk.radiusM) {
@@ -3742,7 +3771,31 @@ export function initMyWorld() {
       보유 영지: <strong style="color:#fde047;">${myTiles.length}개</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} GP / +${inc.goldPerMin} G</strong><br>
       월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> (먼저 심은 나무일수록 가치·단계 상승!)
     `;
-    $("empireList").innerHTML = myTiles.length === 0
+    const adminSectionHtml = state.isAdmin
+      ? (() => {
+          const allOwned = Object.values(state.territories).filter((t) => t.ownerId);
+          return `
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
+              <div style="font-weight:900;color:#fde047;margin-bottom:6px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
+              <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="margin-bottom:8px;">⚡ 현재 보고 있는 지도 중앙으로 즉시 워프</button>
+              ${allOwned.map((t) => {
+                const tMeta = TERRAIN_META[t.terrainType || "LAND"];
+                return `
+                  <div class="gear-row">
+                    <div>
+                      <strong>${t.isCapital ? "👑" : "🏰"} ${t.ownerName || "영주"} [${t.tileKey}]</strong> ${tMeta.icon}<br>
+                      <small>Lv.${t.castleLevel || 1} 성 · HP ${Math.round(t.castleHp || 0).toLocaleString()}</small>
+                    </div>
+                    <button class="m-mini" data-jump="${t.tileKey}">⚡ 워프</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `;
+        })()
+      : "";
+
+    $("empireList").innerHTML = (myTiles.length === 0
       ? `<div class="info-box">아직 점령한 영지가 없습니다. 현재 GPS 위치의 <strong>T1 성(Castle)</strong>을 공격해 첫 본진(수도)을 점령하세요!</div>`
       : myTiles.map((t) => {
           const tMeta = TERRAIN_META[t.terrainType || "LAND"];
@@ -3757,7 +3810,24 @@ export function initMyWorld() {
               <button class="m-mini" data-jump="${t.tileKey}">이동</button>
             </div>
           `;
-        }).join("");
+        }).join("")) + adminSectionHtml;
+
+    const adminWarpBtn = $("adminWarpMapCenterBtn");
+    if (adminWarpBtn) {
+      adminWarpBtn.onclick = () => {
+        const c = map.getCenter();
+        state.pos.lat = c.lat;
+        state.pos.lng = c.lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        ensurePlayerMarker();
+        playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+        $("empireModal").classList.remove("open");
+        updateBannerDefault();
+        showBanner(`🌍 [ADMIN] 지구 좌표 (${c.lat.toFixed(4)}, ${c.lng.toFixed(4)})로 즉시 워프했습니다!`);
+      };
+    }
 
     $("empireList").querySelectorAll("[data-jump]").forEach((btn) => {
       btn.onclick = () => {
@@ -3770,6 +3840,7 @@ export function initMyWorld() {
         map.setView([state.pos.lat, state.pos.lng], 15);
         ensurePlayerMarker();
         playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
         $("empireModal").classList.remove("open");
         updateBannerDefault();
       };
