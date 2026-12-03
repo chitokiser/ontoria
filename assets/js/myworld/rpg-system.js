@@ -271,19 +271,19 @@ export function calcDerivedStats(player, isGpsLocalBuff = false) {
     eqMp  += st.mp;
   }
 
-  // 레벨 중심 전투력 스케일링 (장비 독식 방지: 레벨이 높을수록 기본 공격력·방어력·체력·레벨 배율이 압도적으로 상승)
+  // 레벨 중심 밸런싱 (Lv.1~10→T1, Lv.11~20→T2, Lv.21~30→T3, Lv.31~40→T4, Lv.41+→T5 적정)
   const lv = Math.max(1, Number(player.level || 1));
-  const levelAtk = lv * 140 + Math.round(lv * lv * 18);
-  const levelDef = lv * 35 + Math.round(lv * lv * 4);
-  const levelHp = lv * 450 + Math.round(lv * lv * 35);
-  const levelDmgMult = 1 + (lv - 1) * 0.08;
+  const levelAtk = lv * 55 + Math.round(lv * lv * 3.5);
+  const levelDef = lv * 18 + Math.round(lv * lv * 1.2);
+  const levelHp = lv * 220 + Math.round(lv * lv * 12);
+  const levelDmgMult = 1 + (lv - 1) * 0.035;
 
-  const baseAtk = Math.round((65 + levelAtk + s.str * 12 + s.dex * 4 + eqAtk) * levelDmgMult);
-  const def = 15 + levelDef + s.vit * 6 + eqDef;
-  const maxHp = 850 + levelHp + s.vit * 55 + eqHp;
-  const maxMp = 350 + lv * 50 + s.int * 28 + eqMp;
+  const baseAtk = Math.round((45 + levelAtk + s.str * 6 + s.dex * 2 + Math.round(eqAtk * 0.55)) * levelDmgMult);
+  const def = 15 + levelDef + s.vit * 4 + Math.round(eqDef * 0.65);
+  const maxHp = 750 + levelHp + s.vit * 35 + eqHp;
+  const maxMp = 350 + lv * 45 + s.int * 28 + eqMp;
   const critChance = Math.min(0.65, 0.08 + s.dex * 0.012);
-  const spellPower = 1 + s.int * 0.025 + (lv - 1) * 0.03;
+  const spellPower = 1 + s.int * 0.025 + (lv - 1) * 0.02;
   const finalAtk = isGpsLocalBuff ? Math.round(baseAtk * 2) : Math.round(baseAtk);
 
   return {

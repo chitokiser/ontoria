@@ -71,63 +71,63 @@ export const ASSETS = {
 
 export const MONSTER_TEMPLATES = {
   goblin: {
-    tier: 1, name: "T1 고블린 척후병", hp: 2800, atk: 230, def: 25, exp: 160, gold: 100, gp: 14, size: 34,
+    tier: 1, name: "T1 고블린 척후병", hp: 5500, atk: 340, def: 90, exp: 160, gold: 100, gp: 14, size: 34,
     path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   kobold: {
-    tier: 1, name: "T1 코볼트 약탈자", hp: 3500, atk: 270, def: 32, exp: 190, gold: 120, gp: 16, size: 36,
+    tier: 1, name: "T1 코볼트 약탈자", hp: 7200, atk: 410, def: 120, exp: 190, gold: 120, gp: 16, size: 36,
     path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc: {
-    tier: 2, name: "T2 오크 전사", hp: 7200, atk: 440, def: 60, exp: 380, gold: 250, gp: 28, size: 58,
+    tier: 2, name: "T2 오크 전사", hp: 24000, atk: 980, def: 380, exp: 380, gold: 250, gp: 28, size: 58,
     path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
   },
   pirate: {
-    tier: 2, name: "T2 해적 돌격대", hp: 8400, atk: 490, def: 70, exp: 440, gold: 290, gp: 32, size: 40,
+    tier: 2, name: "T2 해적 돌격대", hp: 28000, atk: 1120, def: 440, exp: 440, gold: 290, gp: 32, size: 40,
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
   },
   pirate2: {
-    tier: 2, name: "T2 해적 선장", hp: 9200, atk: 530, def: 72, exp: 460, gold: 300, gp: 34, size: 42,
+    tier: 2, name: "T2 해적 선장", hp: 32000, atk: 1260, def: 490, exp: 460, gold: 300, gp: 34, size: 42,
     path: `${IMG_ROOT}worldmap/monsters/pirate2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
   },
   orc2: {
-    tier: 3, name: "T3 오크 대장", hp: 15600, atk: 700, def: 110, exp: 760, gold: 500, gp: 52, size: 64,
+    tier: 3, name: "T3 오크 대장", hp: 75000, atk: 2350, def: 950, exp: 760, gold: 500, gp: 52, size: 64,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
   orc3: {
-    tier: 3, name: "T3 강철 오크 군주", hp: 17600, atk: 760, def: 125, exp: 860, gold: 560, gp: 58, size: 68,
+    tier: 3, name: "T3 강철 오크 군주", hp: 88000, atk: 2650, def: 1080, exp: 860, gold: 560, gp: 58, size: 68,
     path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
   },
   troll: {
-    tier: 3, name: "T3 거대 트롤", hp: 19200, atk: 820, def: 130, exp: 950, gold: 620, gp: 64, size: 50,
+    tier: 3, name: "T3 거대 트롤", hp: 102000, atk: 2950, def: 1200, exp: 950, gold: 620, gp: 64, size: 50,
     path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   terraclash: {
-    tier: 4, name: "T4 테라클래시", hp: 29000, atk: 1040, def: 170, exp: 1400, gold: 920, gp: 90, size: 52, isBoss: true,
+    tier: 4, name: "T4 테라클래시", hp: 240000, atk: 4800, def: 1950, exp: 1400, gold: 920, gp: 90, size: 52, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/terraclash/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   dragon: {
-    tier: 4, name: "T4 고대 드래곤", hp: 37000, atk: 1200, def: 200, exp: 1750, gold: 1120, gp: 110, size: 84, isBoss: true,
+    tier: 4, name: "T4 고대 드래곤", hp: 310000, atk: 5600, def: 2250, exp: 1750, gold: 1120, gp: 110, size: 84, isBoss: true,
     // Sketchfab "Black Dragon with idle animation" 3D 렌더 (assets/images/worldmap/monsters/dragon_black/CREDITS.md)
     path: `${IMG_ROOT}worldmap/monsters/dragon_black/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 8 }, walk: { prefix: "idle_", frames: 8 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "idle_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   shadow_master: {
-    tier: 5, name: "T5 그림자 군주", hp: 56000, atk: 1520, def: 250, exp: 2700, gold: 1800, gp: 170, size: 58, isBoss: true,
+    tier: 5, name: "T5 그림자 군주", hp: 580000, atk: 8400, def: 3400, exp: 2700, gold: 1800, gp: 170, size: 58, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/shadow_master/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   barkan: {
-    tier: 5, name: "T5 바르칸 군주", hp: 64000, atk: 1640, def: 280, exp: 3100, gold: 2100, gp: 200, size: 62, isBoss: true,
+    tier: 5, name: "T5 바르칸 군주", hp: 720000, atk: 9600, def: 3850, exp: 3100, gold: 2100, gp: 200, size: 62, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
