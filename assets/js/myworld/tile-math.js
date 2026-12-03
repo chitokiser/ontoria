@@ -1,0 +1,226 @@
+// 마이월드 (My World) — Zoom 15 Web Mercator Tile Math & Water/Terrain Classifier
+// 타일 길이 공식: (40,075,016.686 * cos(위도)) / 2^(Zoom Level)
+
+export const TILE_ZOOM = 15;
+export const EARTH_CIRCUMFERENCE_M = 40075016.686;
+
+/**
+ * 특정 위도와 줌 레벨에서 타일 1개의 한 변 길이(m) 계산
+ */
+export function getTileLengthMeters(lat, zoom = TILE_ZOOM) {
+  const rad = (lat * Math.PI) / 180;
+  return (EARTH_CIRCUMFERENCE_M * Math.cos(rad)) / Math.pow(2, zoom);
+}
+
+/**
+ * 위경도 -> Zoom 15 타일 좌표 { z, x, y, key }
+ */
+export function latLngToTile(lat, lng, z = TILE_ZOOM) {
+  const n = Math.pow(2, z);
+  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const latRad = (clampedLat * Math.PI) / 180;
+  const y = Math.floor(
+    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
+  );
+  return { z, x, y, key: `${z}:${x}:${y}` };
+}
+
+export function parseTileKey(key) {
+  const [z, x, y] = String(key).split(":").map(Number);
+  return { z: z || TILE_ZOOM, x, y, key: `${z || TILE_ZOOM}:${x}:${y}` };
+}
+
+function tileXToLng(x, z = TILE_ZOOM) {
+  return (x / Math.pow(2, z)) * 360 - 180;
+}
+
+function tileYToLat(y, z = TILE_ZOOM) {
+  const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, z);
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
+
+/**
+ * 타일 (x, y, z)의 위경도 바운딩 박스, 중심점, 실제 변 길이(m)
+ */
+export function tileToBounds(x, y, z = TILE_ZOOM) {
+  const north = tileYToLat(y, z);
+  const south = tileYToLat(y + 1, z);
+  const west = tileXToLng(x, z);
+  const east = tileXToLng(x + 1, z);
+  const centerLat = (north + south) / 2;
+  const centerLng = (west + east) / 2;
+  const lengthM = getTileLengthMeters(centerLat, z);
+  return {
+    z, x, y, key: `${z}:${x}:${y}`,
+    north, south, east, west,
+    centerLat, centerLng,
+    lengthM,
+    leafletBounds: [[south, west], [north, east]]
+  };
+}
+
+/**
+ * 두 타일이 8방향으로 인접한지 판정
+ */
+export function isAdjacentTile(a, b) {
+  if (!a || !b) return false;
+  const dx = Math.abs(a.x - b.x);
+  const dy = Math.abs(a.y - b.y);
+  return dx <= 1 && dy <= 1 && !(dx === 0 && dy === 0);
+}
+
+/**
+ * 지정 타일 주변 8방향(또는 radius 반경) 타일 목록 반환
+ */
+export function getSurroundingTiles(x, y, radius = 1, z = TILE_ZOOM) {
+  const list = [];
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      list.push(tileToBounds(x + dx, y + dy, z));
+    }
+  }
+  return list;
+}
+
+/**
+ * 두 위경도 좌표 사이 거리 (미터)
+ */
+export function distMeters(lat1, lng1, lat2, lng2) {
+  const dLat = (lat2 - lat1) * 111320;
+  const dLng = (lng2 - lng1) * 111320 * Math.cos((lat1 * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
+
+/**
+ * 타일 내부의 안전한 랜덤 좌표 생성 (경계에서 padding만큼 안쪽)
+ */
+export function randomPointInTile(bounds, paddingRatio = 0.16) {
+  const latSpan = bounds.north - bounds.south;
+  const lngSpan = bounds.east - bounds.west;
+  const lat = bounds.south + latSpan * (paddingRatio + Math.random() * (1 - paddingRatio * 2));
+  const lng = bounds.west + lngSpan * (paddingRatio + Math.random() * (1 - paddingRatio * 2));
+  return { lat, lng };
+}
+
+// ============================================================
+// 바다 · 강 · 호수 · 해안 지형 판별 (Overpass API + 로컬 캐시)
+// ============================================================
+
+export const TERRAIN_META = {
+  LAND:    { id: "LAND",    label: "육지",       icon: "⛰️", color: "#22c55e", canHarbor: false, desc: "돈나무 · 금광 · 방어시설 건설" },
+  COASTAL: { id: "COASTAL", label: "해안 (바다 인접)", icon: "🏖️", color: "#06b6d4", canHarbor: true,  desc: "항구 건설 및 해상 무역 가능!" },
+  RIVER:   { id: "RIVER",   label: "강 수변",    icon: "🏞️", color: "#3b82f6", canHarbor: true,  desc: "강 인접 — 내륙 항구/수로 무역 가능" },
+  LAKE:    { id: "LAKE",    label: "호수 수변",  icon: "💧", color: "#38bdf8", canHarbor: false, desc: "호수 인접 — 자원 생산 보너스 +10%" },
+  SEA:     { id: "SEA",     label: "바다",       icon: "🌊", color: "#0284c7", canHarbor: true,  desc: "해상 구역 — 무역 항로 및 해상 항구" }
+};
+
+const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v1";
+const terrainMemCache = new Map();
+try {
+  const saved = JSON.parse(localStorage.getItem(TERRAIN_CACHE_KEY) || "{}");
+  Object.entries(saved).forEach(([k, v]) => terrainMemCache.set(k, v));
+} catch (_) {}
+
+function saveTerrainCache() {
+  try {
+    const obj = {};
+    let count = 0;
+    for (const [k, v] of terrainMemCache) {
+      obj[k] = v;
+      if (++count > 300) break;
+    }
+    localStorage.setItem(TERRAIN_CACHE_KEY, JSON.stringify(obj));
+  } catch (_) {}
+}
+
+/**
+ * 빠른 결정론적 초기 추정 (Overpass 응답 전 즉시 표시용)
+ */
+export function getCachedOrDefaultTerrain(tileKey) {
+  if (terrainMemCache.has(tileKey)) return terrainMemCache.get(tileKey);
+  return "LAND";
+}
+
+let overpassBusy = false;
+const overpassQueue = [];
+
+/**
+ * OpenStreetMap Overpass API를 사용해 타일 내 바다(coastline/sea), 강(river), 호수(lake)를 구분
+ */
+export function classifyTileTerrain(bounds, onUpdate) {
+  if (terrainMemCache.has(bounds.key)) {
+    const t = terrainMemCache.get(bounds.key);
+    if (onUpdate) onUpdate(t);
+    return Promise.resolve(t);
+  }
+  return new Promise((resolve) => {
+    overpassQueue.push({ bounds, onUpdate, resolve });
+    drainOverpassQueue();
+  });
+}
+
+async function drainOverpassQueue() {
+  if (overpassBusy || overpassQueue.length === 0) return;
+  overpassBusy = true;
+  const job = overpassQueue.shift();
+  const { bounds, onUpdate, resolve } = job;
+
+  try {
+    const pad = 0.002;
+    const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
+    const query = `[out:json][timeout:6];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox}););out tags 25;`;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5500);
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+
+    if (res.ok) {
+      const json = await res.json();
+      const els = json.elements || [];
+      let hasCoast = false, hasRiver = false, hasLake = false, hasSea = false;
+      for (const el of els) {
+        const tags = el.tags || {};
+        if (tags.natural === "coastline") hasCoast = true;
+        if (tags.water === "sea" || tags.water === "ocean" || tags.place === "sea") hasSea = true;
+        if (tags.waterway === "river" || tags.waterway === "canal" || tags.water === "river") hasRiver = true;
+        if (tags.natural === "water" && tags.water !== "river" && tags.water !== "sea") hasLake = true;
+      }
+
+      let detected = "LAND";
+      if (hasCoast) detected = "COASTAL";
+      else if (hasSea) detected = "SEA";
+      else if (hasRiver) detected = "RIVER";
+      else if (hasLake) detected = "LAKE";
+
+      terrainMemCache.set(bounds.key, detected);
+      saveTerrainCache();
+      if (onUpdate) onUpdate(detected);
+      resolve(detected);
+    } else {
+      resolve(getCachedOrDefaultTerrain(bounds.key));
+    }
+  } catch (_) {
+    resolve(getCachedOrDefaultTerrain(bounds.key));
+  } finally {
+    setTimeout(() => {
+      overpassBusy = false;
+      drainOverpassQueue();
+    }, 350);
+  }
+}
+
+/**
+ * 유저/개발자가 해안/강/호수 테스트 시 수동 지형 오버라이드 지원 (캐시 갱신)
+ */
+export function setTileTerrainOverride(tileKey, terrainType) {
+  if (!TERRAIN_META[terrainType]) return;
+  terrainMemCache.set(tileKey, terrainType);
+  saveTerrainCache();
+}

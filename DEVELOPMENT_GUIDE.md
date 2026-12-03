@@ -48,6 +48,9 @@ Supabase SQL Editor에서 아래 순서대로 실행합니다.
 4. `supabase/economy_v1.sql` — ONETORIA Economy & DAO v1.0 원장, 교환, 대회, 잭팟, DAO 투표, 관리자 RPC
 5. (기존 추가 SQL들 적용 후) `supabase/rate_update_1000p.sql` — 충전 1 USDT = 1,000 P / 출금 1,000 P = 0.95 USDT
 6. `supabase/daily_missions_push.sql` — 일일 미션(보상 GP·EXP) + 웹 푸시 구독 테이블
+7. `supabase/myworld_renewal.sql` — 마이월드(My World) Zoom-15 영지, 시설, 돈나무 전역 순번, OpenMMO RPG 프로필 테이블 및 RPC
+
+> **마이월드(My World) 문서화 필수 규칙:** `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`의 개발 기획·정책·밸런스를 변경할 때는 누락 방지를 위해 반드시 [`docs/MYWORLD_DEV_GUIDE.md`](./docs/MYWORLD_DEV_GUIDE.md)의 해당 섹션과 **변경 이력(Changelog)**을 함께 업데이트해야 합니다.
 
 ---
 

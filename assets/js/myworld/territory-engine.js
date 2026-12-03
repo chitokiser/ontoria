@@ -1,0 +1,451 @@
+// 마이월드 (My World) — Territory Conquest, Economy, Money Tree Evolution, Miners, Guards, Towers & Trade Ships
+import {
+  tileToBounds,
+  parseTileKey,
+  isAdjacentTile,
+  randomPointInTile,
+  distMeters,
+  TERRAIN_META
+} from "./tile-math.js";
+
+export const IMG_ROOT = "../assets/images/";
+
+export const ASSETS = {
+  valkyrie: {
+    path: `${IMG_ROOT}worldmap/valkyrie/`,
+    size: 62,
+    pad: 3,
+    start: 0,
+    anims: {
+      idle:   { prefix: "valkyrie_idle_",   frames: 6 },
+      walk:   { prefix: "valkyrie_walk_",   frames: 6 },
+      run:    { prefix: "valkyrie_run_",    frames: 6 },
+      attack: { prefix: "valkyrie_attack_", frames: 6 },
+      hit:    { prefix: "valkyrie_hurt_",   frames: 4 },
+      die:    { prefix: "valkyrie_die_",    frames: 6 }
+    }
+  },
+  miner: {
+    base: `${IMG_ROOT}worldmap/villager/Zombie_Villager_1/PNG/PNG Sequences/`,
+    size: 40,
+    anims: {
+      idle: { folder: "Idle",    prefix: "0_Zombie_Villager_Idle_",    frames: 18 },
+      walk: { folder: "Walking", prefix: "0_Zombie_Villager_Walking_", frames: 18 },
+      mine: { folder: "Slashing", prefix: "0_Zombie_Villager_Slashing_", frames: 12 }
+    }
+  },
+  guard: {
+    path: `${IMG_ROOT}knight/_PNG/1_KNIGHT/`,
+    size: 48,
+    pad: 3,
+    start: 0,
+    anims: {
+      idle:   { prefix: "Knight_01__IDLE_",   frames: 10 },
+      walk:   { prefix: "Knight_01__WALK_",   frames: 10 },
+      attack: { prefix: "Knight_01__ATTACK_", frames: 10 },
+      hit:    { prefix: "Knight_01__HURT_",   frames: 10 }
+    }
+  },
+  castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`),
+  goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
+  shop: `${IMG_ROOT}shops/shop2.png`,
+  archerTower: `${IMG_ROOT}towers/tower.png`,
+  cannonTower: `${IMG_ROOT}towers/tower2.png`,
+  harbor: `${IMG_ROOT}worldmap/shops/dock.png`,
+  ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
+  treeStage: (stage) => `${IMG_ROOT}worldmap/tree/${Math.max(1, Math.min(11, stage))}.png`
+};
+
+export const MONSTER_TEMPLATES = {
+  goblin: {
+    tier: 1, name: "T1 고블린 척후병", hp: 380, atk: 28, def: 8, exp: 95, gold: 65, gp: 8, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  kobold: {
+    tier: 1, name: "T1 코볼트 약탈자", hp: 460, atk: 34, def: 12, exp: 115, gold: 80, gp: 10, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  orc: {
+    tier: 2, name: "T2 오크 전사", hp: 1150, atk: 75, def: 32, exp: 230, gold: 155, gp: 18, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
+  },
+  pirate: {
+    tier: 2, name: "T2 해적 돌격대", hp: 1350, atk: 88, def: 38, exp: 270, gold: 185, gp: 22, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
+  },
+  orc2: {
+    tier: 3, name: "T3 오크 대장", hp: 2500, atk: 135, def: 65, exp: 480, gold: 320, gp: 35, size: 62,
+    path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
+  },
+  terraclash: {
+    tier: 4, name: "T4 테라클래시", hp: 4600, atk: 215, def: 115, exp: 880, gold: 590, gp: 62, size: 68, isBoss: true,
+    path: `${IMG_ROOT}worldmap/monsters/terraclash/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  dragon: {
+    tier: 4, name: "T4 고대 드래곤", hp: 5800, atk: 245, def: 135, exp: 1100, gold: 740, gp: 78, size: 74, isBoss: true,
+    path: `${IMG_ROOT}worldmap/monsters/dragon/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle", frames: 6 }, walk: { prefix: "fly", frames: 6 }, attack: { prefix: "attak", frames: 6 }, hit: { prefix: "attak", frames: 3 }, death: { prefix: "idle", frames: 6 } }
+  },
+  barkan: {
+    tier: 5, name: "T5 바르칸 군주", hp: 9800, atk: 330, def: 190, exp: 1900, gold: 1300, gp: 135, size: 80, isBoss: true,
+    path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  }
+};
+
+export const TIER_MONSTERS = {
+  1: ["goblin", "kobold"],
+  2: ["orc", "pirate"],
+  3: ["orc2"],
+  4: ["terraclash", "dragon"],
+  5: ["barkan"]
+};
+
+// 영지당 건설 제한 및 비용 (GP)
+export const STRUCTURE_SPECS = {
+  TREE:   { type: "TREE",   name: "돈나무",     icon: "🌳", maxPerTile: 50, costGp: 200,  gpPerMin: 2.0, goldPerMin: 40,  desc: "다른 유저가 나무를 심을수록 먼저 심은 나무의 가치와 이미지(1~11단계)가 상승!" },
+  MINE:   { type: "MINE",   name: "금광",       icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "광부가 자동 채굴하여 지속 GP·골드 수익 생산 (영지당 최대 4개)" },
+  HARBOR: { type: "HARBOR", name: "무역 항구",  icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 11.0, goldPerMin: 220, desc: "바다/강 인접 영지에 건설하여 무역선으로 지속 무역 수익 획득" },
+  ARCHER: { type: "ARCHER", name: "아처 타워",  icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
+  CANNON: { type: "CANNON", name: "캐논 타워",  icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
+  GUARD:  { type: "GUARD",  name: "기사 경비대", icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "영지를 순찰하며 침입 몬스터와 적을 직접 요격" },
+  SHOP:   { type: "SHOP",   name: "영지 상점",  icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
+};
+
+// 돈나무 후속 식재 수에 따른 단계 (1..11) 및 수익 배율
+const TREE_STAGE_THRESHOLDS = [0, 2, 5, 10, 18, 28, 42, 60, 82, 110, 150];
+
+export function getTreeEvolution(plantOrder, globalTreeCount) {
+  const afterCount = Math.max(0, (globalTreeCount || 1) - (plantOrder || 1));
+  let stage = 1;
+  for (let i = TREE_STAGE_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (afterCount >= TREE_STAGE_THRESHOLDS[i]) {
+      stage = i + 1;
+      break;
+    }
+  }
+  const valueMult = Number((1 + (stage - 1) * 0.25).toFixed(2));
+  const nextNeed = stage < 11 ? TREE_STAGE_THRESHOLDS[stage] - afterCount : 0;
+  return { stage, afterCount, valueMult, nextNeed, img: ASSETS.treeStage(stage) };
+}
+
+export function getSpriteFrameUrl(cfg, animName, tick) {
+  const anim = cfg.anims[animName] || cfg.anims.idle;
+  const n = (cfg.start || 0) + (tick % anim.frames);
+  const num = cfg.pad > 0 ? String(n).padStart(cfg.pad, "0") : String(n);
+  return `${cfg.path}${anim.prefix}${num}.png`;
+}
+
+export function getMinerFrameUrl(animName, tick) {
+  const anim = ASSETS.miner.anims[animName] || ASSETS.miner.anims.idle;
+  const n = tick % anim.frames;
+  return encodeURI(`${ASSETS.miner.base}${anim.folder}/${anim.prefix}${String(n).padStart(3, "0")}.png`);
+}
+
+/**
+ * 플레이어가 보유한 영지 수에 따라 다음 AI 영지의 몬스터 티어 결정
+ * 첫 영지 = T1 (쉬움) -> 이후 점진적 상승 T2 -> T3 -> T4 -> T5
+ */
+export function getNextAiTier(ownedTerritoryCount) {
+  if (ownedTerritoryCount <= 0) return 1;
+  if (ownedTerritoryCount <= 2) return 2;
+  if (ownedTerritoryCount <= 4) return 3;
+  if (ownedTerritoryCount <= 6) return 4;
+  return 5;
+}
+
+/**
+ * 영지 점령 후 플레이어 이동 가능 여부 판정:
+ * - 내가 보유한 영지 내부 OR 내 영지와 8방향 인접한 영지
+ * - 아직 보유 영지가 0개일 때는 현재 GPS 시작 영지 내부에서만 이동 가능
+ */
+export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey) {
+  const myTiles = Object.values(territories).filter((t) => t.ownerId === myOwnerId);
+  if (myTiles.length === 0) {
+    return targetTileKey === gpsTileKey;
+  }
+  if (territories[targetTileKey]?.ownerId === myOwnerId) return true;
+  const target = parseTileKey(targetTileKey);
+  return myTiles.some((mt) => isAdjacentTile(parseTileKey(mt.tileKey), target));
+}
+
+/**
+ * 영지 초기 생성 (AI 영지 또는 시뮬레이션 타 유저 영지)
+ */
+export function createTerritoryData(bounds, options = {}) {
+  const {
+    ownerId = null,
+    ownerName = "AI 수비군",
+    isCapital = false,
+    terrainType = "LAND",
+    tier = 1,
+    isRivalPlayer = false
+  } = options;
+
+  const castleMaxHp = isRivalPlayer
+    ? 1800 + tier * 650
+    : tier === 1 ? 850 : 1200 + tier * 950;
+
+  return {
+    tileKey: bounds.key,
+    z: bounds.z,
+    x: bounds.x,
+    y: bounds.y,
+    bounds,
+    ownerId,
+    ownerName,
+    isCapital,
+    isRivalPlayer,
+    terrainType,
+    tier,
+    castleHp: castleMaxHp,
+    castleMaxHp,
+    castleLevel: 1,
+    conqueredAt: ownerId ? Date.now() : null
+  };
+}
+
+/**
+ * 점령 완료 처리:
+ * - AI 영지 점령 시: 소유자 각인 + 첫 영지면 수도 지정 + 기본 돈나무 5그루 & 금광 1개 자동 설치
+ * - 타 유저 영지 점령 시: 소유자 변경 + 영지 내 모든 시설/자원 소유권을 새로운 영주로 이전!
+ */
+export function applyConquest(state, tileKey, myOwnerId, myName) {
+  const terr = state.territories[tileKey];
+  if (!terr) return null;
+
+  const prevOwnedCount = Object.values(state.territories).filter((t) => t.ownerId === myOwnerId).length;
+  const isFirst = prevOwnedCount === 0;
+  const wasOtherPlayer = Boolean(terr.ownerId && terr.ownerId !== myOwnerId);
+
+  terr.ownerId = myOwnerId;
+  terr.ownerName = myName;
+  terr.isRivalPlayer = false;
+  terr.isCapital = isFirst ? true : false;
+  terr.castleMaxHp = Math.max(terr.castleMaxHp, 2000);
+  terr.castleHp = terr.castleMaxHp;
+  terr.conqueredAt = Date.now();
+
+  let transferredCount = 0;
+  if (wasOtherPlayer) {
+    // 타 유저 영지 내 모든 자원/시설 소유권 이전
+    state.structures.forEach((s) => {
+      if (s.tileKey === tileKey) {
+        s.ownerId = myOwnerId;
+        transferredCount += 1;
+      }
+    });
+  } else {
+    // AI 영지 최초 점령: 기본 돈나무 5그루 + 금광 1개 자동 설치
+    const existingOnTile = state.structures.filter((s) => s.tileKey === tileKey);
+    if (existingOnTile.length === 0) {
+      const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
+      const latR = (b.north - b.south) * 0.22;
+      const lngR = (b.east - b.west) * 0.22;
+      for (let i = 0; i < 5; i++) {
+        const ang = (i * Math.PI * 2) / 5;
+        state.globalTreeCount = (state.globalTreeCount || 0) + 1;
+        state.structures.push({
+          id: `st_${Date.now()}_t_${i}_${Math.random().toString(36).slice(2, 6)}`,
+          tileKey,
+          ownerId: myOwnerId,
+          type: "TREE",
+          lat: b.centerLat + Math.cos(ang) * latR,
+          lng: b.centerLng + Math.sin(ang) * lngR,
+          plantOrder: state.globalTreeCount,
+          level: 1,
+          createdAt: Date.now()
+        });
+      }
+      state.structures.push({
+        id: `st_${Date.now()}_m_${Math.random().toString(36).slice(2, 6)}`,
+        tileKey,
+        ownerId: myOwnerId,
+        type: "MINE",
+        lat: b.centerLat - latR * 0.85,
+        lng: b.centerLng + lngR * 0.85,
+        level: 1,
+        createdAt: Date.now()
+      });
+    }
+  }
+
+  return {
+    isFirst,
+    wasOtherPlayer,
+    transferredCount,
+    territory: terr
+  };
+}
+
+/**
+ * 시설 건설 가능 여부 검사 및 생성
+ */
+export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwnerId) {
+  const terr = state.territories[tileKey];
+  if (!terr || terr.ownerId !== myOwnerId) {
+    return { ok: false, error: "내가 점령한 영지에서만 건설할 수 있습니다." };
+  }
+  const spec = STRUCTURE_SPECS[structType];
+  if (!spec) return { ok: false, error: "알 수 없는 시설입니다." };
+
+  if (structType === "HARBOR") {
+    const tMeta = TERRAIN_META[terr.terrainType] || TERRAIN_META.LAND;
+    if (!tMeta.canHarbor) {
+      return { ok: false, error: "항구는 바다(해안) 또는 강에 인접한 영지에서만 건설할 수 있습니다." };
+    }
+  }
+
+  const sameCount = state.structures.filter((s) => s.tileKey === tileKey && s.type === structType).length;
+  if (sameCount >= spec.maxPerTile) {
+    return { ok: false, error: `${spec.name}은(는) 한 영지당 최대 ${spec.maxPerTile}개까지 설치할 수 있습니다.` };
+  }
+
+  if (state.gpBalance < spec.costGp) {
+    return { ok: false, error: `GP가 부족합니다. (필요: ${spec.costGp.toLocaleString()} GP)` };
+  }
+
+  state.gpBalance -= spec.costGp;
+
+  const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
+  const pt = (lat && lng) ? { lat, lng } : randomPointInTile(b, 0.18);
+
+  let plantOrder = null;
+  if (structType === "TREE") {
+    state.globalTreeCount = (state.globalTreeCount || 0) + 1;
+    plantOrder = state.globalTreeCount;
+  }
+
+  const newStruct = {
+    id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    tileKey,
+    ownerId: myOwnerId,
+    type: structType,
+    lat: pt.lat,
+    lng: pt.lng,
+    plantOrder,
+    level: 1,
+    createdAt: Date.now()
+  };
+  state.structures.push(newStruct);
+
+  return { ok: true, structure: newStruct, costGp: spec.costGp };
+}
+
+/**
+ * 전체 영지의 분당 GP / 골드 생산량 계산
+ */
+export function calcIncomePerMinute(state, myOwnerId) {
+  let gpPerMin = 0;
+  let goldPerMin = 0;
+  let treeCount = 0;
+  let mineCount = 0;
+  let harborCount = 0;
+
+  for (const s of state.structures) {
+    if (s.ownerId !== myOwnerId) continue;
+    const spec = STRUCTURE_SPECS[s.type];
+    if (!spec) continue;
+
+    const terr = state.territories[s.tileKey];
+    const lakeBonus = terr?.terrainType === "LAKE" ? 1.1 : 1.0;
+
+    if (s.type === "TREE") {
+      treeCount += 1;
+      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      gpPerMin += spec.gpPerMin * evo.valueMult * lakeBonus;
+      goldPerMin += spec.goldPerMin * evo.valueMult * lakeBonus;
+    } else if (s.type === "MINE") {
+      mineCount += 1;
+      gpPerMin += spec.gpPerMin * lakeBonus;
+      goldPerMin += spec.goldPerMin * lakeBonus;
+    } else if (s.type === "HARBOR") {
+      harborCount += 1;
+      gpPerMin += spec.gpPerMin;
+      goldPerMin += spec.goldPerMin;
+    } else if (s.type === "SHOP") {
+      gpPerMin += spec.gpPerMin;
+      goldPerMin += spec.goldPerMin;
+    }
+  }
+
+  return {
+    gpPerMin: Number(gpPerMin.toFixed(1)),
+    goldPerMin: Math.round(goldPerMin),
+    treeCount,
+    mineCount,
+    harborCount
+  };
+}
+
+/**
+ * 인접 시뮬레이션 타 유저 영지 시드 (초기 플레이 시 PvP 영지 점령/자원 인수 체험용)
+ */
+export function seedRivalTerritory(state, bounds, rivalId, rivalName, tier = 2) {
+  if (state.territories[bounds.key]) return;
+  const terr = createTerritoryData(bounds, {
+    ownerId: rivalId,
+    ownerName: rivalName,
+    terrainType: "LAND",
+    tier,
+    isRivalPlayer: true
+  });
+  state.territories[bounds.key] = terr;
+
+  // 타 유저 영지에는 돈나무 4그루, 금광 1개, 아처타워 1개, 경비대 2명이 배치되어 있음
+  const latR = (bounds.north - bounds.south) * 0.2;
+  const lngR = (bounds.east - bounds.west) * 0.2;
+  for (let i = 0; i < 4; i++) {
+    state.globalTreeCount = (state.globalTreeCount || 0) + 1;
+    const ang = (i * Math.PI * 2) / 4;
+    state.structures.push({
+      id: `rival_${bounds.key}_t_${i}`,
+      tileKey: bounds.key,
+      ownerId: rivalId,
+      type: "TREE",
+      lat: bounds.centerLat + Math.cos(ang) * latR,
+      lng: bounds.centerLng + Math.sin(ang) * lngR,
+      plantOrder: state.globalTreeCount,
+      level: 1,
+      createdAt: Date.now() - 3600000
+    });
+  }
+  state.structures.push({
+    id: `rival_${bounds.key}_m_1`,
+    tileKey: bounds.key,
+    ownerId: rivalId,
+    type: "MINE",
+    lat: bounds.centerLat + latR * 0.7,
+    lng: bounds.centerLng - lngR * 0.7,
+    level: 1,
+    createdAt: Date.now() - 3600000
+  });
+  state.structures.push({
+    id: `rival_${bounds.key}_a_1`,
+    tileKey: bounds.key,
+    ownerId: rivalId,
+    type: "ARCHER",
+    lat: bounds.centerLat - latR * 0.6,
+    lng: bounds.centerLng + lngR * 0.6,
+    level: 1,
+    createdAt: Date.now() - 3600000
+  });
+  state.structures.push({
+    id: `rival_${bounds.key}_g_1`,
+    tileKey: bounds.key,
+    ownerId: rivalId,
+    type: "GUARD",
+    lat: bounds.centerLat - latR * 0.4,
+    lng: bounds.centerLng - lngR * 0.4,
+    level: 1,
+    createdAt: Date.now() - 3600000
+  });
+}
+
+export { distMeters };

@@ -1,0 +1,1562 @@
+// 마이월드 (My World) — Main Application Orchestrator
+// Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
+import { supabase, isConfigured } from "../supabase-init.js";
+import {
+  TILE_ZOOM,
+  getTileLengthMeters,
+  latLngToTile,
+  tileToBounds,
+  parseTileKey,
+  getSurroundingTiles,
+  distMeters,
+  randomPointInTile,
+  TERRAIN_META,
+  getCachedOrDefaultTerrain,
+  classifyTileTerrain,
+  setTileTerrainOverride
+} from "./tile-math.js";
+import {
+  VALKYRIE_CLASSES,
+  ITEM_CATALOG,
+  SKILLS,
+  expForLevel,
+  createNewCharacter,
+  calcDerivedStats,
+  getItemEffectiveStats,
+  gainExp,
+  allocateStat,
+  getEnchantInfo,
+  attemptEnchant
+} from "./rpg-system.js";
+import {
+  ASSETS,
+  MONSTER_TEMPLATES,
+  TIER_MONSTERS,
+  STRUCTURE_SPECS,
+  getTreeEvolution,
+  getSpriteFrameUrl,
+  getMinerFrameUrl,
+  getNextAiTier,
+  canMoveToTile,
+  createTerritoryData,
+  applyConquest,
+  buildStructureOnTile,
+  calcIncomePerMinute,
+  seedRivalTerritory
+} from "./territory-engine.js";
+
+const SAVE_KEY = "onetoria_myworld_v2";
+
+// ============================================================
+// Web Audio Combat & UI SFX
+// ============================================================
+let audioCtx = null;
+let soundOn = localStorage.getItem("onetoria_myworld_sound") !== "off";
+
+function playTone(freq, dur = 0.08, type = "sine", vol = 0.12, delay = 0, slideTo = null) {
+  if (!soundOn) return;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const t = audioCtx.currentTime + delay;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(28, slideTo), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+
+const SFX = {
+  slash:     () => { playTone(520, 0.06, "triangle", 0.13, 0, 180); playTone(140, 0.08, "sawtooth", 0.12, 0.02, 55); },
+  crit:      () => { playTone(880, 0.07, "sawtooth", 0.16, 0, 320); playTone(120, 0.13, "square", 0.16, 0.02, 42); },
+  lightning: () => { playTone(1150, 0.07, "sawtooth", 0.15, 0, 220); playTone(180, 0.16, "square", 0.14, 0.04, 48); },
+  ice:       () => { playTone(1320, 0.12, "sine", 0.13, 0, 880); playTone(1760, 0.14, "triangle", 0.1, 0.05, 1100); },
+  fire:      () => { playTone(220, 0.22, "sawtooth", 0.17, 0, 62); playTone(380, 0.16, "triangle", 0.12, 0.04, 110); },
+  meteor:    () => { playTone(160, 0.34, "sawtooth", 0.2, 0, 36); playTone(95, 0.4, "square", 0.16, 0.05, 28); },
+  tower:     () => { playTone(860, 0.04, "square", 0.09, 0, 520); },
+  cannon:    () => { playTone(95, 0.35, "sine", 0.24, 0, 30); playTone(150, 0.2, "sawtooth", 0.14, 0, 42); },
+  kill:      () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.05)); },
+  conquer:   () => { [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.16, "triangle", 0.15, i * 0.08)); },
+  enchantOk: () => { [587, 880, 1174].forEach((f, i) => playTone(f, 0.12, "sine", 0.14, i * 0.06)); },
+  enchantNo: () => { playTone(220, 0.18, "sawtooth", 0.13, 0, 95); },
+  coin:      () => { playTone(980, 0.06, "sine", 0.1, 0, 1480); },
+  heal:      () => { playTone(440, 0.1, "sine", 0.11, 0, 660); playTone(660, 0.12, "sine", 0.11, 0.07, 880); }
+};
+
+export function initMyWorld() {
+  const $ = (id) => document.getElementById(id);
+
+  // Default starting coordinates (Seoul Yeouido Han River area - has river nearby; overridden by real GPS immediately)
+  let initLat = 37.5283;
+  let initLng = 126.9328;
+
+  const map = L.map("realMap", {
+    zoomControl: false,
+    attributionControl: false,
+    minZoom: 13,
+    maxZoom: 19
+  }).setView([initLat, initLng], 15);
+
+  const mapLayers = {
+    street:  L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 }),
+    sat:     L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 }),
+    terrain: L.tileLayer("https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 })
+  };
+  let currentLayerKey = "street";
+  mapLayers.street.addTo(map);
+
+  // Runtime state
+  const state = {
+    authenticated: false,
+    userId: "local_player",
+    gpBalance: 2500, // Starter GP for local/guest play; overridden by Supabase economy_accounts when signed in
+    globalTreeCount: 12,
+    player: null,
+    pos: { lat: initLat, lng: initLng, targetLat: null, targetLng: null, anim: "idle", animUntil: 0, flip: false },
+    gps: { lat: initLat, lng: initLng, tileKey: latLngToTile(initLat, initLng, TILE_ZOOM).key, active: false },
+    territories: {}, // tileKey -> TerritoryData
+    structures: [],  // Array of structures across territories
+    monsters: [],    // Active field monsters
+    skillCooldowns: {},
+    selectedTileKey: null,
+    activeRpgTab: "stats",
+    lastIncomeTick: Date.now()
+  };
+
+  // Leaflet layer registries
+  const tileLayers = new Map();      // tileKey -> { rect, castleMarker, labelMarker }
+  const structMarkers = new Map();   // structId -> { marker, extraMarker (miner/ship), lastShotAt, angle }
+  const monsterMarkers = new Map();  // monsterId -> L.Marker
+  let playerMarker = null;
+  let animTick = 0;
+
+  // ============================================================
+  // Persistence (LocalStorage + Optional Supabase Sync)
+  // ============================================================
+  function saveLocal() {
+    try {
+      const payload = {
+        gpBalance: state.gpBalance,
+        globalTreeCount: state.globalTreeCount,
+        player: state.player,
+        pos: { lat: state.pos.lat, lng: state.pos.lng },
+        territories: state.territories,
+        structures: state.structures
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function loadLocal() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (!raw || !raw.player) return false;
+      state.gpBalance = Number(raw.gpBalance ?? 2500);
+      state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
+      state.player = raw.player;
+      if (raw.pos?.lat && raw.pos?.lng) {
+        state.pos.lat = raw.pos.lat;
+        state.pos.lng = raw.pos.lng;
+      }
+      if (raw.territories) {
+        Object.values(raw.territories).forEach((t) => {
+          t.bounds = tileToBounds(t.x, t.y, t.z || TILE_ZOOM);
+          state.territories[t.tileKey] = t;
+        });
+      }
+      if (Array.isArray(raw.structures)) {
+        state.structures = raw.structures;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function trySupabaseAuth() {
+    if (!isConfigured || !supabase) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) return;
+      state.authenticated = true;
+      state.userId = session.user.id;
+
+      // Sync GP balance from economy_accounts
+      const { data: acct } = await supabase
+        .from("economy_accounts")
+        .select("gp_balance")
+        .eq("user_id", state.userId)
+        .maybeSingle();
+      if (acct && typeof acct.gp_balance === "number") {
+        state.gpBalance = Number(acct.gp_balance);
+      }
+
+      // Migrate local territories owned by "local_player" to authenticated userId
+      Object.values(state.territories).forEach((t) => {
+        if (t.ownerId === "local_player") t.ownerId = state.userId;
+      });
+      state.structures.forEach((s) => {
+        if (s.ownerId === "local_player") s.ownerId = state.userId;
+      });
+      updateHUD();
+    } catch (_) {}
+  }
+
+  // ============================================================
+  // UI Helpers (Toast, Floating Damage, VFX, Screen Shake)
+  // ============================================================
+  let bannerTimer = null;
+  function showBanner(msg, duration = 4200) {
+    const el = $("topBanner");
+    if (!el) return;
+    el.textContent = msg;
+    clearTimeout(bannerTimer);
+    if (duration > 0) {
+      bannerTimer = setTimeout(() => {
+        updateBannerDefault();
+      }, duration);
+    }
+  }
+
+  function updateBannerDefault() {
+    const el = $("topBanner");
+    if (!el) return;
+    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    const terr = state.territories[curTile.key];
+    const isLocalBuff = curTile.key === state.gps.tileKey;
+    const tMeta = TERRAIN_META[terr?.terrainType || "LAND"];
+    const lenKm = (getTileLengthMeters(state.pos.lat, TILE_ZOOM) / 1000).toFixed(2);
+    const ownerTag = terr?.ownerId === state.userId
+      ? (terr.isCapital ? "👑 내 본진(수도)" : "🏰 내 영지")
+      : (terr?.isRivalPlayer ? `⚔️ ${terr.ownerName} 영지` : `👹 AI T${terr?.tier || 1} 영지`);
+    el.textContent = `${ownerTag} · ${tMeta.icon} ${tMeta.label} (${lenKm}km)${isLocalBuff ? " · 📍GPS 2배 버프!" : ""}`;
+  }
+
+  function floatText(lat, lng, text, color = "#fde047") {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const el = document.createElement("div");
+    el.className = "float-txt";
+    el.style.left = `${pt.x}px`;
+    el.style.top = `${pt.y - 18}px`;
+    el.style.color = color;
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 950);
+  }
+
+  function spawnBurst(lat, lng, color, size = 110) {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const el = document.createElement("div");
+    el.className = "vfx-burst";
+    el.style.cssText = `left:${pt.x}px;top:${pt.y}px;width:${size}px;height:${size}px;background:radial-gradient(circle, ${color}cc 0%, ${color}33 55%, transparent 72%);`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 380);
+  }
+
+  function shakeMap(big = false) {
+    const cls = big ? "shake-lg" : "shake-sm";
+    document.body.classList.remove("shake-sm", "shake-lg");
+    void document.body.offsetWidth;
+    document.body.classList.add(cls);
+    setTimeout(() => document.body.classList.remove(cls), 300);
+  }
+
+  function isInGpsLocalBuff() {
+    const cur = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    return cur.key === state.gps.tileKey;
+  }
+
+  // ============================================================
+  // Territory Grid Initialization & Rendering
+  // ============================================================
+  function ensureSurroundingTerritories(centerLat, centerLng) {
+    const center = latLngToTile(centerLat, centerLng, TILE_ZOOM);
+    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+    const around = getSurroundingTiles(center.x, center.y, 2, TILE_ZOOM);
+
+    around.forEach((b) => {
+      if (!state.territories[b.key]) {
+        const isStartTile = b.key === state.gps.tileKey && ownedCount === 0;
+        const dx = b.x - center.x;
+        const dy = b.y - center.y;
+
+        // Seed 2 adjacent rival player territories so player can experience PvP hunting & conquest immediately
+        if (dx === 1 && dy === 0 && !Object.values(state.territories).some((t) => t.ownerId === "rival_arthur")) {
+          seedRivalTerritory(state, b, "rival_arthur", "로드 아서", 2);
+        } else if (dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
+          seedRivalTerritory(state, b, "rival_selena", "여제 셀레나", 3);
+        } else {
+          const distFromCenter = Math.max(Math.abs(dx), Math.abs(dy));
+          const tier = isStartTile ? 1 : Math.min(5, getNextAiTier(ownedCount) + Math.max(0, distFromCenter - 1));
+          const cachedTerrain = getCachedOrDefaultTerrain(b.key);
+          state.territories[b.key] = createTerritoryData(b, {
+            ownerId: null,
+            ownerName: `AI T${tier} 수비군`,
+            terrainType: cachedTerrain,
+            tier
+          });
+        }
+      }
+
+      // Async Overpass API water/coastal classification
+      const terr = state.territories[b.key];
+      classifyTileTerrain(b, (detected) => {
+        if (terr && terr.terrainType !== detected) {
+          terr.terrainType = detected;
+          renderTerritoryTile(b.key);
+          updateBannerDefault();
+        }
+      });
+
+      renderTerritoryTile(b.key);
+    });
+
+    // Ensure monsters exist in current & adjacent hostile tiles
+    ensureTileMonsters(center.key);
+    getSurroundingTiles(center.x, center.y, 1, TILE_ZOOM).forEach((b) => {
+      ensureTileMonsters(b.key);
+    });
+
+    renderAllStructures();
+  }
+
+  function renderTerritoryTile(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr) return;
+    const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+    terr.bounds = b;
+
+    const existing = tileLayers.get(tileKey);
+    if (existing) {
+      map.removeLayer(existing.rect);
+      if (existing.castleMarker) map.removeLayer(existing.castleMarker);
+    }
+
+    const isMine = terr.ownerId === state.userId;
+    const isRival = Boolean(terr.ownerId && !isMine);
+    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey);
+    const isGpsTile = tileKey === state.gps.tileKey;
+    const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
+
+    let color = "#475569";
+    let fillColor = "#1e293b";
+    let fillOpacity = 0.08;
+    let dashArray = "6, 6";
+    let weight = 1.5;
+
+    if (isMine) {
+      color = terr.isCapital ? "#facc15" : "#10b981";
+      fillColor = terr.isCapital ? "#facc15" : "#10b981";
+      fillOpacity = 0.14;
+      dashArray = null;
+      weight = 2.6;
+    } else if (isRival) {
+      color = movable ? "#f43f5e" : "#9f1239";
+      fillColor = "#f43f5e";
+      fillOpacity = movable ? 0.14 : 0.06;
+      dashArray = movable ? "4, 4" : "6, 8";
+      weight = movable ? 2.4 : 1.5;
+    } else if (movable) {
+      color = "#38bdf8";
+      fillColor = tMeta.id === "LAND" ? "#38bdf8" : tMeta.color;
+      fillOpacity = 0.11;
+      dashArray = "5, 5";
+      weight = 2.2;
+    }
+
+    const rect = L.rectangle(b.leafletBounds, {
+      color,
+      weight,
+      dashArray,
+      fillColor,
+      fillOpacity,
+      interactive: false
+    }).addTo(map);
+
+    // Castle Marker at Center of Territory
+    const hpPct = Math.max(0, Math.min(100, (terr.castleHp / terr.castleMaxHp) * 100));
+    const plateClass = isMine ? "player" : isRival ? "boss" : `t${terr.tier}`;
+    const badgeText = isMine
+      ? `${terr.isCapital ? "👑 수도" : "🏰 내 성"} · ${tMeta.icon}`
+      : isRival
+        ? `⚔️ ${terr.ownerName} 성 · ${tMeta.icon}`
+        : `🏰 T${terr.tier} 성 · ${tMeta.icon}`;
+
+    const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
+    const castleHtml = `
+      <div class="wm-marker castle-marker">
+        ${gpsRibbon}
+        <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>
+        <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
+        <div class="wm-name-plate ${plateClass}">${badgeText}</div>
+      </div>
+    `;
+    const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [74, 84], iconAnchor: [37, 48] });
+    const castleMarker = L.marker([b.centerLat, b.centerLng], { icon: castleIcon, zIndexOffset: 500 }).addTo(map);
+
+    castleMarker.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      onCastleClick(tileKey);
+    });
+
+    tileLayers.set(tileKey, { rect, castleMarker });
+  }
+
+  function onCastleClick(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr) return;
+
+    if (terr.ownerId === state.userId) {
+      openTerritoryModal(tileKey);
+      return;
+    }
+
+    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey)) {
+      showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
+      return;
+    }
+
+    const b = terr.bounds;
+    const dist = distMeters(state.pos.lat, state.pos.lng, b.centerLat, b.centerLng);
+    if (dist > 260) {
+      moveValkyrieTo(b.centerLat - 0.0004, b.centerLng);
+      showBanner(`⚔️ ${terr.ownerName}의 성으로 진격합니다! 도착 후 다시 클릭하거나 공격 버튼을 누르세요.`);
+      return;
+    }
+
+    attackCastle(tileKey);
+  }
+
+  function attackCastle(tileKey, skillMult = 1.0) {
+    const terr = state.territories[tileKey];
+    if (!terr || terr.ownerId === state.userId) return;
+
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const isCrit = Math.random() < derived.critChance;
+    const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16));
+
+    terr.castleHp = Math.max(0, terr.castleHp - dmg);
+    state.pos.anim = "attack";
+    state.pos.animUntil = Date.now() + 450;
+
+    SFX[isCrit ? "crit" : "slash"]();
+    shakeMap(isCrit);
+    spawnBurst(terr.bounds.centerLat, terr.bounds.centerLng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 120 : 80);
+    floatText(terr.bounds.centerLat, terr.bounds.centerLng, `${isCrit ? "CRIT! " : ""}-${dmg}`, isCrit ? "#fde047" : "#fb7185");
+
+    if (terr.castleHp <= 0) {
+      completeConquest(tileKey);
+    } else {
+      renderTerritoryTile(tileKey);
+    }
+  }
+
+  async function completeConquest(tileKey) {
+    const res = applyConquest(state, tileKey, state.userId, state.player.charName);
+    if (!res) return;
+
+    // Clear hostile monsters on conquered tile
+    state.monsters = state.monsters.filter((m) => {
+      if (m.tileKey === tileKey) {
+        const mk = monsterMarkers.get(m.id);
+        if (mk) map.removeLayer(mk);
+        monsterMarkers.delete(m.id);
+        return false;
+      }
+      return true;
+    });
+
+    const bonusGp = res.wasOtherPlayer ? 250 : 120 + res.territory.tier * 60;
+    const bonusExp = res.wasOtherPlayer ? 500 : 240 + res.territory.tier * 120;
+    state.gpBalance += bonusGp;
+    state.player.totalConquests = (state.player.totalConquests || 0) + 1;
+    const lvUp = gainExp(state.player, bonusExp);
+
+    SFX.conquer();
+    shakeMap(true);
+    spawnBurst(res.territory.bounds.centerLat, res.territory.bounds.centerLng, "#facc15", 190);
+
+    if (res.isFirst) {
+      showBanner(`👑 수도(본진) 점령 성공! 기본 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} GP!`, 6500);
+    } else if (res.wasOtherPlayer) {
+      showBanner(`⚔️ 타 유저 영지 점령! 기존 시설 ${res.transferredCount}개가 모두 내 소유로 귀속되었습니다! (+${bonusGp} GP)`, 6500);
+    } else {
+      showBanner(`🏰 영지 정복 완료! 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} GP${lvUp ? " · 🎉 레벨업!" : ""}`, 5500);
+    }
+
+    // Re-render grid so newly adjacent territories unlock
+    ensureSurroundingTerritories(res.territory.bounds.centerLat, res.territory.bounds.centerLng);
+    renderAllStructures();
+    updateHUD();
+    saveLocal();
+
+    // Sync to Supabase if authenticated
+    if (state.authenticated && supabase) {
+      try {
+        await supabase.rpc("myworld_conquer_territory", {
+          p_tile_key: tileKey,
+          p_x: res.territory.x,
+          p_y: res.territory.y,
+          p_terrain: res.territory.terrainType || "LAND",
+          p_center_lat: res.territory.bounds.centerLat,
+          p_center_lng: res.territory.bounds.centerLng
+        });
+      } catch (_) {}
+    }
+  }
+
+  // ============================================================
+  // Structures Rendering (Trees 1..11, Gold Mine + Miner, Towers, Guards, Shop, Harbor + Ships)
+  // ============================================================
+  function renderAllStructures() {
+    const validIds = new Set(state.structures.map((s) => s.id));
+    for (const [id, entry] of structMarkers) {
+      if (!validIds.has(id)) {
+        map.removeLayer(entry.marker);
+        if (entry.extraMarker) map.removeLayer(entry.extraMarker);
+        structMarkers.delete(id);
+      }
+    }
+
+    state.structures.forEach((s) => renderSingleStructure(s));
+  }
+
+  function renderSingleStructure(s) {
+    const isMine = s.ownerId === state.userId;
+    const existing = structMarkers.get(s.id);
+
+    let html = "";
+    let size = [44, 52];
+
+    if (s.type === "TREE") {
+      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img tree-img" src="${evo.img}" alt="돈나무" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">Lv.${evo.stage} (${evo.valueMult}x)</div>
+        </div>
+      `;
+    } else if (s.type === "MINE") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.goldMine}" alt="금광" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛏️ 금광</div>
+        </div>
+      `;
+    } else if (s.type === "HARBOR") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.harbor}" alt="항구" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 무역항</div>
+        </div>
+      `;
+    } else if (s.type === "ARCHER") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img tower-img" src="${ASSETS.archerTower}" alt="아처타워" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🏹 아처</div>
+        </div>
+      `;
+    } else if (s.type === "CANNON") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img tower-img" src="${ASSETS.cannonTower}" alt="캐논타워" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">💣 캐논</div>
+        </div>
+      `;
+    } else if (s.type === "SHOP") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.shop}" alt="상점" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🏪 상점</div>
+        </div>
+      `;
+    } else if (s.type === "GUARD") {
+      const frame = getSpriteFrameUrl(ASSETS.guard, "idle", animTick);
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img guard-img" src="${frame}" alt="경비대" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🛡️ 경비대</div>
+        </div>
+      `;
+    }
+
+    const icon = L.divIcon({ className: "", html, iconSize: size, iconAnchor: [size[0] / 2, size[1] - 8] });
+
+    if (existing) {
+      existing.marker.setIcon(icon);
+      existing.marker.setLatLng([s.lat, s.lng]);
+      return;
+    }
+
+    const marker = L.marker([s.lat, s.lng], { icon, zIndexOffset: 420 }).addTo(map);
+    marker.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      onStructureClick(s);
+    });
+
+    // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor
+    let extraMarker = null;
+    if (s.type === "MINE") {
+      const mIcon = L.divIcon({
+        className: "",
+        html: `<div class="wm-marker"><img class="miner-img" src="${getMinerFrameUrl("mine", 0)}" alt="광부" /></div>`,
+        iconSize: [38, 38],
+        iconAnchor: [19, 28]
+      });
+      extraMarker = L.marker([s.lat - 0.00018, s.lng + 0.00024], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
+    } else if (s.type === "HARBOR") {
+      const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
+      const sIcon = L.divIcon({
+        className: "",
+        html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
+        iconSize: [42, 42],
+        iconAnchor: [21, 21]
+      });
+      extraMarker = L.marker([s.lat + 0.0003, s.lng + 0.0003], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
+    }
+
+    structMarkers.set(s.id, { marker, extraMarker, lastShotAt: 0, angle: Math.random() * Math.PI * 2 });
+  }
+
+  function onStructureClick(s) {
+    const spec = STRUCTURE_SPECS[s.type];
+    if (s.type === "TREE") {
+      const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
+      const gpm = (spec.gpPerMin * evo.valueMult).toFixed(1);
+      showBanner(`🌳 돈나무 Lv.${evo.stage} (#${s.plantOrder}번째 식재) · 후속 식재 +${evo.afterCount}그루 · 가치 ${evo.valueMult}배 (분당 ${gpm} GP)${evo.nextNeed > 0 ? ` · 다음 단계까지 ${evo.nextNeed}그루` : " · MAX 단계!"}`, 5500);
+    } else if (s.type === "MINE") {
+      showBanner(`⛏️ 금광 (광부 자동 채굴 중) · 분당 ${spec.gpPerMin} GP / ${spec.goldPerMin} G 생산`);
+    } else if (s.type === "HARBOR") {
+      showBanner(`⚓ 무역 항구 (무역선 운항 중) · 분당 ${spec.gpPerMin} GP / ${spec.goldPerMin} G 무역 수익`);
+    } else if (s.type === "SHOP") {
+      showBanner(`🏪 영지 상점 운영 중 · 분당 ${spec.gpPerMin} GP 패시브 수익`);
+    } else {
+      showBanner(`${spec.icon} ${spec.name} · 영지 자동 방어 가동 중 (공격력 ${spec.dmg || 0})`);
+    }
+  }
+
+  // ============================================================
+  // Field Monsters Spawning & Combat
+  // ============================================================
+  function ensureTileMonsters(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr || terr.ownerId === state.userId) return;
+    const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
+    const targetCount = terr.tier === 1 ? 4 : 5;
+    if (existing.length >= targetCount) return;
+
+    const pool = TIER_MONSTERS[terr.tier] || TIER_MONSTERS[1];
+    const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+
+    for (let i = existing.length; i < targetCount; i++) {
+      const tplKey = pool[Math.floor(Math.random() * pool.length)];
+      const tpl = MONSTER_TEMPLATES[tplKey];
+      const pt = randomPointInTile(b, 0.16);
+      const m = {
+        id: `m_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        tileKey,
+        tplKey,
+        tpl,
+        lat: pt.lat,
+        lng: pt.lng,
+        hp: tpl.hp,
+        maxHp: tpl.hp,
+        anim: "idle",
+        animUntil: 0,
+        frozenUntil: 0,
+        lastAtkAt: 0,
+        dead: false
+      };
+      state.monsters.push(m);
+      createMonsterMarker(m);
+    }
+  }
+
+  function createMonsterMarker(m) {
+    const icon = buildMonsterIcon(m);
+    const mk = L.marker([m.lat, m.lng], { icon, zIndexOffset: 460 }).addTo(map);
+    mk.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      onMonsterClick(m);
+    });
+    monsterMarkers.set(m.id, mk);
+  }
+
+  function buildMonsterIcon(m) {
+    const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
+    const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
+    const hitCls = m.anim === "hit" ? "hit-flash" : "";
+    return L.divIcon({
+      className: "",
+      html: `
+        <div class="wm-marker">
+          <div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
+          <img class="wm-sprite-img ${frozenCls} ${hitCls}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;" alt="${m.tpl.name}" />
+          <div class="wm-name-plate t${m.tpl.tier}">${m.tpl.name}</div>
+        </div>
+      `,
+      iconSize: [m.tpl.size + 24, m.tpl.size + 26],
+      iconAnchor: [(m.tpl.size + 24) / 2, m.tpl.size + 8]
+    });
+  }
+
+  function onMonsterClick(m) {
+    if (m.dead) return;
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey)) {
+      showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
+      return;
+    }
+    const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+    if (d > 220) {
+      moveValkyrieTo(m.lat, m.lng);
+      return;
+    }
+    damageMonster(m, 1.0, false);
+  }
+
+  function damageMonster(m, skillMult = 1.0, isMagic = false, freezeMs = 0) {
+    if (m.dead) return;
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const isCrit = Math.random() < derived.critChance;
+    const raw = derived.atk * skillMult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
+    const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
+
+    m.hp -= dmg;
+    m.anim = "hit";
+    m.animUntil = Date.now() + 300;
+    if (freezeMs > 0) m.frozenUntil = Date.now() + freezeMs;
+
+    state.pos.anim = "attack";
+    state.pos.animUntil = Date.now() + 420;
+    state.pos.flip = m.lng < state.pos.lng;
+
+    if (!isMagic) SFX[isCrit ? "crit" : "slash"]();
+    floatText(m.lat, m.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171");
+
+    if (m.hp <= 0) {
+      killMonster(m);
+    } else {
+      const mk = monsterMarkers.get(m.id);
+      if (mk) mk.setIcon(buildMonsterIcon(m));
+    }
+  }
+
+  function killMonster(m) {
+    m.dead = true;
+    const mk = monsterMarkers.get(m.id);
+    if (mk) map.removeLayer(mk);
+    monsterMarkers.delete(m.id);
+    state.monsters = state.monsters.filter((x) => x.id !== m.id);
+
+    state.gpBalance += m.tpl.gp;
+    state.player.gold = (state.player.gold || 0) + m.tpl.gold;
+    state.player.totalKills = (state.player.totalKills || 0) + 1;
+
+    // 30% chance to drop Enchant Stone!
+    let dropTxt = "";
+    if (Math.random() < 0.32) {
+      state.player.consumables.enchantStone = (state.player.consumables.enchantStone || 0) + 1;
+      dropTxt = " · 💎강화석 +1";
+    }
+
+    const lvUp = gainExp(state.player, m.tpl.exp);
+    SFX.kill();
+    spawnBurst(m.lat, m.lng, "#fde047", 75);
+    floatText(m.lat, m.lng, `+${m.tpl.gp} GP · +${m.tpl.exp} EXP${dropTxt}`, "#6ee7b7");
+    if (lvUp > 0) {
+      showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lvUp * 5})`, 4500);
+    }
+    updateHUD();
+    saveLocal();
+  }
+
+  // ============================================================
+  // Valkyrie Player Rendering & Movement
+  // ============================================================
+  function buildPlayerIcon() {
+    const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
+    const flipStyle = state.pos.flip ? "transform:scaleX(-1);" : "";
+    const buffGlow = isInGpsLocalBuff() ? "filter:drop-shadow(0 0 10px #facc15);" : "";
+    return L.divIcon({
+      className: "",
+      html: `
+        <div class="wm-marker">
+          <img class="wm-sprite-img" src="${url}" style="width:62px;height:62px;${flipStyle}${buffGlow}" alt="발키리" />
+          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}</div>
+        </div>
+      `,
+      iconSize: [86, 82],
+      iconAnchor: [43, 62]
+    });
+  }
+
+  function ensurePlayerMarker() {
+    if (!playerMarker) {
+      playerMarker = L.marker([state.pos.lat, state.pos.lng], {
+        icon: buildPlayerIcon(),
+        zIndexOffset: 900
+      }).addTo(map);
+    }
+  }
+
+  function moveValkyrieTo(lat, lng) {
+    const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
+    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey)) {
+      showBanner("⛔ 내 영지 또는 내 영지와 인접한 영지로만 이동할 수 있습니다!");
+      return;
+    }
+    state.pos.targetLat = lat;
+    state.pos.targetLng = lng;
+    state.pos.flip = lng < state.pos.lng;
+    spawnBurst(lat, lng, "#38bdf8", 44);
+  }
+
+  map.on("click", (e) => {
+    if (!state.player?.created) return;
+    moveValkyrieTo(e.latlng.lat, e.latlng.lng);
+  });
+
+  // ============================================================
+  // Skills & Quick Attack
+  // ============================================================
+  function castSkill(skillId) {
+    const sk = SKILLS[skillId];
+    if (!sk || !state.player?.created) return;
+    const now = Date.now();
+    if ((state.skillCooldowns[skillId] || 0) > now) return;
+    if (state.player.mp < sk.mp) {
+      showBanner("💧 MP가 부족합니다! 잠시 후 자동 회복됩니다.");
+      return;
+    }
+
+    state.player.mp -= sk.mp;
+    state.skillCooldowns[skillId] = now + sk.cd;
+    state.pos.anim = "attack";
+    state.pos.animUntil = now + 480;
+
+    if (SFX[skillId]) SFX[skillId]();
+    spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
+    if (skillId === "meteor" || skillId === "fire") shakeMap(true);
+
+    // Hit monsters within radius
+    let hits = 0;
+    const targets = state.monsters.filter((m) => !m.dead && distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng) <= sk.radiusM);
+    targets.forEach((m) => {
+      damageMonster(m, sk.mult, skillId !== "slash", sk.freezeMs || 0);
+      hits++;
+    });
+
+    // Also hit nearby hostile castle within radius
+    Object.values(state.territories).forEach((t) => {
+      if (t.ownerId === state.userId) return;
+      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey)) return;
+      if (distMeters(state.pos.lat, state.pos.lng, t.bounds.centerLat, t.bounds.centerLng) <= sk.radiusM + 40) {
+        attackCastle(t.tileKey, sk.mult);
+        hits++;
+      }
+    });
+
+    if (hits === 0) {
+      showBanner(`${sk.icon} ${sk.name} 발동! (사거리 내 적을 향해 가까이 이동하세요)`);
+    }
+    updateHUD();
+  }
+
+  // ============================================================
+  // Tower Projectile Visuals
+  // ============================================================
+  function fireTowerProjectile(struct, target) {
+    const isCannon = struct.type === "CANNON";
+    const a = map.latLngToContainerPoint([struct.lat, struct.lng]);
+    const b = map.latLngToContainerPoint([target.lat, target.lng]);
+    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+
+    const proj = document.createElement("div");
+    proj.className = isCannon ? "cannon-proj" : "tower-proj";
+    proj.style.cssText = `left:${a.x}px;top:${a.y}px;${isCannon ? "" : `transform:translate(-50%,-50%) rotate(${angle}deg);`}`;
+    map.getContainer().appendChild(proj);
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      proj.style.left = `${b.x}px`;
+      proj.style.top = `${b.y}px`;
+    }));
+
+    SFX[isCannon ? "cannon" : "tower"]();
+    setTimeout(() => {
+      proj.remove();
+      if (!target.dead) {
+        const dmg = STRUCTURE_SPECS[struct.type].dmg;
+        target.hp -= dmg;
+        floatText(target.lat, target.lng, `-${dmg}`, isCannon ? "#f97316" : "#c084fc");
+        if (target.hp <= 0) killMonster(target);
+      }
+    }, isCannon ? 480 : 300);
+  }
+
+  // ============================================================
+  // Main Game Loops (Movement, Animation, Towers, Guards, Income, Tree Evolution)
+  // ============================================================
+  function gameTick() {
+    if (!state.player?.created) return;
+    const now = Date.now();
+    animTick += 1;
+
+    // 1. Valkyrie smooth movement
+    if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
+      const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
+      if (d < 12) {
+        state.pos.lat = state.pos.targetLat;
+        state.pos.lng = state.pos.targetLng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        if (now > state.pos.animUntil) state.pos.anim = "idle";
+        ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+        updateBannerDefault();
+      } else {
+        const stepM = 34; // snappy movement on 1.22km tile
+        const ratio = Math.min(1, stepM / d);
+        state.pos.lat += (state.pos.targetLat - state.pos.lat) * ratio;
+        state.pos.lng += (state.pos.targetLng - state.pos.lng) * ratio;
+        if (now > state.pos.animUntil) state.pos.anim = d > 120 ? "run" : "walk";
+      }
+      ensurePlayerMarker();
+      playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    } else if (now > state.pos.animUntil && state.pos.anim !== "idle") {
+      state.pos.anim = "idle";
+    }
+
+    if (playerMarker) {
+      playerMarker.setIcon(buildPlayerIcon());
+    }
+
+    // 2. Passive HP/MP regen
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    if (state.player.hp < derived.maxHp) state.player.hp = Math.min(derived.maxHp, state.player.hp + 12);
+    if (state.player.mp < derived.maxMp) state.player.mp = Math.min(derived.maxMp, state.player.mp + 8);
+
+    // 3. Animate Miners, Guards, Trade Ships & Tower Auto-Defense
+    state.structures.forEach((s) => {
+      const entry = structMarkers.get(s.id);
+      if (!entry) return;
+
+      if (s.type === "MINE" && entry.extraMarker) {
+        const mUrl = getMinerFrameUrl("mine", animTick);
+        entry.extraMarker.setIcon(L.divIcon({
+          className: "",
+          html: `<div class="wm-marker"><img class="miner-img" src="${mUrl}" alt="광부" /></div>`,
+          iconSize: [38, 38],
+          iconAnchor: [19, 28]
+        }));
+      } else if (s.type === "HARBOR" && entry.extraMarker) {
+        entry.angle += 0.14;
+        const slat = s.lat + Math.sin(entry.angle) * 0.00055;
+        const slng = s.lng + Math.cos(entry.angle) * 0.00075;
+        entry.extraMarker.setLatLng([slat, slng]);
+      } else if (s.type === "GUARD") {
+        const gUrl = getSpriteFrameUrl(ASSETS.guard, "walk", animTick);
+        const isMine = s.ownerId === state.userId;
+        entry.marker.setIcon(L.divIcon({
+          className: "",
+          html: `<div class="wm-marker"><img class="struct-img guard-img" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "player" : "boss"}">🛡️ 경비대</div></div>`,
+          iconSize: [48, 56],
+          iconAnchor: [24, 48]
+        }));
+      }
+
+      // Towers & Guards shoot hostile monsters
+      if ((s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && s.ownerId === state.userId) {
+        const spec = STRUCTURE_SPECS[s.type];
+        if (now - entry.lastShotAt >= spec.cooldownMs) {
+          const target = state.monsters.find((m) => !m.dead && distMeters(s.lat, s.lng, m.lat, m.lng) <= spec.rangeM);
+          if (target) {
+            entry.lastShotAt = now;
+            if (s.type === "GUARD") {
+              target.hp -= spec.dmg;
+              floatText(target.lat, target.lng, `🛡️-${spec.dmg}`, "#67e8f9");
+              if (target.hp <= 0) killMonster(target);
+            } else {
+              fireTowerProjectile(s, target);
+            }
+          }
+        }
+      }
+    });
+
+    // 4. Monster animations & counter-attack if close
+    state.monsters.forEach((m) => {
+      if (m.dead) return;
+      if (now > m.animUntil && m.anim !== "idle") m.anim = "idle";
+      const mk = monsterMarkers.get(m.id);
+      if (mk) mk.setIcon(buildMonsterIcon(m));
+    });
+
+    // 5. Skill cooldown badges
+    Object.keys(SKILLS).forEach((id) => {
+      const btn = document.querySelector(`[data-skill="${id}"]`);
+      if (!btn) return;
+      const rem = Math.max(0, (state.skillCooldowns[id] || 0) - now);
+      const cdEl = btn.querySelector(".slot-cd-txt");
+      if (rem > 0) {
+        btn.classList.add("cd");
+        if (cdEl) cdEl.textContent = (rem / 1000).toFixed(1);
+      } else {
+        btn.classList.remove("cd");
+      }
+    });
+
+    updateHUD();
+  }
+
+  // Economy Income Tick (every 10 seconds -> 1/6th of per-minute income)
+  function economyTick() {
+    if (!state.player?.created) return;
+    const inc = calcIncomePerMinute(state, state.userId);
+    if (inc.gpPerMin > 0 || inc.goldPerMin > 0) {
+      const gpAdd = Math.max(1, Math.round(inc.gpPerMin / 6));
+      const goldAdd = Math.round(inc.goldPerMin / 6);
+      state.gpBalance += gpAdd;
+      state.player.gold = (state.player.gold || 0) + goldAdd;
+      floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
+    }
+
+    // World activity simulation: other players planting trees globally appreciates earlier trees!
+    if (Math.random() < 0.45) {
+      state.globalTreeCount += 1;
+      state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
+    }
+
+    updateHUD();
+    saveLocal();
+  }
+
+  // ============================================================
+  // HUD Rendering
+  // ============================================================
+  function updateHUD() {
+    if (!state.player) return;
+    const buff = isInGpsLocalBuff();
+    const d = calcDerivedStats(state.player, buff);
+    const needExp = expForLevel(state.player.level);
+    const inc = calcIncomePerMinute(state, state.userId);
+    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+
+    $("hudName").textContent = `${state.player.charName} · LV.${state.player.level}`;
+    $("hudGold").textContent = `🪙 ${(state.player.gold || 0).toLocaleString()}`;
+    $("hudStone").textContent = `💎 ${state.player.consumables?.enchantStone || 0}`;
+
+    $("hpBar").style.width = `${Math.min(100, (state.player.hp / d.maxHp) * 100)}%`;
+    $("hpTxt").textContent = `${Math.round(state.player.hp)}/${d.maxHp}`;
+    $("mpBar").style.width = `${Math.min(100, (state.player.mp / d.maxMp) * 100)}%`;
+    $("mpTxt").textContent = `${Math.round(state.player.mp)}/${d.maxMp}`;
+    $("expBar").style.width = `${Math.min(100, (state.player.exp / needExp) * 100)}%`;
+    $("expTxt").textContent = `${state.player.exp}/${needExp}`;
+
+    $("hudAtk").textContent = `⚔️${d.atk}${buff ? " (2x)" : ""} 🛡️${d.def}`;
+    $("hudTerrCount").textContent = `🏰 영지 ${ownedCount}개`;
+
+    $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
+    $("incomeRateVal").textContent = `+${inc.gpPerMin} GP/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
+    $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
+  }
+
+  // ============================================================
+  // Modals: Character Creation, RPG/Inventory/Enchant, Territory & Build, My Empires
+  // ============================================================
+  function openCharCreateModal() {
+    let selectedClass = "valkyrie_knight";
+    const listEl = $("classOptions");
+    const renderClasses = () => {
+      listEl.innerHTML = Object.values(VALKYRIE_CLASSES).map((c) => `
+        <div class="class-card ${selectedClass === c.id ? "selected" : ""}" data-cls="${c.id}">
+          <div class="class-head"><span>${c.icon} ${c.name}</span><small>${c.role}</small></div>
+          <p>${c.desc}</p>
+          <div class="class-stats">STR ${c.baseStats.str} · DEX ${c.baseStats.dex} · VIT ${c.baseStats.vit} · INT ${c.baseStats.int}</div>
+        </div>
+      `).join("");
+      listEl.querySelectorAll(".class-card").forEach((card) => {
+        card.onclick = () => { selectedClass = card.dataset.cls; renderClasses(); };
+      });
+    };
+    renderClasses();
+    $("charCreateModal").classList.add("open");
+
+    $("confirmCharBtn").onclick = () => {
+      const nick = ($("charNameInput").value || "").trim() || "발키리";
+      state.player = createNewCharacter(nick, selectedClass);
+      $("charCreateModal").classList.remove("open");
+      startWorldAfterChar();
+      saveLocal();
+    };
+  }
+
+  function openRpgModal(tab = state.activeRpgTab) {
+    state.activeRpgTab = tab;
+    document.querySelectorAll(".rpg-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    renderRpgModalBody();
+    $("rpgModal").classList.add("open");
+  }
+
+  function renderRpgModalBody() {
+    const body = $("rpgModalBody");
+    const p = state.player;
+    const d = calcDerivedStats(p, isInGpsLocalBuff());
+
+    if (state.activeRpgTab === "stats") {
+      const cls = VALKYRIE_CLASSES[p.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
+      body.innerHTML = `
+        <div class="info-box">
+          <div><strong>${cls.icon} ${p.charName}</strong> (${cls.name}) · <strong>LV.${p.level}</strong></div>
+          <div>전투력: <strong style="color:#fde047;">ATK ${d.atk}</strong> ${d.isGpsLocalBuff ? '<span class="pill-buff">📍 GPS 2배 적용</span>' : ""} · DEF ${d.def} · 치명타 ${Math.round(d.critChance * 100)}%</div>
+          <div>남은 스탯 포인트: <strong style="color:#38bdf8;">${p.statPoints}</strong></div>
+        </div>
+        <div class="stat-grid">
+          ${[
+            ["str", "💪 STR (힘)", "공격력 +9"],
+            ["dex", "🏹 DEX (민첩)", "치명타 · 공격력 +3"],
+            ["vit", "❤️ VIT (체력)", "최대 HP +45 · 방어 +4"],
+            ["int", "🔮 INT (지능)", "최대 MP +28 · 스킬 위력"]
+          ].map(([k, lbl, desc]) => `
+            <div class="gear-row">
+              <div><strong>${lbl}: ${p.stats[k]}</strong><br><small>${desc}</small></div>
+              <button class="m-mini" data-alloc="${k}" ${p.statPoints <= 0 ? "disabled" : ""}>+1</button>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      body.querySelectorAll("[data-alloc]").forEach((btn) => {
+        btn.onclick = () => {
+          if (allocateStat(p, btn.dataset.alloc)) {
+            SFX.coin();
+            renderRpgModalBody();
+            updateHUD();
+            saveLocal();
+          }
+        };
+      });
+    } else if (state.activeRpgTab === "inventory") {
+      const ownedHtml = p.inventory.map((item) => {
+        const meta = ITEM_CATALOG[item.itemId];
+        if (!meta) return "";
+        const st = getItemEffectiveStats(item);
+        const equipped = p.equipment[meta.slot] === item.uid;
+        return `
+          <div class="gear-row">
+            <div>
+              <strong>${meta.icon} ${meta.name} ${item.enchant > 0 ? `<span style="color:#fde047;">+${item.enchant}</span>` : ""}</strong><br>
+              <small>ATK +${st.atk} · DEF +${st.def} · HP +${st.hp}</small>
+            </div>
+            <button class="m-mini ${equipped ? "eq" : ""}" data-equip="${item.uid}">${equipped ? "장착중" : "장착"}</button>
+          </div>
+        `;
+      }).join("");
+
+      const shopItemsHtml = Object.values(ITEM_CATALOG).filter((x) => x.costGp > 0).map((meta) => `
+        <div class="gear-row">
+          <div>
+            <strong>${meta.icon} ${meta.name}</strong> <small>[${meta.slot.toUpperCase()}]</small><br>
+            <small>ATK +${meta.atk} · DEF +${meta.def} · HP +${meta.hp}</small>
+          </div>
+          <button class="m-mini" data-buy-gear="${meta.id}">${meta.costGp} GP</button>
+        </div>
+      `).join("");
+
+      body.innerHTML = `
+        <div class="sec-lbl">🎒 보유 장비 (${p.inventory.length})</div>
+        ${ownedHtml}
+        <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 상점 (GP 구매)</div>
+        ${shopItemsHtml}
+      `;
+
+      body.querySelectorAll("[data-equip]").forEach((btn) => {
+        btn.onclick = () => {
+          const item = p.inventory.find((x) => x.uid === btn.dataset.equip);
+          if (!item) return;
+          const meta = ITEM_CATALOG[item.itemId];
+          p.equipment[meta.slot] = item.uid;
+          SFX.coin();
+          renderRpgModalBody();
+          updateHUD();
+          saveLocal();
+        };
+      });
+
+      body.querySelectorAll("[data-buy-gear]").forEach((btn) => {
+        btn.onclick = () => {
+          const meta = ITEM_CATALOG[btn.dataset.buyGear];
+          if (!meta) return;
+          if (state.gpBalance < meta.costGp) {
+            showBanner(`GP가 부족합니다! (필요: ${meta.costGp} GP)`);
+            return;
+          }
+          state.gpBalance -= meta.costGp;
+          const newItem = { uid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, itemId: meta.id, enchant: 0 };
+          p.inventory.push(newItem);
+          p.equipment[meta.slot] = newItem.uid;
+          SFX.coin();
+          showBanner(`⚔️ ${meta.name} 구매 및 장착 완료!`);
+          renderRpgModalBody();
+          updateHUD();
+          saveLocal();
+        };
+      });
+    } else if (state.activeRpgTab === "enchant") {
+      body.innerHTML = `
+        <div class="info-box">
+          <div>보유 강화석: <strong style="color:#38bdf8;">💎 ${p.consumables.enchantStone || 0}개</strong> · 보호 주문서: <strong style="color:#c084fc;">📜 ${p.consumables.protectScroll || 0}장</strong></div>
+          <div style="margin-top:6px;display:flex;gap:6px;">
+            <button class="m-mini" id="buyStoneBtn">💎 강화석 +5 (100 GP)</button>
+            <button class="m-mini" id="buyProtectBtn">📜 보호 주문서 +1 (150 GP)</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
+            <input type="checkbox" id="useProtectChk" /> 실패 시 등급 하락 방지 (보호 주문서 1장 사용)
+          </label>
+        </div>
+        <div id="enchantResultMsg" class="enchant-msg"></div>
+        ${p.inventory.map((item) => {
+          const meta = ITEM_CATALOG[item.itemId];
+          const info = getEnchantInfo(item.enchant || 0);
+          return `
+            <div class="gear-row">
+              <div>
+                <strong>${meta.icon} ${meta.name} <span style="color:#fde047;">+${item.enchant || 0}</span></strong><br>
+                <small>${info.max ? "MAX 강화 달성!" : `성공률 ${Math.round(info.rate * 100)}% · 💎${info.stoneCost} + ${info.gpCost} GP`}</small>
+              </div>
+              <button class="m-mini" data-ench="${item.uid}" ${info.max ? "disabled" : ""}>${info.max ? "MAX" : "인챈트"}</button>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      $("buyStoneBtn").onclick = () => {
+        if (state.gpBalance < 100) return showBanner("GP가 부족합니다 (100 GP 필요)");
+        state.gpBalance -= 100;
+        p.consumables.enchantStone = (p.consumables.enchantStone || 0) + 5;
+        SFX.coin();
+        renderRpgModalBody();
+        updateHUD();
+        saveLocal();
+      };
+      $("buyProtectBtn").onclick = () => {
+        if (state.gpBalance < 150) return showBanner("GP가 부족합니다 (150 GP 필요)");
+        state.gpBalance -= 150;
+        p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
+        SFX.coin();
+        renderRpgModalBody();
+        updateHUD();
+        saveLocal();
+      };
+
+      body.querySelectorAll("[data-ench]").forEach((btn) => {
+        btn.onclick = () => {
+          const useProtect = Boolean($("useProtectChk")?.checked);
+          const res = attemptEnchant(p, btn.dataset.ench, state.gpBalance, useProtect);
+          if (!res.ok) {
+            showBanner(res.error);
+            return;
+          }
+          state.gpBalance -= res.gpSpent;
+          SFX[res.success ? "enchantOk" : "enchantNo"]();
+          renderRpgModalBody();
+          const msgEl = $("enchantResultMsg");
+          if (msgEl) {
+            msgEl.textContent = res.msg;
+            msgEl.style.color = res.success ? "#6ee7b7" : "#fca5a5";
+          }
+          updateHUD();
+          saveLocal();
+        };
+      });
+    }
+  }
+
+  function openTerritoryModal(tileKey) {
+    const curKey = tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    state.selectedTileKey = curKey;
+    const terr = state.territories[curKey];
+    if (!terr) return;
+
+    const isMine = terr.ownerId === state.userId;
+    const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
+    const lenM = Math.round(terr.bounds.lengthM);
+
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, SHOP: 0 };
+    state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
+      if (counts[s.type] !== undefined) counts[s.type]++;
+    });
+
+    $("terrModalTitle").textContent = `${terr.isCapital ? "👑 본진(수도)" : "🏰 영지 관리"} [${curKey}]`;
+    $("terrModalInfo").innerHTML = `
+      <div>소유 영주: <strong style="color:${isMine ? "#fde047" : "#fb7185"};">${terr.ownerName}</strong> · 타일 크기: <strong>${(lenM / 1000).toFixed(2)} km × ${(lenM / 1000).toFixed(2)} km</strong> (${lenM}m)</div>
+      <div>지형 구분: <strong>${tMeta.icon} ${tMeta.label}</strong> — <small>${tMeta.desc}</small></div>
+      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${counts.GUARD} · 🏪${counts.SHOP}</div>
+    `;
+
+    const buildList = $("terrBuildList");
+    if (!isMine) {
+      buildList.innerHTML = `<div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. 영지 중앙의 <strong>성(Castle)</strong>을 공격해 점령하면 돈나무·금광·타워를 건설할 수 있습니다!</div>`;
+    } else {
+      buildList.innerHTML = Object.values(STRUCTURE_SPECS).map((sp) => {
+        const curCnt = counts[sp.type];
+        const disabledHarbor = sp.type === "HARBOR" && !tMeta.canHarbor;
+        const isMax = curCnt >= sp.maxPerTile;
+        return `
+          <div class="gear-row">
+            <div>
+              <strong>${sp.icon} ${sp.name} (${curCnt}/${sp.maxPerTile})</strong><br>
+              <small>${disabledHarbor ? "🌊 바다/강 인접 영지 전용" : sp.desc}</small>
+            </div>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP`}</button>
+          </div>
+        `;
+      }).join("");
+
+      buildList.querySelectorAll("[data-build]").forEach((btn) => {
+        btn.onclick = async () => {
+          const type = btn.dataset.build;
+          const res = buildStructureOnTile(state, curKey, type, null, null, state.userId);
+          if (!res.ok) {
+            showBanner(`⚠️ ${res.error}`);
+            return;
+          }
+          SFX.coin();
+          // Re-render all trees if a tree was planted so earlier trees evolve immediately!
+          if (type === "TREE") {
+            state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
+          } else {
+            renderSingleStructure(res.structure);
+          }
+          showBanner(`✅ ${STRUCTURE_SPECS[type].name} 건설 완료! (-${res.costGp} GP)`);
+          openTerritoryModal(curKey);
+          updateHUD();
+          saveLocal();
+
+          if (state.authenticated && supabase) {
+            try {
+              await supabase.rpc("myworld_build_structure", {
+                p_tile_key: curKey,
+                p_struct_type: type,
+                p_lat: res.structure.lat,
+                p_lng: res.structure.lng
+              });
+            } catch (_) {}
+          }
+        };
+      });
+    }
+
+    // Coastal terrain quick-selector for testing sea/river/lake harbors
+    $("terrainTestRow").innerHTML = `
+      <small style="color:#94a3b8;">지형 판별 확인/테스트:</small>
+      ${["LAND", "COASTAL", "RIVER", "LAKE"].map((k) => `
+        <button class="m-mini ${terr.terrainType === k ? "eq" : ""}" data-set-terrain="${k}">${TERRAIN_META[k].icon}${TERRAIN_META[k].label.split(" ")[0]}</button>
+      `).join("")}
+    `;
+    $("terrainTestRow").querySelectorAll("[data-set-terrain]").forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.setTerrain;
+        terr.terrainType = k;
+        setTileTerrainOverride(curKey, k);
+        renderTerritoryTile(curKey);
+        openTerritoryModal(curKey);
+        updateBannerDefault();
+        saveLocal();
+      };
+    });
+
+    $("terrModal").classList.add("open");
+  }
+
+  function openEmpireModal() {
+    const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const inc = calcIncomePerMinute(state, state.userId);
+    $("empireSummary").innerHTML = `
+      보유 영지: <strong style="color:#fde047;">${myTiles.length}개</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} GP / +${inc.goldPerMin} G</strong><br>
+      월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> (먼저 심은 나무일수록 가치·단계 상승!)
+    `;
+    $("empireList").innerHTML = myTiles.length === 0
+      ? `<div class="info-box">아직 점령한 영지가 없습니다. 현재 GPS 위치의 <strong>T1 성(Castle)</strong>을 공격해 첫 본진(수도)을 점령하세요!</div>`
+      : myTiles.map((t) => {
+          const tMeta = TERRAIN_META[t.terrainType || "LAND"];
+          const trees = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "TREE").length;
+          const mines = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "MINE").length;
+          return `
+            <div class="gear-row">
+              <div>
+                <strong>${t.isCapital ? "👑 수도" : "🏰 영지"} [${t.tileKey}]</strong> ${tMeta.icon}<br>
+                <small>🌳 ${trees}/50 · ⛏️ ${mines}/4 · 크기 ${(t.bounds.lengthM / 1000).toFixed(2)}km</small>
+              </div>
+              <button class="m-mini" data-jump="${t.tileKey}">이동</button>
+            </div>
+          `;
+        }).join("");
+
+    $("empireList").querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.onclick = () => {
+        const t = state.territories[btn.dataset.jump];
+        if (!t) return;
+        state.pos.lat = t.bounds.centerLat;
+        state.pos.lng = t.bounds.centerLng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        map.setView([state.pos.lat, state.pos.lng], 15);
+        ensurePlayerMarker();
+        playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+        $("empireModal").classList.remove("open");
+        updateBannerDefault();
+      };
+    });
+
+    $("empireModal").classList.add("open");
+  }
+
+  // ============================================================
+  // GPS Geolocation
+  // ============================================================
+  function syncRealGPS(centerMap = false) {
+    if (!navigator.geolocation) {
+      showBanner("📡 브라우저 GPS 미지원 — 현재 기본 좌표에서 플레이합니다.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        state.gps.lat = lat;
+        state.gps.lng = lng;
+        state.gps.tileKey = latLngToTile(lat, lng, TILE_ZOOM).key;
+        state.gps.active = true;
+
+        if (centerMap || Object.values(state.territories).filter((t) => t.ownerId === state.userId).length === 0) {
+          state.pos.lat = lat;
+          state.pos.lng = lng;
+          map.setView([lat, lng], 15);
+          if (playerMarker) playerMarker.setLatLng([lat, lng]);
+        }
+        ensureSurroundingTerritories(lat, lng);
+        updateHUD();
+        updateBannerDefault();
+        showBanner("📍 실제 GPS 동기화 완료! 내 GPS 영지 내에서 전투력 2배 버프가 적용됩니다.");
+      },
+      () => {
+        if (centerMap) showBanner("📡 GPS 권한이 거부되어 현재 위치로 유지됩니다.");
+      },
+      { enableHighAccuracy: true, timeout: 7000 }
+    );
+  }
+
+  // ============================================================
+  // Wire UI Buttons
+  // ============================================================
+  $("openRpgBtn").onclick = () => openRpgModal("stats");
+  $("closeRpgBtn").onclick = () => $("rpgModal").classList.remove("open");
+  document.querySelectorAll(".rpg-tab").forEach((b) => {
+    b.onclick = () => openRpgModal(b.dataset.tab);
+  });
+
+  $("openTerrBtn").onclick = () => openTerritoryModal();
+  $("closeTerrBtn").onclick = () => $("terrModal").classList.remove("open");
+
+  $("openEmpireBtn").onclick = () => openEmpireModal();
+  $("closeEmpireBtn").onclick = () => $("empireModal").classList.remove("open");
+
+  $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
+  $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
+
+  $("gpsBtn").onclick = () => syncRealGPS(true);
+  $("soundBtn").onclick = () => {
+    soundOn = !soundOn;
+    localStorage.setItem("onetoria_myworld_sound", soundOn ? "on" : "off");
+    $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+  };
+  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+
+  $("layerBtn").onclick = () => {
+    map.removeLayer(mapLayers[currentLayerKey]);
+    currentLayerKey = currentLayerKey === "street" ? "sat" : currentLayerKey === "sat" ? "terrain" : "street";
+    mapLayers[currentLayerKey].addTo(map);
+    const lbl = { street: "일반 구글맵", sat: "위성 하이브리드맵", terrain: "지형도" }[currentLayerKey];
+    showBanner(`🗺️ ${lbl} 모드로 전환되었습니다.`);
+  };
+
+  // Bottom Skill & Quick Action Dock
+  document.querySelectorAll("[data-skill]").forEach((btn) => {
+    btn.onclick = () => castSkill(btn.dataset.skill);
+  });
+
+  $("slotHeal").onclick = () => {
+    if (!state.player) return;
+    if ((state.player.consumables.hpPotion || 0) <= 0) {
+      if (state.gpBalance >= 40) {
+        state.gpBalance -= 40;
+        state.player.consumables.hpPotion = 5;
+        showBanner("💚 HP 포션 5개를 40 GP로 보급했습니다!");
+      } else {
+        showBanner("포션과 GP가 부족합니다.");
+        return;
+      }
+    }
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    state.player.consumables.hpPotion -= 1;
+    state.player.hp = Math.min(d.maxHp, state.player.hp + Math.round(d.maxHp * 0.45));
+    SFX.heal();
+    floatText(state.pos.lat, state.pos.lng, "+HP 회복!", "#4ade80");
+    updateHUD();
+    saveLocal();
+  };
+
+  $("quickBuildTree").onclick = () => {
+    const key = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const res = buildStructureOnTile(state, key, "TREE", state.pos.lat, state.pos.lng, state.userId);
+    if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+    SFX.coin();
+    state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
+    showBanner(`🌳 돈나무 식재 완료! (#${res.structure.plantOrder}번째)`);
+    updateHUD();
+    saveLocal();
+  };
+
+  $("quickBuildMine").onclick = () => {
+    const key = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const res = buildStructureOnTile(state, key, "MINE", state.pos.lat, state.pos.lng, state.userId);
+    if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+    SFX.coin();
+    renderSingleStructure(res.structure);
+    showBanner("⛏️ 금광 건설 완료! 광부가 즉시 채굴을 시작합니다.");
+    updateHUD();
+    saveLocal();
+  };
+
+  // ============================================================
+  // Boot Sequence
+  // ============================================================
+  function startWorldAfterChar() {
+    ensurePlayerMarker();
+    map.setView([state.pos.lat, state.pos.lng], 15);
+    ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+    updateHUD();
+    updateBannerDefault();
+    syncRealGPS(false);
+    setInterval(gameTick, 160);
+    setInterval(economyTick, 10000);
+  }
+
+  const loaded = loadLocal();
+  trySupabaseAuth();
+
+  if (!loaded || !state.player?.created) {
+    openCharCreateModal();
+  } else {
+    startWorldAfterChar();
+  }
+}

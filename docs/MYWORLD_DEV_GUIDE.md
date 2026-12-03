@@ -1,0 +1,202 @@
+# 마이월드 (My World) — ONETORIA GPS 영지 전략 RPG 개발 가이드
+
+> **대상 URL:** `https://onetoria.netlify.app/games/worldmap` (`games/worldmap.html`)  
+> **장르:** 위치 기반(LBS) 실시간 전략 시뮬레이션 + 타워 디펜스 + 방치형 자원 관리 + OpenMMO RPG  
+> **핵심 재화:** `GP (Game Point)`
+
+이 문서는 다른 개발자들이 **마이월드(My World)** 의 아키텍처, 좌표/타일 수학 공식, 수역(바다·강·호수) 판별, 영지 점령 및 자원 이전 규칙, 돈나무 가치 상승 알고리즘, OpenMMO RPG/인챈트 시스템, 에셋 경로, Supabase 스키마를 빠르게 이해하고 확장할 수 있도록 작성된 공식 개발 가이드입니다.
+
+---
+
+## 1. 아키텍처 및 파일 구조
+
+```text
+onetoria/
+├── games/
+│   └── worldmap.html                     # 마이월드 메인 진입점 (UI, HUD, 모달, 스타일)
+├── assets/js/myworld/
+│   ├── tile-math.js                      # Zoom 15 타일 좌표/크기 공식, 인접 판정, 바다·강·호수 분류기
+│   ├── rpg-system.js                     # OpenMMO 기반 캐릭터 생성, 레벨업/스탯, 인벤토리, +15 인챈트
+│   ├── territory-engine.js               # 영지 점령, 몬스터 티어, 돈나무 가치 진화, 금광/광부, 항구/무역선, 타워/경비대
+│   └── myworld-app.js                    # Google Maps(Leaflet) 통합, 발키리 조작, HUD/모달 바인딩, 저장/동기화
+├── supabase/
+│   └── myworld_renewal.sql               # Supabase PostgreSQL 테이블, RLS, RPC (영지/시설/RPG/GP 연동)
+└── docs/
+    └── MYWORLD_DEV_GUIDE.md              # 본 개발 가이드
+```
+
+---
+
+## 2. Zoom Level 15 영지 타일 수학 공식
+
+마이월드의 모든 영지는 **Web Mercator Slippy Map Zoom Level 15** 타일 1칸을 1개 영지 블록(적도 기준 약 `1.22 km × 1.22 km`)으로 정의합니다.
+
+### 2.1 타일 한 변 길이 계산 공식
+
+특정 위도($\phi$)와 줌 레벨($z = 15$)에서 타일 1개의 실제 한 변 길이(m):
+
+$$\text{타일 길이(m)} = \frac{40,075,016.686 \times \cos(\phi \cdot \frac{\pi}{180})}{2^{z}}$$
+
+- `assets/js/myworld/tile-math.js` → `getTileLengthMeters(lat, zoom = 15)`
+- 예: 서울(위도 37.5665°, z=15) → 약 **969.6 m × 969.6 m**
+- 예: 하노이(위도 20.9808°, z=15) → 약 **1,141.7 m × 1,141.7 m**
+- 예: 적도(위도 0°, z=15) → 약 **1,222.99 m × 1,222.99 m**
+
+### 2.2 위경도 ↔ 타일 좌표 변환
+
+```js
+// (lat, lng) -> { z: 15, x, y, key: "15:x:y" }
+const n = Math.pow(2, z);
+const x = Math.floor(((lng + 180) / 360) * n);
+const latRad = (lat * Math.PI) / 180;
+const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+```
+
+### 2.3 인접 영지 이동 및 정복 규칙
+
+- 플레이어 캐릭터(발키리)는 **내가 소유한 영지** 또는 **내 영지와 8방향으로 인접한 영지**(`|dx| <= 1 && |dy| <= 1`)까지만 이동할 수 있습니다.
+- 인접한 영지가 **AI 영지**이든 **다른 유저의 영지**이든 이동, 사냥, 성 공략(점령)이 가능합니다.
+
+### 2.4 GPS 현장 접속 전투력 2배 버프
+
+- 브라우저 `navigator.geolocation`으로 수신된 실제 GPS 좌표가 속한 타일(`gpsTileKey`)과 현재 플레이어가 전투 중인 타일이 일치할 경우:
+  - **해당 영지 내에서만 전투력(ATK) 2배 (`× 2.0`) 적용**
+  - HUD에 `📍 현장 GPS 전투력 2배` 배지가 활성화됩니다.
+
+---
+
+## 3. Google Maps 기반 수역 구분 (바다 · 강 · 호수 · 해안)
+
+- 기본 지도는 Google Maps 타일(`mt{s}.google.com/vt/lyrs=m` 일반지도, `lyrs=y` 하이브리드 위성지도, `lyrs=p` 지형도)을 Leaflet으로 렌더링합니다.
+- `tile-math.js`의 `classifyTileTerrain(tile)`은 OpenStreetMap Overpass API를 비동기 조회(타일별 `localStorage` 캐시 적용)하여 각 타일의 수역 타입을 5종으로 구분합니다:
+  1. `COASTAL` (🏖️ 해안 / 바다 인접) — **항구(Harbor) 건설 가능**, 해상 무역선 운항
+  2. `SEA` (🌊 바다) — 해상 무역 항로 구역
+  3. `RIVER` (🏞️ 강) — 내륙 수로 표시 및 내륙 항구/수변 보너스
+  4. `LAKE` (💧 호수) — 호수 수변 표시
+  5. `LAND` (⛰️ 육지) — 일반 영지 (돈나무/금광/타워/경비대/상점 건설)
+- 네트워크 지연이나 API 한도 초과 시에도 게임이 멈추지 않도록 즉시 동작하는 결정론적 폴백 분류기를 내장하고 있습니다.
+
+---
+
+## 4. 영지 점령 · 몬스터 티어 · 소유권 이전
+
+### 4.1 최초 접속 및 본진(수도) 점령
+
+- 플레이어가 접속한 GPS 위치의 타일에는 **성(Castle)** 이 배치되어 있습니다.
+- 플레이어가 보유한 영지가 0개일 때 첫 영지는 **1티어(T1) 몬스터**가 지키고 있어 누구나 쉽게 점령할 수 있습니다.
+- 성 HP를 0으로 만들어 점령하면:
+  1. 해당 영지가 플레이어 소유로 각인되며 첫 영지는 **본진(수도)**으로 지정됩니다.
+  2. **기본 돈나무 5그루 + 금광 1개**가 즉시 자동 설치되어 수익을 생산합니다.
+
+### 4.2 점령 수에 따른 몬스터 티어 상승
+
+| 내 보유 영지 수 | 다음 인접 AI 영지 몬스터 티어 | 대표 몬스터 |
+|---|---|---|
+| 0개 (첫 영지) | **Tier 1** | 고블린, 코볼트, 좀비 워커 |
+| 1 ~ 2개 | **Tier 2** | 오크 전사, 해적 약탈자, 스켈레톤 |
+| 3 ~ 4개 | **Tier 3** | 오크 대장, 오크 광전사, 섀도우 마스터 |
+| 5 ~ 6개 | **Tier 4** | 테라클래시, 와이번/드래곤 |
+| 7개 이상 | **Tier 5 (RAID)** | 바르칸, 고대 드래곤 로드 |
+
+### 4.3 타 유저 영지 점령 시 자원 귀속
+
+- 내 영지와 인접한 **다른 유저의 영지**로 이동해 경비대/타워/성을 격파하고 점령에 성공하면:
+  - 영지 소유권이 새로운 영주(공격자)로 즉시 이전됩니다.
+  - 해당 영지에 설치되어 있던 **모든 돈나무, 금광, 항구, 타워, 경비대, 상점 자원 역시 새로운 영주의 소유**가 됩니다.
+
+---
+
+## 5. 영지 경제 · 돈나무 가치 진화 · 시설 한도
+
+### 5.1 영지당 최대 시설 한도
+
+| 시설 | 영지당 최대 수량 | 기본 지급 | 건설 비용 (GP) | 주요 역할 |
+|---|---|---|---|---|
+| 🌳 돈나무 (Money Tree) | **50그루** | 점령 시 5그루 | 200 GP | 지속 수익 + 후속 식재 시 가치/이미지 단계 상승 |
+| ⛏️ 금광 (Gold Mine) | **4개** | 점령 시 1개 | 500 GP | 광부(Villager) 자동 채굴, 높은 GP/골드 수익 |
+| ⚓ 항구 (Harbor) | **2개** (바다/해안 인접) | - | 800 GP | 무역선 자동 운항, 지속 무역 GP 수익 |
+| 🏹 아처 타워 | **6개** | - | 300 GP | 빠른 연사 방어 (사거리 180m) |
+| 💣 캐논 타워 | **4개** | - | 450 GP | 강력한 광역 포격 방어 (사거리 220m) |
+| 🛡️ 경비대 (Knight) | **6명** | - | 350 GP | 영지 순찰 및 침입자 자동 근접 요격 |
+| 🏪 상점 (Shop) | **1개** | - | 1,000 GP | 영지 내 거래 보너스 및 패시브 GP 수익 |
+
+### 5.2 돈나무 가치 상승 & 이미지 단계 변화 (`1.png` ~ `11.png`)
+
+- 모든 돈나무는 월드 전체 식재 순번 `plantOrder`를 부여받습니다.
+- 전체 월드(다른 유저 포함)에 새 돈나무가 심어질수록 먼저 심은 나무의 `afterCount = globalTreeCount - tree.plantOrder`가 증가합니다.
+- 단계(`stage`, 1~11) 계산 공식:
+  ```js
+  // 후속 식재 나무가 늘수록 1단계 -> 11단계로 진화
+  const THRESHOLDS = [0, 3, 8, 15, 25, 40, 60, 85, 115, 150, 200];
+  // stage = 1..11 -> 이미지: assets/images/worldmap/tree/{stage}.png
+  // 수익 배율: 1 + (stage - 1) * 0.25  (1.0x ~ 3.5x)
+  ```
+
+---
+
+## 6. OpenMMO 기반 RPG 시스템 (`rpg-system.js`)
+
+`https://github.com/Julian-adv/OpenMMO` 구조를 참고하여 다음 4가지 핵심 RPG 시스템을 내장합니다:
+
+1. **캐릭터 생성 (Character Creation):** 닉네임 + 발키리 클래스 선택
+   - `valkyrie_knight` (성기사 발키리): 높은 HP/DEF, 근접/공성 특화
+   - `valkyrie_ranger` (레인저 발키리): 높은 치명타/공속, 사냥 특화
+   - `valkyrie_mage` (마법사 발키리): 높은 MP/스킬 위력, 광역 제압 특화
+2. **레벨업 & 스탯 배분:** 레벨업당 자유 스탯 포인트 `+5` 지급 (`STR`, `DEX`, `VIT`, `INT`)
+3. **인벤토리 & 장비 슬롯:** 무기(`weapon`), 갑옷(`armor`), 투구(`helmet`), 반지(`ring`), 소모품(HP 포션, 강화석, 보호 주문서)
+4. **인챈트(강화) 시스템 (`+0` → `+15`):**
+   - 강화석 + GP 소모로 장착/보유 장비 강화
+   - 단계별 성공 확률 적용 (`+1~+3: 100%`, `+4~+6: 80%`, `+7~+9: 55%`, `+10~+12: 35%`, `+13~+15: 20%`)
+   - 실패 시 보호 주문서 사용 시 등급 유지, 미사용 시 +7 이상부터 1단계 하락(파괴 없음)
+
+---
+
+## 7. 에셋 매핑표 (Assets Directory)
+
+모든 경로는 `games/worldmap.html` 기준 상대경로 `../assets/images/...` 를 사용합니다.
+
+| 오브젝트 | 경로 | 비고 |
+|---|---|---|
+| 유저 캐릭터 (발키리) | `../assets/images/worldmap/valkyrie/` | `valkyrie_idle_000~005.png`, `walk`, `run`, `attack`, `hurt`, `die` |
+| 광부 (Miner) | `../assets/images/worldmap/villager/Zombie_Villager_1/PNG/PNG Sequences/` | `Idle/`, `Walking/`, `Slashing/` |
+| 금광 (Gold Mine) | `../assets/images/worldmap/shops/gold.png` | 정적 아이콘 + 광부 애니메이션 |
+| 돈나무 (Money Tree) | `../assets/images/worldmap/tree/{1..11}.png` | 가치 단계별 자동 변화 (`1.png`~`11.png`) |
+| 상점 (Shop) | `../assets/images/shops/shop2.png` | 영지 상점 |
+| 아처 타워 | `../assets/images/towers/tower.png` | 화살 발사 이펙트 |
+| 캐논 타워 | `../assets/images/towers/tower2.png` | 포탄 및 폭발 이펙트 |
+| 성 (Castle) | `../assets/images/towers/중세 판타지 성채 게임 아이콘.png` | 영지 중앙 캐슬 |
+| 경비대 (Guard) | `../assets/images/knight/_PNG/1_KNIGHT/` | `Knight_01__IDLE/WALK/ATTACK_000~009.png` |
+| 항구 & 무역선 | `../assets/images/worldmap/shops/dock.png`, `ship/1~4.png` | 해안 영지 무역 |
+| 몬스터 (T1~T5) | `../assets/images/worldmap/monsters/{goblin,kobold,orc,orc2,pirate,skeleton,terraclash,dragon,barkan}/` | 티어별 애니메이션 |
+
+---
+
+## 8. Supabase 배포 및 데이터베이스 적용
+
+1. Supabase SQL Editor에서 `supabase/myworld_renewal.sql`을 실행합니다.
+2. 로그인된 유저는 `myworld_players`, `myworld_territories`, `myworld_structures` 테이블과 `economy_accounts.gp_balance`가 실시간 동기화됩니다.
+3. 비로그인 상태이거나 SQL 적용 전에는 `localStorage` (`onetoria_myworld_v2`)에 자동 저장되어 로컬에서 즉시 테스트 및 플레이가 가능합니다.
+
+---
+
+## 9. 기획 · 정책 변경 시 문서화 필수 규칙 (누락 방지)
+
+> **원칙:** 마이월드(`games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`)의 **기획, 경제 수치, 전투/영지 정책, 에셋 경로, DB 스키마**를 변경할 때는 **코드 수정과 동일한 커밋/작업에서 본 문서(`docs/MYWORLD_DEV_GUIDE.md`)의 해당 섹션과 아래 변경 이력(Changelog)을 반드시 함께 갱신**합니다.
+
+### 변경 시 필수 점검 체크리스트
+
+- [ ] **타일 · 이동 · GPS 버프 정책:** Zoom 레벨, 타일 크기 공식, 인접 이동 범위, 현장 GPS 전투력 배수 변경 시 → **섹션 2** 갱신
+- [ ] **지형 · 수역 구분 정책:** 바다/해안/강/호수 판별 기준 또는 항구 건설 조건 변경 시 → **섹션 3** 갱신
+- [ ] **영지 점령 · 몬스터 티어 · PvP 규칙:** 첫 점령 지급 자원, 티어 상승 기준, 타 유저 영지 점령 시 자원 귀속 규칙 변경 시 → **섹션 4** 갱신
+- [ ] **시설 한도 · GP 비용 · 돈나무 진화 공식:** 영지당 최대 수량, 건설 GP, 분당 수익, 돈나무 1~11단계 임계값/배율 변경 시 → **섹션 5** 갱신
+- [ ] **OpenMMO RPG · 인챈트 정책:** 클래스, 레벨업 스탯 포인트, 장비 카탈로그, 인챈트 성공 확률/비용/하락 규칙 변경 시 → **섹션 6** 갱신
+- [ ] **에셋 · DB 스키마:** 이미지/스프라이트 경로 변경 또는 Supabase 테이블/RPC 변경 시 → **섹션 7, 8** 갱신
+- [ ] **변경 이력 기록:** 아래 **9.1 변경 이력(Changelog)** 표에 날짜, 버전, 변경 항목, 변경 전/후 요약, 수정 파일 기록
+
+### 9.1 기획 · 정책 변경 이력 (Changelog)
+
+| 날짜 | 버전 | 구분 | 변경 내용 (Before → After) | 관련 파일 |
+|---|---|---|---|---|
+| 2026-12-03 | `v2.0.0` | 전면 리뉴얼 | GPS 보물찾기 월드맵 → **마이월드(My World)** 전면 개편: Google Maps Zoom-15 영지 그리드, 바다·강·호수 구분, 첫 영지 수도 지정 + 돈나무 5·금광 1 자동 설치, 영지당 MAX 돈나무 50/금광 4, 돈나무 후속 식재 기반 1~11단계 가치/이미지 진화, GPS 현장 전투력 2배, 인접 영지 이동/타 유저 영지 자원 귀속 점령, 발키리·광부·경비대·타워·상점·성 에셋 연동, OpenMMO 기반 캐릭터 생성/인벤토리/+15 인챈트 적용 | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`, `games.html` |
+| 2026-12-03 | `v2.0.1` | 문서 정책 | 기획·정책 변경 시 `docs/MYWORLD_DEV_GUIDE.md` 필수 동기화 규칙, 체크리스트, Changelog 및 에이전트 룰(`.agents/rules/myworld-doc-sync.md`) 도입 | `docs/MYWORLD_DEV_GUIDE.md`, `DEVELOPMENT_GUIDE.md`, `.agents/rules/myworld-doc-sync.md` |
+
