@@ -116,7 +116,7 @@ export const TERRAIN_META = {
 };
 
 const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v2";
-const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v1";
+const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v2"; // v2: 수심 판정용 수역 종류(kind) 포함
 const terrainMemCache = new Map();
 const waterGeomCache = new Map(); // tileKey -> Array<Array<{lat, lng}>>
 try {
@@ -176,7 +176,15 @@ export async function fetchTileWaterPaths(bounds) {
     for (const el of json.elements || []) {
       if (Array.isArray(el.geometry) && el.geometry.length >= 2) {
         // 좌표를 간결하게 보존
-        paths.push(el.geometry.map((pt) => ({ lat: pt.lat, lng: pt.lon })));
+        const pts = el.geometry.map((pt) => ({ lat: pt.lat, lng: pt.lon }));
+        // 수심 판정용 수역 종류 태그를 첫 좌표에 보존 (k: coast | river | canal | stream | water)
+        const tg = el.tags || {};
+        pts[0].k = tg.natural === "coastline" ? "coast"
+          : tg.waterway === "river" ? "river"
+          : tg.waterway === "canal" ? "canal"
+          : tg.waterway ? "stream"
+          : "water";
+        paths.push(pts);
       }
     }
     waterGeomCache.set(bounds.key, paths);
@@ -383,4 +391,89 @@ export function setTileTerrainOverride(tileKey, terrainType) {
   if (!TERRAIN_META[terrainType]) return;
   terrainMemCache.set(tileKey, terrainType);
   saveTerrainCache();
+}
+
+
+// ============================================================
+// 수심(얕은 물 / 깊은 물) 판정 — 적용자: Claude
+//  - 얕은 물: 해안선·호숫가·강변에서 SHALLOW_EDGE_M 이내, 개울·운하, 수면 폴리곤 없는 강 중심선 주변
+//            → 걸어서(말 포함) 건널 수 있음 (이동 속도 감소)
+//  - 깊은 물: 해안선 바다쪽(진행방향 오른쪽) SHALLOW_EDGE_M 초과, 큰 호수·강 수면 폴리곤의 안쪽
+//            → 배가 있어야만 진입 가능
+//  OSM에는 실제 수심 데이터가 거의 없으므로 "물가로부터의 거리"로 게임식 수심을 정의한다.
+// ============================================================
+export const WATER_DEPTH = { SHALLOW_EDGE_M: 38, STREAM_M: 9, RIVER_LINE_M: 22, COAST_SCAN_M: 1200 };
+
+function segDistInfo(lat, lng, a, b) {
+  // 로컬 평면(m) 근사: 점 P와 선분 AB의 최단거리 + 외적 부호(오른쪽 < 0)
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 111320;
+  const ax = (a.lng - lng) * kx, ay = (a.lat - lat) * ky;
+  const bx = (b.lng - lng) * kx, by = (b.lat - lat) * ky;
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1e-9;
+  let t = -(ax * dx + ay * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + dx * t, cy = ay + dy * t;
+  const cross = dx * (-ay) - dy * (-ax); // (B-A) x (P-A)
+  return { d: Math.hypot(cx, cy), cross, t };
+}
+
+function pathEdgeDist(lat, lng, path) {
+  let best = Infinity;
+  for (let i = 0; i < path.length - 1; i++) {
+    const r = segDistInfo(lat, lng, path[i], path[i + 1]);
+    if (r.d < best) best = r.d;
+  }
+  return best;
+}
+
+/**
+ * 좌표의 수심 등급: "land" | "shallow" | "deep"
+ * @param {Array} paths   fetchTileWaterPaths 결과
+ * @param {string} terrainType  타일 지형 (SEA 타일인데 수로 데이터가 없으면 깊은 바다로 간주)
+ */
+export function getWaterDepthAt(paths, lat, lng, terrainType = "LAND") {
+  const W = WATER_DEPTH;
+  let shallow = false;
+  let coastBest = { d: Infinity, cross: 0 };
+  let hasCoast = false;
+  for (const path of paths || []) {
+    if (!path || path.length < 2) continue;
+    const kind = path[0].k || null;
+    const first = path[0], last = path[path.length - 1];
+    const closed = distMeters(first.lat, first.lng, last.lat, last.lng) < 40 && path.length >= 4;
+    if (kind === "coast") {
+      hasCoast = true;
+      const coastClosed = distMeters(first.lat, first.lng, last.lat, last.lng) < 1;
+      for (let i = 0; i < path.length - 1; i++) {
+        const r = segDistInfo(lat, lng, path[i], path[i + 1]);
+        if (r.d < coastBest.d) {
+          // 잘린 해안선의 끝점 바깥쪽은 바다/육지 방향을 신뢰할 수 없음
+          r.openEnd = !coastClosed && ((i === 0 && r.t <= 0) || (i === path.length - 2 && r.t >= 1));
+          coastBest = r;
+        }
+      }
+      continue;
+    }
+    if (closed && (kind === "water" || kind === null)) {
+      if (pointInPolygon(lat, lng, path)) {
+        const edge = pathEdgeDist(lat, lng, path);
+        if (edge > W.SHALLOW_EDGE_M) return "deep";
+        shallow = true;
+      }
+      continue;
+    }
+    // 열린 선형 수로(강·운하·개울 중심선)
+    const lim = kind === "river" ? W.RIVER_LINE_M : W.STREAM_M;
+    if (pathEdgeDist(lat, lng, path) <= lim) shallow = true;
+  }
+  // 해안선: OSM 규칙상 진행 방향 왼쪽이 육지, 오른쪽이 바다
+  if (hasCoast && coastBest.d <= W.COAST_SCAN_M) {
+    if (coastBest.openEnd) { if (coastBest.d <= W.SHALLOW_EDGE_M) shallow = true; }
+    else if (coastBest.cross < 0) return coastBest.d > W.SHALLOW_EDGE_M ? "deep" : "shallow";
+    if (coastBest.d <= 6) shallow = true; // 파도가 닿는 백사장
+  } else if (!hasCoast && terrainType === "SEA" && !shallow) {
+    return "deep";
+  }
+  return shallow ? "shallow" : "land";
 }

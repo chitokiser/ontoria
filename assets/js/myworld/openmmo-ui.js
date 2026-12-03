@@ -66,16 +66,26 @@ function normalizeAppearance(classId, gender, appearance) {
   return { face, hair };
 }
 
-export function getPortraitUrl(classId, gender, appearance) {
+// 투구 착용 시 외형: 날개 투구 계열 / 왕관 계열
+const HELM_LOOK = { winged_helm: "winged", valhalla_crown: "crown" };
+export function getHelmLook(p) {
+  const uid = p?.equipment?.helmet;
+  if (!uid) return null;
+  const it = (p.inventory || []).find((x) => x.uid === uid);
+  return it ? HELM_LOOK[it.itemId] || "winged" : null;
+}
+
+export function getPortraitUrl(classId, gender, appearance, helm = null) {
   const g = gender === "male" ? "male" : "female";
   const vis = CLASS_VISUAL[classId]?.[g] || (g === "male" ? "knight" : "valkyrie");
   const a = normalizeAppearance(classId, g, appearance);
+  if (helm) return `${PORTRAIT_ROOT}${g}_${vis === "knighthelm" ? "knight" : vis}_${a.face}_h-${helm}.webp`;
   if (vis === "knighthelm") return `${PORTRAIT_ROOT}${g}_knighthelm_${a.face}.webp`;
   return `${PORTRAIT_ROOT}${g}_${vis}_${a.face}_${a.hair}.webp`;
 }
 
 export function getPlayerPortraitUrl(p) {
-  return getPortraitUrl(p?.charClass, p?.gender, p?.appearance);
+  return getPortraitUrl(p?.charClass, p?.gender, p?.appearance, getHelmLook(p));
 }
 
 // 장비 아이콘 (ITEM_CATALOG id → OpenMMO 아이콘)
@@ -522,9 +532,10 @@ const MAP_ROOT = `${IMG}map/`;
 const MAP_ROWS = { idle: [0, 4], walk: [1, 8], run: [1, 8], attack: [2, 6], die: [3, 6] };
 const mapSheets = new Map();
 
-export function getMapSheetUrl(classId, gender, appearance) {
+export function getMapSheetUrl(classId, gender, appearance, helm = null) {
   const g = gender === "male" ? "male" : "female";
   const vis = CLASS_VISUAL[classId]?.[g] || (g === "male" ? "knight" : "valkyrie");
+  if (helm) return `${MAP_ROOT}${g}_${vis === "knighthelm" ? "knight" : vis}_h-${helm}.webp`;
   if (vis === "knighthelm") return `${MAP_ROOT}male_knighthelm.webp`;
   const a = normalizeAppearance(classId, g, appearance);
   return `${MAP_ROOT}${g}_${vis}_${a.hair}.webp`;
@@ -559,7 +570,7 @@ function loadMapSheet(url) {
 /** 지도용 프레임 URL. 시트가 아직 준비되지 않았으면 null (기존 스프라이트로 대체). */
 export function getMapFrameUrl(p, anim, tick) {
   if (!p) return null;
-  const entry = loadMapSheet(getMapSheetUrl(p.charClass, p.gender, p.appearance));
+  const entry = loadMapSheet(getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)));
   if (!entry.ready) return null;
   const [row, n] = MAP_ROWS[anim] || MAP_ROWS.idle;
   const i = anim === "die" ? Math.min(n - 1, Math.max(0, tick)) : ((tick % n) + n) % n;
@@ -601,7 +612,7 @@ function riderCrop(entry) {
 /** 말 탄 내 캐릭터 프레임 URL. 준비 전이면 null (기존 기마 이미지로 대체). */
 export function getRiderFrameUrl(p, dir, moving, tick) {
   if (!p) return null;
-  const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance);
+  const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p));
   const entry = loadMapSheet(sheetUrl);
   if (!entry.ready) return null;
   const view = dir === "up" || dir === "down" ? dir : "right";
@@ -624,4 +635,17 @@ export function getRiderFrameUrl(p, dir, moving, tick) {
   ctx.drawImage(rider.canvas, Math.round(sx - rider.hipX * k), Math.round(sy + 6 - rider.hipY * k), rider.canvas.width * k, rider.canvas.height * k);
   cv.toBlob((b) => { slot.url = b ? URL.createObjectURL(b) : cv.toDataURL(); }, "image/png");
   return null;
+}
+
+
+/** 캐릭터 버튼용 얼굴 아바타 스타일 (포트레이트 440×660 기준 얼굴 위치) */
+export function getAvatarStyle(p, sizePx = 40) {
+  const male = p?.gender === "male";
+  const [fx, fy] = male ? [224, 122] : [219, 140];
+  const k = sizePx / 92;
+  return {
+    backgroundImage: `url("${getPlayerPortraitUrl(p)}")`,
+    backgroundSize: `${Math.round(440 * k)}px ${Math.round(660 * k)}px`,
+    backgroundPosition: `${Math.round(sizePx / 2 - fx * k)}px ${Math.round(sizePx / 2 - fy * k)}px`
+  };
 }

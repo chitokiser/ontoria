@@ -299,6 +299,20 @@
       image-rendering: auto;
     }
     .mounted-sprite.ride-flip { transform: scaleX(-1); }
+    /* 수심 시스템 (적용자: Claude): 배 스프라이트(Kenney Pirate Kit CC0) + 얕은 물 걷기 물결 */
+    .boat-sprite { width: 74px; height: 74px; object-fit: contain; margin-top: -22px;
+      filter: drop-shadow(0 4px 4px rgba(2,32,64,0.55)); }
+    .wm-marker.in-water::before {
+      content: ""; position: absolute; left: 50%; top: 29px; width: 36px; height: 10px; z-index: 2;
+      transform: translateX(-50%); border-radius: 50%; pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(125,211,252,0.55) 0%, rgba(56,189,248,0.38) 55%, rgba(14,116,144,0) 72%);
+      border: 2px solid rgba(224,242,254,0.85); animation: wadeRipple 1.1s ease-in-out infinite;
+    }
+    .wm-marker.in-water.in-water-ride::before { top: 36px; width: 50px; }
+    .wm-marker.in-water.in-water-deep::before { top: 15px; width: 34px; height: 12px; }
+    .wm-marker.in-water > img { clip-path: inset(0 0 22% 0); }
+    .wm-marker.in-water.in-water-deep > img { clip-path: inset(0 0 40% 0); }
+    @keyframes wadeRipple { 0%,100% { transform: translateX(-50%) scale(0.92); opacity: 0.9; } 50% { transform: translateX(-50%) scale(1.12); opacity: 0.65; } }
     .mounted-sprite.ride-idle { animation: rideIdle 2.4s ease-in-out infinite; }
     .mounted-sprite.ride-idle.ride-flip { animation-name: rideIdleFlip; }
     @keyframes rideIdle {
@@ -755,7 +769,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.115";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.116";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

@@ -270,6 +270,30 @@ npx serve -l 8766 .
   CSS `.siege-img`는 58px, 좌측 반전과 발사 반동만 담당(기존 늘이기·기울이기 제거). 기존 `catapult.png`/`mobile_cannon.png`는 미사용.
 - 초록 물약: OpenMMO 물약 아이콘을 초록색으로 바꾼 `assets/images/openmmo/items/green_potion.webp` — 퀵슬롯과 가방에 사용.
 
+### 9-11. 공성 병기 색 보정 · 캐릭터 버튼 얼굴 · 투구 외형 · 고대 드래곤 교체 (2026-12-03 · 적용자: Claude)
+- 투석기·대포: Kenney 팔레트 텍스처를 게임 톤으로 재색(나무 짙은 갈색, 철 어두운 회색, 깃발 진홍) 후 다시 렌더(파일명 동일).
+- 캐릭터 버튼(⚔️): `openmmo-ui.js`의 `getAvatarStyle(p, size)` — 포트레이트(440×660)의 얼굴 중심(여 219,140 / 남 224,122)을 버튼 가운데에 맞춤.
+- 투구 외형: 투구를 장착하면 포트레이트·지도 스프라이트·말 탄 모습·버튼 얼굴이 투구 쓴 모습으로 바뀜(`getHelmLook`).
+  날개 투구 계열 → `_h-winged`(여: 발키리 투구, 남: 판금 투구), 발할라 왕관 → `_h-crown`(브릴리언스 투구).
+  파일: `portraits/{성별}_{외형}_{얼굴}_h-{winged|crown}.webp` 66장, `map/{성별}_{외형}_h-{winged|crown}.webp` 22장.
+- 고대 드래곤: Sketchfab "Black Dragon with idle animation"(운영자 제공) 3D 렌더로 교체 — `assets/images/worldmap/monsters/dragon_black/`
+  (대기 8 · 공격 6(돌진 절차 생성) · 사망 6(낙하 절차 생성), 160px). `territory-engine.js`의 `MONSTER_TEMPLATES.dragon` 경로·크기(84px) 변경.
+  **라이선스 확인 필요**: Sketchfab 페이지의 라이선스가 CC BY면 제작자·링크를 `CREDITS.md`와 게임 크레딧에 표기.
+
+
+### 9-12. 수심 시스템: 얕은 물은 도보, 깊은 물은 배 전용 (2026-12-03 · 적용자: Claude)
+- **판정 방식**: OSM에는 실제 수심 데이터가 거의 없으므로 "물가로부터의 거리"로 게임식 수심을 정의 (`tile-math.js` → `getWaterDepthAt`, 상수 `WATER_DEPTH`).
+  - 얕은 물(`shallow`): 해안선 바다쪽 38m 이내, 호수·강 수면 폴리곤의 물가 38m 띠, 개울·운하 중심선 9m, 수면 폴리곤 없는 강 중심선 22m.
+  - 깊은 물(`deep`): 해안선 바다쪽 38m 초과(OSM 규칙: 해안선 진행방향 오른쪽 = 바다), 큰 호수·강 수면의 안쪽, 수로 데이터 없는 SEA 타일.
+  - 잘린 해안선 끝점 바깥은 방향을 신뢰할 수 없으므로 육지로 처리. 인공 섬(`waterIsland`) 반경 안은 항상 육지.
+  - Overpass 수로 캐시 키를 `onetoria_myworld_water_geom_v2`로 올리고, 각 수로 좌표열 첫 점에 종류 `k`(coast/river/canal/stream/water) 저장.
+- **이동 규칙** (`myworld-app.js` 이동 루프):
+  - 얕은 물: 도보·기마 모두 통과, 속도 ×0.6, 캐릭터 하반신 물결 효과(`.wm-marker.in-water`).
+  - 깊은 물: 내 무역항에 배(무역선·고깃배)가 1척 이상 있어야 진입. 진입 시 자동 승선(말에서 하차), 속도 ×2.2, 배 스프라이트로 표시. 물 밖으로 나오면 자동 하선.
+  - 배가 없으면 물가에서 정지하고 안내 메시지. 이미 깊은 물에 있는 경우(재접속 등)는 갇히지 않도록 이동 허용(수영 ×0.5).
+- **지도 표시**: 플레이어 타일의 물가 얕은 띠는 밝은 청록, 깊은 수면은 짙은 남색으로 오버레이(`renderDepthOverlay`, 줌에 맞춰 띠 폭을 미터 단위로 유지).
+- **배 스프라이트**: Kenney Pirate Kit `ship-small`(CC0)을 Blender로 렌더 → `assets/images/worldmap/boat/ship_{right|down|up}_{0-3}.webp` (왼쪽은 좌우 반전).
+- 한계: 대형 호수가 OSM relation(멀티폴리곤)으로만 있는 경우 현재 수로 조회에 포함되지 않아 육지로 취급됨. 다른 플레이어의 승선 모습은 아직 동기화하지 않음.
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.

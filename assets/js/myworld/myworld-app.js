@@ -19,8 +19,10 @@ import {
   findNearestWaterRoute,
   isPointInWater,
   findSafeLandPoint,
-  setTileTerrainOverride
-} from "./tile-math.js";
+  setTileTerrainOverride,
+  getWaterDepthAt,
+  WATER_DEPTH
+} from "./tile-math.js?v=depth1";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -328,6 +330,7 @@ export function initMyWorld() {
       if (!state.player.flagPreset) state.player.flagPreset = "🚩";
       if (state.player.hasHorseReins === undefined) state.player.hasHorseReins = false;
       if (state.player.mounted === undefined) state.player.mounted = false;
+      state.player.sailing = false; // 수심 시스템: 재접속 시 첫 이동에서 수심을 다시 판정
       if (state.player.greenBuffUntil === undefined) state.player.greenBuffUntil = 0;
       if (raw.missionState) state.missionState = raw.missionState;
       if (raw.pos?.lat && raw.pos?.lng) {
@@ -1264,6 +1267,7 @@ export function initMyWorld() {
       });
       if (b.key === playerTile.key) {
         fetchTileWaterPaths(b).then((paths) => {
+          renderDepthOverlay(b.key, paths || []);
           if (!paths || paths.length === 0) return;
           relocateWaterEntitiesToDryLand(b.key, paths);
         });
@@ -2213,6 +2217,7 @@ export function initMyWorld() {
     if (state.player.hp <= 0) {
       state.isDead = true;
       state.player.mounted = false; // 사망 시 낙마하여 누운 상태로 전환
+      state.player.sailing = false;
       state.pos.anim = "die";
       state.pos.targetLat = null;
       state.pos.targetLng = null;
@@ -2643,6 +2648,90 @@ export function initMyWorld() {
     return `${SIEGE_IMG_ROOT}${kind}_${view}_roll_${i}.webp`;
   }
 
+  // ============================================================
+  // 수심 시스템 (얕은 물=도보·기마 통과 / 깊은 물=배 전용) — 적용자: Claude
+  // ============================================================
+  function getDepthAtPoint(lat, lng) {
+    const key = latLngToTile(lat, lng, TILE_ZOOM).key;
+    const terr = state.territories[key];
+    const isl = terr?.waterIsland;
+    if (isl && distMeters(lat, lng, isl.lat, isl.lng) <= (isl.radiusM || 115)) return "land";
+    return getWaterDepthAt(getCachedWaterPaths(key), lat, lng, terr?.terrainType || "LAND");
+  }
+
+  function playerHasBoat() {
+    return state.structures.some((s) => s.type === "HARBOR" && s.ownerId === state.userId
+      && ((s.tradeShips || 0) + (s.fishingBoats || 0)) > 0);
+  }
+
+  const BOAT_IMG_ROOT = "../assets/images/worldmap/boat/";
+  function getBoatFrameUrl(dir, tick) {
+    const view = dir === "up" ? "up" : dir === "down" ? "down" : "right";
+    return `${BOAT_IMG_ROOT}ship_${view}_${Math.floor(tick / 2) % 4}.webp`;
+  }
+
+  // 지도 수심 표시: 물가 얕은 띠(밝은 청록) + 깊은 수면(짙은 남색)
+  let depthLayer = null;
+  const depthStyled = []; // { layer, widthM }
+  function metersPerPixel() {
+    return (156543.03392 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / Math.pow(2, map.getZoom());
+  }
+  function offsetPathM(path, offM) {
+    // 진행 방향 오른쪽(+)/왼쪽(-)으로 offM 미터 평행 이동한 좌표열
+    const out = [];
+    for (let i = 0; i < path.length; i++) {
+      const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+      const kx = 111320 * Math.cos((path[i].lat * Math.PI) / 180);
+      const dx = (b.lng - a.lng) * kx, dy = (b.lat - a.lat) * 111320;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = dy / len, ny = -dx / len; // 오른쪽 법선
+      out.push([path[i].lat + (ny * offM) / 111320, path[i].lng + (nx * offM) / kx]);
+    }
+    return out;
+  }
+  function signedAreaM(path) {
+    let a = 0;
+    for (let i = 0; i < path.length - 1; i++) a += path[i].lng * path[i + 1].lat - path[i + 1].lng * path[i].lat;
+    return a; // > 0 : 반시계(왼쪽이 안쪽)
+  }
+  function restyleDepthOverlay() {
+    const mpp = metersPerPixel();
+    depthStyled.forEach(({ layer, widthM }) => layer.setStyle({ weight: Math.max(2, widthM / mpp) }));
+  }
+  function renderDepthOverlay(tileKey, paths) {
+    if (!depthLayer) {
+      depthLayer = L.layerGroup().addTo(map);
+      map.on("zoomend", restyleDepthOverlay);
+    }
+    depthLayer.clearLayers();
+    depthStyled.length = 0;
+    const W = WATER_DEPTH;
+    const SHALLOW_COLOR = "#5eead4";
+    const DEEP_COLOR = "#0b2a5b";
+    for (const path of paths) {
+      if (!path || path.length < 2) continue;
+      const kind = path[0].k || null;
+      const first = path[0], last = path[path.length - 1];
+      const closed = path.length >= 4 && distMeters(first.lat, first.lng, last.lat, last.lng) < 40;
+      const ll = path.map((pt) => [pt.lat, pt.lng]);
+      if (kind === "coast") {
+        const band = L.polyline(offsetPathM(path, W.SHALLOW_EDGE_M / 2), { color: SHALLOW_COLOR, opacity: 0.38, lineCap: "butt", lineJoin: "round", interactive: false });
+        depthLayer.addLayer(band); depthStyled.push({ layer: band, widthM: W.SHALLOW_EDGE_M });
+        const deep = L.polyline(offsetPathM(path, W.SHALLOW_EDGE_M + 60), { color: DEEP_COLOR, opacity: 0.32, lineCap: "butt", lineJoin: "round", interactive: false });
+        depthLayer.addLayer(deep); depthStyled.push({ layer: deep, widthM: 120 });
+      } else if (closed && (kind === "water" || kind === null)) {
+        depthLayer.addLayer(L.polygon(ll, { stroke: false, fillColor: DEEP_COLOR, fillOpacity: 0.3, interactive: false }));
+        const inward = signedAreaM(path) > 0 ? -1 : 1; // 반시계면 왼쪽(-)이 안쪽
+        const band = L.polyline(offsetPathM(path, inward * W.SHALLOW_EDGE_M / 2), { color: SHALLOW_COLOR, opacity: 0.42, lineCap: "butt", lineJoin: "round", interactive: false });
+        depthLayer.addLayer(band); depthStyled.push({ layer: band, widthM: W.SHALLOW_EDGE_M });
+      } else {
+        const lim = kind === "river" ? W.RIVER_LINE_M : W.STREAM_M;
+        const band = L.polyline(ll, { color: SHALLOW_COLOR, opacity: 0.35, lineCap: "round", lineJoin: "round", interactive: false });
+        depthLayer.addLayer(band); depthStyled.push({ layer: band, widthM: lim * 2 });
+      }
+    }
+    restyleDepthOverlay();
+  }
   function getMoveDirection(dLat, dLng) {
     if (Math.abs(dLat) > Math.abs(dLng) * 1.15) {
       return dLat >= 0 ? "up" : "down";
@@ -2692,6 +2781,20 @@ export function initMyWorld() {
       : isInGpsLocalBuff() ? "filter:drop-shadow(0 0 10px #facc15);" : "";
     const isMoving = state.pos.targetLat !== null;
 
+    if (state.player?.sailing) {
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker" style="pointer-events:none;">
+            <img class="boat-sprite" src="${getBoatFrameUrl(state.pos.dir, animTick)}" style="${flipStyle}" alt="배" />
+            <div class="wm-name-plate player">⛵ ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}</div>
+          </div>
+        `,
+        iconSize: [80, 76],
+        iconAnchor: [40, 56]
+      });
+    }
+
     if (state.player?.mounted) {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
       const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
@@ -2725,7 +2828,7 @@ export function initMyWorld() {
   let lastPlayerVisualMode = null;
   function updatePlayerMarkerInPlace() {
     if (!playerMarker) return;
-    const mode = state.isDead ? "dead" : (state.player?.mounted ? "mounted" : "foot");
+    const mode = state.isDead ? "dead" : state.player?.sailing ? "boat" : (state.player?.mounted ? "mounted" : "foot");
     const el = playerMarker.getElement();
     if (!el || mode !== lastPlayerVisualMode) {
       lastPlayerVisualMode = mode;
@@ -2739,6 +2842,23 @@ export function initMyWorld() {
       return;
     }
     if (mode === "dead") return; // 누운 사망 상태 유지
+    const wm = el.querySelector(".wm-marker");
+    if (wm) {
+      const wade = mode !== "boat" && (state.pos.depth === "shallow" || state.pos.depth === "deep");
+      wm.classList.toggle("in-water", wade);
+      wm.classList.toggle("in-water-ride", wade && mode === "mounted");
+      wm.classList.toggle("in-water-deep", wade && state.pos.depth === "deep");
+    }
+    if (mode === "boat") {
+      const bUrl = getBoatFrameUrl(state.pos.dir, animTick);
+      if (img.getAttribute("src") !== bUrl) img.src = bUrl;
+      img.style.transform = state.pos.flip ? "scaleX(-1)" : "";
+      if (plate) {
+        const txt = `⛵ ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}`;
+        if (plate.textContent !== txt) plate.textContent = txt;
+      }
+      return;
+    }
 
     const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
     const isMoving = state.pos.targetLat !== null;
@@ -3223,17 +3343,53 @@ export function initMyWorld() {
         // 플레이어 기본 속도 시속 20 km/h (0.50 m/90ms tick) × 초록물약(1.8) × 말고삐 탑승(3.0)
         const baseStepM = (20000 / 3600) * 0.09;
         const greenMult = now < (state.player.greenBuffUntil || 0) ? 1.8 : 1.0;
-        const horseMult = state.player.mounted ? 3.0 : 1.0;
-        const stepM = baseStepM * greenMult * horseMult;
+        // 수심: 얕은 물 ×0.6 (도보·기마 공통) / 깊은 물: 배 ×2.2, 배 없이 갇힌 경우 수영 ×0.5
+        const curDepth = (state.pos.depthLat === state.pos.lat && state.pos.depthLng === state.pos.lng && state.pos.depth)
+          || getDepthAtPoint(state.pos.lat, state.pos.lng);
+        const sailingNow = curDepth === "deep" && state.player.sailing;
+        const horseMult = state.player.mounted && !sailingNow ? 3.0 : 1.0;
+        const waterMult = curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
+        const stepM = baseStepM * greenMult * horseMult * waterMult;
         const ratio = Math.min(1, stepM / d);
         const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
         const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
         state.pos.dir = getMoveDirection(dLatStep, dLngStep);
         state.pos.flip = dLngStep < 0;
-        state.pos.lat += dLatStep;
-        state.pos.lng += dLngStep;
+        const nextDepth = getDepthAtPoint(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
+        if (nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
+          // 깊은 물 진입 차단 (배 필요)
+          state.pos.targetLat = null;
+          state.pos.targetLng = null;
+          state.pendingTarget = null;
+          state.pos.anim = "idle";
+          if (now - (state.lastDeepWarnAt || 0) > 3500) {
+            state.lastDeepWarnAt = now;
+            notifyError("🌊 수심이 깊어 걸어서는 들어갈 수 없습니다! 무역항에서 배(무역선·고깃배)를 건조하면 항해할 수 있습니다.");
+          }
+        }
+        const blockedDeep = state.pos.targetLat === null;
+        if (!blockedDeep) {
+          state.pos.lat += dLatStep;
+          state.pos.lng += dLngStep;
+          state.pos.depth = nextDepth;
+          state.pos.depthLat = state.pos.lat;
+          state.pos.depthLng = state.pos.lng;
+        }
+        if (blockedDeep) {
+          // 이동 취소 (깊은 물 앞에서 정지)
+        } else if (nextDepth === "deep" && !state.player.sailing && playerHasBoat()) {
+          state.player.sailing = true;
+          if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
+          showBanner("⛵ 배에 승선했습니다! 깊은 물을 항해합니다. (이동 속도 ×2.2)", 3500);
+        } else if (nextDepth !== "deep" && state.player.sailing) {
+          state.player.sailing = false;
+          showBanner(nextDepth === "shallow" ? "⚓ 얕은 물에 하선했습니다. (얕은 물: 이동 속도 감소)" : "⚓ 육지에 상륙했습니다!", 3000);
+        } else if (nextDepth === "shallow" && curDepth === "land" && now - (state.lastShallowInfoAt || 0) > 20000) {
+          state.lastShallowInfoAt = now;
+          showBanner("🌊 얕은 물에 들어섰습니다. 걸어서 건널 수 있지만 이동 속도가 느려집니다.", 3000);
+        }
         // 말 탑승 중 이동 거리 10m당 -1 GP 차감 (GP 부족 시 자동 하차!)
-        if (state.player.mounted) {
+        if (state.player.mounted && !blockedDeep) {
           const movedM = Math.min(d, stepM);
           state.horseDistAccM = (state.horseDistAccM || 0) + movedM;
           if (state.horseDistAccM >= 10) {
@@ -3257,7 +3413,8 @@ export function initMyWorld() {
           }
           if (animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
         }
-        if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
+        if (blockedDeep) state.pos.anim = "idle";
+        else if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
       }
       ensurePlayerMarker();
       playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
