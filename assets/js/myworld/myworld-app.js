@@ -178,6 +178,8 @@ export function initMyWorld() {
     structures: [],  // Array of structures across territories
     monsters: [],    // Active field monsters
     otherPlayers: [], // 실시간 접속 중인 다른 유저 목록 (PvP 직접 공격 대상)
+    combatHistory: [], // 실시간 전투 히스토리 (피격/공격/처치/PvP 로그)
+    processedCombatLogIds: new Set(),
     skillCooldowns: {},
     selectedTileKey: null,
     activeRpgTab: "stats",
@@ -443,14 +445,7 @@ export function initMyWorld() {
 
   function handleRealtimePlayerRow(row) {
     if (!row || !row.user_id || !state.player?.created) return;
-    if (row.user_id === state.userId) {
-      // 내가 다른 유저에게 PvP 피격 당했을 때 실시간 즉시 반영!
-      if (typeof row.hp === "number" && row.hp < state.player.hp - 5) {
-        const diff = Math.round(state.player.hp - row.hp);
-        hurtPlayer(diff, "⚔️적유저");
-      }
-      return;
-    }
+    if (row.user_id === state.userId) return; // PvP 피격은 myworld_combat_logs 실시간 이벤트로 정확히 수신!
     if (row.last_lat == null || row.last_lng == null) return;
     const idx = state.otherPlayers.findIndex((p) => p.user_id === row.user_id);
     if (idx >= 0) {
@@ -474,6 +469,95 @@ export function initMyWorld() {
     renderOtherPlayers();
   }
 
+  function handleIncomingPvpCombatLog(row) {
+    if (!row || !row.id || row.target_user_id !== state.userId) return;
+    if (state.processedCombatLogIds.has(row.id)) return;
+    state.processedCombatLogIds.add(row.id);
+    const atkName = row.attacker_name || "적 영주";
+    const dmg = Number(row.damage || 0);
+    if (dmg > 0) {
+      hurtPlayer(dmg, `⚔️${atkName}`, {
+        category: "pvp",
+        lat: row.attacker_lat,
+        lng: row.attacker_lng,
+        rawDirect: true
+      });
+    }
+    if (supabase) {
+      supabase.from("myworld_combat_logs").update({ is_processed: true }).eq("id", row.id).then(() => {}).catch(() => {});
+    }
+    syncLiveMultiplayerPresence(true);
+  }
+
+  function addCombatLog({ category = "hit", icon = "⚔️", title = "", detail = "", lat = null, lng = null, isDanger = false }) {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const ss = String(now.getSeconds()).padStart(2, "0");
+    state.combatHistory.unshift({
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      time: `${hh}:${mm}:${ss}`,
+      category,
+      icon,
+      title,
+      detail,
+      lat,
+      lng,
+      isDanger
+    });
+    if (state.combatHistory.length > 80) state.combatHistory.length = 80;
+    if ($("combatLogModal")?.classList.contains("open")) {
+      renderCombatLogList(activeCombatLogFilter);
+    }
+  }
+
+  let activeCombatLogFilter = "all";
+  function renderCombatLogList(filter = "all") {
+    activeCombatLogFilter = filter;
+    const list = state.combatHistory.filter((item) => {
+      if (filter === "all") return true;
+      if (filter === "hit") return item.category === "hit" || item.category === "pvp";
+      if (filter === "atk") return item.category === "atk" || item.category === "kill";
+      if (filter === "pvp") return item.category === "pvp";
+      return true;
+    });
+    const el = $("combatLogList");
+    if (!el) return;
+    el.innerHTML = list.length === 0
+      ? `<div class="info-box">아직 기록된 전투 히스토리가 없습니다.<br><small>피격·공격·몬스터 처치·PvP 교전이 발생하면 공격자 이름·피해량·위치가 실시간으로 기록됩니다.</small></div>`
+      : list.map((it, idx) => `
+          <div class="gear-row" style="${it.isDanger ? "border-color:rgba(244,63,94,0.45);background:rgba(127,29,29,0.22);" : ""}">
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#94a3b8;">[${it.time}]</span>
+                <strong style="color:${it.isDanger ? "#fda4af" : "#fde047"};">${it.icon} ${it.title}</strong>
+              </div>
+              <small style="color:#cbd5e1;">${it.detail}</small>
+            </div>
+            ${it.lat != null && it.lng != null ? `<button class="m-mini" data-clog-jump="${idx}">📍 위치</button>` : ""}
+          </div>
+        `).join("");
+
+    el.querySelectorAll("[data-clog-jump]").forEach((btn) => {
+      btn.onclick = () => {
+        const it = list[Number(btn.dataset.clogJump)];
+        if (!it || it.lat == null || it.lng == null) return;
+        map.setView([it.lat, it.lng], 17, { animate: true });
+        spawnBurst(it.lat, it.lng, "#f43f5e", 90);
+        $("combatLogModal").classList.remove("open");
+        showBanner(`📍 [${it.title}] 발생 위치로 지도를 이동했습니다!`);
+      };
+    });
+  }
+
+  function openCombatLogModal(filter = "all") {
+    $("combatLogTabs")?.querySelectorAll("[data-clog]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.clog === filter);
+    });
+    renderCombatLogList(filter);
+    $("combatLogModal").classList.add("open");
+  }
+
   let lastPresencePushAt = 0;
   let lastPresenceLat = null;
   let lastPresenceLng = null;
@@ -495,7 +579,7 @@ export function initMyWorld() {
 
     try {
       const d = calcDerivedStats(state.player, isInGpsLocalBuff());
-      const { data: pres } = await supabase.rpc("myworld_update_presence", {
+      await supabase.rpc("myworld_update_presence", {
         p_lat: state.pos.lat,
         p_lng: state.pos.lng,
         p_hp: Math.round(state.player.hp),
@@ -505,10 +589,17 @@ export function initMyWorld() {
         p_is_mounted: Boolean(state.player.mounted),
         p_force_hp: Boolean(forceHp)
       });
-      // 서버에서 다른 유저의 PvP 공격으로 내 HP가 깎였다면 즉시 반영! (단, 부활 직후 5초 무적 보호 중에는 무시)
-      if (!forceHp && Date.now() >= (state.reviveShieldUntil || 0) && pres?.ok && typeof pres.hp === "number" && pres.hp < state.player.hp - 5) {
-        const diff = Math.round(state.player.hp - pres.hp);
-        hurtPlayer(diff, "⚔️적유저");
+
+      // 미처리 실시간 PvP 피격 로그 확인 (실제 타 유저 공격만 정확히 적용 — 유령 대미지 완전 제거!)
+      const { data: pvpLogs } = await supabase
+        .from("myworld_combat_logs")
+        .select("id, target_user_id, attacker_name, event_type, damage, attacker_lat, attacker_lng, created_at")
+        .eq("target_user_id", state.userId)
+        .eq("is_processed", false)
+        .order("created_at", { ascending: true })
+        .limit(10);
+      if (Array.isArray(pvpLogs)) {
+        pvpLogs.forEach((row) => handleIncomingPvpCombatLog(row));
       }
 
       // 최근 90초 이내 활동 중인 다른 실제 유저 조회
@@ -608,6 +699,14 @@ export function initMyWorld() {
     SFX[isCrit ? "crit" : "slash"]();
     spawnSlashArc(tLat, tLng);
     floatText(tLat, tLng, `PvP ${isCrit ? "CRIT " : ""}-${dmg}`, "#f43f5e");
+    addCombatLog({
+      category: "pvp",
+      icon: "⚔️",
+      title: `[${op.char_name}] PvP 공격`,
+      detail: `${isCrit ? "치명타 " : ""}-${dmg.toLocaleString()} 피해`,
+      lat: tLat,
+      lng: tLng
+    });
 
     if (state.authenticated && supabase) {
       try {
@@ -692,6 +791,9 @@ export function initMyWorld() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_players" }, (payload) => {
           handleRealtimePlayerRow(payload.new);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_combat_logs", filter: `target_user_id=eq.${state.userId}` }, (payload) => {
+          handleIncomingPvpCombatLog(payload.new);
         })
         .subscribe();
     } catch (_) {}
@@ -1757,18 +1859,27 @@ export function initMyWorld() {
     }
   }
 
-  function hurtPlayer(rawDmg, sourceLabel) {
+  function hurtPlayer(rawDmg, sourceLabel, meta = null) {
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
-    const dmg = Math.max(15, Math.round(rawDmg - derived.def * 0.3));
+    const dmg = meta?.rawDirect ? Math.max(1, Math.round(rawDmg)) : Math.max(15, Math.round(rawDmg - derived.def * 0.3));
     state.player.hp = Math.max(0, state.player.hp - dmg);
     state.pos.anim = "hit";
     state.pos.animUntil = Date.now() + 280;
     playTone(150, 0.11, "sawtooth", 0.14, 0, 65);
     shakeMap(false);
     floatText(state.pos.lat, state.pos.lng, `${sourceLabel} -${dmg}`, "#fb7185");
+    addCombatLog({
+      category: meta?.category || "hit",
+      icon: meta?.category === "pvp" ? "🔥" : "🩸",
+      title: `${sourceLabel}에게 피격`,
+      detail: `-${dmg.toLocaleString()} 피해 (남은 HP ${Math.round(state.player.hp).toLocaleString()}/${derived.maxHp.toLocaleString()})`,
+      lat: meta?.lat ?? state.pos.lat,
+      lng: meta?.lng ?? state.pos.lng,
+      isDanger: true
+    });
     updateHUD();
 
     if (state.player.hp <= 0) {
@@ -1880,7 +1991,7 @@ export function initMyWorld() {
       proj.remove();
       const dmg = getCombatStructureStats(struct).dmg || struct.dmg || (isCannon ? 130 : 75);
       if (target.kind === "guard") hurtAllyGuard(target.guard, dmg, isCannon ? "💣" : "🏹");
-      else hurtPlayer(dmg, isCannon ? "💣" : "🏹");
+      else hurtPlayer(dmg, isCannon ? "💣적 캐논타워" : "🏹적 아처타워", { category: "hit", lat: struct.lat, lng: struct.lng });
     }, isCannon ? 480 : 300);
   }
 
@@ -2071,6 +2182,14 @@ export function initMyWorld() {
     creditGp(m.tpl.gp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
+    addCombatLog({
+      category: "kill",
+      icon: "🏆",
+      title: `${m.tpl.name} 처치`,
+      detail: `+${m.tpl.gp} GP · +${m.tpl.exp} EXP`,
+      lat: m.lat,
+      lng: m.lng
+    });
 
     // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
     const drops = rollMonsterDrop(m.tpl.tier || 1);
@@ -2742,7 +2861,7 @@ export function initMyWorld() {
                   entry.lastShotAt = now;
                   spawnSlashArc(foe.lat, foe.lng);
                   if (foe.kind === "guard") hurtAllyGuard(foe.guard, s.dmg || 120, "🔴적경비");
-                  else hurtPlayer(s.dmg || 120, "🛡️경비병");
+                  else hurtPlayer(s.dmg || 120, "🛡️적 경비병", { category: "hit", lat: s.lat, lng: s.lng });
                 }
               }
             }
@@ -3000,7 +3119,7 @@ export function initMyWorld() {
             m.animUntil = now + 450;
             spawnSlashArc(foe.lat, foe.lng);
             if (foe.kind === "guard") hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
-            else hurtPlayer(m.tpl.atk, "👹");
+            else hurtPlayer(m.tpl.atk, `👹${m.tpl.name}`, { category: "hit", lat: m.lat, lng: m.lng });
           }
         } else {
           // 도망간 유저를 쫓지 않고 원래 위치로 천천히 복귀
@@ -4006,6 +4125,15 @@ export function initMyWorld() {
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
   $("openArmyBtn").onclick = () => openArmyModal();
   $("closeArmyBtn").onclick = () => $("armyModal").classList.remove("open");
+  $("openCombatLogBtn").onclick = () => openCombatLogModal("all");
+  $("closeCombatLogBtn").onclick = () => $("combatLogModal").classList.remove("open");
+  $("clearCombatLogBtn").onclick = () => {
+    state.combatHistory = [];
+    renderCombatLogList(activeCombatLogFilter);
+  };
+  $("combatLogTabs")?.querySelectorAll("[data-clog]").forEach((btn) => {
+    btn.onclick = () => openCombatLogModal(btn.dataset.clog);
+  });
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
   $("soundBtn").onclick = () => {

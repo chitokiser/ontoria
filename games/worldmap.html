@@ -497,6 +497,7 @@
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
       <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
+      <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
       <button class="round-btn" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동">👑</button>
       <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
       <button class="round-btn" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환">🛰️</button>
@@ -595,6 +596,24 @@
     </div>
   </div>
 
+  <!-- Combat History Modal (실시간 전투 히스토리) -->
+  <div class="modal-bg" id="combatLogModal">
+    <div class="modal-card">
+      <h3>📜 전투 히스토리</h3>
+      <div class="tab-row" id="combatLogTabs">
+        <button class="tab-btn active" data-clog="all" type="button">전체</button>
+        <button class="tab-btn" data-clog="hit" type="button">🩸 피격</button>
+        <button class="tab-btn" data-clog="atk" type="button">⚔️ 공격·처치</button>
+        <button class="tab-btn" data-clog="pvp" type="button">🔥 PvP</button>
+      </div>
+      <div id="combatLogList" style="max-height:52vh;overflow-y:auto;"></div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="m-btn ghost" id="clearCombatLogBtn" type="button" style="flex:1;margin-top:0;">🗑️ 기록 비우기</button>
+        <button class="m-btn gold" id="closeCombatLogBtn" type="button" style="flex:1;margin-top:0;">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- My Empire Modal -->
   <div class="modal-bg" id="empireModal">
     <div class="modal-card">
@@ -642,7 +661,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ag";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ah";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
