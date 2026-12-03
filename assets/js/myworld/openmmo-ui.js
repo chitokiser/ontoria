@@ -1,0 +1,490 @@
+// OpenMMO 스타일 캐릭터 생성 · 캐릭터 상태창 · 가방(인벤토리) UI
+// 캐릭터 이미지는 OpenMMO(https://github.com/Julian-adv/OpenMMO) 3D 모델을 렌더한 것이다.
+// 아이템 아이콘·얼굴/머리 썸네일도 OpenMMO 에셋을 사용한다.
+
+const IMG = "../assets/images/openmmo/";
+const PORTRAIT_ROOT = `${IMG}portraits/`;
+const ITEM_ROOT = `${IMG}items/`;
+const APPEAR_ROOT = `${IMG}appearance/`;
+
+// 온토리아 직업 → OpenMMO 외형
+const CLASS_VISUAL = {
+  valkyrie_knight: { female: "valkyrie", male: "knighthelm" },
+  paladin_knight: { female: "knight", male: "knight" },
+  cleric_priest: { female: "priest", male: "priest" },
+  bard_minstrel: { female: "bard", male: "bard" },
+  valkyrie_ranger: { female: "ranger", male: "ranger" },
+  valkyrie_mage: { female: "rogue", male: "rogue" }
+};
+
+export const FACE_OPTIONS = {
+  female: [
+    { value: "default", label: "기본", thumb: "female-face-default" },
+    { value: "custom", label: "시크", thumb: "female-face-custom" },
+    { value: "elegant", label: "우아", thumb: "female-face-elegant" }
+  ],
+  male: [
+    { value: "default", label: "기본", thumb: "face-default" },
+    { value: "rugged", label: "거친", thumb: "face-rugged" },
+    { value: "ranger", label: "순찰자", thumb: "face-ranger" }
+  ]
+};
+
+export const HAIR_OPTIONS = {
+  female: [
+    { value: "long", label: "긴 생머리", thumb: "female-hair-long" },
+    { value: "bob", label: "단발", thumb: "female-hair-bob" },
+    { value: "ponytail", label: "포니테일", thumb: "female-hair-ponytail" },
+    { value: "long_bangs", label: "앞머리 장발", thumb: "female-hair-long-bangs" },
+    { value: "long_wavy", label: "웨이브", thumb: "female-hair-long-wavy" },
+    { value: "twintail", label: "트윈테일", thumb: "female-hair-twintail" }
+  ],
+  male: [
+    { value: "crop", label: "짧은 머리", thumb: "hair-crop" },
+    { value: "wavy_bone", label: "웨이브", thumb: "hair-wavy-bone" },
+    { value: "ranger", label: "장발", thumb: "hair-ranger" },
+    { value: "none", label: "민머리", thumb: "face-default" }
+  ]
+};
+
+const DEFAULT_HAIR = { valkyrie: "long", ranger: "ponytail" };
+
+export function defaultAppearance(classId, gender) {
+  const g = gender === "male" ? "male" : "female";
+  const vis = CLASS_VISUAL[classId]?.[g] || (g === "male" ? "knight" : "valkyrie");
+  return {
+    face: "default",
+    hair: g === "male" ? "crop" : DEFAULT_HAIR[vis] || "bob"
+  };
+}
+
+function normalizeAppearance(classId, gender, appearance) {
+  const g = gender === "male" ? "male" : "female";
+  const def = defaultAppearance(classId, g);
+  const face = FACE_OPTIONS[g].some((o) => o.value === appearance?.face) ? appearance.face : def.face;
+  const hair = HAIR_OPTIONS[g].some((o) => o.value === appearance?.hair) ? appearance.hair : def.hair;
+  return { face, hair };
+}
+
+export function getPortraitUrl(classId, gender, appearance) {
+  const g = gender === "male" ? "male" : "female";
+  const vis = CLASS_VISUAL[classId]?.[g] || (g === "male" ? "knight" : "valkyrie");
+  const a = normalizeAppearance(classId, g, appearance);
+  if (vis === "knighthelm") return `${PORTRAIT_ROOT}${g}_knighthelm_${a.face}.webp`;
+  return `${PORTRAIT_ROOT}${g}_${vis}_${a.face}_${a.hair}.webp`;
+}
+
+export function getPlayerPortraitUrl(p) {
+  return getPortraitUrl(p?.charClass, p?.gender, p?.appearance);
+}
+
+// 장비 아이콘 (ITEM_CATALOG id → OpenMMO 아이콘)
+const ITEM_ICON = {
+  valkyrie_spear: "spear_icon",
+  hunter_bow: "bow",
+  silver_halberd: "steel_longsword",
+  flame_lance: "rune_blade",
+  elven_longbow: "crypt_warbow",
+  dragon_slayer: "great_sword",
+  valhalla_bow: "shadow_bow",
+  iron_mail: "chain_mail",
+  paladin_plate: "plate_armor",
+  aegis_armor: "valkyrie_top",
+  winged_helm: "valkyrie_helmet",
+  valhalla_crown: "helm_of_brilliance",
+  ruby_ring: "gold_ring",
+  imperial_signet: "rift_ring"
+};
+
+export function getItemIconUrl(itemId) {
+  const icon = ITEM_ICON[itemId];
+  return icon ? `${ITEM_ROOT}${icon}.webp` : "";
+}
+
+// 가방에 함께 보여줄 소모품
+const CONSUMABLES = [
+  { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
+  { key: "greenPotion", name: "신속의 초록 물약", icon: "greater_healing_potion", desc: "60초 동안 이동 속도 ×1.8." },
+  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
+  { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
+  { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
+  { key: "protectScroll", name: "보호 주문서", icon: "scroll_bundle", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
+  { key: "soulshot", name: "정령탄", icon: "terraclash_token", desc: "공격 시 1개 소모 · 피해 ×1.5." },
+  { key: "arrow", name: "화살", icon: "iron_arrow", desc: "활 장착 시 1발씩 소모." }
+];
+
+const GRADE = {
+  common: { label: "일반", cls: "g-common" },
+  rare: { label: "희귀", cls: "g-rare" },
+  epic: { label: "영웅", cls: "g-epic" },
+  legend: { label: "전설", cls: "g-legend" }
+};
+const SLOT_LABEL = { weapon: "무기", armor: "갑옷", helmet: "투구", ring: "반지" };
+const GRADE_ORDER = { legend: 0, epic: 1, rare: 2, common: 3 };
+const SLOT_ORDER = { weapon: 0, helmet: 1, armor: 2, ring: 3 };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ------------------------------------------------------------
+// 캐릭터 생성 화면
+// ------------------------------------------------------------
+function roll4d6DropLowest() {
+  const d = [0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)).sort((a, b) => a - b);
+  return d[1] + d[2] + d[3];
+}
+function rollToBonus(r) {
+  return r >= 16 ? 2 : r >= 12 ? 1 : 0;
+}
+
+/**
+ * OpenMMO 스타일 캐릭터 생성 화면을 띄운다.
+ * onConfirm({ name, classId, gender, appearance, bonus }) 가 false를 반환하면 화면을 유지한다.
+ */
+export function openOpenmmoCharCreate({ classes, initialClass = "valkyrie_knight", initialGender = "female", onConfirm }) {
+  document.getElementById("omoCreate")?.remove();
+  const classList = Object.values(classes);
+  const st = {
+    classId: classes[initialClass] ? initialClass : classList[0].id,
+    gender: initialGender === "male" ? "male" : "female",
+    appearance: null,
+    rolls: null,
+    bonus: null
+  };
+  st.appearance = defaultAppearance(st.classId, st.gender);
+  let hairTouched = false;
+
+  const root = document.createElement("div");
+  root.id = "omoCreate";
+  root.className = "omo-create";
+  root.innerHTML = `
+    <div class="omo-create-bg"></div>
+    <header class="omo-create-head">
+      <h2>캐릭터 생성</h2>
+      <p>실제 GPS 위치의 영지를 정복하고 본진을 건설하세요 · 현장 접속 영지에서는 전투력 2배</p>
+    </header>
+    <aside class="omo-create-classes" aria-label="직업">
+      <div class="omo-lbl">직업</div>
+      <div class="omo-class-list" id="omoClassList"></div>
+    </aside>
+    <section class="omo-create-stage">
+      <div class="omo-stage-light"></div>
+      <div class="omo-platform"></div>
+      <img class="omo-stage-img" id="omoStageImg" alt="캐릭터 미리보기" />
+      <div class="omo-class-info" id="omoClassInfo"></div>
+    </section>
+    <aside class="omo-create-appear" aria-label="외형">
+      <div class="omo-panel-title">외형</div>
+      <div class="omo-lbl">얼굴</div>
+      <div class="omo-thumb-grid" id="omoFaceGrid"></div>
+      <div class="omo-lbl">머리 모양</div>
+      <div class="omo-thumb-grid" id="omoHairGrid"></div>
+      <div class="omo-note" id="omoHairNote"></div>
+    </aside>
+    <footer class="omo-create-foot">
+      <div class="omo-field">
+        <div class="omo-lbl">성별</div>
+        <div class="omo-seg" id="omoGender">
+          <button type="button" data-g="male">남성</button>
+          <button type="button" data-g="female">여성</button>
+        </div>
+      </div>
+      <div class="omo-field omo-field-name">
+        <div class="omo-lbl">이름</div>
+        <input id="omoName" maxlength="14" autocomplete="off" placeholder="캐릭터 이름 입력 (2~14자)" />
+      </div>
+      <div class="omo-roll" id="omoRoll"></div>
+      <div class="omo-actions">
+        <button type="button" class="omo-btn" id="omoRollBtn">🎲 굴리기</button>
+        <button type="button" class="omo-btn primary" id="omoCreateBtn">생성</button>
+      </div>
+    </footer>
+  `;
+  document.body.appendChild(root);
+  const $ = (id) => root.querySelector(`#${id}`);
+
+  const renderClasses = () => {
+    $("omoClassList").innerHTML = classList.map((c) => `
+      <button type="button" class="omo-class-btn ${c.id === st.classId ? "on" : ""}" data-cls="${c.id}">
+        <span class="ic">${c.icon}</span><span>${esc(c.name)}</span>
+      </button>`).join("");
+    $("omoClassList").querySelectorAll("[data-cls]").forEach((b) => {
+      b.onclick = () => {
+        st.classId = b.dataset.cls;
+        if (!hairTouched) st.appearance = { ...st.appearance, hair: defaultAppearance(st.classId, st.gender).hair };
+        renderAll();
+      };
+    });
+  };
+  const renderThumbs = (gridId, options, key) => {
+    $(gridId).innerHTML = options.map((o) => `
+      <button type="button" class="omo-thumb ${st.appearance[key] === o.value ? "on" : ""}" data-v="${o.value}" title="${esc(o.label)}">
+        <img src="${APPEAR_ROOT}${o.thumb}.webp" alt="${esc(o.label)}" loading="lazy" />
+        <span>${esc(o.label)}</span>
+      </button>`).join("");
+    $(gridId).querySelectorAll("[data-v]").forEach((b) => {
+      b.onclick = () => {
+        st.appearance = { ...st.appearance, [key]: b.dataset.v };
+        if (key === "hair") hairTouched = true;
+        renderAll();
+      };
+    });
+  };
+  const renderStage = () => {
+    const img = $("omoStageImg");
+    const url = getPortraitUrl(st.classId, st.gender, st.appearance);
+    if (img.getAttribute("src") !== url) {
+      img.classList.add("swap");
+      const pre = new Image();
+      pre.onload = pre.onerror = () => { img.src = url; img.classList.remove("swap"); };
+      pre.src = url;
+    }
+    const c = classes[st.classId];
+    const s = c.baseStats;
+    const b = st.bonus || { str: 0, dex: 0, vit: 0, int: 0 };
+    const v = (k) => `${s[k] + b[k]}${b[k] ? `<em>+${b[k]}</em>` : ""}`;
+    $("omoClassInfo").innerHTML = `
+      <div class="nm">${c.icon} ${esc(c.name)}</div>
+      <div class="rl">${esc(c.role)}</div>
+      <p>${esc(c.desc)}</p>
+      <div class="st"><span>힘 ${v("str")}</span><span>민첩 ${v("dex")}</span><span>체질 ${v("vit")}</span><span>지능 ${v("int")}</span></div>`;
+  };
+  const renderRoll = () => {
+    if (!st.rolls) {
+      $("omoRoll").innerHTML = `<span class="hint">주사위를 굴려 보너스 능력치를 정하세요 (4d6 중 최솟값 제외 · 12 이상 +1, 16 이상 +2)</span>`;
+      return;
+    }
+    const names = { str: "힘", dex: "민첩", vit: "체질", int: "지능" };
+    $("omoRoll").innerHTML = Object.keys(names).map((k) => `
+      <div class="die"><b>${st.rolls[k]}</b><small>${names[k]}${st.bonus[k] ? ` +${st.bonus[k]}` : ""}</small></div>`).join("");
+  };
+  const renderAll = () => {
+    const g = st.gender;
+    st.appearance = normalizeAppearance(st.classId, g, st.appearance);
+    $("omoGender").querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.dataset.g === g));
+    renderClasses();
+    const helm = CLASS_VISUAL[st.classId]?.[g] === "knighthelm";
+    renderThumbs("omoFaceGrid", FACE_OPTIONS[g], "face");
+    renderThumbs("omoHairGrid", HAIR_OPTIONS[g], "hair");
+    $("omoHairGrid").classList.toggle("dim", helm);
+    $("omoHairNote").textContent = helm ? "이 직업은 투구를 쓰고 있어 머리 모양이 가려집니다." : "";
+    renderStage();
+    renderRoll();
+  };
+
+  $("omoGender").querySelectorAll("[data-g]").forEach((b) => {
+    b.onclick = () => {
+      if (st.gender === b.dataset.g) return;
+      st.gender = b.dataset.g;
+      hairTouched = false;
+      st.appearance = defaultAppearance(st.classId, st.gender);
+      renderAll();
+    };
+  });
+  $("omoRollBtn").onclick = () => {
+    const r = { str: roll4d6DropLowest(), dex: roll4d6DropLowest(), vit: roll4d6DropLowest(), int: roll4d6DropLowest() };
+    st.rolls = r;
+    st.bonus = Object.fromEntries(Object.entries(r).map(([k, x]) => [k, rollToBonus(x)]));
+    root.querySelector(".omo-roll").classList.remove("pop");
+    void root.offsetWidth;
+    root.querySelector(".omo-roll").classList.add("pop");
+    renderAll();
+  };
+  $("omoCreateBtn").onclick = () => {
+    const name = ($("omoName").value || "").trim();
+    if (name.length < 2) {
+      $("omoName").classList.add("err");
+      $("omoName").focus();
+      setTimeout(() => $("omoName").classList.remove("err"), 900);
+      return;
+    }
+    const ok = onConfirm?.({
+      name,
+      classId: st.classId,
+      gender: st.gender,
+      appearance: { ...st.appearance },
+      bonus: st.bonus || { str: 0, dex: 0, vit: 0, int: 0 }
+    });
+    if (ok === false) return;
+    root.classList.add("closing");
+    setTimeout(() => root.remove(), 260);
+  };
+  $("omoName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("omoCreateBtn").click(); });
+
+  // 다른 직업 이미지 미리 받아두기
+  setTimeout(() => {
+    classList.forEach((c) => { const im = new Image(); im.src = getPortraitUrl(c.id, st.gender, defaultAppearance(c.id, st.gender)); });
+  }, 600);
+
+  renderAll();
+  if (window.innerWidth > 820) setTimeout(() => $("omoName").focus(), 120);
+  return root;
+}
+
+// ------------------------------------------------------------
+// 캐릭터 상태창 (능력치 + 장비 인형)
+// ------------------------------------------------------------
+function invItem(p, uid) {
+  return uid ? (p.inventory || []).find((x) => x.uid === uid) : null;
+}
+
+function slotHtml(p, slot, catalog, pos) {
+  const it = invItem(p, p.equipment?.[slot]);
+  const meta = it ? catalog[it.itemId] : null;
+  if (!meta) {
+    return `<button type="button" class="omo-slot empty ${pos}" data-slot-open="${slot}" title="${SLOT_LABEL[slot]} 비어 있음"><span class="sl">${SLOT_LABEL[slot]}</span></button>`;
+  }
+  const g = GRADE[meta.grade] || GRADE.common;
+  return `
+    <button type="button" class="omo-slot ${pos} ${g.cls}" data-slot-open="${slot}" title="${esc(meta.name)}${it.enchant ? ` +${it.enchant}` : ""}">
+      ${it.enchant ? `<span class="enc">+${it.enchant}</span>` : ""}
+      <img src="${getItemIconUrl(meta.id)}" alt="${esc(meta.name)}" />
+    </button>`;
+}
+
+/**
+ * 상태창 HTML. 기존 [data-alloc] 핸들러를 그대로 사용한다.
+ */
+export function renderCharacterPanelHTML({ p, d, cls, expNeeded, catalog, gpsBuff }) {
+  const expPct = expNeeded > 0 ? Math.min(100, (p.exp / expNeeded) * 100) : 0;
+  const hp = Math.min(Math.round(p.hp ?? d.maxHp), d.maxHp);
+  const mp = Math.min(Math.round(p.mp ?? d.maxMp), d.maxMp);
+  const stat = (k, label) => `
+    <div class="omo-cell">
+      <span class="k">${label}</span><b>${p.stats[k]}</b>
+      ${p.statPoints > 0 ? `<button type="button" class="omo-plus" data-alloc="${k}" title="${label} +1">+</button>` : ""}
+    </div>`;
+  return `
+    <div class="omo-char">
+      <div class="omo-char-head">
+        <div class="omo-lv"><small>LV</small>${p.level}</div>
+        <div class="omo-who">
+          <div class="nm">${esc(p.charName)}</div>
+          <div class="cl">${cls.icon} ${esc(cls.name)} · ${p.gender === "male" ? "남성" : "여성"}</div>
+        </div>
+        ${gpsBuff ? `<span class="omo-buff">📍 GPS 2배</span>` : ""}
+      </div>
+      <div class="omo-grid">
+        <div class="omo-cell"><span class="k">체력</span><b class="hp">${hp.toLocaleString()}/${d.maxHp.toLocaleString()}</b></div>
+        <div class="omo-cell"><span class="k">마나</span><b class="mp">${mp.toLocaleString()}/${d.maxMp.toLocaleString()}</b></div>
+        <div class="omo-cell"><span class="k">공격</span><b class="atk">${d.atk.toLocaleString()}</b></div>
+        <div class="omo-cell"><span class="k">방어</span><b class="def">${d.def.toLocaleString()}</b></div>
+        <div class="omo-cell"><span class="k">치명타 확률</span><b>${Math.round(d.critChance * 100)}%</b></div>
+        <div class="omo-cell"><span class="k">스킬 위력</span><b>×${d.spellPower.toFixed(2)}</b></div>
+        ${stat("str", "힘")}
+        ${stat("dex", "민첩")}
+        ${stat("vit", "체질")}
+        ${stat("int", "지능")}
+      </div>
+      ${p.statPoints > 0 ? `<div class="omo-points">남은 능력치 포인트 <b>${p.statPoints}</b> — + 버튼으로 분배하세요</div>` : ""}
+      <div class="omo-xp">
+        <div class="row"><span>경험치</span><span>${Math.floor(p.exp).toLocaleString()} / ${expNeeded.toLocaleString()} (${Math.floor(expPct)}%)</span></div>
+        <div class="bar"><i style="width:${expPct.toFixed(1)}%"></i></div>
+      </div>
+      <div class="omo-doll">
+        <img class="omo-doll-img" src="${getPlayerPortraitUrl(p)}" alt="" onerror="this.style.visibility='hidden'" />
+        ${slotHtml(p, "helmet", catalog, "s-head")}
+        ${slotHtml(p, "armor", catalog, "s-chest")}
+        ${slotHtml(p, "weapon", catalog, "s-left")}
+        ${slotHtml(p, "ring", catalog, "s-right")}
+      </div>
+      <div class="omo-doll-hint">장비 칸을 누르면 가방에서 해당 장비를 보여줍니다.</div>
+    </div>`;
+}
+
+// ------------------------------------------------------------
+// 가방 (인벤토리 격자)
+// ------------------------------------------------------------
+/**
+ * 가방 HTML. 상세 패널 버튼은 기존 [data-equip] / [data-go-ench] / [data-sell] 핸들러를 그대로 쓴다.
+ */
+export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot", selectedUid = null, cols = 6, minCells = 24 }) {
+  const items = (p.inventory || []).filter((it) => catalog[it.itemId]);
+  const equippedUids = new Set(Object.values(p.equipment || {}).filter(Boolean));
+  items.sort((a, b) => {
+    const ma = catalog[a.itemId], mb = catalog[b.itemId];
+    if (sort === "grade") return (GRADE_ORDER[ma.grade] ?? 9) - (GRADE_ORDER[mb.grade] ?? 9) || (b.enchant || 0) - (a.enchant || 0);
+    if (sort === "enchant") return (b.enchant || 0) - (a.enchant || 0) || (GRADE_ORDER[ma.grade] ?? 9) - (GRADE_ORDER[mb.grade] ?? 9);
+    return (SLOT_ORDER[ma.slot] ?? 9) - (SLOT_ORDER[mb.slot] ?? 9) || (GRADE_ORDER[ma.grade] ?? 9) - (GRADE_ORDER[mb.grade] ?? 9);
+  });
+  const cons = CONSUMABLES.filter((c) => (p.consumables?.[c.key] || 0) > 0);
+  const sel = selectedUid && items.some((x) => x.uid === selectedUid) ? selectedUid : null;
+
+  const cells = items.map((it) => {
+    const m = catalog[it.itemId];
+    const g = GRADE[m.grade] || GRADE.common;
+    return `
+      <button type="button" class="omo-cell-item ${g.cls} ${equippedUids.has(it.uid) ? "eq" : ""} ${sel === it.uid ? "sel" : ""}" data-bag-sel="${it.uid}" title="${esc(m.name)}">
+        <img src="${getItemIconUrl(m.id)}" alt="${esc(m.name)}" loading="lazy" />
+        ${it.enchant ? `<span class="enc">+${it.enchant}</span>` : ""}
+        ${equippedUids.has(it.uid) ? `<span class="eqm">E</span>` : ""}
+      </button>`;
+  });
+  cons.forEach((c) => {
+    const n = p.consumables[c.key];
+    cells.push(`
+      <div class="omo-cell-item cons" title="${esc(c.name)} — ${esc(c.desc)}">
+        <img src="${ITEM_ROOT}${c.icon}.webp" alt="${esc(c.name)}" loading="lazy" />
+        <span class="qty">${n >= 10000 ? `${Math.floor(n / 1000)}k` : n.toLocaleString()}</span>
+      </div>`);
+  });
+  if (p.hasHorseReins) {
+    cells.push(`<div class="omo-cell-item cons" title="말고삐 — 말 탑승/하차"><img src="${ITEM_ROOT}horse_reins.webp" alt="말고삐" loading="lazy" /></div>`);
+  }
+  const total = Math.max(minCells, Math.ceil(cells.length / cols) * cols);
+  while (cells.length < total) cells.push(`<div class="omo-cell-item empty"></div>`);
+
+  const details = items.map((it) => {
+    const m = catalog[it.itemId];
+    const g = GRADE[m.grade] || GRADE.common;
+    const s = getStats(it);
+    const equipped = equippedUids.has(it.uid);
+    const lines = [
+      s.atk ? `공격 +${s.atk}` : "", s.def ? `방어 +${s.def}` : "", s.hp ? `체력 +${s.hp}` : "", s.mp ? `마나 +${s.mp}` : "",
+      m.rangeM ? `사거리 ${m.rangeM}m` : ""
+    ].filter(Boolean).join(" · ");
+    return `
+      <div class="omo-detail ${sel === it.uid ? "on" : ""}" data-detail="${it.uid}">
+        <img src="${getItemIconUrl(m.id)}" alt="" />
+        <div class="tx">
+          <div class="nm ${g.cls}">${esc(m.name)}${it.enchant ? ` <span class="encx">+${it.enchant}</span>` : ""}</div>
+          <div class="sub">${g.label} ${SLOT_LABEL[m.slot] || ""}${equipped ? " · 장착중" : ""}</div>
+          <div class="ln">${lines || "효과 없음"}</div>
+        </div>
+        <div class="bt">
+          <button type="button" class="m-mini ${equipped ? "eq" : ""}" data-equip="${it.uid}">${equipped ? "장착중" : "장착"}</button>
+          <button type="button" class="m-mini" data-go-ench="${it.uid}" style="border-color:#c084fc;color:#d8b4fe;">인챈트</button>
+          ${equipped ? "" : `<button type="button" class="m-mini" data-sell="${it.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${getSellPrice(it)}GP</button>`}
+        </div>
+      </div>`;
+  }).join("");
+
+  return `
+    <div class="omo-bag">
+      <div class="omo-bag-head">
+        <span class="t">가방</span>
+        <span class="cnt">${items.length + cons.length + (p.hasHorseReins ? 1 : 0)} / ${total}칸</span>
+        <select class="omo-sort" data-bag-sort>
+          <option value="slot" ${sort === "slot" ? "selected" : ""}>종류순</option>
+          <option value="grade" ${sort === "grade" ? "selected" : ""}>등급순</option>
+          <option value="enchant" ${sort === "enchant" ? "selected" : ""}>강화순</option>
+        </select>
+      </div>
+      <div class="omo-bag-grid" style="--cols:${cols}">${cells.join("")}</div>
+      <div class="omo-details">${details || ""}${sel ? "" : `<div class="omo-detail-empty">아이템을 누르면 정보와 장착·인챈트·매각 버튼이 나옵니다.</div>`}</div>
+    </div>`;
+}
+
+/** 가방 선택·정렬 상호작용 (재렌더 없이 상세 패널만 전환) */
+export function bindBag(container, { onSort, onSelect } = {}) {
+  container.querySelectorAll("[data-bag-sel]").forEach((cell) => {
+    cell.onclick = () => {
+      const uid = cell.dataset.bagSel;
+      container.querySelectorAll("[data-bag-sel]").forEach((c) => c.classList.toggle("sel", c === cell));
+      container.querySelectorAll("[data-detail]").forEach((dd) => dd.classList.toggle("on", dd.dataset.detail === uid));
+      container.querySelector(".omo-detail-empty")?.remove();
+      onSelect?.(uid);
+    };
+  });
+  const sortSel = container.querySelector("[data-bag-sort]");
+  if (sortSel) sortSel.onchange = () => onSort?.(sortSel.value);
+}

@@ -172,3 +172,74 @@ npx serve -l 8766 .
 4. 새로 추가한 긴 블록은 접기 대상인지 판단
 5. 태블릿(768·1024px)과 노트북(1280·1366·1440px)에서 상단 메뉴가 화면 안에 들어옴
 6. Chrome DevTools → 기기 툴바에서 **iPhone 12 Pro(390px)** 등 휴대폰 프리셋으로 확인 ("반응형 2000px"처럼 넓은 폭은 데스크톱 화면임)
+
+---
+
+## 9. 마이월드(worldmap) OpenMMO 에셋 적용 (2026-12-03 · 적용자: Claude)
+
+> 적용자: **Claude** (Anthropic AI) · 요청자: 프로젝트 운영자 · 대상 페이지: `games/worldmap.html`
+> OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
+
+### 9-1. 말 타기 4방향 애니메이션 (v0.103)
+- 기존: 옆모습 이미지 2장을 CSS로 늘이고 기울여 상·하 방향을 흉내 냄 → 엉성함.
+- 변경: OpenMMO `horse.blend`(말 모델 "Horse" by MAXDESIGN-3D, **CC BY 4.0**)의 `run` 동작(20프레임 보폭)을 Blender로
+  **우 / 하(정면 3/4) / 상(뒷모습 3/4) × 질주 8프레임 + 대기 1프레임** 렌더 → 기존 발키리 기수 이미지를 안장(RideSeat) 위치에 합성.
+- 파일: `assets/images/worldmap/mounts/openmmo/ride_{right|down|up}_{run_0~7|idle}.webp` (27장, 약 220KB), 출처 `CREDITS.md`.
+- 코드: `myworld-app.js`의 `getRideFrameUrl / isRideFlipped / getRideClass`.
+  왼쪽은 오른쪽 반전, 상·하는 마지막 좌우 방향(`state.pos.flip`)에 맞춰 반전. 게임 틱(90ms)마다 1프레임 진행.
+  다른 플레이어(`renderOtherPlayers`)도 이동 방향으로 같은 스프라이트 사용.
+- CSS: `worldmap.html`의 `.mounted-sprite / .ride-flip / .ride-idle` (기존 `dir-*`·`gallop*` 변형 제거).
+- CC BY 4.0이므로 출처 표기(CREDITS.md)를 지우지 말 것.
+
+### 9-2. 캐릭터 생성 화면 (v0.105)
+- OpenMMO 캐릭터 생성 화면 형태로 교체: 왼쪽 직업 목록, 가운데 큰 캐릭터 + 받침대, 오른쪽 외형(얼굴 3 · 머리 4~6), 아래 성별·이름·**주사위 굴리기**·생성.
+- 주사위: 힘/민첩/체질/지능 각각 4d6 중 최솟값 제외 → 12 이상 +1, 16 이상 +2 보너스(직업 기본 능력치에 더함). 무제한 재굴림.
+- 저장: `player.appearance = { face, hair }` 추가 (기존 저장 데이터에 없으면 직업 기본 외형 사용).
+- 직업 → OpenMMO 외형 매핑 (`openmmo-ui.js`의 `CLASS_VISUAL`):
+
+| 온토리아 직업 | 여성 | 남성 |
+| --- | --- | --- |
+| 발키리 `valkyrie_knight` | valkyrie(날개) | knight + 투구 (OpenMMO 발키리는 여성 전용) |
+| 기사 `paladin_knight` | knight | knight |
+| 사제 `cleric_priest` | priest | priest |
+| 음유시인 `bard_minstrel` | bard | bard |
+| 레인저 `valkyrie_ranger` | ranger | ranger |
+| 아크메이지 `valkyrie_mage` | rogue(검은 가죽) | rogue |
+
+- 직업 id·능력치·서버 저장(`p_char_class`)은 **변경하지 않음** (외형만 교체). 야만용사·원시 전사 등 OpenMMO 추가 직업은 서버 검증 영향 때문에 넣지 않음.
+
+### 9-3. 캐릭터 상태창 · 가방 (⚔️ 버튼 → 스탯 / 장비 탭)
+- 스탯 탭: 레벨 배지, 체력·마나·공격·방어·치명타·스킬 위력·4대 능력치(+ 분배 버튼), 경험치 바,
+  **장비 인형**(캐릭터 이미지 주위에 투구·갑옷·무기·반지 칸, 강화 수치·등급 테두리). 칸을 누르면 가방에서 해당 장비 선택.
+- 장비 탭: **격자 가방**(6열, 등급 테두리 · `+N` 강화 · `E` 장착 표시 · 소모품 수량), 정렬(종류/등급/강화순),
+  아이템을 누르면 아래 상세 패널(능력치 + 장착·인챈트·매각 버튼). 상점 영역은 기존 그대로.
+- 기존 이벤트 속성(`data-alloc`, `data-equip`, `data-go-ench`, `data-sell`)을 그대로 쓰므로 게임 로직 변경 없음.
+- 아이템 아이콘 매핑: `openmmo-ui.js`의 `ITEM_ICON`(장비) / `CONSUMABLES`(소모품). `ITEM_CATALOG`에 새 장비를 추가하면 여기에도 아이콘을 지정할 것.
+
+### 9-4. 그 밖에 (Claude 판단으로 추가)
+- HUD ⚔️(캐릭터) 버튼 → 내 캐릭터 얼굴 아바타로 표시 (`updateHUD`).
+- 퀵슬롯 HP 포션 · 초록 물약 · 정탄 아이콘을 OpenMMO 아이템 아이콘으로 교체.
+- 모바일(≤820px)에서 생성 화면은 세로 배치(캐릭터 → 직업 가로 스크롤 → 외형 → 입력), 가로 스크롤 없음.
+
+### 9-5. 파일 목록
+| 파일 | 내용 |
+| --- | --- |
+| `assets/js/myworld/openmmo-ui.js` | 생성 화면 · 상태창 · 가방 렌더 함수, 외형/아이콘 매핑 (신규) |
+| `assets/css/openmmo-ui.css` | 위 UI 스타일 (신규, `worldmap.html`에서 링크) |
+| `assets/images/openmmo/portraits/` | 캐릭터 렌더 171장 `{성별}_{외형}_{얼굴}_{머리}.webp` (약 2.6MB, 선택한 것만 로드) |
+| `assets/images/openmmo/appearance/` | 얼굴·머리 썸네일 15장 |
+| `assets/images/openmmo/items/` | 아이템 아이콘 32장 |
+| `assets/images/openmmo/CREDITS.md` | 출처·라이선스 |
+| `assets/js/myworld/myworld-app.js` | `openCharCreateModal`, 스탯/장비 탭, `updateHUD`, 말 스프라이트 부분 수정 |
+| `games/worldmap.html` | CSS 링크, 말 CSS, 퀵슬롯 아이콘, 스크립트 버전 |
+
+### 9-6. 캐릭터 이미지 다시 만들기 (렌더 절차)
+1. OpenMMO 저장소 클론 → `bash tools/fetch-assets.sh client/public/models` (허용 도메인: `huggingface.co`, `us.aws.cdn.hf.co`)
+2. `client/`에서 `npm ci` → 포트레이트 전용 페이지(`portrait.html`, `src/portrait/*`: `CharacterCreateScene` 기반, 투명 배경·바닥 제거)를
+   `npx vite`로 띄우고, Playwright로 `?class=&gender=&face=&hair=&rot=0.35` 조합을 480×720으로 캡처 (WebGL 강제: `forceWebGL: true`).
+   WASM 빌드가 없으면 `src/lib/wasm/onlinerpg_shared.js` 임시 스텁 필요.
+3. 발 기준으로 440×660 크롭 → WebP(q82)로 저장.
+
+### 9-7. 라이선스 주의
+- OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
+- 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.

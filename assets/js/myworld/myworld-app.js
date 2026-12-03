@@ -1,6 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl } from "./openmmo-ui.js?v=1";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -3514,6 +3515,18 @@ export function initMyWorld() {
   // HUD Rendering
   // ============================================================
   function updateHUD() {
+    try {
+      const rb = document.getElementById("openRpgBtn");
+      if (rb && state.player?.created) {
+        const url = getPlayerPortraitUrl(state.player);
+        if (rb.dataset.portrait !== url) {
+          rb.dataset.portrait = url;
+          rb.classList.add("omo-avatar");
+          rb.style.backgroundImage = `url("${url}")`;
+          rb.textContent = "";
+        }
+      }
+    } catch (_) {}
     if (!state.player) return;
     const buff = isInGpsLocalBuff();
     const d = calcDerivedStats(state.player, buff);
@@ -3765,56 +3778,28 @@ export function initMyWorld() {
   // Modals: Character Creation, RPG/Inventory/Enchant, Territory & Build, My Empires
   // ============================================================
   function openCharCreateModal() {
-    let selectedClass = "valkyrie_knight";
-    let selectedGender = "female";
-    const listEl = $("classOptions");
-    const genderRow = $("genderOptions");
-    const renderClasses = () => {
-      listEl.innerHTML = Object.values(VALKYRIE_CLASSES).map((c) => {
-        const previewImg = selectedGender === "male" ? (c.maleImg || c.femaleImg) : (c.femaleImg || c.maleImg);
-        return `
-          <div class="class-card ${selectedClass === c.id ? "selected" : ""}" data-cls="${c.id}">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <img src="${previewImg}" style="width:42px;height:42px;object-fit:contain;border-radius:8px;background:rgba(15,23,42,0.8);padding:2px;" alt="${c.name}" />
-              <div style="flex:1;min-width:0;">
-                <div class="class-head"><span>${c.icon} ${c.name} (${selectedGender === "male" ? "♂남" : "♀여"})</span><small>${c.role}</small></div>
-                <p style="margin-bottom:2px;">${c.desc}</p>
-                <div class="class-stats">STR ${c.baseStats.str} · DEX ${c.baseStats.dex} · VIT ${c.baseStats.vit} · INT ${c.baseStats.int}</div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-      listEl.querySelectorAll(".class-card").forEach((card) => {
-        card.onclick = () => { selectedClass = card.dataset.cls; renderClasses(); };
-      });
-    };
-    if (genderRow) {
-      genderRow.querySelectorAll("[data-gender]").forEach((btn) => {
-        btn.onclick = () => {
-          selectedGender = btn.dataset.gender;
-          genderRow.querySelectorAll("[data-gender]").forEach((b) => b.classList.toggle("active", b.dataset.gender === selectedGender));
-          renderClasses();
-        };
-      });
-    }
-    renderClasses();
-    $("charCreateModal").classList.add("open");
-    setTimeout(() => $("charNameInput")?.focus(), 80);
-
-    $("confirmCharBtn").onclick = () => {
-      const nick = ($("charNameInput").value || "").trim();
-      if (nick.length < 2) {
-        alert("캐릭터 이름을 2자 이상 입력해 주세요!");
-        $("charNameInput")?.focus();
-        return;
+    // OpenMMO 스타일 캐릭터 생성 (직업 · 성별 · 얼굴 · 머리 · 능력치 굴리기)
+    $("charCreateModal")?.classList.remove("open");
+    openOpenmmoCharCreate({
+      classes: VALKYRIE_CLASSES,
+      initialClass: "valkyrie_knight",
+      initialGender: "female",
+      onConfirm: ({ name, classId, gender, appearance, bonus }) => {
+        const nick = (name || "").trim();
+        if (nick.length < 2) return false;
+        const p = createNewCharacter(nick, classId, gender);
+        p.appearance = appearance;
+        for (const k of ["str", "dex", "vit", "int"]) p.stats[k] += bonus?.[k] || 0;
+        const dd = calcDerivedStats(p, false);
+        p.hp = dd.maxHp;
+        p.mp = dd.maxMp;
+        state.player = p;
+        startWorldAfterChar();
+        saveLocal();
+        syncProfileToSupabase();
+        return true;
       }
-      state.player = createNewCharacter(nick, selectedClass, selectedGender);
-      $("charCreateModal").classList.remove("open");
-      startWorldAfterChar();
-      saveLocal();
-      syncProfileToSupabase();
-    };
+    });
   }
 
   function openRpgModal(tab = state.activeRpgTab) {
@@ -3831,26 +3816,19 @@ export function initMyWorld() {
 
     if (state.activeRpgTab === "stats") {
       const cls = VALKYRIE_CLASSES[p.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
-      body.innerHTML = `
-        <div class="info-box">
-          <div><strong>${cls.icon} ${p.charName}</strong> (${cls.name}) · <strong>LV.${p.level}</strong></div>
-          <div>전투력: <strong style="color:#fde047;">ATK ${d.atk}</strong> ${d.isGpsLocalBuff ? '<span class="pill-buff">📍 GPS 2배 적용</span>' : ""} · DEF ${d.def} · 치명타 ${Math.round(d.critChance * 100)}%</div>
-          <div>남은 스탯 포인트: <strong style="color:#38bdf8;">${p.statPoints}</strong></div>
-        </div>
-        <div class="stat-grid">
-          ${[
-            ["str", "💪 STR (힘)", "공격력 +9"],
-            ["dex", "🏹 DEX (민첩)", "치명타 · 공격력 +3"],
-            ["vit", "❤️ VIT (체력)", "최대 HP +45 · 방어 +4"],
-            ["int", "🔮 INT (지능)", "최대 MP +28 · 스킬 위력"]
-          ].map(([k, lbl, desc]) => `
-            <div class="gear-row">
-              <div><strong>${lbl}: ${p.stats[k]}</strong><br><small>${desc}</small></div>
-              <button class="m-mini" data-alloc="${k}" ${p.statPoints <= 0 ? "disabled" : ""}>+1</button>
-            </div>
-          `).join("")}
-        </div>
-      `;
+      body.innerHTML = renderCharacterPanelHTML({
+        p, d, cls,
+        expNeeded: expForLevel(p.level),
+        catalog: ITEM_CATALOG,
+        gpsBuff: d.isGpsLocalBuff
+      });
+      body.querySelectorAll("[data-slot-open]").forEach((btn) => {
+        btn.onclick = () => {
+          state.bagSel = p.equipment?.[btn.dataset.slotOpen] || null;
+          SFX.click();
+          openRpgModal("inventory");
+        };
+      });
       body.querySelectorAll("[data-alloc]").forEach((btn) => {
         btn.onclick = () => {
           if (allocateStat(p, btn.dataset.alloc)) {
@@ -3894,8 +3872,7 @@ export function initMyWorld() {
       `).join("");
 
       body.innerHTML = `
-        <div class="sec-lbl">🎒 보유 장비 (${p.inventory.length}) — 불필요한 장비는 상점에 매각 가능</div>
-        ${ownedHtml}
+        ${renderBagHTML({ p, catalog: ITEM_CATALOG, getStats: getItemEffectiveStats, getSellPrice: getSellPriceGp, sort: state.bagSort || "slot", selectedUid: state.bagSel || null })}
         <div class="sec-lbl" style="margin-top:12px;">🐴 OpenMMO 탈것 &amp; 🧪 신속 물약 상점</div>
         <div class="gear-row">
           <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
@@ -3933,6 +3910,10 @@ export function initMyWorld() {
         ${shopItemsHtml}
       `;
 
+      bindBag(body, {
+        onSort: (v) => { state.bagSort = v; renderRpgModalBody(); },
+        onSelect: (uid) => { state.bagSel = uid; }
+      });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buySs);
