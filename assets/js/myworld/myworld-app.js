@@ -138,8 +138,9 @@ export function initMyWorld() {
   };
 
   // Leaflet layer registries
-  const tileLayers = new Map();      // tileKey -> { rect, castleMarker, labelMarker }
-  const structMarkers = new Map();   // structId -> { marker, extraMarker (miner/ship), lastShotAt, angle }
+  const tileLayers = new Map();      // tileKey -> { rect, castleMarker }
+  let empireBorderLines = [];        // 전체 점령지 외곽 통합 국경선 (L.polyline[])
+  const structMarkers = new Map();   // structId -> { marker, extraMarker (miner/ship), lastShotAt, angle, minerState }
   const monsterMarkers = new Map();  // monsterId -> L.Marker
   let playerMarker = null;
   let animTick = 0;
@@ -396,7 +397,36 @@ export function initMyWorld() {
       seedAiCastleDefenses(state, curTerr);
     }
     ensureTileMonsters(playerTile.key);
+    renderEmpireBorder();
     renderAllStructures();
+  }
+
+  /**
+   * 내 점령지 전체의 외곽 통합 국경선(Empire Border) 렌더링
+   * 인접한 내 영지끼리의 내부 경계선은 숨기고, 바깥쪽 외곽 국경선만 굵은 황금색으로 표시
+   */
+  function renderEmpireBorder() {
+    empireBorderLines.forEach((line) => map.removeLayer(line));
+    empireBorderLines = [];
+
+    const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    if (myTiles.length === 0) return;
+
+    const mySet = new Set(myTiles.map((t) => `${t.x}:${t.y}`));
+    const addBorderEdge = (p1, p2) => {
+      // 외곽 글로우 + 진한 황금 국경선
+      const glow = L.polyline([p1, p2], { color: "#facc15", weight: 8, opacity: 0.28, interactive: false }).addTo(map);
+      const line = L.polyline([p1, p2], { color: "#fde047", weight: 3.4, opacity: 0.95, interactive: false }).addTo(map);
+      empireBorderLines.push(glow, line);
+    };
+
+    myTiles.forEach((t) => {
+      const b = t.bounds || tileToBounds(t.x, t.y, t.z || TILE_ZOOM);
+      if (!mySet.has(`${t.x}:${t.y - 1}`)) addBorderEdge([b.north, b.west], [b.north, b.east]); // 북쪽 국경
+      if (!mySet.has(`${t.x}:${t.y + 1}`)) addBorderEdge([b.south, b.west], [b.south, b.east]); // 남쪽 국경
+      if (!mySet.has(`${t.x - 1}:${t.y}`)) addBorderEdge([b.north, b.west], [b.south, b.west]); // 서쪽 국경
+      if (!mySet.has(`${t.x + 1}:${t.y}`)) addBorderEdge([b.north, b.east], [b.south, b.east]); // 동쪽 국경
+    });
   }
 
   function renderTerritoryTile(tileKey) {
@@ -424,11 +454,12 @@ export function initMyWorld() {
     let weight = 1.5;
 
     if (isMine) {
-      color = terr.isCapital ? "#facc15" : "#10b981";
+      // 내부 타일 경계선은 얇고 은은하게, 외곽 통합 국경선은 renderEmpireBorder()가 굵은 황금선으로 표시
+      color = "rgba(250, 204, 21, 0.25)";
       fillColor = terr.isCapital ? "#facc15" : "#10b981";
-      fillOpacity = 0.14;
-      dashArray = null;
-      weight = 2.6;
+      fillOpacity = 0.13;
+      dashArray = "3, 5";
+      weight = 1.0;
     } else if (isRival) {
       color = movable ? "#f43f5e" : "#9f1239";
       fillColor = "#f43f5e";
@@ -462,8 +493,12 @@ export function initMyWorld() {
         : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
+    const flagBadge = isMine
+      ? `<div class="lord-flag">🚩 ${state.player?.charName || "내 영지"}</div>`
+      : "";
     const castleHtml = `
       <div class="wm-marker castle-marker">
+        ${flagBadge}
         ${gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>
         <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
@@ -716,14 +751,18 @@ export function initMyWorld() {
 
     // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor
     let extraMarker = null;
+    let minerState = null;
     if (s.type === "MINE") {
       const mIcon = L.divIcon({
         className: "",
         html: `<div class="wm-marker"><img class="miner-img" src="${getMinerFrameUrl("mine", 0)}" alt="광부" /></div>`,
-        iconSize: [38, 38],
-        iconAnchor: [19, 28]
+        iconSize: [38, 44],
+        iconAnchor: [19, 34]
       });
-      extraMarker = L.marker([s.lat - 0.00018, s.lng + 0.00024], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
+      const startLat = s.lat - 0.00018;
+      const startLng = s.lng + 0.00024;
+      extraMarker = L.marker([startLat, startLng], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
+      minerState = { lat: startLat, lng: startLng, phase: "MINING", phaseUntil: Date.now() + 3000 + Math.random() * 1500 };
     } else if (s.type === "HARBOR") {
       const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
       const sIcon = L.divIcon({
@@ -735,7 +774,7 @@ export function initMyWorld() {
       extraMarker = L.marker([s.lat + 0.0003, s.lng + 0.0003], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
     }
 
-    structMarkers.set(s.id, { marker, extraMarker, lastShotAt: 0, angle: Math.random() * Math.PI * 2 });
+    structMarkers.set(s.id, { marker, extraMarker, lastShotAt: 0, angle: Math.random() * Math.PI * 2, minerState });
   }
 
   function onStructureClick(s) {
@@ -1263,13 +1302,60 @@ export function initMyWorld() {
       const entry = structMarkers.get(s.id);
       if (!entry) return;
 
-      if (s.type === "MINE" && entry.extraMarker) {
-        const mUrl = getMinerFrameUrl("mine", animTick);
+      if (s.type === "MINE" && entry.extraMarker && entry.minerState) {
+        // 광부 루프: 금광 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+GP/+G) -> 금광 복귀(TO_MINE)
+        const ms = entry.minerState;
+        const terr = state.territories[s.tileKey];
+        const castleLat = terr?.bounds?.centerLat ?? s.lat;
+        const castleLng = terr?.bounds?.centerLng ?? s.lng;
+        const mineLat = s.lat - 0.00018;
+        const mineLng = s.lng + 0.00024;
+        let animName = "mine";
+        let carryHtml = "";
+
+        if (ms.phase === "MINING") {
+          animName = "mine";
+          if (now >= ms.phaseUntil) {
+            ms.phase = "TO_CASTLE";
+          }
+        } else if (ms.phase === "TO_CASTLE") {
+          animName = "walk";
+          carryHtml = `<div class="miner-carry">🪙</div>`;
+          const d = distMeters(ms.lat, ms.lng, castleLat, castleLng);
+          if (d <= 22) {
+            if (s.ownerId === state.userId) {
+              state.gpBalance += 2;
+              state.player.gold = (state.player.gold || 0) + 45;
+              floatText(castleLat, castleLng, "⛏️ 광부 납품 +2 GP", "#fde047");
+            }
+            ms.phase = "TO_MINE";
+          } else {
+            const ratio = Math.min(1, 15 / d);
+            ms.lat += (castleLat - ms.lat) * ratio;
+            ms.lng += (castleLng - ms.lng) * ratio;
+          }
+        } else if (ms.phase === "TO_MINE") {
+          animName = "walk";
+          const d = distMeters(ms.lat, ms.lng, mineLat, mineLng);
+          if (d <= 18) {
+            ms.lat = mineLat;
+            ms.lng = mineLng;
+            ms.phase = "MINING";
+            ms.phaseUntil = now + 3200;
+          } else {
+            const ratio = Math.min(1, 16 / d);
+            ms.lat += (mineLat - ms.lat) * ratio;
+            ms.lng += (mineLng - ms.lng) * ratio;
+          }
+        }
+
+        entry.extraMarker.setLatLng([ms.lat, ms.lng]);
+        const mUrl = getMinerFrameUrl(animName, animTick);
         entry.extraMarker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker"><img class="miner-img" src="${mUrl}" alt="광부" /></div>`,
-          iconSize: [38, 38],
-          iconAnchor: [19, 28]
+          html: `<div class="wm-marker">${carryHtml}<img class="miner-img" src="${mUrl}" alt="광부" /></div>`,
+          iconSize: [38, 44],
+          iconAnchor: [19, 34]
         }));
       } else if (s.type === "HARBOR" && entry.extraMarker) {
         entry.angle += 0.14;
@@ -1311,20 +1397,16 @@ export function initMyWorld() {
         }));
       }
 
-      // 1) 내 타워 & 경비대: 주변 몬스터 자동 사격
-      if ((s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && s.ownerId === state.userId) {
+      // 1) 내 경비대만 침입 몬스터 요격 (아처/캐논 공격타워는 내 영지의 사냥용 몬스터를 공격하지 않고 침입 유저/적 방어 전용!)
+      if (s.type === "GUARD" && s.ownerId === state.userId) {
         const spec = STRUCTURE_SPECS[s.type];
         if (now - entry.lastShotAt >= spec.cooldownMs) {
-          const target = state.monsters.find((m) => !m.dead && distMeters(s.lat, s.lng, m.lat, m.lng) <= spec.rangeM);
+          const target = state.monsters.find((m) => !m.dead && m.tileKey !== s.tileKey && distMeters(s.lat, s.lng, m.lat, m.lng) <= spec.rangeM);
           if (target) {
             entry.lastShotAt = now;
-            if (s.type === "GUARD") {
-              target.hp -= spec.dmg;
-              floatText(target.lat, target.lng, `🛡️-${spec.dmg}`, "#67e8f9");
-              if (target.hp <= 0) killMonster(target);
-            } else {
-              fireTowerProjectile(s, target);
-            }
+            target.hp -= spec.dmg;
+            floatText(target.lat, target.lng, `🛡️-${spec.dmg}`, "#67e8f9");
+            if (target.hp <= 0) killMonster(target);
           }
         }
       }
