@@ -1021,6 +1021,10 @@ export function initMyWorld() {
       });
       state.structures.forEach((s) => {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
+        const t = state.territories[s.tileKey];
+        if (t && t.ownerId === state.userId && !s.isAiDefense && !s.fromDbRemote && !String(s.ownerId || "").startsWith("rival_")) {
+          s.ownerId = state.userId;
+        }
       });
 
       await syncPublicTerritoriesAndAlerts();
@@ -2528,8 +2532,8 @@ export function initMyWorld() {
       }
     }
 
-    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호 주문서 · 장비 아이템)
-    const drops = rollMonsterDrop(m.tpl.tier || 1);
+    // 몬스터 드롭 테이블 (물약 · GP 토큰 · 마정석 · 강화서 · 보호 주문서 · 일반/보스 레이드 전용 장비)
+    const drops = rollMonsterDrop(m.tpl.tier || 1, Boolean(m.tpl?.isBoss));
     const totalRawGp = (m.tpl.gp || 0) + (drops.bonusGpToken || 0);
     const huntTax = payLordTaxIfLandless(totalRawGp, "hunt_tax", m.tileKey);
     const netEarnedGp = Math.max(0, totalRawGp - huntTax.taxGp);
@@ -2582,7 +2586,13 @@ export function initMyWorld() {
         enchant: 0
       });
       dropParts.push(`${meta.icon}${meta.name}`);
-      showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}] 인벤토리에 획득했습니다!`, 5000);
+      if (drops.isBossRare) {
+        SFX.enchantOk();
+        launchEnchantFireworks(`👑 보스 레이드 희귀 드롭! [${meta.icon} ${meta.name}] 획득!! 👑`);
+        showBanner(`👑 [보스 레이드 전설 드롭!] ${m.tpl.name} 처치로 [${meta.icon} ${meta.name}]을(를) 획득했습니다!`, 6500);
+      } else {
+        showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}] 인벤토리에 획득했습니다!`, 5000);
+      }
     }
 
     const lvUp = gainExp(state.player, m.tpl.exp);
@@ -3376,7 +3386,14 @@ export function initMyWorld() {
           entry.extraMarker.setLatLng([ss.lat, ss.lng]);
         }
       } else if (isAllyCombatUnit(s.type)) {
-        const isMine = s.ownerId === state.userId;
+        const isOwnUnit = (u) => {
+          if (!u || u.isAiDefense || u.fromDbRemote) return false;
+          if (u.ownerId === state.userId || u.ownerId === "local_player") return true;
+          const ot = state.territories[u.tileKey];
+          return Boolean(ot && ot.ownerId === state.userId && !String(u.ownerId || "").startsWith("rival_"));
+        };
+        const isMine = isOwnUnit(s);
+        if (isMine && s.ownerId !== state.userId) s.ownerId = state.userId;
         const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
         let gAnim = "idle";
         const GUARD_STEP_M = (20000 / 3600) * 0.09; // 약 20 km/h (0.50 m/90ms tick)
@@ -3433,7 +3450,7 @@ export function initMyWorld() {
             }
           });
           state.structures.forEach((es) => {
-            if (es.ownerId === state.userId || es.isWreck) return;
+            if (es.id === s.id || isOwnUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
             const de = distMeters(s.lat, s.lng, es.lat, es.lng);
             if (de <= bestEnemyDist) {
@@ -3474,7 +3491,7 @@ export function initMyWorld() {
                     }
                   } else {
                     const es = nearEnemy.target;
-                    if (es.isWreck) return;
+                    if (!es || es.isWreck || isOwnUnit(es)) return;
                     if (!es.maxHp) { es.maxHp = getCombatStructureStats(es).maxHp; es.hp = es.maxHp; }
                     es.hp = Math.max(0, es.hp - hitDmg);
                     floatText(es.lat, es.lng, `${spec.icon}아군 -${hitDmg}`, "#67e8f9");
@@ -3611,8 +3628,9 @@ export function initMyWorld() {
         }
       }
 
-      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가)
-      if ((s.type === "ARCHER" || s.type === "CANNON") && s.ownerId !== state.userId && !s.isWreck) {
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가 · 아군 타워 오인 사격 원천 차단)
+      const isMyTower = !s.isAiDefense && !s.fromDbRemote && (s.ownerId === state.userId || s.ownerId === "local_player" || (state.territories[s.tileKey]?.ownerId === state.userId && !String(s.ownerId || "").startsWith("rival_")));
+      if ((s.type === "ARCHER" || s.type === "CANNON") && !isMyTower && !s.isWreck) {
         const cd = s.type === "CANNON" ? 3200 : 1900;
         const range = 30;
         if (now - entry.lastShotAt >= cd) {
@@ -4082,7 +4100,7 @@ export function initMyWorld() {
         `;
       }).join("");
 
-      const shopItemsHtml = Object.values(ITEM_CATALOG).filter((x) => x.costGp > 0).map((meta) => `
+      const shopItemsHtml = Object.values(ITEM_CATALOG).filter((x) => x.costGp > 0 && !x.bossDropOnly).map((meta) => `
         <div class="gear-row">
           <div>
             <strong>${meta.icon} ${meta.name}</strong> <small>[${meta.slot.toUpperCase()}]</small><br>
@@ -4129,6 +4147,9 @@ export function initMyWorld() {
           </div>
         </div>
         <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 · 활 상점 (GP 구매)</div>
+        <div class="info-box" style="margin-bottom:8px;border-color:rgba(250,204,21,0.4);background:rgba(250,204,21,0.08);font-size:0.74rem;color:#fef08a;">
+          👑 <strong>보스 레이드 전용 희귀 16종 장비</strong>(드래곤 슬레이어·발할라 신궁·이지스 갑주·발할라 왕관·거울 방패·제국 영주의 인장 등)는 상점 판매 불가 · <strong>보스급 레이드 몬스터(T4~T5)</strong> 사냥 시 낮은 확률로만 획득 가능합니다!
+        </div>
         ${shopItemsHtml}
       `;
 
@@ -4230,7 +4251,9 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-gear]").forEach((btn) => {
         btn.onclick = () => {
           const meta = ITEM_CATALOG[btn.dataset.buyGear];
-          if (!meta) return;
+          if (!meta || meta.bossDropOnly) {
+            return notifyError("👑 이 장비는 상점에서 구매할 수 없습니다! 보스급 레이드 몬스터 사냥으로만 획득 가능합니다.");
+          }
           if (state.gpBalance < meta.costGp) {
             notifyError(`GP가 부족합니다! (필요: ${meta.costGp.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
             return;

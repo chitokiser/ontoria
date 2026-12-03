@@ -323,24 +323,48 @@ export function deleteStructureById(state, structId, myOwnerId) {
 
 /**
  * 몬스터 처치 드롭 테이블 (물약 · GP 토큰 · 강화석 · 보호주문서 · 장비 아이템)
+ * - 보스급 레이드 몬스터(T4~T5 isBoss) 전용 희귀 16종 장비는 상점 구매 불가 · 보스 처치 시 낮은 확률로만 드롭!
  */
+export const BOSS_RAID_DROP_GEAR = [
+  "flame_lance",
+  "elven_longbow",
+  "dragon_slayer",
+  "valhalla_bow",
+  "aegis_armor",
+  "valhalla_crown",
+  "earth_amulet",
+  "rune_earring",
+  "plate_gauntlets",
+  "wool_cape",
+  "shadow_cloak",
+  "mirror_shield",
+  "cross_belt",
+  "valkyrie_boots",
+  "ruby_ring",
+  "imperial_signet"
+];
+
 const DROP_GEAR_BY_TIER = {
-  1: ["winged_helm", "silver_halberd"],
-  2: ["silver_halberd", "paladin_plate", "ruby_ring"],
-  3: ["flame_lance", "paladin_plate", "valhalla_crown", "ruby_ring"],
-  4: ["flame_lance", "valhalla_crown", "aegis_armor", "imperial_signet"],
-  5: ["dragon_slayer", "aegis_armor", "imperial_signet"]
+  1: ["winged_helm", "silver_necklace", "moon_earring", "leather_gloves", "leather_boots"],
+  2: ["silver_halberd", "hunter_bow", "wooden_shield", "iron_leggings"],
+  3: ["paladin_plate", "raven_shield", "plate_greaves"],
+  4: ["paladin_plate", "raven_shield", "plate_greaves"],
+  5: ["paladin_plate", "raven_shield", "plate_greaves"]
 };
 
-export function rollMonsterDrop(tier = 1) {
-  const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null };
+export function rollMonsterDrop(tier = 1, isBoss = false) {
+  const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null, isBossRare: false };
   if (Math.random() < 0.38) drops.potions = 1 + (tier >= 3 ? 1 : 0);
   if (Math.random() < 0.34) drops.bonusGpToken = Math.round((12 + tier * 18) * (0.8 + Math.random() * 0.5));
   if (Math.random() < 0.35) drops.magicStones = 1 + (tier >= 3 ? 1 : 0); // 💎 마정석 드롭
   if (Math.random() < 0.22) drops.weaponScrolls = 1;                     // 📜 무기 마법서 드롭
   if (Math.random() < 0.22) drops.armorScrolls = 1;                      // 🛡️ 갑옷 마법서 드롭
   if (tier >= 2 && Math.random() < 0.08 + tier * 0.02) drops.protectScrolls = 1;
-  if (Math.random() < 0.12 + tier * 0.03) {
+  // 보스급 레이드 몬스터(T4~T5) 사냥 시 낮은 확률(T4 5%, T5 8%)로 보스 전용 희귀 16종 장비 드롭!
+  if (isBoss && Math.random() < (tier >= 5 ? 0.08 : 0.05)) {
+    drops.gearId = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
+    drops.isBossRare = true;
+  } else if (Math.random() < 0.12 + tier * 0.02) {
     const pool = DROP_GEAR_BY_TIER[Math.min(5, Math.max(1, tier))] || DROP_GEAR_BY_TIER[1];
     drops.gearId = pool[Math.floor(Math.random() * pool.length)];
   }
