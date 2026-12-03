@@ -1802,7 +1802,7 @@ export function initMyWorld() {
         <div class="wm-marker">
           ${hpBar}
           ${allyRing}
-          <img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine ? "ally-aura" : ""}" src="${frame}" alt="${spec.name}" />
+          <img class="struct-img ${isSiegeEngine ? `siege-img ${s.type === "CATAPULT" ? "siege-catapult" : "siege-cannon"}` : "guard-img"} ${isMine ? "ally-aura" : ""}" src="${frame}" alt="${spec.name}" />
           <div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${lbl}</div>
         </div>
       `;
@@ -3768,7 +3768,7 @@ export function initMyWorld() {
         const gPlate = gEl?.querySelector(".wm-name-plate");
         if (gImg && gHp && gPlate) {
           if (gImg.getAttribute("src") !== gUrl) gImg.src = gUrl;
-          const nextImgCls = `struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""} ${gAnim === "idle" && !s.isWreck ? "alive-breathe" : ""}`.trim();
+          const nextImgCls = `struct-img ${isSiegeEngine ? `siege-img ${s.type === "CATAPULT" ? "siege-catapult" : "siege-cannon"}` : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""} ${gAnim === "idle" && !s.isWreck ? "alive-breathe" : ""}`.trim();
           if (gImg.className !== nextImgCls) gImg.className = nextImgCls;
           gImg.style.filter = s.isWreck ? "grayscale(1) brightness(0.58)" : "";
           gHp.style.width = `${hpPct}%`;
@@ -3778,7 +3778,7 @@ export function initMyWorld() {
         } else {
           entry.marker.setIcon(L.divIcon({
             className: "",
-            html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+            html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? `siege-img ${s.type === "CATAPULT" ? "siege-catapult" : "siege-cannon"}` : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
             iconSize: [58, 64],
             iconAnchor: [29, 54]
           }));

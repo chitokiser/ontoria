@@ -616,8 +616,38 @@ function riderCrop(entry) {
   const data = ctx.getImageData(0, hipY - 8, cw, 8).data;
   let minX = cw, maxX = -1;
   for (let y = 0; y < 8; y++) for (let x = 0; x < cw; x++) if (data[(y * cw + x) * 4 + 3] > 60) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
-  entry.rider = { canvas: cv, hipX: maxX >= minX ? (minX + maxX) / 2 : cw / 2, hipY };
+  // 하반신(골반 아래 다리) — 말 옆구리에 늘어뜨려 그리기 위해 따로 잘라 둠 (적용자: Claude)
+  const legH = Math.round(ch * 0.92) - hipY;
+  const lg = document.createElement("canvas");
+  lg.width = cw; lg.height = Math.max(1, legH);
+  lg.getContext("2d").drawImage(img, 0, hipY, cw, legH, 0, 0, cw, legH);
+  entry.rider = { canvas: cv, legs: lg, hipX: maxX >= minX ? (minX + maxX) / 2 : cw / 2, hipY, hipW: maxX >= minX ? maxX - minX + 1 : 10 };
   return entry.rider;
+}
+
+/**
+ * 다리 표현: 서 있는 프레임의 하반신을 말 위 자세로 변형해 그린다.
+ *  - 옆모습(right): 허벅지를 앞으로 약간 기울이고 종아리를 늘어뜨린 한쪽 다리(가까운 쪽)
+ *  - 앞/뒤(down/up): 두 다리를 가로로 벌려 말 몸통 양옆에 걸친 모습
+ */
+function drawRiderLegs(ctx, rider, view, hx, hy, k, runFrame) {
+  const lg = rider.legs;
+  if (!lg) return;
+  const w = lg.width, h = lg.height;
+  const bob = runFrame >= 0 ? [0, 1, 2, 1, 0, -1, -2, -1][runFrame] * 0.04 : 0;
+  ctx.save();
+  if (view === "right") {
+    // 골반을 축으로 앞쪽(+x)으로 기울인 다리, 세로는 살짝 짧게 (안장에 앉은 무릎 굽힘 느낌)
+    ctx.translate(hx + 2 * k, hy - 2 * k);
+    ctx.rotate(-0.42 + bob);
+    ctx.drawImage(lg, -rider.hipX * k, 0, w * k, h * k * 0.82);
+  } else {
+    // 비스듬한 앞/뒤 모습: 두 다리를 몸통 폭보다 넓게 벌려(가로 확대) 말 옆구리에 걸치고, 무릎 굽힘만큼 짧게
+    ctx.translate(hx, hy - 3 * k);
+    ctx.rotate((view === "down" ? -0.12 : 0.1) + bob);
+    ctx.drawImage(lg, -rider.hipX * k * 1.3, 0, w * k * 1.3, h * k * 0.74);
+  }
+  ctx.restore();
 }
 
 /** 말 탄 내 캐릭터 프레임 URL. 준비 전이면 null (기존 기마 이미지로 대체). */
@@ -643,7 +673,9 @@ export function getRiderFrameUrl(p, dir, moving, tick) {
   ctx.drawImage(hi, 0, 0);
   const [sx, sy] = HORSE_SEATS[key] || [cv.width / 2, cv.height / 2];
   const k = 1.35;
-  ctx.drawImage(rider.canvas, Math.round(sx - rider.hipX * k), Math.round(sy + 6 - rider.hipY * k), rider.canvas.width * k, rider.canvas.height * k);
+  const hipPX = sx, hipPY = sy + 6;
+  drawRiderLegs(ctx, rider, view, hipPX, hipPY, k, moving ? ((tick % 8) + 8) % 8 : -1);
+  ctx.drawImage(rider.canvas, Math.round(hipPX - rider.hipX * k), Math.round(hipPY - rider.hipY * k), rider.canvas.width * k, rider.canvas.height * k);
   cv.toBlob((b) => { slot.url = b ? URL.createObjectURL(b) : cv.toDataURL(); }, "image/png");
   return null;
 }
