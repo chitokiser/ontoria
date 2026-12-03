@@ -311,4 +311,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v0.118` | 공성 병기 무거운 무쇠(Cast-Iron) 스타일 색상 변경 | 이동식 대포·공성 투석기(`.siege-img`)의 밝은 주황색 톤을 제거하고 묵직한 **무쇠(다크 건메탈 스틸)** 메탈릭 톤과 깊은 그림자로 변경 | `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v0.119` | PC↔모바일 동기화 시 고레벨 캐릭터 우선 보존 | 동일 계정으로 모바일 저레벨 캐릭터(예: Lv.1)가 먼저 클라우드에 올라간 상태에서도 PC의 고레벨 캐릭터(예: Lv.6)가 덮어쓰이지 않고 **더 높은 레벨/경험치 캐릭터를 최우선 보존·클라우드 동기화**하도록 보강 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v0.120` | 상점에 HP 회복 빨간 물약 판매 추가 | RPG 상점(`🎒 장비/매각` 탭)에 **❤️ HP 회복 빨간 물약**(`10개 500 GP` / `50개 2,500 GP`, 개당 50 GP · 무영지 10% 영주 수수료 연동) 구매 상품 추가 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v0.121` | 모달 앞단 최상위 성공/실패 토스트 알림 | 모달이 열려 있을 때 알림 배너가 모달 뒤에 가려지던 문제 해결: 최상위 레이어(`z-index: 99999`) **`#frontToast`**를 추가해 모든 성공(초록)·실패(빨강) 사유 메시지를 모달 앞단에 즉시 표시 | `games/worldmap.html`, `assets/js/myworld/myworld-app.js`, `docs/MYWORLD_DEV_GUIDE.md` |
 

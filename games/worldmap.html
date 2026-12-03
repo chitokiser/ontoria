@@ -423,6 +423,45 @@
       backdrop-filter: blur(6px); display: none; place-items: center; padding: 14px;
     }
     .modal-bg.open { display: grid; }
+    /* 최상단 성공/실패 토스트 알림 (모든 모달보다 앞단에 표시) */
+    .front-toast {
+      position: fixed;
+      top: calc(18px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px) scale(0.96);
+      z-index: 99999;
+      max-width: min(92vw, 460px);
+      padding: 11px 18px;
+      border-radius: 14px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      line-height: 1.4;
+      text-align: center;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid #38bdf8;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(56, 189, 248, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      word-break: keep-all;
+    }
+    .front-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    .front-toast.ok {
+      background: rgba(6, 78, 59, 0.96);
+      border-color: #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72), 0 0 24px rgba(52, 211, 153, 0.45);
+    }
+    .front-toast.err {
+      background: rgba(127, 29, 29, 0.97);
+      border-color: #fb7185;
+      color: #fff1f2;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 26px rgba(251, 113, 133, 0.55);
+    }
     .modal-card {
       width: 100%; max-width: 450px; max-height: 86vh; overflow-y: auto;
       border-radius: 18px; padding: 18px;
@@ -515,7 +554,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.120</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.121</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -544,6 +583,8 @@
 
   <!-- Top-Center Live Territory & Buff Banner -->
   <div class="top-banner" id="topBanner">🗺️ 마이월드 (My World) 영지 로딩 중...</div>
+  <!-- Front-Layer Modal Toast (성공/실패 메시지 최상단 표시) -->
+  <div class="front-toast" id="frontToast" role="status" aria-live="polite"></div>
 
   <!-- Beginner Capital Guide Bar (타 유저 영지에서 시작한 초보자용 수도 안내) -->
   <div class="beginner-guide-bar" id="beginnerGuideBar">
@@ -772,7 +813,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.120";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.121";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

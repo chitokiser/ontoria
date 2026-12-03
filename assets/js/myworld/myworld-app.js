@@ -1073,26 +1073,56 @@ export function initMyWorld() {
   // UI Helpers (Toast, Floating Damage, VFX, Screen Shake)
   // ============================================================
   let bannerTimer = null;
-  function showBanner(msg, duration = 4200) {
-    const el = $("topBanner");
-    if (!el) return;
-    el.textContent = msg;
-    clearTimeout(bannerTimer);
+  let frontToastTimer = null;
+  function showFrontToast(msg, kind = "info", duration = 3800) {
+    const t = $("frontToast");
+    if (!t || !msg) return;
+    t.textContent = msg;
+    t.classList.remove("ok", "err", "show");
+    if (kind === "ok") t.classList.add("ok");
+    else if (kind === "err") t.classList.add("err");
+    void t.offsetWidth;
+    t.classList.add("show");
+    clearTimeout(frontToastTimer);
     if (duration > 0) {
-      bannerTimer = setTimeout(() => {
-        updateBannerDefault();
+      frontToastTimer = setTimeout(() => {
+        t.classList.remove("show");
       }, duration);
+    }
+  }
+
+  function inferToastKind(msg) {
+    const s = String(msg || "");
+    if (/[⛔⚠️❌🔒]/.test(s) || /(부족|실패|불가|없습니다|필요|파괴|거부|취소)/.test(s)) return "err";
+    if (/[✅🎉🎁💰💸👑🛒📢⬆️🔧]/.test(s) || /(완료|성공|획득|구매|수령|저장|장착|복용|탑승)/.test(s)) return "ok";
+    return "info";
+  }
+
+  function showBanner(msg, duration = 4200, toastKind = null) {
+    const el = $("topBanner");
+    if (el) {
+      el.textContent = msg;
+      clearTimeout(bannerTimer);
+      if (duration > 0) {
+        bannerTimer = setTimeout(() => {
+          updateBannerDefault();
+        }, duration);
+      }
+    }
+    // 모달이 열려 있거나 명시적 성공/실패 알림이면 모든 모달 앞단(z-index: 99999)에 즉시 표시!
+    if (toastKind || document.querySelector(".modal-bg.open")) {
+      showFrontToast(msg, toastKind || inferToastKind(msg), Math.min(4800, Math.max(2600, duration)));
     }
   }
 
   function notifyError(msg) {
     SFX.error();
-    showBanner(`⛔ ${msg}`, 4800);
+    showBanner(`⛔ ${msg}`, 4800, "err");
   }
 
   function notifySpend(actionLabel, costGp, sfxKey = "buy") {
     if (SFX[sfxKey]) SFX[sfxKey]();
-    showBanner(`💸 ${actionLabel} (-${Number(costGp).toLocaleString()} GP 인출 · 잔여 ${Math.floor(state.gpBalance).toLocaleString()} GP)`, 4500);
+    showBanner(`💸 ${actionLabel} (-${Number(costGp).toLocaleString()} GP 인출 · 잔여 ${Math.floor(state.gpBalance).toLocaleString()} GP)`, 4500, "ok");
   }
 
   function updateBannerDefault() {
