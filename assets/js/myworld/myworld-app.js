@@ -1,6 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
+import { supabaseConfig } from "../supabase-config.js";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=8";
 import {
   TILE_ZOOM,
@@ -223,6 +224,9 @@ export function initMyWorld() {
     activeSiegeTileKey: null,
     pendingGpDelta: 0,
     lastGpFlushAt: Date.now(),
+    gpSessionId: `mw_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    gpJournal: [],
+    accessToken: null,
     lastHorseUpkeepAt: Date.now(),
     horseDistAccM: 0,
     inCombatUntil: 0,
@@ -233,42 +237,127 @@ export function initMyWorld() {
   /**
    * GP 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
    */
-  function creditGp(amount) {
+  // ============================================================
+  // Crash-Proof GP Settlement Journal (입장·퇴장·강제종료 100% 정확 정산)
+  // ============================================================
+  const GP_JOURNAL_KEY = "onetoria_myworld_gp_journal_v1";
+  let gpFlushInFlight = false;
+
+  function loadGpJournalFromStorage() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(GP_JOURNAL_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveGpJournalToStorage() {
+    try {
+      localStorage.setItem(GP_JOURNAL_KEY, JSON.stringify(state.gpJournal || []));
+    } catch (_) {}
+  }
+
+  state.gpJournal = loadGpJournalFromStorage();
+
+  function recordGpTx(delta, reason = "myworld_tx", memo = "") {
+    const val = Math.trunc(Number(delta || 0));
+    if (!Number.isFinite(val) || val === 0) return;
+    state.pendingGpDelta += val;
+    state.gpJournal.push({
+      tx_id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+      user_id: state.userId || "local_player",
+      session_id: state.gpSessionId,
+      delta: val,
+      reason: String(reason || "myworld_tx").slice(0, 48),
+      memo: String(memo || reason || "myworld_tx").slice(0, 120),
+      at: Date.now()
+    });
+    saveGpJournalToStorage();
+  }
+
+  function creditGp(amount, reason = "myworld_earn", memo = "") {
     const val = Number(amount || 0);
     if (val <= 0) return;
     state.gpBalance += val;
-    state.pendingGpDelta += val;
+    recordGpTx(Math.round(val), reason, memo || reason);
   }
 
-  function queueGpDelta(delta) {
-    const val = Number(delta || 0);
+  function queueGpDelta(delta, reason = "myworld_spend", memo = "") {
+    const val = Math.round(Number(delta || 0));
     if (!Number.isFinite(val) || val === 0) return;
-    state.pendingGpDelta += val;
+    recordGpTx(val, reason, memo || reason);
+  }
+
+  function getMyPendingJournalEntries() {
+    return (state.gpJournal || []).filter(
+      (e) => e && e.tx_id && e.delta !== 0 && (!e.user_id || e.user_id === "local_player" || e.user_id === state.userId)
+    );
   }
 
   /**
-   * DB 부하 최소화 배치 플러시 (60초마다 또는 페이지 숨김 시 1회 RPC 호출)
+   * 멱등키(tx_id) 기반 배치 정산 RPC (20초 주기 또는 ±100 GP 변동 또는 퇴장/입장 복구 시)
    */
-  async function flushGpDeltaToDb(force = false) {
+  async function flushGpDeltaToDb(force = false, closeSession = false) {
     if (!state.authenticated || !supabase) return;
+    if (gpFlushInFlight && !force) return;
     const now = Date.now();
-    const delta = Math.trunc(state.pendingGpDelta);
-    if (delta === 0) return;
-    if (!force && now - state.lastGpFlushAt < 60000 && Math.abs(delta) < 150) return;
+    const myEntries = getMyPendingJournalEntries();
+    const netSum = myEntries.reduce((acc, e) => acc + Number(e.delta || 0), 0);
+    if (myEntries.length === 0 && !closeSession) return;
+    if (!force && !closeSession && now - state.lastGpFlushAt < 20000 && Math.abs(netSum) < 100) return;
 
-    state.pendingGpDelta -= delta;
+    gpFlushInFlight = true;
     state.lastGpFlushAt = now;
+    const batch = myEntries.slice(0, 120);
+    const batchIds = new Set(batch.map((e) => e.tx_id));
     try {
-      const { data, error } = await supabase.rpc("myworld_flush_gp_delta", { p_delta: delta });
-      if (error || !data?.ok) {
-        state.pendingGpDelta += delta; // 실패 시 다음 주기에 재시도
-      } else if (typeof data.gpBalance === "number") {
-        state.gpBalance = Number(data.gpBalance);
-        updateHUD();
+      const { data, error } = await supabase.rpc("myworld_settle_gp_batch", {
+        p_session_id: state.gpSessionId,
+        p_entries: batch,
+        p_close_session: Boolean(closeSession)
+      });
+      if (!error && data?.ok) {
+        // 정산 완료된 tx_id를 로컬 저널에서 제거
+        state.gpJournal = (state.gpJournal || []).filter((e) => !batchIds.has(e.tx_id));
+        saveGpJournalToStorage();
+        const remainNet = getMyPendingJournalEntries().reduce((acc, e) => acc + Number(e.delta || 0), 0);
+        state.pendingGpDelta = remainNet;
+        if (typeof data.gpBalance === "number") {
+          state.gpBalance = Math.max(0, Number(data.gpBalance) + remainNet);
+          updateHUD();
+        }
       }
     } catch (_) {
-      state.pendingGpDelta += delta;
+      // 실패 시 로컬 저널에 그대로 남아 다음 주기/재접속 시 자동 복구됨
+    } finally {
+      gpFlushInFlight = false;
     }
+  }
+
+  /**
+   * 정산 없이 바로 탭 닫기 / 모바일 백그라운드 전환 시 브라우저 종료 후에도 끝까지 전송 보장 (keepalive fetch)
+   */
+  function keepaliveFlushGpExit(closeSession = true) {
+    if (!state.authenticated || !state.accessToken || !supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+    const batch = getMyPendingJournalEntries().slice(0, 120);
+    if (batch.length === 0 && !closeSession) return;
+    try {
+      fetch(`${supabaseConfig.url}/rest/v1/rpc/myworld_settle_gp_batch`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": supabaseConfig.anonKey,
+          "Authorization": `Bearer ${state.accessToken}`
+        },
+        body: JSON.stringify({
+          p_session_id: state.gpSessionId,
+          p_entries: batch,
+          p_close_session: Boolean(closeSession)
+        })
+      }).catch(() => {});
+    } catch (_) {}
   }
 
   // Leaflet layer registries
@@ -975,6 +1064,10 @@ export function initMyWorld() {
       if (!session?.user) return;
       state.authenticated = true;
       state.userId = session.user.id;
+      state.accessToken = session.access_token || null;
+      supabase.auth.onAuthStateChange((_ev, s) => {
+        if (s?.access_token) state.accessToken = s.access_token;
+      });
       const userEmail = (session.user.email || "").toLowerCase();
       state.isAdmin = ADMIN_EMAILS.includes(userEmail);
       if (state.isAdmin) {
@@ -982,14 +1075,25 @@ export function initMyWorld() {
         showBanner("👑 ADMIN 전지구 모드 활성화! 지구상 모든 영지 시야 개방 · 무제한 이동 · 전지구 워프 가능", 5500);
       }
 
-      // Sync GP balance from economy_accounts
-      const { data: acct } = await supabase
-        .from("economy_accounts")
-        .select("gp_balance")
-        .eq("user_id", state.userId)
-        .maybeSingle();
-      if (acct && typeof acct.gp_balance === "number") {
-        state.gpBalance = Number(acct.gp_balance);
+      // 1) 이전 강제 종료로 미정산된 로컬 GP 저널이 있다면 입장 직후 최우선 멱등 정산 복구!
+      if (getMyPendingJournalEntries().length > 0) {
+        await flushGpDeltaToDb(true, false);
+      }
+      // 2) 새 GP 세션 개시 및 서버 DB 최신 잔액(Single Source of Truth) 동기화
+      const { data: sessData } = await supabase.rpc("myworld_open_gp_session", {
+        p_session_id: state.gpSessionId
+      });
+      if (sessData?.ok && typeof sessData.gpBalance === "number") {
+        state.gpBalance = Number(sessData.gpBalance);
+      } else {
+        const { data: acct } = await supabase
+          .from("economy_accounts")
+          .select("gp_balance")
+          .eq("user_id", state.userId)
+          .maybeSingle();
+        if (acct && typeof acct.gp_balance === "number") {
+          state.gpBalance = Number(acct.gp_balance);
+        }
       }
 
       // PC ↔ 모바일 단일 캐릭터 클라우드 동기화 (같은 구글 계정 = 1개 캐릭터!)
@@ -1781,7 +1885,7 @@ export function initMyWorld() {
 
     const bonusGp = res.wasOtherPlayer ? 250 : 120 + res.territory.tier * 60;
     const bonusExp = res.wasOtherPlayer ? 500 : 240 + res.territory.tier * 120;
-    state.gpBalance += bonusGp;
+    creditGp(bonusGp, "myworld_conquest", `영지 점령 보너스 (${tileKey})`);
     state.player.totalConquests = (state.player.totalConquests || 0) + 1;
     const lvUp = gainExp(state.player, bonusExp);
 
@@ -2169,6 +2273,7 @@ export function initMyWorld() {
       hireBtn.onclick = async () => {
         const res = hireMinerOnMine(state, s.id, state.userId);
         if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+        queueGpDelta(-res.costGp, "myworld_mine_hire", `광부 고용 (${res.miners}명)`);
         SFX.coin();
         renderSingleStructure(s);
         openStructureDetailModal(s);
@@ -2202,6 +2307,7 @@ export function initMyWorld() {
       buildTradeShipBtn.onclick = () => {
         const res = buildBoatAtHarbor(state, s.id, "trade", state.userId);
         if (!res.ok) return notifyError(res.error);
+        queueGpDelta(-res.costGp, "myworld_ship", "무역선 건조");
         notifySpend(`⛵ 무역선 건조 완료 (${res.tradeShips + res.fishingBoats}/${MAX_SHIPS_PER_HARBOR}대)`, res.costGp, "ship");
         renderSingleStructure(s);
         openStructureDetailModal(s);
@@ -2215,6 +2321,7 @@ export function initMyWorld() {
       buildFishBoatBtn.onclick = () => {
         const res = buildBoatAtHarbor(state, s.id, "fishing", state.userId);
         if (!res.ok) return notifyError(res.error);
+        queueGpDelta(-res.costGp, "myworld_ship", "고깃배 건조");
         notifySpend(`🎣 고깃배 건조 완료 (${res.tradeShips + res.fishingBoats}/${MAX_SHIPS_PER_HARBOR}대)`, res.costGp, "ship");
         renderSingleStructure(s);
         openStructureDetailModal(s);
@@ -2228,6 +2335,7 @@ export function initMyWorld() {
       repairBtn.onclick = () => {
         const res = repairCombatStructureById(state, s.id, state.userId);
         if (!res.ok) return notifyError(res.error);
+        queueGpDelta(-res.costGp, "myworld_repair", `${spec.name} 수리`);
         notifySpend(`🔧 ${spec.name} 수리 완료! 다시 전투에 투입됩니다`, res.costGp, "build");
         renderSingleStructure(s);
         openStructureDetailModal(s);
@@ -2241,6 +2349,7 @@ export function initMyWorld() {
       upgGuardBtn.onclick = () => {
         const res = upgradeCombatStructureById(state, s.id, state.userId);
         if (!res.ok) return notifyError(res.error);
+        queueGpDelta(-res.costGp, "myworld_upgrade", `${spec.name} Lv.${res.newLevel} 업그레이드`);
         notifySpend(`⬆️ ${spec.name} Lv.${res.newLevel} 업그레이드 완료! (공격력 ${res.stats.dmg})`, res.costGp, "enchantOk");
         renderSingleStructure(s);
         openStructureDetailModal(s);
@@ -3254,6 +3363,7 @@ export function initMyWorld() {
       }
     }
 
+    queueGpDelta(-res.costGp, type === "TREE" ? "myworld_tree" : "myworld_build", `${STRUCTURE_SPECS[type]?.name || type} 건설`);
     SFX.build();
     trackMissionProgress("build", 1);
     if (isAllyCombatUnit(type)) trackMissionProgress("army", 1);
@@ -4693,6 +4803,7 @@ export function initMyWorld() {
             return;
           }
           state.gpBalance -= res.gpSpent;
+          queueGpDelta(-res.gpSpent, "myworld_enchant", "장비 인챈트");
           trackMissionProgress("enchant", 1);
           SFX[res.success ? "enchantOk" : "enchantNo"]();
           if (res.success) {
@@ -4988,6 +5099,7 @@ export function initMyWorld() {
         upgCastleBtn.onclick = async () => {
           const res = upgradeCastleOnTile(state, curKey, state.userId);
           if (!res.ok) return notifyError(res.error);
+          queueGpDelta(-res.costGp, "myworld_castle_upgrade", `캐슬 Lv.${res.newLevel} 업그레이드`);
           notifySpend(`🏰 캐슬 Lv.${res.newLevel} 업그레이드 완료 (최대 체력 ❤️${res.newMaxHp.toLocaleString()})`, res.costGp, "build");
           renderTerritoryTile(curKey);
           openTerritoryModal(curKey);
@@ -5248,6 +5360,7 @@ export function initMyWorld() {
         repairList.forEach((u) => {
           const res = repairCombatStructureById(state, u.id, state.userId);
           if (res.ok) {
+            queueGpDelta(-res.costGp, "myworld_repair", "전체 병기 수리");
             repaired++;
             spent += res.costGp;
             renderSingleStructure(u);
@@ -5295,6 +5408,7 @@ export function initMyWorld() {
         const u = units[Number(btn.dataset.repairIdx)];
         const res = repairCombatStructureById(state, u.id, state.userId);
         if (!res.ok) return notifyError(res.error);
+        queueGpDelta(-res.costGp, "myworld_repair", `${STRUCTURE_SPECS[u.type]?.name || "병기"} 수리`);
         renderSingleStructure(u);
         notifySpend(`🔧 [${STRUCTURE_SPECS[u.type]?.name || "병기"}] 수리 완료!`, res.costGp, "build");
         updateHUD();
@@ -5558,14 +5672,23 @@ export function initMyWorld() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      flushGpDeltaToDb(true);
+      keepaliveFlushGpExit(false);
       syncProfileToSupabase();
     }
   });
   window.addEventListener("pagehide", () => {
-    flushGpDeltaToDb(true);
+    keepaliveFlushGpExit(true);
     syncProfileToSupabase();
   });
+  const exitHubBtn = $("exitHubBtn");
+  if (exitHubBtn) {
+    exitHubBtn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      showFrontToast("🪙 GP 거래기록 정산 중...", "info", 2000);
+      await Promise.allSettled([flushGpDeltaToDb(true, true), syncProfileToSupabase()]);
+      window.location.href = exitHubBtn.getAttribute("href") || "../games.html";
+    });
+  }
 
   // ============================================================
   // Global Gear Marketplace & Live Trade Ad Broadcast (글로벌 장비 거래소)
