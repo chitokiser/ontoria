@@ -140,13 +140,15 @@ export const TIER_MONSTERS = {
   5: ["shadow_master", "barkan"]
 };
 
-// 영지당 건설 제한 및 비용 (GP) — 타워 사거리 30m, 영지 상점 제거, 무역항 1/10 누적 배당
+export const MAX_TOWERS_PER_TILE = 20;
+
+// 영지당 건설 제한 및 비용 (GP) — 타워 영지당 합산 20개 이하(사거리 30m), 영지 상점 제거, 무역항 1/10 누적 배당
 export const STRUCTURE_SPECS = {
   TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 +100 GP씩 성장(최대 +10,000 GP 상한 · 1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
   MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
   HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
-  ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 내 침입 적/타 유저를 빠르게 원거리 사격" },
-  CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 내 침입 적에게 강력한 광역 포격" },
+  ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 20, costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 원거리 사격 (방어 타워 영지당 합산 최대 20개)" },
+  CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 20, costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 광역 포격 (방어 타워 영지당 합산 최대 20개)" },
   GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
   GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
   GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 650,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
@@ -739,6 +741,13 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     const tMeta = TERRAIN_META[terr.terrainType] || TERRAIN_META.LAND;
     if (!tMeta.canHarbor) {
       return { ok: false, error: "항구는 바다(해안) 또는 강에 인접한 영지에서만 건설할 수 있습니다." };
+    }
+  }
+
+  if (structType === "ARCHER" || structType === "CANNON") {
+    const totalTowers = state.structures.filter((s) => s.tileKey === tileKey && !s.isAiDefense && (s.type === "ARCHER" || s.type === "CANNON")).length;
+    if (totalTowers >= MAX_TOWERS_PER_TILE) {
+      return { ok: false, error: `방어 타워(아처+캐논)는 한 영지당 최대 ${MAX_TOWERS_PER_TILE}개까지 설치할 수 있습니다.` };
     }
   }
 

@@ -43,6 +43,7 @@ import {
   MONSTER_TEMPLATES,
   TIER_MONSTERS,
   STRUCTURE_SPECS,
+  MAX_TOWERS_PER_TILE,
   MAX_MINERS_PER_MINE,
   MINER_HIRE_COST_GP,
   MAX_GUARD_LEVEL,
@@ -4388,12 +4389,13 @@ export function initMyWorld() {
     });
 
     const guardTotal = counts.GUARD + counts.GUARD_AXE + counts.GUARD_PALADIN;
+    const towerTotal = counts.ARCHER + counts.CANNON;
     const cityDisplay = terr.cityName ? ` · 🏙️ ${terr.cityName}` : "";
     $("terrModalTitle").textContent = `${terr.isCapital ? "👑 본진(수도)" : "🏰 영지 관리"}${cityDisplay} [${curKey}]`;
     $("terrModalInfo").innerHTML = `
       <div>소유 영주: <strong style="color:${isMine ? "#fde047" : "#fb7185"};">${terr.ownerName}</strong> · 타일 크기: <strong>${(lenM / 1000).toFixed(2)} km × ${(lenM / 1000).toFixed(2)} km</strong> (${lenM}m)</div>
       <div>지형 구분: <strong>${tMeta.icon} ${tMeta.label}</strong> — <small>${tMeta.desc}</small></div>
-      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
+      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🗼타워 <strong>${towerTotal}/${MAX_TOWERS_PER_TILE}</strong>(🏹${counts.ARCHER}·💣${counts.CANNON}) · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
       ${isMine ? `
         <div style="display:flex;gap:6px;margin-top:8px;align-items:center;">
           <input type="text" id="cityNameInput" class="input-box" maxlength="18" value="${(terr.cityName || "").replace(/"/g, "&quot;")}" placeholder="이 영지의 도시 이름 입력 (예: 아발론, 서울성)" style="margin-bottom:0;flex:1;min-height:40px;padding:6px 10px;" />
@@ -4443,13 +4445,15 @@ export function initMyWorld() {
     } else {
       buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
+        const isTower = sp.type === "ARCHER" || sp.type === "CANNON";
         const disabledHarbor = sp.type === "HARBOR" && !tMeta.canHarbor;
         const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
-        const isMax = curCnt >= sp.maxPerTile;
+        const isMax = isTower ? (towerTotal >= MAX_TOWERS_PER_TILE) : (curCnt >= sp.maxPerTile);
+        const cntLabel = isTower ? `${curCnt} · 타워 ${towerTotal}/${MAX_TOWERS_PER_TILE}` : `${curCnt}/${sp.maxPerTile}`;
         return `
           <div class="gear-row">
             <div>
-              <strong>${sp.icon} ${sp.name} (${curCnt}/${sp.maxPerTile})</strong><br>
+              <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
               <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
             <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
