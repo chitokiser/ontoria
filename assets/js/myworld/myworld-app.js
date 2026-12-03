@@ -3668,10 +3668,49 @@ export function initMyWorld() {
     }
   }
 
+  async function adminClaimTileAt(lat, lng) {
+    if (!state.isAdmin) return;
+    const t = latLngToTile(lat, lng, TILE_ZOOM);
+    if (!state.territories[t.key]) {
+      const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+      state.territories[t.key] = createTerritoryData(b, {
+        ownerId: null,
+        ownerName: "AI T1 수비군",
+        terrainType: getCachedOrDefaultTerrain(b.key),
+        tier: 1
+      });
+    }
+    const terr = state.territories[t.key];
+    state.pos.lat = terr.castleLat ?? terr.bounds.centerLat;
+    state.pos.lng = terr.castleLng ?? terr.bounds.centerLng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    map.setView([state.pos.lat, state.pos.lng], Math.max(map.getZoom(), 15));
+    ensurePlayerMarker();
+    playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    if (terr.ownerId !== state.userId) {
+      await completeConquest(t.key);
+    }
+    ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+    updateBannerDefault();
+    showBanner(`👑 [ADMIN] 세계 좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)})에 내 영지 [${t.key}]를 즉시 생성했습니다!`, 5000);
+  }
+
   function openTerritoryModal(tileKey) {
     const curKey = tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     state.selectedTileKey = curKey;
-    const terr = state.territories[curKey];
+    let terr = state.territories[curKey];
+    if (!terr && state.isAdmin) {
+      const p = parseTileKey(curKey);
+      const b = tileToBounds(p.x, p.y, TILE_ZOOM);
+      terr = createTerritoryData(b, {
+        ownerId: null,
+        ownerName: "미개척 지역",
+        terrainType: getCachedOrDefaultTerrain(b.key),
+        tier: 1
+      });
+      state.territories[curKey] = terr;
+    }
     if (!terr) return;
 
     const isMine = terr.ownerId === state.userId;
@@ -3701,7 +3740,17 @@ export function initMyWorld() {
 
     const buildList = $("terrBuildList");
     if (!isMine) {
-      buildList.innerHTML = `<div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. 영지 중앙의 <strong>성(Castle)</strong>을 공격해 점령하면 돈나무·금광·타워를 건설할 수 있습니다!</div>`;
+      buildList.innerHTML = `
+        <div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. 영지 중앙의 <strong>성(Castle)</strong>을 공격해 점령하면 돈나무·금광·타워를 건설할 수 있습니다!</div>
+        ${state.isAdmin ? `<button class="m-btn gold" id="adminClaimHereBtn" type="button" style="margin-top:8px;">👑 [ADMIN] 이 위치에 내 영지 즉시 생성</button>` : ""}
+      `;
+      const adminClaimBtn = $("adminClaimHereBtn");
+      if (adminClaimBtn) {
+        adminClaimBtn.onclick = async () => {
+          await adminClaimTileAt(terr.bounds.centerLat, terr.bounds.centerLng);
+          openTerritoryModal(curKey);
+        };
+      }
     } else {
       buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
@@ -3777,7 +3826,10 @@ export function initMyWorld() {
           return `
             <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
               <div style="font-weight:900;color:#fde047;margin-bottom:6px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
-              <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="margin-bottom:8px;">⚡ 현재 보고 있는 지도 중앙으로 즉시 워프</button>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
+                <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙에 영지 생성</button>
+              </div>
               ${allOwned.map((t) => {
                 const tMeta = TERRAIN_META[t.terrainType || "LAND"];
                 return `
@@ -3826,6 +3878,15 @@ export function initMyWorld() {
         $("empireModal").classList.remove("open");
         updateBannerDefault();
         showBanner(`🌍 [ADMIN] 지구 좌표 (${c.lat.toFixed(4)}, ${c.lng.toFixed(4)})로 즉시 워프했습니다!`);
+      };
+    }
+
+    const adminCreateBtn = $("adminCreateAtMapCenterBtn");
+    if (adminCreateBtn) {
+      adminCreateBtn.onclick = async () => {
+        const c = map.getCenter();
+        $("empireModal").classList.remove("open");
+        await adminClaimTileAt(c.lat, c.lng);
       };
     }
 
