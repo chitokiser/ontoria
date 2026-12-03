@@ -278,11 +278,23 @@ export function initMyWorld() {
   let animTick = 0;
 
   // ============================================================
-  // Persistence (LocalStorage + Optional Supabase Sync)
+  // Persistence (LocalStorage + Cloud Single-Character Sync)
   // ============================================================
-  function saveLocal() {
+  let cloudSaveTimer = null;
+  function scheduleCloudPlayerSave() {
+    if (!state.authenticated || !supabase || !state.player?.created) return;
+    if (cloudSaveTimer) return;
+    cloudSaveTimer = setTimeout(() => {
+      cloudSaveTimer = null;
+      syncProfileToSupabase();
+    }, 2200);
+  }
+
+  function saveLocal(skipCloud = false) {
     try {
       const payload = {
+        userId: state.userId,
+        savedAt: Date.now(),
         gpBalance: state.gpBalance,
         globalTreeCount: state.globalTreeCount,
         globalHarborPoolGp: state.globalHarborPoolGp,
@@ -293,6 +305,7 @@ export function initMyWorld() {
         missionState: state.missionState
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      if (!skipCloud) scheduleCloudPlayerSave();
     } catch (_) {}
   }
 
@@ -300,6 +313,8 @@ export function initMyWorld() {
     try {
       const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
       if (!raw || !raw.player) return false;
+      state.localSavedUserId = raw.userId || null;
+      state.localSavedAt = Number(raw.savedAt || 0);
       state.gpBalance = Number(raw.gpBalance ?? 2500);
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
       state.globalHarborPoolGp = Number(raw.globalHarborPoolGp ?? 0);
@@ -868,14 +883,78 @@ export function initMyWorld() {
   async function syncProfileToSupabase() {
     if (!state.authenticated || !supabase || !state.player?.created) return;
     try {
-      await supabase.rpc("myworld_sync_profile", {
-        p_char_name: state.player.charName,
-        p_char_class: state.player.charClass || "valkyrie_knight",
-        p_level: state.player.level || 1,
-        p_flag_preset: state.player.flagPreset || "🚩",
-        p_flag_image: state.player.flagImage || null
+      const p = state.player;
+      const d = calcDerivedStats(p, isInGpsLocalBuff());
+      await supabase.rpc("myworld_save_player_state", {
+        p_state: {
+          charName: p.charName,
+          charClass: p.charClass || "valkyrie_knight",
+          gender: p.gender || "female",
+          level: p.level || 1,
+          exp: p.exp || 0,
+          statPoints: p.statPoints || 0,
+          stats: p.stats || { str: 10, vit: 10, agi: 10, int: 10 },
+          hp: Math.round(p.hp ?? d.maxHp),
+          maxHp: Math.round(d.maxHp),
+          mp: Math.round(p.mp ?? d.maxMp),
+          maxMp: Math.round(d.maxMp),
+          gold: Math.round(p.gold || 0),
+          equipment: p.equipment || { weapon: null, armor: null, helmet: null, ring: null },
+          inventory: Array.isArray(p.inventory) ? p.inventory : [],
+          consumables: p.consumables || {},
+          totalKills: p.totalKills || 0,
+          totalConquests: p.totalConquests || 0,
+          flagPreset: p.flagPreset || "🚩",
+          flagImage: p.flagImage || null,
+          mounted: Boolean(p.mounted),
+          hasHorseReins: Boolean(p.hasHorseReins),
+          extraState: {
+            hairStyle: p.hairStyle || null,
+            soulshotEnabled: p.soulshotEnabled !== false,
+            greenBuffUntil: p.greenBuffUntil || 0,
+            missionState: state.missionState || null
+          },
+          lastLat: state.pos?.lat || null,
+          lastLng: state.pos?.lng || null
+        }
       });
     } catch (_) {}
+  }
+
+  function hydratePlayerFromCloudRow(row) {
+    const base = createCharacter(row.char_name || "발키리", row.char_class || "valkyrie_knight", row.gender || "female");
+    const extra = (row.extra_state && typeof row.extra_state === "object") ? row.extra_state : {};
+    const hasCloudInv = Array.isArray(row.inventory) && row.inventory.length > 0;
+    const hasCloudEquip = row.equipment && typeof row.equipment === "object" && Object.keys(row.equipment).length > 0;
+    const hasCloudStats = row.stats && typeof row.stats === "object" && Object.keys(row.stats).length > 0;
+    const hasCloudCons = row.consumables && typeof row.consumables === "object" && Object.keys(row.consumables).length > 0;
+
+    return {
+      ...base,
+      created: true,
+      charName: row.char_name || base.charName,
+      charClass: row.char_class || base.charClass,
+      gender: row.gender || base.gender,
+      hairStyle: extra.hairStyle || base.hairStyle || null,
+      level: Math.max(1, Number(row.level || 1)),
+      exp: Math.max(0, Number(row.exp || 0)),
+      statPoints: Math.max(0, Number(row.stat_points ?? 0)),
+      stats: hasCloudStats ? row.stats : base.stats,
+      hp: Math.max(1, Number(row.hp || base.hp)),
+      mp: Math.max(0, Number(row.mp ?? base.mp)),
+      gold: Math.max(0, Number(row.gold || 0)),
+      equipment: hasCloudEquip ? row.equipment : base.equipment,
+      inventory: hasCloudInv ? row.inventory : base.inventory,
+      consumables: hasCloudCons ? row.consumables : base.consumables,
+      totalKills: Math.max(0, Number(row.total_kills || 0)),
+      totalConquests: Math.max(0, Number(row.total_conquests || 0)),
+      flagPreset: row.flag_preset || "🚩",
+      flagImage: row.flag_image || null,
+      mounted: Boolean(row.is_mounted),
+      hasHorseReins: Boolean(row.has_horse_reins),
+      soulshotEnabled: extra.soulshotEnabled !== false,
+      greenBuffUntil: Number(extra.greenBuffUntil || 0)
+    };
   }
 
   async function trySupabaseAuth() {
@@ -902,6 +981,42 @@ export function initMyWorld() {
         state.gpBalance = Number(acct.gp_balance);
       }
 
+      // PC ↔ 모바일 단일 캐릭터 클라우드 동기화 (같은 구글 계정 = 1개 캐릭터!)
+      const { data: cloudRow } = await supabase
+        .from("myworld_players")
+        .select("*")
+        .eq("user_id", state.userId)
+        .maybeSingle();
+
+      const sameLocalUser = !state.localSavedUserId || state.localSavedUserId === "local_player" || state.localSavedUserId === state.userId;
+      if (cloudRow && cloudRow.char_name) {
+        const cloudUpdatedMs = cloudRow.updated_at ? new Date(cloudRow.updated_at).getTime() : 0;
+        const cloudHasFullInv = Array.isArray(cloudRow.inventory) && cloudRow.inventory.length > 0;
+        const localHasChar = sameLocalUser && Boolean(state.player?.created);
+        // 로컬이 같은 계정이고 클라우드에 아직 인벤토리가 없거나 로컬이 더 최신일 때만 로컬 유지 후 클라우드 업로드
+        if (localHasChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && (state.player.level || 1) >= (cloudRow.level || 1)))) {
+          await syncProfileToSupabase();
+        } else {
+          state.player = hydratePlayerFromCloudRow(cloudRow);
+          if (cloudRow.extra_state?.missionState) {
+            state.missionState = cloudRow.extra_state.missionState;
+          }
+          if (cloudRow.last_lat && cloudRow.last_lng && !localHasChar) {
+            state.pos.lat = Number(cloudRow.last_lat);
+            state.pos.lng = Number(cloudRow.last_lng);
+          }
+          saveLocal(true);
+        }
+        $("charCreateModal")?.classList.remove("open");
+      } else {
+        // 클라우드에 캐릭터가 아직 없으면: 다른 계정 로컬 세이브는 초기화, 본인 로컬 캐릭터가 있으면 즉시 클라우드 업로드
+        if (!sameLocalUser) {
+          state.player = null;
+        } else if (state.player?.created) {
+          await syncProfileToSupabase();
+        }
+      }
+
       // Migrate local territories owned by "local_player" to authenticated userId
       Object.values(state.territories).forEach((t) => {
         if (t.ownerId === "local_player") t.ownerId = state.userId;
@@ -910,7 +1025,6 @@ export function initMyWorld() {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
       });
 
-      await syncProfileToSupabase();
       await syncPublicTerritoriesAndAlerts();
       if (state.isAdmin) {
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
@@ -5019,9 +5133,15 @@ export function initMyWorld() {
   };
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) flushGpDeltaToDb(true);
+    if (document.hidden) {
+      flushGpDeltaToDb(true);
+      syncProfileToSupabase();
+    }
   });
-  window.addEventListener("pagehide", () => flushGpDeltaToDb(true));
+  window.addEventListener("pagehide", () => {
+    flushGpDeltaToDb(true);
+    syncProfileToSupabase();
+  });
 
   // ============================================================
   // Global Gear Marketplace & Live Trade Ad Broadcast (글로벌 장비 거래소)
@@ -5501,7 +5621,7 @@ export function initMyWorld() {
     }
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = "📡 GPS 위치 확인 중..."; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         state.gps.lat = lat;
@@ -5510,15 +5630,17 @@ export function initMyWorld() {
         state.gps.active = true;
 
         const loaded = loadLocal();
+        if (btnEl) btnEl.textContent = "☁️ 계정 캐릭터 동기화 중...";
+        await trySupabaseAuth();
+
         const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-        if (!loaded || ownedCount === 0) {
+        if ((!loaded && !state.player?.created) || ownedCount === 0) {
           state.pos.lat = lat;
           state.pos.lng = lng;
         }
         $("gpsGateModal").classList.remove("open");
-        trySupabaseAuth();
 
-        if (!loaded || !state.player?.created) {
+        if (!state.player?.created) {
           openCharCreateModal();
         } else {
           startWorldAfterChar();

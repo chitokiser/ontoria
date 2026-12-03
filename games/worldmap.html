@@ -104,7 +104,25 @@
       background: rgba(10, 15, 28, 0.92); backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
-      max-width: calc(100vw - 20px); overflow-x: auto;
+      max-width: calc(100vw - 16px); overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    /* 전체화면 버튼이 하단 스킬독(말고삐 등)을 가리지 않도록 스킬독 위쪽으로 이동 */
+    .onetoria-fs-float {
+      bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+      right: 10px !important;
+      padding: 6px 11px !important;
+      font-size: 0.72rem !important;
+      z-index: 950 !important;
+    }
+    @media (max-width: 640px) {
+      .skill-dock { gap: 4px; padding: 6px 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+      .slot-btn { width: 38px; height: 38px; font-size: 18px; }
+      .onetoria-fs-float {
+        bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+        right: 8px !important;
+        padding: 5px 9px !important;
+        font-size: 0.68rem !important;
+      }
     }
     .slot-btn {
       position: relative; width: 44px; height: 44px; flex-shrink: 0;
@@ -480,7 +498,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.112</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.113</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -737,7 +755,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.112.2";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.113";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
