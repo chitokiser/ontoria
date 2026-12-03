@@ -1443,6 +1443,7 @@ export function initMyWorld() {
     const dmg = Math.max(10, Math.round(derived.atk * skillMult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     terr.castleHp = Math.max(0, terr.castleHp - dmg);
+    trackMissionProgress("siege_pvp", 1);
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
     state.pos.flip = terr.bounds.centerLng < state.pos.lng;
@@ -1478,6 +1479,7 @@ export function initMyWorld() {
     state.pendingTarget = null;
     const res = applyConquest(state, tileKey, state.userId, state.player.charName);
     if (!res) return;
+    trackMissionProgress("conquer", 1);
 
     // Clear hostile monsters on conquered tile
     state.monsters = state.monsters.filter((m) => {
@@ -3592,23 +3594,27 @@ export function initMyWorld() {
 
   function trackMissionProgress(eventType, amount = 1) {
     const ms = ensureMissionState();
-    if (eventType === "kill") {
-      ms.beginner.kills = (ms.beginner.kills || 0) + amount;
+    const b = ms.beginner;
+    const claimed = b.claimed || {};
+    if (eventType === "conquer") {
+      b.conquers = (b.conquers || 0) + amount;
+    } else if (eventType === "kill") {
+      if (claimed.b_step1) b.kills = (b.kills || 0) + amount;
       ms.daily.kills = (ms.daily.kills || 0) + amount;
     } else if (eventType === "loot") {
-      ms.beginner.loots = (ms.beginner.loots || 0) + amount;
+      if (claimed.b_step1) b.loots = (b.loots || 0) + amount;
       ms.daily.loots = (ms.daily.loots || 0) + amount;
     } else if (eventType === "enchant") {
-      ms.beginner.enchants = (ms.beginner.enchants || 0) + amount;
+      if (claimed.b_step2) b.enchants = (b.enchants || 0) + amount;
       ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
     } else if (eventType === "upgrade") {
       ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
     } else if (eventType === "build") {
-      ms.beginner.builds = (ms.beginner.builds || 0) + amount;
+      if (claimed.b_step3) b.builds = (b.builds || 0) + amount;
     } else if (eventType === "custom") {
-      ms.beginner.customs = (ms.beginner.customs || 0) + amount;
+      if (claimed.b_step4) b.customs = (b.customs || 0) + amount;
     } else if (eventType === "army") {
-      ms.beginner.army = (ms.beginner.army || 0) + amount;
+      if (claimed.b_step5) b.army = (b.army || 0) + amount;
     } else if (eventType === "siege_pvp") {
       ms.daily.siegePvp = (ms.daily.siegePvp || 0) + amount;
     }
@@ -3630,17 +3636,15 @@ export function initMyWorld() {
   function getBeginnerStepDefs() {
     const ms = ensureMissionState();
     const b = ms.beginner;
-    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-    const myStructCount = state.structures.filter((s) => s.ownerId === state.userId).length;
-    const myArmyCount = getMyArmyUnits().length;
-    const hasCityOrFlag = Object.values(state.territories).some((t) => t.ownerId === state.userId && t.cityName) || Boolean(state.player?.flagImage);
+    const c = b.claimed || {};
+    // 순차 잠금 + 실제 행동 검증: 이전 단계를 완료·수령해야 다음 단계가 열리고, 과거 기록으로 자동 완료되지 않음!
     return [
-      { id: "b_step1", icon: "🏰", title: "STEP 1. 첫 영지(본진/수도) 점령",     desc: "내 위치 성을 공격해 점령하세요. (타 유저 영지 시작 시 수도 T1 사냥터에서 성장!)", cur: ownedCount, goal: 1, rewardTxt: "+300 GP · +400 EXP", gp: 300, exp: 400, items: {} },
-      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "영지 내 몬스터를 3마리 처치해 GP와 경험치·아이템을 획득하세요.", cur: Math.max(b.kills || 0, state.player?.totalKills || 0), goal: 3, rewardTxt: "+200 GP · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
-      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기(+5 안전) 또는 갑옷(+3 안전)을 강화해 보세요.", cur: b.enchants || 0, goal: 1, rewardTxt: "+200 GP · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
-      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·아처/캐논 타워·항구 중 원하는 위치에 배치하세요.", cur: Math.max(b.builds || 0, myStructCount > 6 ? 1 : 0), goal: 1, rewardTxt: "+250 GP · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
-      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 내 도시 이름을 짓거나 🚩 깃발을 교체해 나만의 제국을 꾸미세요.", cur: Math.max(b.customs || 0, hasCityOrFlag ? 1 : 0), goal: 1, rewardTxt: "+150 GP · 💎마정석×5", gp: 150, exp: 0, items: { magicStone: 5 } },
-      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "본진에서 경비대·이동식 대포·투석기를 생산하거나 🪖 군단 지휘에서 소환하세요.", cur: Math.max(b.army || 0, myArmyCount > 0 ? 1 : 0), goal: 1, rewardTxt: "+350 GP · +500 EXP", gp: 350, exp: 500, items: {} }
+      { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 GP · +400 EXP", gp: 300, exp: 400, items: {} },
+      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 GP · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
+      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 GP · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 GP · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
+      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 GP · 💎마정석×5", gp: 150, exp: 0, items: { magicStone: 5 } },
+      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 GP · +500 EXP", gp: 350, exp: 500, items: {} }
     ];
   }
 
@@ -3651,7 +3655,7 @@ export function initMyWorld() {
     const dailies = getDailyMissionDefs();
     dailies.forEach((m) => { if (m.cur >= m.goal && !ms.daily.claimed[m.id]) cnt++; });
     if (dailies.every((m) => ms.daily.claimed[m.id]) && !ms.daily.allClearClaimed) cnt++;
-    getBeginnerStepDefs().forEach((m) => { if (m.cur >= m.goal && !ms.beginner.claimed[m.id]) cnt++; });
+    getBeginnerStepDefs().forEach((m) => { if (m.unlocked && m.cur >= m.goal && !ms.beginner.claimed[m.id]) cnt++; });
     return cnt;
   }
 
@@ -3745,16 +3749,17 @@ export function initMyWorld() {
           • <strong>타 유저 영지 시작 시:</strong> 해당 영주의 <strong>수도(T1 사냥터)</strong>로 이동해 사냥·성장하세요!
         </div>
         ${steps.map((m) => {
-          const done = m.cur >= m.goal;
+          const done = m.unlocked && m.cur >= m.goal;
           const claimed = Boolean(ms.beginner.claimed[m.id]);
+          const btnLbl = claimed ? "완료" : !m.unlocked ? "🔒 잠김" : done ? "🎁 수령" : "진행중";
           return `
-            <div class="gear-row" style="${done && !claimed ? "border-color:#38bdf8;background:rgba(56,189,248,0.12);" : ""}">
+            <div class="gear-row" style="${!m.unlocked ? "opacity:0.55;" : done && !claimed ? "border-color:#38bdf8;background:rgba(56,189,248,0.12);" : ""}">
               <div style="flex:1;min-width:0;">
                 <strong>${m.icon} ${m.title} (${Math.min(m.cur, m.goal)}/${m.goal})</strong><br>
                 <small style="color:#cbd5e1;">${m.desc}</small><br>
                 <small style="color:#fde047;">보상: ${m.rewardTxt}</small>
               </div>
-              <button class="m-mini ${claimed ? "eq" : ""}" data-claim-beg="${m.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : "진행중"}</button>
+              <button class="m-mini ${claimed ? "eq" : ""}" data-claim-beg="${m.id}" ${(!done || claimed) ? "disabled" : ""}>${btnLbl}</button>
             </div>
           `;
         }).join("")}
@@ -3763,7 +3768,7 @@ export function initMyWorld() {
       body.querySelectorAll("[data-claim-beg]").forEach((btn) => {
         btn.onclick = () => {
           const m = steps.find((x) => x.id === btn.dataset.claimBeg);
-          if (!m || m.cur < m.goal || ms.beginner.claimed[m.id]) return;
+          if (!m || !m.unlocked || m.cur < m.goal || ms.beginner.claimed[m.id]) return;
           ms.beginner.claimed[m.id] = true;
           grantMissionReward(m.gp, m.exp, m.items, m.title);
           openMissionModal("beginner");
@@ -4298,6 +4303,7 @@ export function initMyWorld() {
       saveCityBtn.onclick = async () => {
         const val = ($("cityNameInput")?.value || "").trim().slice(0, 18);
         terr.cityName = val;
+        if (val) trackMissionProgress("custom", 1);
         SFX.flag();
         renderTerritoryTile(curKey);
         updateBannerDefault();
