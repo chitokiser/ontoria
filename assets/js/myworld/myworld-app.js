@@ -2629,18 +2629,111 @@ export function initMyWorld() {
             }
           }
         } else {
-          // 내 경비대(창기병/도끼광전사/성기사) & 본진 공성병기(이동식 대포/투석기): 공성 시 자동 출동!
-          const gs = getGuardStats(s);
+          // 내 경비대(창기병/도끼광전사/성기사) & 본진 공성병기(이동식 대포/투석기):
+          // 1순위: 주변 적 몬스터·적 경비병·적 타워 자동 요격 및 반격!
+          // 2순위: 공성 중(siegeTerr)이면 적 성(Castle) 합동 공격!
+          // 3순위: 소환 대기 또는 본진 귀환
+          const gs = getCombatStructureStats(s);
           const spec = STRUCTURE_SPECS[s.type];
           if (!s.maxHp) { s.maxHp = gs.maxHp; s.hp = gs.maxHp; }
           if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+
+          const atkRange = s.type === "CATAPULT" ? 100 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
+          const detectRange = Math.max(130, atkRange);
+          const marchStep = isSiegeEngine ? 1.45 : 2.2;
+
+          // 주변 가장 가까운 적 몬스터 또는 적 수비대(경비병/타워) 탐색
+          let nearEnemy = null;
+          let bestEnemyDist = detectRange;
+          state.monsters.forEach((m) => {
+            if (m.dead) return;
+            const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
+            if (dm <= bestEnemyDist) {
+              bestEnemyDist = dm;
+              nearEnemy = { kind: "monster", target: m, lat: m.lat, lng: m.lng, dist: dm };
+            }
+          });
+          state.structures.forEach((es) => {
+            if (es.ownerId === state.userId || es.isWreck) return;
+            if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
+            const de = distMeters(s.lat, s.lng, es.lat, es.lng);
+            if (de <= bestEnemyDist) {
+              bestEnemyDist = de;
+              nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
+            }
+          });
+
           const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
-          if (siegeTerr && siegeTerr.ownerId !== state.userId) {
+          if (nearEnemy) {
+            s.dir = getMoveDirection(nearEnemy.lat - s.lat, nearEnemy.lng - s.lng);
+            if (nearEnemy.dist > atkRange) {
+              const ratio = Math.min(1, marchStep / nearEnemy.dist);
+              s.lat += (nearEnemy.lat - s.lat) * ratio;
+              s.lng += (nearEnemy.lng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+            } else {
+              gAnim = "attack";
+              const cd = spec?.cooldownMs || 1450;
+              if (now - entry.lastShotAt >= cd) {
+                entry.lastShotAt = now;
+                s.fireUntil = now + 440;
+                const hitDmg = gs.dmg;
+                const applyAllyHit = () => {
+                  if (nearEnemy.kind === "monster") {
+                    const m = nearEnemy.target;
+                    if (m.dead) return;
+                    m.aggro = true;
+                    m.hp -= hitDmg;
+                    m.anim = "hit";
+                    m.animUntil = Date.now() + 260;
+                    floatText(m.lat, m.lng, `${spec.icon}아군 -${hitDmg}`, "#67e8f9");
+                    if (m.hp <= 0) killMonster(m);
+                    else {
+                      const mk = monsterMarkers.get(m.id);
+                      if (mk) mk.setIcon(buildMonsterIcon(m));
+                    }
+                  } else {
+                    const es = nearEnemy.target;
+                    if (es.isWreck) return;
+                    if (!es.maxHp) { es.maxHp = getCombatStructureStats(es).maxHp; es.hp = es.maxHp; }
+                    es.hp = Math.max(0, es.hp - hitDmg);
+                    floatText(es.lat, es.lng, `${spec.icon}아군 -${hitDmg}`, "#67e8f9");
+                    if (es.hp <= 0) {
+                      es.isWreck = true;
+                      es.wreckMaxHp = Math.max(400, Math.round(es.maxHp * 0.6));
+                      es.wreckHp = es.wreckMaxHp;
+                      floatText(es.lat, es.lng, "🔧 적 수비대 파손!", "#fb923c");
+                    }
+                    renderSingleStructure(es);
+                  }
+                };
+                if (isSiegeEngine) {
+                  const a = map.latLngToContainerPoint([s.lat, s.lng]);
+                  const b = map.latLngToContainerPoint([nearEnemy.lat, nearEnemy.lng]);
+                  const proj = document.createElement("div");
+                  proj.className = s.type === "CATAPULT" ? "boulder-proj" : "cannon-proj";
+                  proj.style.cssText = `left:${a.x}px;top:${a.y}px;`;
+                  map.getContainer().appendChild(proj);
+                  requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b.x}px`; proj.style.top = `${b.y}px`; }));
+                  SFX.cannon();
+                  setTimeout(() => {
+                    proj.remove();
+                    spawnBurst(nearEnemy.lat, nearEnemy.lng, s.type === "CATAPULT" ? "#f97316" : "#fde047", s.type === "CATAPULT" ? 110 : 85);
+                    applyAllyHit();
+                  }, s.type === "CATAPULT" ? 520 : 440);
+                } else {
+                  spawnSlashArc(nearEnemy.lat, nearEnemy.lng);
+                  SFX.slash();
+                  applyAllyHit();
+                }
+              }
+            }
+          } else if (siegeTerr && siegeTerr.ownerId !== state.userId) {
             const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
             const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
-            const stopRange = s.type === "CATAPULT" ? 100 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
-            const marchStep = isSiegeEngine ? 1.45 : 2.2;
+            const stopRange = atkRange;
             s.dir = getMoveDirection(cLat - s.lat, cLng - s.lng);
             if (dCastle > stopRange) {
               const ratio = Math.min(1, marchStep / dCastle);
