@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=7";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=8";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -203,6 +203,7 @@ export function initMyWorld() {
     userId: "local_player",
     gpBalance: 2500, // Starter GP for local/guest play; overridden by Supabase economy_accounts when signed in
     globalTreeCount: 12,
+    globalTreePoolPerTree: 0,
     globalHarborPoolGp: 0,
     player: null,
     pos: { lat: initLat, lng: initLng, targetLat: null, targetLng: null, anim: "idle", animUntil: 0, flip: false },
@@ -299,6 +300,7 @@ export function initMyWorld() {
         savedAt: Date.now(),
         gpBalance: state.gpBalance,
         globalTreeCount: state.globalTreeCount,
+        globalTreePoolPerTree: state.globalTreePoolPerTree,
         globalHarborPoolGp: state.globalHarborPoolGp,
         player: state.player,
         pos: { lat: state.pos.lat, lng: state.pos.lng },
@@ -319,6 +321,7 @@ export function initMyWorld() {
       state.localSavedAt = Number(raw.savedAt || 0);
       state.gpBalance = Number(raw.gpBalance ?? 2500);
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
+      state.globalTreePoolPerTree = Number(raw.globalTreePoolPerTree ?? 0);
       state.globalHarborPoolGp = Number(raw.globalHarborPoolGp ?? 0);
       state.player = raw.player;
       // 구버전 세이브 소모품·깃발·탈것 필드 자동 마이그레이션
@@ -1850,7 +1853,7 @@ export function initMyWorld() {
     let size = [44, 52];
 
     if (s.type === "TREE") {
-      const th = getTreeHarvestValueGp(s, state.globalTreeCount);
+      const th = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
       html = `
         <div class="wm-marker">
           <img class="struct-img tree-img" src="${th.evo.img}" alt="돈나무" />
@@ -2061,7 +2064,7 @@ export function initMyWorld() {
         </button>
       `;
     } else if (s.type === "TREE") {
-      const th = getTreeHarvestValueGp(s, state.globalTreeCount);
+      const th = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
       infoHtml = `
         <div>현재 단계: <strong style="color:#fde047;">🌳 Lv.${th.evo.stage} / 11</strong></div>
         <div>기본 가치: <strong>${th.baseGp.toLocaleString()} GP</strong> · 누적 성장: <strong style="color:#6ee7b7;">+${th.growthGp.toLocaleString()} GP</strong> (후속 묘목 ${th.evo.afterCount}회 × 100 GP)</div>
@@ -3257,7 +3260,7 @@ export function initMyWorld() {
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
       state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-      notifySpend("🌳 돈나무 묘목 구매·배치 완료 (기존 돈나무 모두 +100 GP씩 성장!)", res.costGp, "buy");
+      notifySpend("🌳 돈나무 묘목 식재 완료! (900 GP가 기존 돈나무들에 1/N 균등 배당 · 최대 10,000 GP)", res.costGp, "buy");
     } else {
       renderSingleStructure(res.structure);
       notifySpend(`${STRUCTURE_SPECS[type].icon} ${STRUCTURE_SPECS[type].name} 건설 완료`, res.costGp, "build");
