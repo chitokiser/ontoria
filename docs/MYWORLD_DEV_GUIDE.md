@@ -88,15 +88,20 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
   1. 해당 영지가 플레이어 소유로 각인되며 첫 영지는 **본진(수도)**으로 지정됩니다.
   2. **기본 돈나무 5그루 + 금광 1개**가 즉시 자동 설치되어 수익을 생산합니다.
 
-### 4.2 점령 수에 따른 몬스터 티어 상승
+### 4.2 점령 수에 따른 몬스터 티어 · AI 성 체력 · 기본 수비대
 
-| 내 보유 영지 수 | 다음 인접 AI 영지 몬스터 티어 | 대표 몬스터 |
-|---|---|---|
-| 0개 (첫 영지) | **Tier 1** | 고블린, 코볼트, 좀비 워커 |
-| 1 ~ 2개 | **Tier 2** | 오크 전사, 해적 약탈자, 스켈레톤 |
-| 3 ~ 4개 | **Tier 3** | 오크 대장, 오크 광전사, 섀도우 마스터 |
-| 5 ~ 6개 | **Tier 4** | 테라클래시, 와이번/드래곤 |
-| 7개 이상 | **Tier 5 (RAID)** | 바르칸, 고대 드래곤 로드 |
+주인이 없는 AI 성에도 티어별로 **기본 수비 타워(아처/캐논)와 성 수비 경비병(Knight)** 이 배치되어 있으며, 플레이어가 접근하면 실제로 반격 사격을 가합니다.
+
+| 내 보유 영지 수 | 다음 AI 영지 티어 | AI 성 체력 (HP) | 기본 성 수비대 | 대표 몬스터 |
+|---|---|---|---|---|
+| 0개 (첫 영지) | **Tier 1** | **6,000 HP** | 아처 타워 1 · 경비병 2 | 고블린, 코볼트 |
+| 1 ~ 2개 | **Tier 2** | **15,000 HP** | 아처 타워 2 · 경비병 3 | 오크 전사, 해적 돌격대 |
+| 3 ~ 4개 | **Tier 3** | **30,000 HP** | 아처 2 · 캐논 1 · 경비병 4 | 오크 대장 |
+| 5 ~ 6개 | **Tier 4** | **55,000 HP** | 아처 2 · 캐논 2 · 경비병 5 | 테라클래시, 고대 드래곤 |
+| 7개 이상 | **Tier 5 (RAID)** | **95,000 HP** | 아처 3 · 캐논 2 · 경비병 6 | 바르칸 군주 |
+
+- 타 유저 영지 성 체력: `12,000 + Tier × 8,000 HP`
+- AI 성 수비 타워/경비병은 클릭 또는 광역 스킬로 개별 격파할 수 있으며 처치 시 GP와 EXP를 획득합니다.
 
 ### 4.3 타 유저 영지 점령 시 자원 귀속
 
@@ -207,4 +212,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.0` | 전면 리뉴얼 | GPS 보물찾기 월드맵 → **마이월드(My World)** 전면 개편: Google Maps Zoom-15 영지 그리드, 바다·강·호수 구분, 첫 영지 수도 지정 + 돈나무 5·금광 1 자동 설치, 영지당 MAX 돈나무 50/금광 4, 돈나무 후속 식재 기반 1~11단계 가치/이미지 진화, GPS 현장 전투력 2배, 인접 영지 이동/타 유저 영지 자원 귀속 점령, 발키리·광부·경비대·타워·상점·성 에셋 연동, OpenMMO 기반 캐릭터 생성/인벤토리/+15 인챈트 적용 | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`, `games.html` |
 | 2026-12-03 | `v2.0.1` | 문서 정책 | 기획·정책 변경 시 `docs/MYWORLD_DEV_GUIDE.md` 필수 동기화 규칙, 체크리스트, Changelog 및 에이전트 룰(`.agents/rules/myworld-doc-sync.md`) 도입 | `docs/MYWORLD_DEV_GUIDE.md`, `DEVELOPMENT_GUIDE.md`, `.agents/rules/myworld-doc-sync.md` |
 | 2026-12-03 | `v2.0.2` | 최적화/비주얼 | 미점령 영지 리소스 최적화(전장의 안개: 첫 점령 전 시작 1칸만 로드, 이후 내 영지+8방향 인접 타일만 표시, 미점령 타일 몬스터/타 유저 시설은 진입 시 지연 로드) + 성(Castle) PNG 외곽 배경 투명 처리 | `assets/js/myworld/myworld-app.js`, `assets/js/myworld/territory-engine.js`, `assets/images/towers/중세 판타지 성채 게임 아이콘.png`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.0.3` | 공성 밸런스 | 캐슬 체력 대폭 상향(AI T1 6,000 ~ T5 95,000 HP / 타 유저 12,000+8,000×T) + 주인 없는 AI 성에도 티어별 기본 수비 타워(아처/캐논)와 경비병(Knight) 자동 배치 및 플레이어 반격 전투 구현 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 

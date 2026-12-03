@@ -177,7 +177,24 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey)
 
 /**
  * 영지 초기 생성 (AI 영지 또는 시뮬레이션 타 유저 영지)
+ * 캐슬 HP를 공성전 체감에 맞게 티어별로 대폭 상향
  */
+export const AI_CASTLE_HP_BY_TIER = {
+  1: 6000,
+  2: 15000,
+  3: 30000,
+  4: 55000,
+  5: 95000
+};
+
+export const AI_CASTLE_DEFENSE_BY_TIER = {
+  1: { archers: 1, cannons: 0, guards: 2, guardHp: 750,  guardAtk: 38, towerDmg: 42 },
+  2: { archers: 2, cannons: 0, guards: 3, guardHp: 1600, guardAtk: 72, towerDmg: 75 },
+  3: { archers: 2, cannons: 1, guards: 4, guardHp: 3200, guardAtk: 118, towerDmg: 120 },
+  4: { archers: 2, cannons: 2, guards: 5, guardHp: 5800, guardAtk: 175, towerDmg: 175 },
+  5: { archers: 3, cannons: 2, guards: 6, guardHp: 9500, guardAtk: 250, towerDmg: 240 }
+};
+
 export function createTerritoryData(bounds, options = {}) {
   const {
     ownerId = null,
@@ -189,8 +206,8 @@ export function createTerritoryData(bounds, options = {}) {
   } = options;
 
   const castleMaxHp = isRivalPlayer
-    ? 1800 + tier * 650
-    : tier === 1 ? 850 : 1200 + tier * 950;
+    ? 12000 + tier * 8000
+    : (AI_CASTLE_HP_BY_TIER[tier] || 6000);
 
   return {
     tileKey: bounds.key,
@@ -212,6 +229,74 @@ export function createTerritoryData(bounds, options = {}) {
 }
 
 /**
+ * 주인이 없는 AI 성 주변에 기본 수비 타워(아처/캐논)와 성 수비 경비병(Knight) 자동 배치
+ */
+export function seedAiCastleDefenses(state, terr) {
+  if (!terr || terr.ownerId !== null) return;
+  const alreadySeeded = state.structures.some((s) => s.tileKey === terr.tileKey && s.isAiDefense);
+  if (alreadySeeded) return;
+
+  const cfg = AI_CASTLE_DEFENSE_BY_TIER[terr.tier] || AI_CASTLE_DEFENSE_BY_TIER[1];
+  const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || 15);
+  const towerR = 0.0011; // 성 주변 약 110m 링
+  const guardR = 0.00075;
+
+  const totalTowers = cfg.archers + cfg.cannons;
+  let idx = 0;
+  for (let i = 0; i < cfg.archers; i++, idx++) {
+    const ang = (idx * Math.PI * 2) / Math.max(1, totalTowers) + Math.PI / 4;
+    state.structures.push({
+      id: `aidef_${terr.tileKey}_a_${i}`,
+      tileKey: terr.tileKey,
+      ownerId: "ai_garrison",
+      isAiDefense: true,
+      type: "ARCHER",
+      lat: b.centerLat + Math.cos(ang) * towerR,
+      lng: b.centerLng + Math.sin(ang) * towerR,
+      hp: 900 * terr.tier,
+      maxHp: 900 * terr.tier,
+      dmg: cfg.towerDmg,
+      level: terr.tier,
+      createdAt: Date.now()
+    });
+  }
+  for (let i = 0; i < cfg.cannons; i++, idx++) {
+    const ang = (idx * Math.PI * 2) / Math.max(1, totalTowers) + Math.PI / 4;
+    state.structures.push({
+      id: `aidef_${terr.tileKey}_c_${i}`,
+      tileKey: terr.tileKey,
+      ownerId: "ai_garrison",
+      isAiDefense: true,
+      type: "CANNON",
+      lat: b.centerLat + Math.cos(ang) * towerR,
+      lng: b.centerLng + Math.sin(ang) * towerR,
+      hp: 1400 * terr.tier,
+      maxHp: 1400 * terr.tier,
+      dmg: Math.round(cfg.towerDmg * 1.75),
+      level: terr.tier,
+      createdAt: Date.now()
+    });
+  }
+  for (let i = 0; i < cfg.guards; i++) {
+    const ang = (i * Math.PI * 2) / Math.max(1, cfg.guards);
+    state.structures.push({
+      id: `aidef_${terr.tileKey}_g_${i}`,
+      tileKey: terr.tileKey,
+      ownerId: "ai_garrison",
+      isAiDefense: true,
+      type: "GUARD",
+      lat: b.centerLat + Math.cos(ang) * guardR,
+      lng: b.centerLng + Math.sin(ang) * guardR,
+      hp: cfg.guardHp,
+      maxHp: cfg.guardHp,
+      dmg: cfg.guardAtk,
+      level: terr.tier,
+      createdAt: Date.now()
+    });
+  }
+}
+
+/**
  * 점령 완료 처리:
  * - AI 영지 점령 시: 소유자 각인 + 첫 영지면 수도 지정 + 기본 돈나무 5그루 & 금광 1개 자동 설치
  * - 타 유저 영지 점령 시: 소유자 변경 + 영지 내 모든 시설/자원 소유권을 새로운 영주로 이전!
@@ -228,7 +313,7 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
   terr.ownerName = myName;
   terr.isRivalPlayer = false;
   terr.isCapital = isFirst ? true : false;
-  terr.castleMaxHp = Math.max(terr.castleMaxHp, 2000);
+  terr.castleMaxHp = Math.max(terr.castleMaxHp, 12000);
   terr.castleHp = terr.castleMaxHp;
   terr.conqueredAt = Date.now();
 
@@ -242,7 +327,8 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
       }
     });
   } else {
-    // AI 영지 최초 점령: 기본 돈나무 5그루 + 금광 1개 자동 설치
+    // AI 영지 점령 시 기존 AI 수비 타워/경비병 제거 후 기본 돈나무 5그루 + 금광 1개 자동 설치
+    state.structures = state.structures.filter((s) => !(s.tileKey === tileKey && s.isAiDefense));
     const existingOnTile = state.structures.filter((s) => s.tileKey === tileKey);
     if (existingOnTile.length === 0) {
       const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
