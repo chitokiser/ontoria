@@ -3741,9 +3741,13 @@ export function initMyWorld() {
       const steps = getBeginnerStepDefs();
       const doneCnt = steps.filter((s) => ms.beginner.claimed[s.id]).length;
       body.innerHTML = `
+        <div class="info-box" style="border-color:#facc15;background:rgba(250,204,21,0.14);">
+          <strong style="color:#fde047;font-size:0.88rem;">⚡ [초보자 필수 꿀팁] 내 GPS 위치 영지 = 공격력 2배 (×2.0)!</strong><br>
+          <span style="color:#fef9c3;">지금 내가 실제로 서 있는 GPS 위치의 영지 안에서는 <strong>캐릭터 공격력이 2배</strong>로 강화됩니다!</span><br>
+          <small style="color:#fde68a;">좌상단 상태창에 <strong>⚔️공격력 (2x)</strong>와 상단 <strong>📍 GPS 2배 버프!</strong>가 표시될 때 사냥·성 공략을 시작하면 훨씬 쉽게 성장할 수 있습니다.</small>
+        </div>
         <div class="info-box" style="border-color:rgba(56,189,248,0.45);">
           <strong>🌱 마이월드 초보자 핵심 조작법 (완료 ${doneCnt}/${steps.length})</strong><br>
-          • <strong>GPS 2배 버프:</strong> 실제 내 GPS 위치 영지에서는 전투력이 <strong>2배</strong>!<br>
           • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 GP)<br>
           • <strong>시설 건설 &amp; 수리:</strong> 내 영지(🏰)에서 자유 배치 · 1차 파손 시 완파 전 <strong>🔧 수리</strong> 가능<br>
           • <strong>타 유저 영지 시작 시:</strong> 해당 영주의 <strong>수도(T1 사냥터)</strong>로 이동해 사냥·성장하세요!
@@ -4727,6 +4731,9 @@ export function initMyWorld() {
     ensureSurroundingTerritories(lat, lng);
     updateHUD();
     updateBannerDefault();
+    if (isInGpsLocalBuff()) {
+      showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
+    }
     saveLocal();
     if (reasonMsg) {
       SFX.mount();
@@ -5033,6 +5040,9 @@ export function initMyWorld() {
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
     updateHUD();
     updateBannerDefault();
+    if (isInGpsLocalBuff()) {
+      showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
+    }
     preloadCoreSprites();
     setInterval(gameTick, 90);
     setInterval(economyTick, 10000);
