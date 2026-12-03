@@ -13,6 +13,9 @@ import {
   TERRAIN_META,
   getCachedOrDefaultTerrain,
   classifyTileTerrain,
+  fetchTileWaterPaths,
+  getCachedWaterPaths,
+  findNearestWaterRoute,
   setTileTerrainOverride
 } from "./tile-math.js";
 import {
@@ -847,6 +850,7 @@ export function initMyWorld() {
     // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor
     let extraMarker = null;
     let minerState = null;
+    let shipState = null;
     if (s.type === "MINE") {
       const mIcon = L.divIcon({
         className: "",
@@ -859,17 +863,46 @@ export function initMyWorld() {
       extraMarker = L.marker([startLat, startLng], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
       minerState = { lat: startLat, lng: startLng, phase: "MINING", phaseUntil: Date.now() + 3000 + Math.random() * 1500 };
     } else if (s.type === "HARBOR") {
-      const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
-      const sIcon = L.divIcon({
-        className: "",
-        html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
-        iconSize: [42, 42],
-        iconAnchor: [21, 21]
-      });
-      extraMarker = L.marker([s.lat + 0.0003, s.lng + 0.0003], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
+      // 배는 반드시 100% 실제 물(강/해안) 좌표열(waterRoute) 위에서만 운항!
+      const route = Array.isArray(s.waterRoute) && s.waterRoute.length >= 2 ? s.waterRoute : null;
+      if (route) {
+        const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
+        const sIcon = L.divIcon({
+          className: "",
+          html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
+          iconSize: [42, 42],
+          iconAnchor: [21, 21]
+        });
+        extraMarker = L.marker([route[0].lat, route[0].lng], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
+        shipState = { route, idx: 0, dir: 1, lat: route[0].lat, lng: route[0].lng };
+      } else {
+        // 기존 설치된 항구에 수로 경로가 없으면 비동기로 실제 수로 좌표를 찾아 배를 물 위에 배치
+        const terr = state.territories[s.tileKey];
+        if (terr?.bounds) {
+          fetchTileWaterPaths(terr.bounds).then((paths) => {
+            const match = findNearestWaterRoute(paths, s.lat, s.lng);
+            if (match.route.length >= 2 && match.distM <= 180) {
+              s.waterRoute = match.route;
+              saveLocal();
+              const ent = structMarkers.get(s.id);
+              if (ent && !ent.extraMarker) {
+                const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
+                const sIcon = L.divIcon({
+                  className: "",
+                  html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
+                  iconSize: [42, 42],
+                  iconAnchor: [21, 21]
+                });
+                ent.extraMarker = L.marker([match.route[0].lat, match.route[0].lng], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
+                ent.shipState = { route: match.route, idx: 0, dir: 1, lat: match.route[0].lat, lng: match.route[0].lng };
+              }
+            }
+          });
+        }
+      }
     }
 
-    structMarkers.set(s.id, { marker, extraMarker, lastShotAt: 0, angle: Math.random() * Math.PI * 2, minerState });
+    structMarkers.set(s.id, { marker, extraMarker, lastShotAt: 0, angle: Math.random() * Math.PI * 2, minerState, shipState });
   }
 
   function onStructureClick(s) {
@@ -1367,6 +1400,22 @@ export function initMyWorld() {
       return;
     }
 
+    // 무역항(HARBOR)은 반드시 실제 물(바다/강/운하) 70m 이내에 접해야 설치 가능 + 배 100% 물 위 수로 경로 바인딩!
+    if (type === "HARBOR") {
+      showBanner("🌊 수변(물) 인접 여부와 항로를 확인하는 중...");
+      const paths = await fetchTileWaterPaths(terr.bounds);
+      const match = findNearestWaterRoute(paths, lat, lng);
+      if (!match.nearestPt || match.distM > 70) {
+        // 조건 미달 시 설치 롤백 및 GP 환불
+        state.structures = state.structures.filter((x) => x.id !== res.structure.id);
+        state.gpBalance += res.costGp;
+        showBanner("⛔ 무역항은 반드시 바다나 강(물)에 접한 수변(70m 이내)에만 배치할 수 있습니다!", 5000);
+        updateHUD();
+        return;
+      }
+      res.structure.waterRoute = match.route;
+    }
+
     SFX.coin();
     spawnBurst(lat, lng, "#facc15", 90);
     if (type === "TREE") {
@@ -1619,11 +1668,27 @@ export function initMyWorld() {
           iconSize: [38, 44],
           iconAnchor: [19, 34]
         }));
-      } else if (s.type === "HARBOR" && entry.extraMarker) {
-        entry.angle += 0.14;
-        const slat = s.lat + Math.sin(entry.angle) * 0.00055;
-        const slng = s.lng + Math.cos(entry.angle) * 0.00075;
-        entry.extraMarker.setLatLng([slat, slng]);
+      } else if (s.type === "HARBOR" && entry.extraMarker && entry.shipState) {
+        // 무역선은 실제 강/해안선 수로 좌표열(waterRoute) 위에서만 100% 물에 접하여 왕복 운항!
+        const ss = entry.shipState;
+        const nextIdx = ss.idx + ss.dir;
+        if (nextIdx >= ss.route.length || nextIdx < 0) {
+          ss.dir *= -1;
+        } else {
+          const target = ss.route[nextIdx];
+          const d = distMeters(ss.lat, ss.lng, target.lat, target.lng);
+          const shipStepM = 2.8; // 부드러운 선박 운항 속도
+          if (d <= shipStepM + 2) {
+            ss.lat = target.lat;
+            ss.lng = target.lng;
+            ss.idx = nextIdx;
+          } else {
+            const ratio = shipStepM / d;
+            ss.lat += (target.lat - ss.lat) * ratio;
+            ss.lng += (target.lng - ss.lng) * ratio;
+          }
+          entry.extraMarker.setLatLng([ss.lat, ss.lng]);
+        }
       } else if (s.type === "GUARD") {
         const isMine = s.ownerId === state.userId;
         let gAnim = "idle";

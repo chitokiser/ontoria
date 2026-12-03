@@ -116,10 +116,16 @@ export const TERRAIN_META = {
 };
 
 const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v1";
+const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v1";
 const terrainMemCache = new Map();
+const waterGeomCache = new Map(); // tileKey -> Array<Array<{lat, lng}>>
 try {
   const saved = JSON.parse(localStorage.getItem(TERRAIN_CACHE_KEY) || "{}");
   Object.entries(saved).forEach(([k, v]) => terrainMemCache.set(k, v));
+} catch (_) {}
+try {
+  const savedG = JSON.parse(localStorage.getItem(WATER_GEOM_CACHE_KEY) || "{}");
+  Object.entries(savedG).forEach(([k, v]) => waterGeomCache.set(k, v));
 } catch (_) {}
 
 function saveTerrainCache() {
@@ -132,6 +138,92 @@ function saveTerrainCache() {
     }
     localStorage.setItem(TERRAIN_CACHE_KEY, JSON.stringify(obj));
   } catch (_) {}
+}
+
+function saveWaterGeomCache() {
+  try {
+    const obj = {};
+    let count = 0;
+    for (const [k, v] of waterGeomCache) {
+      obj[k] = v;
+      if (++count > 40) break;
+    }
+    localStorage.setItem(WATER_GEOM_CACHE_KEY, JSON.stringify(obj));
+  } catch (_) {}
+}
+
+/**
+ * 타일 내 실제 수로/해안선 폴리라인(좌표열) 조회 (Overpass API `out geom`)
+ */
+export async function fetchTileWaterPaths(bounds) {
+  if (waterGeomCache.has(bounds.key)) return waterGeomCache.get(bounds.key);
+  try {
+    const pad = 0.0025;
+    const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
+    const query = `[out:json][timeout:8];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal|stream"](${bbox});way["natural"="water"](${bbox}););out geom 35;`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const paths = [];
+    for (const el of json.elements || []) {
+      if (Array.isArray(el.geometry) && el.geometry.length >= 2) {
+        // 좌표를 간결하게 보존
+        paths.push(el.geometry.map((pt) => ({ lat: pt.lat, lng: pt.lon })));
+      }
+    }
+    waterGeomCache.set(bounds.key, paths);
+    saveWaterGeomCache();
+    return paths;
+  } catch (_) {
+    return [];
+  }
+}
+
+export function getCachedWaterPaths(tileKey) {
+  return waterGeomCache.get(tileKey) || [];
+}
+
+/**
+ * 클릭 위치 (lat, lng)에서 가장 가까운 실제 물(강/해안/수면) 좌표와
+ * 배가 100% 물 위로만 왕복 운항할 수 있는 수로 경로(route) 추출
+ */
+export function findNearestWaterRoute(paths, lat, lng) {
+  let bestDist = Infinity;
+  let bestPath = null;
+  let bestIdx = 0;
+
+  for (const path of paths || []) {
+    for (let i = 0; i < path.length; i++) {
+      const d = distMeters(lat, lng, path[i].lat, path[i].lng);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPath = path;
+        bestIdx = i;
+      }
+    }
+  }
+
+  if (!bestPath || !isFinite(bestDist)) {
+    return { distM: Infinity, nearestPt: null, route: [] };
+  }
+
+  // 가장 가까운 수로 지점을 기준으로 앞뒤 약 250m 구간의 실제 물 좌표열 추출
+  const start = Math.max(0, bestIdx - 6);
+  const end = Math.min(bestPath.length - 1, bestIdx + 6);
+  const route = bestPath.slice(start, end + 1);
+  return {
+    distM: bestDist,
+    nearestPt: bestPath[bestIdx],
+    route: route.length >= 2 ? route : [bestPath[bestIdx], bestPath[bestIdx]]
+  };
 }
 
 /**

@@ -74,6 +74,9 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
   3. `RIVER` (🏞️ 강) — 내륙 수로 표시 및 내륙 항구/수변 보너스
   4. `LAKE` (💧 호수) — 호수 수변 표시
   5. `LAND` (⛰️ 육지) — 일반 영지 (돈나무/금광/타워/경비대/상점 건설)
+- **무역항 수변 밀착 & 무역선 100% 수면 운항 규칙:**
+  - 무역항(`HARBOR`) 배치 시 Overpass `out geom`으로 조회한 실제 해안선·강·운하 수로 좌표로부터 **70m 이내(물과 직접 인접)** 에서만 설치가 허용됩니다.
+  - 무역선은 원형 궤도로 육지를 넘지 않고, 추출된 **실제 수로 폴리라인(`waterRoute`) 위에서만 100% 물에 접해 왕복 운항**합니다.
 - 네트워크 지연이나 API 한도 초과 시에도 게임이 멈추지 않도록 즉시 동작하는 결정론적 폴백 분류기를 내장하고 있습니다.
 
 ---
@@ -259,4 +262,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.1.0` | OpenMMO RPG 완성 | 사망 시 레벨 비례 경험치 하락 + **마정석 10개 즉시 부활 모달**, 레벨업 ATK(+22)/DEF(+8) 강화, **무기 마법서·갑옷 마법서 분리 강화**, 불필요한 장비 상점 매각, **성 깃발 커스텀 이미지 업로드/프리셋 교체**, **게임 전체 리셋** 기능 추가 | `assets/js/myworld/rpg-system.js`, `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.1.1` | 전투 정밀 튜닝 | 근접 사거리 밀착 축소(`34m`/`24m`)+검격 이펙트(`slash-arc`), 몬스터 속도 **평균 시속 17 km/h** & 어그로 반경 **`100m`** 정밀 튜닝, 캐슬 공성 시 **내 가드 자동 출동 참전**, 가드 개별 업그레이드(`Lv.1~10`, `1/2/3_KNIGHT` 외형 진화), 캐릭터 생성 시 자유 이름 입력 필수화 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.1.2` | 인챈트파괴/아군식별/리쉬 | **무기 안전 +5 / 갑옷 안전 +3** 초과 시 실패하면 **장비 영구 파괴(증발)** 규칙 적용, 몬스터 반경 `100m` 이탈 시 추격 중단·원위치 복귀(리쉬), 공성 합동 참전 아군 가드 전용 **에메랄드/시안 아우라 링 & `⚔️ [아군] 가드` 배지** 강화 | `assets/js/myworld/rpg-system.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.1.3` | 수변 항구/항로 | Overpass 실제 수로·해안선 폴리라인(`out geom`) 기반 검증: **무역항은 물과 70m 이내 접한 수변에만 설치 가능**, **무역선은 실제 수로 좌표열(`waterRoute`) 위에서만 100% 물에 접해 왕복 운항**하도록 개선 | `assets/js/myworld/tile-math.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
