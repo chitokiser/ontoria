@@ -16,6 +16,8 @@ import {
   fetchTileWaterPaths,
   getCachedWaterPaths,
   findNearestWaterRoute,
+  isPointInWater,
+  findSafeLandPoint,
   setTileTerrainOverride
 } from "./tile-math.js";
 import {
@@ -115,9 +117,9 @@ const SFX = {
 export function initMyWorld() {
   const $ = (id) => document.getElementById(id);
 
-  // Default starting coordinates (Seoul Yeouido Han River area - has river nearby; overridden by real GPS immediately)
-  let initLat = 37.5283;
-  let initLng = 126.9328;
+  // Default starting coordinates (Seoul City Hall dry inland area; overridden by real GPS immediately)
+  let initLat = 37.5663;
+  let initLng = 126.9779;
 
   const map = L.map("realMap", {
     zoomControl: false,
@@ -405,13 +407,14 @@ export function initMyWorld() {
   // ============================================================
   function getActiveTileKeys() {
     const active = new Set();
+    const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    active.add(playerTileKey); // 플레이어가 서 있는 타일은 절대 언로드하지 않음!
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
-      // 첫 본진(수도) 점령 전에는 현재 GPS 시작 영지 1칸만 로드하여 리소스 최소화
       active.add(state.gps.tileKey);
       return active;
     }
-    // 점령 후에는 내 영지 + 바로 인접한 8방향 정복 가능 영지만 활성화 (그 외 미점령 영역은 비표시)
+    // 점령 후에는 내 영지 + 바로 인접한 8방향 정복 가능 영지만 활성화
     myTiles.forEach((mt) => {
       active.add(mt.tileKey);
       getSurroundingTiles(mt.x, mt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
@@ -451,6 +454,9 @@ export function initMyWorld() {
     if (ownedCount === 0) {
       const gpsT = parseTileKey(state.gps.tileKey);
       candidateBounds.push(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
+      if (playerTile.key !== state.gps.tileKey) {
+        candidateBounds.push(tileToBounds(playerTile.x, playerTile.y, TILE_ZOOM));
+      }
     } else {
       const seen = new Set();
       ownedList.forEach((mt) => {
@@ -488,7 +494,7 @@ export function initMyWorld() {
         }
       }
 
-      // Overpass API 수역 판별도 활성 타일에 한해서만 요청
+      // Overpass API 수역 판별 + 실제 물 위 스폰 방지(성·타워·경비병·몬스터를 안전한 육지로 자동 보정)
       const terr = state.territories[b.key];
       classifyTileTerrain(b, (detected) => {
         if (terr && terr.terrainType !== detected) {
@@ -497,6 +503,12 @@ export function initMyWorld() {
           updateBannerDefault();
         }
       });
+      if (b.key === playerTile.key) {
+        fetchTileWaterPaths(b).then((paths) => {
+          if (!paths || paths.length === 0) return;
+          relocateWaterEntitiesToDryLand(b.key, paths);
+        });
+      }
 
       renderTerritoryTile(b.key);
     });
@@ -512,6 +524,51 @@ export function initMyWorld() {
     ensureTileMonsters(playerTile.key);
     renderEmpireBorder();
     renderAllStructures();
+  }
+
+  /**
+   * 물(강/호수/바다) 위에 스폰된 성·타워·경비병·몬스터가 있으면 안전한 육지로 자동 재배치
+   */
+  function relocateWaterEntitiesToDryLand(tileKey, paths) {
+    const terr = state.territories[tileKey];
+    if (!terr || !paths || paths.length === 0) return;
+    const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+
+    // 1. 성이 물 위라면 안전한 육지로 이동
+    const cLat = terr.castleLat ?? b.centerLat;
+    const cLng = terr.castleLng ?? b.centerLng;
+    if (isPointInWater(paths, cLat, cLng, 65)) {
+      const safe = findSafeLandPoint(b, paths, state.pos.lat, state.pos.lng, 70);
+      terr.castleLat = safe.lat;
+      terr.castleLng = safe.lng;
+      renderTerritoryTile(tileKey);
+    }
+
+    // 2. 해당 타일의 육상 시설(무역항 제외)이 물 위라면 안전한 육지로 이동
+    let movedStruct = false;
+    state.structures.forEach((s) => {
+      if (s.tileKey !== tileKey || s.type === "HARBOR") return;
+      if (isPointInWater(paths, s.lat, s.lng, 55)) {
+        const safe = findSafeLandPoint(b, paths, terr.castleLat ?? b.centerLat, terr.castleLng ?? b.centerLng, 65);
+        s.lat = safe.lat + (Math.random() - 0.5) * 0.0005;
+        s.lng = safe.lng + (Math.random() - 0.5) * 0.0005;
+        if (s.homeLat !== undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+        movedStruct = true;
+      }
+    });
+    if (movedStruct) renderAllStructures();
+
+    // 3. 물 위에 스폰된 몬스터를 육지로 이동
+    state.monsters.forEach((m) => {
+      if (m.tileKey !== tileKey || m.dead) return;
+      if (isPointInWater(paths, m.lat, m.lng, 55)) {
+        const safe = findSafeLandPoint(b, paths, m.lat, m.lng, 65);
+        m.lat = safe.lat; m.lng = safe.lng;
+        m.homeLat = safe.lat; m.homeLng = safe.lng;
+        const mk = monsterMarkers.get(m.id);
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+      }
+    });
   }
 
   /**
@@ -627,8 +684,10 @@ export function initMyWorld() {
         <div class="wm-name-plate ${plateClass}">${badgeText}</div>
       </div>
     `;
+    const castleLat = terr.castleLat ?? b.centerLat;
+    const castleLng = terr.castleLng ?? b.centerLng;
     const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [74, 84], iconAnchor: [37, 48] });
-    const castleMarker = L.marker([b.centerLat, b.centerLng], { icon: castleIcon, zIndexOffset: 500 }).addTo(map);
+    const castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
 
     castleMarker.on("click", (ev) => {
       L.DomEvent.stopPropagation(ev);
@@ -1273,10 +1332,17 @@ export function initMyWorld() {
     const pool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
 
+    const waterPaths = getCachedWaterPaths(tileKey);
     for (let i = existing.length; i < targetCount; i++) {
       const tplKey = pool[Math.floor(Math.random() * pool.length)];
       const tpl = MONSTER_TEMPLATES[tplKey];
-      const pt = randomPointInTile(b, 0.16);
+      let pt = randomPointInTile(b, 0.16);
+      if (waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55)) {
+        for (let tries = 0; tries < 14; tries++) {
+          const cand = randomPointInTile(b, 0.14);
+          if (!isPointInWater(waterPaths, cand.lat, cand.lng, 55)) { pt = cand; break; }
+        }
+      }
       const m = {
         id: `m_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
         tileKey,
@@ -1543,6 +1609,18 @@ export function initMyWorld() {
     if (!res.ok) {
       showBanner(`⚠️ ${res.error}`);
       return;
+    }
+
+    // 육상 시설(무역항 제외)은 물 위에 배치 차단!
+    if (type !== "HARBOR") {
+      const paths = getCachedWaterPaths(clickedTile.key);
+      if (paths.length > 0 && isPointInWater(paths, lat, lng, 45)) {
+        state.structures = state.structures.filter((x) => x.id !== res.structure.id);
+        state.gpBalance += res.costGp;
+        showBanner("⛔ 물(강·바다·호수) 위에는 무역항 외의 육상 시설을 배치할 수 없습니다!", 4500);
+        updateHUD();
+        return;
+      }
     }
 
     // 무역항(HARBOR)은 반드시 실제 물(바다/강/운하) 70m 이내에 접해야 설치 가능 + 배 100% 물 위 수로 경로 바인딩!

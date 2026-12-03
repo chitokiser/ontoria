@@ -352,15 +352,17 @@ export function createTerritoryData(bounds, options = {}) {
 /**
  * 주인이 없는 AI 성 주변에 기본 수비 타워(아처/캐논)와 성 수비 경비병(Knight) 자동 배치
  */
-export function seedAiCastleDefenses(state, terr) {
+export function seedAiCastleDefenses(state, terr, waterPaths = []) {
   if (!terr || terr.ownerId !== null) return;
   const alreadySeeded = state.structures.some((s) => s.tileKey === terr.tileKey && s.isAiDefense);
   if (alreadySeeded) return;
 
   const cfg = AI_CASTLE_DEFENSE_BY_TIER[terr.tier] || AI_CASTLE_DEFENSE_BY_TIER[1];
   const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || 15);
-  const towerR = 0.0011; // 성 주변 약 110m 링
-  const guardR = 0.00075;
+  const cLat = terr.castleLat ?? b.centerLat;
+  const cLng = terr.castleLng ?? b.centerLng;
+  const towerR = 0.00105; // 성 주변 약 105m 링
+  const guardR = 0.0007;
 
   const totalTowers = cfg.archers + cfg.cannons;
   let idx = 0;
@@ -372,8 +374,8 @@ export function seedAiCastleDefenses(state, terr) {
       ownerId: "ai_garrison",
       isAiDefense: true,
       type: "ARCHER",
-      lat: b.centerLat + Math.cos(ang) * towerR,
-      lng: b.centerLng + Math.sin(ang) * towerR,
+      lat: cLat + Math.cos(ang) * towerR,
+      lng: cLng + Math.sin(ang) * towerR,
       hp: 1800 * terr.tier,
       maxHp: 1800 * terr.tier,
       dmg: cfg.towerDmg,
@@ -389,8 +391,8 @@ export function seedAiCastleDefenses(state, terr) {
       ownerId: "ai_garrison",
       isAiDefense: true,
       type: "CANNON",
-      lat: b.centerLat + Math.cos(ang) * towerR,
-      lng: b.centerLng + Math.sin(ang) * towerR,
+      lat: cLat + Math.cos(ang) * towerR,
+      lng: cLng + Math.sin(ang) * towerR,
       hp: 2600 * terr.tier,
       maxHp: 2600 * terr.tier,
       dmg: Math.round(cfg.towerDmg * 1.75),
@@ -406,8 +408,8 @@ export function seedAiCastleDefenses(state, terr) {
       ownerId: "ai_garrison",
       isAiDefense: true,
       type: "GUARD",
-      lat: b.centerLat + Math.cos(ang) * guardR,
-      lng: b.centerLng + Math.sin(ang) * guardR,
+      lat: cLat + Math.cos(ang) * guardR,
+      lng: cLng + Math.sin(ang) * guardR,
       hp: cfg.guardHp,
       maxHp: cfg.guardHp,
       dmg: cfg.guardAtk,

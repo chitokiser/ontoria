@@ -227,6 +227,72 @@ export function findNearestWaterRoute(paths, lat, lng) {
 }
 
 /**
+ * Ray-casting Point-in-Polygon 검사 (닫힌 수면 폴리곤: 한강·호수·저수지 등 판별)
+ */
+function pointInPolygon(lat, lng, poly) {
+  if (!poly || poly.length < 4) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].lng, yi = poly[i].lat;
+    const xj = poly[j].lng, yj = poly[j].lat;
+    const intersect = ((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * 주어진 좌표가 물(수면 폴리곤 내부 또는 강/수로 중심선 bufferM 이내)인지 판정
+ */
+export function isPointInWater(paths, lat, lng, bufferM = 60) {
+  if (!paths || paths.length === 0) return false;
+  for (const path of paths) {
+    if (!path || path.length < 2) continue;
+    // 1. 닫힌 폴리곤(강 수면/호수/연못) 내부 판정
+    const first = path[0], last = path[path.length - 1];
+    const isClosed = distMeters(first.lat, first.lng, last.lat, last.lng) < 40;
+    if (isClosed && pointInPolygon(lat, lng, path)) return true;
+
+    // 2. 강/운하/해안선 선분과의 최단 거리 검사
+    for (let i = 0; i < path.length; i++) {
+      if (distMeters(lat, lng, path[i].lat, path[i].lng) <= bufferM) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 타일 내에서 물이 아닌 안전한 육지 좌표 탐색 (성·타워·몬스터·육상시설용)
+ */
+export function findSafeLandPoint(bounds, paths, preferLat = null, preferLng = null, bufferM = 65) {
+  const lat0 = preferLat ?? bounds.centerLat;
+  const lng0 = preferLng ?? bounds.centerLng;
+  if (!paths || paths.length === 0 || !isPointInWater(paths, lat0, lng0, bufferM)) {
+    return { lat: lat0, lng: lng0 };
+  }
+
+  // 타일 내부 7x7 격자에서 선호 지점에 가장 가까운 안전한 육지 좌표 탐색
+  let best = null;
+  let bestDist = Infinity;
+  const latSpan = bounds.north - bounds.south;
+  const lngSpan = bounds.east - bounds.west;
+  for (let iy = 1; iy <= 7; iy++) {
+    for (let ix = 1; ix <= 7; ix++) {
+      const cLat = bounds.south + (latSpan * iy) / 8;
+      const cLng = bounds.west + (lngSpan * ix) / 8;
+      if (!isPointInWater(paths, cLat, cLng, bufferM)) {
+        const d = distMeters(lat0, lng0, cLat, cLng);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { lat: cLat, lng: cLng };
+        }
+      }
+    }
+  }
+  return best || { lat: lat0, lng: lng0 };
+}
+
+/**
  * 빠른 결정론적 초기 추정 (Overpass 응답 전 즉시 표시용)
  */
 export function getCachedOrDefaultTerrain(tileKey) {
