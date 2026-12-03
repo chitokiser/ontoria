@@ -60,6 +60,12 @@ export const ASSETS = {
   ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
   horseReins: `${IMG_ROOT}worldmap/mounts/horse_reins.png`,
   warhorse: `${IMG_ROOT}worldmap/mounts/warhorse.png`,
+  mountedValkyrie: [
+    `${IMG_ROOT}worldmap/mounts/mounted_valkyrie_1.png`,
+    `${IMG_ROOT}worldmap/mounts/mounted_valkyrie_2.png`
+  ],
+  mobileCannon: `${IMG_ROOT}worldmap/mounts/mobile_cannon.png`,
+  catapult: `${IMG_ROOT}worldmap/mounts/catapult.png`,
   treeStage: (stage) => `${IMG_ROOT}worldmap/tree/${Math.max(1, Math.min(11, stage))}.png`
 };
 
@@ -121,8 +127,12 @@ export const STRUCTURE_SPECS = {
   HARBOR: { type: "HARBOR", name: "무역 항구",   icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,    goldPerMin: 0,   desc: "돈나무 방식 무역 수익: 누군가 새 항구를 개설할 때마다 기존 항구 +150 GP씩 성장!" },
   ARCHER: { type: "ARCHER", name: "아처 타워",   icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
   CANNON: { type: "CANNON", name: "캐논 타워",   icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
-  GUARD:  { type: "GUARD",  name: "기사 경비대", icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "영지를 순찰하며 침입 몬스터와 적을 직접 요격" },
-  SHOP:   { type: "SHOP",   name: "영지 상점",   icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
+  GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
+  GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
+  GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 650,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
+  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 900,  gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 210, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 210m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
+  SHOP:          { type: "SHOP",          name: "영지 상점",       icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
 };
 
 // 돈나무 성장 정책:
@@ -163,8 +173,27 @@ export function hireMinerOnMine(state, structId, myOwnerId) {
 
 export const MAX_GUARD_LEVEL = 10;
 
+export const UNIT_TYPES = ["GUARD", "GUARD_AXE", "GUARD_PALADIN", "MOBILE_CANNON", "CATAPULT"];
+
+export function isAllyCombatUnit(type) {
+  return UNIT_TYPES.includes(type);
+}
+
 export function getGuardStats(guardStruct) {
   const lv = Math.max(1, Math.min(MAX_GUARD_LEVEL, Number(guardStruct?.level || 1)));
+  const t = guardStruct?.type || "GUARD";
+  if (t === "GUARD_AXE") {
+    return { level: lv, dmg: 225 + (lv - 1) * 95, maxHp: 1750 + (lv - 1) * 650, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 260 + lv * 180, visualTier: 2 };
+  }
+  if (t === "GUARD_PALADIN") {
+    return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 2600 + (lv - 1) * 900, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 320 + lv * 200, visualTier: 3 };
+  }
+  if (t === "MOBILE_CANNON") {
+    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 1800 + (lv - 1) * 600, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 400 + lv * 250, visualTier: 0 };
+  }
+  if (t === "CATAPULT") {
+    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 2200 + (lv - 1) * 700, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 500 + lv * 300, visualTier: 0 };
+  }
   return {
     level: lv,
     dmg: 145 + (lv - 1) * 75,
@@ -174,8 +203,8 @@ export function getGuardStats(guardStruct) {
   };
 }
 
-export function getGuardFrameUrl(level, animName, tick) {
-  const tier = level >= 7 ? 3 : level >= 4 ? 2 : 1;
+export function getGuardFrameUrl(level, animName, tick, guardType = "GUARD") {
+  const tier = guardType === "GUARD_PALADIN" ? 3 : guardType === "GUARD_AXE" ? 2 : (level >= 7 ? 3 : level >= 4 ? 2 : 1);
   const g = ASSETS.guardTiers[tier] || ASSETS.guardTiers[1];
   const mapAnim = { idle: "IDLE", walk: "WALK", attack: "ATTACK", hit: "HURT" }[animName] || "IDLE";
   const n = String(tick % 10).padStart(3, "0");
@@ -183,8 +212,8 @@ export function getGuardFrameUrl(level, animName, tick) {
 }
 
 export function upgradeGuardById(state, structId, myOwnerId) {
-  const s = state.structures.find((x) => x.id === structId && x.type === "GUARD" && x.ownerId === myOwnerId);
-  if (!s) return { ok: false, error: "내 경비대를 찾을 수 없습니다." };
+  const s = state.structures.find((x) => x.id === structId && isAllyCombatUnit(x.type) && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "내 병력/공성 병기를 찾을 수 없습니다." };
   const st = getGuardStats(s);
   if (st.level >= MAX_GUARD_LEVEL) return { ok: false, error: `이미 최대 레벨(Lv.${MAX_GUARD_LEVEL})입니다.` };
   if (state.gpBalance < st.upgradeCostGp) return { ok: false, error: `GP가 부족합니다. (필요: ${st.upgradeCostGp.toLocaleString()} GP)` };
@@ -564,6 +593,10 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   const spec = STRUCTURE_SPECS[structType];
   if (!spec) return { ok: false, error: "알 수 없는 시설입니다." };
 
+  if (spec.capitalOnly && !terr.isCapital) {
+    return { ok: false, error: `${spec.name}은(는) 내 본진(수도) 영지에서만 생산할 수 있습니다!` };
+  }
+
   if (structType === "HARBOR") {
     const tMeta = TERRAIN_META[terr.terrainType] || TERRAIN_META.LAND;
     if (!tMeta.canHarbor) {
@@ -596,7 +629,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   }
 
   const mineRes = structType === "MINE" ? rollMineReserveGp() : null;
-  const guardInit = structType === "GUARD" ? getGuardStats({ level: 1 }) : null;
+  const guardInit = isAllyCombatUnit(structType) ? getGuardStats({ type: structType, level: 1 }) : null;
   const newStruct = {
     id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     tileKey,
@@ -608,7 +641,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     harborOrder,
     harborClaimedCount: 0,
     ...(structType === "MINE" ? { reserveMaxGp: mineRes, reserveRemainGp: mineRes, miners: 1 } : {}),
-    ...(structType === "GUARD" ? { hp: guardInit.maxHp, maxHp: guardInit.maxHp, dmg: guardInit.dmg } : {}),
+    ...(guardInit ? { hp: guardInit.maxHp, maxHp: guardInit.maxHp, dmg: guardInit.dmg } : {}),
     level: 1,
     createdAt: Date.now()
   };

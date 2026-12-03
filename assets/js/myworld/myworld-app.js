@@ -51,6 +51,7 @@ import {
   getCastleUpgradeCostGp,
   upgradeCastleOnTile,
   buildBoatAtHarbor,
+  isAllyCombatUnit,
   getGuardStats,
   getGuardFrameUrl,
   upgradeGuardById,
@@ -1003,16 +1004,24 @@ export function initMyWorld() {
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">🏪 상점</div>
         </div>
       `;
-    } else if (s.type === "GUARD") {
-      const frame = getGuardFrameUrl(s.level || 1, "idle", animTick);
-      const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+    } else if (isAllyCombatUnit(s.type)) {
+      const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
+      const frame = s.type === "MOBILE_CANNON"
+        ? ASSETS.mobileCannon
+        : s.type === "CATAPULT"
+          ? ASSETS.catapult
+          : getGuardFrameUrl(s.level || 1, "idle", animTick, s.type);
+      const hpPct = s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100;
+      const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>`;
       const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
+      const spec = STRUCTURE_SPECS[s.type] || { icon: "🛡️", name: "가드" };
+      const lbl = isMine ? `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}` : "🔴 적 경비병";
       html = `
         <div class="wm-marker">
           ${hpBar}
           ${allyRing}
-          <img class="struct-img guard-img ${isMine ? "ally-aura" : ""}" src="${frame}" alt="경비대" />
-          <div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${isMine ? `💚 아군 가드 Lv.${s.level || 1}` : "🔴 적 경비병"}</div>
+          <img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine ? "ally-aura" : ""}" src="${frame}" alt="${spec.name}" />
+          <div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${lbl}</div>
         </div>
       `;
     }
@@ -1165,16 +1174,17 @@ export function initMyWorld() {
           </button>
         </div>
       `;
-    } else if (s.type === "GUARD") {
+    } else if (isAllyCombatUnit(s.type)) {
       const gs = getGuardStats(s);
+      const spec = STRUCTURE_SPECS[s.type];
       infoHtml = `
-        <div>현재 등급: <strong style="color:#fde047;">기사 가드 Lv.${gs.level} / ${MAX_GUARD_LEVEL}</strong> (외형 Tier ${gs.visualTier})</div>
+        <div>현재 등급: <strong style="color:#fde047;">${spec.icon} ${spec.name} Lv.${gs.level} / ${MAX_GUARD_LEVEL}</strong></div>
         <div>공격력: <strong style="color:#fb923c;">⚔️ ${gs.dmg}</strong> · 체력: <strong style="color:#6ee7b7;">❤️ ${gs.maxHp.toLocaleString()}</strong></div>
-        <div style="margin-top:4px;"><small>적 성을 공격할 때 영주와 함께 자동 출동하여 공성전에 참전합니다!</small></div>
+        <div style="margin-top:4px;"><small>${spec.desc}</small></div>
       `;
       actionsHtml += `
         <button class="m-btn gold" id="upgradeGuardBtn" type="button" ${gs.level >= MAX_GUARD_LEVEL ? "disabled" : ""}>
-          ${gs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ 가드 업그레이드 (Lv.${gs.level} → Lv.${gs.level + 1} · ${gs.upgradeCostGp.toLocaleString()} GP)`}
+          ${gs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${gs.level} → Lv.${gs.level + 1} · ${gs.upgradeCostGp.toLocaleString()} GP)`}
         </button>
       `;
     } else {
@@ -1387,7 +1397,7 @@ export function initMyWorld() {
       if (dp <= bestD) { bestD = dp; best = { kind: "player", lat: state.pos.lat, lng: state.pos.lng }; }
     }
     state.structures.forEach((g) => {
-      if (g.type === "GUARD" && g.ownerId === state.userId && (g.hp === undefined || g.hp > 0)) {
+      if (isAllyCombatUnit(g.type) && g.ownerId === state.userId && (g.hp === undefined || g.hp > 0)) {
         const dg = distMeters(lat, lng, g.lat, g.lng);
         if (dg <= bestD) { bestD = dg; best = { kind: "guard", guard: g, lat: g.lat, lng: g.lng }; }
       }
@@ -1635,19 +1645,18 @@ export function initMyWorld() {
 
     if (state.player?.mounted) {
       const gallopCls = isMoving ? "galloping" : "";
+      const frameIdx = isMoving ? (animTick % 2) : 0;
+      const mUrl = ASSETS.mountedValkyrie[frameIdx] || ASSETS.mountedValkyrie[0];
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker">
-            <div class="mounted-wrap ${gallopCls}" style="${flipStyle}">
-              <img class="mounted-rider ${hasGreen ? "green-aura" : ""}" src="${url}" alt="발키리" />
-              <img class="warhorse-img" src="${ASSETS.warhorse}" alt="군마" />
-            </div>
+            <img class="mounted-sprite ${gallopCls} ${hasGreen ? "green-aura" : ""}" src="${mUrl}" style="${flipStyle}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
         `,
         iconSize: [96, 94],
-        iconAnchor: [48, 74]
+        iconAnchor: [48, 72]
       });
     }
 
@@ -2036,13 +2045,14 @@ export function initMyWorld() {
           }
           entry.extraMarker.setLatLng([ss.lat, ss.lng]);
         }
-      } else if (s.type === "GUARD") {
+      } else if (isAllyCombatUnit(s.type)) {
         const isMine = s.ownerId === state.userId;
+        const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
         let gAnim = "idle";
         const GUARD_STEP_M = (20000 / 3600) * 0.16; // 약 20 km/h (0.89 m/tick)
 
         if (!isMine) {
-          // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드) 또는 공성 경보 시 밀착(24m) 교전!
+          // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드/공성병기) 또는 공성 경보 시 밀착(24m) 교전!
           const foe = findNearestHostileToEnemy(s.lat, s.lng, s.aggro ? 1500 : 100);
           if (foe) {
             if (foe.dist <= 100) s.aggro = true;
@@ -2065,30 +2075,56 @@ export function initMyWorld() {
             }
           }
         } else {
-          // 내 경비대: 캐슬 공성 중이면 자동 출동하여 적 경비병/성 공격, 종료 시 원래 위치로 복귀!
+          // 내 경비대(창기병/도끼광전사/성기사) & 본진 공성병기(이동식 대포/투석기): 공성 시 자동 출동!
           const gs = getGuardStats(s);
+          const spec = STRUCTURE_SPECS[s.type];
           if (!s.maxHp) { s.maxHp = gs.maxHp; s.hp = gs.maxHp; }
           if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
           const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
           if (siegeTerr && siegeTerr.ownerId !== state.userId) {
-            const cLat = siegeTerr.bounds.centerLat;
-            const cLng = siegeTerr.bounds.centerLng;
+            const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
+            const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
-            if (dCastle > 36) {
-              const ratio = Math.min(1, 2.2 / dCastle);
+            const stopRange = s.type === "CATAPULT" ? 195 : s.type === "MOBILE_CANNON" ? 140 : 36;
+            const marchStep = isSiegeEngine ? 1.45 : 2.2;
+            if (dCastle > stopRange) {
+              const ratio = Math.min(1, marchStep / dCastle);
               s.lat += (cLat - s.lat) * ratio;
               s.lng += (cLng - s.lng) * ratio;
               entry.marker.setLatLng([s.lat, s.lng]);
               gAnim = "walk";
             } else {
               gAnim = "attack";
-              if (now - entry.lastShotAt >= 1450) {
+              const cd = spec?.cooldownMs || 1450;
+              if (now - entry.lastShotAt >= cd) {
                 entry.lastShotAt = now;
-                siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - gs.dmg);
-                spawnSlashArc(cLat, cLng);
-                floatText(cLat, cLng, `🛡️아군가드Lv.${gs.level} -${gs.dmg}`, "#67e8f9");
-                if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
-                else renderTerritoryTile(siegeTerr.tileKey);
+                const siegeMult = s.type === "CATAPULT" ? 2.5 : s.type === "MOBILE_CANNON" ? 1.8 : 1.0;
+                const finalDmg = Math.round(gs.dmg * siegeMult);
+                if (isSiegeEngine) {
+                  // 대포 포탄 / 투석기 불타는 거석 발사 연출!
+                  const a = map.latLngToContainerPoint([s.lat, s.lng]);
+                  const b = map.latLngToContainerPoint([cLat, cLng]);
+                  const proj = document.createElement("div");
+                  proj.className = s.type === "CATAPULT" ? "boulder-proj" : "cannon-proj";
+                  proj.style.cssText = `left:${a.x}px;top:${a.y}px;`;
+                  map.getContainer().appendChild(proj);
+                  requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b.x}px`; proj.style.top = `${b.y}px`; }));
+                  SFX.cannon();
+                  setTimeout(() => {
+                    proj.remove();
+                    spawnBurst(cLat, cLng, s.type === "CATAPULT" ? "#f97316" : "#fde047", s.type === "CATAPULT" ? 140 : 100);
+                    siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - finalDmg);
+                    floatText(cLat, cLng, `${spec.icon}${spec.name} -${finalDmg}`, "#fde047");
+                    if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
+                    else renderTerritoryTile(siegeTerr.tileKey);
+                  }, s.type === "CATAPULT" ? 560 : 480);
+                } else {
+                  siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - finalDmg);
+                  spawnSlashArc(cLat, cLng);
+                  floatText(cLat, cLng, `${spec.icon}아군Lv.${gs.level} -${finalDmg}`, "#67e8f9");
+                  if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
+                  else renderTerritoryTile(siegeTerr.tileKey);
+                }
               }
             }
           } else {
@@ -2104,18 +2140,23 @@ export function initMyWorld() {
             }
           }
         }
-        const gUrl = getGuardFrameUrl(s.level || 1, gAnim, animTick);
+        const gUrl = s.type === "MOBILE_CANNON"
+          ? ASSETS.mobileCannon
+          : s.type === "CATAPULT"
+            ? ASSETS.catapult
+            : getGuardFrameUrl(s.level || 1, gAnim, animTick, s.type);
         const hpPct = s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100;
         const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>`;
         const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
+        const spec = STRUCTURE_SPECS[s.type] || { icon: "🛡️", name: "가드" };
         const guardLabel = isMine
-          ? (state.activeSiegeTileKey ? `⚔️ [아군] 가드 Lv.${s.level || 1}` : `💚 아군 가드 Lv.${s.level || 1}`)
+          ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
           : "🔴 적 경비병";
         entry.marker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img guard-img ${isMine ? "ally-aura" : ""}" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
-          iconSize: [56, 62],
-          iconAnchor: [28, 52]
+          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine ? "ally-aura" : ""}" src="${gUrl}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+          iconSize: [58, 64],
+          iconAnchor: [29, 54]
         }));
       }
 
@@ -2639,7 +2680,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, SHOP: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0, SHOP: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -2666,14 +2707,15 @@ export function initMyWorld() {
       buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
         const disabledHarbor = sp.type === "HARBOR" && !tMeta.canHarbor;
+        const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
         const isMax = curCnt >= sp.maxPerTile;
         return `
           <div class="gear-row">
             <div>
               <strong>${sp.icon} ${sp.name} (${curCnt}/${sp.maxPerTile})</strong><br>
-              <small>${disabledHarbor ? "🌊 바다/강 인접 영지 전용" : sp.desc}</small>
+              <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP`}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP`}</button>
           </div>
         `;
       }).join("");
