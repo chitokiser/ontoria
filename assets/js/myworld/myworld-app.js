@@ -614,7 +614,7 @@ export function initMyWorld() {
       html = `
         <div class="wm-marker">
           <img class="struct-img tree-img" src="${evo.img}" alt="돈나무" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">Lv.${evo.stage} (${evo.valueMult}x)</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">Lv.${evo.stage} (+${evo.growthGp.toLocaleString()} GP)</div>
         </div>
       `;
     } else if (s.type === "MINE") {
@@ -723,7 +723,7 @@ export function initMyWorld() {
     if (s.type === "TREE") {
       const evo = getTreeEvolution(s.plantOrder, state.globalTreeCount);
       const gpm = (spec.gpPerMin * evo.valueMult).toFixed(1);
-      showBanner(`🌳 돈나무 Lv.${evo.stage} (#${s.plantOrder}번째 식재) · 후속 식재 +${evo.afterCount}그루 · 가치 ${evo.valueMult}배 (분당 ${gpm} GP)${evo.nextNeed > 0 ? ` · 다음 단계까지 ${evo.nextNeed}그루` : " · MAX 단계!"}`, 5500);
+      showBanner(`🌳 돈나무 Lv.${evo.stage} · 누적 성장 +${evo.growthGp.toLocaleString()} GP (후속 묘목 구매 ${evo.afterCount}회 × 100 GP) · 분당 ${gpm} GP${evo.nextNeedGp > 0 ? ` · 다음 단계까지 +${evo.nextNeedGp.toLocaleString()} GP` : " · MAX 단계!"}`, 5500);
     } else if (s.type === "MINE") {
       showBanner(`⛏️ 금광 (광부 자동 채굴 중) · 분당 ${spec.gpPerMin} GP / ${spec.goldPerMin} G 생산`);
     } else if (s.type === "HARBOR") {
@@ -1220,12 +1220,6 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} GP`, "#fde047");
     }
 
-    // World activity simulation: other players planting trees globally appreciates earlier trees!
-    if (Math.random() < 0.45) {
-      state.globalTreeCount += 1;
-      state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-    }
-
     updateHUD();
     saveLocal();
   }
@@ -1711,7 +1705,7 @@ export function initMyWorld() {
     if (!res.ok) return showBanner(`⚠️ ${res.error}`);
     SFX.coin();
     state.structures.filter((s) => s.type === "TREE").forEach((s) => renderSingleStructure(s));
-    showBanner(`🌳 돈나무 식재 완료! (#${res.structure.plantOrder}번째)`);
+    showBanner(`🌳 돈나무 묘목 구매·식재 완료 (-1,000 GP) · 기존 돈나무 모두 +100 GP씩 성장!`);
     updateHUD();
     saveLocal();
   };

@@ -124,7 +124,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 
 | 시설 | 영지당 최대 수량 | 기본 지급 | 건설 비용 (GP) | 주요 역할 |
 |---|---|---|---|---|
-| 🌳 돈나무 (Money Tree) | **50그루** | 점령 시 5그루 | 200 GP | 지속 수익 + 후속 식재 시 가치/이미지 단계 상승 |
+| 🌳 돈나무 묘목 (Money Tree) | **50그루** | 점령 시 5그루 (미성장) | **1,000 GP** | 상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 **+100 GP씩** 성장 (`1.png`~`11.png`) |
 | ⛏️ 금광 (Gold Mine) | **4개** | 점령 시 1개 | 500 GP | 광부(Villager) 자동 채굴, 높은 GP/골드 수익 |
 | ⚓ 항구 (Harbor) | **2개** (바다/해안 인접) | - | 800 GP | 무역선 자동 운항, 지속 무역 GP 수익 |
 | 🏹 아처 타워 | **6개** | - | 300 GP | 빠른 연사 방어 (사거리 180m) |
@@ -132,16 +132,17 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 🛡️ 경비대 (Knight) | **6명** | - | 350 GP | 영지 순찰 및 침입자 자동 근접 요격 |
 | 🏪 상점 (Shop) | **1개** | - | 1,000 GP | 영지 내 거래 보너스 및 패시브 GP 수익 |
 
-### 5.2 돈나무 가치 상승 & 이미지 단계 변화 (`1.png` ~ `11.png`)
+### 5.2 돈나무 성장 정책 & 이미지 단계 변화 (`1.png` ~ `11.png`)
 
-- 모든 돈나무는 월드 전체 식재 순번 `plantOrder`를 부여받습니다.
-- 전체 월드(다른 유저 포함)에 새 돈나무가 심어질수록 먼저 심은 나무의 `afterCount = globalTreeCount - tree.plantOrder`가 증가합니다.
-- 단계(`stage`, 1~11) 계산 공식:
+- **신규 영지 점령 시 미성장:** 유저가 신규 영지를 점령해 자동 설치되는 기본 돈나무 5그루는 글로벌 구매 순번(`globalTreeCount`)을 증가시키지 않으므로, 영지 점령만으로는 기존 돈나무가 성장하지 않습니다.
+- **상점 묘목 구매 시 `+100 GP` 성장:** 나를 포함한 **누군가가 상점에서 `1,000 GP`를 지불하고 새 돈나무 묘목을 구매·식재할 때마다**, 그 이전에 심어진 모든 기존 돈나무의 가치가 **`+100 GP`씩** 성장합니다.
+- 단계(`stage`, 1~11) 및 성장 가치 공식:
   ```js
-  // 후속 식재 나무가 늘수록 1단계 -> 11단계로 진화
-  const THRESHOLDS = [0, 3, 8, 15, 25, 40, 60, 85, 115, 150, 200];
+  // afterCount = globalPurchasedTreeCount - tree.plantOrder
+  // growthGp   = afterCount * 100   (신규 묘목 1,000 GP 구매 1회당 +100 GP 성장)
+  const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
   // stage = 1..11 -> 이미지: assets/images/worldmap/tree/{stage}.png
-  // 수익 배율: 1 + (stage - 1) * 0.25  (1.0x ~ 3.5x)
+  // 수익 배율: 1 + growthGp / 1000
   ```
 
 ---
@@ -213,4 +214,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.1` | 문서 정책 | 기획·정책 변경 시 `docs/MYWORLD_DEV_GUIDE.md` 필수 동기화 규칙, 체크리스트, Changelog 및 에이전트 룰(`.agents/rules/myworld-doc-sync.md`) 도입 | `docs/MYWORLD_DEV_GUIDE.md`, `DEVELOPMENT_GUIDE.md`, `.agents/rules/myworld-doc-sync.md` |
 | 2026-12-03 | `v2.0.2` | 최적화/비주얼 | 미점령 영지 리소스 최적화(전장의 안개: 첫 점령 전 시작 1칸만 로드, 이후 내 영지+8방향 인접 타일만 표시, 미점령 타일 몬스터/타 유저 시설은 진입 시 지연 로드) + 성(Castle) PNG 외곽 배경 투명 처리 | `assets/js/myworld/myworld-app.js`, `assets/js/myworld/territory-engine.js`, `assets/images/towers/중세 판타지 성채 게임 아이콘.png`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.3` | 공성 밸런스 | 캐슬 체력 대폭 상향(AI T1 6,000 ~ T5 95,000 HP / 타 유저 12,000+8,000×T) + 주인 없는 AI 성에도 티어별 기본 수비 타워(아처/캐논)와 경비병(Knight) 자동 배치 및 플레이어 반격 전투 구현 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.0.4` | 돈나무 정책 | 신규 영지 점령만으로 돈나무가 성장하지 않도록 변경(임의 자동 성장 시뮬레이션도 제거). 상점 묘목 가격 `200 → 1,000 GP` 상향 및 나를 포함한 누군가가 1,000 GP로 새 묘목 구매 시 기존 모든 돈나무가 `+100 GP`씩 성장하도록 공식·RPC·DB 동기화 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `supabase/myworld_renewal.sql`, `docs/MYWORLD_DEV_GUIDE.md` |
 

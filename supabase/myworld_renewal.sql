@@ -134,7 +134,7 @@ begin
     insert into public.myworld_territories (tile_key, z, x, y, owner_id, owner_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, conquered_at)
     values (p_tile_key, 15, p_x, p_y, v_uid, v_nick, v_is_capital, coalesce(p_terrain, 'LAND'), greatest(1, least(5, 1 + (v_owned_count / 2))), 2000, 2000, now());
 
-    -- Auto-install starter 5 Money Trees + 1 Gold Mine
+    -- Auto-install starter 5 Money Trees + 1 Gold Mine (점령 지급 나무는 구매 시퀀스를 올리지 않아 기존 나무를 성장시키지 않음)
     for v_i in 1..5 loop
       v_angle := (v_i - 1) * (2 * pi() / 5);
       insert into public.myworld_structures (tile_key, owner_id, struct_type, lat, lng, plant_order)
@@ -142,7 +142,7 @@ begin
         p_tile_key, v_uid, 'TREE',
         p_center_lat + cos(v_angle) * 0.0014,
         p_center_lng + sin(v_angle) * 0.0014,
-        nextval('public.myworld_tree_order_seq')
+        coalesce((select last_value from public.myworld_tree_order_seq where is_called), 0)
       );
     end loop;
 
@@ -226,7 +226,7 @@ begin
   end if;
 
   v_cost := case p_struct_type
-    when 'TREE' then 200
+    when 'TREE' then 1000
     when 'MINE' then 500
     when 'HARBOR' then 800
     when 'ARCHER' then 300

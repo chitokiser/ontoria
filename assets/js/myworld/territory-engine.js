@@ -109,30 +109,35 @@ export const TIER_MONSTERS = {
 
 // 영지당 건설 제한 및 비용 (GP)
 export const STRUCTURE_SPECS = {
-  TREE:   { type: "TREE",   name: "돈나무",     icon: "🌳", maxPerTile: 50, costGp: 200,  gpPerMin: 2.0, goldPerMin: 40,  desc: "다른 유저가 나무를 심을수록 먼저 심은 나무의 가치와 이미지(1~11단계)가 상승!" },
-  MINE:   { type: "MINE",   name: "금광",       icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "광부가 자동 채굴하여 지속 GP·골드 수익 생산 (영지당 최대 4개)" },
-  HARBOR: { type: "HARBOR", name: "무역 항구",  icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 11.0, goldPerMin: 220, desc: "바다/강 인접 영지에 건설하여 무역선으로 지속 무역 수익 획득" },
-  ARCHER: { type: "ARCHER", name: "아처 타워",  icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
-  CANNON: { type: "CANNON", name: "캐논 타워",  icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
+  TREE:   { type: "TREE",   name: "돈나무 묘목", icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 2.0, goldPerMin: 40,  desc: "상점 1,000 GP 구매 시 이전에 심어진 모든 돈나무가 +100 GP씩 성장! (1~11단계 진화)" },
+  MINE:   { type: "MINE",   name: "금광",        icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "광부가 자동 채굴하여 지속 GP·골드 수익 생산 (영지당 최대 4개)" },
+  HARBOR: { type: "HARBOR", name: "무역 항구",   icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 11.0, goldPerMin: 220, desc: "바다/강 인접 영지에 건설하여 무역선으로 지속 무역 수익 획득" },
+  ARCHER: { type: "ARCHER", name: "아처 타워",   icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
+  CANNON: { type: "CANNON", name: "캐논 타워",   icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
   GUARD:  { type: "GUARD",  name: "기사 경비대", icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "영지를 순찰하며 침입 몬스터와 적을 직접 요격" },
-  SHOP:   { type: "SHOP",   name: "영지 상점",  icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
+  SHOP:   { type: "SHOP",   name: "영지 상점",   icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
 };
 
-// 돈나무 후속 식재 수에 따른 단계 (1..11) 및 수익 배율
-const TREE_STAGE_THRESHOLDS = [0, 2, 5, 10, 18, 28, 42, 60, 82, 110, 150];
+// 돈나무 성장 정책:
+// - 신규 영지 점령으로 자동 설치되는 기본 돈나무는 기존 나무를 성장시키지 않음
+// - 나를 포함한 누군가가 상점에서 1,000 GP로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +100 GP씩 성장
+export const TREE_PURCHASE_COST_GP = 1000;
+export const TREE_GROWTH_PER_PURCHASE_GP = 100;
+const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
 
 export function getTreeEvolution(plantOrder, globalTreeCount) {
-  const afterCount = Math.max(0, (globalTreeCount || 1) - (plantOrder || 1));
+  const afterCount = Math.max(0, (globalTreeCount || 0) - (plantOrder || 0));
+  const growthGp = afterCount * TREE_GROWTH_PER_PURCHASE_GP;
   let stage = 1;
-  for (let i = TREE_STAGE_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (afterCount >= TREE_STAGE_THRESHOLDS[i]) {
+  for (let i = TREE_STAGE_GROWTH_GP.length - 1; i >= 0; i--) {
+    if (growthGp >= TREE_STAGE_GROWTH_GP[i]) {
       stage = i + 1;
       break;
     }
   }
-  const valueMult = Number((1 + (stage - 1) * 0.25).toFixed(2));
-  const nextNeed = stage < 11 ? TREE_STAGE_THRESHOLDS[stage] - afterCount : 0;
-  return { stage, afterCount, valueMult, nextNeed, img: ASSETS.treeStage(stage) };
+  const valueMult = Number((1 + growthGp / 1000).toFixed(2));
+  const nextNeedGp = stage < 11 ? TREE_STAGE_GROWTH_GP[stage] - growthGp : 0;
+  return { stage, afterCount, growthGp, valueMult, nextNeedGp, img: ASSETS.treeStage(stage) };
 }
 
 export function getSpriteFrameUrl(cfg, animName, tick) {
@@ -334,9 +339,10 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
       const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z);
       const latR = (b.north - b.south) * 0.22;
       const lngR = (b.east - b.west) * 0.22;
+      // 신규 영지 점령 기본 돈나무 5그루는 globalTreeCount를 올리지 않음 (상점 1,000 GP 구매 시에만 +100 GP씩 성장)
+      const currentPurchasedOrder = state.globalTreeCount || 0;
       for (let i = 0; i < 5; i++) {
         const ang = (i * Math.PI * 2) / 5;
-        state.globalTreeCount = (state.globalTreeCount || 0) + 1;
         state.structures.push({
           id: `st_${Date.now()}_t_${i}_${Math.random().toString(36).slice(2, 6)}`,
           tileKey,
@@ -344,7 +350,7 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
           type: "TREE",
           lat: b.centerLat + Math.cos(ang) * latR,
           lng: b.centerLng + Math.sin(ang) * lngR,
-          plantOrder: state.globalTreeCount,
+          plantOrder: currentPurchasedOrder,
           level: 1,
           createdAt: Date.now()
         });
@@ -487,8 +493,9 @@ export function seedRivalTerritory(state, bounds, rivalId, rivalName, tier = 2) 
   // 타 유저 영지에는 돈나무 4그루, 금광 1개, 아처타워 1개, 경비대 2명이 배치되어 있음
   const latR = (bounds.north - bounds.south) * 0.2;
   const lngR = (bounds.east - bounds.west) * 0.2;
+  // 타 유저 영지 시드 돈나무도 globalTreeCount를 임의로 올리지 않음
+  const curOrder = state.globalTreeCount || 0;
   for (let i = 0; i < 4; i++) {
-    state.globalTreeCount = (state.globalTreeCount || 0) + 1;
     const ang = (i * Math.PI * 2) / 4;
     state.structures.push({
       id: `rival_${bounds.key}_t_${i}`,
@@ -497,7 +504,7 @@ export function seedRivalTerritory(state, bounds, rivalId, rivalName, tier = 2) 
       type: "TREE",
       lat: bounds.centerLat + Math.cos(ang) * latR,
       lng: bounds.centerLng + Math.sin(ang) * lngR,
-      plantOrder: state.globalTreeCount,
+      plantOrder: curOrder,
       level: 1,
       createdAt: Date.now() - 3600000
     });

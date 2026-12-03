@@ -323,7 +323,7 @@
 
   <!-- Bottom-Center Combat & Quick Build Dock -->
   <div class="skill-dock">
-    <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 식재 (200 GP)">🌳<span class="slot-badge blue">50</span></button>
+    <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 GP / 기존 나무 +100 GP 성장)">🌳<span class="slot-badge blue">50</span></button>
     <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 GP)">⛏️<span class="slot-badge blue">4</span></button>
     <button class="slot-btn" data-skill="slash" type="button" title="⚔️ 발키리 베기 (기본 공격)">⚔️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="lightning" type="button" title="⚡ 천둥 창격 (MP 18)">⚡<span class="slot-cd-txt"></span></button>
@@ -388,7 +388,7 @@
       <div class="info-box">
         <strong>1. 영지 정복 &amp; 수도(본진):</strong> 접속한 GPS 위치의 T1 성을 공격해 점령하면 본진으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다.<br><br>
         <strong>2. 인접 영지 확장 &amp; PvP 점령:</strong> 내 영지와 인접한 AI 영지(티어 점진 상승) 또는 다른 유저 영지로 이동해 사냥·점령할 수 있습니다. 타 유저 영지를 점령하면 그 영지의 <strong>모든 자원(돈나무·금광·타워·항구)이 내 소유</strong>가 됩니다.<br><br>
-        <strong>3. 돈나무 가치 진화:</strong> 한 영지당 <strong>돈나무 최대 50그루, 금광 최대 4개</strong>. 다른 유저가 나무를 심을수록 먼저 심은 나무의 가치가 오르고 이미지가 <code>1.png → 11.png</code>로 진화합니다.<br><br>
+        <strong>3. 돈나무 성장 정책:</strong> 한 영지당 <strong>돈나무 최대 50그루, 금광 최대 4개</strong>. 신규 영지 점령만으로는 성장하지 않으며, 나를 포함한 누군가가 상점에서 <strong>1,000 GP</strong>로 새 묘목을 구매할 때마다 기존 돈나무가 <strong>+100 GP씩</strong> 성장하며 이미지가 <code>1.png → 11.png</code>로 진화합니다.<br><br>
         <strong>4. 바다·강·호수 &amp; 항구 무역:</strong> 바다(해안) 또는 강 인접 영지에는 항구를 세워 무역선으로 지속 GP를 벌 수 있습니다.<br><br>
         <strong>5. GPS 현장 2배 버프:</strong> 실제 내 GPS 위치의 영지 안에서 전투하면 <strong>전투력이 2배</strong> 상승합니다.<br><br>
         <strong>6. 타일 공식 (Zoom 15):</strong> <code>(40,075,016.686 × cos(위도)) / 2^15</code> ≈ 1.22 km × 1.22 km.<br>
@@ -399,7 +399,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203c";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203d";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
