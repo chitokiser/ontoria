@@ -132,6 +132,8 @@ export function initMyWorld() {
     selectedTileKey: null,
     activeRpgTab: "stats",
     placementMode: null, // { type } when user is picking exact (lat, lng) inside owned territory
+    inCombatUntil: 0,
+    lastRegenAt: Date.now(),
     lastIncomeTick: Date.now()
   };
 
@@ -504,13 +506,41 @@ export function initMyWorld() {
     attackCastle(tileKey);
   }
 
+  function triggerTerritoryAggro(tileKey) {
+    let alerted = 0;
+    state.monsters.forEach((m) => {
+      if (m.tileKey === tileKey && !m.dead && !m.aggro) {
+        m.aggro = true;
+        alerted++;
+      }
+    });
+    state.structures.forEach((s) => {
+      if (s.tileKey === tileKey && s.ownerId !== state.userId && s.type === "GUARD" && !s.aggro) {
+        s.aggro = true;
+        alerted++;
+      }
+    });
+    if (alerted > 0) {
+      showBanner(`🚨 공성 경보! 영지 내 모든 경비병과 몬스터(${alerted}기)가 당신을 공격합니다!`, 4500);
+    }
+  }
+
   function attackCastle(tileKey, skillMult = 1.0) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
 
+    state.inCombatUntil = Date.now() + 6500;
+    // 캐슬 공격 시 해당 영지 내 모든 가드와 몬스터가 플레이어를 추격·공격!
+    triggerTerritoryAggro(tileKey);
+
+    const aliveDefenders = state.structures.filter(
+      (s) => s.tileKey === tileKey && s.ownerId !== state.userId && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
+    ).length;
+
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16));
+    const shieldMult = aliveDefenders > 0 ? 0.5 : 1.0; // 수비대 생존 시 캐슬 피해 50% 감소
+    const dmg = Math.max(10, Math.round(derived.atk * skillMult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     terr.castleHp = Math.max(0, terr.castleHp - dmg);
     state.pos.anim = "attack";
@@ -519,7 +549,8 @@ export function initMyWorld() {
     SFX[isCrit ? "crit" : "slash"]();
     shakeMap(isCrit);
     spawnBurst(terr.bounds.centerLat, terr.bounds.centerLng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 120 : 80);
-    floatText(terr.bounds.centerLat, terr.bounds.centerLng, `${isCrit ? "CRIT! " : ""}-${dmg}`, isCrit ? "#fde047" : "#fb7185");
+    const shieldTag = aliveDefenders > 0 ? " 🛡️방어막" : "";
+    floatText(terr.bounds.centerLat, terr.bounds.centerLng, `${isCrit ? "CRIT! " : ""}-${dmg}${shieldTag}`, isCrit ? "#fde047" : "#fb7185");
 
     if (terr.castleHp <= 0) {
       completeConquest(tileKey);
@@ -774,18 +805,33 @@ export function initMyWorld() {
 
   function hurtPlayer(rawDmg, sourceLabel) {
     if (!state.player) return;
+    state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
-    const dmg = Math.max(8, Math.round(rawDmg - derived.def * 0.35));
+    const dmg = Math.max(15, Math.round(rawDmg - derived.def * 0.3));
     state.player.hp = Math.max(0, state.player.hp - dmg);
     state.pos.anim = "hit";
-    state.pos.animUntil = Date.now() + 260;
+    state.pos.animUntil = Date.now() + 280;
+    playTone(150, 0.11, "sawtooth", 0.14, 0, 65);
+    shakeMap(false);
     floatText(state.pos.lat, state.pos.lng, `${sourceLabel} -${dmg}`, "#fb7185");
+    updateHUD();
+
     if (state.player.hp <= 0) {
-      // 후퇴 및 회복
-      state.player.hp = Math.round(derived.maxHp * 0.6);
+      // 사망 및 후퇴 (어그로 해제 + HP 50% 부활)
+      state.player.hp = Math.round(derived.maxHp * 0.5);
       state.pos.targetLat = null;
       state.pos.targetLng = null;
-      showBanner("🩸 성 수비대의 반격으로 후퇴했습니다! 💚 포션 회복 및 장비 강화 후 다시 도전하세요.", 5000);
+      state.monsters.forEach((m) => { m.aggro = false; });
+      state.structures.forEach((s) => { s.aggro = false; });
+      const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+      const terr = state.territories[curTile.key];
+      if (terr?.bounds) {
+        state.pos.lat = terr.bounds.south + (terr.bounds.north - terr.bounds.south) * 0.1;
+        state.pos.lng = terr.bounds.west + (terr.bounds.east - terr.bounds.west) * 0.1;
+        if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+      }
+      showBanner("💀 전투 불능! 영지 외곽으로 후퇴했습니다. 💚 포션 회복·스탯 투자·장비 인챈트 후 재도전하세요!", 6000);
+      updateHUD();
     }
   }
 
@@ -910,6 +956,8 @@ export function initMyWorld() {
     const raw = derived.atk * skillMult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
 
+    state.inCombatUntil = Date.now() + 6500;
+    m.aggro = true;
     m.hp -= dmg;
     m.anim = "hit";
     m.animUntil = Date.now() + 300;
@@ -1198,10 +1246,17 @@ export function initMyWorld() {
       playerMarker.setIcon(buildPlayerIcon());
     }
 
-    // 2. Passive HP/MP regen
+    // 2. Passive HP/MP regen (1초 주기: 전투 중 HP 자연회복 중단, MP 소량 회복)
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
-    if (state.player.hp < derived.maxHp) state.player.hp = Math.min(derived.maxHp, state.player.hp + 12);
-    if (state.player.mp < derived.maxMp) state.player.mp = Math.min(derived.maxMp, state.player.mp + 8);
+    if (now - state.lastRegenAt >= 1000) {
+      state.lastRegenAt = now;
+      if (now > state.inCombatUntil && state.player.hp < derived.maxHp) {
+        state.player.hp = Math.min(derived.maxHp, state.player.hp + 12);
+      }
+      if (state.player.mp < derived.maxMp) {
+        state.player.mp = Math.min(derived.maxMp, state.player.mp + 5);
+      }
+    }
 
     // 3. Animate Miners, Guards, Trade Ships & Tower Auto-Defense
     state.structures.forEach((s) => {
@@ -1222,8 +1277,31 @@ export function initMyWorld() {
         const slng = s.lng + Math.cos(entry.angle) * 0.00075;
         entry.extraMarker.setLatLng([slat, slng]);
       } else if (s.type === "GUARD") {
-        const gUrl = getSpriteFrameUrl(ASSETS.guard, "walk", animTick);
         const isMine = s.ownerId === state.userId;
+        let gAnim = "idle";
+        // 적 성 경비병: 어그로 상태거나 240m 이내 접근 시 플레이어를 직접 추격·공격!
+        if (!isMine) {
+          const distToPlayer = distMeters(s.lat, s.lng, state.pos.lat, state.pos.lng);
+          if (distToPlayer <= 240) s.aggro = true;
+          if (s.aggro) {
+            if (distToPlayer > 70) {
+              const ratio = Math.min(1, 18 / distToPlayer);
+              s.lat += (state.pos.lat - s.lat) * ratio;
+              s.lng += (state.pos.lng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+            } else {
+              gAnim = "attack";
+              if (now - entry.lastShotAt >= 1500) {
+                entry.lastShotAt = now;
+                hurtPlayer(s.dmg || 120, "🛡️경비병");
+              }
+            }
+          }
+        } else {
+          gAnim = "walk";
+        }
+        const gUrl = getSpriteFrameUrl(ASSETS.guard, gAnim, animTick);
         const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
         entry.marker.setIcon(L.divIcon({
           className: "",
@@ -1251,27 +1329,44 @@ export function initMyWorld() {
         }
       }
 
-      // 2) AI / 타 유저 수비 타워 & 경비병: 접근한 플레이어(발키리)에게 실제 반격 사격!
-      if ((s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && s.ownerId !== state.userId) {
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 내 플레이어에게 실제 반격 사격!
+      if ((s.type === "ARCHER" || s.type === "CANNON") && s.ownerId !== state.userId) {
         const spec = STRUCTURE_SPECS[s.type];
-        const cd = s.type === "CANNON" ? 3800 : s.type === "ARCHER" ? 2300 : 1900;
-        const range = s.type === "GUARD" ? 165 : spec.rangeM;
+        const cd = s.type === "CANNON" ? 3200 : 1900;
+        const range = s.type === "CANNON" ? 320 : 280;
         if (now - entry.lastShotAt >= cd && distMeters(s.lat, s.lng, state.pos.lat, state.pos.lng) <= range) {
           entry.lastShotAt = now;
-          if (s.type === "GUARD") {
-            hurtPlayer(s.dmg || 45, "🛡️");
-          } else {
-            fireEnemyTowerAtPlayer(s);
-          }
+          fireEnemyTowerAtPlayer(s);
         }
       }
     });
 
-    // 4. Monster animations & counter-attack if close
+    // 4. Monster AI: 어그로/근접 시 플레이어를 적극 추격하고 실제 데미지 반격!
     state.monsters.forEach((m) => {
       if (m.dead) return;
-      if (now > m.animUntil && m.anim !== "idle") m.anim = "idle";
       const mk = monsterMarkers.get(m.id);
+      if (now >= m.frozenUntil) {
+        const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+        if (d <= 200) m.aggro = true;
+        if (m.aggro) {
+          if (d > 68) {
+            const ratio = Math.min(1, 16 / d);
+            m.lat += (state.pos.lat - m.lat) * ratio;
+            m.lng += (state.pos.lng - m.lng) * ratio;
+            if (mk) mk.setLatLng([m.lat, m.lng]);
+            if (now > m.animUntil) m.anim = "walk";
+          } else if (now - m.lastAtkAt >= 1650) {
+            m.lastAtkAt = now;
+            m.anim = "attack";
+            m.animUntil = now + 450;
+            hurtPlayer(m.tpl.atk, "👹");
+          }
+        } else if (now > m.animUntil && m.anim !== "idle") {
+          m.anim = "idle";
+        }
+      } else if (now > m.animUntil && m.anim !== "idle") {
+        m.anim = "idle";
+      }
       if (mk) mk.setIcon(buildMonsterIcon(m));
     });
 

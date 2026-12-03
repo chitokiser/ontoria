@@ -58,42 +58,42 @@ export const ASSETS = {
 
 export const MONSTER_TEMPLATES = {
   goblin: {
-    tier: 1, name: "T1 고블린 척후병", hp: 380, atk: 28, def: 8, exp: 95, gold: 65, gp: 8, size: 46,
+    tier: 1, name: "T1 고블린 척후병", hp: 1400, atk: 115, def: 25, exp: 130, gold: 85, gp: 10, size: 46,
     path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   kobold: {
-    tier: 1, name: "T1 코볼트 약탈자", hp: 460, atk: 34, def: 12, exp: 115, gold: 80, gp: 10, size: 48,
+    tier: 1, name: "T1 코볼트 약탈자", hp: 1750, atk: 135, def: 32, exp: 160, gold: 105, gp: 12, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc: {
-    tier: 2, name: "T2 오크 전사", hp: 1150, atk: 75, def: 32, exp: 230, gold: 155, gp: 18, size: 56,
+    tier: 2, name: "T2 오크 전사", hp: 3600, atk: 220, def: 60, exp: 310, gold: 210, gp: 22, size: 56,
     path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
   },
   pirate: {
-    tier: 2, name: "T2 해적 돌격대", hp: 1350, atk: 88, def: 38, exp: 270, gold: 185, gp: 22, size: 54,
+    tier: 2, name: "T2 해적 돌격대", hp: 4200, atk: 245, def: 70, exp: 360, gold: 250, gp: 26, size: 54,
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
   },
   orc2: {
-    tier: 3, name: "T3 오크 대장", hp: 2500, atk: 135, def: 65, exp: 480, gold: 320, gp: 35, size: 62,
+    tier: 3, name: "T3 오크 대장", hp: 7800, atk: 350, def: 110, exp: 640, gold: 430, gp: 42, size: 62,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
   terraclash: {
-    tier: 4, name: "T4 테라클래시", hp: 4600, atk: 215, def: 115, exp: 880, gold: 590, gp: 62, size: 68, isBoss: true,
+    tier: 4, name: "T4 테라클래시", hp: 14500, atk: 520, def: 170, exp: 1150, gold: 780, gp: 72, size: 68, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/terraclash/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   dragon: {
-    tier: 4, name: "T4 고대 드래곤", hp: 5800, atk: 245, def: 135, exp: 1100, gold: 740, gp: 78, size: 74, isBoss: true,
+    tier: 4, name: "T4 고대 드래곤", hp: 18500, atk: 600, def: 200, exp: 1450, gold: 960, gp: 90, size: 74, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/dragon/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle", frames: 6 }, walk: { prefix: "fly", frames: 6 }, attack: { prefix: "attak", frames: 6 }, hit: { prefix: "attak", frames: 3 }, death: { prefix: "idle", frames: 6 } }
   },
   barkan: {
-    tier: 5, name: "T5 바르칸 군주", hp: 9800, atk: 330, def: 190, exp: 1900, gold: 1300, gp: 135, size: 80, isBoss: true,
+    tier: 5, name: "T5 바르칸 군주", hp: 32000, atk: 820, def: 280, exp: 2600, gold: 1750, gp: 160, size: 80, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
@@ -185,19 +185,19 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey)
  * 캐슬 HP를 공성전 체감에 맞게 티어별로 대폭 상향
  */
 export const AI_CASTLE_HP_BY_TIER = {
-  1: 6000,
-  2: 15000,
-  3: 30000,
-  4: 55000,
-  5: 95000
+  1: 12000,
+  2: 28000,
+  3: 55000,
+  4: 95000,
+  5: 160000
 };
 
 export const AI_CASTLE_DEFENSE_BY_TIER = {
-  1: { archers: 1, cannons: 0, guards: 2, guardHp: 750,  guardAtk: 38, towerDmg: 42 },
-  2: { archers: 2, cannons: 0, guards: 3, guardHp: 1600, guardAtk: 72, towerDmg: 75 },
-  3: { archers: 2, cannons: 1, guards: 4, guardHp: 3200, guardAtk: 118, towerDmg: 120 },
-  4: { archers: 2, cannons: 2, guards: 5, guardHp: 5800, guardAtk: 175, towerDmg: 175 },
-  5: { archers: 3, cannons: 2, guards: 6, guardHp: 9500, guardAtk: 250, towerDmg: 240 }
+  1: { archers: 2, cannons: 0, guards: 3, guardHp: 1800,  guardAtk: 120, towerDmg: 110 },
+  2: { archers: 2, cannons: 1, guards: 4, guardHp: 3800,  guardAtk: 210, towerDmg: 180 },
+  3: { archers: 3, cannons: 1, guards: 5, guardHp: 7200,  guardAtk: 320, towerDmg: 270 },
+  4: { archers: 3, cannons: 2, guards: 6, guardHp: 13000, guardAtk: 460, towerDmg: 380 },
+  5: { archers: 4, cannons: 3, guards: 7, guardHp: 22000, guardAtk: 650, towerDmg: 520 }
 };
 
 export function createTerritoryData(bounds, options = {}) {
@@ -258,8 +258,8 @@ export function seedAiCastleDefenses(state, terr) {
       type: "ARCHER",
       lat: b.centerLat + Math.cos(ang) * towerR,
       lng: b.centerLng + Math.sin(ang) * towerR,
-      hp: 900 * terr.tier,
-      maxHp: 900 * terr.tier,
+      hp: 1800 * terr.tier,
+      maxHp: 1800 * terr.tier,
       dmg: cfg.towerDmg,
       level: terr.tier,
       createdAt: Date.now()
@@ -275,8 +275,8 @@ export function seedAiCastleDefenses(state, terr) {
       type: "CANNON",
       lat: b.centerLat + Math.cos(ang) * towerR,
       lng: b.centerLng + Math.sin(ang) * towerR,
-      hp: 1400 * terr.tier,
-      maxHp: 1400 * terr.tier,
+      hp: 2600 * terr.tier,
+      maxHp: 2600 * terr.tier,
       dmg: Math.round(cfg.towerDmg * 1.75),
       level: terr.tier,
       createdAt: Date.now()
