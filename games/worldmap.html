@@ -422,6 +422,18 @@
     <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
   </div>
 
+  <!-- Mandatory GPS Permission Gate Modal -->
+  <div class="modal-bg open" id="gpsGateModal" style="z-index:2600;">
+    <div class="modal-card">
+      <h3>📡 위치 정보(GPS) 허용 필수</h3>
+      <div class="info-box" id="gpsGateMsg">
+        <strong>마이월드 (My World)</strong>는 실제 GPS 위치 기반 영지 전략 게임입니다.<br><br>
+        게임을 시작하려면 반드시 브라우저의 <strong>위치 정보(GPS) 허용</strong>을 승인해 주세요.
+      </div>
+      <button class="m-btn gold" id="gpsGateAllowBtn" type="button">📍 내 GPS 위치 허용하고 게임 시작</button>
+    </div>
+  </div>
+
   <!-- Character Creation Modal (OpenMMO RPG) -->
   <div class="modal-bg" id="charCreateModal">
     <div class="modal-card">
@@ -519,7 +531,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203w";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203x";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

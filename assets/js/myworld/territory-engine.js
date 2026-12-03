@@ -120,19 +120,18 @@ export const TIER_MONSTERS = {
   5: ["barkan"]
 };
 
-// 영지당 건설 제한 및 비용 (GP)
+// 영지당 건설 제한 및 비용 (GP) — 타워 사거리 30m, 영지 상점 제거, 무역항 1/10 누적 배당
 export const STRUCTURE_SPECS = {
-  TREE:   { type: "TREE",   name: "돈나무 묘목", icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 2.0, goldPerMin: 40,  desc: "상점 1,000 GP 구매 시 이전에 심어진 모든 돈나무가 +100 GP씩 성장! (1~11단계 진화)" },
-  MINE:   { type: "MINE",   name: "금광",        icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "광부가 자동 채굴하여 지속 GP·골드 수익 생산 (영지당 최대 4개)" },
-  HARBOR: { type: "HARBOR", name: "무역 항구",   icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,    goldPerMin: 0,   desc: "돈나무 방식 무역 수익: 누군가 새 항구를 개설할 때마다 기존 항구 +150 GP씩 성장!" },
-  ARCHER: { type: "ARCHER", name: "아처 타워",   icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 220, desc: "침입 몬스터/적을 빠르게 원거리 사격" },
-  CANNON: { type: "CANNON", name: "캐논 타워",   icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 260, desc: "강력한 포탄으로 광역 방어 포격" },
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 2.0, goldPerMin: 40,  desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무가 +100 GP씩 성장! (1~11단계 진화)" },
+  MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
+  HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
+  ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 6,  costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 내 침입 적/타 유저를 빠르게 원거리 사격" },
+  CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 4,  costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 내 침입 적에게 강력한 광역 포격" },
   GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
   GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
   GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 650,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
   MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 900,  gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
-  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 210, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 210m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
-  SHOP:          { type: "SHOP",          name: "영지 상점",       icon: "🏪", maxPerTile: 1,  costGp: 1000, gpPerMin: 9.0, goldPerMin: 180, desc: "영지 내 교역 거점 상점 운영, 패시브 GP 수익" }
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 210, capitalOnly: true, desc: "[본진 전용 생산] 공성 시 210m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
 };
 
 // 돈나무 성장 정책:
@@ -313,14 +312,19 @@ export function buildBoatAtHarbor(state, structId, boatKind, myOwnerId) {
   if (boatKind === "trade") s.tradeShips = tradeCount + 1;
   else s.fishingBoats = fishCount + 1;
 
-  return { ok: true, costGp: cost, tradeShips: s.tradeShips || 0, fishingBoats: s.fishingBoats || 0 };
+  // 선박 건조 금액의 1/10 GP가 기존 무역항 배당 풀(globalHarborPoolGp)에 누적 성장!
+  const dividendAdd = Math.round(cost * 0.1);
+  state.globalHarborPoolGp = (state.globalHarborPoolGp || 0) + dividendAdd;
+
+  return { ok: true, costGp: cost, dividendAdd, tradeShips: s.tradeShips || 0, fishingBoats: s.fishingBoats || 0 };
 }
 
-export function getHarborEvolution(harborOrder, globalHarborCount, claimedCount = 0) {
-  const afterCount = Math.max(0, (globalHarborCount || 0) - (harborOrder || 0));
-  const totalGrowthGp = afterCount * HARBOR_GROWTH_PER_BUILD_GP;
-  const claimableGp = Math.max(0, (afterCount - (claimedCount || 0)) * HARBOR_GROWTH_PER_BUILD_GP);
-  return { afterCount, totalGrowthGp, claimableGp };
+export function getHarborEvolution(harborStartPoolGp, globalHarborPoolGp, claimedPoolGp = 0) {
+  const startPool = Number(harborStartPoolGp || 0);
+  const curPool = Number(globalHarborPoolGp || 0);
+  const totalGrowthGp = Math.max(0, Math.round(curPool - startPool));
+  const claimableGp = Math.max(0, Math.round(totalGrowthGp - Number(claimedPoolGp || 0)));
+  return { totalGrowthGp, claimableGp };
 }
 
 export function getTreeEvolution(plantOrder, globalTreeCount) {
@@ -619,13 +623,15 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   const pt = (lat && lng) ? { lat, lng } : randomPointInTile(b, 0.18);
 
   let plantOrder = null;
-  let harborOrder = null;
+  let harborStartPoolGp = null;
   if (structType === "TREE") {
     state.globalTreeCount = (state.globalTreeCount || 0) + 1;
     plantOrder = state.globalTreeCount;
   } else if (structType === "HARBOR") {
-    state.globalHarborCount = (state.globalHarborCount || 0) + 1;
-    harborOrder = state.globalHarborCount;
+    // 새 무역항 개설 시 금액(800 GP)의 1/10 (+80 GP)이 기존 무역항 배당 풀에 누적!
+    const dividendAdd = Math.round(spec.costGp * 0.1);
+    state.globalHarborPoolGp = (state.globalHarborPoolGp || 0) + dividendAdd;
+    harborStartPoolGp = state.globalHarborPoolGp;
   }
 
   const mineRes = structType === "MINE" ? rollMineReserveGp() : null;
@@ -638,8 +644,8 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     lat: pt.lat,
     lng: pt.lng,
     plantOrder,
-    harborOrder,
-    harborClaimedCount: 0,
+    harborStartPoolGp,
+    harborClaimedGp: 0,
     ...(structType === "MINE" ? { reserveMaxGp: mineRes, reserveRemainGp: mineRes, miners: 1 } : {}),
     ...(guardInit ? { hp: guardInit.maxHp, maxHp: guardInit.maxHp, dmg: guardInit.dmg } : {}),
     level: 1,
@@ -679,15 +685,8 @@ export function calcIncomePerMinute(state, myOwnerId) {
       gpPerMin += mr.gpPerMin * lakeBonus;
       goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
     } else if (s.type === "HARBOR") {
-      // 무역항 자체는 후속 개설 시 +150 GP 성장(돈나무형), 건조한 고깃배/무역선은 어획/교역 보조 수익 생산
+      // 무역항 분당 무조건 수익 완전 제거! 신규 무역항/선박 건조 금액의 1/10 GP가 배당으로 누적
       harborCount += 1;
-      const fishBoats = s.fishingBoats || 0;
-      const tradeBoats = s.tradeShips || 0;
-      gpPerMin += fishBoats * 1.4 + tradeBoats * 2.2;
-      goldPerMin += fishBoats * 30 + tradeBoats * 45;
-    } else if (s.type === "SHOP") {
-      gpPerMin += spec.gpPerMin;
-      goldPerMin += spec.goldPerMin;
     }
   }
 
