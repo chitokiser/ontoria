@@ -996,7 +996,13 @@ export function initMyWorld() {
         const cloudUpdatedMs = cloudRow.updated_at ? new Date(cloudRow.updated_at).getTime() : 0;
         const cloudHasFullInv = Array.isArray(cloudRow.inventory) && cloudRow.inventory.length > 0;
         const localHasChar = sameLocalUser && Boolean(state.player?.created);
-        if (localHasChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && (state.player.level || 1) >= (cloudRow.level || 1)))) {
+        const localLv = Number(state.player?.level || 1);
+        const cloudLv = Number(cloudRow.level || 1);
+        const localExp = Number(state.player?.exp || 0);
+        const cloudExp = Number(cloudRow.exp || 0);
+        const localIsStronger = localHasChar && (localLv > cloudLv || (localLv === cloudLv && localExp > cloudExp));
+        // 같은 계정에서 로컬 캐릭터가 클라우드보다 고레벨(예: PC Lv.6 vs 모바일 Lv.1)이면 고레벨 캐릭터를 우선 보존하고 클라우드로 즉시 덮어씀!
+        if (localIsStronger || (localHasChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && localLv >= cloudLv)))) {
           await syncProfileToSupabase();
         } else {
           state.player = hydratePlayerFromCloudRow(cloudRow);
