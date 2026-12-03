@@ -210,6 +210,31 @@
       80%  { opacity: 1; transform: translate(-50%, -55%) scale(1.02); }
       100% { opacity: 0; transform: translate(-50%, -85%) scale(0.95); }
     }
+    .soulshot-burst {
+      position: fixed; z-index: 1180; pointer-events: none; width: 76px; height: 76px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(56,189,248,0.88) 38%, rgba(250,204,21,0.55) 68%, rgba(56,189,248,0) 100%);
+      box-shadow: 0 0 28px #38bdf8, 0 0 54px #fde047;
+      transform: translate(-50%, -50%) scale(0.25);
+      animation: soulshotPop 0.42s cubic-bezier(.16,1,.3,1) forwards;
+    }
+    @keyframes soulshotPop {
+      0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.25) rotate(0deg); }
+      45%  { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(35deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.65) rotate(75deg); }
+    }
+    .arrow-proj {
+      position: absolute; pointer-events: none; z-index: 720; width: 26px; height: 4px; border-radius: 3px;
+      background: linear-gradient(90deg, rgba(254,240,138,0.2), #fde047 65%, #ffffff 100%);
+      box-shadow: 0 0 10px #fde047, 0 0 4px #38bdf8;
+      transform-origin: center center;
+      transition: left 0.24s linear, top 0.24s linear;
+    }
+    .gender-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .gender-btn {
+      flex: 1; min-height: 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(15,23,42,0.85); color: #cbd5e1; font-weight: 800; font-size: 0.85rem; cursor: pointer;
+    }
+    .gender-btn.active { border-color: #facc15; background: rgba(250,204,21,0.18); color: #fde047; }
     .tower-img { width: 54px; height: 54px; }
     .guard-img { width: 36px; height: 36px; }
     .guard-img.ally-aura {
@@ -535,6 +560,7 @@
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용">💚<span class="slot-badge" id="cntPotion">10</span></button>
     <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)">🧪<span class="slot-badge blue" id="cntGreen">3</span></button>
+    <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)">⚡<span class="slot-badge blue" id="cntSoulshot">50</span></button>
     <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
   </div>
 
@@ -553,11 +579,15 @@
   <!-- Character Creation Modal (OpenMMO RPG) -->
   <div class="modal-bg" id="charCreateModal">
     <div class="modal-card">
-      <h3>⚔️ 마이월드 — 발키리 캐릭터 생성</h3>
+      <h3>⚔️ 마이월드 — 캐릭터 · 성별 · 직업 생성</h3>
       <div class="info-box">
         실제 GPS 위치의 <strong>Level-15 영지(약 1.22km × 1.22km)</strong> 캐슬을 정복하고 본진(수도)을 건설하세요! 현장 접속 영지에서는 <strong>전투력 2배 버프</strong>가 적용됩니다.
       </div>
       <input type="text" id="charNameInput" class="input-box" maxlength="14" placeholder="원하는 캐릭터 이름을 입력하세요 (2~14자)" autocomplete="off" />
+      <div class="gender-row" id="genderOptions">
+        <button class="gender-btn active" data-gender="female" type="button">♀ 여성</button>
+        <button class="gender-btn" data-gender="male" type="button">♂ 남성</button>
+      </div>
       <div id="classOptions"></div>
       <button class="m-btn gold" id="confirmCharBtn" type="button">🏰 마이월드 출정하기</button>
     </div>
@@ -679,7 +709,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203am";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203an";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

@@ -4,36 +4,81 @@
 export const VALKYRIE_CLASSES = {
   valkyrie_knight: {
     id: "valkyrie_knight",
-    name: "성기사 발키리",
-    role: "공성 · 근접 방어 특화",
-    desc: "높은 체력과 방어력으로 캐슬 공성전과 영지 방어에 강합니다.",
+    name: "발키리",
+    role: "공성 · 근접 밸런스 특화",
+    desc: "강력한 체력과 방어력으로 캐슬 공성전과 영지 방어에 뛰어납니다.",
     baseStats: { str: 14, dex: 10, vit: 15, int: 8 },
-    icon: "⚔️"
+    icon: "⚔️",
+    spriteKind: "valkyrie",
+    maleImg: "../assets/images/worldmap/hero/0.png",
+    femaleImg: "../assets/images/worldmap/valkyrie/valkyrie_idle_000.png"
+  },
+  paladin_knight: {
+    id: "paladin_knight",
+    name: "기사",
+    role: "중갑 돌격 · 최전방 탱커",
+    desc: "강철 갑옷과 높은 생명력으로 적의 공세를 버티며 전선을 돌파합니다.",
+    baseStats: { str: 16, dex: 9, vit: 17, int: 6 },
+    icon: "🛡️",
+    spriteKind: "knight",
+    maleImg: "../assets/images/knight/_PNG/3_KNIGHT/Knight_03__IDLE_000.png",
+    femaleImg: "../assets/images/knight/_PNG/1_KNIGHT/Knight_01__IDLE_000.png"
+  },
+  cleric_priest: {
+    id: "cleric_priest",
+    name: "사제",
+    role: "신성 치유 · 마법 방어 특화",
+    desc: "풍부한 마나와 신성 마법으로 지속 전투와 회복 효율이 탁월합니다.",
+    baseStats: { str: 8, dex: 10, vit: 13, int: 18 },
+    icon: "✨",
+    spriteKind: "hero",
+    maleImg: "../assets/images/worldmap/hero/2.png",
+    femaleImg: "../assets/images/worldmap/hero/5.png"
+  },
+  bard_minstrel: {
+    id: "bard_minstrel",
+    name: "음유시인",
+    role: "치명타 · 신속·원거리 활 특화",
+    desc: "높은 민첩과 치명타율로 활·정탄 연계 화력과 기동력이 압도적입니다.",
+    baseStats: { str: 11, dex: 18, vit: 10, int: 12 },
+    icon: "🎵",
+    spriteKind: "hero",
+    maleImg: "../assets/images/worldmap/hero/4.png",
+    femaleImg: "../assets/images/worldmap/hero/7.png"
   },
   valkyrie_ranger: {
     id: "valkyrie_ranger",
-    name: "레인저 발키리",
+    name: "레인저",
     role: "치명타 · 고속 사냥 특화",
-    desc: "높은 민첩과 치명타 확률로 몬스터 토벌과 파밍 속도가 빠릅니다.",
+    desc: "높은 민첩과 치명타 확률로 몬스터 토벌과 활 사냥 속도가 빠릅니다.",
     baseStats: { str: 12, dex: 16, vit: 10, int: 9 },
-    icon: "🏹"
+    icon: "🏹",
+    spriteKind: "valkyrie",
+    maleImg: "../assets/images/worldmap/hero/1.png",
+    femaleImg: "../assets/images/worldmap/valkyrie/valkyrie_idle_000.png"
   },
   valkyrie_mage: {
     id: "valkyrie_mage",
-    name: "아크메이지 발키리",
+    name: "아크메이지",
     role: "광역 마법 · 스킬 극대화",
     desc: "강력한 지능과 마나로 다수의 적과 타 유저 수비대를 제압합니다.",
     baseStats: { str: 8, dex: 10, vit: 10, int: 19 },
-    icon: "🔮"
+    icon: "🔮",
+    spriteKind: "valkyrie",
+    maleImg: "../assets/images/worldmap/hero/3.png",
+    femaleImg: "../assets/images/worldmap/valkyrie/valkyrie_idle_000.png"
   }
 };
 
 export const ITEM_CATALOG = {
-  // Weapons
-  valkyrie_spear:   { id: "valkyrie_spear",   slot: "weapon", name: "발키리 강철 창",   grade: "common",   atk: 75,  def: 0,  hp: 0,    mp: 0,   costGp: 0,    icon: "🔱" },
-  silver_halberd:   { id: "silver_halberd",   slot: "weapon", name: "은빛 할버드",      grade: "rare",     atk: 165, def: 10, hp: 100,  mp: 0,   costGp: 350,  icon: "⚔️" },
-  flame_lance:      { id: "flame_lance",      slot: "weapon", name: "화염의 룬 랜스",   grade: "epic",     atk: 310, def: 20, hp: 250,  mp: 80,  costGp: 900,  icon: "🔥" },
-  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", name: "드래곤 슬레이어",  grade: "legend",   atk: 540, def: 35, hp: 500,  mp: 150, costGp: 2200, icon: "🐉" },
+  // Weapons (Sword / Spear — 2m melee, Bow — 30m ranged!)
+  valkyrie_spear:   { id: "valkyrie_spear",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "발키리 강철 창",   grade: "common",   atk: 75,  def: 0,  hp: 0,    mp: 0,   costGp: 0,    icon: "🔱" },
+  hunter_bow:       { id: "hunter_bow",       slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "사냥꾼의 장궁 (30m)", grade: "rare",  atk: 145, def: 5,  hp: 80,   mp: 0,   costGp: 300,  icon: "🏹" },
+  silver_halberd:   { id: "silver_halberd",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "은빛 할버드",      grade: "rare",     atk: 165, def: 10, hp: 100,  mp: 0,   costGp: 350,  icon: "⚔️" },
+  flame_lance:      { id: "flame_lance",      slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "화염의 룬 랜스",   grade: "epic",     atk: 310, def: 20, hp: 250,  mp: 80,  costGp: 900,  icon: "🔥" },
+  elven_longbow:    { id: "elven_longbow",    slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "엘프의 명궁 (30m)", grade: "epic",    atk: 295, def: 15, hp: 200,  mp: 60,  costGp: 950,  icon: "🏹" },
+  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "드래곤 슬레이어",  grade: "legend",   atk: 540, def: 35, hp: 500,  mp: 150, costGp: 2200, icon: "🐉" },
+  valhalla_bow:     { id: "valhalla_bow",     slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "발할라 신궁 (30m)", grade: "legend",  atk: 520, def: 28, hp: 420,  mp: 140, costGp: 2300, icon: "🏹" },
   // Armors
   iron_mail:        { id: "iron_mail",        slot: "armor",  name: "강철 흉갑",        grade: "common",   atk: 0,   def: 22, hp: 150,  mp: 0,   costGp: 0,    icon: "🦺" },
   paladin_plate:    { id: "paladin_plate",    slot: "armor",  name: "성기사 판금갑옷",  grade: "rare",     atk: 15,  def: 62, hp: 550,  mp: 50,  costGp: 400,  icon: "🛡️" },
@@ -64,7 +109,7 @@ export function expForLevel(level) {
 /**
  * 신규 캐릭터 초기 상태 생성
  */
-export function createNewCharacter(charName, classId = "valkyrie_knight") {
+export function createNewCharacter(charName, classId = "valkyrie_knight", gender = "female") {
   const cls = VALKYRIE_CLASSES[classId] || VALKYRIE_CLASSES.valkyrie_knight;
   const starterWeapon = { uid: "eq_w_1", itemId: "valkyrie_spear", enchant: 0 };
   const starterArmor  = { uid: "eq_a_1", itemId: "iron_mail", enchant: 0 };
@@ -73,6 +118,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight") {
     created: true,
     charName: (charName || "발키리").trim().slice(0, 14) || "발키리",
     charClass: cls.id,
+    gender: gender === "male" ? "male" : "female",
     level: 1,
     exp: 0,
     statPoints: 5,
@@ -93,8 +139,11 @@ export function createNewCharacter(charName, classId = "valkyrie_knight") {
       magicStone: 20,      // 💎 마정석 (사망 시 10개로 즉시 부활)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
       armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
-      protectScroll: 3
+      protectScroll: 3,
+      soulshot: 50,        // ⚡ 정탄 (1 GP/개 · 공격 시 1개 소모 · 피해 ×1.5 + 폭발 연출)
+      arrow: 100           // 🏹 화살 (활 장착 시 30m 사격 · 1발 소모)
     },
+    soulshotEnabled: true,
     hasHorseReins: false,  // 🐴 OpenMMO 말고삐 보유 여부 (탑승 시 속도 ×3)
     mounted: false,        // 현재 말 탑승 상태
     greenBuffUntil: 0,     // 초록 물약 가속 종료 시각 (ms)
@@ -119,6 +168,13 @@ export function getEnchantMultiplier(enchant = 0) {
 /**
  * 장비 인스턴스의 실제 능력치 반환
  */
+export function getEquippedWeaponMeta(player) {
+  const uid = player?.equipment?.weapon;
+  if (!uid || !Array.isArray(player?.inventory)) return null;
+  const invItem = player.inventory.find((x) => x.uid === uid);
+  return invItem ? ITEM_CATALOG[invItem.itemId] || null : null;
+}
+
 export function getItemEffectiveStats(invItem) {
   if (!invItem) return { atk: 0, def: 0, hp: 0, mp: 0 };
   const base = ITEM_CATALOG[invItem.itemId];

@@ -27,6 +27,7 @@ import {
   expForLevel,
   createNewCharacter,
   calcDerivedStats,
+  getEquippedWeaponMeta,
   getItemEffectiveStats,
   gainExp,
   allocateStat,
@@ -113,6 +114,12 @@ function playTone(freq, dur = 0.08, type = "sine", vol = 0.12, delay = 0, slideT
 
 const SFX = {
   slash:     () => { playTone(520, 0.06, "triangle", 0.13, 0, 180); playTone(140, 0.08, "sawtooth", 0.12, 0.02, 55); },
+  arrow:     () => { playTone(320, 0.08, "triangle", 0.11, 0, 740); playTone(980, 0.09, "sine", 0.06, 0.04, 420); },
+  soulshot:  () => {
+    playTone(880, 0.12, "sawtooth", 0.11, 0.0, 2200);
+    playTone(1760, 0.16, "triangle", 0.13, 0.03, 920);
+    playTone(2640, 0.14, "sine", 0.09, 0.06, 1320);
+  },
   crit:      () => { playTone(880, 0.07, "sawtooth", 0.16, 0, 320); playTone(120, 0.13, "square", 0.16, 0.02, 42); },
   lightning: () => { playTone(1150, 0.07, "sawtooth", 0.15, 0, 220); playTone(180, 0.16, "square", 0.14, 0.04, 48); },
   ice:       () => { playTone(1320, 0.12, "sine", 0.13, 0, 880); playTone(1760, 0.14, "triangle", 0.1, 0.05, 1100); },
@@ -334,7 +341,7 @@ export function initMyWorld() {
       // 1. 공개 영지 및 상대 영주 깃발 동기화 + 내 영지 상실 감지
       const { data: pubTerrs } = await supabase
         .from("myworld_territories")
-        .select("tile_key, x, y, z, owner_id, owner_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
+        .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
         .not("owner_id", "is", null)
         .limit(150);
 
@@ -357,6 +364,7 @@ export function initMyWorld() {
               bounds: b,
               ownerId: row.owner_id,
               ownerName: row.owner_name || "영주",
+              cityName: row.city_name || existing?.cityName || "",
               isCapital: Boolean(row.is_capital),
               isRivalPlayer: row.owner_id !== state.userId,
               terrainType: row.terrain_type || "LAND",
@@ -680,14 +688,80 @@ export function initMyWorld() {
 
   const MELEE_RANGE_M = 2; // 칼을 든 근접 캐릭터 사정거리 2m
 
+  function getPlayerAttackRangeM() {
+    const w = getEquippedWeaponMeta(state.player);
+    if (w && w.weaponKind === "bow") return w.rangeM || 30;
+    return MELEE_RANGE_M;
+  }
+
+  function spawnSoulshotBurst(lat, lng) {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const el = document.createElement("div");
+    el.className = "soulshot-burst";
+    el.style.left = `${pt.x}px`;
+    el.style.top = `${pt.y}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 440);
+  }
+
+  function spawnArrowProjectile(fromLat, fromLng, toLat, toLng) {
+    const a = map.latLngToContainerPoint([fromLat, fromLng]);
+    const b = map.latLngToContainerPoint([toLat, toLng]);
+    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+    const proj = document.createElement("div");
+    proj.className = "arrow-proj";
+    proj.style.cssText = `left:${a.x}px;top:${a.y}px;transform:translate(-50%,-50%) rotate(${angle}deg);`;
+    map.getContainer().appendChild(proj);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      proj.style.left = `${b.x}px`;
+      proj.style.top = `${b.y}px`;
+    }));
+    setTimeout(() => proj.remove(), 260);
+  }
+
+  /**
+   * 공격 시 활(화살 1발 소모 + 화살 투사체) 및 정탄(1개 소모 + 피해 ×1.5 + 폭발 연출) 처리
+   */
+  function consumeAttackAmmoAndSoulshot(targetLat, targetLng, isMagic = false) {
+    const p = state.player;
+    if (!p) return { ok: true, mult: 1.0, usedBow: false, usedSoulshot: false };
+    if (!p.consumables) p.consumables = {};
+    const w = getEquippedWeaponMeta(p);
+    const isBow = Boolean(w && w.weaponKind === "bow");
+
+    if (isBow && !isMagic) {
+      const arrows = p.consumables.arrow || 0;
+      if (arrows <= 0) {
+        notifyError("🏹 화살이 부족합니다! RPG 모달 → 장비/매각 탭에서 화살을 구매해 주세요!");
+        return { ok: false, mult: 1.0, usedBow: true, usedSoulshot: false };
+      }
+      p.consumables.arrow = arrows - 1;
+      SFX.arrow();
+      spawnArrowProjectile(state.pos.lat, state.pos.lng, targetLat, targetLng);
+    }
+
+    let mult = 1.0;
+    let usedSoulshot = false;
+    if (p.soulshotEnabled !== false && (p.consumables.soulshot || 0) > 0) {
+      p.consumables.soulshot -= 1;
+      mult = 1.5;
+      usedSoulshot = true;
+      SFX.soulshot();
+      spawnSoulshotBurst(targetLat, targetLng);
+    }
+
+    return { ok: true, mult, usedBow: isBow && !isMagic, usedSoulshot };
+  }
+
   function onOtherPlayerClick(op) {
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
-    if (d > MELEE_RANGE_M) {
+    const atkRange = getPlayerAttackRangeM();
+    if (d > atkRange) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
       moveValkyrieTo(tLat, tLng);
-      showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 근접(2m) 돌격합니다!`);
+      showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 공격(${atkRange}m) 돌격합니다!`);
       return;
     }
     attackOtherPlayer(op, 1.0);
@@ -698,17 +772,21 @@ export function initMyWorld() {
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
-    // 칼을 든 일반 근접 PvP 공격은 반드시 2m 이내로 밀착해야 타격 (떨어져 있으면 자동 추격!)
-    if (skillMult === 1.0 && d > MELEE_RANGE_M) {
+    const atkRange = getPlayerAttackRangeM();
+    // 일반 공격은 무기 사거리(칼 2m / 활 30m) 이내여야 타격 (떨어져 있으면 자동 추격!)
+    if (skillMult === 1.0 && d > atkRange) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
       moveValkyrieTo(tLat, tLng);
-      showBanner(`⚔️ [${op.char_name}]님이 떨어져 있어 2m 근접 추격합니다!`);
+      showBanner(`⚔️ [${op.char_name}]님이 떨어져 있어 ${atkRange}m 사거리로 추격합니다!`);
       return;
     }
 
+    const ammo = consumeAttackAmmoAndSoulshot(tLat, tLng, skillMult !== 1.0);
+    if (!ammo.ok) return;
+
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
@@ -1236,13 +1314,16 @@ export function initMyWorld() {
         : (terr.flagPreset || (terr.ownerId === "rival_arthur" ? "🦁" : "👑"));
       flagBadge = `<div class="lord-flag" style="background:linear-gradient(135deg,#7c3aed,#db2777);">${rFlag} ${terr.ownerName}</div>`;
     }
+    const castleLabelText = terr.cityName
+      ? `${terr.isCapital ? "👑 " : "🏙️ "}${terr.cityName} · Lv.${terr.castleLevel || 1}`
+      : badgeText;
     const castleHtml = `
       <div class="wm-marker castle-marker">
         ${flagBadge}
         ${gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>
         <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
-        <div class="wm-name-plate ${plateClass}">${badgeText}</div>
+        <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
     `;
     // 강/호수 위 접속 시 생성된 인공 섬 렌더링 (모래 해변 + 녹색 초원)
@@ -1286,10 +1367,11 @@ export function initMyWorld() {
     const cLat = terr.castleLat ?? b.centerLat;
     const cLng = terr.castleLng ?? b.centerLng;
     const dist = distMeters(state.pos.lat, state.pos.lng, cLat, cLng);
-    if (dist > MELEE_RANGE_M) {
+    const atkRange = getPlayerAttackRangeM();
+    if (dist > atkRange) {
       state.pendingTarget = { kind: "castle", id: tileKey };
       moveValkyrieTo(cLat, cLng);
-      showBanner(`⚔️ ${terr.ownerName}의 성 앞으로 돌격합니다! (2m 밀착 즉시 근접 공성 개시)`);
+      showBanner(`⚔️ ${terr.ownerName}의 성 앞으로 돌격합니다! (${atkRange}m 사거리 도달 시 공성 개시)`);
       return;
     }
 
@@ -1630,10 +1712,11 @@ export function initMyWorld() {
     const isEnemyDefense = s.ownerId !== state.userId && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD");
     if (isEnemyDefense) {
       const d = distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng);
-      if (d > MELEE_RANGE_M) {
+      const atkRange = getPlayerAttackRangeM();
+      if (d > atkRange) {
         state.pendingTarget = { kind: "defense", id: s.id };
         moveValkyrieTo(s.lat, s.lng);
-        showBanner("⚔️ 적 성 수비대로 2m 밀착 돌격합니다!");
+        showBanner(`⚔️ 적 성 수비대로 ${atkRange}m 사거리 접근 중!`);
         return;
       }
       damageEnemyDefense(s, 1.0);
@@ -1876,11 +1959,13 @@ export function initMyWorld() {
 
   function damageEnemyDefense(s, skillMult = 1.0) {
     if (!s || s.ownerId === state.userId) return;
+    const ammo = consumeAttackAmmoAndSoulshot(s.lat, s.lng, skillMult !== 1.0);
+    if (!ammo.ok) return;
     const cs = getCombatStructureStats(s);
     if (!s.maxHp) { s.maxHp = cs.maxHp; s.hp = s.maxHp; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 420;
@@ -2192,7 +2277,8 @@ export function initMyWorld() {
       return;
     }
     const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
-    if (d > MELEE_RANGE_M) {
+    const atkRange = getPlayerAttackRangeM();
+    if (d > atkRange) {
       state.pendingTarget = { kind: "monster", id: m.id };
       moveValkyrieTo(m.lat, m.lng);
       return;
@@ -2203,9 +2289,11 @@ export function initMyWorld() {
 
   function damageMonster(m, skillMult = 1.0, isMagic = false, freezeMs = 0) {
     if (m.dead) return;
+    const ammo = consumeAttackAmmoAndSoulshot(m.lat, m.lng, isMagic);
+    if (!ammo.ok) { state.pendingTarget = null; return; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
-    const raw = derived.atk * skillMult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
+    const raw = derived.atk * skillMult * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
 
     state.inCombatUntil = Date.now() + 6500;
@@ -2326,15 +2414,29 @@ export function initMyWorld() {
     return dLng < 0 ? "left" : "right";
   }
 
+  function getPlayerClassSpriteUrl(animName, tick) {
+    const p = state.player;
+    const cls = VALKYRIE_CLASSES[p?.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
+    const isMale = p?.gender === "male";
+    if (cls.spriteKind === "knight") {
+      return getGuardFrameUrl(isMale ? 7 : 1, animName === "run" ? "walk" : animName, tick, isMale ? "GUARD_PALADIN" : "GUARD");
+    }
+    if (cls.spriteKind === "hero") {
+      return isMale ? cls.maleImg : cls.femaleImg;
+    }
+    if (isMale && cls.maleImg) return cls.maleImg;
+    return getSpriteFrameUrl(ASSETS.valkyrie, animName, tick);
+  }
+
   function buildPlayerIcon() {
     // 사망 시 완전히 누운 상태(마지막 die 프레임 + 84도 누움) 유지!
     if (state.isDead) {
-      const deadUrl = `${ASSETS.valkyrie.path}valkyrie_die_005.png`;
+      const deadUrl = getPlayerClassSpriteUrl("die", 5);
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="wm-sprite-img dead-lying" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 발키리" />
+            <img class="wm-sprite-img dead-lying" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 캐릭터" />
             <div class="wm-name-plate boss">💀 ${state.player?.charName || "발키리"} (사망)</div>
           </div>
         `,
@@ -2343,7 +2445,7 @@ export function initMyWorld() {
       });
     }
 
-    const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
+    const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
     const flipStyle = state.pos.flip ? "transform:scaleX(-1);" : "";
     const dirCls = `dir-${state.pos.dir || (state.pos.flip ? "left" : "right")}`;
     const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
@@ -2411,7 +2513,7 @@ export function initMyWorld() {
       const nextCls = `mounted-sprite ${dirCls} ${gallopCls} ${hasGreen ? "green-aura" : ""}`.trim();
       if (img.className !== nextCls) img.className = nextCls;
     } else {
-      const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
+      const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
       if (img.getAttribute("src") !== url) img.src = url;
       const breatheCls = state.pos.anim === "idle" ? "alive-breathe" : "";
       const nextCls = `wm-sprite-img ${breatheCls}`.trim();
@@ -2806,10 +2908,10 @@ export function initMyWorld() {
       }
     }
 
-    // 1. Valkyrie smooth movement + pending melee target auto-strike (칼 사정거리 2m)
+    // 1. Valkyrie smooth movement + pending target auto-strike (칼 2m / 활 30m)
     if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
       const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
-      const stopDist = MELEE_RANGE_M;
+      const stopDist = state.pendingTarget ? getPlayerAttackRangeM() : MELEE_RANGE_M;
       if (d <= stopDist) {
         if (!state.pendingTarget) {
           state.pos.lat = state.pos.targetLat;
@@ -3386,6 +3488,12 @@ export function initMyWorld() {
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
     $("cntGreen").textContent = gRem > 0 ? `${gRem}s` : (state.player.consumables?.greenPotion || 0);
+    const ssCnt = state.player.consumables?.soulshot || 0;
+    const ssBadge = $("cntSoulshot");
+    if (ssBadge) {
+      ssBadge.textContent = state.player.soulshotEnabled === false ? "OFF" : ssCnt;
+      ssBadge.style.background = (state.player.soulshotEnabled !== false && ssCnt > 0) ? "#0284c7" : "#475569";
+    }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
   }
 
@@ -3394,19 +3502,38 @@ export function initMyWorld() {
   // ============================================================
   function openCharCreateModal() {
     let selectedClass = "valkyrie_knight";
+    let selectedGender = "female";
     const listEl = $("classOptions");
+    const genderRow = $("genderOptions");
     const renderClasses = () => {
-      listEl.innerHTML = Object.values(VALKYRIE_CLASSES).map((c) => `
-        <div class="class-card ${selectedClass === c.id ? "selected" : ""}" data-cls="${c.id}">
-          <div class="class-head"><span>${c.icon} ${c.name}</span><small>${c.role}</small></div>
-          <p>${c.desc}</p>
-          <div class="class-stats">STR ${c.baseStats.str} · DEX ${c.baseStats.dex} · VIT ${c.baseStats.vit} · INT ${c.baseStats.int}</div>
-        </div>
-      `).join("");
+      listEl.innerHTML = Object.values(VALKYRIE_CLASSES).map((c) => {
+        const previewImg = selectedGender === "male" ? (c.maleImg || c.femaleImg) : (c.femaleImg || c.maleImg);
+        return `
+          <div class="class-card ${selectedClass === c.id ? "selected" : ""}" data-cls="${c.id}">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="${previewImg}" style="width:42px;height:42px;object-fit:contain;border-radius:8px;background:rgba(15,23,42,0.8);padding:2px;" alt="${c.name}" />
+              <div style="flex:1;min-width:0;">
+                <div class="class-head"><span>${c.icon} ${c.name} (${selectedGender === "male" ? "♂남" : "♀여"})</span><small>${c.role}</small></div>
+                <p style="margin-bottom:2px;">${c.desc}</p>
+                <div class="class-stats">STR ${c.baseStats.str} · DEX ${c.baseStats.dex} · VIT ${c.baseStats.vit} · INT ${c.baseStats.int}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
       listEl.querySelectorAll(".class-card").forEach((card) => {
         card.onclick = () => { selectedClass = card.dataset.cls; renderClasses(); };
       });
     };
+    if (genderRow) {
+      genderRow.querySelectorAll("[data-gender]").forEach((btn) => {
+        btn.onclick = () => {
+          selectedGender = btn.dataset.gender;
+          genderRow.querySelectorAll("[data-gender]").forEach((b) => b.classList.toggle("active", b.dataset.gender === selectedGender));
+          renderClasses();
+        };
+      });
+    }
     renderClasses();
     $("charCreateModal").classList.add("open");
     setTimeout(() => $("charNameInput")?.focus(), 80);
@@ -3418,7 +3545,7 @@ export function initMyWorld() {
         $("charNameInput")?.focus();
         return;
       }
-      state.player = createNewCharacter(nick, selectedClass);
+      state.player = createNewCharacter(nick, selectedClass, selectedGender);
       $("charCreateModal").classList.remove("open");
       startWorldAfterChar();
       saveLocal();
@@ -3517,9 +3644,56 @@ export function initMyWorld() {
           </div>
           <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "1,200 GP"}</button>
         </div>
-        <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 상점 (GP 구매)</div>
+        <div class="sec-lbl" style="margin-top:12px;">⚡ 정탄(개당 1 GP) &amp; 🏹 화살(발당 1 GP) 상점</div>
+        <div class="gear-row">
+          <div>
+            <strong>⚡ 정령탄 (정탄) — 보유: ${(p.consumables?.soulshot || 0).toLocaleString()}개</strong><br>
+            <small>공격 시 1개 자동 소비 · 피해 ×1.5 + 폭발 사운드·이펙트! (개당 1 GP)</small>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="m-mini" data-buy-ss="100">100개(100GP)</button>
+            <button class="m-mini" data-buy-ss="500">500개(500GP)</button>
+          </div>
+        </div>
+        <div class="gear-row">
+          <div>
+            <strong>🏹 화살 — 보유: ${(p.consumables?.arrow || 0).toLocaleString()}발</strong><br>
+            <small>활 무기(사거리 30m) 장착 시 1발씩 소비 (발당 1 GP)</small>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="m-mini" data-buy-arrow="100">100발(100GP)</button>
+            <button class="m-mini" data-buy-arrow="500">500발(500GP)</button>
+          </div>
+        </div>
+        <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 · 활 상점 (GP 구매)</div>
         ${shopItemsHtml}
       `;
+
+      body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
+        btn.onclick = () => {
+          const qty = Number(btn.dataset.buySs);
+          const cost = qty * 1; // 정탄 개당 1 GP
+          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
+          state.gpBalance -= cost;
+          queueGpDelta(-cost);
+          p.consumables.soulshot = (p.consumables.soulshot || 0) + qty;
+          p.soulshotEnabled = true;
+          renderRpgModalBody(); updateHUD(); saveLocal();
+          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)`, cost, "buy");
+        };
+      });
+      body.querySelectorAll("[data-buy-arrow]").forEach((btn) => {
+        btn.onclick = () => {
+          const qty = Number(btn.dataset.buyArrow);
+          const cost = qty * 1; // 화살 발당 1 GP
+          if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
+          state.gpBalance -= cost;
+          queueGpDelta(-cost);
+          p.consumables.arrow = (p.consumables.arrow || 0) + qty;
+          renderRpgModalBody(); updateHUD(); saveLocal();
+          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)`, cost, "buy");
+        };
+      });
 
       $("buyGreenPotBtn").onclick = () => {
         if (state.gpBalance < 80) return notifyError(`GP가 부족합니다! (필요: 80 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
@@ -3686,6 +3860,18 @@ export function initMyWorld() {
           <label class="m-mini" style="cursor:pointer;">업로드<input type="file" id="flagFileInput" accept="image/*" style="display:none;" /></label>
         </div>
         <div id="flagStatusMsg" class="enchant-msg"></div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:12px 0;" />
+        <div class="info-box">
+          <strong>🎭 캐릭터 직업 &amp; 성별 변경</strong><br>
+          <small>발키리 · 기사 · 사제 · 음유시인 · 레인저 · 아크메이지 및 ♀/♂ 성별을 즉시 교체할 수 있습니다.</small>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button class="m-mini ${p.gender !== "male" ? "eq" : ""}" data-chg-gender="female" style="flex:1;">♀ 여성</button>
+          <button class="m-mini ${p.gender === "male" ? "eq" : ""}" data-chg-gender="male" style="flex:1;">♂ 남성</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+          ${Object.values(VALKYRIE_CLASSES).map((c) => `<button class="m-mini ${p.charClass === c.id ? "eq" : ""}" data-chg-cls="${c.id}">${c.icon} ${c.name}</button>`).join("")}
+        </div>
         <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;" />
         <div class="info-box" style="border-color:rgba(239,68,68,0.4);">
           <strong>🔄 게임 리셋 (OpenMMO 캐릭터 &amp; 로컬 영지 초기화)</strong><br>
@@ -3762,6 +3948,28 @@ export function initMyWorld() {
         reader.readAsDataURL(file);
       };
 
+      body.querySelectorAll("[data-chg-gender]").forEach((btn) => {
+        btn.onclick = () => {
+          p.gender = btn.dataset.chgGender;
+          lastPlayerVisualMode = null;
+          updatePlayerMarkerInPlace();
+          SFX.flag();
+          renderRpgModalBody(); updateHUD(); saveLocal(); syncProfileToSupabase();
+          showBanner(`🎭 성별이 ${p.gender === "male" ? "♂ 남성" : "♀ 여성"}으로 변경되었습니다!`);
+        };
+      });
+      body.querySelectorAll("[data-chg-cls]").forEach((btn) => {
+        btn.onclick = () => {
+          p.charClass = btn.dataset.chgCls;
+          lastPlayerVisualMode = null;
+          updatePlayerMarkerInPlace();
+          SFX.flag();
+          const c = VALKYRIE_CLASSES[p.charClass];
+          renderRpgModalBody(); updateHUD(); saveLocal(); syncProfileToSupabase();
+          showBanner(`🎭 직업이 [${c?.icon || ""} ${c?.name || p.charClass}]으로 변경되었습니다!`);
+        };
+      });
+
       $("resetGameBtn").onclick = () => {
         if (!confirm("정말 마이월드 캐릭터와 로컬 영지 데이터를 모두 초기화하고 처음부터 시작할까요?")) return;
         localStorage.removeItem(SAVE_KEY);
@@ -3826,12 +4034,35 @@ export function initMyWorld() {
     });
 
     const guardTotal = counts.GUARD + counts.GUARD_AXE + counts.GUARD_PALADIN;
-    $("terrModalTitle").textContent = `${terr.isCapital ? "👑 본진(수도)" : "🏰 영지 관리"} [${curKey}]`;
+    const cityDisplay = terr.cityName ? ` · 🏙️ ${terr.cityName}` : "";
+    $("terrModalTitle").textContent = `${terr.isCapital ? "👑 본진(수도)" : "🏰 영지 관리"}${cityDisplay} [${curKey}]`;
     $("terrModalInfo").innerHTML = `
       <div>소유 영주: <strong style="color:${isMine ? "#fde047" : "#fb7185"};">${terr.ownerName}</strong> · 타일 크기: <strong>${(lenM / 1000).toFixed(2)} km × ${(lenM / 1000).toFixed(2)} km</strong> (${lenM}m)</div>
       <div>지형 구분: <strong>${tMeta.icon} ${tMeta.label}</strong> — <small>${tMeta.desc}</small></div>
       <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏹${counts.ARCHER} · 💣${counts.CANNON} · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
+      ${isMine ? `
+        <div style="display:flex;gap:6px;margin-top:8px;align-items:center;">
+          <input type="text" id="cityNameInput" class="input-box" maxlength="18" value="${(terr.cityName || "").replace(/"/g, "&quot;")}" placeholder="이 영지의 도시 이름 입력 (예: 아발론, 서울성)" style="margin-bottom:0;flex:1;min-height:40px;padding:6px 10px;" />
+          <button class="m-mini" id="saveCityNameBtn" type="button" style="min-height:40px;padding:0 12px;">🏙️ 저장</button>
+        </div>
+      ` : ""}
     `;
+    const saveCityBtn = $("saveCityNameBtn");
+    if (saveCityBtn) {
+      saveCityBtn.onclick = async () => {
+        const val = ($("cityNameInput")?.value || "").trim().slice(0, 18);
+        terr.cityName = val;
+        SFX.flag();
+        renderTerritoryTile(curKey);
+        updateBannerDefault();
+        saveLocal();
+        openTerritoryModal(curKey);
+        showBanner(val ? `🏙️ 영지 도시 이름이 [${val}]로 설정되었습니다!` : "🏙️ 도시 이름이 초기화되었습니다.");
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_set_city_name", { p_tile_key: curKey, p_city_name: val }); } catch (_) {}
+        }
+      };
+    }
 
     const cLv = terr.castleLevel || 1;
     const cCost = getCastleUpgradeCostGp(cLv);
@@ -4485,6 +4716,20 @@ export function initMyWorld() {
     SFX.heal();
     spawnBurst(state.pos.lat, state.pos.lng, "#22c55e", 85);
     showBanner("🧪 초록 물약 복용! 60초 동안 이동 속도가 1.8배 상승합니다!");
+    updateHUD();
+    saveLocal();
+  };
+
+  $("slotSoulshot").onclick = () => {
+    if (!state.player) return;
+    const cnt = state.player.consumables?.soulshot || 0;
+    if (cnt <= 0) {
+      openRpgModal("inventory");
+      return showBanner("⚡ 정탄이 없습니다! 장비/매각 탭에서 개당 1 GP에 구매하세요!");
+    }
+    state.player.soulshotEnabled = state.player.soulshotEnabled === false ? true : false;
+    SFX.click();
+    showBanner(state.player.soulshotEnabled ? `⚡ 정탄 자동사용 ON! (공격 시 1개 소비 · 피해 ×1.5 · 보유 ${cnt}개)` : "⚡ 정탄 자동사용을 OFF 했습니다.");
     updateHUD();
     saveLocal();
   };
