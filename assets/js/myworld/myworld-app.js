@@ -3550,10 +3550,43 @@ export function initMyWorld() {
     const units = getMyArmyUnits();
     const summonedCnt = units.filter((u) => u.summoned && !u.isWreck).length;
     const readyCnt = units.filter((u) => !u.isWreck).length;
+    const repairList = units.filter((u) => getCombatStructureStats(u).repairCostGp > 0);
+    const totalRepairCost = repairList.reduce((acc, u) => acc + getCombatStructureStats(u).repairCostGp, 0);
+
     $("armySummary").innerHTML = `
-      보유 전투 병력/공성병기: <strong style="color:#fde047;">${units.length}기</strong> (출전 가능 ${readyCnt}기 · 현재 소환됨 <strong style="color:#38bdf8;">${summonedCnt}기</strong>)<br>
-      <small>내 위치로 한 기씩 즉시 소환해 대기시킨 뒤, 내가 성을 공격(공성)하면 다 같이 합동 공격합니다!</small>
+      보유 전투 병력/공성병기: <strong style="color:#fde047;">${units.length}기</strong> (출전 가능 ${readyCnt}기 · 소환됨 <strong style="color:#38bdf8;">${summonedCnt}기</strong>${repairList.length > 0 ? ` · <strong style="color:#fb923c;">수리 필요 ${repairList.length}기</strong>` : ""})<br>
+      <small>지도에서 유닛을 직접 클릭하거나, 아래 목록에서 <strong>🔧 수리 · 📍 소환 · 🏰 본진 귀환</strong>을 바로 실행할 수 있습니다.</small>
     `;
+
+    const repAllBtn = $("repairAllArmyBtn");
+    if (repAllBtn) {
+      repAllBtn.disabled = repairList.length === 0;
+      repAllBtn.textContent = repairList.length > 0
+        ? `🔧 파손/손상 병기 전체 수리 (${repairList.length}기 · ${totalRepairCost.toLocaleString()} GP)`
+        : "✅ 모든 병기·병력 내구도 100% (수리 불필요)";
+      repAllBtn.onclick = () => {
+        if (repairList.length === 0) return;
+        if (state.gpBalance < totalRepairCost) {
+          return notifyError(`전체 수리 GP가 부족합니다! (필요: ${totalRepairCost.toLocaleString()} GP)`);
+        }
+        let repaired = 0;
+        let spent = 0;
+        repairList.forEach((u) => {
+          const res = repairCombatStructureById(state, u.id, state.userId);
+          if (res.ok) {
+            repaired++;
+            spent += res.costGp;
+            renderSingleStructure(u);
+          }
+        });
+        if (repaired > 0) {
+          notifySpend(`🔧 파손/손상 병기 ${repaired}기 전체 수리 완료!`, spent, "build");
+          updateHUD();
+          saveLocal();
+          openArmyModal();
+        }
+      };
+    }
 
     $("armyList").innerHTML = units.length === 0
       ? `<div class="info-box">생산된 경비병·이동식 대포·공성 투석기가 없습니다.<br>내 영지(🏰) 또는 본진(수도)에서 병력과 공성 병기를 생산해 주세요!</div>`
@@ -3565,19 +3598,36 @@ export function initMyWorld() {
             : u.summoned
               ? `<span style="color:#38bdf8;">📍 내 위치 소환됨</span>`
               : `<span style="color:#86efac;">🏰 본진 대기</span>`;
+          const repairBtnHtml = cs.repairCostGp > 0
+            ? `<button class="m-mini" style="border-color:#fb923c;color:#fed7aa;background:rgba(249,115,22,0.22);" data-repair-idx="${idx}">🔧 ${cs.repairCostGp}GP</button>`
+            : "";
           return `
             <div class="gear-row">
               <div>
                 <strong>${spec.icon} ${spec.name} Lv.${cs.level}</strong> · ${statusTxt}<br>
                 <small>⚔️ ${cs.dmg} · ❤️ ${Math.round(u.isWreck ? 0 : (u.hp ?? cs.maxHp))}/${cs.maxHp}</small>
               </div>
-              <div style="display:flex;gap:4px;">
+              <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                ${repairBtnHtml}
                 <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환</button>
                 <button class="m-mini" style="border-color:#34d399;color:#6ee7b7;background:rgba(16,185,129,0.16);" data-recall-idx="${idx}">🏰 본진</button>
               </div>
             </div>
           `;
         }).join("");
+
+    $("armyList").querySelectorAll("[data-repair-idx]").forEach((btn) => {
+      btn.onclick = () => {
+        const u = units[Number(btn.dataset.repairIdx)];
+        const res = repairCombatStructureById(state, u.id, state.userId);
+        if (!res.ok) return notifyError(res.error);
+        renderSingleStructure(u);
+        notifySpend(`🔧 [${STRUCTURE_SPECS[u.type]?.name || "병기"}] 수리 완료!`, res.costGp, "build");
+        updateHUD();
+        saveLocal();
+        openArmyModal();
+      };
+    });
 
     $("armyList").querySelectorAll("[data-summon-idx]").forEach((btn) => {
       btn.onclick = () => {

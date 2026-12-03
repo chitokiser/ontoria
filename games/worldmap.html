@@ -553,10 +553,11 @@
     <div class="modal-card">
       <h3>🪖 군단 지휘 (즉시 소환 · 본진 귀환)</h3>
       <div class="info-box" id="armySummary"></div>
-      <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
         <button class="m-btn gold" id="summonAllArmyBtn" type="button" style="margin-top:0;">⚡ 전체 내 위치 소환</button>
         <button class="m-btn ghost" id="recallAllArmyBtn" type="button" style="margin-top:0;">🏰 전체 본진 귀환</button>
       </div>
+      <button class="m-btn" id="repairAllArmyBtn" type="button" style="margin-top:0;margin-bottom:10px;background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;">🔧 파손/손상 병기 전체 수리</button>
       <div id="armyList"></div>
       <button class="m-btn ghost" id="closeArmyBtn" type="button">닫기</button>
     </div>
@@ -609,7 +610,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ae";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203af";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
