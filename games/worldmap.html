@@ -137,7 +137,7 @@
     .wm-sprite-img { object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.68)); transition: filter 0.08s; }
     .wm-sprite-img.hit-flash { filter: brightness(2.5) saturate(2) drop-shadow(0 0 12px #f43f5e) !important; }
     .wm-sprite-img.frozen { filter: hue-rotate(165deg) brightness(1.4) drop-shadow(0 0 10px #38bdf8) !important; }
-    .castle-img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0,0,0,0.75)); }
+    .castle-img { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.75)); }
     .lord-flag {
       position: absolute; top: -26px; left: 50%; transform: translateX(-50%); z-index: 15;
       display: flex; align-items: center; gap: 3px;
@@ -161,16 +161,16 @@
       font-size: 11px; line-height: 1; margin-bottom: -4px;
       filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));
     }
-    .struct-img { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
-    .tree-img { width: 42px; height: 42px; }
-    .tower-img { width: 40px; height: 40px; }
-    .guard-img { width: 46px; height: 46px; }
+    .struct-img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.68)); }
+    .tree-img { width: 48px; height: 48px; }
+    .tower-img { width: 54px; height: 54px; }
+    .guard-img { width: 36px; height: 36px; }
     .guard-img.ally-aura {
       filter: drop-shadow(0 0 8px #00e5ff) drop-shadow(0 0 3px #10b981);
     }
     .ally-ring {
       position: absolute; bottom: 13px; left: 50%; transform: translateX(-50%);
-      width: 38px; height: 14px; border-radius: 50%;
+      width: 32px; height: 12px; border-radius: 50%;
       border: 2px solid #00e5ff; background: rgba(16, 185, 129, 0.25);
       box-shadow: 0 0 10px rgba(0, 229, 255, 0.8); pointer-events: none; z-index: -1;
     }
@@ -180,15 +180,15 @@
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
     }
     .mounted-sprite {
-      width: 74px; height: 74px; object-fit: contain;
-      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.72));
+      width: 48px; height: 48px; object-fit: contain;
+      filter: drop-shadow(0 3px 5px rgba(0,0,0,0.72));
     }
     .mounted-sprite.galloping { animation: gallopStride 0.3s ease-in-out infinite; }
     @keyframes gallopStride {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      50% { transform: translateY(-4px) rotate(-2deg); }
+      50% { transform: translateY(-3px) rotate(-2deg); }
     }
-    .siege-img { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75)); }
+    .siege-img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75)); }
     .boulder-proj {
       position: absolute; pointer-events: none; z-index: 710; width: 18px; height: 18px; border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #fef08a, #f97316 55%, #7c2d12);
@@ -196,8 +196,8 @@
       transition: left .56s cubic-bezier(.25,.8,.5,1), top .56s cubic-bezier(.25,.8,.5,1);
     }
     .green-aura { filter: drop-shadow(0 0 10px #22c55e) !important; }
-    .miner-img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
-    .ship-img { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
+    .miner-img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
+    .ship-img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
     .gps-2x-tag {
       padding: 1px 6px; border-radius: 999px; background: #facc15; color: #050a14;
       font-size: 9px; font-weight: 900; margin-bottom: 2px; white-space: nowrap;
@@ -519,7 +519,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203t";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203u";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

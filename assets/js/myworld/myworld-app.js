@@ -821,7 +821,7 @@ export function initMyWorld() {
 
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
-    const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [74, 84], iconAnchor: [37, 48] });
+    const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
     const castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
 
     castleMarker.on("click", (ev) => {
@@ -1730,8 +1730,8 @@ export function initMyWorld() {
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
         `,
-        iconSize: [96, 94],
-        iconAnchor: [48, 72]
+        iconSize: [72, 68],
+        iconAnchor: [36, 52]
       });
     }
 
@@ -1739,12 +1739,12 @@ export function initMyWorld() {
       className: "",
       html: `
         <div class="wm-marker">
-          <img class="wm-sprite-img" src="${url}" style="width:62px;height:62px;${flipStyle}${buffGlow}" alt="발키리" />
+          <img class="wm-sprite-img" src="${url}" style="width:42px;height:42px;${flipStyle}${buffGlow}" alt="발키리" />
           <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
         </div>
       `,
-      iconSize: [86, 82],
-      iconAnchor: [43, 62]
+      iconSize: [72, 62],
+      iconAnchor: [36, 46]
     });
   }
 

@@ -71,42 +71,42 @@ export const ASSETS = {
 
 export const MONSTER_TEMPLATES = {
   goblin: {
-    tier: 1, name: "T1 고블린 척후병", hp: 1400, atk: 115, def: 25, exp: 130, gold: 85, gp: 10, size: 46,
+    tier: 1, name: "T1 고블린 척후병", hp: 1400, atk: 115, def: 25, exp: 130, gold: 85, gp: 10, size: 34,
     path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   kobold: {
-    tier: 1, name: "T1 코볼트 약탈자", hp: 1750, atk: 135, def: 32, exp: 160, gold: 105, gp: 12, size: 48,
+    tier: 1, name: "T1 코볼트 약탈자", hp: 1750, atk: 135, def: 32, exp: 160, gold: 105, gp: 12, size: 36,
     path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc: {
-    tier: 2, name: "T2 오크 전사", hp: 3600, atk: 220, def: 60, exp: 310, gold: 210, gp: 22, size: 56,
+    tier: 2, name: "T2 오크 전사", hp: 3600, atk: 220, def: 60, exp: 310, gold: 210, gp: 22, size: 40,
     path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
   },
   pirate: {
-    tier: 2, name: "T2 해적 돌격대", hp: 4200, atk: 245, def: 70, exp: 360, gold: 250, gp: 26, size: 54,
+    tier: 2, name: "T2 해적 돌격대", hp: 4200, atk: 245, def: 70, exp: 360, gold: 250, gp: 26, size: 40,
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
   },
   orc2: {
-    tier: 3, name: "T3 오크 대장", hp: 7800, atk: 350, def: 110, exp: 640, gold: 430, gp: 42, size: 62,
+    tier: 3, name: "T3 오크 대장", hp: 7800, atk: 350, def: 110, exp: 640, gold: 430, gp: 42, size: 44,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
   terraclash: {
-    tier: 4, name: "T4 테라클래시", hp: 14500, atk: 520, def: 170, exp: 1150, gold: 780, gp: 72, size: 68, isBoss: true,
+    tier: 4, name: "T4 테라클래시", hp: 14500, atk: 520, def: 170, exp: 1150, gold: 780, gp: 72, size: 52, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/terraclash/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   dragon: {
-    tier: 4, name: "T4 고대 드래곤", hp: 18500, atk: 600, def: 200, exp: 1450, gold: 960, gp: 90, size: 74, isBoss: true,
+    tier: 4, name: "T4 고대 드래곤", hp: 18500, atk: 600, def: 200, exp: 1450, gold: 960, gp: 90, size: 56, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/dragon/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle", frames: 6 }, walk: { prefix: "fly", frames: 6 }, attack: { prefix: "attak", frames: 6 }, hit: { prefix: "attak", frames: 3 }, death: { prefix: "idle", frames: 6 } }
   },
   barkan: {
-    tier: 5, name: "T5 바르칸 군주", hp: 32000, atk: 820, def: 280, exp: 2600, gold: 1750, gp: 160, size: 80, isBoss: true,
+    tier: 5, name: "T5 바르칸 군주", hp: 32000, atk: 820, def: 280, exp: 2600, gold: 1750, gp: 160, size: 62, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
