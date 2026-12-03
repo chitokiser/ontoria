@@ -163,7 +163,35 @@
       filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));
     }
     .struct-img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.68)); }
-    .tree-img { width: 48px; height: 48px; }
+    .tree-img { width: 48px; height: 48px; transform-origin: bottom center; animation: treeSway 4.2s ease-in-out infinite; }
+    @keyframes treeSway {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      35%      { transform: rotate(2.4deg) scale(1.015, 0.99); }
+      70%      { transform: rotate(-2.2deg) scale(0.99, 1.015); }
+    }
+    .alive-breathe { animation: aliveBreathe 2.1s ease-in-out infinite; transform-origin: bottom center; }
+    @keyframes aliveBreathe {
+      0%, 100% { transform: scale(1, 1); }
+      50%      { transform: scale(1.03, 0.96); }
+    }
+    .monster-dying {
+      animation: monsterCollapse 0.55s ease-out forwards !important;
+      pointer-events: none;
+    }
+    @keyframes monsterCollapse {
+      0%   { opacity: 1; transform: scale(1) rotate(0deg); filter: brightness(2) saturate(2); }
+      45%  { opacity: 0.85; transform: scale(0.94) rotate(-65deg) translateY(8px); filter: grayscale(0.6); }
+      100% { opacity: 0; transform: scale(0.82) rotate(-85deg) translateY(14px); filter: grayscale(1); }
+    }
+    .dust-puff {
+      position: fixed; z-index: 650; pointer-events: none; width: 10px; height: 10px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(226,232,240,0.8), rgba(148,163,184,0) 70%);
+      transform: translate(-50%, -50%); animation: dustFade 0.48s ease-out forwards;
+    }
+    @keyframes dustFade {
+      0%   { opacity: 0.85; transform: translate(-50%, -50%) scale(0.6); }
+      100% { opacity: 0; transform: translate(-50%, -95%) scale(2.1); }
+    }
     .tower-img { width: 54px; height: 54px; }
     .guard-img { width: 36px; height: 36px; }
     .guard-img.ally-aura {
@@ -257,7 +285,11 @@
     }
     .green-aura { filter: drop-shadow(0 0 10px #22c55e) !important; }
     .miner-img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
-    .ship-img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
+    .ship-img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); animation: shipBob 2.4s ease-in-out infinite; }
+    @keyframes shipBob {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50%      { transform: translateY(-3px) rotate(2.5deg); }
+    }
     .gps-2x-tag {
       padding: 1px 6px; border-radius: 999px; background: #facc15; color: #050a14;
       font-size: 9px; font-weight: 900; margin-bottom: 2px; white-space: nowrap;
@@ -610,7 +642,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203af";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ag";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

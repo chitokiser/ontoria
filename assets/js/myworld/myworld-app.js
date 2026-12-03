@@ -1958,17 +1958,38 @@ export function initMyWorld() {
     monsterMarkers.set(m.id, mk);
   }
 
+  function updateMonsterMarkerInPlace(m, mk) {
+    if (!mk) return;
+    const el = mk.getElement();
+    if (!el) return mk.setIcon(buildMonsterIcon(m));
+    const img = el.querySelector("img.wm-sprite-img");
+    const hpFill = el.querySelector(".wm-hp-fill");
+    if (!img || !hpFill) return mk.setIcon(buildMonsterIcon(m));
+
+    const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
+    const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
+    const hitCls = m.anim === "hit" ? "hit-flash" : "";
+    const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
+    if (img.getAttribute("src") !== url) img.src = url;
+    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}`;
+    img.style.transform = m.flip ? "scaleX(-1)" : "";
+    hpFill.style.width = `${pct}%`;
+  }
+
   function buildMonsterIcon(m) {
     const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
     const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
     const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
+    const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
+    const flipStyle = m.flip ? "transform:scaleX(-1);" : "";
     return L.divIcon({
       className: "",
       html: `
         <div class="wm-marker">
           <div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img ${frozenCls} ${hitCls}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;" alt="${m.tpl.name}" />
+          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
           <div class="wm-name-plate t${m.tpl.tier}">${m.tpl.name}</div>
         </div>
       `,
@@ -2022,16 +2043,30 @@ export function initMyWorld() {
       killMonster(m);
     } else {
       const mk = monsterMarkers.get(m.id);
-      if (mk) mk.setIcon(buildMonsterIcon(m));
+      if (mk) updateMonsterMarkerInPlace(m, mk);
     }
   }
 
   function killMonster(m) {
     m.dead = true;
     const mk = monsterMarkers.get(m.id);
-    if (mk) map.removeLayer(mk);
     monsterMarkers.delete(m.id);
     state.monsters = state.monsters.filter((x) => x.id !== m.id);
+    // 몬스터 쓰러짐(사망) 애니메이션 재생 후 부드럽게 소멸!
+    if (mk) {
+      const el = mk.getElement();
+      const img = el?.querySelector("img.wm-sprite-img");
+      if (img) {
+        const dieUrl = getSpriteFrameUrl(m.tpl, "death", 4);
+        img.src = dieUrl;
+        img.classList.add("monster-dying");
+        const hpBar = el.querySelector(".wm-hp-bar");
+        if (hpBar) hpBar.style.display = "none";
+        setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 540);
+      } else {
+        map.removeLayer(mk);
+      }
+    }
 
     creditGp(m.tpl.gp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
@@ -2151,6 +2186,74 @@ export function initMyWorld() {
       iconSize: [72, 62],
       iconAnchor: [36, 46]
     });
+  }
+
+  let lastPlayerVisualMode = null;
+  function updatePlayerMarkerInPlace() {
+    if (!playerMarker) return;
+    const mode = state.isDead ? "dead" : (state.player?.mounted ? "mounted" : "foot");
+    const el = playerMarker.getElement();
+    if (!el || mode !== lastPlayerVisualMode) {
+      lastPlayerVisualMode = mode;
+      playerMarker.setIcon(buildPlayerIcon());
+      return;
+    }
+    const img = el.querySelector("img");
+    const plate = el.querySelector(".wm-name-plate");
+    if (!img) {
+      playerMarker.setIcon(buildPlayerIcon());
+      return;
+    }
+    if (mode === "dead") return; // 누운 사망 상태 유지
+
+    const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
+    const isMoving = state.pos.targetLat !== null;
+    if (mode === "mounted") {
+      const dirCls = `dir-${state.pos.dir || (state.pos.flip ? "left" : "right")}`;
+      const gallopCls = isMoving ? "galloping" : "alive-breathe";
+      const frameIdx = isMoving ? (animTick % 2) : 0;
+      const mUrl = ASSETS.mountedValkyrie[frameIdx] || ASSETS.mountedValkyrie[0];
+      if (img.getAttribute("src") !== mUrl) img.src = mUrl;
+      const nextCls = `mounted-sprite ${dirCls} ${gallopCls} ${hasGreen ? "green-aura" : ""}`.trim();
+      if (img.className !== nextCls) img.className = nextCls;
+    } else {
+      const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
+      if (img.getAttribute("src") !== url) img.src = url;
+      const breatheCls = state.pos.anim === "idle" ? "alive-breathe" : "";
+      const nextCls = `wm-sprite-img ${breatheCls}`.trim();
+      if (img.className !== nextCls) img.className = nextCls;
+      img.style.transform = state.pos.flip ? "scaleX(-1)" : "";
+    }
+    if (plate) {
+      const prefix = mode === "mounted" ? "🐴 " : "";
+      const txt = `${prefix}${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}`;
+      if (plate.textContent !== txt) plate.textContent = txt;
+    }
+  }
+
+  function spawnDustPuff(lat, lng) {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const el = document.createElement("div");
+    el.className = "dust-puff";
+    el.style.left = `${pt.x}px`;
+    el.style.top = `${pt.y + 8}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 480);
+  }
+
+  function preloadCoreSprites() {
+    const urls = [...ASSETS.mountedValkyrie, ASSETS.mobileCannon, ASSETS.catapult, ...ASSETS.ships];
+    ["idle", "walk", "run", "attack", "die"].forEach((a) => {
+      const cfg = ASSETS.valkyrie.anims[a];
+      if (!cfg) return;
+      for (let i = 0; i < cfg.frames; i++) urls.push(getSpriteFrameUrl(ASSETS.valkyrie, a, i));
+    });
+    ["GUARD", "GUARD_AXE", "GUARD_PALADIN"].forEach((gt) => {
+      ["idle", "walk", "attack"].forEach((a) => {
+        for (let i = 0; i < 10; i++) urls.push(getGuardFrameUrl(1, a, i, gt));
+      });
+    });
+    urls.forEach((u) => { const im = new Image(); im.src = u; });
   }
 
   function ensurePlayerMarker() {
@@ -2471,8 +2574,8 @@ export function initMyWorld() {
           }
         }
       } else {
-        // 플레이어 기본 속도 시속 20 km/h (0.889 m/tick) × 초록물약(1.8) × 말고삐 탑승(3.0)
-        const baseStepM = (20000 / 3600) * 0.16;
+        // 플레이어 기본 속도 시속 20 km/h (0.50 m/90ms tick) × 초록물약(1.8) × 말고삐 탑승(3.0)
+        const baseStepM = (20000 / 3600) * 0.09;
         const greenMult = now < (state.player.greenBuffUntil || 0) ? 1.8 : 1.0;
         const horseMult = state.player.mounted ? 3.0 : 1.0;
         const stepM = baseStepM * greenMult * horseMult;
@@ -2483,6 +2586,7 @@ export function initMyWorld() {
         state.pos.flip = dLngStep < 0;
         state.pos.lat += dLatStep;
         state.pos.lng += dLngStep;
+        if (state.player.mounted && animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
         if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
       }
       ensurePlayerMarker();
@@ -2492,7 +2596,7 @@ export function initMyWorld() {
     }
 
     if (playerMarker) {
-      playerMarker.setIcon(buildPlayerIcon());
+      updatePlayerMarkerInPlace();
     }
 
     // 2. Passive HP/MP regen (1초 주기: 전투 중 HP 자연회복 중단, MP 소량 회복)
@@ -2524,7 +2628,7 @@ export function initMyWorld() {
         let carryHtml = "";
 
         // 광부 이동 속도: 시속 17 km/h 정밀 튜닝 (0.755 m / 160ms tick)
-        const MINER_STEP_M = (17000 / 3600) * 0.16;
+        const MINER_STEP_M = (17000 / 3600) * 0.09;
         if (ms.phase === "MINING") {
           animName = "mine";
           if (now >= ms.phaseUntil) {
@@ -2569,12 +2673,27 @@ export function initMyWorld() {
 
         entry.extraMarker.setLatLng([ms.lat, ms.lng]);
         const mUrl = getMinerFrameUrl(animName, animTick);
-        entry.extraMarker.setIcon(L.divIcon({
-          className: "",
-          html: `<div class="wm-marker">${carryHtml}<img class="miner-img" src="${mUrl}" alt="광부" /></div>`,
-          iconSize: [38, 44],
-          iconAnchor: [19, 34]
-        }));
+        const mEl = entry.extraMarker.getElement();
+        const mImg = mEl?.querySelector("img.miner-img");
+        if (mImg) {
+          if (mImg.getAttribute("src") !== mUrl) mImg.src = mUrl;
+          let carryEl = mEl.querySelector(".miner-carry");
+          if (carryHtml && !carryEl) {
+            carryEl = document.createElement("div");
+            carryEl.className = "miner-carry";
+            carryEl.textContent = "🪙";
+            mImg.parentElement?.insertBefore(carryEl, mImg);
+          } else if (!carryHtml && carryEl) {
+            carryEl.remove();
+          }
+        } else {
+          entry.extraMarker.setIcon(L.divIcon({
+            className: "",
+            html: `<div class="wm-marker">${carryHtml}<img class="miner-img" src="${mUrl}" alt="광부" /></div>`,
+            iconSize: [38, 44],
+            iconAnchor: [19, 34]
+          }));
+        }
       } else if (s.type === "HARBOR" && entry.extraMarker && entry.shipState) {
         // 무역선은 실제 강/해안선 수로 좌표열(waterRoute) 위에서만 100% 물에 접하여 왕복 운항!
         const ss = entry.shipState;
@@ -2600,7 +2719,7 @@ export function initMyWorld() {
         const isMine = s.ownerId === state.userId;
         const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
         let gAnim = "idle";
-        const GUARD_STEP_M = (20000 / 3600) * 0.16; // 약 20 km/h (0.89 m/tick)
+        const GUARD_STEP_M = (20000 / 3600) * 0.09; // 약 20 km/h (0.50 m/90ms tick)
 
         if (s.isWreck) {
           // 1차 파손(반파) 상태: 수리 전까지 전투/이동 중단
@@ -2691,7 +2810,7 @@ export function initMyWorld() {
                     if (m.hp <= 0) killMonster(m);
                     else {
                       const mk = monsterMarkers.get(m.id);
-                      if (mk) mk.setIcon(buildMonsterIcon(m));
+                      if (mk) updateMonsterMarkerInPlace(m, mk);
                     }
                   } else {
                     const es = nearEnemy.target;
@@ -2811,12 +2930,27 @@ export function initMyWorld() {
           : isMine
             ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : s.summoned ? `📍 [소환] ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
             : "🔴 적 경비병";
-        entry.marker.setIcon(L.divIcon({
-          className: "",
-          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
-          iconSize: [58, 64],
-          iconAnchor: [29, 54]
-        }));
+        const gEl = entry.marker.getElement();
+        const gImg = gEl?.querySelector("img.struct-img");
+        const gHp = gEl?.querySelector(".wm-hp-fill");
+        const gPlate = gEl?.querySelector(".wm-name-plate");
+        if (gImg && gHp && gPlate) {
+          if (gImg.getAttribute("src") !== gUrl) gImg.src = gUrl;
+          const nextImgCls = `struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""} ${gAnim === "idle" && !s.isWreck ? "alive-breathe" : ""}`.trim();
+          if (gImg.className !== nextImgCls) gImg.className = nextImgCls;
+          gImg.style.filter = s.isWreck ? "grayscale(1) brightness(0.58)" : "";
+          gHp.style.width = `${hpPct}%`;
+          gHp.style.background = s.isWreck ? "#f97316" : "";
+          if (gPlate.textContent !== guardLabel) gPlate.textContent = guardLabel;
+          if (isSiegeEngine && gAnim === "walk" && animTick % 4 === 0) spawnDustPuff(s.lat, s.lng);
+        } else {
+          entry.marker.setIcon(L.divIcon({
+            className: "",
+            html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+            iconSize: [58, 64],
+            iconAnchor: [29, 54]
+          }));
+        }
       }
 
       // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가)
@@ -2836,7 +2970,7 @@ export function initMyWorld() {
     // 4. Monster AI: 평균 시속 17 km/h (0.76 m/tick) 정밀 튜닝!
     // - 반경 100m 이내 접근 시 공격, 반경 100m 밖으로 도망가면 추격 중단 & 원위치 복귀!
     // - 단, 캐슬 공성 중(siegeAggro)에는 영지 내 몬스터가 합심해 방어 공격!
-    const MONSTER_STEP_M = (17000 / 3600) * 0.16; // 17 km/h -> 0.755 m per 160ms tick
+    const MONSTER_STEP_M = (17000 / 3600) * 0.09; // 17 km/h -> 0.425 m per 90ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
       const mk = monsterMarkers.get(m.id);
@@ -2855,6 +2989,7 @@ export function initMyWorld() {
           if (foe.dist > MELEE_RANGE_M) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
             const ratio = Math.min(1, spd / foe.dist);
+            m.flip = foe.lng < m.lng;
             m.lat += (foe.lat - m.lat) * ratio;
             m.lng += (foe.lng - m.lng) * ratio;
             if (mk) mk.setLatLng([m.lat, m.lng]);
@@ -2883,7 +3018,7 @@ export function initMyWorld() {
       } else if (now > m.animUntil && m.anim !== "idle") {
         m.anim = "idle";
       }
-      if (mk) mk.setIcon(buildMonsterIcon(m));
+      if (mk) updateMonsterMarkerInPlace(m, mk);
     });
 
     // 5. Skill cooldown badges
@@ -3975,7 +4110,8 @@ export function initMyWorld() {
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
     updateHUD();
     updateBannerDefault();
-    setInterval(gameTick, 160);
+    preloadCoreSprites();
+    setInterval(gameTick, 90);
     setInterval(economyTick, 10000);
     setInterval(() => syncLiveMultiplayerPresence(false), 1500);
   }

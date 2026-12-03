@@ -90,10 +90,25 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
   },
+  pirate2: {
+    tier: 2, name: "T2 해적 선장", hp: 4600, atk: 265, def: 72, exp: 370, gold: 255, gp: 26, size: 42,
+    path: `${IMG_ROOT}worldmap/monsters/pirate2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
+  },
   orc2: {
     tier: 3, name: "T3 오크 대장", hp: 7800, atk: 350, def: 110, exp: 640, gold: 430, gp: 42, size: 44,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
+  },
+  orc3: {
+    tier: 3, name: "T3 강철 오크 군주", hp: 8800, atk: 380, def: 125, exp: 720, gold: 490, gp: 48, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
+  },
+  troll: {
+    tier: 3, name: "T3 거대 트롤", hp: 9600, atk: 410, def: 130, exp: 800, gold: 540, gp: 52, size: 50,
+    path: `${IMG_ROOT}worldmap/monsters/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   terraclash: {
     tier: 4, name: "T4 테라클래시", hp: 14500, atk: 520, def: 170, exp: 1150, gold: 780, gp: 72, size: 52, isBoss: true,
@@ -105,6 +120,11 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/dragon/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle", frames: 6 }, walk: { prefix: "fly", frames: 6 }, attack: { prefix: "attak", frames: 6 }, hit: { prefix: "attak", frames: 3 }, death: { prefix: "idle", frames: 6 } }
   },
+  shadow_master: {
+    tier: 5, name: "T5 그림자 군주", hp: 28000, atk: 760, def: 250, exp: 2250, gold: 1520, gp: 140, size: 58, isBoss: true,
+    path: `${IMG_ROOT}worldmap/monsters/shadow_master/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
   barkan: {
     tier: 5, name: "T5 바르칸 군주", hp: 32000, atk: 820, def: 280, exp: 2600, gold: 1750, gp: 160, size: 62, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
@@ -114,10 +134,10 @@ export const MONSTER_TEMPLATES = {
 
 export const TIER_MONSTERS = {
   1: ["goblin", "kobold"],
-  2: ["orc", "pirate"],
-  3: ["orc2"],
+  2: ["orc", "pirate", "pirate2"],
+  3: ["orc2", "orc3", "troll"],
   4: ["terraclash", "dragon"],
-  5: ["barkan"]
+  5: ["shadow_master", "barkan"]
 };
 
 // 영지당 건설 제한 및 비용 (GP) — 타워 사거리 30m, 영지 상점 제거, 무역항 1/10 누적 배당
