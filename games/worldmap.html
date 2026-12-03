@@ -203,6 +203,17 @@
       0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
       100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
     }
+    .slash-arc {
+      position: fixed; z-index: 1160; pointer-events: none;
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 4px solid transparent; border-top-color: #fde047; border-right-color: #fb923c;
+      filter: drop-shadow(0 0 8px #facc15);
+      animation: slashSwing 0.24s ease-out forwards;
+    }
+    @keyframes slashSwing {
+      0% { opacity: 1; transform: translate(-50%, -50%) rotate(-50deg) scale(0.55); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(95deg) scale(1.35); }
+    }
     .tower-proj {
       position: absolute; pointer-events: none; z-index: 700; width: 28px; height: 6px;
       border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #7c3aed, #e879f9);
@@ -385,7 +396,7 @@
       <div class="info-box">
         실제 GPS 위치의 <strong>Level-15 영지(약 1.22km × 1.22km)</strong> 캐슬을 정복하고 본진(수도)을 건설하세요! 현장 접속 영지에서는 <strong>전투력 2배 버프</strong>가 적용됩니다.
       </div>
-      <input type="text" id="charNameInput" class="input-box" maxlength="14" placeholder="영주 닉네임 입력 (예: 아테나)" value="발키리" />
+      <input type="text" id="charNameInput" class="input-box" maxlength="14" placeholder="원하는 캐릭터 이름을 입력하세요 (2~14자)" autocomplete="off" />
       <div id="classOptions"></div>
       <button class="m-btn gold" id="confirmCharBtn" type="button">🏰 마이월드 출정하기</button>
     </div>
@@ -465,7 +476,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203j";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203k";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

@@ -100,7 +100,11 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 5 ~ 6개 | **Tier 4** | **95,000 HP** | 아처 3 · 캐논 2 · 경비병 6 | 테라클래시(14,500/520), 드래곤(18,500/600) |
 | 7개 이상 | **Tier 5 (RAID)** | **160,000 HP** | 아처 4 · 캐논 3 · 경비병 7 | 바르칸 군주(32,000/820) |
 
-- **공성 전체 어그로 & 수비대 방어막:** 플레이어가 적 성(Castle)을 공격하면 해당 영지 내 **모든 경비병과 몬스터가 즉시 어그로 상태가 되어 플레이어를 추격·공격**합니다. 수비대(경비병/타워)가 살아있는 동안 성은 **피해 50% 방어막**을 유지합니다.
+- **공성 전체 어그로 & 아군 가드 합동 참전 & 수비대 방어막:** 플레이어가 적 성(Castle)을 공격하면 해당 영지 내 **모든 경비병과 몬스터가 합심하여 어그로 상태**로 플레이어를 추격·공격하며, 동시에 **내가 보유한 가드(경비대)들도 공성전에 자동 출동**해 함께 적 성을 공격합니다. 수비대 생존 시 성은 피해 50% 방어막을 유지합니다.
+- **현실 거리 기반 정밀 속도 · 밀착 근접 전투:**
+  - 몬스터 이동 속도: **평균 시속 17 km/h** (`4.72 m/s`, 160ms 틱당 `0.76m`), 일반 어그로 반경 **`100m`**
+  - 밀착 근접 교전 사거리: 플레이어↔몬스터/경비병 **`34m`** (자동 접근 후 검격 이펙트 `slash-arc`), 플레이어↔성 **`55m`**, 몬스터/경비병 근접 공격 **`24m`**
+- **가드 개별 업그레이드 (`Lv.1 → Lv.10`):** 내 가드 클릭 시 개별 업그레이드 가능 (공격력/체력 대폭 상승 + `Lv.4+` `2_KNIGHT`, `Lv.7+` `3_KNIGHT` 외형 진화).
 - **전투 HP/MP 밸런스:** 전투 중(피격/공격 후 6.5초)에는 **HP 자연 회복이 중단**되며, 비전투 시 초당 `+12 HP`, MP는 초당 `+5 MP`만 회복됩니다. 스킬 사용 시 `35 ~ 95 MP`가 즉시 소모되며, HP가 0이 되면 영지 외곽으로 강제 후퇴합니다.
 
 - 타 유저 영지 성 체력: `12,000 + Tier × 8,000 HP`
@@ -253,4 +257,5 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-03 | `v2.0.8` | 영지/광부/타워 | 내 점령지 성에 영주 깃발(`🚩`) 게양, 점령지 전체를 감싸는 외곽 통합 국경선(Empire Border) 렌더링, 내 공격 타워(아처·캐논)는 내 영지 몬스터를 공격하지 않도록 변경, 광부가 금광에서 채굴한 금화를 성까지 직접 운반·납품하는 루프 구현 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.0.9` | 금광/드롭/DB최적화 | 금광 개설 시 랜덤 매장량(`5,000~500,000 GP`), 광부 최대 20명 추가 고용(1인 일일 매장량의 `1/2000` 채굴), 영주 시설물 삭제(철거) 모달, 몬스터 처치 시 물약·GP토큰·강화석·장비 드롭, **DB GP 60초 배치 플러시(`myworld_flush_gp_delta`)** 최적화 설계 및 Supabase RPC 반영 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `supabase/myworld_renewal.sql`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-03 | `v2.1.0` | OpenMMO RPG 완성 | 사망 시 레벨 비례 경험치 하락 + **마정석 10개 즉시 부활 모달**, 레벨업 ATK(+22)/DEF(+8) 강화, **무기 마법서·갑옷 마법서 분리 강화**, 불필요한 장비 상점 매각, **성 깃발 커스텀 이미지 업로드/프리셋 교체**, **게임 전체 리셋** 기능 추가 | `assets/js/myworld/rpg-system.js`, `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-03 | `v2.1.1` | 전투 정밀 튜닝 | 근접 사거리 밀착 축소(`34m`/`24m`)+검격 이펙트(`slash-arc`), 몬스터 속도 **평균 시속 17 km/h** & 어그로 반경 **`100m`** 정밀 튜닝, 캐슬 공성 시 **내 가드 자동 출동 참전**, 가드 개별 업그레이드(`Lv.1~10`, `1/2/3_KNIGHT` 외형 진화), 캐릭터 생성 시 자유 이름 입력 필수화 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 

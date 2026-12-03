@@ -46,6 +46,11 @@ export const ASSETS = {
       hit:    { prefix: "Knight_01__HURT_",   frames: 10 }
     }
   },
+  guardTiers: {
+    1: { path: `${IMG_ROOT}knight/_PNG/1_KNIGHT/`, num: "01" },
+    2: { path: `${IMG_ROOT}knight/_PNG/2_KNIGHT/`, num: "02" },
+    3: { path: `${IMG_ROOT}knight/_PNG/3_KNIGHT/`, num: "03" }
+  },
   castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
   goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
   shop: `${IMG_ROOT}shops/shop2.png`,
@@ -152,6 +157,42 @@ export function hireMinerOnMine(state, structId, myOwnerId) {
   state.gpBalance -= MINER_HIRE_COST_GP;
   s.miners = cur + 1;
   return { ok: true, miners: s.miners, costGp: MINER_HIRE_COST_GP };
+}
+
+export const MAX_GUARD_LEVEL = 10;
+
+export function getGuardStats(guardStruct) {
+  const lv = Math.max(1, Math.min(MAX_GUARD_LEVEL, Number(guardStruct?.level || 1)));
+  return {
+    level: lv,
+    dmg: 145 + (lv - 1) * 75,
+    maxHp: 1400 + (lv - 1) * 550,
+    upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 200 + lv * 150,
+    visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
+  };
+}
+
+export function getGuardFrameUrl(level, animName, tick) {
+  const tier = level >= 7 ? 3 : level >= 4 ? 2 : 1;
+  const g = ASSETS.guardTiers[tier] || ASSETS.guardTiers[1];
+  const mapAnim = { idle: "IDLE", walk: "WALK", attack: "ATTACK", hit: "HURT" }[animName] || "IDLE";
+  const n = String(tick % 10).padStart(3, "0");
+  return `${g.path}Knight_${g.num}__${mapAnim}_${n}.png`;
+}
+
+export function upgradeGuardById(state, structId, myOwnerId) {
+  const s = state.structures.find((x) => x.id === structId && x.type === "GUARD" && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "내 경비대를 찾을 수 없습니다." };
+  const st = getGuardStats(s);
+  if (st.level >= MAX_GUARD_LEVEL) return { ok: false, error: `이미 최대 레벨(Lv.${MAX_GUARD_LEVEL})입니다.` };
+  if (state.gpBalance < st.upgradeCostGp) return { ok: false, error: `GP가 부족합니다. (필요: ${st.upgradeCostGp.toLocaleString()} GP)` };
+  state.gpBalance -= st.upgradeCostGp;
+  s.level = st.level + 1;
+  const nextSt = getGuardStats(s);
+  s.dmg = nextSt.dmg;
+  s.maxHp = nextSt.maxHp;
+  s.hp = nextSt.maxHp;
+  return { ok: true, newLevel: s.level, costGp: st.upgradeCostGp, stats: nextSt };
 }
 
 export function deleteStructureById(state, structId, myOwnerId) {

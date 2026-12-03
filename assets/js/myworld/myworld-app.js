@@ -38,6 +38,10 @@ import {
   STRUCTURE_SPECS,
   MAX_MINERS_PER_MINE,
   MINER_HIRE_COST_GP,
+  MAX_GUARD_LEVEL,
+  getGuardStats,
+  getGuardFrameUrl,
+  upgradeGuardById,
   rollMineReserveGp,
   calcMineRates,
   hireMinerOnMine,
@@ -142,6 +146,8 @@ export function initMyWorld() {
     selectedTileKey: null,
     activeRpgTab: "stats",
     placementMode: null, // { type } when user is picking exact (lat, lng) inside owned territory
+    pendingTarget: null, // { kind: 'monster'|'defense'|'castle', id } -> 자동 밀착 접근 후 공격
+    activeSiegeTileKey: null, // 현재 공성 중인 적 영지 키 (내 가드들이 자동 참전)
     pendingGpDelta: 0,   // DB 부하 방지를 위한 배치 누적 GP 버퍼 (60초 주기 또는 페이지 이탈 시 1회 반영)
     lastGpFlushAt: Date.now(),
     inCombatUntil: 0,
@@ -325,6 +331,15 @@ export function initMyWorld() {
     el.style.cssText = `left:${pt.x}px;top:${pt.y}px;width:${size}px;height:${size}px;background:radial-gradient(circle, ${color}cc 0%, ${color}33 55%, transparent 72%);`;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 380);
+  }
+
+  function spawnSlashArc(lat, lng) {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const el = document.createElement("div");
+    el.className = "slash-arc";
+    el.style.cssText = `left:${pt.x}px;top:${pt.y}px;`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 260);
   }
 
   function shakeMap(big = false) {
@@ -588,9 +603,10 @@ export function initMyWorld() {
 
     const b = terr.bounds;
     const dist = distMeters(state.pos.lat, state.pos.lng, b.centerLat, b.centerLng);
-    if (dist > 260) {
-      moveValkyrieTo(b.centerLat - 0.0004, b.centerLng);
-      showBanner(`⚔️ ${terr.ownerName}의 성으로 진격합니다! 도착 후 다시 클릭하거나 공격 버튼을 누르세요.`);
+    if (dist > 55) {
+      state.pendingTarget = { kind: "castle", id: tileKey };
+      moveValkyrieTo(b.centerLat - 0.00025, b.centerLng);
+      showBanner(`⚔️ ${terr.ownerName}의 성 앞으로 돌격합니다! (도착 즉시 근접 공성 개시)`);
       return;
     }
 
@@ -621,8 +637,14 @@ export function initMyWorld() {
     if (!terr || terr.ownerId === state.userId) return;
 
     state.inCombatUntil = Date.now() + 6500;
-    // 캐슬 공격 시 해당 영지 내 모든 가드와 몬스터가 플레이어를 추격·공격!
+    state.activeSiegeTileKey = tileKey;
+    // 캐슬 공격 시 해당 영지 내 모든 가드와 몬스터가 플레이어를 추격·공격 + 내 가드들도 공성 합류!
     triggerTerritoryAggro(tileKey);
+    const myGuardCount = state.structures.filter((s) => s.type === "GUARD" && s.ownerId === state.userId).length;
+    if (myGuardCount > 0 && !terr._guardsRallied) {
+      terr._guardsRallied = true;
+      showBanner(`🛡️ 내 경비대 ${myGuardCount}명이 공성전에 함께 출동합니다!`, 3500);
+    }
 
     const aliveDefenders = state.structures.filter(
       (s) => s.tileKey === tileKey && s.ownerId !== state.userId && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
@@ -636,10 +658,12 @@ export function initMyWorld() {
     terr.castleHp = Math.max(0, terr.castleHp - dmg);
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
+    state.pos.flip = terr.bounds.centerLng < state.pos.lng;
 
     SFX[isCrit ? "crit" : "slash"]();
     shakeMap(isCrit);
-    spawnBurst(terr.bounds.centerLat, terr.bounds.centerLng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 120 : 80);
+    spawnSlashArc(terr.bounds.centerLat, terr.bounds.centerLng);
+    spawnBurst(terr.bounds.centerLat, terr.bounds.centerLng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 110 : 75);
     const shieldTag = aliveDefenders > 0 ? " 🛡️방어막" : "";
     floatText(terr.bounds.centerLat, terr.bounds.centerLng, `${isCrit ? "CRIT! " : ""}-${dmg}${shieldTag}`, isCrit ? "#fde047" : "#fb7185");
 
@@ -651,6 +675,8 @@ export function initMyWorld() {
   }
 
   async function completeConquest(tileKey) {
+    if (state.activeSiegeTileKey === tileKey) state.activeSiegeTileKey = null;
+    state.pendingTarget = null;
     const res = applyConquest(state, tileKey, state.userId, state.player.charName);
     if (!res) return;
 
@@ -790,13 +816,13 @@ export function initMyWorld() {
         </div>
       `;
     } else if (s.type === "GUARD") {
-      const frame = getSpriteFrameUrl(ASSETS.guard, "idle", animTick);
+      const frame = getGuardFrameUrl(s.level || 1, "idle", animTick);
       const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
       html = `
         <div class="wm-marker">
           ${hpBar}
           <img class="struct-img guard-img" src="${frame}" alt="경비대" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? "🛡️ 경비대" : "🛡️ 성 경비병"}</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? `🛡️ 가드 Lv.${s.level || 1}` : "🛡️ 성 경비병"}</div>
         </div>
       `;
     }
@@ -847,9 +873,10 @@ export function initMyWorld() {
     const isEnemyDefense = s.ownerId !== state.userId && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD");
     if (isEnemyDefense) {
       const d = distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng);
-      if (d > 220) {
+      if (d > 34) {
+        state.pendingTarget = { kind: "defense", id: s.id };
         moveValkyrieTo(s.lat, s.lng);
-        showBanner("⚔️ 적 성 수비대로 진격합니다!");
+        showBanner("⚔️ 적 성 수비대로 밀착 돌격합니다!");
         return;
       }
       damageEnemyDefense(s, 1.0);
@@ -892,6 +919,18 @@ export function initMyWorld() {
         <div>누적 성장: <strong style="color:#6ee7b7;">+${evo.growthGp.toLocaleString()} GP</strong> (후속 묘목 구매 ${evo.afterCount}회 × 100 GP)</div>
         <div>분당 수익: <strong>${(spec.gpPerMin * evo.valueMult).toFixed(1)} GP/분</strong></div>
       `;
+    } else if (s.type === "GUARD") {
+      const gs = getGuardStats(s);
+      infoHtml = `
+        <div>현재 등급: <strong style="color:#fde047;">기사 가드 Lv.${gs.level} / ${MAX_GUARD_LEVEL}</strong> (외형 Tier ${gs.visualTier})</div>
+        <div>공격력: <strong style="color:#fb923c;">⚔️ ${gs.dmg}</strong> · 체력: <strong style="color:#6ee7b7;">❤️ ${gs.maxHp.toLocaleString()}</strong></div>
+        <div style="margin-top:4px;"><small>적 성을 공격할 때 영주와 함께 자동 출동하여 공성전에 참전합니다!</small></div>
+      `;
+      actionsHtml += `
+        <button class="m-btn gold" id="upgradeGuardBtn" type="button" ${gs.level >= MAX_GUARD_LEVEL ? "disabled" : ""}>
+          ${gs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ 가드 업그레이드 (Lv.${gs.level} → Lv.${gs.level + 1} · ${gs.upgradeCostGp.toLocaleString()} GP)`}
+        </button>
+      `;
     } else {
       infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} GP/분</strong></div>`;
     }
@@ -916,6 +955,20 @@ export function initMyWorld() {
         if (state.authenticated && supabase) {
           try { await supabase.rpc("myworld_hire_miner", { p_struct_id: s.id }); } catch (_) {}
         }
+      };
+    }
+
+    const upgGuardBtn = $("upgradeGuardBtn");
+    if (upgGuardBtn) {
+      upgGuardBtn.onclick = () => {
+        const res = upgradeGuardById(state, s.id, state.userId);
+        if (!res.ok) return showBanner(`⚠️ ${res.error}`);
+        SFX.enchantOk();
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
+        showBanner(`🛡️ 가드 Lv.${res.newLevel} 업그레이드 완료! (공격력 ${res.stats.dmg})`);
       };
     }
 
@@ -948,8 +1001,10 @@ export function initMyWorld() {
     s.hp = Math.max(0, s.hp - dmg);
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 420;
+    state.pos.flip = s.lng < state.pos.lng;
     SFX[isCrit ? "crit" : "slash"]();
-    spawnBurst(s.lat, s.lng, isCrit ? "#fde047" : "#fb7185", 72);
+    spawnSlashArc(s.lat, s.lng);
+    spawnBurst(s.lat, s.lng, isCrit ? "#fde047" : "#fb7185", 64);
     floatText(s.lat, s.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171");
 
     if (s.hp <= 0) {
@@ -1120,7 +1175,8 @@ export function initMyWorld() {
       return;
     }
     const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
-    if (d > 220) {
+    if (d > 34) {
+      state.pendingTarget = { kind: "monster", id: m.id };
       moveValkyrieTo(m.lat, m.lng);
       return;
     }
@@ -1145,7 +1201,10 @@ export function initMyWorld() {
     state.pos.animUntil = Date.now() + 420;
     state.pos.flip = m.lng < state.pos.lng;
 
-    if (!isMagic) SFX[isCrit ? "crit" : "slash"]();
+    if (!isMagic) {
+      SFX[isCrit ? "crit" : "slash"]();
+      spawnSlashArc(m.lat, m.lng);
+    }
     floatText(m.lat, m.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171");
 
     if (m.hp <= 0) {
@@ -1428,27 +1487,45 @@ export function initMyWorld() {
     const now = Date.now();
     animTick += 1;
 
-    // 1. Valkyrie smooth movement
+    // 1. Valkyrie smooth movement + pending melee target auto-strike
     if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
       const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
-      if (d < 12) {
-        state.pos.lat = state.pos.targetLat;
-        state.pos.lng = state.pos.targetLng;
+      const stopDist = state.pendingTarget?.kind === "castle" ? 48 : state.pendingTarget ? 28 : 12;
+      if (d <= stopDist) {
+        if (!state.pendingTarget) {
+          state.pos.lat = state.pos.targetLat;
+          state.pos.lng = state.pos.targetLng;
+        }
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         if (now > state.pos.animUntil) state.pos.anim = "idle";
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
         updateBannerDefault();
+
+        // 목표 도달 시 즉시 근접 공격 실행
+        if (state.pendingTarget) {
+          const pt = state.pendingTarget;
+          state.pendingTarget = null;
+          if (pt.kind === "monster") {
+            const tm = state.monsters.find((x) => x.id === pt.id && !x.dead);
+            if (tm) damageMonster(tm, 1.0, false);
+          } else if (pt.kind === "defense") {
+            const ts = state.structures.find((x) => x.id === pt.id);
+            if (ts) damageEnemyDefense(ts, 1.0);
+          } else if (pt.kind === "castle") {
+            attackCastle(pt.id, 1.0);
+          }
+        }
       } else {
-        const stepM = 34; // snappy movement on 1.22km tile
+        const stepM = 28; // 발키리 이동 속도
         const ratio = Math.min(1, stepM / d);
         state.pos.lat += (state.pos.targetLat - state.pos.lat) * ratio;
         state.pos.lng += (state.pos.targetLng - state.pos.lng) * ratio;
-        if (now > state.pos.animUntil) state.pos.anim = d > 120 ? "run" : "walk";
+        if (now > state.pos.animUntil) state.pos.anim = d > 90 ? "run" : "walk";
       }
       ensurePlayerMarker();
       playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
-    } else if (now > state.pos.animUntil && state.pos.anim !== "idle") {
+    } else if (now > state.pos.animUntil && state.pos.anim !== "idle" && !state.isDead) {
       state.pos.anim = "idle";
     }
 
@@ -1542,13 +1619,15 @@ export function initMyWorld() {
       } else if (s.type === "GUARD") {
         const isMine = s.ownerId === state.userId;
         let gAnim = "idle";
-        // 적 성 경비병: 어그로 상태거나 240m 이내 접근 시 플레이어를 직접 추격·공격!
+        const GUARD_STEP_M = (20000 / 3600) * 0.16; // 약 20 km/h (0.89 m/tick)
+
         if (!isMine) {
+          // 적 성 경비병: 100m 이내 접근 또는 공성 경보(aggro) 시 밀착(24m) 추격·교전
           const distToPlayer = distMeters(s.lat, s.lng, state.pos.lat, state.pos.lng);
-          if (distToPlayer <= 240) s.aggro = true;
-          if (s.aggro) {
-            if (distToPlayer > 70) {
-              const ratio = Math.min(1, 18 / distToPlayer);
+          if (distToPlayer <= 100) s.aggro = true;
+          if (s.aggro && !state.isDead) {
+            if (distToPlayer > 24) {
+              const ratio = Math.min(1, GUARD_STEP_M / distToPlayer);
               s.lat += (state.pos.lat - s.lat) * ratio;
               s.lng += (state.pos.lng - s.lng) * ratio;
               entry.marker.setLatLng([s.lat, s.lng]);
@@ -1557,18 +1636,56 @@ export function initMyWorld() {
               gAnim = "attack";
               if (now - entry.lastShotAt >= 1500) {
                 entry.lastShotAt = now;
+                spawnSlashArc(state.pos.lat, state.pos.lng);
                 hurtPlayer(s.dmg || 120, "🛡️경비병");
               }
             }
           }
         } else {
-          gAnim = "walk";
+          // 내 경비대: 캐슬 공성 중이면 자동 출동하여 함께 싸우고, 종료 시 원래 위치로 복귀!
+          if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+          const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
+          if (siegeTerr && siegeTerr.ownerId !== state.userId) {
+            const cLat = siegeTerr.bounds.centerLat;
+            const cLng = siegeTerr.bounds.centerLng;
+            const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
+            if (dCastle > 36) {
+              // 공성 지원 시 빠른 행군 (약 40 km/h)
+              const ratio = Math.min(1, 2.2 / dCastle);
+              s.lat += (cLat - s.lat) * ratio;
+              s.lng += (cLng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+            } else {
+              gAnim = "attack";
+              if (now - entry.lastShotAt >= 1450) {
+                entry.lastShotAt = now;
+                const gs = getGuardStats(s);
+                siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - gs.dmg);
+                spawnSlashArc(cLat, cLng);
+                floatText(cLat, cLng, `🛡️가드Lv.${gs.level} -${gs.dmg}`, "#67e8f9");
+                if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
+                else renderTerritoryTile(siegeTerr.tileKey);
+              }
+            }
+          } else {
+            const dHome = distMeters(s.lat, s.lng, s.homeLat, s.homeLng);
+            if (dHome > 12) {
+              const ratio = Math.min(1, 2.0 / dHome);
+              s.lat += (s.homeLat - s.lat) * ratio;
+              s.lng += (s.homeLng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+            } else {
+              gAnim = "idle";
+            }
+          }
         }
-        const gUrl = getSpriteFrameUrl(ASSETS.guard, gAnim, animTick);
+        const gUrl = getGuardFrameUrl(s.level || 1, gAnim, animTick);
         const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
         entry.marker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker">${hpBar}<img class="struct-img guard-img" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? "🛡️ 경비대" : "🛡️ 성 경비병"}</div></div>`,
+          html: `<div class="wm-marker">${hpBar}<img class="struct-img guard-img" src="${gUrl}" alt="경비대" /><div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? `🛡️ 가드 Lv.${s.level || 1}` : "🛡️ 성 경비병"}</div></div>`,
           iconSize: [48, 60],
           iconAnchor: [24, 52]
         }));
@@ -1600,16 +1717,19 @@ export function initMyWorld() {
       }
     });
 
-    // 4. Monster AI: 어그로/근접 시 플레이어를 적극 추격하고 실제 데미지 반격!
+    // 4. Monster AI: 실제 거리 기반 평균 시속 17 km/h (0.76 m/tick) 정밀 튜닝!
+    // 일반 어그로 반경 100m, 밀착 근접 교전 사거리 24m (캐슬 공격 시 영지 전체 몬스터 합심 어그로)
+    const MONSTER_STEP_M = (17000 / 3600) * 0.16; // 17 km/h -> 0.755 m per 160ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
       const mk = monsterMarkers.get(m.id);
-      if (now >= m.frozenUntil) {
+      if (now >= m.frozenUntil && !state.isDead) {
         const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
-        if (d <= 200) m.aggro = true;
+        if (d <= 100) m.aggro = true;
         if (m.aggro) {
-          if (d > 68) {
-            const ratio = Math.min(1, 16 / d);
+          if (d > 24) {
+            const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
+            const ratio = Math.min(1, spd / d);
             m.lat += (state.pos.lat - m.lat) * ratio;
             m.lng += (state.pos.lng - m.lng) * ratio;
             if (mk) mk.setLatLng([m.lat, m.lng]);
@@ -1618,6 +1738,7 @@ export function initMyWorld() {
             m.lastAtkAt = now;
             m.anim = "attack";
             m.animUntil = now + 450;
+            spawnSlashArc(state.pos.lat, state.pos.lng);
             hurtPlayer(m.tpl.atk, "👹");
           }
         } else if (now > m.animUntil && m.anim !== "idle") {
@@ -1719,9 +1840,15 @@ export function initMyWorld() {
     };
     renderClasses();
     $("charCreateModal").classList.add("open");
+    setTimeout(() => $("charNameInput")?.focus(), 80);
 
     $("confirmCharBtn").onclick = () => {
-      const nick = ($("charNameInput").value || "").trim() || "발키리";
+      const nick = ($("charNameInput").value || "").trim();
+      if (nick.length < 2) {
+        alert("캐릭터 이름을 2자 이상 입력해 주세요!");
+        $("charNameInput")?.focus();
+        return;
+      }
       state.player = createNewCharacter(nick, selectedClass);
       $("charCreateModal").classList.remove("open");
       startWorldAfterChar();
