@@ -3856,12 +3856,21 @@ export function initMyWorld() {
     return state.structures.filter((s) => s.ownerId === state.userId && isAllyCombatUnit(s.type));
   }
 
-  function summonUnitToPlayer(unit, idx = 0) {
-    if (!unit) return false;
+  function summonUnitToPlayer(unit, idx = 0, silent = false) {
+    if (!unit) return { ok: false, costGp: 0 };
     if (unit.isWreck) {
-      notifyError("파손된 병기는 먼저 수리한 뒤 소환할 수 있습니다!");
-      return false;
+      if (!silent) notifyError("파손된 병기는 먼저 수리한 뒤 소환할 수 있습니다!");
+      return { ok: false, costGp: 0 };
     }
+    const cs = getCombatStructureStats(unit);
+    const summonCost = cs.summonCostGp || Math.max(10, Math.round((STRUCTURE_SPECS[unit.type]?.costGp || 300) * 0.1));
+    if (state.gpBalance < summonCost) {
+      if (!silent) notifyError(`소환 GP가 부족합니다! (필요: ${summonCost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+      return { ok: false, costGp: 0 };
+    }
+    state.gpBalance -= summonCost;
+    queueGpDelta(-summonCost);
+
     if (unit.homeLat === undefined) { unit.homeLat = unit.lat; unit.homeLng = unit.lng; }
     // 플레이어 주변 원형 진형(반경 약 12~18m)에 즉시 배치
     const ang = (idx * 1.15) + Math.random() * 0.25;
@@ -3875,7 +3884,7 @@ export function initMyWorld() {
     unit.lng = targetLng;
     renderSingleStructure(unit);
     spawnBurst(targetLat, targetLng, "#38bdf8", 68);
-    return true;
+    return { ok: true, costGp: summonCost };
   }
 
   function returnUnitToCapital(unit, idx = 0) {
@@ -3967,7 +3976,7 @@ export function initMyWorld() {
               </div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                 ${repairBtnHtml}
-                <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환</button>
+                <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환 (${cs.summonCostGp}GP)</button>
                 <button class="m-mini" style="border-color:#34d399;color:#6ee7b7;background:rgba(16,185,129,0.16);" data-recall-idx="${idx}">🏰 본진</button>
               </div>
             </div>
@@ -3989,10 +3998,12 @@ export function initMyWorld() {
 
     $("armyList").querySelectorAll("[data-summon-idx]").forEach((btn) => {
       btn.onclick = () => {
-        const u = units[Number(btn.dataset.summonIdx)];
-        if (summonUnitToPlayer(u, Number(btn.dataset.summonIdx))) {
-          SFX.build();
-          showBanner(`🪖 [${STRUCTURE_SPECS[u.type]?.name || "병력"}]을(를) 내 위치로 즉시 소환했습니다! 공성 시작 시 합동 공격합니다.`);
+        const idx = Number(btn.dataset.summonIdx);
+        const u = units[idx];
+        const res = summonUnitToPlayer(u, idx, false);
+        if (res.ok) {
+          notifySpend(`🪖 [${STRUCTURE_SPECS[u.type]?.name || "병력"}] 내 위치 즉시 소환 완료`, res.costGp, "build");
+          updateHUD();
           saveLocal();
           openArmyModal();
         }
@@ -4011,14 +4022,27 @@ export function initMyWorld() {
       };
     });
 
+    const summonableUnits = units.filter((u) => !u.isWreck);
+    const totalSummonCost = summonableUnits.reduce((acc, u) => acc + getCombatStructureStats(u).summonCostGp, 0);
+    $("summonAllArmyBtn").textContent = summonableUnits.length > 0
+      ? `⚡ 전체 소환 (${totalSummonCost.toLocaleString()} GP)`
+      : "⚡ 전체 내 위치 소환";
     $("summonAllArmyBtn").onclick = () => {
+      if (summonableUnits.length === 0) return notifyError("소환 가능한 병력이 없습니다!");
+      if (state.gpBalance < totalSummonCost) {
+        return notifyError(`전체 소환 GP가 부족합니다! (필요: ${totalSummonCost.toLocaleString()} GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+      }
       let okCnt = 0;
+      let spent = 0;
       units.forEach((u, i) => {
-        if (!u.isWreck && summonUnitToPlayer(u, i)) okCnt++;
+        if (!u.isWreck) {
+          const r = summonUnitToPlayer(u, i, true);
+          if (r.ok) { okCnt++; spent += r.costGp; }
+        }
       });
       if (okCnt === 0) return notifyError("소환 가능한 병력이 없습니다!");
-      SFX.conquer();
-      showBanner(`⚡ 전체 전투 병력 ${okCnt}기를 내 위치로 즉시 소환했습니다! 성을 공격하면 다 같이 공성을 시작합니다!`, 4500);
+      notifySpend(`⚡ 전체 전투 병력 ${okCnt}기 내 위치 즉시 소환 완료!`, spent, "conquer");
+      updateHUD();
       saveLocal();
       openArmyModal();
     };

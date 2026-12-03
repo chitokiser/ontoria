@@ -107,7 +107,7 @@ export const MONSTER_TEMPLATES = {
   },
   troll: {
     tier: 3, name: "T3 거대 트롤", hp: 9600, atk: 410, def: 130, exp: 800, gold: 540, gp: 52, size: 50,
-    path: `${IMG_ROOT}worldmap/monsters/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
+    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   terraclash: {
@@ -261,12 +261,15 @@ export function getCombatStructureStats(s) {
   }
   const curHp = typeof s === "object" && s?.hp !== undefined ? s.hp : base.maxHp;
   const isWreck = Boolean(typeof s === "object" && s?.isWreck);
+  // 공성장비·경비병 수리비는 기존 대비 10배 상향 (타워는 기존 비율 유지)
+  const repairMult = isAllyCombatUnit(type) ? 10 : 1;
   const repairCostGp = isWreck
-    ? Math.max(40, Math.round((spec.costGp || 300) * 0.35))
+    ? Math.max(40 * repairMult, Math.round((spec.costGp || 300) * 0.35 * repairMult))
     : curHp < base.maxHp
-      ? Math.max(20, Math.round((spec.costGp || 300) * 0.30 * (1 - curHp / base.maxHp)))
+      ? Math.max(20 * repairMult, Math.round((spec.costGp || 300) * 0.30 * repairMult * (1 - curHp / base.maxHp)))
       : 0;
-  return { ...base, repairCostGp, isWreck };
+  const summonCostGp = Math.max(10, Math.round((spec.costGp || 300) * 0.1));
+  return { ...base, repairCostGp, summonCostGp, isWreck };
 }
 
 export function upgradeCombatStructureById(state, structId, myOwnerId) {
