@@ -650,9 +650,50 @@ function drawRiderLegs(ctx, rider, view, hx, hy, k, runFrame) {
   ctx.restore();
 }
 
+// ------------------------------------------------------------
+// 기마 시트 (적용자: Claude): OpenMMO 말 + 내 캐릭터를 'ride' 애니메이션으로 함께 3D 렌더한 시트
+//  assets/images/openmmo/ride/<지도 시트와 같은 이름>.webp
+//  9열(대기, 질주 0~7) × 3행(오른쪽, 아래, 위), 칸 196×180. 왼쪽은 오른쪽 반전.
+// ------------------------------------------------------------
+const rideSheets = new Map();
+const RIDE_ROWS = { right: 0, down: 1, up: 2 };
+function loadRideSheet(url) {
+  let entry = rideSheets.get(url);
+  if (entry) return entry;
+  entry = { ready: false, failed: false, frames: [] };
+  rideSheets.set(url, entry);
+  const img = new Image();
+  img.onload = () => {
+    const cw = img.naturalWidth / 9, ch = img.naturalHeight / 3;
+    const jobs = [];
+    for (let r = 0; r < 3; r++) {
+      entry.frames[r] = [];
+      for (let c = 0; c < 9; c++) {
+        const cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        cv.getContext("2d").drawImage(img, c * cw, r * ch, cw, ch, 0, 0, cw, ch);
+        jobs.push(new Promise((res) => cv.toBlob((b) => { entry.frames[r][c] = b ? URL.createObjectURL(b) : cv.toDataURL(); res(); }, "image/png")));
+      }
+    }
+    Promise.all(jobs).then(() => { entry.ready = true; });
+  };
+  img.onerror = () => { entry.failed = true; };
+  img.src = url;
+  return entry;
+}
+
 /** 말 탄 내 캐릭터 프레임 URL. 준비 전이면 null (기존 기마 이미지로 대체). */
 export function getRiderFrameUrl(p, dir, moving, tick) {
   if (!p) return null;
+  const rideUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)).replace("/openmmo/map/", "/openmmo/ride/");
+  const rs = loadRideSheet(rideUrl);
+  if (rs.ready) {
+    const v = dir === "up" || dir === "down" ? dir : "right";
+    const col = moving ? 1 + (((tick % 8) + 8) % 8) : 0;
+    return rs.frames[RIDE_ROWS[v]]?.[col] || null;
+  }
+  if (!rs.failed) return null;
+  // 시트가 없을 때만 예전 방식(말 프레임 + 상반신 합성)으로 대체
   const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p));
   const entry = loadMapSheet(sheetUrl);
   if (!entry.ready) return null;
