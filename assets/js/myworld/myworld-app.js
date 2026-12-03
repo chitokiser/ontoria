@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl } from "./openmmo-ui.js?v=3";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl } from "./openmmo-ui.js?v=5";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -36,8 +36,12 @@ import {
   getSellPriceGp,
   sellInventoryItem,
   getEnchantInfo,
-  attemptEnchant
-} from "./rpg-system.js";
+  attemptEnchant,
+  equipItem,
+  unequipItem,
+  isEquipped,
+  normalizeEquipment
+} from "./rpg-system.js?v=eq1";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -1666,11 +1670,9 @@ export function initMyWorld() {
       `;
     } else if (isAllyCombatUnit(s.type)) {
       const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
-      const frame = s.type === "MOBILE_CANNON"
-        ? ASSETS.mobileCannon
-        : s.type === "CATAPULT"
-          ? ASSETS.catapult
-          : getGuardFrameUrl(s.level || 1, "idle", animTick, s.type);
+      const frame = isSiegeEngine
+        ? getSiegeFrameUrl(s.type, s.dir, "idle", 0, 0, 0)
+        : getGuardFrameUrl(s.level || 1, "idle", animTick, s.type);
       const hpPct = s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100;
       const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>`;
       const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
@@ -2506,6 +2508,19 @@ export function initMyWorld() {
     return `mounted-sprite ride-${getRideView(dir)}${isRideFlipped(dir, flip) ? " ride-flip" : ""}${moving ? " galloping" : " ride-idle"}${extra ? " " + extra : ""}`;
   }
 
+  // 공성 병기: Kenney Castle/Pirate Kit(CC0) 3D 모델 렌더 — 우/하/상 × 이동 4 + 발사 3 프레임, 좌는 우 반전
+  const SIEGE_IMG_ROOT = "../assets/images/worldmap/siege/";
+  function getSiegeFrameUrl(type, dir, anim, tick, fireUntil, now) {
+    const kind = type === "CATAPULT" ? "catapult" : "cannon";
+    const view = dir === "up" || dir === "down" ? dir : "right";
+    if (now < (fireUntil || 0)) {
+      const i = Math.min(2, Math.max(0, Math.floor((1 - (fireUntil - now) / 440) * 3)));
+      return `${SIEGE_IMG_ROOT}${kind}_${view}_fire_${i}.webp`;
+    }
+    const i = anim === "walk" ? ((tick % 4) + 4) % 4 : 0;
+    return `${SIEGE_IMG_ROOT}${kind}_${view}_roll_${i}.webp`;
+  }
+
   function getMoveDirection(dLat, dLng) {
     if (Math.abs(dLat) > Math.abs(dLng) * 1.15) {
       return dLat >= 0 ? "up" : "down";
@@ -2727,7 +2742,7 @@ export function initMyWorld() {
   }
 
   function preloadCoreSprites() {
-    const urls = [...["right", "down", "up"].flatMap((v) => [getRideFrameUrl(v, false, 0), ...Array.from({ length: RIDE_RUN_FRAMES }, (_, i) => getRideFrameUrl(v, true, i))]), ASSETS.mobileCannon, ASSETS.catapult, ...ASSETS.ships];
+    const urls = [...["right", "down", "up"].flatMap((v) => [getRideFrameUrl(v, false, 0), ...Array.from({ length: RIDE_RUN_FRAMES }, (_, i) => getRideFrameUrl(v, true, i)), ...["MOBILE_CANNON", "CATAPULT"].flatMap((t) => [0, 1, 2, 3].map((i) => getSiegeFrameUrl(t, v, "walk", i, 0, 0)))]), ...ASSETS.ships];
     ["idle", "walk", "run", "attack", "die"].forEach((a) => {
       const cfg = ASSETS.valkyrie.anims[a];
       if (!cfg) return;
@@ -3445,11 +3460,9 @@ export function initMyWorld() {
             }
           }
         }
-        const gUrl = s.type === "MOBILE_CANNON"
-          ? ASSETS.mobileCannon
-          : s.type === "CATAPULT"
-            ? ASSETS.catapult
-            : getGuardFrameUrl(s.level || 1, gAnim, animTick, s.type);
+        const gUrl = isSiegeEngine
+          ? getSiegeFrameUrl(s.type, s.dir, gAnim, animTick, s.fireUntil, now)
+          : getGuardFrameUrl(s.level || 1, gAnim, animTick, s.type);
         const hpPct = s.isWreck
           ? Math.max(0, Math.min(100, ((s.wreckHp || 0) / (s.wreckMaxHp || 1)) * 100))
           : (s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100);
@@ -3917,7 +3930,9 @@ export function initMyWorld() {
       });
       body.querySelectorAll("[data-slot-open]").forEach((btn) => {
         btn.onclick = () => {
+          normalizeEquipment(p);
           state.bagSel = p.equipment?.[btn.dataset.slotOpen] || null;
+          state.bagSlotKey = btn.dataset.slotOpen;
           SFX.click();
           openRpgModal("inventory");
         };
@@ -3937,7 +3952,7 @@ export function initMyWorld() {
         const meta = ITEM_CATALOG[item.itemId];
         if (!meta) return "";
         const st = getItemEffectiveStats(item);
-        const equipped = p.equipment[meta.slot] === item.uid;
+        const equipped = isEquipped(p, item.uid);
         const sellGp = getSellPriceGp(item);
         return `
           <div class="gear-row">
@@ -4005,6 +4020,7 @@ export function initMyWorld() {
       `;
 
       bindBag(body, {
+        onUnequip: (uid) => { unequipItem(p, uid); SFX.click(); renderRpgModalBody(); updateHUD(); saveLocal(); },
         onSort: (v) => { state.bagSort = v; renderRpgModalBody(); },
         onSelect: (uid) => { state.bagSel = uid; }
       });
@@ -4070,7 +4086,7 @@ export function initMyWorld() {
           const item = p.inventory.find((x) => x.uid === btn.dataset.equip);
           if (!item) return;
           const meta = ITEM_CATALOG[item.itemId];
-          p.equipment[meta.slot] = item.uid;
+          equipItem(p, item.uid, state.bagSlotKey);
           SFX.coin();
           renderRpgModalBody();
           updateHUD();
@@ -4111,7 +4127,7 @@ export function initMyWorld() {
           const tax = payLordTaxIfLandless(meta.costGp, "shop_tax");
           const newItem = { uid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, itemId: meta.id, enchant: 0 };
           p.inventory.push(newItem);
-          p.equipment[meta.slot] = newItem.uid;
+          equipItem(p, newItem.uid);
           notifySpend(`⚔️ ${meta.name} 구매 및 장착 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, meta.costGp, "buy");
           renderRpgModalBody();
           updateHUD();
@@ -5238,7 +5254,7 @@ export function initMyWorld() {
         const meta = ITEM_CATALOG[item.itemId];
         if (!meta) return "";
         const st = getItemEffectiveStats(item);
-        const equipped = p.equipment[meta.slot] === item.uid;
+        const equipped = isEquipped(p, item.uid);
         const isSel = item.uid === marketSellSelectedUid;
         return `
           <div class="gear-row" style="${isSel ? "border-color:#c084fc;background:rgba(168,85,247,0.14);" : ""}">
@@ -5284,9 +5300,7 @@ export function initMyWorld() {
             return notifyError(data?.error || error?.message || "글로벌 거래소 등록에 실패했습니다.");
           }
           // 인벤토리에서 제거 (장착 중이면 자동 해제)
-          if (p.equipment[selMeta.slot] === selItem.uid) {
-            p.equipment[selMeta.slot] = null;
-          }
+          unequipItem(p, selItem.uid);
           p.inventory = p.inventory.filter((x) => x.uid !== selItem.uid);
           marketSellSelectedUid = null;
           seenMarketIds.add(data.id);

@@ -87,6 +87,23 @@ export const ITEM_CATALOG = {
   winged_helm:      { id: "winged_helm",      slot: "helmet", name: "날개 투구",        grade: "common",   atk: 12,  def: 14, hp: 120,  mp: 40,  costGp: 180,  icon: "🪖" },
   valhalla_crown:   { id: "valhalla_crown",   slot: "helmet", name: "발할라 왕관",      grade: "epic",     atk: 65,  def: 55, hp: 480,  mp: 220, costGp: 1100, icon: "👑" },
   // Rings
+  // 목걸이 · 귀걸이 · 장갑 · 망토 · 방패 · 허리띠 · 각반 · 신발 (OpenMMO 장비칸)
+  silver_necklace:  { id: "silver_necklace",  slot: "necklace", name: "은빛 수호 목걸이", grade: "common", atk: 10,  def: 6,  hp: 90,   mp: 60,  costGp: 160,  icon: "📿" },
+  earth_amulet:     { id: "earth_amulet",     slot: "necklace", name: "대지의 부적",     grade: "epic",   atk: 60,  def: 30, hp: 380,  mp: 200, costGp: 1000, icon: "🧿" },
+  moon_earring:     { id: "moon_earring",     slot: "earring",  name: "달빛 귀걸이",     grade: "common", atk: 8,   def: 4,  hp: 50,   mp: 70,  costGp: 140,  icon: "🌙" },
+  rune_earring:     { id: "rune_earring",     slot: "earring",  name: "룬 마력 귀걸이",  grade: "rare",   atk: 30,  def: 12, hp: 140,  mp: 160, costGp: 380,  icon: "✨" },
+  leather_gloves:   { id: "leather_gloves",   slot: "gloves",   name: "가죽 장갑",       grade: "common", atk: 12,  def: 10, hp: 60,   mp: 0,   costGp: 150,  icon: "🧤" },
+  plate_gauntlets:  { id: "plate_gauntlets",  slot: "gloves",   name: "판금 건틀릿",     grade: "rare",   atk: 35,  def: 30, hp: 180,  mp: 0,   costGp: 420,  icon: "🥊" },
+  wool_cape:        { id: "wool_cape",        slot: "cloak",    name: "모직 망토",       grade: "common", atk: 0,   def: 12, hp: 100,  mp: 30,  costGp: 150,  icon: "🧣" },
+  shadow_cloak:     { id: "shadow_cloak",     slot: "cloak",    name: "그림자 망토",     grade: "epic",   atk: 40,  def: 45, hp: 360,  mp: 120, costGp: 980,  icon: "🦇" },
+  wooden_shield:    { id: "wooden_shield",    slot: "shield",   name: "나무 방패",       grade: "common", atk: 0,   def: 25, hp: 120,  mp: 0,   costGp: 170,  icon: "🛡️" },
+  raven_shield:     { id: "raven_shield",     slot: "shield",   name: "까마귀 문장 방패", grade: "rare",  atk: 10,  def: 60, hp: 320,  mp: 0,   costGp: 450,  icon: "🛡️" },
+  mirror_shield:    { id: "mirror_shield",    slot: "shield",   name: "거울 방패",       grade: "legend", atk: 40,  def: 130, hp: 900, mp: 150, costGp: 1700, icon: "🪞" },
+  cross_belt:       { id: "cross_belt",       slot: "belt",     name: "십자 장식 허리띠", grade: "rare",  atk: 15,  def: 18, hp: 200,  mp: 40,  costGp: 300,  icon: "🎗️" },
+  iron_leggings:    { id: "iron_leggings",    slot: "greaves",  name: "강철 각반",       grade: "common", atk: 0,   def: 20, hp: 130,  mp: 0,   costGp: 170,  icon: "🦵" },
+  plate_greaves:    { id: "plate_greaves",    slot: "greaves",  name: "판금 각반",       grade: "rare",   atk: 10,  def: 48, hp: 300,  mp: 0,   costGp: 430,  icon: "🦿" },
+  leather_boots:    { id: "leather_boots",    slot: "boots",    name: "가죽 장화",       grade: "common", atk: 5,   def: 10, hp: 70,   mp: 0,   costGp: 140,  icon: "👢" },
+  valkyrie_boots:   { id: "valkyrie_boots",   slot: "boots",    name: "발키리 강철 장화", grade: "epic",  atk: 30,  def: 40, hp: 300,  mp: 80,  costGp: 900,  icon: "🥾" },
   ruby_ring:        { id: "ruby_ring",        slot: "ring",   name: "루비 힘의 반지",   grade: "rare",     atk: 55,  def: 10, hp: 180,  mp: 60,  costGp: 320,  icon: "💍" },
   imperial_signet:  { id: "imperial_signet",  slot: "ring",   name: "제국 영주의 인장", grade: "legend",   atk: 140, def: 45, hp: 600,  mp: 260, costGp: 1600, icon: "💎" }
 };
@@ -102,6 +119,43 @@ export const SKILLS = {
 /**
  * OpenMMO 스타일 레벨별 필요 경험치
  */
+// 장착 칸 (반지·귀걸이는 2칸)
+export const EQUIP_SLOTS = ["weapon", "helmet", "armor", "necklace", "earring1", "earring2", "gloves", "cloak", "shield", "belt", "greaves", "boots", "ring1", "ring2"];
+const SLOT_KEYS = { ring: ["ring1", "ring2"], earring: ["earring1", "earring2"] };
+
+export function normalizeEquipment(player) {
+  if (!player) return {};
+  const eq = player.equipment || (player.equipment = {});
+  if (eq.ring !== undefined) {
+    if (!eq.ring1 && eq.ring) eq.ring1 = eq.ring;
+    delete eq.ring;
+  }
+  for (const k of EQUIP_SLOTS) if (eq[k] === undefined) eq[k] = null;
+  return eq;
+}
+
+export function isEquipped(player, uid) {
+  return !!uid && Object.values(player?.equipment || {}).includes(uid);
+}
+
+export function unequipItem(player, uid) {
+  const eq = normalizeEquipment(player);
+  for (const k of Object.keys(eq)) if (eq[k] === uid) eq[k] = null;
+}
+
+/** 장비 장착. 반지·귀걸이는 빈 칸 우선, 둘 다 차 있으면 첫 칸을 교체. 장착한 칸 이름 반환 */
+export function equipItem(player, uid, preferKey = null) {
+  const item = (player?.inventory || []).find((x) => x.uid === uid);
+  const meta = item ? ITEM_CATALOG[item.itemId] : null;
+  if (!meta) return null;
+  const eq = normalizeEquipment(player);
+  if (isEquipped(player, uid)) return Object.keys(eq).find((k) => eq[k] === uid);
+  const keys = SLOT_KEYS[meta.slot] || [meta.slot];
+  const key = (preferKey && keys.includes(preferKey)) ? preferKey : (keys.find((k) => !eq[k]) || keys[0]);
+  eq[key] = uid;
+  return key;
+}
+
 export function expForLevel(level) {
   return Math.floor(350 * Math.pow(level, 1.45));
 }
@@ -130,7 +184,17 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
       weapon: starterWeapon.uid,
       armor: starterArmor.uid,
       helmet: null,
-      ring: null
+      necklace: null,
+      earring1: null,
+      earring2: null,
+      gloves: null,
+      cloak: null,
+      shield: null,
+      belt: null,
+      greaves: null,
+      boots: null,
+      ring1: null,
+      ring2: null
     },
     inventory: [starterWeapon, starterArmor],
     consumables: {
@@ -195,7 +259,8 @@ export function calcDerivedStats(player, isGpsLocalBuff = false) {
   const s = player.stats || { str: 10, dex: 10, vit: 10, int: 10 };
   let eqAtk = 0, eqDef = 0, eqHp = 0, eqMp = 0;
 
-  for (const slot of ["weapon", "armor", "helmet", "ring"]) {
+  normalizeEquipment(player);
+  for (const slot of EQUIP_SLOTS) {
     const uid = player.equipment?.[slot];
     if (!uid) continue;
     const item = (player.inventory || []).find((x) => x.uid === uid);
@@ -372,9 +437,7 @@ export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
   // 안전 구간 초과 실패 시: 보호 주문서 미사용이면 장비 영구 파괴(증발)!
   if (!info.safe && !useProtect) {
     player.inventory.splice(idx, 1);
-    if (player.equipment && player.equipment[slot] === item.uid) {
-      player.equipment[slot] = null;
-    }
+    unequipItem(player, item.uid);
     return {
       ok: true,
       success: false,

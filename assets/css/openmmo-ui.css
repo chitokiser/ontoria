@@ -140,19 +140,22 @@
 .omo-xp .bar { height: 9px; border-radius: 999px; background: rgba(148,163,184,.2); overflow: hidden; }
 .omo-xp .bar i { display: block; height: 100%; background: linear-gradient(90deg, #2563eb, #60a5fa); border-radius: 999px; }
 
-.omo-doll { position: relative; height: 430px; border-radius: 10px; overflow: hidden; margin-top: 6px;
+.omo-doll { position: relative; height: 456px; border-radius: 10px; overflow: hidden; margin-top: 6px;
   background: radial-gradient(ellipse at 50% 35%, rgba(71, 104, 150, .45), rgba(10, 18, 32, .2) 70%), #0d1626; border: 1px solid var(--omo-line); }
 .omo-doll-img { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); object-fit: contain; pointer-events: none;
   filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
-.omo-slot { position: absolute; width: 66px; height: 66px; padding: 6px; border-radius: 6px; cursor: pointer;
+.omo-slot { position: absolute; width: 60px; height: 60px; padding: 6px; border-radius: 6px; cursor: pointer;
   background: rgba(30, 41, 59, .78); border: 1px solid rgba(148,163,184,.35); box-shadow: inset 0 0 12px rgba(0,0,0,.5); backdrop-filter: blur(2px); }
 .omo-slot img { width: 100%; height: 100%; object-fit: contain; }
 .omo-slot.empty .sl { font-size: .68rem; color: #64748b; }
 .omo-slot .enc { position: absolute; left: 4px; top: 2px; font-size: .7rem; font-weight: 900; color: #93c5fd; text-shadow: 0 1px 2px #000; }
-.omo-slot.s-head { left: 50%; top: 10px; transform: translateX(-50%); }
-.omo-slot.s-chest { left: 50%; top: 150px; transform: translateX(-50%); }
-.omo-slot.s-left { left: 14px; top: 140px; }
-.omo-slot.s-right { right: 14px; top: 140px; }
+.omo-slot.s-c1, .omo-slot.s-c2, .omo-slot.s-c3, .omo-slot.s-c4, .omo-slot.s-c5, .omo-slot.s-c6 { left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, .55); }
+.omo-slot.s-c1 { top: 8px; } .omo-slot.s-c2 { top: 80px; } .omo-slot.s-c3 { top: 152px; }
+.omo-slot.s-c4 { top: 224px; } .omo-slot.s-c5 { top: 296px; } .omo-slot.s-c6 { top: 380px; }
+.omo-slot.s-l1, .omo-slot.s-l2, .omo-slot.s-l3, .omo-slot.s-l4 { left: 12px; }
+.omo-slot.s-r1, .omo-slot.s-r2, .omo-slot.s-r3, .omo-slot.s-r4 { right: 12px; }
+.omo-slot.s-l1, .omo-slot.s-r1 { top: 60px; } .omo-slot.s-l2, .omo-slot.s-r2 { top: 145px; }
+.omo-slot.s-l3, .omo-slot.s-r3 { top: 230px; } .omo-slot.s-l4, .omo-slot.s-r4 { top: 315px; }
 .omo-doll-hint { font-size: .7rem; color: #64748b; margin-top: 6px; text-align: center; }
 
 /* 등급 테두리 */
@@ -195,11 +198,13 @@ button.omo-cell-item { cursor: pointer; }
 
 @media (max-width: 520px) {
   .omo-grid { grid-template-columns: repeat(2, 1fr); }
-  .omo-doll { height: 360px; }
-  .omo-slot { width: 56px; height: 56px; }
-  .omo-slot.s-chest { top: 128px; }
-  .omo-slot.s-left, .omo-slot.s-right { top: 120px; }
+  .omo-doll { height: 420px; }
+  .omo-slot { width: 52px; height: 52px; padding: 4px; }
+  .omo-slot.s-c2 { top: 72px; } .omo-slot.s-c3 { top: 136px; } .omo-slot.s-c4 { top: 200px; } .omo-slot.s-c5 { top: 270px; } .omo-slot.s-c6 { top: 356px; }
+  .omo-slot.s-l1, .omo-slot.s-r1 { top: 56px; } .omo-slot.s-l2, .omo-slot.s-r2 { top: 132px; }
+  .omo-slot.s-l3, .omo-slot.s-r3 { top: 208px; } .omo-slot.s-l4, .omo-slot.s-r4 { top: 284px; }
 }
+
 
 /* ---------- HUD ---------- */
 .round-btn.omo-avatar { background-color: #142033; background-size: 380%; background-position: 50% 6%; background-repeat: no-repeat;

@@ -291,41 +291,16 @@
       0%, 100% { transform: scaleX(-1); }
       50%      { transform: scale(-1, 1.015) translateY(-0.5px); }
     }
+    /* 공성 병기: 방향별 3D 렌더 프레임. CSS는 좌우 반전·발사 반동만 */
     .siege-img {
-      width: 48px; height: 48px; object-fit: contain;
-      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75));
-      transition: transform 0.16s ease;
+      width: 58px; height: 58px; object-fit: contain; margin-top: -8px;
+      filter: drop-shadow(0 4px 5px rgba(0,0,0,0.7));
     }
-    .siege-img.dir-left  { transform: scaleX(-1); }
-    .siege-img.dir-right { transform: scaleX(1); }
-    .siege-img.dir-up    { transform: scale(0.92, 1.06) rotate(-10deg); }
-    .siege-img.dir-down  { transform: scale(1.06, 0.92) rotate(10deg); }
-    .siege-img.siege-roll.dir-right { animation: siegeRollR 0.36s ease-in-out infinite; }
-    .siege-img.siege-roll.dir-left  { animation: siegeRollL 0.36s ease-in-out infinite; }
-    .siege-img.siege-roll.dir-up    { animation: siegeRollU 0.36s ease-in-out infinite; }
-    .siege-img.siege-roll.dir-down  { animation: siegeRollD 0.36s ease-in-out infinite; }
-    .siege-img.siege-fire { animation: catapultFire 0.42s cubic-bezier(.2,.9,.3,1.2) !important; }
-    @keyframes siegeRollR {
-      0%, 100% { transform: scaleX(1) translateY(0) rotate(0deg); }
-      50%      { transform: scaleX(1) translateY(-2px) rotate(3deg); }
-    }
-    @keyframes siegeRollL {
-      0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
-      50%      { transform: scaleX(-1) translateY(-2px) rotate(3deg); }
-    }
-    @keyframes siegeRollU {
-      0%, 100% { transform: scale(0.92, 1.06) translateY(0); }
-      50%      { transform: scale(0.90, 1.08) translateY(-3px); }
-    }
-    @keyframes siegeRollD {
-      0%, 100% { transform: scale(1.06, 0.92) translateY(0); }
-      50%      { transform: scale(1.08, 0.90) translateY(2px); }
-    }
-    @keyframes catapultFire {
-      0%   { transform: scale(1) rotate(-18deg); }
-      45%  { transform: scale(1.16) rotate(14deg) translateY(-4px); }
-      100% { transform: scale(1) rotate(0deg); }
-    }
+    .siege-img.dir-left { transform: scaleX(-1); }
+    .siege-img.siege-fire { animation: siegeKick 0.44s ease-out; }
+    .siege-img.siege-fire.dir-left { animation-name: siegeKickL; }
+    @keyframes siegeKick { 0% { transform: translateX(0); } 25% { transform: translateX(-3px) scale(1.04); } 100% { transform: none; } }
+    @keyframes siegeKickL { 0% { transform: scaleX(-1); } 25% { transform: scaleX(-1) translateX(-3px) scale(1.04); } 100% { transform: scaleX(-1); } }
     .dead-lying {
       transform: rotate(-84deg) translateY(10px) !important;
       filter: grayscale(0.45) brightness(0.75) drop-shadow(0 0 8px #ef4444) !important;
@@ -496,7 +471,7 @@
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=2" />
+  <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=3" />
 </head>
 <body>
   <div id="realMap"></div>
@@ -585,7 +560,7 @@
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span></button>
-    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/greater_healing_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
+    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
     <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
     <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
   </div>
@@ -762,7 +737,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.112";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.112.2";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

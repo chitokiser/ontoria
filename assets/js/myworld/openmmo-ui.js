@@ -92,6 +92,22 @@ const ITEM_ICON = {
   aegis_armor: "valkyrie_top",
   winged_helm: "valkyrie_helmet",
   valhalla_crown: "helm_of_brilliance",
+  silver_necklace: "silver_necklace",
+  earth_amulet: "earth_amulet",
+  moon_earring: "ring_of_teleport_control",
+  rune_earring: "cross_shield_ring",
+  leather_gloves: "leather_gloves",
+  plate_gauntlets: "plate_gauntlets",
+  wool_cape: "wool_cape",
+  shadow_cloak: "invisibility_cloak",
+  wooden_shield: "shield_wooden",
+  raven_shield: "shield_raven",
+  mirror_shield: "mirror_shield",
+  cross_belt: "ornate_cross_belt",
+  iron_leggings: "iron_leggings",
+  plate_greaves: "plate_greaves",
+  leather_boots: "leather_boots",
+  valkyrie_boots: "valkyrie_boots",
   ruby_ring: "gold_ring",
   imperial_signet: "rift_ring"
 };
@@ -104,7 +120,7 @@ export function getItemIconUrl(itemId) {
 // 가방에 함께 보여줄 소모품
 const CONSUMABLES = [
   { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
-  { key: "greenPotion", name: "신속의 초록 물약", icon: "greater_healing_potion", desc: "60초 동안 이동 속도 ×1.8." },
+  { key: "greenPotion", name: "신속의 초록 물약", icon: "green_potion", desc: "60초 동안 이동 속도 ×1.8." },
   { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
@@ -119,9 +135,13 @@ const GRADE = {
   epic: { label: "영웅", cls: "g-epic" },
   legend: { label: "전설", cls: "g-legend" }
 };
-const SLOT_LABEL = { weapon: "무기", armor: "갑옷", helmet: "투구", ring: "반지" };
+const SLOT_LABEL = {
+  weapon: "무기", armor: "갑옷", helmet: "투구", ring: "반지", ring1: "반지", ring2: "반지",
+  necklace: "목걸이", earring: "귀걸이", earring1: "귀걸이", earring2: "귀걸이", gloves: "장갑",
+  cloak: "망토", shield: "방패", belt: "허리띠", greaves: "각반", boots: "신발"
+};
 const GRADE_ORDER = { legend: 0, epic: 1, rare: 2, common: 3 };
-const SLOT_ORDER = { weapon: 0, helmet: 1, armor: 2, ring: 3 };
+const SLOT_ORDER = { weapon: 0, shield: 1, helmet: 2, armor: 3, cloak: 4, gloves: 5, belt: 6, greaves: 7, boots: 8, necklace: 9, earring: 10, ring: 11 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -328,7 +348,8 @@ function invItem(p, uid) {
 }
 
 function slotHtml(p, slot, catalog, pos) {
-  const it = invItem(p, p.equipment?.[slot]);
+  const eq = p.equipment || {};
+  const it = invItem(p, eq[slot] ?? (slot === "ring1" ? eq.ring : null));
   const meta = it ? catalog[it.itemId] : null;
   if (!meta) {
     return `<button type="button" class="omo-slot empty ${pos}" data-slot-open="${slot}" title="${SLOT_LABEL[slot]} 비어 있음"><span class="sl">${SLOT_LABEL[slot]}</span></button>`;
@@ -382,10 +403,11 @@ export function renderCharacterPanelHTML({ p, d, cls, expNeeded, catalog, gpsBuf
       </div>
       <div class="omo-doll">
         <img class="omo-doll-img" src="${getPlayerPortraitUrl(p)}" alt="" onerror="this.style.visibility='hidden'" />
-        ${slotHtml(p, "helmet", catalog, "s-head")}
-        ${slotHtml(p, "armor", catalog, "s-chest")}
-        ${slotHtml(p, "weapon", catalog, "s-left")}
-        ${slotHtml(p, "ring", catalog, "s-right")}
+        ${[
+          ["helmet", "s-c1"], ["necklace", "s-c2"], ["armor", "s-c3"], ["belt", "s-c4"], ["greaves", "s-c5"], ["boots", "s-c6"],
+          ["earring1", "s-l1"], ["gloves", "s-l2"], ["weapon", "s-l3"], ["ring1", "s-l4"],
+          ["earring2", "s-r1"], ["cloak", "s-r2"], ["shield", "s-r3"], ["ring2", "s-r4"]
+        ].map(([k, pos]) => slotHtml(p, k, catalog, pos)).join("")}
       </div>
       <div class="omo-doll-hint">장비 칸을 누르면 가방에서 해당 장비를 보여줍니다.</div>
     </div>`;
@@ -451,7 +473,9 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
           <div class="ln">${lines || "효과 없음"}</div>
         </div>
         <div class="bt">
-          <button type="button" class="m-mini ${equipped ? "eq" : ""}" data-equip="${it.uid}">${equipped ? "장착중" : "장착"}</button>
+          ${equipped
+            ? `<button type="button" class="m-mini" data-unequip="${it.uid}">해제</button>`
+            : `<button type="button" class="m-mini" data-equip="${it.uid}">장착</button>`}
           <button type="button" class="m-mini" data-go-ench="${it.uid}" style="border-color:#c084fc;color:#d8b4fe;">인챈트</button>
           ${equipped ? "" : `<button type="button" class="m-mini" data-sell="${it.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${getSellPrice(it)}GP</button>`}
         </div>
@@ -475,7 +499,8 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
 }
 
 /** 가방 선택·정렬 상호작용 (재렌더 없이 상세 패널만 전환) */
-export function bindBag(container, { onSort, onSelect } = {}) {
+export function bindBag(container, { onSort, onSelect, onUnequip } = {}) {
+  container.querySelectorAll("[data-unequip]").forEach((b) => { b.onclick = () => onUnequip?.(b.dataset.unequip); });
   container.querySelectorAll("[data-bag-sel]").forEach((cell) => {
     cell.onclick = () => {
       const uid = cell.dataset.bagSel;

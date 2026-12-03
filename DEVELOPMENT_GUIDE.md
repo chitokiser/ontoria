@@ -252,6 +252,24 @@ npx serve -l 8766 .
   내 캐릭터 시트의 대기 프레임 상반신(엉덩이 위)을 1.35배로 안장 좌표(`HORSE_SEATS`)에 합성 (`getRiderFrameUrl`). 준비 전에는 기존 발키리 기마 이미지.
 - 아직 그대로인 것: 다른 유저 캐릭터(서버 `myworld_players`에 직업·외형 컬럼이 없어 구분 불가 — 컬럼 추가 시 같은 함수로 확장 가능).
 
+### 9-9. 장비칸 확장 — OpenMMO처럼 14칸 (2026-12-03 · 적용자: Claude)
+- 장착 칸: 무기 · 투구 · 갑옷 · **목걸이 · 귀걸이 2 · 장갑 · 망토 · 방패 · 허리띠 · 각반 · 신발 · 반지 2**
+  (`rpg-system.js`의 `EQUIP_SLOTS`). 아이템 `slot` 값 `ring`/`earring`은 2칸 중 빈 칸에 장착(둘 다 차면 첫 칸 교체, 상태창에서 누른 칸 우선).
+- 함수: `equipItem / unequipItem / isEquipped / normalizeEquipment`. 기존 저장 데이터의 `equipment.ring`은 자동으로 `ring1`로 옮김.
+  장비 능력치 합산(`calcDerivedStats`)은 14칸 전체.
+- 새 장비 16종(상점에 자동 노출): 은빛 수호 목걸이·대지의 부적 / 달빛·룬 마력 귀걸이 / 가죽 장갑·판금 건틀릿 / 모직·그림자 망토 /
+  나무·까마귀 문장·거울 방패 / 십자 장식 허리띠 / 강철·판금 각반 / 가죽·발키리 강철 장화. 인챈트는 갑옷 마법서 사용.
+- 상태창 장비 인형: 가운데 열(투구·목걸이·갑옷·허리띠·각반·신발), 왼쪽(귀걸이·장갑·무기·반지), 오른쪽(귀걸이·망토·방패·반지).
+- 가방 상세 패널에 **해제** 버튼 추가. 아이콘은 OpenMMO 아이템 아이콘(`openmmo-ui.js`의 `ITEM_ICON`).
+- 지도/기마 스프라이트에는 새 장비 모습이 반영되지 않음(능력치만).
+
+### 9-10. 공성 병기(투석기·이동식 대포) 리디자인 · 초록 물약 아이콘 (2026-12-03 · 적용자: Claude)
+- 출처: Kenney **Castle Kit** `siege-catapult` / **Pirate Kit** `cannon-mobile` (CC0, 무료·상업 가능). 출처 `assets/images/worldmap/siege/CREDITS.md`.
+- Blender 렌더: 우/하(정면 3/4)/상(뒷모습 3/4) × 이동 4프레임(바퀴 회전·흔들림) + 발사 3프레임(투석기 팔 젖힘, 대포 반동). 160px WebP 42장.
+- 코드: `myworld-app.js`의 `getSiegeFrameUrl(type, dir, anim, tick, fireUntil, now)` — 발사(`fireUntil`, 440ms) 중엔 발사 프레임, 이동 중엔 이동 프레임.
+  CSS `.siege-img`는 58px, 좌측 반전과 발사 반동만 담당(기존 늘이기·기울이기 제거). 기존 `catapult.png`/`mobile_cannon.png`는 미사용.
+- 초록 물약: OpenMMO 물약 아이콘을 초록색으로 바꾼 `assets/images/openmmo/items/green_potion.webp` — 퀵슬롯과 가방에 사용.
+
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.
