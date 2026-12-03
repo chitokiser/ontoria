@@ -554,7 +554,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.129</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.130</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -617,11 +617,12 @@
       <small id="incomeRateVal">+0 골드/분 · 🌳0 ⛏️0 ⚓0</small>
     </div>
     <div class="tool-dock">
-      <a href="../games.html" id="exitHubBtn" class="round-btn" title="GP 정산 후 게임 허브로 나가기">✕</a>
+      <a href="../games.html" id="exitHubBtn" class="round-btn" title="골드 정산 후 게임 허브로 나가기">✕</a>
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
       <button class="round-btn" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" style="position:relative;">🏪<span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
       <button class="round-btn" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" style="position:relative;border-color:rgba(248,113,113,0.7);">🐉<span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
+      <button class="round-btn" id="openGuildBtn" type="button" title="길드(연맹) · 동맹 영지 무료 이동 · 합동 공성 방어" style="position:relative;border-color:rgba(16,185,129,0.75);">🤝<span class="slot-badge" id="guildAlertBadge" style="display:none;">!</span></button>
       <button class="round-btn" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" style="position:relative;">🎯<span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
       <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
       <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
@@ -749,6 +750,15 @@
       <h3>🐉 정시 월드 보스 레이드</h3>
       <div id="bossRaidModalBody" style="max-height:60vh;overflow-y:auto;"></div>
       <button class="m-btn ghost" id="closeBossRaidBtn" type="button">닫기</button>
+    </div>
+  </div>
+
+  <!-- Guild (Alliance) & Joint Siege Defense Modal -->
+  <div class="modal-bg" id="guildModal">
+    <div class="modal-card" style="border-color:#10b981;">
+      <h3>🤝 길드 (연맹) &amp; 합동 공성전</h3>
+      <div id="guildModalBody" style="max-height:62vh;overflow-y:auto;"></div>
+      <button class="m-btn ghost" id="closeGuildBtn" type="button">닫기</button>
     </div>
   </div>
 

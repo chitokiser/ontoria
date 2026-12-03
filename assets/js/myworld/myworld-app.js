@@ -232,8 +232,17 @@ export function initMyWorld() {
     horseDistAccM: 0,
     inCombatUntil: 0,
     lastRegenAt: Date.now(),
-    lastIncomeTick: Date.now()
+    lastIncomeTick: Date.now(),
+    myGuild: null,
+    guildMembers: [],
+    guildAllyIds: new Set(),
+    guildAlerts: [],
+    guildAllList: []
   };
+
+  function isGuildAllyOwner(ownerId) {
+    return Boolean(ownerId && ownerId !== state.userId && state.guildAllyIds && state.guildAllyIds.has(ownerId));
+  }
 
   /**
    * 골드 획득 공통 헬퍼: 로컬 잔액 즉시 반영 + DB 반영은 pendingGpDelta에 버퍼링
@@ -887,6 +896,10 @@ export function initMyWorld() {
   }
 
   function onOtherPlayerClick(op) {
+    if (isGuildAllyOwner(op?.user_id)) {
+      showBanner(`🤝 [${op.char_name}]님은 같은 길드(연맹) 동맹입니다! 함께 공성·방어전을 펼쳐보세요!`, 3600, "ok");
+      return;
+    }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
@@ -902,6 +915,10 @@ export function initMyWorld() {
 
   async function attackOtherPlayer(op, skillMult = 1.0) {
     if (!op) return;
+    if (isGuildAllyOwner(op.user_id)) {
+      notifyError("🤝 같은 길드(연맹) 동맹은 공격할 수 없습니다!");
+      return;
+    }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
@@ -1152,9 +1169,16 @@ export function initMyWorld() {
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_world_bosses" }, (payload) => {
           syncWorldBossState(payload.eventType === "INSERT");
         })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_guild_alerts" }, (payload) => {
+          handleIncomingGuildAlert(payload.new);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_guild_members" }, () => {
+          syncMyGuildState(false);
+        })
         .subscribe();
       fetchGlobalMarketListings(false);
       syncWorldBossState(false);
+      syncMyGuildState(false);
     } catch (_) {}
   }
 
@@ -1537,8 +1561,9 @@ export function initMyWorld() {
     }
 
     const isMine = terr.ownerId === state.userId;
-    const isRival = Boolean(terr.ownerId && !isMine);
-    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin);
+    const isGuildAlly = isGuildAllyOwner(terr.ownerId);
+    const isRival = Boolean(terr.ownerId && !isMine && !isGuildAlly);
+    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds);
     const isGpsTile = tileKey === state.gps.tileKey;
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
 
@@ -1555,6 +1580,12 @@ export function initMyWorld() {
       fillOpacity = 0.13;
       dashArray = "3, 5";
       weight = 1.0;
+    } else if (isGuildAlly) {
+      color = "#10b981";
+      fillColor = "#10b981";
+      fillOpacity = 0.14;
+      dashArray = "4, 4";
+      weight = 2.4;
     } else if (isRival) {
       color = movable ? "#f43f5e" : "#9f1239";
       fillColor = "#f43f5e";
@@ -1580,12 +1611,14 @@ export function initMyWorld() {
 
     // Castle Marker at Center of Territory
     const hpPct = Math.max(0, Math.min(100, (terr.castleHp / terr.castleMaxHp) * 100));
-    const plateClass = isMine ? "player" : isRival ? "boss" : `t${terr.tier}`;
+    const plateClass = (isMine || isGuildAlly) ? "player" : isRival ? "boss" : `t${terr.tier}`;
     const badgeText = isMine
       ? `${terr.isCapital ? "👑 수도" : "🏰 내 성"} · ${tMeta.icon}`
-      : isRival
-        ? `⚔️ ${terr.ownerName} · ❤️${terr.castleHp.toLocaleString()}`
-        : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
+      : isGuildAlly
+        ? `🤝 ${terr.ownerName} · ❤️${terr.castleHp.toLocaleString()}`
+        : isRival
+          ? `⚔️ ${terr.ownerName} · ❤️${terr.castleHp.toLocaleString()}`
+          : `🏰 T${terr.tier} 성 · ❤️${terr.castleHp.toLocaleString()}`;
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
     const warSt = !isMine ? getTerritoryWarStatus(terr) : { state: "none", remainMs: 0 };
@@ -1600,6 +1633,8 @@ export function initMyWorld() {
         ? `<img src="${state.player.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
         : (state.player?.flagPreset || "🚩");
       flagBadge = `<div class="lord-flag">${flagContent} ${state.player?.charName || "내 영지"}</div>`;
+    } else if (isGuildAlly) {
+      flagBadge = `<div class="lord-flag" style="background:linear-gradient(135deg,#059669,#0d9488);border-color:#6ee7b7;">🤝 동맹 · ${terr.ownerName}</div>`;
     } else if (isRival) {
       const rFlag = terr.flagImage
         ? `<img src="${terr.flagImage}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;" alt="깃발" />`
@@ -1613,7 +1648,7 @@ export function initMyWorld() {
       <div class="wm-marker castle-marker">
         ${flagBadge}
         ${warRibbon || gpsRibbon}
-        <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>
+        <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${(isMine || isGuildAlly) ? "ally" : ""}" style="width:${hpPct}%"></div></div>
         <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
@@ -1658,7 +1693,12 @@ export function initMyWorld() {
       return;
     }
 
-    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin)) {
+    if (isGuildAllyOwner(terr.ownerId)) {
+      showBanner(`🤝 [${terr.ownerName}]님의 동맹 영지입니다! 무료 이동 및 선전포고 시 방어 지원군(🪖)을 소환할 수 있습니다!`, 4500, "ok");
+      return;
+    }
+
+    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds)) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
       return;
     }
@@ -1747,6 +1787,10 @@ export function initMyWorld() {
   function declareWarOnTile(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
+    if (isGuildAllyOwner(terr.ownerId)) {
+      notifyError("🤝 같은 길드(연맹) 동맹의 영지에는 선전 포고할 수 없습니다!");
+      return;
+    }
     const now = Date.now();
     terr.warDeclaredAt = now;
     terr.warStartAt = now + WAR_PREP_MS;
@@ -1767,6 +1811,17 @@ export function initMyWorld() {
           p_attacker_name: `📯 [선전포고 · 10분후 개전] ${state.player?.charName || "적 영주"}`,
           p_castle_hp: Math.round(terr.castleHp)
         }).catch(() => {});
+        const cLat = terr.castleLat ?? terr.bounds?.centerLat ?? state.pos.lat;
+        const cLng = terr.castleLng ?? terr.bounds?.centerLng ?? state.pos.lng;
+        supabase.rpc("myworld_broadcast_guild_war_alert", {
+          p_target_owner_id: terr.ownerId,
+          p_tile_key: tileKey,
+          p_lat: cLat,
+          p_lng: cLng,
+          p_defender_name: terr.ownerName || "동맹 영주",
+          p_attacker_name: state.player?.charName || "적 영주",
+          p_message: `📯 [${state.player?.charName || "적 영주"}]님이 동맹 [${terr.ownerName || "영주"}]님의 성에 선전포고! 10분 안에 집결해 합동 방어하세요!`
+        }).catch(() => {});
       }
     }
     renderTerritoryTile(tileKey);
@@ -1776,6 +1831,10 @@ export function initMyWorld() {
   function attackCastle(tileKey, skillMult = 1.0) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
+    if (isGuildAllyOwner(terr.ownerId)) {
+      notifyError("🤝 같은 길드(연맹) 동맹의 성은 공격할 수 없습니다!");
+      return;
+    }
 
     const ws = getTerritoryWarStatus(terr);
     if (ws.state === "none") {
@@ -2355,7 +2414,7 @@ export function initMyWorld() {
   }
 
   function damageEnemyDefense(s, skillMult = 1.0) {
-    if (!s || s.ownerId === state.userId) return;
+    if (!s || s.ownerId === state.userId || isGuildAllyOwner(s.ownerId)) return;
     const ammo = consumeAttackAmmoAndSoulshot(s.lat, s.lng, skillMult !== 1.0);
     if (!ammo.ok) return;
     const cs = getCombatStructureStats(s);
@@ -2672,7 +2731,7 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (m.dead) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) {
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -3236,8 +3295,8 @@ export function initMyWorld() {
   function moveValkyrieTo(lat, lng) {
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
-    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) {
-      notifyError("내 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
+    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
+      notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
     state.pos.targetLat = lat;
@@ -3418,7 +3477,7 @@ export function initMyWorld() {
 
     // Also hit nearby hostile castle & enemy towers/guards within radius
     state.structures
-      .filter((s) => s.ownerId !== state.userId && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= sk.radiusM)
+      .filter((s) => s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= sk.radiusM)
       .slice()
       .forEach((s) => {
         damageEnemyDefense(s, sk.mult);
@@ -3426,9 +3485,9 @@ export function initMyWorld() {
       });
 
     Object.values(state.territories).forEach((t) => {
-      if (t.ownerId === state.userId) return;
+      if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId)) return;
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin)) return;
+      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= sk.radiusM) {
@@ -3775,14 +3834,16 @@ export function initMyWorld() {
           const ot = state.territories[u.tileKey];
           return Boolean(ot && ot.ownerId === state.userId && !String(u.ownerId || "").startsWith("rival_"));
         };
+        const isFriendlyUnit = (u) => isOwnUnit(u) || isGuildAllyOwner(u?.ownerId);
         const isMine = isOwnUnit(s);
+        const isGuildAllyUnit = !isMine && isGuildAllyOwner(s.ownerId);
         if (isMine && s.ownerId !== state.userId) s.ownerId = state.userId;
         const isSiegeEngine = s.type === "MOBILE_CANNON" || s.type === "CATAPULT";
         let gAnim = "idle";
         const GUARD_STEP_M = (20000 / 3600) * 0.09; // 약 20 km/h (0.50 m/90ms tick)
 
-        if (s.isWreck) {
-          // 1차 파손(반파) 상태: 수리 전까지 전투/이동 중단
+        if (s.isWreck || isGuildAllyUnit) {
+          // 1차 파손(반파) 상태 또는 길드 동맹 유닛: 오사 방지
           gAnim = "idle";
         } else if (!isMine) {
           // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드/공성병기) 또는 공성 경보 시 밀착(24m) 교전!
@@ -3838,7 +3899,7 @@ export function initMyWorld() {
             });
           }
           state.structures.forEach((es) => {
-            if (es.id === s.id || isOwnUnit(es) || es.isWreck) return;
+            if (es.id === s.id || isFriendlyUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
             const esTerr = state.territories[es.tileKey];
             const canEngageEs = siegeActive || (esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
@@ -3880,7 +3941,7 @@ export function initMyWorld() {
                     }
                   } else {
                     const es = nearEnemy.target;
-                    if (!es || es.isWreck || isOwnUnit(es)) return;
+                    if (!es || es.isWreck || isFriendlyUnit(es)) return;
                     if (!es.maxHp) { es.maxHp = getCombatStructureStats(es).maxHp; es.hp = es.maxHp; }
                     es.hp = Math.max(0, es.hp - hitDmg);
                     floatText(es.lat, es.lng, `${spec.icon}아군 -${hitDmg}`, "#67e8f9");
@@ -4017,8 +4078,8 @@ export function initMyWorld() {
         }
       }
 
-      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가 · 아군 타워 오인 사격 원천 차단)
-      const isMyTower = !s.isAiDefense && !s.fromDbRemote && (s.ownerId === state.userId || s.ownerId === "local_player" || (state.territories[s.tileKey]?.ownerId === state.userId && !String(s.ownerId || "").startsWith("rival_")));
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가 · 아군·길드동맹 타워 오인 사격 원천 차단)
+      const isMyTower = isGuildAllyOwner(s.ownerId) || (!s.isAiDefense && !s.fromDbRemote && (s.ownerId === state.userId || s.ownerId === "local_player" || (state.territories[s.tileKey]?.ownerId === state.userId && !String(s.ownerId || "").startsWith("rival_"))));
       if ((s.type === "ARCHER" || s.type === "CANNON") && !isMyTower && !s.isWreck) {
         const cd = s.type === "CANNON" ? 3200 : 1900;
         const range = 30;
@@ -5227,11 +5288,14 @@ export function initMyWorld() {
     const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     const terr = state.territories[curKey];
     if (!terr) {
-      return { ok: false, error: "경비대·공성 병기는 사냥에 소환할 수 없습니다! (선전포고 10분 후 공성전 또는 내 영지 방어 시에만 소환 가능)" };
+      return { ok: false, error: "경비대·공성 병기는 사냥에 소환할 수 없습니다! (선전포고 10분 후 공성전 또는 내/동맹 영지 방어 시에만 소환 가능)" };
     }
     const now = Date.now();
+    const isMine = terr.ownerId === state.userId;
+    const isAllyTerr = isGuildAllyOwner(terr.ownerId);
+
     // 1) 적 영지 공성: 선전 포고 후 10분 경과(active) 시에만 소환 가능!
-    if (terr.ownerId !== state.userId) {
+    if (!isMine && !isAllyTerr) {
       const ws = getTerritoryWarStatus(terr);
       if (ws.state === "active") return { ok: true, mode: "siege" };
       if (ws.state === "prep") {
@@ -5239,12 +5303,25 @@ export function initMyWorld() {
       }
       return { ok: false, error: "경비대·공성 병기는 사냥에 소환할 수 없습니다! 먼저 적 성에 선전 포고 후 10분이 지나야 공성 소환이 가능합니다." };
     }
-    // 2) 내 영지 방어: 누가 내 영지를 공격/선전포고 했을 때(피격 경보·성 체력 감소·적 유저 침입) 영주가 방어용으로 소환 가능!
+    // 2) 내 영지 OR 길드(연맹) 동맹 영지 방어: 선전포고·피격 경보·성 체력 감소·적 유저 침입 시 방어 지원군 소환 가능!
     const cLat = terr.castleLat ?? terr.bounds?.centerLat ?? state.pos.lat;
     const cLng = terr.castleLng ?? terr.bounds?.centerLng ?? state.pos.lng;
-    const hasIntruder = state.otherPlayers.some((op) => op.user_id !== state.userId && distMeters(op.last_lat, op.last_lng, cLat, cLng) <= 650);
-    const underThreat = (terr.underAttackUntil && now < terr.underAttackUntil) || (terr.castleHp < terr.castleMaxHp) || hasIntruder || getTerritoryWarStatus(terr).state !== "none";
-    if (underThreat) return { ok: true, mode: "defense" };
+    const hasIntruder = state.otherPlayers.some(
+      (op) => op.user_id !== state.userId && !isGuildAllyOwner(op.user_id) && distMeters(op.last_lat, op.last_lng, cLat, cLng) <= 650
+    );
+    const hasRecentGuildAlert = isAllyTerr && (state.guildAlerts || []).some(
+      (a) => a.tile_key === curKey && (now - new Date(a.created_at).getTime()) < 25 * 60 * 1000
+    );
+    const underThreat =
+      (terr.underAttackUntil && now < terr.underAttackUntil) ||
+      (terr.castleHp < terr.castleMaxHp) ||
+      hasIntruder ||
+      hasRecentGuildAlert ||
+      getTerritoryWarStatus(terr).state !== "none";
+    if (underThreat) return { ok: true, mode: isAllyTerr ? "ally_defense" : "defense" };
+    if (isAllyTerr) {
+      return { ok: false, error: "🤝 평화로운 동맹 영지에서는 사냥용으로 병기를 소환할 수 없습니다! (선전포고·침입·공격 경보 시 즉시 방어 지원군 소환 가능)" };
+    }
     return { ok: false, error: "평화로운 내 영지에서는 사냥용으로 경비대·공성 병기를 소환할 수 없습니다! (누군가 내 영지를 공격·침입했을 때만 방어용 소환 가능)" };
   }
 
@@ -6359,6 +6436,318 @@ export function initMyWorld() {
     ev.stopPropagation();
     warpToWorldBoss();
   });
+
+  // ============================================================
+  // 🤝 길드(연맹) & 10분 선전포고 합동 공성전 (v0.130)
+  // ============================================================
+  const seenGuildAlertIds = new Set();
+
+  function updateGuildAlertBadge() {
+    const badge = $("guildAlertBadge");
+    if (!badge) return;
+    const now = Date.now();
+    const activeAlerts = (state.guildAlerts || []).filter(
+      (a) => (now - new Date(a.created_at).getTime()) < 20 * 60 * 1000
+    );
+    if (activeAlerts.length > 0) {
+      badge.style.display = "inline-flex";
+      badge.textContent = String(activeAlerts.length);
+    } else {
+      badge.style.display = "none";
+    }
+  }
+
+  function handleIncomingGuildAlert(alertRow) {
+    if (!alertRow || !state.myGuild || alertRow.guild_id !== state.myGuild.id) return;
+    if (seenGuildAlertIds.has(alertRow.id)) return;
+    seenGuildAlertIds.add(alertRow.id);
+    state.guildAlerts = [alertRow, ...(state.guildAlerts || []).filter((a) => a.id !== alertRow.id)].slice(0, 15);
+    updateGuildAlertBadge();
+
+    if (alertRow.tile_key && state.territories[alertRow.tile_key]) {
+      state.territories[alertRow.tile_key].underAttackUntil = Date.now() + 20 * 60 * 1000;
+      renderTerritoryTile(alertRow.tile_key);
+    }
+
+    SFX.alarm();
+    showTerritoryAlertModal(
+      `🚨 [길드 긴급 선전포고!] ${state.myGuild.emblem || "🛡️"} ${state.myGuild.name} 합동 방어 출동!`,
+      `<strong>${alertRow.attacker_name || "적대 세력"}</strong>이(가) 동맹 <strong>${alertRow.defender_name || "길드원"}</strong>님의 영지(<code>${alertRow.tile_key}</code>)에 선전포고했습니다!<br><br>` +
+      `${alertRow.message || ""}<br><br>` +
+      `<span style="color:#6ee7b7;font-weight:900;">⚡ 지금 즉시 동맹 성으로 무료 이동 후 🪖 군단 지휘에서 경비대·공성 병기를 소환해 함께 성을 지키세요!</span>`,
+      alertRow.tile_key
+    );
+    if ($("guildModal")?.classList.contains("open")) renderGuildModal();
+  }
+
+  async function syncMyGuildState(refreshTiles = true) {
+    if (!state.authenticated || !supabase) return;
+    try {
+      const { data: myMemRows } = await supabase
+        .from("myworld_guild_members")
+        .select("guild_id, role, char_name, joined_at")
+        .eq("user_id", state.userId)
+        .eq("is_active", true)
+        .limit(1);
+
+      const myMem = (myMemRows && myMemRows[0]) || null;
+      if (!myMem) {
+        state.myGuild = null;
+        state.guildMembers = [];
+        state.guildAllyIds = new Set();
+        state.guildAlerts = [];
+        const { data: allGuilds } = await supabase
+          .from("myworld_guilds")
+          .select("*")
+          .eq("is_active", true)
+          .order("created_at", { ascending: false })
+          .limit(30);
+        state.guildAllList = allGuilds || [];
+        updateGuildAlertBadge();
+        if (refreshTiles) Object.keys(state.territories).forEach((k) => renderTerritoryTile(k));
+        return;
+      }
+
+      const [guildRes, memRes, alertRes] = await Promise.all([
+        supabase.from("myworld_guilds").select("*").eq("id", myMem.guild_id).eq("is_active", true).maybeSingle(),
+        supabase.from("myworld_guild_members").select("*").eq("guild_id", myMem.guild_id).eq("is_active", true).order("joined_at", { ascending: true }),
+        supabase.from("myworld_guild_alerts").select("*").eq("guild_id", myMem.guild_id).order("created_at", { ascending: false }).limit(12)
+      ]);
+
+      state.myGuild = guildRes.data || null;
+      state.guildMembers = memRes.data || [];
+      state.guildAllyIds = new Set(state.guildMembers.map((m) => m.user_id).filter(Boolean));
+      state.guildAlerts = alertRes.data || [];
+      const now = Date.now();
+      state.guildAlerts.forEach((a) => {
+        seenGuildAlertIds.add(a.id);
+        if (a.tile_key && state.territories[a.tile_key] && (now - new Date(a.created_at).getTime()) < 20 * 60 * 1000) {
+          state.territories[a.tile_key].underAttackUntil = Math.max(
+            state.territories[a.tile_key].underAttackUntil || 0,
+            new Date(a.created_at).getTime() + 20 * 60 * 1000
+          );
+        }
+      });
+      updateGuildAlertBadge();
+      if (refreshTiles) Object.keys(state.territories).forEach((k) => renderTerritoryTile(k));
+    } catch (_) {}
+  }
+
+  function warpToGuildTerritory(tileKey, fallbackLat = null, fallbackLng = null) {
+    let lat = fallbackLat;
+    let lng = fallbackLng;
+    const terr = tileKey ? state.territories[tileKey] : null;
+    if (terr) {
+      lat = terr.castleLat ?? terr.bounds?.centerLat ?? lat;
+      lng = terr.castleLng ?? terr.bounds?.centerLng ?? lng;
+    } else if (tileKey && (lat === null || lng === null)) {
+      const p = parseTileKey(tileKey);
+      if (p) {
+        const b = tileToBounds(p.x, p.y, p.z || TILE_ZOOM);
+        lat = b.centerLat;
+        lng = b.centerLng;
+      }
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return notifyError("동맹 영지 좌표를 찾을 수 없습니다.");
+    }
+    state.pos.lat = lat;
+    state.pos.lng = lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    map.setView([lat, lng], Math.max(map.getZoom(), 16));
+    updatePlayerMarker();
+    ensureSurroundingTiles(lat, lng);
+    $("guildModal")?.classList.remove("open");
+    SFX.mount();
+    showBanner(`🤝 동맹 영지(${terr?.ownerName || tileKey})로 무료 합류 완료! 선전포고·침입 시 🪖 버튼으로 지원군을 소환하세요!`, 5500, "ok");
+    saveLocal();
+  }
+
+  function renderGuildModal() {
+    const body = $("guildModalBody");
+    if (!body) return;
+
+    if (!state.authenticated) {
+      body.innerHTML = `<div class="info-box">🤝 길드(연맹) 기능은 <strong>ONETORIA 로그인</strong> 후 이용할 수 있습니다.</div>`;
+      return;
+    }
+
+    if (!state.myGuild) {
+      const listHtml = (state.guildAllList || []).length > 0
+        ? state.guildAllList.map((g) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(16,185,129,0.35);margin-bottom:6px;">
+              <div>
+                <div style="font-size:13px;font-weight:900;color:#6ee7b7;">${g.emblem || "🛡️"} [${g.tag}] ${g.name}</div>
+                <div style="font-size:11px;color:#94a3b8;">길드장: ${g.leader_name} · ${g.notice || "합동 공성 연맹"}</div>
+              </div>
+              <button class="m-btn gold guild-join-btn" data-gid="${g.id}" type="button" style="width:auto;min-width:74px;margin:0;padding:7px 12px;font-size:12px;">가입</button>
+            </div>
+          `).join("")
+        : `<div style="font-size:12px;color:#94a3b8;text-align:center;padding:12px 0;">아직 창설된 길드가 없습니다. 첫 길드를 창설해 연맹을 이끌어보세요!</div>`;
+
+      body.innerHTML = `
+        <div class="info-box" style="border-color:rgba(16,185,129,0.5);">
+          <strong style="color:#6ee7b7;">🤝 길드(연맹) 3대 핵심 혜택</strong><br>
+          1. <strong>동맹 영지 무료 이동:</strong> 길드원의 모든 영지로 즉시 무료 이동!<br>
+          2. <strong>동맹 영지 방어 지원군 소환:</strong> 동맹 성이 선전포고·공격받을 때 내 경비대·공성 병기를 동맹 영지에 즉시 소환해 합동 방어!<br>
+          3. <strong>10분 선전포고 긴급 경보 공유:</strong> 누가 길드원 성에 선전포고하면 전 길드원에게 실시간 경보 + 1클릭 출동!
+        </div>
+        <div style="padding:10px;border-radius:10px;background:rgba(6,78,59,0.28);border:1px solid rgba(16,185,129,0.45);margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:900;color:#a7f3d0;margin-bottom:6px;">🏰 새 길드(연맹) 무료 창설</div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <input id="guildNameInput" class="input-box" style="margin:0;flex:2;" maxlength="16" placeholder="길드 이름 (2~16자)" />
+            <input id="guildTagInput" class="input-box" style="margin:0;flex:1;" maxlength="4" placeholder="약칭 (1~4자)" />
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="guildEmblemSelect" class="input-box" style="margin:0;width:90px;">
+              <option value="🛡️">🛡️</option>
+              <option value="⚔️">⚔️</option>
+              <option value="🐉">🐉</option>
+              <option value="👑">👑</option>
+              <option value="🦅">🦅</option>
+              <option value="🔥">🔥</option>
+            </select>
+            <button id="createGuildBtn" class="m-btn gold" type="button" style="margin:0;flex:1;">✨ 길드 창설하기</button>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px;">📜 모집 중인 길드 목록 (${(state.guildAllList || []).length}개)</div>
+        ${listHtml}
+      `;
+
+      $("createGuildBtn")?.addEventListener("click", async () => {
+        const name = ($("guildNameInput")?.value || "").trim();
+        const tag = ($("guildTagInput")?.value || "").trim();
+        const emblem = $("guildEmblemSelect")?.value || "🛡️";
+        if (name.length < 2) return notifyError("길드 이름은 2자 이상 입력해주세요.");
+        if (tag.length < 1) return notifyError("길드 약칭(태그)을 1~4자 입력해주세요.");
+        const { data, error } = await supabase.rpc("myworld_create_guild", {
+          p_name: name,
+          p_tag: tag,
+          p_emblem: emblem,
+          p_leader_name: state.player?.charName || "영주"
+        });
+        if (error || !data?.ok) return notifyError(data?.error || error?.message || "길드 창설 실패");
+        SFX.conquer();
+        showBanner(`🤝 [${tag.toUpperCase()}] ${name} 길드가 창설되었습니다!`, 5000, "ok");
+        await syncMyGuildState(true);
+        renderGuildModal();
+      });
+
+      body.querySelectorAll(".guild-join-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const gid = btn.dataset.gid;
+          const { data, error } = await supabase.rpc("myworld_join_guild", {
+            p_guild_id: gid,
+            p_char_name: state.player?.charName || "모험가"
+          });
+          if (error || !data?.ok) return notifyError(data?.error || error?.message || "길드 가입 실패");
+          SFX.conquer();
+          showBanner("🤝 길드(연맹)에 합류했습니다! 동맹 영지 무료 이동 및 합동 방어가 활성화됩니다!", 5000, "ok");
+          await syncMyGuildState(true);
+          renderGuildModal();
+        });
+      });
+      return;
+    }
+
+    // Joined Guild View
+    const g = state.myGuild;
+    const now = Date.now();
+    const allyTerrs = Object.values(state.territories).filter((t) => t.ownerId && state.guildAllyIds.has(t.ownerId));
+    const recentAlerts = (state.guildAlerts || []).slice(0, 6);
+
+    const alertsHtml = recentAlerts.length > 0
+      ? recentAlerts.map((a) => {
+          const minsAgo = Math.max(0, Math.floor((now - new Date(a.created_at).getTime()) / 60000));
+          const isHot = minsAgo < 20;
+          return `
+            <div style="padding:8px 10px;border-radius:10px;background:${isHot ? "rgba(185,28,28,0.28)" : "rgba(15,23,42,0.75)"};border:1px solid ${isHot ? "#f87171" : "rgba(148,163,184,0.25)"};margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="font-size:11px;line-height:1.4;">
+                <div style="font-weight:900;color:${isHot ? "#fca5a5" : "#cbd5e1"};">${isHot ? "🚨 긴급" : "📜 기록"} · ${minsAgo}분 전</div>
+                <div style="color:#e2e8f0;">${a.message || `${a.attacker_name} → ${a.defender_name} 성 공격`}</div>
+              </div>
+              <button class="m-btn gold guild-warp-alert-btn" data-tk="${a.tile_key}" data-lat="${a.lat}" data-lng="${a.lng}" type="button" style="width:auto;min-width:78px;margin:0;padding:6px 10px;font-size:11px;">🛡️ 방어 출동</button>
+            </div>
+          `;
+        }).join("")
+      : `<div style="font-size:11px;color:#94a3b8;padding:6px 0;">최근 선전포고 긴급 경보가 없습니다. (동맹 성이 선전포고되면 즉시 경보가 울립니다)</div>`;
+
+    const allyTerrHtml = allyTerrs.length > 0
+      ? allyTerrs.slice(0, 20).map((t) => {
+          const isMe = t.ownerId === state.userId;
+          const underAtk = t.underAttackUntil && now < t.underAttackUntil;
+          return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(15,23,42,0.82);border:1px solid ${underAtk ? "#ef4444" : "rgba(16,185,129,0.35)"};margin-bottom:5px;">
+              <div style="font-size:11.5px;">
+                <strong style="color:${isMe ? "#fde047" : "#6ee7b7"};">${t.isCapital ? "👑" : "🏰"} ${t.cityName || t.ownerName}</strong>
+                <span style="color:#94a3b8;"> (${isMe ? "내 영지" : t.ownerName} · Lv.${t.castleLevel || 1})</span>
+                ${underAtk ? `<span style="color:#fca5a5;font-weight:900;"> 🔥 전투 중!</span>` : ""}
+              </div>
+              <button class="m-btn ghost guild-warp-terr-btn" data-tk="${t.tileKey}" type="button" style="width:auto;margin:0;padding:5px 10px;font-size:11px;border-color:#10b981;color:#6ee7b7;">⚡ 무료 이동</button>
+            </div>
+          `;
+        }).join("")
+      : `<div style="font-size:11px;color:#94a3b8;padding:6px 0;">아직 로드된 동맹 영지가 없습니다. 길드원이 성을 점령하면 여기에 표시됩니다.</div>`;
+
+    const membersHtml = state.guildMembers.map((m) => `
+      <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);font-size:11px;font-weight:800;color:#d1fae5;margin:0 4px 4px 0;">
+        ${m.role === "leader" ? "👑" : "🛡️"} ${m.char_name}${m.user_id === state.userId ? " (나)" : ""}
+      </span>
+    `).join("");
+
+    body.innerHTML = `
+      <div class="info-box" style="border-color:rgba(16,185,129,0.65);background:linear-gradient(135deg,rgba(6,78,59,0.45),rgba(15,23,42,0.9));">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#6ee7b7;">${g.emblem || "🛡️"} [${g.tag}] ${g.name}</div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">길드장: ${g.leader_name} · 길드원 ${state.guildMembers.length}/30명 · 동맹 영지 ${allyTerrs.length}개</div>
+          </div>
+          <button id="leaveGuildBtn" class="m-btn ghost" type="button" style="width:auto;margin:0;padding:5px 10px;font-size:11px;border-color:rgba(248,113,113,0.6);color:#fca5a5;">탈퇴</button>
+        </div>
+      </div>
+
+      <div style="font-size:12px;font-weight:900;color:#fca5a5;margin:8px 0 5px;">🚨 선전포고 · 합동 방어 긴급 경보</div>
+      ${alertsHtml}
+
+      <div style="font-size:12px;font-weight:900;color:#6ee7b7;margin:10px 0 5px;">🏰 동맹 영지 무료 빠른 이동 (${allyTerrs.length}개)</div>
+      ${allyTerrHtml}
+
+      <div style="font-size:12px;font-weight:900;color:#fde047;margin:10px 0 5px;">👥 길드원 명단 (${state.guildMembers.length}명)</div>
+      <div style="display:flex;flex-wrap:wrap;">${membersHtml}</div>
+    `;
+
+    $("leaveGuildBtn")?.addEventListener("click", async () => {
+      if (!confirm("정말로 현재 길드(연맹)에서 탈퇴하시겠습니까?")) return;
+      const { data, error } = await supabase.rpc("myworld_leave_guild");
+      if (error || !data?.ok) return notifyError(data?.error || error?.message || "탈퇴 실패");
+      showBanner("길드(연맹)에서 탈퇴했습니다.", 4000, "info");
+      await syncMyGuildState(true);
+      renderGuildModal();
+    });
+
+    body.querySelectorAll(".guild-warp-alert-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        warpToGuildTerritory(btn.dataset.tk, Number(btn.dataset.lat), Number(btn.dataset.lng));
+      });
+    });
+
+    body.querySelectorAll(".guild-warp-terr-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        warpToGuildTerritory(btn.dataset.tk);
+      });
+    });
+  }
+
+  async function openGuildModal() {
+    $("guildModal")?.classList.add("open");
+    renderGuildModal();
+    await syncMyGuildState(true);
+    renderGuildModal();
+  }
+
+  $("openGuildBtn")?.addEventListener("click", () => openGuildModal());
+  $("closeGuildBtn")?.addEventListener("click", () => $("guildModal")?.classList.remove("open"));
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
