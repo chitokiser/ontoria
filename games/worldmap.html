@@ -183,13 +183,72 @@
     .mounted-sprite {
       width: 48px; height: 48px; object-fit: contain;
       filter: drop-shadow(0 3px 5px rgba(0,0,0,0.72));
+      transition: transform 0.14s ease;
     }
-    .mounted-sprite.galloping { animation: gallopStride 0.3s ease-in-out infinite; }
-    @keyframes gallopStride {
-      0%, 100% { transform: translateY(0px) rotate(0deg); }
-      50% { transform: translateY(-3px) rotate(-2deg); }
+    .mounted-sprite.dir-left  { transform: scaleX(-1); }
+    .mounted-sprite.dir-right { transform: scaleX(1); }
+    .mounted-sprite.dir-up    { transform: scale(0.92, 1.05) skewX(-6deg); }
+    .mounted-sprite.dir-down  { transform: scale(1.06, 0.94) skewX(6deg); }
+    .mounted-sprite.galloping.dir-right { animation: gallopRight 0.28s ease-in-out infinite; }
+    .mounted-sprite.galloping.dir-left  { animation: gallopLeft 0.28s ease-in-out infinite; }
+    .mounted-sprite.galloping.dir-up    { animation: gallopUp 0.28s ease-in-out infinite; }
+    .mounted-sprite.galloping.dir-down  { animation: gallopDown 0.28s ease-in-out infinite; }
+    @keyframes gallopRight {
+      0%, 100% { transform: scaleX(1) translateY(0px) rotate(0deg); }
+      50%      { transform: scaleX(1) translateY(-4px) rotate(-4deg); }
     }
-    .siege-img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75)); }
+    @keyframes gallopLeft {
+      0%, 100% { transform: scaleX(-1) translateY(0px) rotate(0deg); }
+      50%      { transform: scaleX(-1) translateY(-4px) rotate(-4deg); }
+    }
+    @keyframes gallopUp {
+      0%, 100% { transform: scale(0.92, 1.05) translateY(0px); }
+      50%      { transform: scale(0.88, 1.09) translateY(-5px); }
+    }
+    @keyframes gallopDown {
+      0%, 100% { transform: scale(1.06, 0.94) translateY(0px); }
+      50%      { transform: scale(1.10, 0.90) translateY(3px); }
+    }
+    .siege-img {
+      width: 48px; height: 48px; object-fit: contain;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75));
+      transition: transform 0.16s ease;
+    }
+    .siege-img.dir-left  { transform: scaleX(-1); }
+    .siege-img.dir-right { transform: scaleX(1); }
+    .siege-img.dir-up    { transform: scale(0.92, 1.06) rotate(-10deg); }
+    .siege-img.dir-down  { transform: scale(1.06, 0.92) rotate(10deg); }
+    .siege-img.siege-roll.dir-right { animation: siegeRollR 0.36s ease-in-out infinite; }
+    .siege-img.siege-roll.dir-left  { animation: siegeRollL 0.36s ease-in-out infinite; }
+    .siege-img.siege-roll.dir-up    { animation: siegeRollU 0.36s ease-in-out infinite; }
+    .siege-img.siege-roll.dir-down  { animation: siegeRollD 0.36s ease-in-out infinite; }
+    .siege-img.siege-fire { animation: catapultFire 0.42s cubic-bezier(.2,.9,.3,1.2) !important; }
+    @keyframes siegeRollR {
+      0%, 100% { transform: scaleX(1) translateY(0) rotate(0deg); }
+      50%      { transform: scaleX(1) translateY(-2px) rotate(3deg); }
+    }
+    @keyframes siegeRollL {
+      0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+      50%      { transform: scaleX(-1) translateY(-2px) rotate(3deg); }
+    }
+    @keyframes siegeRollU {
+      0%, 100% { transform: scale(0.92, 1.06) translateY(0); }
+      50%      { transform: scale(0.90, 1.08) translateY(-3px); }
+    }
+    @keyframes siegeRollD {
+      0%, 100% { transform: scale(1.06, 0.92) translateY(0); }
+      50%      { transform: scale(1.08, 0.90) translateY(2px); }
+    }
+    @keyframes catapultFire {
+      0%   { transform: scale(1) rotate(-18deg); }
+      45%  { transform: scale(1.16) rotate(14deg) translateY(-4px); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .dead-lying {
+      transform: rotate(-84deg) translateY(10px) !important;
+      filter: grayscale(0.45) brightness(0.75) drop-shadow(0 0 8px #ef4444) !important;
+      opacity: 0.92;
+    }
     .boulder-proj {
       position: absolute; pointer-events: none; z-index: 710; width: 18px; height: 18px; border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #fef08a, #f97316 55%, #7c2d12);
@@ -405,6 +464,7 @@
       <a href="../games.html" class="round-btn" title="게임 허브로 나가기">✕</a>
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
+      <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
       <button class="round-btn" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동">👑</button>
       <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
       <button class="round-btn" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환">🛰️</button>
@@ -488,6 +548,20 @@
     </div>
   </div>
 
+  <!-- Army Summon & Recall Modal (경비병·대포·투석기 개별 즉시 소환 / 본진 귀환) -->
+  <div class="modal-bg" id="armyModal">
+    <div class="modal-card">
+      <h3>🪖 군단 지휘 (즉시 소환 · 본진 귀환)</h3>
+      <div class="info-box" id="armySummary"></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button class="m-btn gold" id="summonAllArmyBtn" type="button" style="margin-top:0;">⚡ 전체 내 위치 소환</button>
+        <button class="m-btn ghost" id="recallAllArmyBtn" type="button" style="margin-top:0;">🏰 전체 본진 귀환</button>
+      </div>
+      <div id="armyList"></div>
+      <button class="m-btn ghost" id="closeArmyBtn" type="button">닫기</button>
+    </div>
+  </div>
+
   <!-- My Empire Modal -->
   <div class="modal-bg" id="empireModal">
     <div class="modal-card">
@@ -535,7 +609,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ac";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=20261203ad";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

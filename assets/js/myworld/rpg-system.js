@@ -47,11 +47,11 @@ export const ITEM_CATALOG = {
 };
 
 export const SKILLS = {
-  slash:     { id: "slash",     name: "발키리 베기",   icon: "⚔️", mp: 0,  cd: 700,  mult: 1.0,  radiusM: 120, color: "#fde047" },
-  lightning: { id: "lightning", name: "천둥 창격",     icon: "⚡", mp: 35, cd: 3200, mult: 1.85, radiusM: 220, color: "#38bdf8" },
-  ice:       { id: "ice",       name: "빙결 폭풍",     icon: "❄️", mp: 45, cd: 5000, mult: 1.45, radiusM: 260, color: "#67e8f9", freezeMs: 3200 },
-  fire:      { id: "fire",      name: "화염 폭발",     icon: "🔥", mp: 60, cd: 6000, mult: 2.35, radiusM: 260, color: "#f97316" },
-  meteor:    { id: "meteor",    name: "발할라 메테오", icon: "☄️", mp: 95, cd: 10000, mult: 3.5, radiusM: 320, color: "#f43f5e" }
+  slash:     { id: "slash",     name: "발키리 베기",   icon: "⚔️", mp: 0,  cd: 700,  mult: 1.0,  radiusM: 25, color: "#fde047" },
+  lightning: { id: "lightning", name: "천둥 창격",     icon: "⚡", mp: 35, cd: 3200, mult: 1.85, radiusM: 40, color: "#38bdf8" },
+  ice:       { id: "ice",       name: "빙결 폭풍",     icon: "❄️", mp: 45, cd: 5000, mult: 1.45, radiusM: 45, color: "#67e8f9", freezeMs: 3200 },
+  fire:      { id: "fire",      name: "화염 폭발",     icon: "🔥", mp: 60, cd: 6000, mult: 2.35, radiusM: 48, color: "#f97316" },
+  meteor:    { id: "meteor",    name: "발할라 메테오", icon: "☄️", mp: 95, cd: 10000, mult: 3.5, radiusM: 50, color: "#f43f5e" }
 };
 
 /**

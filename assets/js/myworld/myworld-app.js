@@ -130,7 +130,13 @@ const SFX = {
   mount:     () => { [330, 440, 587].forEach((f, i) => playTone(f, 0.07, "triangle", 0.11, i * 0.045)); },
   ship:      () => { playTone(185, 0.28, "sawtooth", 0.12, 0, 165); playTone(220, 0.22, "triangle", 0.1, 0.06, 200); },
   flag:      () => { [523, 659, 784].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.06)); },
-  death:     () => { [320, 240, 160, 95].forEach((f, i) => playTone(f, 0.16, "sawtooth", 0.14, i * 0.08)); },
+  death:     () => {
+    // 비명(고음→저음 슬라이드 + 떨림) + 바닥에 쓰러지는 둔탁한 소리
+    playTone(980, 0.36, "sawtooth", 0.16, 0.0, 360);
+    playTone(820, 0.32, "triangle", 0.14, 0.05, 290);
+    playTone(540, 0.28, "sine",     0.12, 0.18, 170);
+    playTone(110, 0.22, "square",   0.15, 0.36, 55);
+  },
   alarm:     () => { [740, 520, 740, 520, 880].forEach((f, i) => playTone(f, 0.14, "sawtooth", 0.16, i * 0.12)); },
   drop:      () => { [784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.09, "sine", 0.12, i * 0.045)); },
   heal:      () => { playTone(440, 0.1, "sine", 0.11, 0, 660); playTone(660, 0.12, "sine", 0.11, 0.07, 880); }
@@ -1767,11 +1773,16 @@ export function initMyWorld() {
 
     if (state.player.hp <= 0) {
       state.isDead = true;
+      state.player.mounted = false; // 사망 시 낙마하여 누운 상태로 전환
       state.pos.anim = "die";
       state.pos.targetLat = null;
       state.pos.targetLng = null;
-      state.monsters.forEach((m) => { m.aggro = false; });
+      state.pendingTarget = null;
+      state.monsters.forEach((m) => { m.aggro = false; m.siegeAggro = false; });
       state.structures.forEach((s) => { s.aggro = false; });
+      SFX.death(); // 비명과 함께 쓰러짐!
+      floatText(state.pos.lat, state.pos.lng, "💀 꺄악!! 전투 불능!", "#ef4444");
+      if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
 
       // 레벨에 비례한 경험치 하락 적용
       const pen = applyDeathPenalty(state.player);
@@ -2077,11 +2088,35 @@ export function initMyWorld() {
   }
 
   // ============================================================
-  // Valkyrie Player Rendering & Movement
+  // Valkyrie Player Rendering & Movement (4방향 애니메이션 + 사망 누운 자세)
   // ============================================================
+  function getMoveDirection(dLat, dLng) {
+    if (Math.abs(dLat) > Math.abs(dLng) * 1.15) {
+      return dLat >= 0 ? "up" : "down";
+    }
+    return dLng < 0 ? "left" : "right";
+  }
+
   function buildPlayerIcon() {
+    // 사망 시 완전히 누운 상태(마지막 die 프레임 + 84도 누움) 유지!
+    if (state.isDead) {
+      const deadUrl = `${ASSETS.valkyrie.path}valkyrie_die_005.png`;
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker" style="pointer-events:none;">
+            <img class="wm-sprite-img dead-lying" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 발키리" />
+            <div class="wm-name-plate boss">💀 ${state.player?.charName || "발키리"} (사망)</div>
+          </div>
+        `,
+        iconSize: [72, 62],
+        iconAnchor: [36, 46]
+      });
+    }
+
     const url = getSpriteFrameUrl(ASSETS.valkyrie, state.pos.anim, animTick);
     const flipStyle = state.pos.flip ? "transform:scaleX(-1);" : "";
+    const dirCls = `dir-${state.pos.dir || (state.pos.flip ? "left" : "right")}`;
     const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
     const buffGlow = hasGreen
       ? "filter:drop-shadow(0 0 10px #22c55e);"
@@ -2096,7 +2131,7 @@ export function initMyWorld() {
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="mounted-sprite ${gallopCls} ${hasGreen ? "green-aura" : ""}" src="${mUrl}" style="${flipStyle}" alt="기마 발키리" />
+            <img class="mounted-sprite ${dirCls} ${gallopCls} ${hasGreen ? "green-aura" : ""}" src="${mUrl}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
         `,
@@ -2138,6 +2173,7 @@ export function initMyWorld() {
     state.pos.targetLat = lat;
     state.pos.targetLng = lng;
     state.pos.flip = lng < state.pos.lng;
+    state.pos.dir = getMoveDirection(lat - state.pos.lat, lng - state.pos.lng);
     spawnBurst(lat, lng, "#38bdf8", 44);
   }
 
@@ -2296,8 +2332,11 @@ export function initMyWorld() {
 
     Object.values(state.territories).forEach((t) => {
       if (t.ownerId === state.userId) return;
-      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey)) return;
-      if (distMeters(state.pos.lat, state.pos.lng, t.bounds.centerLat, t.bounds.centerLng) <= sk.radiusM + 40) {
+      const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key)) return;
+      const cLat = t.castleLat ?? t.bounds.centerLat;
+      const cLng = t.castleLng ?? t.bounds.centerLng;
+      if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= sk.radiusM) {
         attackCastle(t.tileKey, sk.mult);
         hits++;
       }
@@ -2438,8 +2477,12 @@ export function initMyWorld() {
         const horseMult = state.player.mounted ? 3.0 : 1.0;
         const stepM = baseStepM * greenMult * horseMult;
         const ratio = Math.min(1, stepM / d);
-        state.pos.lat += (state.pos.targetLat - state.pos.lat) * ratio;
-        state.pos.lng += (state.pos.targetLng - state.pos.lng) * ratio;
+        const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
+        const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
+        state.pos.dir = getMoveDirection(dLatStep, dLngStep);
+        state.pos.flip = dLngStep < 0;
+        state.pos.lat += dLatStep;
+        state.pos.lng += dLngStep;
         if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
       }
       ensurePlayerMarker();
@@ -2596,8 +2639,9 @@ export function initMyWorld() {
             const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
             const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
-            const stopRange = s.type === "CATAPULT" ? 195 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
+            const stopRange = s.type === "CATAPULT" ? 100 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
             const marchStep = isSiegeEngine ? 1.45 : 2.2;
+            s.dir = getMoveDirection(cLat - s.lat, cLng - s.lng);
             if (dCastle > stopRange) {
               const ratio = Math.min(1, marchStep / dCastle);
               s.lat += (cLat - s.lat) * ratio;
@@ -2609,6 +2653,7 @@ export function initMyWorld() {
               const cd = spec?.cooldownMs || 1450;
               if (now - entry.lastShotAt >= cd) {
                 entry.lastShotAt = now;
+                s.fireUntil = now + 440;
                 const siegeMult = s.type === "CATAPULT" ? 2.5 : s.type === "MOBILE_CANNON" ? 1.8 : 1.0;
                 const finalDmg = Math.round(gs.dmg * siegeMult);
                 if (isSiegeEngine) {
@@ -2639,11 +2684,15 @@ export function initMyWorld() {
               }
             }
           } else {
-            const dHome = distMeters(s.lat, s.lng, s.homeLat, s.homeLng);
-            if (dHome > 12) {
+            // 소환된 병력은 소환 진형에서 대기, 귀환 명령 시 본진(homeLat/Lng)으로 복귀!
+            const waitLat = s.summoned && s.summonLat != null ? s.summonLat : s.homeLat;
+            const waitLng = s.summoned && s.summonLng != null ? s.summonLng : s.homeLng;
+            const dHome = distMeters(s.lat, s.lng, waitLat, waitLng);
+            if (dHome > 8) {
               const ratio = Math.min(1, 2.0 / dHome);
-              s.lat += (s.homeLat - s.lat) * ratio;
-              s.lng += (s.homeLng - s.lng) * ratio;
+              s.dir = getMoveDirection(waitLat - s.lat, waitLng - s.lng);
+              s.lat += (waitLat - s.lat) * ratio;
+              s.lng += (waitLng - s.lng) * ratio;
               entry.marker.setLatLng([s.lat, s.lng]);
               gAnim = "walk";
             } else {
@@ -2662,15 +2711,16 @@ export function initMyWorld() {
         const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !s.isWreck ? "ally" : ""}" style="width:${hpPct}%;${s.isWreck ? "background:#f97316;" : ""}"></div></div>`;
         const allyRing = isMine && !s.isWreck ? `<div class="ally-ring"></div>` : "";
         const wreckStyle = s.isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
+        const siegeDirCls = isSiegeEngine ? `dir-${s.dir || "right"} ${gAnim === "walk" ? "siege-roll" : ""} ${now < (s.fireUntil || 0) ? "siege-fire" : ""}` : "";
         const spec = STRUCTURE_SPECS[s.type] || { icon: "🛡️", name: "가드" };
         const guardLabel = s.isWreck
           ? `🔧 ${spec.name.split(" ")[0]} 파손(수리)`
           : isMine
-            ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
+            ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : s.summoned ? `📍 [소환] ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
             : "🔴 적 경비병";
         entry.marker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${siegeDirCls} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
           iconSize: [58, 64],
           iconAnchor: [29, 54]
         }));
@@ -3349,6 +3399,142 @@ export function initMyWorld() {
   }
 
   // ============================================================
+  // Army Summon & Recall (병력·대포·투석기 개별 즉시 소환 / 본진 귀환)
+  // ============================================================
+  function getMyArmyUnits() {
+    return state.structures.filter((s) => s.ownerId === state.userId && isAllyCombatUnit(s.type));
+  }
+
+  function summonUnitToPlayer(unit, idx = 0) {
+    if (!unit) return false;
+    if (unit.isWreck) {
+      notifyError("파손된 병기는 먼저 수리한 뒤 소환할 수 있습니다!");
+      return false;
+    }
+    if (unit.homeLat === undefined) { unit.homeLat = unit.lat; unit.homeLng = unit.lng; }
+    // 플레이어 주변 원형 진형(반경 약 12~18m)에 즉시 배치
+    const ang = (idx * 1.15) + Math.random() * 0.25;
+    const radDeg = 0.00013 + (idx % 3) * 0.00003;
+    const targetLat = state.pos.lat + Math.cos(ang) * radDeg;
+    const targetLng = state.pos.lng + Math.sin(ang) * radDeg;
+    unit.summoned = true;
+    unit.summonLat = targetLat;
+    unit.summonLng = targetLng;
+    unit.lat = targetLat;
+    unit.lng = targetLng;
+    renderSingleStructure(unit);
+    spawnBurst(targetLat, targetLng, "#38bdf8", 68);
+    return true;
+  }
+
+  function returnUnitToCapital(unit, idx = 0) {
+    if (!unit) return;
+    const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const cap = myOwned.find((t) => t.isCapital) || myOwned[0];
+    let backLat = unit.homeLat;
+    let backLng = unit.homeLng;
+    if (cap?.bounds) {
+      const cLat = cap.castleLat ?? cap.bounds.centerLat;
+      const cLng = cap.castleLng ?? cap.bounds.centerLng;
+      const ang = idx * 1.1;
+      backLat = cLat + Math.cos(ang) * 0.00022;
+      backLng = cLng + Math.sin(ang) * 0.00022;
+    }
+    unit.summoned = false;
+    unit.summonLat = null;
+    unit.summonLng = null;
+    if (backLat != null && backLng != null) {
+      unit.homeLat = backLat;
+      unit.homeLng = backLng;
+      unit.lat = backLat;
+      unit.lng = backLng;
+    }
+    renderSingleStructure(unit);
+    spawnBurst(unit.lat, unit.lng, "#34d399", 52);
+  }
+
+  function openArmyModal() {
+    const units = getMyArmyUnits();
+    const summonedCnt = units.filter((u) => u.summoned && !u.isWreck).length;
+    const readyCnt = units.filter((u) => !u.isWreck).length;
+    $("armySummary").innerHTML = `
+      보유 전투 병력/공성병기: <strong style="color:#fde047;">${units.length}기</strong> (출전 가능 ${readyCnt}기 · 현재 소환됨 <strong style="color:#38bdf8;">${summonedCnt}기</strong>)<br>
+      <small>내 위치로 한 기씩 즉시 소환해 대기시킨 뒤, 내가 성을 공격(공성)하면 다 같이 합동 공격합니다!</small>
+    `;
+
+    $("armyList").innerHTML = units.length === 0
+      ? `<div class="info-box">생산된 경비병·이동식 대포·공성 투석기가 없습니다.<br>내 영지(🏰) 또는 본진(수도)에서 병력과 공성 병기를 생산해 주세요!</div>`
+      : units.map((u, idx) => {
+          const spec = STRUCTURE_SPECS[u.type] || { icon: "🛡️", name: "병력" };
+          const cs = getCombatStructureStats(u);
+          const statusTxt = u.isWreck
+            ? `<span style="color:#fb923c;">🔧 파손(수리 필요)</span>`
+            : u.summoned
+              ? `<span style="color:#38bdf8;">📍 내 위치 소환됨</span>`
+              : `<span style="color:#86efac;">🏰 본진 대기</span>`;
+          return `
+            <div class="gear-row">
+              <div>
+                <strong>${spec.icon} ${spec.name} Lv.${cs.level}</strong> · ${statusTxt}<br>
+                <small>⚔️ ${cs.dmg} · ❤️ ${Math.round(u.isWreck ? 0 : (u.hp ?? cs.maxHp))}/${cs.maxHp}</small>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button class="m-mini" data-summon-idx="${idx}" ${u.isWreck ? "disabled" : ""}>📍 소환</button>
+                <button class="m-mini" style="border-color:#34d399;color:#6ee7b7;background:rgba(16,185,129,0.16);" data-recall-idx="${idx}">🏰 본진</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+    $("armyList").querySelectorAll("[data-summon-idx]").forEach((btn) => {
+      btn.onclick = () => {
+        const u = units[Number(btn.dataset.summonIdx)];
+        if (summonUnitToPlayer(u, Number(btn.dataset.summonIdx))) {
+          SFX.build();
+          showBanner(`🪖 [${STRUCTURE_SPECS[u.type]?.name || "병력"}]을(를) 내 위치로 즉시 소환했습니다! 공성 시작 시 합동 공격합니다.`);
+          saveLocal();
+          openArmyModal();
+        }
+      };
+    });
+
+    $("armyList").querySelectorAll("[data-recall-idx]").forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.recallIdx);
+        const u = units[idx];
+        returnUnitToCapital(u, idx);
+        SFX.click();
+        showBanner(`🏰 [${STRUCTURE_SPECS[u.type]?.name || "병력"}]을(를) 본진으로 귀환시켰습니다.`);
+        saveLocal();
+        openArmyModal();
+      };
+    });
+
+    $("summonAllArmyBtn").onclick = () => {
+      let okCnt = 0;
+      units.forEach((u, i) => {
+        if (!u.isWreck && summonUnitToPlayer(u, i)) okCnt++;
+      });
+      if (okCnt === 0) return notifyError("소환 가능한 병력이 없습니다!");
+      SFX.conquer();
+      showBanner(`⚡ 전체 전투 병력 ${okCnt}기를 내 위치로 즉시 소환했습니다! 성을 공격하면 다 같이 공성을 시작합니다!`, 4500);
+      saveLocal();
+      openArmyModal();
+    };
+
+    $("recallAllArmyBtn").onclick = () => {
+      state.activeSiegeTileKey = null;
+      units.forEach((u, i) => returnUnitToCapital(u, i));
+      SFX.click();
+      showBanner(`🏰 전체 병력 ${units.length}기를 본진으로 복귀시켰습니다!`);
+      saveLocal();
+      openArmyModal();
+    };
+
+    $("armyModal").classList.add("open");
+  }
+
+  // ============================================================
   // GPS Geolocation
   // ============================================================
   function teleportPlayerTo(lat, lng, reasonMsg) {
@@ -3540,6 +3726,8 @@ export function initMyWorld() {
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
+  $("openArmyBtn").onclick = () => openArmyModal();
+  $("closeArmyBtn").onclick = () => $("armyModal").classList.remove("open");
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
   $("soundBtn").onclick = () => {
