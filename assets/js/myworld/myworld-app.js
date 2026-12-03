@@ -1338,13 +1338,16 @@ export function initMyWorld() {
 
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
-    const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
-    const castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
-
-    castleMarker.on("click", (ev) => {
-      L.DomEvent.stopPropagation(ev);
-      onCastleClick(tileKey);
-    });
+    // 순수 바다(SEA) 미점령 타일 위에는 AI 캐슬을 띄우지 않음! (해상 무역 구역 유지)
+    let castleMarker = null;
+    if (!(terr.terrainType === "SEA" && !terr.ownerId)) {
+      const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
+      castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
+      castleMarker.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        onCastleClick(tileKey);
+      });
+    }
 
     tileLayers.set(tileKey, { rect, castleMarker, islandLayers });
   }
@@ -2718,20 +2721,30 @@ export function initMyWorld() {
       }
     }
 
-    // 무역항(HARBOR)은 반드시 실제 물(바다/강/운하) 70m 이내에 접해야 설치 가능 + 배 100% 물 위 수로 경로 바인딩!
+    // 무역항(HARBOR): 해안/바다/강/호수 타일에서는 바다·수변 160m 이내(또는 해상)에 자유 배치 + 실제 수로/해상 항로 바인딩!
     if (type === "HARBOR") {
-      showBanner("🌊 수변(물) 인접 여부와 항로를 확인하는 중...");
+      showBanner("🌊 수변(바다·강) 인접 여부와 항로를 확인하는 중...");
       const paths = await fetchTileWaterPaths(terr.bounds);
       const match = findNearestWaterRoute(paths, lat, lng);
-      if (!match.nearestPt || match.distM > 70) {
-        // 조건 미달 시 설치 롤백 및 GP 환불
+      const isWaterTerr = terr.terrainType === "COASTAL" || terr.terrainType === "SEA" || terr.terrainType === "RIVER" || terr.terrainType === "LAKE";
+      if (match.nearestPt && match.distM <= 160 && match.route.length >= 2) {
+        res.structure.waterRoute = match.route;
+      } else if (isWaterTerr) {
+        // 해안/바다/강/호수 영지에서 Overpass 지연·해상 클릭 시에도 즉시 무역항 건설 허용 + 로컬 해상 항로 생성
+        res.structure.waterRoute = [
+          { lat: lat + 0.00025, lng: lng + 0.00035 },
+          { lat: lat - 0.00015, lng: lng + 0.00095 },
+          { lat: lat - 0.00045, lng: lng + 0.00035 },
+          { lat: lat + 0.00025, lng: lng + 0.00035 }
+        ];
+      } else {
+        // 순수 내륙(LAND) 타일이고 수변 160m 이내에도 물이 없을 때만 차단
         state.structures = state.structures.filter((x) => x.id !== res.structure.id);
         state.gpBalance += res.costGp;
-        showBanner("⛔ 무역항은 반드시 바다나 강(물)에 접한 수변(70m 이내)에만 배치할 수 있습니다!", 5000);
+        notifyError("무역항은 바다(해안)·강·호수 영지 또는 수변 160m 이내에만 배치할 수 있습니다!");
         updateHUD();
         return;
       }
-      res.structure.waterRoute = match.route;
     }
 
     SFX.build();

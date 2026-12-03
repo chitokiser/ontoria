@@ -115,7 +115,7 @@ export const TERRAIN_META = {
   SEA:     { id: "SEA",     label: "바다",       icon: "🌊", color: "#0284c7", canHarbor: true,  canTradeShip: true,  desc: "해상 구역 — 무역선·고깃배 항구 가능" }
 };
 
-const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v1";
+const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v2";
 const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v1";
 const terrainMemCache = new Map();
 const waterGeomCache = new Map(); // tileKey -> Array<Array<{lat, lng}>>
@@ -327,7 +327,7 @@ async function drainOverpassQueue() {
   try {
     const pad = 0.002;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
-    const query = `[out:json][timeout:6];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox}););out tags 25;`;
+    const query = `[out:json][timeout:6];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox}););out tags 25;`;
 
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5500);
@@ -342,13 +342,14 @@ async function drainOverpassQueue() {
     if (res.ok) {
       const json = await res.json();
       const els = json.elements || [];
-      let hasCoast = false, hasRiver = false, hasLake = false, hasSea = false;
+      let hasCoast = false, hasRiver = false, hasLake = false, hasSea = false, hasLandFeature = false;
       for (const el of els) {
         const tags = el.tags || {};
         if (tags.natural === "coastline") hasCoast = true;
         if (tags.water === "sea" || tags.water === "ocean" || tags.place === "sea") hasSea = true;
         if (tags.waterway === "river" || tags.waterway === "canal" || tags.water === "river") hasRiver = true;
         if (tags.natural === "water" && tags.water !== "river" && tags.water !== "sea") hasLake = true;
+        if (tags.highway || tags.building || tags.landuse) hasLandFeature = true;
       }
 
       let detected = "LAND";
@@ -356,6 +357,7 @@ async function drainOverpassQueue() {
       else if (hasSea) detected = "SEA";
       else if (hasRiver) detected = "RIVER";
       else if (hasLake) detected = "LAKE";
+      else if (!hasLandFeature) detected = "SEA"; // 도로·건물·토지·해안선이 전혀 없는 순수 공해(바다) 타일!
 
       terrainMemCache.set(bounds.key, detected);
       saveTerrainCache();
