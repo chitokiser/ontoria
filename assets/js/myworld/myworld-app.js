@@ -52,6 +52,10 @@ import {
   upgradeCastleOnTile,
   buildBoatAtHarbor,
   isAllyCombatUnit,
+  isUpgradeableCombatStructure,
+  getCombatStructureStats,
+  upgradeCombatStructureById,
+  repairCombatStructureById,
   getGuardStats,
   getGuardFrameUrl,
   upgradeGuardById,
@@ -1337,21 +1341,35 @@ export function initMyWorld() {
         </div>
       `;
     } else if (s.type === "ARCHER") {
-      const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+      const cs = getCombatStructureStats(s);
+      const isWreck = Boolean(s.isWreck);
+      const barPct = isWreck
+        ? Math.max(0, Math.min(100, ((s.wreckHp || 0) / (s.wreckMaxHp || 1)) * 100))
+        : Math.max(0, Math.min(100, ((s.hp ?? cs.maxHp) / (s.maxHp || cs.maxHp)) * 100));
+      const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !isWreck ? "ally" : ""}" style="width:${barPct}%;${isWreck ? "background:#f97316;" : ""}"></div></div>`;
+      const wreckStyle = isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
+      const lbl = isWreck ? "🔧 아처 파손(수리)" : (isMine ? `🏹 아처 Lv.${cs.level}` : `🏹 수비 아처 Lv.${cs.level}`);
       html = `
         <div class="wm-marker">
           ${hpBar}
-          <img class="struct-img tower-img" src="${ASSETS.archerTower}" alt="아처타워" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? "🏹 아처" : "🏹 수비 아처"}</div>
+          <img class="struct-img tower-img" src="${ASSETS.archerTower}" style="${wreckStyle}" alt="아처타워" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${lbl}</div>
         </div>
       `;
     } else if (s.type === "CANNON") {
-      const hpBar = !isMine && s.maxHp ? `<div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${Math.max(0, (s.hp / s.maxHp) * 100)}%"></div></div>` : "";
+      const cs = getCombatStructureStats(s);
+      const isWreck = Boolean(s.isWreck);
+      const barPct = isWreck
+        ? Math.max(0, Math.min(100, ((s.wreckHp || 0) / (s.wreckMaxHp || 1)) * 100))
+        : Math.max(0, Math.min(100, ((s.hp ?? cs.maxHp) / (s.maxHp || cs.maxHp)) * 100));
+      const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !isWreck ? "ally" : ""}" style="width:${barPct}%;${isWreck ? "background:#f97316;" : ""}"></div></div>`;
+      const wreckStyle = isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
+      const lbl = isWreck ? "🔧 캐논 파손(수리)" : (isMine ? `💣 캐논 Lv.${cs.level}` : `💣 수비 캐논 Lv.${cs.level}`);
       html = `
         <div class="wm-marker">
           ${hpBar}
-          <img class="struct-img tower-img" src="${ASSETS.cannonTower}" alt="캐논타워" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${isMine ? "💣 캐논" : "💣 수비 캐논"}</div>
+          <img class="struct-img tower-img" src="${ASSETS.cannonTower}" style="${wreckStyle}" alt="캐논타워" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">${lbl}</div>
         </div>
       `;
     } else if (s.type === "SHOP") {
@@ -1531,17 +1549,31 @@ export function initMyWorld() {
           </button>
         </div>
       `;
-    } else if (isAllyCombatUnit(s.type)) {
-      const gs = getGuardStats(s);
+    } else if (isUpgradeableCombatStructure(s.type)) {
+      const cs = getCombatStructureStats(s);
       const spec = STRUCTURE_SPECS[s.type];
+      const curHp = s.isWreck ? 0 : (s.hp ?? cs.maxHp);
+      const statusHtml = s.isWreck
+        ? `<div style="color:#fb923c;margin-top:4px;">🔧 <strong>1차 파손(반파) 상태</strong> — 완파 전 수리하면 다시 사용할 수 있습니다! (잔해 내구도: ${Math.round(s.wreckHp || 0)}/${Math.round(s.wreckMaxHp || 1)})</div>`
+        : curHp < cs.maxHp
+          ? `<div style="color:#fde047;margin-top:4px;">⚠️ 내구도 손상: ${Math.round(curHp).toLocaleString()} / ${cs.maxHp.toLocaleString()}</div>`
+          : "";
       infoHtml = `
-        <div>현재 등급: <strong style="color:#fde047;">${spec.icon} ${spec.name} Lv.${gs.level} / ${MAX_GUARD_LEVEL}</strong></div>
-        <div>공격력: <strong style="color:#fb923c;">⚔️ ${gs.dmg}</strong> · 체력: <strong style="color:#6ee7b7;">❤️ ${gs.maxHp.toLocaleString()}</strong></div>
+        <div>현재 등급: <strong style="color:#fde047;">${spec.icon} ${spec.name} Lv.${cs.level} / ${MAX_GUARD_LEVEL}</strong></div>
+        <div>공격력: <strong style="color:#fb923c;">⚔️ ${cs.dmg}</strong> · 체력: <strong style="color:#6ee7b7;">❤️ ${Math.round(curHp).toLocaleString()} / ${cs.maxHp.toLocaleString()}</strong></div>
+        ${statusHtml}
         <div style="margin-top:4px;"><small>${spec.desc}</small></div>
       `;
+      if (cs.repairCostGp > 0) {
+        actionsHtml += `
+          <button class="m-btn" id="repairStructBtn" type="button" style="background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#6ee7b7;margin-bottom:6px;">
+            🔧 ${s.isWreck ? "파손 복구 수리" : "내구도 수리"} (${cs.repairCostGp.toLocaleString()} GP)
+          </button>
+        `;
+      }
       actionsHtml += `
-        <button class="m-btn gold" id="upgradeGuardBtn" type="button" ${gs.level >= MAX_GUARD_LEVEL ? "disabled" : ""}>
-          ${gs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${gs.level} → Lv.${gs.level + 1} · ${gs.upgradeCostGp.toLocaleString()} GP)`}
+        <button class="m-btn gold" id="upgradeGuardBtn" type="button" ${cs.level >= MAX_GUARD_LEVEL || s.isWreck ? "disabled" : ""}>
+          ${s.isWreck ? "🔧 수리 후 업그레이드 가능" : cs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${cs.level} → Lv.${cs.level + 1} · ${cs.upgradeCostGp.toLocaleString()} GP)`}
         </button>
       `;
     } else {
@@ -1613,17 +1645,29 @@ export function initMyWorld() {
       };
     }
 
-    const upgGuardBtn = $("upgradeGuardBtn");
-    if (upgGuardBtn) {
-      upgGuardBtn.onclick = () => {
-        const res = upgradeGuardById(state, s.id, state.userId);
-        if (!res.ok) return showBanner(`⚠️ ${res.error}`);
-        SFX.enchantOk();
+    const repairBtn = $("repairStructBtn");
+    if (repairBtn) {
+      repairBtn.onclick = () => {
+        const res = repairCombatStructureById(state, s.id, state.userId);
+        if (!res.ok) return notifyError(res.error);
+        notifySpend(`🔧 ${spec.name} 수리 완료! 다시 전투에 투입됩니다`, res.costGp, "build");
         renderSingleStructure(s);
         openStructureDetailModal(s);
         updateHUD();
         saveLocal();
-        showBanner(`🛡️ 가드 Lv.${res.newLevel} 업그레이드 완료! (공격력 ${res.stats.dmg})`);
+      };
+    }
+
+    const upgGuardBtn = $("upgradeGuardBtn");
+    if (upgGuardBtn) {
+      upgGuardBtn.onclick = () => {
+        const res = upgradeCombatStructureById(state, s.id, state.userId);
+        if (!res.ok) return notifyError(res.error);
+        notifySpend(`⬆️ ${spec.name} Lv.${res.newLevel} 업그레이드 완료! (공격력 ${res.stats.dmg})`, res.costGp, "enchantOk");
+        renderSingleStructure(s);
+        openStructureDetailModal(s);
+        updateHUD();
+        saveLocal();
       };
     }
 
@@ -1648,12 +1692,12 @@ export function initMyWorld() {
 
   function damageEnemyDefense(s, skillMult = 1.0) {
     if (!s || s.ownerId === state.userId) return;
-    if (!s.maxHp) { s.maxHp = s.type === "GUARD" ? 1000 : 1200; s.hp = s.maxHp; }
+    const cs = getCombatStructureStats(s);
+    if (!s.maxHp) { s.maxHp = cs.maxHp; s.hp = s.maxHp; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     const isCrit = Math.random() < derived.critChance;
     const dmg = Math.round(derived.atk * skillMult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
-    s.hp = Math.max(0, s.hp - dmg);
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 420;
     state.pos.flip = s.lng < state.pos.lng;
@@ -1662,7 +1706,29 @@ export function initMyWorld() {
     spawnBurst(s.lat, s.lng, isCrit ? "#fde047" : "#fb7185", 64);
     floatText(s.lat, s.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171");
 
-    if (s.hp <= 0) {
+    // 2단계 파괴 규칙: 1차 파괴(반파/수리 가능) → 추가 타격 시 완파(영구 제거)
+    if (!s.isWreck) {
+      s.hp = Math.max(0, s.hp - dmg);
+      if (s.hp <= 0) {
+        s.isWreck = true;
+        s.wreckMaxHp = Math.max(400, Math.round((s.maxHp || 1200) * 0.6));
+        s.wreckHp = s.wreckMaxHp;
+        const rewardGp = s.type === "CANNON" ? 30 : s.type === "ARCHER" ? 20 : 15;
+        creditGp(rewardGp);
+        SFX.kill();
+        floatText(s.lat, s.lng, `🔧 1차 파손! (완파 가능) +${rewardGp} GP`, "#fb923c");
+        renderSingleStructure(s);
+        updateHUD();
+        saveLocal();
+      } else {
+        renderSingleStructure(s);
+      }
+      return;
+    }
+
+    // 이미 반파(isWreck)된 시설을 추가 타격하여 완파!
+    s.wreckHp = Math.max(0, (s.wreckHp ?? 400) - dmg);
+    if (s.wreckHp <= 0) {
       const entry = structMarkers.get(s.id);
       if (entry) {
         map.removeLayer(entry.marker);
@@ -1672,10 +1738,10 @@ export function initMyWorld() {
       state.structures = state.structures.filter((x) => x.id !== s.id);
       const rewardGp = s.type === "CANNON" ? 45 : s.type === "ARCHER" ? 30 : 22;
       const rewardExp = s.type === "CANNON" ? 220 : 140;
-      state.gpBalance += rewardGp;
+      creditGp(rewardGp);
       const lvUp = gainExp(state.player, rewardExp);
       SFX.kill();
-      floatText(s.lat, s.lng, `💥 격파! +${rewardGp} GP`, "#6ee7b7");
+      floatText(s.lat, s.lng, `💥 완파! +${rewardGp} GP`, "#6ee7b7");
       if (lvUp > 0) showBanner(`🎉 레벨업! LV.${state.player.level} 달성!`, 4000);
       updateHUD();
       saveLocal();
@@ -1724,21 +1790,39 @@ export function initMyWorld() {
   }
 
   function hurtAllyGuard(guard, rawDmg, sourceLabel) {
-    if (!guard || guard.hp <= 0) return;
-    const gs = getGuardStats(guard);
+    if (!guard) return;
+    const gs = getCombatStructureStats(guard);
+    const spec = STRUCTURE_SPECS[guard.type] || { name: "병기" };
     if (!guard.maxHp) { guard.maxHp = gs.maxHp; guard.hp = gs.maxHp; }
     const dmg = Math.max(12, Math.round(rawDmg * 0.85));
-    guard.hp = Math.max(0, guard.hp - dmg);
     floatText(guard.lat, guard.lng, `${sourceLabel} -${dmg}`, "#fb7185");
-    if (guard.hp <= 0) {
+
+    // 1차 파괴(반파): 완파 전까지 수리하면 다시 사용 가능!
+    if (!guard.isWreck) {
+      guard.hp = Math.max(0, guard.hp - dmg);
+      if (guard.hp <= 0) {
+        guard.isWreck = true;
+        guard.wreckMaxHp = Math.max(400, Math.round(guard.maxHp * 0.6));
+        guard.wreckHp = guard.wreckMaxHp;
+        floatText(guard.lat, guard.lng, `🔧 ${spec.name} 파손! (수리 가능)`, "#fb923c");
+        showBanner(`🔧 [${spec.name} Lv.${gs.level}]이(가) 1차 파손되었습니다! 완파 전에 클릭해서 수리하면 다시 사용할 수 있습니다.`, 5000);
+        renderSingleStructure(guard);
+        saveLocal();
+      }
+      return;
+    }
+
+    // 2차 파괴(완파): 영구 소멸
+    guard.wreckHp = Math.max(0, (guard.wreckHp ?? 400) - dmg);
+    if (guard.wreckHp <= 0) {
       const entry = structMarkers.get(guard.id);
       if (entry) {
         map.removeLayer(entry.marker);
         structMarkers.delete(guard.id);
       }
       state.structures = state.structures.filter((x) => x.id !== guard.id);
-      floatText(guard.lat, guard.lng, `💀 아군 가드 Lv.${gs.level} 전사!`, "#ef4444");
-      showBanner(`💀 원정 중이던 아군 가드 Lv.${gs.level}이(가) 전사했습니다!`, 4000);
+      floatText(guard.lat, guard.lng, `💥 ${spec.name} 완파!`, "#ef4444");
+      showBanner(`💥 [${spec.name} Lv.${gs.level}]이(가) 완파되어 영구 손실되었습니다!`, 4500);
       saveLocal();
     }
   }
@@ -1754,7 +1838,7 @@ export function initMyWorld() {
       if (dp <= bestD) { bestD = dp; best = { kind: "player", lat: state.pos.lat, lng: state.pos.lng }; }
     }
     state.structures.forEach((g) => {
-      if (isAllyCombatUnit(g.type) && g.ownerId === state.userId && (g.hp === undefined || g.hp > 0)) {
+      if (isAllyCombatUnit(g.type) && g.ownerId === state.userId && !g.isWreck && (g.hp === undefined || g.hp > 0)) {
         const dg = distMeters(lat, lng, g.lat, g.lng);
         if (dg <= bestD) { bestD = dg; best = { kind: "guard", guard: g, lat: g.lat, lng: g.lng }; }
       }
@@ -1781,7 +1865,7 @@ export function initMyWorld() {
     SFX[isCannon ? "cannon" : "tower"]();
     setTimeout(() => {
       proj.remove();
-      const dmg = struct.dmg || (isCannon ? 130 : 75);
+      const dmg = getCombatStructureStats(struct).dmg || struct.dmg || (isCannon ? 130 : 75);
       if (target.kind === "guard") hurtAllyGuard(target.guard, dmg, isCannon ? "💣" : "🏹");
       else hurtPlayer(dmg, isCannon ? "💣" : "🏹");
     }, isCannon ? 480 : 300);
@@ -1882,7 +1966,8 @@ export function initMyWorld() {
 
   function onMonsterClick(m) {
     if (m.dead) return;
-    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey)) {
+    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key)) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -1892,6 +1977,7 @@ export function initMyWorld() {
       moveValkyrieTo(m.lat, m.lng);
       return;
     }
+    state.pendingTarget = { kind: "monster", id: m.id };
     damageMonster(m, 1.0, false);
   }
 
@@ -2007,7 +2093,7 @@ export function initMyWorld() {
       return L.divIcon({
         className: "",
         html: `
-          <div class="wm-marker">
+          <div class="wm-marker" style="pointer-events:none;">
             <img class="mounted-sprite ${gallopCls} ${hasGreen ? "green-aura" : ""}" src="${mUrl}" style="${flipStyle}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
@@ -2020,7 +2106,7 @@ export function initMyWorld() {
     return L.divIcon({
       className: "",
       html: `
-        <div class="wm-marker">
+        <div class="wm-marker" style="pointer-events:none;">
           <img class="wm-sprite-img" src="${url}" style="width:42px;height:42px;${flipStyle}${buffGlow}" alt="발키리" />
           <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
         </div>
@@ -2034,6 +2120,7 @@ export function initMyWorld() {
     if (!playerMarker) {
       playerMarker = L.marker([state.pos.lat, state.pos.lng], {
         icon: buildPlayerIcon(),
+        interactive: false,
         zIndexOffset: 900
       }).addTo(map);
     }
@@ -2317,21 +2404,29 @@ export function initMyWorld() {
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
         updateBannerDefault();
 
-        // 목표 도달 시 즉시 근접 공격 실행
+        // 목표 도달 시 즉시 근접 공격 실행 (몬스터는 처치될 때까지 자동 연속 타격)
         if (state.pendingTarget) {
           const pt = state.pendingTarget;
-          state.pendingTarget = null;
           if (pt.kind === "monster") {
             const tm = state.monsters.find((x) => x.id === pt.id && !x.dead);
-            if (tm) damageMonster(tm, 1.0, false);
-          } else if (pt.kind === "defense") {
-            const ts = state.structures.find((x) => x.id === pt.id);
-            if (ts) damageEnemyDefense(ts, 1.0);
-          } else if (pt.kind === "castle") {
-            attackCastle(pt.id, 1.0);
-          } else if (pt.kind === "pvp") {
-            const op = state.otherPlayers.find((x) => x.user_id === pt.id);
-            if (op) attackOtherPlayer(op, 1.0);
+            if (!tm) {
+              state.pendingTarget = null;
+            } else if (now - (state.lastMeleeAutoAt || 0) >= 620) {
+              state.lastMeleeAutoAt = now;
+              damageMonster(tm, 1.0, false);
+              if (tm.dead) state.pendingTarget = null;
+            }
+          } else {
+            state.pendingTarget = null;
+            if (pt.kind === "defense") {
+              const ts = state.structures.find((x) => x.id === pt.id);
+              if (ts) damageEnemyDefense(ts, 1.0);
+            } else if (pt.kind === "castle") {
+              attackCastle(pt.id, 1.0);
+            } else if (pt.kind === "pvp") {
+              const op = state.otherPlayers.find((x) => x.user_id === pt.id);
+              if (op) attackOtherPlayer(op, 1.0);
+            }
           }
         }
       } else {
@@ -2462,7 +2557,10 @@ export function initMyWorld() {
         let gAnim = "idle";
         const GUARD_STEP_M = (20000 / 3600) * 0.16; // 약 20 km/h (0.89 m/tick)
 
-        if (!isMine) {
+        if (s.isWreck) {
+          // 1차 파손(반파) 상태: 수리 전까지 전투/이동 중단
+          gAnim = "idle";
+        } else if (!isMine) {
           // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드/공성병기) 또는 공성 경보 시 밀착(24m) 교전!
           const foe = findNearestHostileToEnemy(s.lat, s.lng, s.aggro ? 1500 : 100);
           if (foe) {
@@ -2556,23 +2654,28 @@ export function initMyWorld() {
           : s.type === "CATAPULT"
             ? ASSETS.catapult
             : getGuardFrameUrl(s.level || 1, gAnim, animTick, s.type);
-        const hpPct = s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100;
-        const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine ? "ally" : ""}" style="width:${hpPct}%"></div></div>`;
-        const allyRing = isMine ? `<div class="ally-ring"></div>` : "";
+        const hpPct = s.isWreck
+          ? Math.max(0, Math.min(100, ((s.wreckHp || 0) / (s.wreckMaxHp || 1)) * 100))
+          : (s.maxHp ? Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100)) : 100);
+        const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !s.isWreck ? "ally" : ""}" style="width:${hpPct}%;${s.isWreck ? "background:#f97316;" : ""}"></div></div>`;
+        const allyRing = isMine && !s.isWreck ? `<div class="ally-ring"></div>` : "";
+        const wreckStyle = s.isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
         const spec = STRUCTURE_SPECS[s.type] || { icon: "🛡️", name: "가드" };
-        const guardLabel = isMine
-          ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
-          : "🔴 적 경비병";
+        const guardLabel = s.isWreck
+          ? `🔧 ${spec.name.split(" ")[0]} 파손(수리)`
+          : isMine
+            ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
+            : "🔴 적 경비병";
         entry.marker.setIcon(L.divIcon({
           className: "",
-          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine ? "ally-aura" : ""}" src="${gUrl}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
+          html: `<div class="wm-marker">${hpBar}${allyRing}<img class="struct-img ${isSiegeEngine ? "siege-img" : "guard-img"} ${isMine && !s.isWreck ? "ally-aura" : ""}" src="${gUrl}" style="${wreckStyle}" alt="${spec.name}" /><div class="wm-name-plate ${isMine ? "ally-guard" : "boss"}">${guardLabel}</div></div>`,
           iconSize: [58, 64],
           iconAnchor: [29, 54]
         }));
       }
 
-      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격!
-      if ((s.type === "ARCHER" || s.type === "CANNON") && s.ownerId !== state.userId) {
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가)
+      if ((s.type === "ARCHER" || s.type === "CANNON") && s.ownerId !== state.userId && !s.isWreck) {
         const cd = s.type === "CANNON" ? 3200 : 1900;
         const range = 30;
         if (now - entry.lastShotAt >= cd) {

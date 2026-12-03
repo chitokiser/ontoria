@@ -210,19 +210,82 @@ export function getGuardFrameUrl(level, animName, tick, guardType = "GUARD") {
   return `${g.path}Knight_${g.num}__${mapAnim}_${n}.png`;
 }
 
-export function upgradeGuardById(state, structId, myOwnerId) {
-  const s = state.structures.find((x) => x.id === structId && isAllyCombatUnit(x.type) && x.ownerId === myOwnerId);
-  if (!s) return { ok: false, error: "내 병력/공성 병기를 찾을 수 없습니다." };
-  const st = getGuardStats(s);
+export function isUpgradeableCombatStructure(type) {
+  return type === "ARCHER" || type === "CANNON" || isAllyCombatUnit(type);
+}
+
+export function getCombatStructureStats(s) {
+  const type = typeof s === "string" ? s : s?.type;
+  const lv = Math.max(1, Math.min(MAX_GUARD_LEVEL, Number(s?.level || 1)));
+  const spec = STRUCTURE_SPECS[type] || { costGp: 300, dmg: 100 };
+  let base;
+  if (isAllyCombatUnit(type)) {
+    base = getGuardStats(s);
+  } else if (type === "CANNON") {
+    base = {
+      level: lv,
+      dmg: Math.round((spec.dmg || 220) * (1 + (lv - 1) * 0.28)),
+      maxHp: 1600 + (lv - 1) * 550,
+      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 280 + lv * 200,
+      visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
+    };
+  } else {
+    // ARCHER tower
+    base = {
+      level: lv,
+      dmg: Math.round((spec.dmg || 110) * (1 + (lv - 1) * 0.28)),
+      maxHp: 1200 + (lv - 1) * 420,
+      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 200 + lv * 150,
+      visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
+    };
+  }
+  const curHp = typeof s === "object" && s?.hp !== undefined ? s.hp : base.maxHp;
+  const isWreck = Boolean(typeof s === "object" && s?.isWreck);
+  const repairCostGp = isWreck
+    ? Math.max(40, Math.round((spec.costGp || 300) * 0.35))
+    : curHp < base.maxHp
+      ? Math.max(20, Math.round((spec.costGp || 300) * 0.30 * (1 - curHp / base.maxHp)))
+      : 0;
+  return { ...base, repairCostGp, isWreck };
+}
+
+export function upgradeCombatStructureById(state, structId, myOwnerId) {
+  const s = state.structures.find((x) => x.id === structId && isUpgradeableCombatStructure(x.type) && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "내 타워/병력/공성 병기를 찾을 수 없습니다." };
+  if (s.isWreck) return { ok: false, error: "파손된 시설은 먼저 수리한 뒤 업그레이드할 수 있습니다." };
+  const st = getCombatStructureStats(s);
   if (st.level >= MAX_GUARD_LEVEL) return { ok: false, error: `이미 최대 레벨(Lv.${MAX_GUARD_LEVEL})입니다.` };
   if (state.gpBalance < st.upgradeCostGp) return { ok: false, error: `GP가 부족합니다. (필요: ${st.upgradeCostGp.toLocaleString()} GP)` };
   state.gpBalance -= st.upgradeCostGp;
   s.level = st.level + 1;
-  const nextSt = getGuardStats(s);
+  const nextSt = getCombatStructureStats(s);
   s.dmg = nextSt.dmg;
   s.maxHp = nextSt.maxHp;
   s.hp = nextSt.maxHp;
   return { ok: true, newLevel: s.level, costGp: st.upgradeCostGp, stats: nextSt };
+}
+
+export function repairCombatStructureById(state, structId, myOwnerId) {
+  const s = state.structures.find((x) => x.id === structId && isUpgradeableCombatStructure(x.type) && x.ownerId === myOwnerId);
+  if (!s) return { ok: false, error: "수리할 내 타워/병기를 찾을 수 없습니다." };
+  const st = getCombatStructureStats(s);
+  if (!s.isWreck && (s.hp === undefined || s.hp >= st.maxHp)) {
+    return { ok: false, error: "이미 최대 내구도 상태입니다." };
+  }
+  const cost = st.repairCostGp;
+  if (state.gpBalance < cost) return { ok: false, error: `수리 GP가 부족합니다. (필요: ${cost.toLocaleString()} GP)` };
+  state.gpBalance -= cost;
+  s.isWreck = false;
+  s.wreckHp = null;
+  s.wreckMaxHp = null;
+  s.maxHp = st.maxHp;
+  s.hp = st.maxHp;
+  s.dmg = st.dmg;
+  return { ok: true, costGp: cost, stats: st };
+}
+
+export function upgradeGuardById(state, structId, myOwnerId) {
+  return upgradeCombatStructureById(state, structId, myOwnerId);
 }
 
 export function deleteStructureById(state, structId, myOwnerId) {
@@ -635,7 +698,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   }
 
   const mineRes = structType === "MINE" ? rollMineReserveGp() : null;
-  const guardInit = isAllyCombatUnit(structType) ? getGuardStats({ type: structType, level: 1 }) : null;
+  const combatInit = isUpgradeableCombatStructure(structType) ? getCombatStructureStats({ type: structType, level: 1 }) : null;
   const newStruct = {
     id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     tileKey,
@@ -647,7 +710,7 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
     harborStartPoolGp,
     harborClaimedGp: 0,
     ...(structType === "MINE" ? { reserveMaxGp: mineRes, reserveRemainGp: mineRes, miners: 1 } : {}),
-    ...(guardInit ? { hp: guardInit.maxHp, maxHp: guardInit.maxHp, dmg: guardInit.dmg } : {}),
+    ...(combatInit ? { hp: combatInit.maxHp, maxHp: combatInit.maxHp, dmg: combatInit.dmg, isWreck: false } : {}),
     level: 1,
     createdAt: Date.now()
   };
