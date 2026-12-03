@@ -71,41 +71,41 @@ export const VALKYRIE_CLASSES = {
 };
 
 export const ITEM_CATALOG = {
-  // Weapons (Sword / Spear — 2m melee, Bow — 30m ranged!)
-  valkyrie_spear:   { id: "valkyrie_spear",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "발키리 강철 창",   grade: "common",   atk: 75,  def: 0,  hp: 0,    mp: 0,   costGp: 0,    icon: "🔱" },
-  hunter_bow:       { id: "hunter_bow",       slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "사냥꾼의 장궁 (30m)", grade: "rare",  atk: 145, def: 5,  hp: 80,   mp: 0,   costGp: 300,  icon: "🏹" },
-  silver_halberd:   { id: "silver_halberd",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "은빛 할버드",      grade: "rare",     atk: 165, def: 10, hp: 100,  mp: 0,   costGp: 350,  icon: "⚔️" },
-  flame_lance:      { id: "flame_lance",      slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "화염의 룬 랜스",   grade: "epic",     atk: 310, def: 20, hp: 250,  mp: 80,  costGp: 900,  icon: "🔥" },
-  elven_longbow:    { id: "elven_longbow",    slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "엘프의 명궁 (30m)", grade: "epic",    atk: 295, def: 15, hp: 200,  mp: 60,  costGp: 950,  icon: "🏹" },
-  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "드래곤 슬레이어",  grade: "legend",   atk: 540, def: 35, hp: 500,  mp: 150, costGp: 2200, icon: "🐉" },
-  valhalla_bow:     { id: "valhalla_bow",     slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "발할라 신궁 (30m)", grade: "legend",  atk: 520, def: 28, hp: 420,  mp: 140, costGp: 2300, icon: "🏹" },
+  // Weapons (Sword / Spear — 2m melee, Bow — 30m ranged!) — 물가 ×10 상향
+  valkyrie_spear:   { id: "valkyrie_spear",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "발키리 강철 창",   grade: "common",   atk: 75,  def: 0,  hp: 0,    mp: 0,   costGp: 0,     icon: "🔱" },
+  hunter_bow:       { id: "hunter_bow",       slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "사냥꾼의 장궁 (30m)", grade: "rare",  atk: 145, def: 5,  hp: 80,   mp: 0,   costGp: 3000,  icon: "🏹" },
+  silver_halberd:   { id: "silver_halberd",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "은빛 할버드",      grade: "rare",     atk: 165, def: 10, hp: 100,  mp: 0,   costGp: 3500,  icon: "⚔️" },
+  flame_lance:      { id: "flame_lance",      slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "화염의 룬 랜스",   grade: "epic",     atk: 310, def: 20, hp: 250,  mp: 80,  costGp: 9000,  icon: "🔥" },
+  elven_longbow:    { id: "elven_longbow",    slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "엘프의 명궁 (30m)", grade: "epic",    atk: 295, def: 15, hp: 200,  mp: 60,  costGp: 9500,  icon: "🏹" },
+  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "드래곤 슬레이어",  grade: "legend",   atk: 540, def: 35, hp: 500,  mp: 150, costGp: 22000, icon: "🐉" },
+  valhalla_bow:     { id: "valhalla_bow",     slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "발할라 신궁 (30m)", grade: "legend",  atk: 520, def: 28, hp: 420,  mp: 140, costGp: 23000, icon: "🏹" },
   // Armors
-  iron_mail:        { id: "iron_mail",        slot: "armor",  name: "강철 흉갑",        grade: "common",   atk: 0,   def: 22, hp: 150,  mp: 0,   costGp: 0,    icon: "🦺" },
-  paladin_plate:    { id: "paladin_plate",    slot: "armor",  name: "성기사 판금갑옷",  grade: "rare",     atk: 15,  def: 62, hp: 550,  mp: 50,  costGp: 400,  icon: "🛡️" },
-  aegis_armor:      { id: "aegis_armor",      slot: "armor",  name: "이지스 발키리 갑주", grade: "legend", atk: 45,  def: 155, hp: 1400, mp: 180, costGp: 1800, icon: "👑" },
+  iron_mail:        { id: "iron_mail",        slot: "armor",  name: "강철 흉갑",        grade: "common",   atk: 0,   def: 22, hp: 150,  mp: 0,   costGp: 0,     icon: "🦺" },
+  paladin_plate:    { id: "paladin_plate",    slot: "armor",  name: "성기사 판금갑옷",  grade: "rare",     atk: 15,  def: 62, hp: 550,  mp: 50,  costGp: 4000,  icon: "🛡️" },
+  aegis_armor:      { id: "aegis_armor",      slot: "armor",  name: "이지스 발키리 갑주", grade: "legend", atk: 45,  def: 155, hp: 1400, mp: 180, costGp: 18000, icon: "👑" },
   // Helmets
-  winged_helm:      { id: "winged_helm",      slot: "helmet", name: "날개 투구",        grade: "common",   atk: 12,  def: 14, hp: 120,  mp: 40,  costGp: 180,  icon: "🪖" },
-  valhalla_crown:   { id: "valhalla_crown",   slot: "helmet", name: "발할라 왕관",      grade: "epic",     atk: 65,  def: 55, hp: 480,  mp: 220, costGp: 1100, icon: "👑" },
+  winged_helm:      { id: "winged_helm",      slot: "helmet", name: "날개 투구",        grade: "common",   atk: 12,  def: 14, hp: 120,  mp: 40,  costGp: 1800,  icon: "🪖" },
+  valhalla_crown:   { id: "valhalla_crown",   slot: "helmet", name: "발할라 왕관",      grade: "epic",     atk: 65,  def: 55, hp: 480,  mp: 220, costGp: 11000, icon: "👑" },
   // Rings
   // 목걸이 · 귀걸이 · 장갑 · 망토 · 방패 · 허리띠 · 각반 · 신발 (OpenMMO 장비칸)
-  silver_necklace:  { id: "silver_necklace",  slot: "necklace", name: "은빛 수호 목걸이", grade: "common", atk: 10,  def: 6,  hp: 90,   mp: 60,  costGp: 160,  icon: "📿" },
-  earth_amulet:     { id: "earth_amulet",     slot: "necklace", name: "대지의 부적",     grade: "epic",   atk: 60,  def: 30, hp: 380,  mp: 200, costGp: 1000, icon: "🧿" },
-  moon_earring:     { id: "moon_earring",     slot: "earring",  name: "달빛 귀걸이",     grade: "common", atk: 8,   def: 4,  hp: 50,   mp: 70,  costGp: 140,  icon: "🌙" },
-  rune_earring:     { id: "rune_earring",     slot: "earring",  name: "룬 마력 귀걸이",  grade: "rare",   atk: 30,  def: 12, hp: 140,  mp: 160, costGp: 380,  icon: "✨" },
-  leather_gloves:   { id: "leather_gloves",   slot: "gloves",   name: "가죽 장갑",       grade: "common", atk: 12,  def: 10, hp: 60,   mp: 0,   costGp: 150,  icon: "🧤" },
-  plate_gauntlets:  { id: "plate_gauntlets",  slot: "gloves",   name: "판금 건틀릿",     grade: "rare",   atk: 35,  def: 30, hp: 180,  mp: 0,   costGp: 420,  icon: "🥊" },
-  wool_cape:        { id: "wool_cape",        slot: "cloak",    name: "모직 망토",       grade: "common", atk: 0,   def: 12, hp: 100,  mp: 30,  costGp: 150,  icon: "🧣" },
-  shadow_cloak:     { id: "shadow_cloak",     slot: "cloak",    name: "그림자 망토",     grade: "epic",   atk: 40,  def: 45, hp: 360,  mp: 120, costGp: 980,  icon: "🦇" },
-  wooden_shield:    { id: "wooden_shield",    slot: "shield",   name: "나무 방패",       grade: "common", atk: 0,   def: 25, hp: 120,  mp: 0,   costGp: 170,  icon: "🛡️" },
-  raven_shield:     { id: "raven_shield",     slot: "shield",   name: "까마귀 문장 방패", grade: "rare",  atk: 10,  def: 60, hp: 320,  mp: 0,   costGp: 450,  icon: "🛡️" },
-  mirror_shield:    { id: "mirror_shield",    slot: "shield",   name: "거울 방패",       grade: "legend", atk: 40,  def: 130, hp: 900, mp: 150, costGp: 1700, icon: "🪞" },
-  cross_belt:       { id: "cross_belt",       slot: "belt",     name: "십자 장식 허리띠", grade: "rare",  atk: 15,  def: 18, hp: 200,  mp: 40,  costGp: 300,  icon: "🎗️" },
-  iron_leggings:    { id: "iron_leggings",    slot: "greaves",  name: "강철 각반",       grade: "common", atk: 0,   def: 20, hp: 130,  mp: 0,   costGp: 170,  icon: "🦵" },
-  plate_greaves:    { id: "plate_greaves",    slot: "greaves",  name: "판금 각반",       grade: "rare",   atk: 10,  def: 48, hp: 300,  mp: 0,   costGp: 430,  icon: "🦿" },
-  leather_boots:    { id: "leather_boots",    slot: "boots",    name: "가죽 장화",       grade: "common", atk: 5,   def: 10, hp: 70,   mp: 0,   costGp: 140,  icon: "👢" },
-  valkyrie_boots:   { id: "valkyrie_boots",   slot: "boots",    name: "발키리 강철 장화", grade: "epic",  atk: 30,  def: 40, hp: 300,  mp: 80,  costGp: 900,  icon: "🥾" },
-  ruby_ring:        { id: "ruby_ring",        slot: "ring",   name: "루비 힘의 반지",   grade: "rare",     atk: 55,  def: 10, hp: 180,  mp: 60,  costGp: 320,  icon: "💍" },
-  imperial_signet:  { id: "imperial_signet",  slot: "ring",   name: "제국 영주의 인장", grade: "legend",   atk: 140, def: 45, hp: 600,  mp: 260, costGp: 1600, icon: "💎" }
+  silver_necklace:  { id: "silver_necklace",  slot: "necklace", name: "은빛 수호 목걸이", grade: "common", atk: 10,  def: 6,  hp: 90,   mp: 60,  costGp: 1600,  icon: "📿" },
+  earth_amulet:     { id: "earth_amulet",     slot: "necklace", name: "대지의 부적",     grade: "epic",   atk: 60,  def: 30, hp: 380,  mp: 200, costGp: 10000, icon: "🧿" },
+  moon_earring:     { id: "moon_earring",     slot: "earring",  name: "달빛 귀걸이",     grade: "common", atk: 8,   def: 4,  hp: 50,   mp: 70,  costGp: 1400,  icon: "🌙" },
+  rune_earring:     { id: "rune_earring",     slot: "earring",  name: "룬 마력 귀걸이",  grade: "rare",   atk: 30,  def: 12, hp: 140,  mp: 160, costGp: 3800,  icon: "✨" },
+  leather_gloves:   { id: "leather_gloves",   slot: "gloves",   name: "가죽 장갑",       grade: "common", atk: 12,  def: 10, hp: 60,   mp: 0,   costGp: 1500,  icon: "🧤" },
+  plate_gauntlets:  { id: "plate_gauntlets",  slot: "gloves",   name: "판금 건틀릿",     grade: "rare",   atk: 35,  def: 30, hp: 180,  mp: 0,   costGp: 4200,  icon: "🥊" },
+  wool_cape:        { id: "wool_cape",        slot: "cloak",    name: "모직 망토",       grade: "common", atk: 0,   def: 12, hp: 100,  mp: 30,  costGp: 1500,  icon: "🧣" },
+  shadow_cloak:     { id: "shadow_cloak",     slot: "cloak",    name: "그림자 망토",     grade: "epic",   atk: 40,  def: 45, hp: 360,  mp: 120, costGp: 9800,  icon: "🦇" },
+  wooden_shield:    { id: "wooden_shield",    slot: "shield",   name: "나무 방패",       grade: "common", atk: 0,   def: 25, hp: 120,  mp: 0,   costGp: 1700,  icon: "🛡️" },
+  raven_shield:     { id: "raven_shield",     slot: "shield",   name: "까마귀 문장 방패", grade: "rare",  atk: 10,  def: 60, hp: 320,  mp: 0,   costGp: 4500,  icon: "🛡️" },
+  mirror_shield:    { id: "mirror_shield",    slot: "shield",   name: "거울 방패",       grade: "legend", atk: 40,  def: 130, hp: 900, mp: 150, costGp: 17000, icon: "🪞" },
+  cross_belt:       { id: "cross_belt",       slot: "belt",     name: "십자 장식 허리띠", grade: "rare",  atk: 15,  def: 18, hp: 200,  mp: 40,  costGp: 3000,  icon: "🎗️" },
+  iron_leggings:    { id: "iron_leggings",    slot: "greaves",  name: "강철 각반",       grade: "common", atk: 0,   def: 20, hp: 130,  mp: 0,   costGp: 1700,  icon: "🦵" },
+  plate_greaves:    { id: "plate_greaves",    slot: "greaves",  name: "판금 각반",       grade: "rare",   atk: 10,  def: 48, hp: 300,  mp: 0,   costGp: 4300,  icon: "🦿" },
+  leather_boots:    { id: "leather_boots",    slot: "boots",    name: "가죽 장화",       grade: "common", atk: 5,   def: 10, hp: 70,   mp: 0,   costGp: 1400,  icon: "👢" },
+  valkyrie_boots:   { id: "valkyrie_boots",   slot: "boots",    name: "발키리 강철 장화", grade: "epic",  atk: 30,  def: 40, hp: 300,  mp: 80,  costGp: 9000,  icon: "🥾" },
+  ruby_ring:        { id: "ruby_ring",        slot: "ring",   name: "루비 힘의 반지",   grade: "rare",     atk: 55,  def: 10, hp: 180,  mp: 60,  costGp: 3200,  icon: "💍" },
+  imperial_signet:  { id: "imperial_signet",  slot: "ring",   name: "제국 영주의 인장", grade: "legend",   atk: 140, def: 45, hp: 600,  mp: 260, costGp: 16000, icon: "💎" }
 };
 
 export const SKILLS = {
@@ -356,7 +356,7 @@ export function getEnchantInfo(currentLevel = 0, slot = "weapon") {
     next,
     rate,
     stoneCost: 1 + Math.floor(currentLevel / 3),
-    gpCost: 30 + currentLevel * 25
+    gpCost: (30 + currentLevel * 25) * 10
   };
 }
 

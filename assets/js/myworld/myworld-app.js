@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl } from "./openmmo-ui.js?v=5";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=6";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -278,23 +278,11 @@ export function initMyWorld() {
   let animTick = 0;
 
   // ============================================================
-  // Persistence (LocalStorage + Cloud Single-Character Sync)
+  // Persistence (LocalStorage + Optional Supabase Sync)
   // ============================================================
-  let cloudSaveTimer = null;
-  function scheduleCloudPlayerSave() {
-    if (!state.authenticated || !supabase || !state.player?.created) return;
-    if (cloudSaveTimer) return;
-    cloudSaveTimer = setTimeout(() => {
-      cloudSaveTimer = null;
-      syncProfileToSupabase();
-    }, 2200);
-  }
-
-  function saveLocal(skipCloud = false) {
+  function saveLocal() {
     try {
       const payload = {
-        userId: state.userId,
-        savedAt: Date.now(),
         gpBalance: state.gpBalance,
         globalTreeCount: state.globalTreeCount,
         globalHarborPoolGp: state.globalHarborPoolGp,
@@ -305,7 +293,6 @@ export function initMyWorld() {
         missionState: state.missionState
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-      if (!skipCloud) scheduleCloudPlayerSave();
     } catch (_) {}
   }
 
@@ -313,8 +300,6 @@ export function initMyWorld() {
     try {
       const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
       if (!raw || !raw.player) return false;
-      state.localSavedUserId = raw.userId || null;
-      state.localSavedAt = Number(raw.savedAt || 0);
       state.gpBalance = Number(raw.gpBalance ?? 2500);
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
       state.globalHarborPoolGp = Number(raw.globalHarborPoolGp ?? 0);
@@ -883,78 +868,14 @@ export function initMyWorld() {
   async function syncProfileToSupabase() {
     if (!state.authenticated || !supabase || !state.player?.created) return;
     try {
-      const p = state.player;
-      const d = calcDerivedStats(p, isInGpsLocalBuff());
-      await supabase.rpc("myworld_save_player_state", {
-        p_state: {
-          charName: p.charName,
-          charClass: p.charClass || "valkyrie_knight",
-          gender: p.gender || "female",
-          level: p.level || 1,
-          exp: p.exp || 0,
-          statPoints: p.statPoints || 0,
-          stats: p.stats || { str: 10, vit: 10, agi: 10, int: 10 },
-          hp: Math.round(p.hp ?? d.maxHp),
-          maxHp: Math.round(d.maxHp),
-          mp: Math.round(p.mp ?? d.maxMp),
-          maxMp: Math.round(d.maxMp),
-          gold: Math.round(p.gold || 0),
-          equipment: p.equipment || { weapon: null, armor: null, helmet: null, ring: null },
-          inventory: Array.isArray(p.inventory) ? p.inventory : [],
-          consumables: p.consumables || {},
-          totalKills: p.totalKills || 0,
-          totalConquests: p.totalConquests || 0,
-          flagPreset: p.flagPreset || "🚩",
-          flagImage: p.flagImage || null,
-          mounted: Boolean(p.mounted),
-          hasHorseReins: Boolean(p.hasHorseReins),
-          extraState: {
-            hairStyle: p.hairStyle || null,
-            soulshotEnabled: p.soulshotEnabled !== false,
-            greenBuffUntil: p.greenBuffUntil || 0,
-            missionState: state.missionState || null
-          },
-          lastLat: state.pos?.lat || null,
-          lastLng: state.pos?.lng || null
-        }
+      await supabase.rpc("myworld_sync_profile", {
+        p_char_name: state.player.charName,
+        p_char_class: state.player.charClass || "valkyrie_knight",
+        p_level: state.player.level || 1,
+        p_flag_preset: state.player.flagPreset || "🚩",
+        p_flag_image: state.player.flagImage || null
       });
     } catch (_) {}
-  }
-
-  function hydratePlayerFromCloudRow(row) {
-    const base = createCharacter(row.char_name || "발키리", row.char_class || "valkyrie_knight", row.gender || "female");
-    const extra = (row.extra_state && typeof row.extra_state === "object") ? row.extra_state : {};
-    const hasCloudInv = Array.isArray(row.inventory) && row.inventory.length > 0;
-    const hasCloudEquip = row.equipment && typeof row.equipment === "object" && Object.keys(row.equipment).length > 0;
-    const hasCloudStats = row.stats && typeof row.stats === "object" && Object.keys(row.stats).length > 0;
-    const hasCloudCons = row.consumables && typeof row.consumables === "object" && Object.keys(row.consumables).length > 0;
-
-    return {
-      ...base,
-      created: true,
-      charName: row.char_name || base.charName,
-      charClass: row.char_class || base.charClass,
-      gender: row.gender || base.gender,
-      hairStyle: extra.hairStyle || base.hairStyle || null,
-      level: Math.max(1, Number(row.level || 1)),
-      exp: Math.max(0, Number(row.exp || 0)),
-      statPoints: Math.max(0, Number(row.stat_points ?? 0)),
-      stats: hasCloudStats ? row.stats : base.stats,
-      hp: Math.max(1, Number(row.hp || base.hp)),
-      mp: Math.max(0, Number(row.mp ?? base.mp)),
-      gold: Math.max(0, Number(row.gold || 0)),
-      equipment: hasCloudEquip ? row.equipment : base.equipment,
-      inventory: hasCloudInv ? row.inventory : base.inventory,
-      consumables: hasCloudCons ? row.consumables : base.consumables,
-      totalKills: Math.max(0, Number(row.total_kills || 0)),
-      totalConquests: Math.max(0, Number(row.total_conquests || 0)),
-      flagPreset: row.flag_preset || "🚩",
-      flagImage: row.flag_image || null,
-      mounted: Boolean(row.is_mounted),
-      hasHorseReins: Boolean(row.has_horse_reins),
-      soulshotEnabled: extra.soulshotEnabled !== false,
-      greenBuffUntil: Number(extra.greenBuffUntil || 0)
-    };
   }
 
   async function trySupabaseAuth() {
@@ -981,42 +902,6 @@ export function initMyWorld() {
         state.gpBalance = Number(acct.gp_balance);
       }
 
-      // PC ↔ 모바일 단일 캐릭터 클라우드 동기화 (같은 구글 계정 = 1개 캐릭터!)
-      const { data: cloudRow } = await supabase
-        .from("myworld_players")
-        .select("*")
-        .eq("user_id", state.userId)
-        .maybeSingle();
-
-      const sameLocalUser = !state.localSavedUserId || state.localSavedUserId === "local_player" || state.localSavedUserId === state.userId;
-      if (cloudRow && cloudRow.char_name) {
-        const cloudUpdatedMs = cloudRow.updated_at ? new Date(cloudRow.updated_at).getTime() : 0;
-        const cloudHasFullInv = Array.isArray(cloudRow.inventory) && cloudRow.inventory.length > 0;
-        const localHasChar = sameLocalUser && Boolean(state.player?.created);
-        // 로컬이 같은 계정이고 클라우드에 아직 인벤토리가 없거나 로컬이 더 최신일 때만 로컬 유지 후 클라우드 업로드
-        if (localHasChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && (state.player.level || 1) >= (cloudRow.level || 1)))) {
-          await syncProfileToSupabase();
-        } else {
-          state.player = hydratePlayerFromCloudRow(cloudRow);
-          if (cloudRow.extra_state?.missionState) {
-            state.missionState = cloudRow.extra_state.missionState;
-          }
-          if (cloudRow.last_lat && cloudRow.last_lng && !localHasChar) {
-            state.pos.lat = Number(cloudRow.last_lat);
-            state.pos.lng = Number(cloudRow.last_lng);
-          }
-          saveLocal(true);
-        }
-        $("charCreateModal")?.classList.remove("open");
-      } else {
-        // 클라우드에 캐릭터가 아직 없으면: 다른 계정 로컬 세이브는 초기화, 본인 로컬 캐릭터가 있으면 즉시 클라우드 업로드
-        if (!sameLocalUser) {
-          state.player = null;
-        } else if (state.player?.created) {
-          await syncProfileToSupabase();
-        }
-      }
-
       // Migrate local territories owned by "local_player" to authenticated userId
       Object.values(state.territories).forEach((t) => {
         if (t.ownerId === "local_player") t.ownerId = state.userId;
@@ -1025,6 +910,7 @@ export function initMyWorld() {
         if (s.ownerId === "local_player") s.ownerId = state.userId;
       });
 
+      await syncProfileToSupabase();
       await syncPublicTerritoriesAndAlerts();
       if (state.isAdmin) {
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
@@ -3730,11 +3616,12 @@ export function initMyWorld() {
     try {
       const rb = document.getElementById("openRpgBtn");
       if (rb && state.player?.created) {
-        const url = getPlayerPortraitUrl(state.player);
-        if (rb.dataset.portrait !== url) {
-          rb.dataset.portrait = url;
+        const size = rb.clientWidth || 40;
+        const key = `${getPlayerPortraitUrl(state.player)}|${size}`;
+        if (rb.dataset.portrait !== key) {
+          rb.dataset.portrait = key;
           rb.classList.add("omo-avatar");
-          rb.style.backgroundImage = `url("${url}")`;
+          Object.assign(rb.style, getAvatarStyle(state.player, size));
           rb.textContent = "";
         }
       }
@@ -4089,7 +3976,7 @@ export function initMyWorld() {
             <strong>${meta.icon} ${meta.name}</strong> <small>[${meta.slot.toUpperCase()}]</small><br>
             <small>ATK +${meta.atk} · DEF +${meta.def} · HP +${meta.hp}</small>
           </div>
-          <button class="m-mini" data-buy-gear="${meta.id}">${meta.costGp} GP</button>
+          <button class="m-mini" data-buy-gear="${meta.id}">${meta.costGp.toLocaleString()} GP</button>
         </div>
       `).join("");
 
@@ -4099,34 +3986,34 @@ export function initMyWorld() {
         <div class="sec-lbl" style="margin-top:12px;">🐴 OpenMMO 탈것 &amp; 🧪 신속 물약 상점</div>
         <div class="gear-row">
           <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
-          <button class="m-mini" id="buyGreenPotBtn">80 GP</button>
+          <button class="m-mini" id="buyGreenPotBtn">800 GP</button>
         </div>
         <div class="gear-row">
           <div style="display:flex;align-items:center;gap:8px;">
             <img src="${ASSETS.horseReins}" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" />
             <div><strong>🐴 OpenMMO 말고삐</strong><br><small>말 탑승/하차 영구 해금 (이동 속도 ×3 · 60 km/h!)</small></div>
           </div>
-          <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "1,200 GP"}</button>
+          <button class="m-mini ${p.hasHorseReins ? "eq" : ""}" id="buyHorseReinsBtn" ${p.hasHorseReins ? "disabled" : ""}>${p.hasHorseReins ? "보유중" : "12,000 GP"}</button>
         </div>
-        <div class="sec-lbl" style="margin-top:12px;">⚡ 정탄(개당 1 GP) &amp; 🏹 화살(발당 1 GP) 상점</div>
+        <div class="sec-lbl" style="margin-top:12px;">⚡ 정탄(개당 10 GP) &amp; 🏹 화살(발당 10 GP) 상점</div>
         <div class="gear-row">
           <div>
             <strong>⚡ 정령탄 (정탄) — 보유: ${(p.consumables?.soulshot || 0).toLocaleString()}개</strong><br>
-            <small>공격 시 1개 자동 소비 · 피해 ×1.5 + 폭발 사운드·이펙트! (개당 1 GP)</small>
+            <small>공격 시 1개 자동 소비 · 피해 ×1.5 + 폭발 사운드·이펙트! (개당 10 GP)</small>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-ss="100">100개(100GP)</button>
-            <button class="m-mini" data-buy-ss="500">500개(500GP)</button>
+            <button class="m-mini" data-buy-ss="100">100개(1,000GP)</button>
+            <button class="m-mini" data-buy-ss="500">500개(5,000GP)</button>
           </div>
         </div>
         <div class="gear-row">
           <div>
             <strong>🏹 화살 — 보유: ${(p.consumables?.arrow || 0).toLocaleString()}발</strong><br>
-            <small>활 무기(사거리 30m) 장착 시 1발씩 소비 (발당 1 GP)</small>
+            <small>활 무기(사거리 30m) 장착 시 1발씩 소비 (발당 10 GP)</small>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-arrow="100">100발(100GP)</button>
-            <button class="m-mini" data-buy-arrow="500">500발(500GP)</button>
+            <button class="m-mini" data-buy-arrow="100">100발(1,000GP)</button>
+            <button class="m-mini" data-buy-arrow="500">500발(5,000GP)</button>
           </div>
         </div>
         <div class="sec-lbl" style="margin-top:12px;">🛒 OpenMMO 장비 · 활 상점 (GP 구매)</div>
@@ -4148,7 +4035,7 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buySs);
-          const cost = qty * 1; // 정탄 개당 1 GP
+          const cost = qty * 10; // 정탄 개당 10 GP
           if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
@@ -4162,7 +4049,7 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-arrow]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buyArrow);
-          const cost = qty * 1; // 화살 발당 1 GP
+          const cost = qty * 10; // 화살 발당 10 GP
           if (state.gpBalance < cost) return notifyError(`GP가 부족합니다! (필요: ${cost.toLocaleString()} GP)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
@@ -4174,25 +4061,25 @@ export function initMyWorld() {
       });
 
       $("buyGreenPotBtn").onclick = () => {
-        if (state.gpBalance < 80) return notifyError(`GP가 부족합니다! (필요: 80 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
-        state.gpBalance -= 80;
-        queueGpDelta(-80);
-        const tax = payLordTaxIfLandless(80, "shop_tax");
+        if (state.gpBalance < 800) return notifyError(`GP가 부족합니다! (필요: 800 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        state.gpBalance -= 800;
+        queueGpDelta(-800);
+        const tax = payLordTaxIfLandless(800, "shop_tax");
         p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 80, "buy");
+        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 800, "buy");
       };
       $("buyHorseReinsBtn").onclick = () => {
         if (p.hasHorseReins) return;
-        if (state.gpBalance < 1200) return notifyError(`GP가 부족합니다! (필요: 1,200 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
-        state.gpBalance -= 1200;
-        queueGpDelta(-1200);
-        const tax = payLordTaxIfLandless(1200, "shop_tax");
+        if (state.gpBalance < 12000) return notifyError(`GP가 부족합니다! (필요: 12,000 GP / 보유: ${Math.floor(state.gpBalance).toLocaleString()} GP)`);
+        state.gpBalance -= 12000;
+        queueGpDelta(-12000);
+        const tax = payLordTaxIfLandless(12000, "shop_tax");
         p.hasHorseReins = true;
         p.mounted = true;
         state.horseDistAccM = 0;
         renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 GP)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 1200, "mount");
+        notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 GP)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}GP` : ""}`, 12000, "mount");
       };
 
       body.querySelectorAll("[data-equip]").forEach((btn) => {
@@ -4254,9 +4141,9 @@ export function initMyWorld() {
           <div>📜 무기 마법서: <strong style="color:#f97316;">${p.consumables.weaponScroll || 0}장</strong> · 🛡️ 갑옷 마법서: <strong style="color:#38bdf8;">${p.consumables.armorScroll || 0}장</strong></div>
           <div>💎 마정석(공성병기·부활 전용 / <strong>몬스터 사냥으로만 획득</strong>): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
-            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (90GP)</button>
-            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (90GP)</button>
-            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (150GP)</button>
+            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900GP)</button>
+            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900GP)</button>
+            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (1,500GP)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모)
@@ -4282,26 +4169,26 @@ export function initMyWorld() {
       `;
 
       $("buyWScrollBtn").onclick = () => {
-        if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
-        state.gpBalance -= 90;
-        queueGpDelta(-90);
-        payLordTaxIfLandless(90, "shop_tax");
+        if (state.gpBalance < 900) return showBanner("GP가 부족합니다 (900 GP 필요)");
+        state.gpBalance -= 900;
+        queueGpDelta(-900);
+        payLordTaxIfLandless(900, "shop_tax");
         p.consumables.weaponScroll = (p.consumables.weaponScroll || 0) + 3;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyAScrollBtn").onclick = () => {
-        if (state.gpBalance < 90) return showBanner("GP가 부족합니다 (90 GP 필요)");
-        state.gpBalance -= 90;
-        queueGpDelta(-90);
-        payLordTaxIfLandless(90, "shop_tax");
+        if (state.gpBalance < 900) return showBanner("GP가 부족합니다 (900 GP 필요)");
+        state.gpBalance -= 900;
+        queueGpDelta(-900);
+        payLordTaxIfLandless(900, "shop_tax");
         p.consumables.armorScroll = (p.consumables.armorScroll || 0) + 3;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
-        if (state.gpBalance < 150) return showBanner("GP가 부족합니다 (150 GP 필요)");
-        state.gpBalance -= 150;
-        queueGpDelta(-150);
-        payLordTaxIfLandless(150, "shop_tax");
+        if (state.gpBalance < 1500) return showBanner("GP가 부족합니다 (1,500 GP 필요)");
+        state.gpBalance -= 1500;
+        queueGpDelta(-1500);
+        payLordTaxIfLandless(1500, "shop_tax");
         p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
@@ -4586,7 +4473,7 @@ export function initMyWorld() {
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
               <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp} GP${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp.toLocaleString()} GP${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
           </div>
         `;
       }).join("");
@@ -5133,15 +5020,9 @@ export function initMyWorld() {
   };
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      flushGpDeltaToDb(true);
-      syncProfileToSupabase();
-    }
+    if (document.hidden) flushGpDeltaToDb(true);
   });
-  window.addEventListener("pagehide", () => {
-    flushGpDeltaToDb(true);
-    syncProfileToSupabase();
-  });
+  window.addEventListener("pagehide", () => flushGpDeltaToDb(true));
 
   // ============================================================
   // Global Gear Marketplace & Live Trade Ad Broadcast (글로벌 장비 거래소)
@@ -5621,7 +5502,7 @@ export function initMyWorld() {
     }
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = "📡 GPS 위치 확인 중..."; }
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
+      (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         state.gps.lat = lat;
@@ -5630,17 +5511,15 @@ export function initMyWorld() {
         state.gps.active = true;
 
         const loaded = loadLocal();
-        if (btnEl) btnEl.textContent = "☁️ 계정 캐릭터 동기화 중...";
-        await trySupabaseAuth();
-
         const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-        if ((!loaded && !state.player?.created) || ownedCount === 0) {
+        if (!loaded || ownedCount === 0) {
           state.pos.lat = lat;
           state.pos.lng = lng;
         }
         $("gpsGateModal").classList.remove("open");
+        trySupabaseAuth();
 
-        if (!state.player?.created) {
+        if (!loaded || !state.player?.created) {
           openCharCreateModal();
         } else {
           startWorldAfterChar();

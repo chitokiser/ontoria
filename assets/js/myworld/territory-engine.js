@@ -116,9 +116,10 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   dragon: {
-    tier: 4, name: "T4 고대 드래곤", hp: 37000, atk: 1200, def: 200, exp: 1750, gold: 1120, gp: 110, size: 56, isBoss: true,
-    path: `${IMG_ROOT}worldmap/monsters/dragon/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle", frames: 6 }, walk: { prefix: "fly", frames: 6 }, attack: { prefix: "attak", frames: 6 }, hit: { prefix: "attak", frames: 3 }, death: { prefix: "idle", frames: 6 } }
+    tier: 4, name: "T4 고대 드래곤", hp: 37000, atk: 1200, def: 200, exp: 1750, gold: 1120, gp: 110, size: 84, isBoss: true,
+    // Sketchfab "Black Dragon with idle animation" 3D 렌더 (assets/images/worldmap/monsters/dragon_black/CREDITS.md)
+    path: `${IMG_ROOT}worldmap/monsters/dragon_black/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 8 }, walk: { prefix: "idle_", frames: 8 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "idle_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   shadow_master: {
     tier: 5, name: "T5 그림자 군주", hp: 56000, atk: 1520, def: 250, exp: 2700, gold: 1800, gp: 170, size: 58, isBoss: true,
@@ -142,27 +143,27 @@ export const TIER_MONSTERS = {
 
 export const MAX_TOWERS_PER_TILE = 20;
 
-// 영지당 건설 제한 및 비용 (GP) — 타워 영지당 합산 20개 이하(사거리 30m), 영지 상점 제거, 무역항 1/10 누적 배당
+// 영지당 건설 제한 및 비용 (GP) — 전체 물가 ×10 상향 · 타워 영지당 합산 20개 이하(사거리 30m)
 export const STRUCTURE_SPECS = {
-  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 1000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 1,000 GP 묘목 구매 시 기존 모든 돈나무 +100 GP씩 성장(최대 +10,000 GP 상한 · 1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
-  MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 500,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
-  HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 800,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
-  ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 20, costGp: 300,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 원거리 사격 (방어 타워 영지당 합산 최대 20개)" },
-  CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 20, costGp: 450,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 광역 포격 (방어 타워 영지당 합산 최대 20개)" },
-  GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 350,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
-  GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
-  GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 650,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
-  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 900,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
-  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 1200, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
+  TREE:          { type: "TREE",          name: "돈나무 묘목",     icon: "🌳", maxPerTile: 50, costGp: 10000, gpPerMin: 0,   goldPerMin: 0,   desc: "상점 10,000 GP 묘목 구매 시 기존 모든 돈나무 +1,000 GP씩 성장(최대 +10,000 GP 상한 · 1~11단계) · 클릭 후 수확 시 GP 획득 및 나무 삭제!" },
+  MINE:          { type: "MINE",          name: "금광",            icon: "⛏️", maxPerTile: 4,  costGp: 5000,  gpPerMin: 6.5, goldPerMin: 140, desc: "매장량 5,000~500,000 GP 랜덤 · 광부 최대 20명 (1인 하루 1/2000 채굴)" },
+  HARBOR:        { type: "HARBOR",        name: "무역 항구",       icon: "⚓", maxPerTile: 2,  costGp: 8000,  gpPerMin: 0,   goldPerMin: 0,   desc: "분당 고정수익 없음 · 신규 항구/선박 건조 시 금액의 1/10 GP가 기존 항구 배당으로 누적!" },
+  ARCHER:        { type: "ARCHER",        name: "아처 타워",       icon: "🏹", maxPerTile: 20, costGp: 3000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 180, cooldownMs: 1800, rangeM: 30, desc: "사거리 30m 원거리 사격 (방어 타워 영지당 합산 최대 20개)" },
+  CANNON:        { type: "CANNON",        name: "캐논 타워",       icon: "💣", maxPerTile: 20, costGp: 4500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 520, cooldownMs: 3600, rangeM: 30, desc: "사거리 30m 광역 포격 (방어 타워 영지당 합산 최대 20개)" },
+  GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 3500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
+  GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 5000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
+  GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 6500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
+  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 9000,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
 };
 
 // 돈나무 성장 정책:
 // - 신규 영지 점령으로 자동 설치되는 기본 돈나무는 기존 나무를 성장시키지 않음
-// - 나를 포함한 누군가가 상점에서 1,000 GP로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +100 GP씩 성장
+// - 나를 포함한 누군가가 상점에서 10,000 GP로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +1,000 GP씩 성장
 export const MINE_RESERVE_MIN_GP = 5000;
 export const MINE_RESERVE_MAX_GP = 500000;
 export const MAX_MINERS_PER_MINE = 20;
-export const MINER_HIRE_COST_GP = 250;
+export const MINER_HIRE_COST_GP = 2500;
 export const MINER_DAILY_FRACTION = 1 / 2000; // 광부 1명당 하루 매장량의 1/2000 채굴
 
 export function rollMineReserveGp() {
@@ -204,22 +205,22 @@ export function getGuardStats(guardStruct) {
   const lv = Math.max(1, Math.min(MAX_GUARD_LEVEL, Number(guardStruct?.level || 1)));
   const t = guardStruct?.type || "GUARD";
   if (t === "GUARD_AXE") {
-    return { level: lv, dmg: 225 + (lv - 1) * 95, maxHp: 1750 + (lv - 1) * 650, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 260 + lv * 180, visualTier: 2 };
+    return { level: lv, dmg: 225 + (lv - 1) * 95, maxHp: 1750 + (lv - 1) * 650, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2600 + lv * 1800, visualTier: 2 };
   }
   if (t === "GUARD_PALADIN") {
-    return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 2600 + (lv - 1) * 900, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 320 + lv * 200, visualTier: 3 };
+    return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 2600 + (lv - 1) * 900, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 3200 + lv * 2000, visualTier: 3 };
   }
   if (t === "MOBILE_CANNON") {
-    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 1800 + (lv - 1) * 600, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 400 + lv * 250, visualTier: 0 };
+    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 1800 + (lv - 1) * 600, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 4000 + lv * 2500, visualTier: 0 };
   }
   if (t === "CATAPULT") {
-    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 2200 + (lv - 1) * 700, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 500 + lv * 300, visualTier: 0 };
+    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 2200 + (lv - 1) * 700, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 5000 + lv * 3000, visualTier: 0 };
   }
   return {
     level: lv,
     dmg: 145 + (lv - 1) * 75,
     maxHp: 1400 + (lv - 1) * 550,
-    upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 200 + lv * 150,
+    upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2000 + lv * 1500,
     visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
   };
 }
@@ -248,7 +249,7 @@ export function getCombatStructureStats(s) {
       level: lv,
       dmg: Math.round((spec.dmg || 220) * (1 + (lv - 1) * 0.28)),
       maxHp: 16000 + (lv - 1) * 5500,
-      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 280 + lv * 200,
+      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2800 + lv * 2000,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };
   } else {
@@ -257,7 +258,7 @@ export function getCombatStructureStats(s) {
       level: lv,
       dmg: Math.round((spec.dmg || 110) * (1 + (lv - 1) * 0.28)),
       maxHp: 12000 + (lv - 1) * 4200,
-      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 200 + lv * 150,
+      upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2000 + lv * 1500,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };
   }
@@ -345,20 +346,20 @@ export function rollMonsterDrop(tier = 1) {
   }
   return drops;
 }
-export const TREE_PURCHASE_COST_GP = 1000;
-export const TREE_GROWTH_PER_PURCHASE_GP = 100;
+export const TREE_PURCHASE_COST_GP = 10000;
+export const TREE_GROWTH_PER_PURCHASE_GP = 1000;
 export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 성장 상한선 10,000 GP
-export const HARBOR_GROWTH_PER_BUILD_GP = 150;
-const TREE_STAGE_GROWTH_GP = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
+export const HARBOR_GROWTH_PER_BUILD_GP = 1500;
+const TREE_STAGE_GROWTH_GP = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
 
 export const MAX_SHIPS_PER_HARBOR = 20;
-export const TRADE_SHIP_COST_GP = 300;
-export const FISHING_BOAT_COST_GP = 180;
+export const TRADE_SHIP_COST_GP = 3000;
+export const FISHING_BOAT_COST_GP = 1800;
 export const MAX_CASTLE_LEVEL = 10;
 
 export function getCastleUpgradeCostGp(castleLevel = 1) {
   if (castleLevel >= MAX_CASTLE_LEVEL) return 0;
-  return 500 + castleLevel * 400;
+  return (500 + castleLevel * 400) * 10;
 }
 
 export function upgradeCastleOnTile(state, tileKey, myOwnerId) {
