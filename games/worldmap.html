@@ -554,7 +554,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.126</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.127</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -606,9 +606,9 @@
 
   <!-- Top-Right GP Pill & Vertical Tool Dock -->
   <div class="hud-tr">
-    <div class="gp-pill">
-      <span>🪙 <span id="myGpVal">2,500</span> GP</span>
-      <small id="incomeRateVal">+0 GP/분 · 🌳0 ⛏️0 ⚓0</small>
+    <div class="gp-pill" title="마이월드 골드 (게임 종료 후 마이페이지에서 GP로 환전 가능)">
+      <span>🪙 <span id="myGpVal">0</span> 골드</span>
+      <small id="incomeRateVal">+0 골드/분 · 🌳0 ⛏️0 ⚓0</small>
     </div>
     <div class="tool-dock">
       <a href="../games.html" id="exitHubBtn" class="round-btn" title="GP 정산 후 게임 허브로 나가기">✕</a>
@@ -814,7 +814,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.126";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.127";
     initMyWorld();
   </script>
   <script src="../assets/js/game-fullscreen.js" defer></script>

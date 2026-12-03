@@ -274,6 +274,37 @@
         </div>
       </section>
 
+      <!-- 2.4. My World In-Game Gold <-> ONETORIA GP Exchange -->
+      <section class="mp-card gold" id="myworldGoldCard">
+        <div class="mp-sec-title">
+          <span>🗺️ 마이월드 골드 ↔ ONETORIA GP 환전 <span class="font-mono text-gold" style="font-size:0.76rem; font-weight:700;">1 골드 = 1 GP</span></span>
+          <a href="./games/worldmap.html" class="btn btn-ghost btn-sm" style="font-size:0.74rem;">🗺️ 마이월드 접속 →</a>
+        </div>
+        <p style="font-size:0.78rem; color:var(--text-secondary); line-height:1.55; margin:0 0 12px;">
+          마이월드 게임 내 화폐는 <strong>골드(최초 0 골드 시작)</strong>입니다. 게임이 끝난 뒤 여기서 모은 <strong>골드를 GP로 전환</strong>하거나, 필요한 만큼 <strong>GP를 골드로 충전</strong>할 수 있습니다. (모든 환전은 거래 원장에 100% 정확 기록)
+        </p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; background:rgba(250,204,21,0.08); border:1px solid rgba(250,204,21,0.3); margin-bottom:12px;">
+          <span style="font-size:0.84rem; color:var(--text-secondary);">마이월드 보유 골드 (<span id="mwCharLabel">-</span>)</span>
+          <strong class="font-mono text-gold" id="mwGoldBal" style="font-size:1.15rem;">0 골드</strong>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label style="font-size:0.78rem; color:var(--text-secondary);">🪙 마이월드 골드 → GP 전환</label>
+            <input class="form-control font-mono" id="mwGoldToGpInput" type="number" min="1" step="1" placeholder="전환할 골드 입력" />
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-gold" type="button" id="mwGoldToGpBtn" style="flex:1;">골드 → GP 전환</button>
+              <button class="btn btn-cyan-outline" type="button" id="mwGoldToGpAllBtn">⚡ 전액</button>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label style="font-size:0.78rem; color:var(--text-secondary);">🔄 ONETORIA GP → 마이월드 골드 충전</label>
+            <input class="form-control font-mono" id="mwGpToGoldInput" type="number" min="1" step="1" placeholder="충전할 GP 입력" />
+            <button class="btn btn-cyan-outline" type="button" id="mwGpToGoldBtn" style="width:100%;">GP → 마이월드 골드 충전</button>
+          </div>
+        </div>
+        <div class="form-feedback" id="mwGoldFeedback" style="margin-top:8px;"></div>
+      </section>
+
       <!-- 2.5. Operator-confirmed OpenMMO stall purchase -> ONETORIA GP -->
       <section class="mp-card gold" id="mmoGoldCard">
         <div class="mp-sec-title">
@@ -743,6 +774,7 @@
       document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P + ${Math.floor(uAmtInit * usdtDepositExpRate).toLocaleString()} EXP`;
 
       document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
+      loadMyWorldGoldPanel();
       document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
       document.getElementById("mpPBal").textContent = `${pBal.toLocaleString()} P`;
       document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT` + (pLocked > 0 ? ` (잠금 ${pLocked.toLocaleString()} P)` : "");
@@ -1749,6 +1781,61 @@
         onChange: () => { if (currentUser) loadMyPage(); }
       }))
       .catch((err) => console.warn("missions load failed", err));
+    let currentMwGold = 0;
+    async function loadMyWorldGoldPanel() {
+      if (!currentUser) return;
+      try {
+        const { data } = await supabase
+          .from("myworld_players")
+          .select("char_name, level, gold_balance")
+          .eq("user_id", currentUser.id)
+          .maybeSingle();
+        currentMwGold = Math.max(0, Number(data?.gold_balance || 0));
+        const lbl = document.getElementById("mwCharLabel");
+        const bal = document.getElementById("mwGoldBal");
+        if (lbl) lbl.textContent = data?.char_name ? `${data.char_name} LV.${data.level || 1}` : "미생성";
+        if (bal) bal.textContent = `${currentMwGold.toLocaleString()} 골드`;
+      } catch (_) {}
+    }
+
+    async function runMyWorldExchange(rpcName, amount) {
+      const fb = document.getElementById("mwGoldFeedback");
+      const val = Math.floor(Number(amount || 0));
+      if (!Number.isFinite(val) || val < 1) {
+        if (fb) { fb.style.color = "#fca5a5"; fb.textContent = "⛔ 1 이상의 수량을 입력하세요."; }
+        return;
+      }
+      if (fb) { fb.style.color = "#38bdf8"; fb.textContent = "⏳ 환전 처리 중..."; }
+      const { data, error } = await supabase.rpc(rpcName, { p_amount: val });
+      if (error || !data?.ok) {
+        if (fb) { fb.style.color = "#fca5a5"; fb.textContent = `⛔ ${data?.error || error?.message || "환전 실패"}`; }
+        return;
+      }
+      if (fb) {
+        fb.style.color = "#6ee7b7";
+        fb.textContent = rpcName === "myworld_exchange_gold_to_gp"
+          ? `✅ ${val.toLocaleString()} 골드 → ${val.toLocaleString()} GP 전환 완료! (잔여 골드: ${Number(data.goldBalance).toLocaleString()} / 보유 GP: ${Number(data.gpBalance).toLocaleString()})`
+          : `✅ ${val.toLocaleString()} GP → ${val.toLocaleString()} 마이월드 골드 충전 완료! (보유 골드: ${Number(data.goldBalance).toLocaleString()} / 잔여 GP: ${Number(data.gpBalance).toLocaleString()})`;
+      }
+      await loadMyWorldGoldPanel();
+      if (typeof loadDashboard === "function") await loadDashboard();
+    }
+
+    document.getElementById("mwGoldToGpBtn")?.addEventListener("click", () => {
+      runMyWorldExchange("myworld_exchange_gold_to_gp", document.getElementById("mwGoldToGpInput")?.value);
+    });
+    document.getElementById("mwGoldToGpAllBtn")?.addEventListener("click", () => {
+      if (currentMwGold < 1) {
+        const fb = document.getElementById("mwGoldFeedback");
+        if (fb) { fb.style.color = "#fca5a5"; fb.textContent = "⛔ 전환할 마이월드 골드가 없습니다."; }
+        return;
+      }
+      runMyWorldExchange("myworld_exchange_gold_to_gp", currentMwGold);
+    });
+    document.getElementById("mwGpToGoldBtn")?.addEventListener("click", () => {
+      runMyWorldExchange("myworld_exchange_gp_to_gold", document.getElementById("mwGpToGoldInput")?.value);
+    });
+
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>

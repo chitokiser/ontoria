@@ -202,7 +202,7 @@ export function initMyWorld() {
     authenticated: false,
     isAdmin: false,
     userId: "local_player",
-    gpBalance: 2500, // Starter GP for local/guest play; overridden by Supabase economy_accounts when signed in
+    gpBalance: 0, // 마이월드 인게임 화폐 = 골드(최초 접속 0 골드 · 게임 종료 후 마이페이지에서 GP로 환전)
     globalTreeCount: 12,
     globalTreePoolPerTree: 0,
     globalHarborPoolGp: 0,
@@ -296,54 +296,44 @@ export function initMyWorld() {
   }
 
   /**
-   * 멱등키(tx_id) 기반 배치 정산 RPC (20초 주기 또는 ±100 GP 변동 또는 퇴장/입장 복구 시)
+   * 마이월드 인게임 골드(myworld_players.gold_balance) 동기화
+   * - 게임 중에는 economy_accounts.gp_balance를 직접 건드리지 않으며,
+   * - 게임 종료 후 마이페이지에서 마이월드 골드 ↔ ONETORIA GP를 정확히 환전합니다!
    */
   async function flushGpDeltaToDb(force = false, closeSession = false) {
     if (!state.authenticated || !supabase) return;
     if (gpFlushInFlight && !force) return;
     const now = Date.now();
     const myEntries = getMyPendingJournalEntries();
-    const netSum = myEntries.reduce((acc, e) => acc + Number(e.delta || 0), 0);
-    if (myEntries.length === 0 && !closeSession) return;
-    if (!force && !closeSession && now - state.lastGpFlushAt < 20000 && Math.abs(netSum) < 100) return;
+    if (myEntries.length === 0 && !force && !closeSession) return;
+    if (!force && !closeSession && now - state.lastGpFlushAt < 15000) return;
 
     gpFlushInFlight = true;
     state.lastGpFlushAt = now;
-    const batch = myEntries.slice(0, 120);
-    const batchIds = new Set(batch.map((e) => e.tx_id));
+    const curGold = Math.max(0, Math.floor(Number(state.gpBalance || 0)));
     try {
-      const { data, error } = await supabase.rpc("myworld_settle_gp_batch", {
-        p_session_id: state.gpSessionId,
-        p_entries: batch,
-        p_close_session: Boolean(closeSession)
+      const { data, error } = await supabase.rpc("myworld_save_gold_balance", {
+        p_gold_balance: curGold
       });
       if (!error && data?.ok) {
-        // 정산 완료된 tx_id를 로컬 저널에서 제거
-        state.gpJournal = (state.gpJournal || []).filter((e) => !batchIds.has(e.tx_id));
+        state.gpJournal = [];
+        state.pendingGpDelta = 0;
         saveGpJournalToStorage();
-        const remainNet = getMyPendingJournalEntries().reduce((acc, e) => acc + Number(e.delta || 0), 0);
-        state.pendingGpDelta = remainNet;
-        if (typeof data.gpBalance === "number") {
-          state.gpBalance = Math.max(0, Number(data.gpBalance) + remainNet);
-          updateHUD();
-        }
       }
     } catch (_) {
-      // 실패 시 로컬 저널에 그대로 남아 다음 주기/재접속 시 자동 복구됨
     } finally {
       gpFlushInFlight = false;
     }
   }
 
   /**
-   * 정산 없이 바로 탭 닫기 / 모바일 백그라운드 전환 시 브라우저 종료 후에도 끝까지 전송 보장 (keepalive fetch)
+   * 정산 없이 바로 탭 닫기 / 모바일 백그라운드 전환 시 골드 잔액 끝까지 저장 (keepalive fetch)
    */
   function keepaliveFlushGpExit(closeSession = true) {
     if (!state.authenticated || !state.accessToken || !supabaseConfig?.url || !supabaseConfig?.anonKey) return;
-    const batch = getMyPendingJournalEntries().slice(0, 120);
-    if (batch.length === 0 && !closeSession) return;
+    const curGold = Math.max(0, Math.floor(Number(state.gpBalance || 0)));
     try {
-      fetch(`${supabaseConfig.url}/rest/v1/rpc/myworld_settle_gp_batch`, {
+      fetch(`${supabaseConfig.url}/rest/v1/rpc/myworld_save_gold_balance`, {
         method: "POST",
         keepalive: true,
         headers: {
@@ -351,11 +341,7 @@ export function initMyWorld() {
           "apikey": supabaseConfig.anonKey,
           "Authorization": `Bearer ${state.accessToken}`
         },
-        body: JSON.stringify({
-          p_session_id: state.gpSessionId,
-          p_entries: batch,
-          p_close_session: Boolean(closeSession)
-        })
+        body: JSON.stringify({ p_gold_balance: curGold })
       }).catch(() => {});
     } catch (_) {}
   }
@@ -408,7 +394,7 @@ export function initMyWorld() {
       if (!raw || !raw.player) return false;
       state.localSavedUserId = raw.userId || null;
       state.localSavedAt = Number(raw.savedAt || 0);
-      state.gpBalance = Number(raw.gpBalance ?? 2500);
+      state.gpBalance = Math.max(0, Number(raw.gpBalance ?? 0));
       state.globalTreeCount = Number(raw.globalTreeCount ?? 12);
       state.globalTreePoolPerTree = Number(raw.globalTreePoolPerTree ?? 0);
       state.globalHarborPoolGp = Number(raw.globalHarborPoolGp ?? 0);
@@ -1075,33 +1061,19 @@ export function initMyWorld() {
         showBanner("👑 ADMIN 전지구 모드 활성화! 지구상 모든 영지 시야 개방 · 무제한 이동 · 전지구 워프 가능", 5500);
       }
 
-      // 1) 이전 강제 종료로 미정산된 로컬 GP 저널이 있다면 입장 직후 최우선 멱등 정산 복구!
-      if (getMyPendingJournalEntries().length > 0) {
-        await flushGpDeltaToDb(true, false);
-      }
-      // 2) 새 GP 세션 개시 및 서버 DB 최신 잔액(Single Source of Truth) 동기화
-      const { data: sessData } = await supabase.rpc("myworld_open_gp_session", {
-        p_session_id: state.gpSessionId
-      });
-      if (sessData?.ok && typeof sessData.gpBalance === "number") {
-        state.gpBalance = Number(sessData.gpBalance);
-      } else {
-        const { data: acct } = await supabase
-          .from("economy_accounts")
-          .select("gp_balance")
-          .eq("user_id", state.userId)
-          .maybeSingle();
-        if (acct && typeof acct.gp_balance === "number") {
-          state.gpBalance = Number(acct.gp_balance);
-        }
-      }
-
-      // PC ↔ 모바일 단일 캐릭터 클라우드 동기화 (같은 구글 계정 = 1개 캐릭터!)
+      // PC ↔ 모바일 단일 캐릭터 + 인게임 골드(gold_balance, 최초 0 골드) 클라우드 동기화
+      // (게임 중에는 economy_accounts GP를 건드리지 않고, 마이페이지에서 골드 ↔ GP 환전!)
       const { data: cloudRow } = await supabase
         .from("myworld_players")
         .select("*")
         .eq("user_id", state.userId)
         .maybeSingle();
+
+      if (cloudRow && typeof cloudRow.gold_balance === "number") {
+        state.gpBalance = Math.max(0, Number(cloudRow.gold_balance));
+      } else {
+        state.gpBalance = 0; // 최초 접속 시 0 골드 시작!
+      }
 
       const sameLocalUser = !state.localSavedUserId || state.localSavedUserId === "local_player" || state.localSavedUserId === state.userId;
       if (cloudRow && cloudRow.char_name) {
@@ -4205,7 +4177,7 @@ export function initMyWorld() {
     $("hudTerrCount").textContent = `🏰 영지 ${ownedCount}개`;
 
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
-    $("incomeRateVal").textContent = `+${inc.gpPerMin} GP/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
+    $("incomeRateVal").textContent = `+${inc.gpPerMin} 골드/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
     const gCnt = state.player.consumables?.greenPotion || 0;
