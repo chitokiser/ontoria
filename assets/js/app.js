@@ -804,7 +804,7 @@ async function handleAuthUser(user) {
     updateVaultMyBalance(user.id);
     const afterLogin = consumeAfterLogin();
     if (afterLogin) {
-      showToast("🔓 금고로 이동합니다...");
+      showToast(afterLogin.includes("worldmap") || afterLogin.includes("myworld") ? "🗺️ 마이월드로 돌아갑니다..." : "🔓 금고로 이동합니다...");
       setTimeout(() => { window.location.href = afterLogin; }, 400);
     }
   } else {
@@ -874,7 +874,8 @@ function consumeAfterLogin() {
     if (!url || Date.now() - Number(at || 0) > AFTER_LOGIN_TTL_MS) return null;
     // 같은 사이트의 마이페이지로만 이동 허용
     const target = new URL(url, window.location.origin);
-    if (target.origin !== window.location.origin || !/^\/mypage(\.html)?$/.test(target.pathname)) return null;
+    // 같은 사이트의 마이페이지·마이월드(게임/랜딩)로만 이동 허용
+    if (target.origin !== window.location.origin || !/^\/(mypage|myworld|games\/worldmap)(\.html)?$/.test(target.pathname)) return null;
     return target.pathname + target.search + target.hash;
   } catch (_) {
     return null;
@@ -1040,6 +1041,13 @@ function initVault() {
   // 마이페이지 게스트 화면에서 넘어온 경우 로그인 창 자동 오픈
   const params = new URLSearchParams(window.location.search);
   if (params.get("login") === "1") {
+    // ?next=/games/worldmap.html — 로그인 후 원래 보던 게임으로 돌아가기
+    const next = params.get("next");
+    if (next && next.startsWith("/")) rememberAfterLogin(next);
+    if (currentUser && next) {
+      const to = consumeAfterLogin();
+      if (to) { window.location.href = to; return; }
+    }
     setTimeout(() => document.getElementById("authOpenBtn")?.click(), 300);
   }
 

@@ -693,6 +693,22 @@ export function initMyWorld() {
     SFX.alarm();
   }
 
+  const ownerFlagCache = new Map(); // owner_id → { preset, image, at }
+  async function refreshOwnerFlagCache(ownerIds) {
+    if (!supabase) return;
+    const now = Date.now();
+    const need = Array.from(new Set((ownerIds || []).filter((id) => id && id !== state.userId && /^[0-9a-f-]{36}$/i.test(String(id)))))
+      .filter((id) => !ownerFlagCache.has(id) || now - ownerFlagCache.get(id).at > 30000);
+    if (need.length === 0) return;
+    try {
+      for (let i = 0; i < need.length; i += 80) {
+        const { data } = await supabase.from("myworld_players").select("user_id, flag_preset, flag_image").in("user_id", need.slice(i, i + 80));
+        (data || []).forEach((r) => ownerFlagCache.set(r.user_id, { preset: r.flag_preset || null, image: r.flag_image || null, at: now }));
+      }
+      need.forEach((id) => { if (!ownerFlagCache.has(id)) ownerFlagCache.set(id, { preset: null, image: null, at: now, none: true }); });
+    } catch (_) {}
+  }
+
   async function syncPublicTerritoriesAndAlerts() {
     if (!supabase) return;
     try {
@@ -716,6 +732,16 @@ export function initMyWorld() {
       (globalRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
       (localRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
       const pubTerrs = Array.from(pubTerrMap.values());
+      // 🚩 상대 영주 깃발: 영주 본인 프로필(myworld_players)의 최신 깃발을 우선 적용 (v0.168)
+      //    — 깃발을 바꾸면 프로필에는 바로 저장되지만 영지 행에는 늦게/누락 반영되는 경우가 있어 다른 유저 화면에서 옛 깃발이 보이던 문제
+      await refreshOwnerFlagCache(pubTerrs.map((r) => r.owner_id));
+      pubTerrs.forEach((r) => {
+        const of = ownerFlagCache.get(r.owner_id);
+        if (of && !of.none && r.owner_id !== state.userId) {
+          r.flag_preset = of.preset || r.flag_preset;
+          r.flag_image = of.image || null;
+        }
+      });
 
       let lostTileAlert = null;
       const changedTerrKeys = [];
@@ -739,7 +765,8 @@ export function initMyWorld() {
               || existing.castleHp !== nextHp
               || existing.castleMaxHp !== nextMaxHp
               || existing.cityName !== (row.city_name || existing?.cityName || "")
-              || existing.flagPreset !== (row.flag_preset || "🚩");
+              || existing.flagPreset !== (row.flag_preset || "🚩")
+              || (existing.flagImage || null) !== (row.flag_image || null);
             state.territories[row.tile_key] = {
               ...(existing || {}),
               tileKey: row.tile_key,
@@ -884,6 +911,10 @@ export function initMyWorld() {
     if (!row || !row.user_id || !state.player?.created) return;
     if (row.user_id === state.userId) return; // PvP 피격은 myworld_combat_logs 실시간 이벤트로 정확히 수신!
     if (row.last_lat == null || row.last_lng == null) return;
+    if (row.extra_state && typeof row.extra_state === "object") {
+      row = { ...row, dragon_mounted: row.extra_state.dragonMounted === true };
+      delete row.extra_state; // 실시간 행의 큰 확장 데이터는 보관하지 않음
+    }
     const idx = state.otherPlayers.findIndex((p) => p.user_id === row.user_id);
     if (idx >= 0) {
       const prev = state.otherPlayers[idx];
@@ -1092,13 +1123,15 @@ export function initMyWorld() {
 
       // 최근 90초 이내 활동 중인 다른 실제 유저 조회
       const cutoff = new Date(Date.now() - 90000).toISOString();
-      const { data: others } = await supabase
+      const othersQuery = (cols) => supabase
         .from("myworld_players")
-        .select("user_id, char_name, level, hp, max_hp, last_lat, last_lng, is_mounted, updated_at")
+        .select(cols)
         .neq("user_id", state.userId)
         .gte("updated_at", cutoff)
         .not("last_lat", "is", null)
         .limit(40);
+      let { data: others, error: othersErr } = await othersQuery("user_id, char_name, char_class, gender, level, hp, max_hp, last_lat, last_lng, is_mounted, dragon_mounted:extra_state->dragonMounted, updated_at");
+      if (othersErr) ({ data: others } = await othersQuery("user_id, char_name, level, hp, max_hp, last_lat, last_lng, is_mounted, updated_at"));
 
       if (Array.isArray(others)) mergeOtherPlayersList(others);
     } catch (_) {}
@@ -1121,20 +1154,34 @@ export function initMyWorld() {
       const isMoving = distMeters(lat, lng, op.last_lat, op.last_lng) > 3;
       if (isMoving) op.rideDir = getMoveDirection(op.last_lat - lat, op.last_lng - lng);
       const opDir = op.rideDir || (op.flip ? "left" : "right");
+      const opLook = { charClass: op.char_class || "valkyrie_knight", gender: op.gender || "female" };
+      const opDragon = op.dragon_mounted === true || op.dragon_mounted === "true";
       const imgUrl = op.is_mounted
         ? getRideFrameUrl(opDir, isMoving, animTick)
         : getSpriteFrameUrl(ASSETS.valkyrie, isMoving ? "run" : "idle", animTick);
       const sz = op.is_mounted ? 60 : 42;
       const flipStyle = (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
       const opChamp = getSeasonChampion(op.user_id);
-      const html = `
+      // 🐉 상대가 드래곤 탑승 중이면 드래곤 + 기수로 표시 (v0.168)
+      const dragonHtml = opDragon ? `
+        <div class="wm-marker dragon-mount-marker">
+          <div class="wm-hp-bar" style="width:56px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
+          <div class="dragon-mount${op.flip ? " flip" : ""}">
+            <img class="dragon-body" src="${getDragonMountFrameUrl(animTick)}" alt="드래곤" />
+            <img class="dragon-rider" src="${getDragonRiderUrl(opLook) || getSpriteFrameUrl(ASSETS.valkyrie, "idle", animTick)}" alt="기수" onerror="this.onerror=null;this.classList.add('fallback');" />
+          </div>
+          <div class="wm-name-plate boss">🐉 ${opChamp ? opChamp.title + " " : ""}${op.char_name} LV.${op.level || 1}</div>
+        </div>` : "";
+      const html = dragonHtml || `
         <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
           <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
           <div class="wm-name-plate boss">${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : "⚔️ "}${op.char_name} LV.${op.level || 1}</div>
         </div>
       `;
-      const icon = L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
+      const icon = opDragon
+        ? L.divIcon({ className: "", html, iconSize: [104, 92], iconAnchor: [52, 72] })
+        : L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
       const existing = otherPlayerMarkers.get(op.user_id);
       if (existing) {
         existing.setLatLng([lat, lng]);
@@ -1930,6 +1977,8 @@ export function initMyWorld() {
     lastPlayerVisualMode = null;
     updateHUD();
     saveLocal();
+    // 다른 유저 화면에도 드래곤 탑승/하차가 바로 보이도록 서버에 즉시 반영 (v0.168)
+    syncProfileToSupabase().then(() => syncLiveMultiplayerPresence(true)).catch(() => {});
   }
 
   // 드래곤 탑승 중 공격 = 화염 브레스 (연출 + 피해 배율 반환)
@@ -7199,6 +7248,7 @@ export function initMyWorld() {
           showBanner(`${p.flagPreset} 영주 깃발이 모든 내 성에 교체되었습니다!`);
           if (state.authenticated && supabase) {
             try { await supabase.rpc("myworld_update_flag", { p_flag_preset: p.flagPreset, p_flag_image: null }); } catch (_) {}
+            syncProfileToSupabase(); // 다른 유저는 영주 프로필의 깃발을 우선 표시하므로 즉시 저장
           }
         };
       });
@@ -7242,6 +7292,7 @@ export function initMyWorld() {
             showBanner(okMsg, 5500);
             if (state.authenticated && supabase) {
               try { await supabase.rpc("myworld_update_flag", { p_flag_preset: p.flagPreset || "🚩", p_flag_image: p.flagImage }); } catch (_) {}
+              syncProfileToSupabase();
             }
           };
           img.onerror = () => {
@@ -10077,8 +10128,28 @@ export function initMyWorld() {
           state.pos.lat = lat;
           state.pos.lng = lng;
         }
+        // 🔑 로그인 안 된 상태(모바일 새 브라우저·카톡/유튜브 인앱 브라우저 등)에서 캐릭터가 없으면
+        //    바로 생성 화면을 띄우지 않고, 로그인해서 기존 캐릭터를 불러올지 먼저 묻습니다.
+        if (!state.authenticated && !state.player?.created && !state.guestChosen) {
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = "📍 다시 확인"; }
+          if (msgEl) {
+            const next = encodeURIComponent("/games/worldmap.html");
+            msgEl.innerHTML = `
+              <strong style="color:#fde68a;">🔑 로그인되어 있지 않습니다</strong><br><br>
+              다른 기기(PC 등)에서 만든 캐릭터가 있다면 <strong>같은 계정으로 로그인</strong>하면 그대로 불러옵니다.<br>
+              <span style="color:#94a3b8;font-size:12px;">카카오톡·유튜브 등 앱 안의 브라우저는 로그인이 따로 저장됩니다. 크롬·사파리에서 여는 것을 권장합니다.</span><br><br>
+              <a href="../index.html?login=1&next=${next}" class="btn-primary" style="display:block;text-align:center;padding:12px;border-radius:10px;background:linear-gradient(135deg,#ffe07d,#f5c542);color:#1a1205;font-weight:900;text-decoration:none;margin-bottom:8px;">🔑 로그인하고 내 캐릭터 불러오기</a>
+              <button type="button" id="guestStartBtn" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#cbd5e1;font-weight:700;">처음이에요 · 새 캐릭터로 시작</button>`;
+            $("guestStartBtn").onclick = () => { state.guestChosen = true; $("gpsGateModal").classList.remove("open"); openCharCreateModal(); };
+          }
+          return;
+        }
+
         $("gpsGateModal").classList.remove("open");
 
+        if (!state.authenticated && state.player?.created) {
+          setTimeout(() => showBanner("🔑 로그인하지 않은 게스트 캐릭터로 플레이 중입니다. 같은 계정으로 로그인하면 다른 기기의 캐릭터를 불러옵니다.", 7000), 2500);
+        }
         if (!state.player?.created) {
           openCharCreateModal();
         } else {
