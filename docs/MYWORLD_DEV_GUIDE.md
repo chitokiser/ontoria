@@ -84,6 +84,22 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 - 전투 계산: `calcDerivedStats(player, isGpsLocalBuff, walkMult)` (`rpg-system.js`) — `atk = baseAtk × max(GPS?2:1, walkMult)`, `def = baseDef × walkMult`. 신규 전투 코드에서도 반드시 `getWalkBuffMult()`를 세 번째 인자로 넘기세요.
 - 한계: 거리·한도 판정은 클라이언트에서 이루어집니다. 서버 검증(RPC)이 필요해지면 `myworld_walk_reward` 사유의 골드 저널을 기준으로 일일 합계를 서버에서 다시 제한하세요.
 
+### 2.6 🐉 드래곤 고삐 (Dragon Mount) — v0.151, 적용자: Claude
+
+| 항목 | 규칙 | 코드 상수 (`myworld-app.js`) |
+| --- | --- | --- |
+| 구매 조건 | **영지 10개 이상** 보유한 영주만, 🧙‍♂️ 희귀 아이템 상인(`openRareMerchantModal`, 레이드 1시간 전~후 1시간 개장) 맨 위 `🐉 드래곤 고삐` 행에서 **💎 마정석 500개**로 구매 (`buyDragonReins`). 1회 구매로 영구 보유 | `DRAGON_MIN_TERRITORIES = 10`, `DRAGON_REINS_STONE_COST = 500` |
+| 탑승 | 하단 `🐉`(`#slotDragon`) 버튼으로 탑승/하차 (`setDragonMounted`). 말과 동시 탑승 불가(서로 자동 해제), 🚶 도보 원정 모드 중 탑승 불가, 사망 시 자동 하차 | — |
+| 속도 | **시속 100 km/h** (도보 20 × 5). 하늘을 날아 **깊은 물·얕은 물 영향 없음**(배 불필요), 초록 물약 배율은 적용하지 않음 | `DRAGON_SPEED_MULT = 5` |
+| 비용 | 비행 **10m당 10 골드** (사유 `myworld_dragon_ride`). 골드 부족 시 자동 하차 | `DRAGON_GOLD_PER_10M = 10` |
+| 화염 공격 | 탑승 중 몬스터·PvP·적 타워/경비대·캐슬·월드 보스 공격이 모두 **🔥 화염 브레스**(불덩이 투사체 + 폭발 연출, `dragonFireMult`) — **피해 ×1.5**, 사거리 **최소 20m**, 활 장착 시에도 **화살 소모 없음** | `DRAGON_FIRE_MULT = 1.5`, `DRAGON_FIRE_RANGE_M = 20` |
+| 공성 | 탑승한 채로 선전 포고·캐슬 공격·수비대 공격 모두 가능 | — |
+| 저장 | `player.hasDragonReins`, `player.dragonMounted` (서버 `extra_state`) | — |
+| 표시 | 내 캐릭터는 검은 드래곤(`monsters/dragon_black` 프레임) 위에 기수가 탄 모습, 공격 시 드래곤 공격 프레임. 다른 유저 화면에서는 아직 도보로 보임(실시간 위치 테이블에 탈것 종류 컬럼 없음) | — |
+
+- 💎 마정석 500개는 희귀 자원 정책(6.1)상 큰 소모처입니다. 가격·조건을 바꿀 때는 6.1 표와 9.1 변경 이력을 함께 갱신하세요.
+- 드래곤 스프라이트 원본(Sketchfab Black Dragon)의 라이선스·제작자 확인이 아직 필요합니다(`assets/images/worldmap/monsters/dragon_black/CREDITS.md`).
+
 ---
 
 ## 3. Google Maps 기반 수역 구분 (바다 · 강 · 호수 · 해안)
@@ -432,6 +448,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-04 | `v0.134` | 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 | 안전지대 부활 후 몬스터에게 재차 사망하는 문제 해결: **캐슬 중심 반경 100m(`CASTLE_SAFE_RADIUS_M = 100`)** 이내 몬스터 스폰·추격·접근·공격 전면 차단 + 내/동맹 캐슬 100m 에메랄드 안전지대 원형 표시 + 부활 시 주변 몬스터 즉시 120m 밖 밀어내기 적용 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.136` | 전 몬스터 23종 12티어(T1~T12) 체계 전면 개편 | 기존 5티어 체계를 **12티어(T1~T12)**로 세분화하여 23종 전 몬스터 재배치(T1~T11 각 2종 + T12 최종 보스 `바르칸 군주`) · 티어별 HP(`4.5K→850K`), ATK(`280→10,500`), DEF(`70→4,400`), EXP(`140→4,800`), 처치 골드(`12→500`), 보너스 골드 토큰(`20→850`), 마정석·강화서·보호서·단계별 장비 드롭 풀(`DROP_GEAR_BY_TIER` 1~12) 및 AI 캐슬 HP/수비대/이름표 색상(`t1~t12`) 전면 연동 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.137` | 선착순 독점 선전포고 & 길드 합동 공성권 (안 A) | ① Supabase `myworld_war_declarations` + Realtime + `myworld_declare_war` / `myworld_clear_war_declaration` RPC 구축 ② **선착순 독점 공성권(준비 10분 + 공성 30분):** 이미 선전포고·공성 중인 성에는 타 유저/타 길드의 중복 선전포고·공격·병기 소환 차단(`🔒 공성중 MM:SS` 표시) ③ **같은 길드원 합동 공성 공유:** 선전포고자와 같은 길드원은 동일 타이머를 공유해 함께 공성 및 병기 소환 가능 ④ 30분 만료 또는 점령 완료 시 잠금 자동 해제 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_war_declarations` |
+| 2026-12-04 | `v0.151` | 🐉 드래곤 고삐 (적용자: Claude) | 영지 10개 이상 영주 전용, 🧙‍♂️ 희귀 아이템 상인에게 💎 마정석 500개로 구매. 하단 🎒 버프 그룹 안 🐉 버튼 탑승 — 기수는 말 탈 때와 같은 3D 기마 자세(말만 숨긴 렌더, `assets/images/openmmo/dragonride/*.webp` 79종)로 드래곤 등에 앉음 — 시속 100km 비행(물 위 통과), 10m당 10 골드(부족 시 자동 하차), 탑승 중 모든 공격이 🔥 화염 브레스(피해 ×1.5 · 사거리 20m · 화살 소모 없음), 공성 가능, 말·도보 원정 모드와 동시 사용 불가. 상세 **2.6절** · 플레이 가이드 7번 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.148` | 🚶 도보 원정 모드 (적용자: Claude) | 하단 `🚶` 버튼으로 켜는 실제 걷기 모드 — 실시간 GPS 송신(`watchPosition`)으로 캐릭터가 실제 위치를 따라 이동, **공격력·방어력 ×2 → 원정 2km에 ×4**, **100m당 100 골드 · 하루 최대 10km(10,000 골드)**, 말 탑승 불가, 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격), **시속 20km 초과 구간 무효 + 1분 버프 중지**, 정확도 50m 초과 측정값 무시, 송신 45초 끊기면 버프 중지. 상세 규칙 **2.5절**, 초보자 가이드(🎯 미션 > 🌱 초보자 가이드)·플레이 가이드 6번 항목에 안내 | `assets/js/myworld/myworld-app.js`, `rpg-system.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.141` | 🏰 캐슬·아처타워·캐논타워 레벨별 이미지 (적용자: Claude) | Lv1~10 레벨업마다 지도 아이콘 교체 — Kenney Castle Kit(CC0) 부품을 레벨마다 더 높고 크게 조립해 Blender로 렌더, 포인트 색은 Lv1~3 목재 → 4~6 파랑 → 7~9 빨강 → 10 황금. 아이콘 크기도 레벨 따라 커짐(캐슬 78→104px, 타워 50→66px). 이미지 경로 `assets/images/worldmap/levels/{castle\|archer\|cannon}_lv{N}.webp`, 헬퍼 `getLevelBuildingImage(kind, level)` · `getLevelBuildingScale(level, max)` (`territory-engine.js`). 파손(wreck) 상태는 기존처럼 회색 필터 | `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `assets/images/worldmap/levels/*` |
 | 2026-12-04 | `v0.141` | 🌊 수로 데이터 Supabase 공유 캐시 (적용자: Claude) | Overpass에서 한 번 받은 타일(z15)의 지형 분류(`terrain`)와 물 좌표열(`paths`)을 `myworld_tile_water` 테이블에 저장해 모든 플레이어가 공유. 조회 순서 메모리/localStorage → Supabase(`myworld_tile_water_get`, 40ms 묶음 조회) → Overpass(성공 시 `myworld_tile_water_put`으로 저장, 로그인 유저만). 먼저 저장된 값 유지(first-write-wins), 180일 지난 값만 갱신. Overpass 실패·부분 실패 응답은 저장 안 함. SQL 미배포 시 자동으로 기존 Overpass 방식 유지 | `supabase/myworld_tile_water.sql`, `assets/js/myworld/tile-math.js`, `myworld-app.js` |

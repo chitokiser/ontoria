@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle } from "./openmmo-ui.js?v=9";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl } from "./openmmo-ui.js?v=10";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -129,7 +129,7 @@ function playTone(freq, dur = 0.08, type = "sine", vol = 0.12, delay = 0, slideT
 }
 
 function playNoiseBurst(dur = 0.09, filterFreq = 2200, q = 1.2, vol = 0.14, delay = 0, filterType = "bandpass") {
-  if (!soundEnabled) return;
+  if (!soundOn) return;
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -1053,8 +1053,10 @@ export function initMyWorld() {
 
   function getPlayerAttackRangeM() {
     const w = getEquippedWeaponMeta(state.player);
-    if (w && w.weaponKind === "bow") return w.rangeM || 30;
-    return MELEE_RANGE_M;
+    const base = (w && w.weaponKind === "bow") ? (w.rangeM || 30) : MELEE_RANGE_M;
+    // 🐉 드래곤 탑승 중: 화염 브레스 사거리 최소 20m
+    if (state.player?.dragonMounted) return Math.max(base, DRAGON_FIRE_RANGE_M);
+    return base;
   }
 
   function spawnSoulshotBurst(lat, lng) {
@@ -1090,7 +1092,7 @@ export function initMyWorld() {
     if (!p) return { ok: true, mult: 1.0, usedBow: false, usedSoulshot: false };
     if (!p.consumables) p.consumables = {};
     const w = getEquippedWeaponMeta(p);
-    const isBow = Boolean(w && w.weaponKind === "bow");
+    const isBow = Boolean(w && w.weaponKind === "bow") && !p.dragonMounted; // 🐉 드래곤 화염 공격은 화살 소모 없음
 
     if (isBow && !isMagic) {
       const arrows = p.consumables.arrow || 0;
@@ -1161,7 +1163,7 @@ export function initMyWorld() {
 
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    const dmg = Math.round(derived.atk * skillMult * dragonFireMult(tLat, tLng) * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
@@ -1246,6 +1248,8 @@ export function initMyWorld() {
             protectBuyDay: p.protectBuyDay || null,
             walkDay: p.walkDay || null,
             walkDayM: Math.round(p.walkDayM || 0),
+            hasDragonReins: Boolean(p.hasDragonReins),
+            dragonMounted: Boolean(p.dragonMounted),
             missionState: state.missionState || null
           },
           lastLat: state.pos?.lat || null,
@@ -1291,7 +1295,9 @@ export function initMyWorld() {
       redPotionGift1: Boolean(extra.redPotionGift1 || base.redPotionGift1),
       protectBuyDay: extra.protectBuyDay || base.protectBuyDay || null,
       walkDay: extra.walkDay || null,
-      walkDayM: Math.max(0, Number(extra.walkDayM || 0))
+      walkDayM: Math.max(0, Number(extra.walkDayM || 0)),
+      hasDragonReins: Boolean(extra.hasDragonReins),
+      dragonMounted: Boolean(extra.hasDragonReins && extra.dragonMounted)
     };
   }
 
@@ -1635,6 +1641,7 @@ export function initMyWorld() {
       state.horseDistAccM = 0;
       if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
     }
+    if (state.player.dragonMounted) setDragonMounted(false);
     walkState = { on: true, watchId: null, anchor: null, sessionM: 0, payAccM: 0, lastFixAt: 0, speedKmh: 0, overSpeedUntil: 0, lastWarnAt: 0, first: true };
     walkState.watchId = navigator.geolocation.watchPosition(onWalkFix, onWalkFixError, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
     SFX.mount();
@@ -1754,6 +1761,95 @@ export function initMyWorld() {
       state.pos.targetLat = state.gps.lat;
       state.pos.targetLng = state.gps.lng;
     }
+  }
+
+  // ============================================================
+  // 🐉 드래곤 고삐 (Dragon Mount) — 적용자: Claude (v0.149)
+  //  - 구매: 영지 10개 이상 보유 영주만, 🧙‍♂️ 희귀 아이템 상인에게 💎 마정석 500개
+  //  - 비행: 시속 100 km/h (도보 20 × 5), 물 위도 날아서 통과, 10m당 10 골드 소모(부족 시 자동 하차)
+  //  - 화염 공격: 탑승 중 모든 일반·스킬 공격이 화염 브레스(피해 ×1.5, 사거리 최소 20m)
+  //  - 공성 가능 (캐슬·타워·경비대 공격 모두 허용) · 말과 동시 탑승 불가 · 도보 원정 모드에서 탑승 불가
+  // ============================================================
+  var DRAGON_REINS_STONE_COST = 500;
+  var DRAGON_MIN_TERRITORIES = 10;
+  var DRAGON_SPEED_MULT = 5;          // 20 km/h × 5 = 100 km/h
+  var DRAGON_GOLD_PER_10M = 10;
+  var DRAGON_FIRE_MULT = 1.5;
+  var DRAGON_FIRE_RANGE_M = 20;
+  var DRAGON_FRAME_ROOT = "../assets/images/worldmap/monsters/dragon_black/";
+
+  function getDragonMountFrameUrl(tick) {
+    const attacking = state.pos.anim === "attack" && Date.now() < (state.pos.animUntil || 0);
+    if (attacking) return `${DRAGON_FRAME_ROOT}attack_${String(Math.floor(tick / 2) % 6).padStart(3, "0")}.png`;
+    return `${DRAGON_FRAME_ROOT}idle_${String(Math.floor(tick / 2) % 8).padStart(3, "0")}.png`;
+  }
+
+  function countMyTerritories() {
+    return Object.values(state.territories || {}).filter((t) => t && t.ownerId === state.userId).length;
+  }
+
+  function setDragonMounted(on) {
+    const p = state.player;
+    if (!p) return;
+    p.dragonMounted = Boolean(on);
+    if (p.dragonMounted) {
+      p.mounted = false;
+      p.sailing = false;
+      state.horseDistAccM = 0;
+    }
+    state.dragonDistAccM = 0;
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    lastPlayerVisualMode = null;
+    updateHUD();
+    saveLocal();
+  }
+
+  // 드래곤 탑승 중 공격 = 화염 브레스 (연출 + 피해 배율 반환)
+  function dragonFireMult(toLat, toLng) {
+    if (!state.player?.dragonMounted || state.isDead) return 1;
+    if (Number.isFinite(toLat) && Number.isFinite(toLng)) spawnDragonFire(state.pos.lat, state.pos.lng, toLat, toLng);
+    return DRAGON_FIRE_MULT;
+  }
+
+  function spawnDragonFire(fromLat, fromLng, toLat, toLng) {
+    try {
+      const a = map.latLngToContainerPoint([fromLat, fromLng]);
+      const b = map.latLngToContainerPoint([toLat, toLng]);
+      const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      const proj = document.createElement("div");
+      proj.className = "dragon-fireball";
+      proj.style.cssText = `left:${a.x}px;top:${a.y - 18}px;transform:translate(-50%,-50%) rotate(${angle}deg);`;
+      map.getContainer().appendChild(proj);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        proj.style.left = `${b.x}px`;
+        proj.style.top = `${b.y}px`;
+      }));
+      setTimeout(() => {
+        proj.remove();
+        spawnBurst(toLat, toLng, "#f97316", 70);
+      }, 280);
+      if (SFX.fire) SFX.fire();
+    } catch (_) {}
+  }
+
+  function buyDragonReins() {
+    const p = state.player;
+    if (!p) return;
+    if (p.hasDragonReins) return showBanner("🐉 이미 드래곤 고삐를 보유하고 있습니다! 하단 🐉 버튼으로 탑승하세요.");
+    const owned = countMyTerritories();
+    if (owned < DRAGON_MIN_TERRITORIES) {
+      return notifyError(`🐉 드래곤 고삐는 영지 ${DRAGON_MIN_TERRITORIES}개 이상을 보유한 영주만 구매할 수 있습니다! (현재 ${owned}개)`);
+    }
+    const stones = Number(p.consumables?.magicStone || 0);
+    if (stones < DRAGON_REINS_STONE_COST) {
+      return notifyError(`💎 마정석이 부족합니다! (필요: ${DRAGON_REINS_STONE_COST}개 / 보유: ${stones}개)`);
+    }
+    p.consumables.magicStone = stones - DRAGON_REINS_STONE_COST;
+    p.hasDragonReins = true;
+    SFX.enchantOk();
+    showBanner(`🐉 드래곤 고삐 구매 완료! (💎 마정석 -${DRAGON_REINS_STONE_COST}개) 하단 🐉 버튼으로 탑승하세요 — 시속 100km · 화염 공격 · 공성 가능 · 10m당 ${DRAGON_GOLD_PER_10M} 골드`, 7000, "ok");
+    updateHUD();
+    saveLocal();
   }
 
   function walkBlocksTarget(lat, lng) {
@@ -2578,7 +2674,8 @@ export function initMyWorld() {
 
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const shieldMult = aliveDefenders > 0 ? 0.5 : 1.0; // 수비대 생존 시 캐슬 피해 50% 감소
+    // 수비대 생존 시 캐슬 피해 50% 감소 × 🐉 드래곤 화염 브레스(탑승 시 ×1.5)
+    const shieldMult = (aliveDefenders > 0 ? 0.5 : 1.0) * dragonFireMult(terr.castleLat ?? terr.bounds?.centerLat, terr.castleLng ?? terr.bounds?.centerLng);
     const dmg = Math.max(10, Math.round(derived.atk * skillMult * ammo.mult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     terr.castleHp = Math.max(0, terr.castleHp - dmg);
@@ -3177,7 +3274,7 @@ export function initMyWorld() {
     if (!s.maxHp) { s.maxHp = cs.maxHp; s.hp = s.maxHp; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    const dmg = Math.round(derived.atk * skillMult * dragonFireMult(s.lat, s.lng) * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 420;
@@ -3257,6 +3354,7 @@ export function initMyWorld() {
     if (state.player.hp <= 0) {
       state.isDead = true;
       state.player.mounted = false; // 사망 시 낙마하여 누운 상태로 전환
+      state.player.dragonMounted = false;
       state.player.sailing = false;
       state.pos.anim = "die";
       state.pos.targetLat = null;
@@ -3562,7 +3660,7 @@ export function initMyWorld() {
     if (!ammo.ok) { state.pendingTarget = null; return; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const raw = derived.atk * skillMult * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
+    const raw = derived.atk * skillMult * dragonFireMult(m.lat, m.lng) * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
 
     state.inCombatUntil = Date.now() + 6500;
@@ -4129,6 +4227,24 @@ export function initMyWorld() {
       });
     }
 
+    if (state.player?.dragonMounted && !state.isDead) {
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker dragon-mount-marker" style="pointer-events:none;">
+            ${crownHtml}
+            <div class="dragon-mount${state.pos.flip ? " flip" : ""}">
+              <img class="dragon-body" src="${getDragonMountFrameUrl(animTick)}" alt="드래곤" />
+              <img class="dragon-rider" src="${getDragonRiderUrl(state.player) || getPlayerClassSpriteUrl("idle", animTick)}" alt="기수" onerror="this.onerror=null;this.classList.add('fallback');" />
+            </div>
+            <div class="wm-name-plate player">🐉 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}</div>
+          </div>
+        `,
+        iconSize: [104, 92],
+        iconAnchor: [52, 72]
+      });
+    }
+
     if (state.player?.mounted) {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
       const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
@@ -4164,11 +4280,27 @@ export function initMyWorld() {
   let lastPlayerVisualMode = null;
   function updatePlayerMarkerInPlace() {
     if (!playerMarker) return;
-    const mode = state.isDead ? "dead" : state.player?.sailing ? "boat" : (state.player?.mounted ? "mounted" : "foot");
+    const mode = state.isDead ? "dead" : state.player?.dragonMounted ? "dragon" : state.player?.sailing ? "boat" : (state.player?.mounted ? "mounted" : "foot");
     const el = playerMarker.getElement();
     if (!el || mode !== lastPlayerVisualMode) {
       lastPlayerVisualMode = mode;
       playerMarker.setIcon(buildPlayerIcon());
+      return;
+    }
+    if (mode === "dragon") {
+      const body = el.querySelector(".dragon-body");
+      const rider = el.querySelector(".dragon-rider");
+      const wrap = el.querySelector(".dragon-mount");
+      if (!body || !rider || !wrap) { playerMarker.setIcon(buildPlayerIcon()); return; }
+      const bUrl = getDragonMountFrameUrl(animTick);
+      if (body.getAttribute("src") !== bUrl) body.src = bUrl;
+      if (rider.classList.contains("fallback")) {
+        // 기수 렌더 이미지가 없는 외형: 기존 도보 스프라이트로 대체
+        const rUrl = getPlayerClassSpriteUrl("idle", animTick);
+        if (rider.getAttribute("src") !== rUrl) rider.src = rUrl;
+      }
+      wrap.classList.toggle("flip", Boolean(state.pos.flip));
+      wrap.classList.toggle("flying", state.pos.targetLat !== null);
       return;
     }
     const img = el.querySelector("img");
@@ -4737,6 +4869,7 @@ export function initMyWorld() {
       if (!state.isDead) {
         state.isDead = true;
         state.player.mounted = false;
+        state.player.dragonMounted = false;
         state.player.sailing = false;
         state.pos.anim = "die";
         lastPlayerVisualMode = "dead";
@@ -4840,17 +4973,19 @@ export function initMyWorld() {
         // 수심: 얕은 물 ×0.6 (도보·기마 공통) / 깊은 물: 배 ×2.2, 배 없이 갇힌 경우 수영 ×0.5
         const curDepth = (state.pos.depthLat === state.pos.lat && state.pos.depthLng === state.pos.lng && state.pos.depth)
           || getDepthAtPoint(state.pos.lat, state.pos.lng);
-        const sailingNow = curDepth === "deep" && state.player.sailing;
-        const horseMult = state.player.mounted && !sailingNow ? 3.0 : 1.0;
-        const waterMult = curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
-        const stepM = baseStepM * greenMult * horseMult * waterMult;
+        const flyingDragon = Boolean(state.player.dragonMounted);
+        const sailingNow = !flyingDragon && curDepth === "deep" && state.player.sailing;
+        // 🐉 드래곤: 시속 100 km/h (기본 20 × 5), 하늘을 날아 물·수심 영향 없음
+        const horseMult = flyingDragon ? DRAGON_SPEED_MULT : (state.player.mounted && !sailingNow ? 3.0 : 1.0);
+        const waterMult = flyingDragon ? 1.0 : curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
+        const stepM = baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult;
         const ratio = Math.min(1, stepM / d);
         const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
         const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
         state.pos.dir = getMoveDirection(dLatStep, dLngStep);
         state.pos.flip = dLngStep < 0;
         const nextDepth = getDepthAtPoint(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
-        if (nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
+        if (!flyingDragon && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
           // 깊은 물 진입 차단 (배 필요)
           state.pos.targetLat = null;
           state.pos.targetLng = null;
@@ -4869,8 +5004,8 @@ export function initMyWorld() {
           state.pos.depthLat = state.pos.lat;
           state.pos.depthLng = state.pos.lng;
         }
-        if (blockedDeep) {
-          // 이동 취소 (깊은 물 앞에서 정지)
+        if (blockedDeep || flyingDragon) {
+          // 이동 취소 (깊은 물 앞에서 정지) / 드래곤 비행 중에는 승선·하선·얕은 물 처리 없음
         } else if (nextDepth === "deep" && !state.player.sailing && playerHasBoat()) {
           state.player.sailing = true;
           if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
@@ -4906,6 +5041,29 @@ export function initMyWorld() {
             }
           }
           if (animTick % 3 === 0) spawnDustPuff(state.pos.lat, state.pos.lng);
+        }
+        // 🐉 드래곤 비행 중 이동 거리 10m당 -10 골드 (골드 부족 시 자동 하강·하차)
+        if (flyingDragon && !blockedDeep) {
+          const movedM = Math.min(d, stepM);
+          state.dragonDistAccM = (state.dragonDistAccM || 0) + movedM;
+          if (state.dragonDistAccM >= 10) {
+            const steps10m = Math.floor(state.dragonDistAccM / 10);
+            state.dragonDistAccM -= steps10m * 10;
+            const cost = steps10m * DRAGON_GOLD_PER_10M;
+            if (state.gpBalance < cost) {
+              const paid = Math.max(0, Math.floor(state.gpBalance));
+              if (paid > 0) {
+                state.gpBalance -= paid;
+                queueGpDelta(-paid, "myworld_dragon_ride", "드래곤 비행비");
+              }
+              setDragonMounted(false);
+              notifyError(`골드가 부족하여 드래곤에서 내렸습니다! (드래곤 비행비: 10m당 ${DRAGON_GOLD_PER_10M} 골드)`);
+            } else {
+              state.gpBalance -= cost;
+              queueGpDelta(-cost, "myworld_dragon_ride", "드래곤 비행비");
+              if (animTick % 6 === 0) floatText(state.pos.lat, state.pos.lng, `🐉 -${cost} 골드`, "#fb923c");
+            }
+          }
         }
         if (blockedDeep) state.pos.anim = "idle";
         else if (now > state.pos.animUntil) state.pos.anim = (horseMult > 1 || greenMult > 1 || d > 70) ? "run" : "walk";
@@ -5510,10 +5668,14 @@ export function initMyWorld() {
       ssBadge.style.background = (state.player.soulshotEnabled !== false && ssCnt > 0) ? "#0284c7" : "#475569";
     }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
+    if ($("dragonBadge")) {
+      $("dragonBadge").textContent = state.player.hasDragonReins ? (state.player.dragonMounted ? "ON" : "OFF") : "🔒";
+      $("dragonBadge").className = `slot-badge ${state.player.dragonMounted ? "green" : "blue"}`;
+    }
     const buffGrpBadge = $("buffGroupBadge");
     if (buffGrpBadge) {
       const ssOn = state.player.soulshotEnabled !== false && ssCnt > 0;
-      const activeCnt = (ssOn ? 1 : 0) + (gRem > 0 ? 1 : 0) + (state.player.mounted ? 1 : 0) + (isWalkModeOn() ? 1 : 0);
+      const activeCnt = (ssOn ? 1 : 0) + (gRem > 0 ? 1 : 0) + (state.player.mounted ? 1 : 0) + (isWalkModeOn() ? 1 : 0) + (state.player.dragonMounted ? 1 : 0);
       if (activeCnt > 0) {
         buffGrpBadge.style.display = "grid";
         buffGrpBadge.textContent = activeCnt === 1 && ssOn ? "⚡" : `${activeCnt}`;
@@ -7796,9 +7958,32 @@ export function initMyWorld() {
         </div>
         <small style="color:#e9d5ff;">레이드 시작 1시간 전 ~ 시작 후 1시간 동안만 개장 (남은 시간 ⏱️ ${formatCountdownMmSs(closeMs)}) · <strong>오직 마정석으로만</strong> 희귀 장비 구매 가능!</small>
       </div>
+      ${(() => {
+        const owned = countMyTerritories();
+        const has = Boolean(state.player?.hasDragonReins);
+        const okLand = owned >= DRAGON_MIN_TERRITORIES;
+        const okStone = myStones >= DRAGON_REINS_STONE_COST;
+        const can = !has && okLand && okStone;
+        return `
+        <div class="gear-row dragon-reins-row" style="border-color:${can ? "#f97316" : "rgba(249,115,22,0.35)"};background:linear-gradient(135deg,rgba(124,45,18,0.45),rgba(30,10,5,0.4));">
+          <div>
+            <strong>🐉 드래곤 고삐</strong> <small style="color:#fb923c;">[전설 탈것 · 영주 전용]</small><br>
+            <small style="color:#fed7aa;">시속 100km 비행 · 🔥 화염 공격(×${DRAGON_FIRE_MULT}) · 공성 가능 · 10m당 ${DRAGON_GOLD_PER_10M} 골드</small><br>
+            <small style="color:${okLand ? "#86efac" : "#fca5a5"};">조건: 영지 ${DRAGON_MIN_TERRITORIES}개 이상 (현재 ${owned}개)</small>
+          </div>
+          <button class="m-mini ${can ? "eq" : ""}" id="buyDragonReinsBtn" ${can ? "" : 'style="opacity:0.55;"'}>${has ? "✅ 보유 중" : `💎 ${DRAGON_REINS_STONE_COST}개 구매`}</button>
+        </div>`;
+      })()}
       ${rowsHtml}
     `;
 
+    const dragonBtn = body.querySelector("#buyDragonReinsBtn");
+    if (dragonBtn) {
+      dragonBtn.onclick = () => {
+        buyDragonReins();
+        openRareMerchantModal(adminForce);
+      };
+    }
     body.querySelectorAll("[data-buy-rare]").forEach((btn) => {
       btn.onclick = () => {
         const gid = btn.dataset.buyRare;
@@ -8002,7 +8187,7 @@ export function initMyWorld() {
     state.inCombatUntil = now + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.max(50, Math.round(derived.atk * skillMult * shot.mult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
+    const dmg = Math.max(50, Math.round(derived.atk * skillMult * dragonFireMult(activeWorldBoss.lat, activeWorldBoss.lng) * shot.mult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     state.pos.anim = "attack";
     state.pos.animUntil = now + 420;
@@ -9164,6 +9349,7 @@ export function initMyWorld() {
         return notifyError(`골드가 부족하여 말을 탈 수 없습니다! (10m당 1 골드 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
       }
       state.horseDistAccM = 0;
+      if (state.player.dragonMounted) { state.player.dragonMounted = false; state.dragonDistAccM = 0; }
     }
     state.player.mounted = !state.player.mounted;
     SFX.mount();
@@ -9172,6 +9358,31 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
   };
+
+  if ($("slotDragon")) {
+    $("slotDragon").onclick = () => {
+      const p = state.player;
+      if (!p?.created) return;
+      if (!p.hasDragonReins) {
+        return showBanner(`🐉 드래곤 고삐: 영지 ${DRAGON_MIN_TERRITORIES}개 이상 보유한 영주만 🧙‍♂️ 희귀 아이템 상인(레이드 1시간 전~후 1시간 개장)에게 💎 마정석 ${DRAGON_REINS_STONE_COST}개로 구매할 수 있습니다! (현재 영지 ${countMyTerritories()}개)`, 6500);
+      }
+      if (state.isDead) return notifyError("사망 중에는 드래곤에 탈 수 없습니다.");
+      if (!p.dragonMounted) {
+        if (isWalkModeOn()) return notifyError("🚶 도보 원정 모드에서는 드래곤을 탈 수 없습니다! (모드를 끄면 탑승 가능)");
+        if (state.gpBalance < DRAGON_GOLD_PER_10M) {
+          return notifyError(`골드가 부족하여 드래곤을 탈 수 없습니다! (10m당 ${DRAGON_GOLD_PER_10M} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
+        }
+        setDragonMounted(true);
+        SFX.mount();
+        if (SFX.fire) SFX.fire();
+        showBanner(`🐉 드래곤에 탑승했습니다! 시속 100km 비행 · 물 위 통과 · 화염 브레스 공격(피해 ×${DRAGON_FIRE_MULT}, 사거리 ${DRAGON_FIRE_RANGE_M}m) · 공성 가능 · 10m당 ${DRAGON_GOLD_PER_10M} 골드`, 6500, "ok");
+      } else {
+        setDragonMounted(false);
+        SFX.mount();
+        showBanner("🐉 드래곤에서 내렸습니다. (기본 시속 20 km/h)");
+      }
+    };
+  }
 
   if ($("slotWalk")) {
     $("slotWalk").onclick = () => {

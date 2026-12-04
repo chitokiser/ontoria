@@ -181,6 +181,18 @@
     #walkHud .walk-hud-row { color: #bbf7d0; margin-top: 2px; }
     #walkHud .walk-hud-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 4px; overflow: hidden; }
     #walkHud .walk-hud-bar div { height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
+    /* 🐉 드래곤 탈것 (v0.151) */
+    .dragon-mount { position: relative; width: 96px; height: 78px; margin-top: -18px; animation: dragonHover 1.6s ease-in-out infinite; }
+    .dragon-mount .dragon-body { position: absolute; left: -6px; top: -4px; width: 108px; height: 108px; object-fit: contain;
+      filter: drop-shadow(0 10px 8px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(249,115,22,0.45)); }
+    .dragon-mount .dragon-rider { position: absolute; left: 23px; top: 18px; width: 45px; height: 52px; object-fit: contain; z-index: 2; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.6)); }
+    .dragon-mount .dragon-rider.fallback { left: 24px; top: 2px; width: 52px; height: 52px; }
+    .dragon-mount.flip { transform: scaleX(-1); }
+    .dragon-mount.flying { animation-duration: 0.7s; }
+    @keyframes dragonHover { 0%, 100% { margin-top: -18px; } 50% { margin-top: -26px; } }
+    .dragon-fireball { position: absolute; z-index: 650; width: 34px; height: 14px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(ellipse at 70% 50%, #fff7ad 0%, #fde047 22%, #f97316 55%, rgba(220,38,38,0.85) 75%, transparent 100%);
+      box-shadow: 0 0 14px 6px rgba(249,115,22,0.75); transition: left 0.28s linear, top 0.28s linear; }
     body.walk-mode #slotWalk,
     body.walk-mode #dockGroupBuffBtn { box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34,197,94,0.7); }
     .skill-dock-sep {
@@ -771,7 +783,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.150</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.151</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -888,6 +900,10 @@
       <button class="slot-btn" id="slotWalk" type="button" title="🚶 도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span style="font-size:24px;line-height:1;">🚶</span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
       <span class="tray-lbl">도보원정</span>
     </div>
+    <div class="tray-item">
+      <button class="slot-btn" id="slotDragon" type="button" title="🐉 드래곤 탑승/하차 (시속 100km · 화염 공격 · 공성 가능 · 10m당 10 골드)"><span style="font-size:24px;line-height:1;">🐉</span><span class="slot-badge blue" id="dragonBadge">🔒</span></button>
+      <span class="tray-lbl">드래곤</span>
+    </div>
   </div>
   <div class="skill-dock-tray" id="dockTrayBuild" role="group" aria-label="빠른 건설">
     <div class="tray-item">
@@ -909,7 +925,7 @@
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span></button>
     <span class="skill-dock-sep" aria-hidden="true"></span>
-    <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
+    <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정 · 드래곤">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
     <button class="slot-btn" id="dockGroupBuildBtn" type="button" title="🏗️ 빠른 건설 (돈나무 · 금광)">🏗️</button>
   </div>
 
@@ -1145,6 +1161,7 @@
         <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 골드</strong> 돈나무 묘목 구매·식재 시 기존 모든 돈나무가 <strong>+50 골드씩</strong> 성장(<code>1~11.png</code> · 최대 <strong>10,000 골드</strong> 수확)합니다. 무역항은 새 항구(800 골드) 개설 또는 선박(무역선 300 골드 / 고깃배 180 골드, 최대 20대) 건조 시 <strong>금액의 1/10 골드</strong>가 배당으로 누적됩니다.<br><br>
         <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br><br>
         <strong>6. 🚶 도보 원정 모드 (하단 🚶 버튼):</strong> 실제 위치를 송신하며 직접 걸어서 사냥하는 모드. <strong>공격력·방어력 ×2 → 이번 원정 2km 걸으면 ×4</strong>, 이동 <strong>100m당 100 골드</strong>(하루 최대 <strong>10km · 10,000 골드</strong>). 말 탑승 불가 · 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격) · <strong>시속 20km 초과 구간은 무효</strong>(1분간 버프 중지).<br>
+        <strong>7. 🐉 드래곤 고삐:</strong> 영지 <strong>10개 이상</strong> 보유한 영주만 🧙‍♂️ 희귀 아이템 상인에게 <strong>💎 마정석 500개</strong>로 구매. 하단 🐉 버튼으로 탑승 — <strong>시속 100km 비행</strong>(물 위 통과) · 공격 시 <strong>🔥 화염 브레스</strong>(피해 ×1.5, 사거리 20m, 화살 소모 없음) · <strong>공성 가능</strong> · 이동 <strong>10m당 10 골드</strong>(부족 시 자동 하차). 말·도보 원정 모드와 동시 사용 불가.<br>
         전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
       </div>
       <button class="m-btn gold" id="closeGuideBtn" type="button">확인</button>
@@ -1152,7 +1169,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.150";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.151";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>

@@ -748,6 +748,12 @@ function loadRideSheet(url) {
 }
 
 /** 말 탄 내 캐릭터 프레임 URL. 준비 전이면 null (기존 기마 이미지로 대체). */
+// 🐉 드래곤 기수(말 없이 기마 자세만 렌더한 3/4 시점) — assets/images/openmmo/dragonride/<지도 시트와 같은 이름>.webp (v0.150)
+export function getDragonRiderUrl(p) {
+  if (!p) return null;
+  return getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)).replace("/openmmo/map/", "/openmmo/dragonride/");
+}
+
 export function getRiderFrameUrl(p, dir, moving, tick) {
   if (!p) return null;
   const rideUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)).replace("/openmmo/map/", "/openmmo/ride/");
