@@ -690,23 +690,39 @@ export function initMyWorld() {
   }
 
   async function syncPublicTerritoriesAndAlerts() {
-    if (!state.authenticated || !supabase) return;
+    if (!supabase) return;
     try {
-      // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화 + 내 영지 상실 감지
-      const { data: pubTerrs } = await supabase
-        .from("myworld_territories")
-        .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
-        .not("owner_id", "is", null)
-        .limit(150);
+      // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화 (비로그인/최초 접속 유저도 기존 영주 영지를 100% 동일하게 표시!)
+      const activeTileArr = Array.from(getActiveTileKeys());
+      const [globalRes, localRes] = await Promise.all([
+        supabase
+          .from("myworld_territories")
+          .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
+          .not("owner_id", "is", null)
+          .limit(250),
+        activeTileArr.length > 0
+          ? supabase
+              .from("myworld_territories")
+              .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
+              .in("tile_key", activeTileArr)
+              .not("owner_id", "is", null)
+          : Promise.resolve({ data: [] })
+      ]);
+      const pubTerrMap = new Map();
+      (globalRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
+      (localRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
+      const pubTerrs = Array.from(pubTerrMap.values());
 
       let lostTileAlert = null;
       const changedTerrKeys = [];
-      if (Array.isArray(pubTerrs)) {
+      const realOwnedTileKeys = new Set();
+      if (pubTerrs.length > 0) {
         pubTerrs.forEach((row) => {
+          realOwnedTileKeys.add(row.tile_key);
           const b = tileToBounds(row.x, row.y, row.z || TILE_ZOOM);
           const existing = state.territories[row.tile_key];
           // 이전에 내 영지였는데 다른 유저 소유로 바뀐 경우 즉시 감지!
-          if (existing && existing.ownerId === state.userId && row.owner_id !== state.userId) {
+          if (state.authenticated && existing && existing.ownerId === state.userId && row.owner_id !== state.userId) {
             lostTileAlert = { tileKey: row.tile_key, attacker: row.owner_name || "적 영주" };
           }
           if (!existing || row.owner_id !== state.userId) {
@@ -751,6 +767,10 @@ export function initMyWorld() {
             }
           }
         });
+        // 실제 유저가 점령 중인 영지에 남아있던 임시 AI 수비 타워/경비병 즉시 제거!
+        if (realOwnedTileKeys.size > 0) {
+          state.structures = state.structures.filter((s) => !(s.isAiDefense && realOwnedTileKeys.has(s.tileKey)));
+        }
         // 수도(본진) 함락 시 남은 내 영지가 있으면 자동으로 새 수도(천도) 지정!
         const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
         if (myOwned.length > 0 && !myOwned.some((t) => t.isCapital)) {
@@ -763,18 +783,24 @@ export function initMyWorld() {
         changedTerrKeys.forEach((tk) => {
           if (tileLayers.has(tk)) renderTerritoryTile(tk);
         });
+        if (changedTerrKeys.length > 0) {
+          updateHUD();
+          updateBannerDefault();
+        }
       }
 
-      // 1.5. 타 유저가 설치한 실시간 시설(타워/가드/돈나무/금광/항구) 동기화
-      const activeTileArr = Array.from(getActiveTileKeys());
+      // 1.5. 타 유저가 설치한 실시간 시설(타워/가드/돈나무/금광/항구/성당) 동기화
       if (activeTileArr.length > 0) {
-        const { data: pubStructs } = await supabase
+        let structQuery = supabase
           .from("myworld_structures")
           .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
           .in("tile_key", activeTileArr)
           .eq("is_deleted", false)
-          .neq("owner_id", state.userId)
-          .limit(200);
+          .limit(500);
+        if (state.authenticated && /^[0-9a-f-]{36}$/i.test(String(state.userId || ""))) {
+          structQuery = structQuery.neq("owner_id", state.userId);
+        }
+        const { data: pubStructs } = await structQuery;
         if (Array.isArray(pubStructs)) {
           // 기존 DB 동기화 타 유저 시설 갱신
           state.structures = state.structures.filter((s) => !s.fromDbRemote);
@@ -801,6 +827,8 @@ export function initMyWorld() {
           renderAllStructures();
         }
       }
+
+      if (!state.authenticated) return;
 
       // 1.6. 실시간 멀티플레이어 위치 송신 & 주변 타 유저(침입자 포함) 표시 및 직접 PvP 공격 지원
       await syncLiveMultiplayerPresence();
@@ -9885,12 +9913,15 @@ export function initMyWorld() {
   // Boot Sequence (필수 GPS 위치 허용 게이트 통과 후 게임 시작)
   // ============================================================
   let gameStarted = false;
-  function startWorldAfterChar() {
+  async function startWorldAfterChar() {
     if (gameStarted) return;
     gameStarted = true;
     ensurePlayerMarker();
     map.setView([state.pos.lat, state.pos.lng], 15);
+    // 최초 접속/게스트 유저라도 기존 영주의 영지·성 레벨·타워·시설을 먼저 불러온 뒤 렌더링!
+    await syncPublicTerritoriesAndAlerts();
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+    renderAllStructures();
     updateHUD();
     updateBannerDefault();
     if (isInGpsLocalBuff()) {
