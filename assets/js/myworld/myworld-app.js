@@ -5999,7 +5999,11 @@ export function initMyWorld() {
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
                 <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙에 영지 생성</button>
               </div>
-              <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:8px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
+              <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <button class="m-btn" id="adminGrantRareGearBtn" type="button" style="flex:1;margin-top:0;background:rgba(168,85,247,0.25);border:1px solid #c084fc;color:#f3e8ff;">👑 희귀 16종 장비 전체 지급</button>
+                <button class="m-btn" id="adminOpenRareNpcBtn" type="button" style="flex:1;margin-top:0;background:rgba(219,39,119,0.22);border:1px solid #f472b6;color:#fce7f3;">🧙‍♂️ 희귀 상인 상점 열기</button>
+              </div>
               ${allOwned.map((t) => {
                 const tMeta = TERRAIN_META[t.terrainType || "LAND"];
                 return `
@@ -6046,6 +6050,38 @@ export function initMyWorld() {
         saveLocal();
         await flushGpDeltaToDb(true);
         await syncProfileToSupabase();
+      };
+    }
+
+    const adminRareBtn = $("adminGrantRareGearBtn");
+    if (adminRareBtn && state.isAdmin) {
+      adminRareBtn.onclick = async () => {
+        if (!state.player) return;
+        if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
+        let added = 0;
+        BOSS_RAID_DROP_GEAR.forEach((gid) => {
+          const meta = ITEM_CATALOG[gid];
+          if (!meta) return;
+          state.player.inventory.push({
+            uid: `adm_${Date.now()}_${added}_${Math.random().toString(36).slice(2, 5)}`,
+            itemId: meta.id,
+            enchant: 0
+          });
+          added++;
+        });
+        SFX.enchantOk();
+        showBanner(`👑 [ADMIN] 보스 전용 희귀 장비 ${added}종 전체 인벤토리 지급 완료! (⚔️ 캐릭터 → 장비 탭 확인)`, 5500, "ok");
+        updateHUD();
+        saveLocal();
+        await syncProfileToSupabase();
+      };
+    }
+
+    const adminNpcBtn = $("adminOpenRareNpcBtn");
+    if (adminNpcBtn && state.isAdmin) {
+      adminNpcBtn.onclick = () => {
+        $("empireModal")?.classList.remove("open");
+        openRareMerchantModal(true);
       };
     }
 
@@ -6925,15 +6961,17 @@ export function initMyWorld() {
     return now >= openAt && now <= closeAt;
   }
 
-  function openRareMerchantModal() {
+  function openRareMerchantModal(adminForce = false) {
     const modal = $("rareMerchantModal");
     const body = $("rareMerchantModalBody");
     if (!modal || !body) return;
-    if (!activeWorldBoss || !isRareMerchantOpenForBoss(activeWorldBoss)) {
+    if (!adminForce && !state.isAdmin && (!activeWorldBoss || !isRareMerchantOpenForBoss(activeWorldBoss))) {
       return notifyError("🧙‍♂️ 희귀 아이템 판매 상인은 레이드 시작 1시간 전 ~ 시작 후 1시간 동안만 이용할 수 있습니다!");
     }
     const myStones = Number(state.player?.consumables?.magicStone || 0);
-    const closeMs = Math.max(0, new Date(activeWorldBoss.npc_close_at || activeWorldBoss.expires_at).getTime() - Date.now());
+    const closeMs = activeWorldBoss
+      ? Math.max(0, new Date(activeWorldBoss.npc_close_at || activeWorldBoss.expires_at).getTime() - Date.now())
+      : 3600000;
     const rowsHtml = BOSS_RAID_DROP_GEAR.map((gid) => {
       const meta = ITEM_CATALOG[gid];
       if (!meta) return "";
