@@ -107,13 +107,70 @@ export const ITEM_CATALOG = {
   imperial_signet:  { id: "imperial_signet",  slot: "ring",   name: "제국 영주의 인장", grade: "legend",   atk: 140, def: 45, hp: 600,  mp: 260, costGp: 16000, bossDropOnly: true, icon: "💎" }
 };
 
+// ⚔️ 직업별 스킬 (v0.166) — 5슬롯: [기본기, 스킬2, 스킬3, 스킬4, 궁극기]
+//  fx: 화면 효과 계열(slash·lightning·ice·fire·meteor) · kind: "attack"(기본) | "heal" | "buff"
+//  mpPct: 최대 MP 대비 소모 비율(%) — 레벨이 올라도 스킬 남발이 어렵도록 최대 MP에 비례해 소모
+//  mult: 공격력 배율 · radiusM: 범위 · freezeMs: 빙결/기절 · cd: 재사용 대기(ms)
 export const SKILLS = {
-  slash:     { id: "slash",     name: "발키리 베기",   icon: "⚔️", mp: 0,  cd: 700,  mult: 1.0,  radiusM: 25, color: "#fde047" },
-  lightning: { id: "lightning", name: "천둥 창격",     icon: "⚡", mp: 35, cd: 3200, mult: 1.85, radiusM: 40, color: "#38bdf8" },
-  ice:       { id: "ice",       name: "빙결 폭풍",     icon: "❄️", mp: 45, cd: 5000, mult: 1.45, radiusM: 45, color: "#67e8f9", freezeMs: 3200 },
-  fire:      { id: "fire",      name: "화염 폭발",     icon: "🔥", mp: 60, cd: 6000, mult: 2.35, radiusM: 48, color: "#f97316" },
-  meteor:    { id: "meteor",    name: "발할라 메테오", icon: "☄️", mp: 95, cd: 10000, mult: 3.5, radiusM: 50, color: "#f43f5e" }
+  // 발키리 — 공성 · 근접 밸런스
+  vk_slash:   { id: "vk_slash",   name: "발키리 베기",     icon: "⚔️", fx: "slash",     mpPct: 0,  cd: 700,   mult: 1.0,  radiusM: 25, color: "#fde047" },
+  vk_spear:   { id: "vk_spear",   name: "천둥 창격",       icon: "⚡", fx: "lightning", mpPct: 12, cd: 4000,  mult: 1.9,  radiusM: 35, color: "#38bdf8" },
+  vk_bash:    { id: "vk_bash",    name: "방패 돌진",       icon: "🛡️", fx: "slash",     mpPct: 14, cd: 6000,  mult: 1.5,  radiusM: 22, color: "#e2e8f0", freezeMs: 1500, desc: "적을 1.5초 기절" },
+  vk_cry:     { id: "vk_cry",     name: "전장의 함성",     icon: "📯", fx: "buff", kind: "buff", mpPct: 18, cd: 20000, buff: { atk: 1.35, ms: 8000 }, color: "#facc15", desc: "8초간 공격력 ×1.35" },
+  vk_meteor:  { id: "vk_meteor",  name: "발할라 메테오",   icon: "☄️", fx: "meteor",    mpPct: 38, cd: 14000, mult: 3.6,  radiusM: 50, color: "#f43f5e", siegeMult: 1.5, desc: "성채·방어시설에 피해 ×1.5" },
+  // 기사 — 중갑 돌격 · 탱커
+  pk_slash:   { id: "pk_slash",   name: "강철 베기",       icon: "🗡️", fx: "slash",     mpPct: 0,  cd: 750,   mult: 1.05, radiusM: 22, color: "#cbd5e1" },
+  pk_quake:   { id: "pk_quake",   name: "대지 강타",       icon: "🪨", fx: "fire",      mpPct: 12, cd: 4500,  mult: 1.7,  radiusM: 32, color: "#a16207" },
+  pk_wall:    { id: "pk_wall",    name: "철벽 방어",       icon: "🏰", fx: "buff", kind: "buff", mpPct: 16, cd: 18000, buff: { def: 2.0, ms: 6000 }, color: "#94a3b8", desc: "6초간 방어력 ×2" },
+  pk_taunt:   { id: "pk_taunt",   name: "도발의 외침",     icon: "📢", fx: "ice",       mpPct: 18, cd: 9000,  mult: 1.2,  radiusM: 40, color: "#fbbf24", freezeMs: 2500, desc: "주변 적 2.5초 기절" },
+  pk_judge:   { id: "pk_judge",   name: "성검 심판",       icon: "⚜️", fx: "lightning", mpPct: 35, cd: 14000, mult: 3.2,  radiusM: 40, color: "#fde68a" },
+  // 사제 — 신성 치유 · 마법
+  cp_smite:   { id: "cp_smite",   name: "신성 일격",       icon: "✨", fx: "slash",     mpPct: 0,  cd: 750,   mult: 0.95, radiusM: 25, color: "#fef9c3", magic: true },
+  cp_heal:    { id: "cp_heal",    name: "치유의 빛",       icon: "💖", fx: "heal", kind: "heal", mpPct: 22, cd: 10000, healPct: 0.3, color: "#4ade80", desc: "최대 HP의 30% 회복" },
+  cp_flash:   { id: "cp_flash",   name: "정화의 섬광",     icon: "🌟", fx: "lightning", mpPct: 12, cd: 4000,  mult: 1.7,  radiusM: 40, color: "#fde047", magic: true },
+  cp_bless:   { id: "cp_bless",   name: "신의 축복",       icon: "🙏", fx: "buff", kind: "buff", mpPct: 18, cd: 22000, buff: { atk: 1.25, def: 1.25, ms: 10000 }, color: "#fef08a", desc: "10초간 공격·방어 ×1.25" },
+  cp_heaven:  { id: "cp_heaven",  name: "천상의 심판",     icon: "🕊️", fx: "meteor",    mpPct: 36, cd: 14000, mult: 3.2,  radiusM: 55, color: "#fefce8", magic: true },
+  // 음유시인 — 활 · 치명타 · 신속
+  bm_shot:    { id: "bm_shot",    name: "속사",            icon: "🎯", fx: "slash",     mpPct: 0,  cd: 600,   mult: 0.95, radiusM: 30, color: "#a7f3d0" },
+  bm_rain:    { id: "bm_rain",    name: "화살비",          icon: "🏹", fx: "lightning", mpPct: 12, cd: 4000,  mult: 1.6,  radiusM: 45, color: "#86efac" },
+  bm_discord: { id: "bm_discord", name: "불협화음",        icon: "🎶", fx: "ice",       mpPct: 15, cd: 7000,  mult: 1.3,  radiusM: 40, color: "#c4b5fd", freezeMs: 2000, magic: true, desc: "적을 2초 묶음" },
+  bm_song:    { id: "bm_song",    name: "전투의 노래",     icon: "🎵", fx: "buff", kind: "buff", mpPct: 18, cd: 20000, buff: { atk: 1.3, ms: 10000 }, color: "#f0abfc", desc: "10초간 공격력 ×1.3" },
+  bm_storm:   { id: "bm_storm",   name: "폭풍의 선율",     icon: "🌪️", fx: "lightning", mpPct: 36, cd: 14000, mult: 3.3,  radiusM: 50, color: "#a78bfa", magic: true },
+  // 레인저 — 고속 사냥 · 치명타
+  vr_aim:     { id: "vr_aim",     name: "정조준 사격",     icon: "🎯", fx: "slash",     mpPct: 0,  cd: 650,   mult: 1.0,  radiusM: 30, color: "#bbf7d0" },
+  vr_pierce:  { id: "vr_pierce",  name: "관통 화살",       icon: "🏹", fx: "lightning", mpPct: 12, cd: 4000,  mult: 2.0,  radiusM: 40, color: "#4ade80" },
+  vr_trap:    { id: "vr_trap",    name: "덫 설치",         icon: "🪤", fx: "ice",       mpPct: 14, cd: 8000,  mult: 1.1,  radiusM: 30, color: "#a3e635", freezeMs: 3000, desc: "적을 3초 묶음" },
+  vr_poison:  { id: "vr_poison",  name: "독화살",          icon: "🧪", fx: "fire",      mpPct: 18, cd: 7000,  mult: 2.4,  radiusM: 35, color: "#84cc16" },
+  vr_hawk:    { id: "vr_hawk",    name: "매의 눈 폭격",    icon: "🦅", fx: "meteor",    mpPct: 36, cd: 14000, mult: 3.4,  radiusM: 45, color: "#22c55e" },
+  // 아크메이지 — 광역 마법
+  vm_bolt:    { id: "vm_bolt",    name: "마력탄",          icon: "🔮", fx: "slash",     mpPct: 0,  cd: 750,   mult: 0.9,  radiusM: 30, color: "#c4b5fd", magic: true },
+  vm_ice:     { id: "vm_ice",     name: "빙결 폭풍",       icon: "❄️", fx: "ice",       mpPct: 14, cd: 5000,  mult: 1.5,  radiusM: 45, color: "#67e8f9", freezeMs: 3200, magic: true },
+  vm_fire:    { id: "vm_fire",    name: "화염 폭발",       icon: "🔥", fx: "fire",      mpPct: 18, cd: 6000,  mult: 2.4,  radiusM: 48, color: "#f97316", magic: true },
+  vm_chain:   { id: "vm_chain",   name: "연쇄 번개",       icon: "⚡", fx: "lightning", mpPct: 16, cd: 5000,  mult: 2.0,  radiusM: 55, color: "#38bdf8", magic: true },
+  vm_meteor:  { id: "vm_meteor",  name: "메테오 스톰",     icon: "☄️", fx: "meteor",    mpPct: 40, cd: 15000, mult: 4.0,  radiusM: 55, color: "#f43f5e", magic: true }
 };
+
+export const CLASS_SKILLS = {
+  valkyrie_knight: ["vk_slash", "vk_spear", "vk_bash", "vk_cry", "vk_meteor"],
+  paladin_knight:  ["pk_slash", "pk_quake", "pk_wall", "pk_taunt", "pk_judge"],
+  cleric_priest:   ["cp_smite", "cp_heal", "cp_flash", "cp_bless", "cp_heaven"],
+  bard_minstrel:   ["bm_shot", "bm_rain", "bm_discord", "bm_song", "bm_storm"],
+  valkyrie_ranger: ["vr_aim", "vr_pierce", "vr_trap", "vr_poison", "vr_hawk"],
+  valkyrie_mage:   ["vm_bolt", "vm_ice", "vm_fire", "vm_chain", "vm_meteor"]
+};
+
+export function getClassSkills(classId) {
+  return (CLASS_SKILLS[classId] || CLASS_SKILLS.valkyrie_knight).map((id) => SKILLS[id]);
+}
+
+/** 스킬 MP 소모량: 최대 MP의 mpPct% (최소 1) — 기본기는 0 */
+export function skillMpCost(sk, maxMp) {
+  if (!sk || !sk.mpPct) return 0;
+  return Math.max(1, Math.round((Number(maxMp) || 0) * sk.mpPct / 100));
+}
+
+// ❤️ 빨간 물약: 레벨·최대 HP와 무관하게 고정량 회복 (v0.166)
+export const HP_POTION_HEAL = 2500;
 
 /**
  * OpenMMO 스타일 레벨별 필요 경험치
@@ -287,7 +344,11 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
   const spellPower = 1 + s.int * 0.025 + (lv - 1) * 0.02;
   const wm = Math.max(1, Math.min(4, Number(walkMult) || 1));
   const atkMult = Math.max(isGpsLocalBuff ? 2 : 1, wm);
-  const finalAtk = Math.round(baseAtk * atkMult);
+  // 스킬 버프(전장의 함성·철벽 방어·신의 축복 등) — 지속 시간 동안만 적용
+  const sb = player._skillBuff && player._skillBuff.until > Date.now() ? player._skillBuff : null;
+  const buffAtk = sb?.atk || 1;
+  const buffDef = sb?.def || 1;
+  const finalAtk = Math.round(baseAtk * atkMult * buffAtk);
 
   return {
     baseAtk: Math.round(baseAtk),
@@ -295,7 +356,7 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
     levelAtk,
     levelDmgMult,
     eqAtk,
-    def: Math.round(def * wm),
+    def: Math.round(def * wm * buffDef),
     baseDef: Math.round(def),
     atkMult,
     walkMult: wm,
@@ -303,7 +364,8 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
     maxMp: Math.round(maxMp),
     critChance,
     spellPower,
-    isGpsLocalBuff
+    isGpsLocalBuff,
+    skillBuff: sb
   };
 }
 

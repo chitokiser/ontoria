@@ -347,6 +347,8 @@
       display: none; place-items: center;
     }
     .slot-btn.cd .slot-cd-txt { display: grid; }
+    .slot-key { position: absolute; left: 3px; top: 1px; font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
+    @media (hover: none) { .slot-key { display: none; } }
 
     /* Map Markers & Sprites */
     .wm-marker { position: relative; display: flex; flex-direction: column; align-items: center; }
@@ -1084,7 +1086,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.165</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.166</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1221,7 +1223,7 @@
 
   <!-- Bottom-Center Combat Dock (급하게 쓰는 전투 스킬 5 + HP 물약 + 그룹 2개) -->
   <div class="skill-dock">
-    <button class="slot-btn" data-skill="slash" type="button" title="⚔️ 발키리 베기 (MP 0)">⚔️<span class="slot-cd-txt"></span></button>
+    <button class="slot-btn" data-skill="slash" type="button" title="1번 스킬">⚔️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="lightning" type="button" title="⚡ 천둥 창격 (MP 35)">⚡<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
@@ -1486,8 +1488,8 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.165";
-    import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.165";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.166";
+    import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.166";
     initMyWorld();
     initHelpChatbot();
   </script>

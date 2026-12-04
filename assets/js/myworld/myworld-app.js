@@ -30,6 +30,10 @@ import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
   SKILLS,
+  CLASS_SKILLS,
+  getClassSkills,
+  skillMpCost,
+  HP_POTION_HEAL,
   expForLevel,
   createNewCharacter,
   calcDerivedStats,
@@ -46,7 +50,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=walk1";
+} from "./rpg-system.js?v=skill1";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -5095,36 +5099,80 @@ export function initMyWorld() {
     }
   }
 
+  // ⚔️ 직업별 스킬 슬롯 (v0.166): 하단 5칸을 내 직업 스킬로 채움 · 키보드 1~5 단축키
+  let skillDockClass = null;
+  function applyClassSkillDock(force = false) {
+    const cls = state.player?.charClass || "valkyrie_knight";
+    if (!force && skillDockClass === cls) return;
+    skillDockClass = cls;
+    const skills = getClassSkills(cls);
+    const btns = document.querySelectorAll(".skill-dock [data-skill]");
+    btns.forEach((btn, i) => {
+      const sk = skills[i];
+      if (!sk) { btn.style.display = "none"; return; }
+      btn.style.display = "";
+      btn.dataset.skill = sk.id;
+      btn.innerHTML = `${sk.icon}<span class="slot-cd-txt"></span><span class="slot-key">${i + 1}</span>`;
+      const cost = sk.mpPct ? `MP ${sk.mpPct}%` : "MP 0";
+      btn.title = `${sk.icon} ${sk.name} (${cost} · 재사용 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초)${sk.desc ? " — " + sk.desc : ""} [${i + 1}]`;
+    });
+  }
+
   function castSkill(skillId) {
     const sk = SKILLS[skillId];
     if (dupSessionBlocked || !sk || !state.player?.created || state.isDead || state.player.hp <= 0) return;
+    // 다른 직업의 스킬은 사용 불가
+    if (!(CLASS_SKILLS[state.player.charClass] || CLASS_SKILLS.valkyrie_knight).includes(skillId)) return;
     const now = Date.now();
     if ((state.skillCooldowns[skillId] || 0) > now) return;
-    if (state.player.mp < sk.mp) {
-      showBanner("💧 MP가 부족합니다! 잠시 후 자동 회복됩니다.");
+    const dNow = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    const mpCost = skillMpCost(sk, dNow.maxMp);
+    if (state.player.mp < mpCost) {
+      showBanner(`💧 MP가 부족합니다! (${sk.name}: MP ${mpCost.toLocaleString()} 필요) 잠시 후 자동 회복됩니다.`);
       return;
     }
 
-    state.player.mp -= sk.mp;
+    state.player.mp -= mpCost;
     state.skillCooldowns[skillId] = now + sk.cd;
     state.pos.anim = "attack";
     state.pos.animUntil = now + 480;
+    const fx = sk.fx || "slash";
 
-    if (SFX[skillId]) SFX[skillId]();
+    // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과
+    if (sk.kind === "heal" || sk.kind === "buff") {
+      if (SFX.heal) SFX.heal();
+      spawnBurst(state.pos.lat, state.pos.lng, sk.color, 70);
+      try { fxSkillCast("slash", state.pos.lat, state.pos.lng, sk.color, 110); } catch (_) {}
+      if (sk.kind === "heal") {
+        const amt = Math.round(dNow.maxHp * (sk.healPct || 0.25));
+        state.player.hp = Math.min(dNow.maxHp, state.player.hp + amt);
+        floatText(state.pos.lat, state.pos.lng, `+${amt.toLocaleString()} HP`, "#4ade80");
+      } else {
+        state.player._skillBuff = { id: sk.id, atk: sk.buff?.atk || 1, def: sk.buff?.def || 1, until: now + (sk.buff?.ms || 8000) };
+        floatText(state.pos.lat, state.pos.lng, `${sk.icon} ${sk.name}!`, sk.color);
+        showBanner(`${sk.icon} ${sk.name} — ${sk.desc || "버프 발동"}`, 2600, "ok");
+      }
+      updateHUD();
+      return;
+    }
+
+    if (SFX[fx]) SFX[fx]();
     try {
       const pxPerM = Math.abs(map.latLngToContainerPoint([state.pos.lat, state.pos.lng]).y - map.latLngToContainerPoint([state.pos.lat + 1 / 111320, state.pos.lng]).y) || 0.2;
-      fxSkillCast(skillId, state.pos.lat, state.pos.lng, sk.color, Math.max(60, sk.radiusM * pxPerM));
+      fxSkillCast(fx, state.pos.lat, state.pos.lng, sk.color, Math.max(60, sk.radiusM * pxPerM));
     } catch (_) {}
-    spawnSkillVfx(skillId, state.pos.lat, state.pos.lng);
+    spawnSkillVfx(fx, state.pos.lat, state.pos.lng);
     spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
-    if (skillId === "meteor" || skillId === "fire") shakeMap(true);
+    if (fx === "meteor" || fx === "fire") shakeMap(true);
+    const isMagicSkill = sk.magic || sk.mpPct > 0;
+    const siegeMult = sk.mult * (sk.siegeMult || 1);
 
     // Hit monsters within radius
     let hits = 0;
     const targets = state.monsters.filter((m) => !m.dead && distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng) <= sk.radiusM);
     targets.forEach((m) => {
-      spawnSkillVfx(skillId, m.lat, m.lng);
-      damageMonster(m, sk.mult, skillId !== "slash", sk.freezeMs || 0);
+      spawnSkillVfx(fx, m.lat, m.lng);
+      damageMonster(m, sk.mult, isMagicSkill, sk.freezeMs || 0);
       hits++;
     });
 
@@ -5132,7 +5180,7 @@ export function initMyWorld() {
     state.otherPlayers
       .filter((op) => op.last_lat && op.last_lng && distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng) <= sk.radiusM)
       .forEach((op) => {
-        spawnSkillVfx(skillId, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng);
+        spawnSkillVfx(fx, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng);
         attackOtherPlayer(op, sk.mult);
         hits++;
       });
@@ -5142,8 +5190,8 @@ export function initMyWorld() {
       .filter((s) => s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= Math.max(sk.radiusM, 55))
       .slice()
       .forEach((s) => {
-        spawnSkillVfx(skillId, s.lat, s.lng);
-        damageEnemyDefense(s, sk.mult);
+        spawnSkillVfx(fx, s.lat, s.lng);
+        damageEnemyDefense(s, siegeMult);
         hits++;
       });
 
@@ -5154,8 +5202,8 @@ export function initMyWorld() {
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= Math.max(sk.radiusM, 65)) {
-        spawnSkillVfx(skillId, cLat, cLng);
-        attackCastle(t.tileKey, sk.mult);
+        spawnSkillVfx(fx, cLat, cLng);
+        attackCastle(t.tileKey, siegeMult);
         hits++;
       }
     });
@@ -5163,7 +5211,7 @@ export function initMyWorld() {
     // Also hit active World / Raid Boss within skill radius (말 탑승 여부 무관 + 정령탄 정상 발동!)
     if (activeWorldBoss && activeWorldBoss.status === "active" && activeWorldBoss.lat != null && activeWorldBoss.lng != null) {
       if (distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= Math.max(sk.radiusM, 65)) {
-        spawnSkillVfx(skillId, activeWorldBoss.lat, activeWorldBoss.lng);
+        spawnSkillVfx(fx, activeWorldBoss.lat, activeWorldBoss.lng);
         attackWorldBoss(sk.mult);
         hits++;
       }
@@ -6030,9 +6078,9 @@ export function initMyWorld() {
     });
 
     // 5. Skill cooldown badges
-    Object.keys(SKILLS).forEach((id) => {
-      const btn = document.querySelector(`[data-skill="${id}"]`);
-      if (!btn) return;
+    applyClassSkillDock();
+    document.querySelectorAll(".skill-dock [data-skill]").forEach((btn) => {
+      const id = btn.dataset.skill;
       const rem = Math.max(0, (state.skillCooldowns[id] || 0) - now);
       const cdEl = btn.querySelector(".slot-cd-txt");
       if (rem > 0) {
@@ -6808,7 +6856,7 @@ export function initMyWorld() {
             <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;" alt="HP 회복 빨간 물약" />
             <div>
               <strong>❤️ HP 회복 빨간 물약 — 보유: ${(p.consumables?.hpPotion || 0).toLocaleString()}개</strong><br>
-              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 골드 · 사냥 드롭 및 상점 구매)</small>
+              <small>사용 시 HP ${HP_POTION_HEAL.toLocaleString()} 즉시 회복 (레벨 무관 고정량 · 개당 50 골드 · 사냥 드롭 및 상점 구매)</small>
             </div>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
@@ -9800,6 +9848,16 @@ export function initMyWorld() {
   document.querySelectorAll("[data-skill]").forEach((btn) => {
     btn.onclick = () => castSkill(btn.dataset.skill);
   });
+  // ⌨️ 스킬 단축키 1~5 (입력창에 글자를 치는 중에는 무시)
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    const n = /^Digit([1-5])$/.exec(e.code || "")?.[1] || /^Numpad([1-5])$/.exec(e.code || "")?.[1];
+    if (!n) return;
+    const btn = document.querySelectorAll(".skill-dock [data-skill]")[Number(n) - 1];
+    if (btn && btn.style.display !== "none") { e.preventDefault(); castSkill(btn.dataset.skill); }
+  });
 
   $("slotHeal").onclick = () => {
     if (!state.player) return;
@@ -9809,9 +9867,11 @@ export function initMyWorld() {
     }
     const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.consumables.hpPotion -= 1;
-    state.player.hp = Math.min(d.maxHp, state.player.hp + Math.round(d.maxHp * 0.45));
+    // v0.166: 레벨·최대 HP와 무관하게 고정량 회복
+    const healAmt = Math.min(HP_POTION_HEAL, Math.max(0, d.maxHp - state.player.hp));
+    state.player.hp = Math.min(d.maxHp, state.player.hp + HP_POTION_HEAL);
     SFX.heal();
-    floatText(state.pos.lat, state.pos.lng, "+HP 회복!", "#4ade80");
+    floatText(state.pos.lat, state.pos.lng, `+${healAmt.toLocaleString()} HP`, "#4ade80");
     updateHUD();
     saveLocal();
   };
@@ -9962,6 +10022,7 @@ export function initMyWorld() {
     if (gameStarted) return;
     gameStarted = true;
     ensurePlayerMarker();
+    applyClassSkillDock(true);
     map.setView([state.pos.lat, state.pos.lng], 15);
     // 최초 접속/게스트 유저라도 기존 영주의 영지·성 레벨·타워·시설을 먼저 불러온 뒤 렌더링!
     await syncPublicTerritoriesAndAlerts();
