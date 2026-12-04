@@ -2,7 +2,8 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl } from "./openmmo-ui.js?v=10";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=11";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -96,7 +97,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js?v=0.141";
+} from "./territory-engine.js?v=0.152";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -379,6 +380,7 @@ export function initMyWorld() {
     minZoom: 13,
     maxZoom: 19
   }).setView([initLat, initLng], 15);
+  initCombatFx(map); // ⚔️ 전투 연출 레이어 (v0.152)
 
   const mapLayers = {
     street:  L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 }),
@@ -3338,8 +3340,12 @@ export function initMyWorld() {
     state.pos.anim = "hit";
     state.pos.animUntil = Date.now() + 280;
     if (state.player.hp > 0) SFX.hurt(); // 피격 시 비명 + 타격음!
-    shakeMap(false);
-    floatText(state.pos.lat, state.pos.lng, `${sourceLabel} -${dmg}`, "#fb7185");
+    shakeMap(dmg > derived.maxHp * 0.18);
+    try {
+      fxDamageNumber(state.pos.lat, state.pos.lng, dmg, { taken: true, label: sourceLabel });
+      fxImpact(state.pos.lat, state.pos.lng, "#ef4444", dmg > derived.maxHp * 0.18);
+      fxPlayerHurt(playerMarker?.getElement(), dmg, derived.maxHp);
+    } catch (_) { floatText(state.pos.lat, state.pos.lng, `${sourceLabel} -${dmg}`, "#fb7185"); }
     addCombatLog({
       category: meta?.category || "hit",
       icon: meta?.category === "pvp" ? "🔥" : "🩸",
@@ -3362,19 +3368,30 @@ export function initMyWorld() {
       state.pendingTarget = null;
       state.monsters.forEach((m) => { m.aggro = false; m.siegeAggro = false; });
       state.structures.forEach((s) => { s.aggro = false; });
-      SFX.death(); // 비명과 함께 쓰러짐!
-      floatText(state.pos.lat, state.pos.lng, "💀 꺄악!! 전투 불능!", "#ef4444");
-      lastPlayerVisualMode = "dead";
-      if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-
-      // 레벨에 비례한 경험치 하락 적용 (오류 발생해도 사망 모달은 반드시 표시!)
+      // 레벨에 비례한 경험치 하락 적용 → 사망 모달을 가장 먼저 표시 (효과음·연출 오류가 나도 부활 버튼은 반드시 뜸)
       let pen = { ratioPct: 0, loss: 0 };
       try { pen = applyDeathPenalty(state.player) || pen; } catch (_) {}
-      const stones = state.player.consumables?.magicStone || 0;
+      showDeathModal(pen);
+      try {
+        SFX.death(); // 비명과 함께 쓰러짐!
+        floatText(state.pos.lat, state.pos.lng, "💀 꺄악!! 전투 불능!", "#ef4444");
+        lastPlayerVisualMode = "dead";
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        dropPlayerLootOnDeath();
+      } catch (e) { console.warn("death fx", e); }
+      updateHUD();
+      saveLocal();
+    }
+  }
+
+  // 💀 사망 모달 표시 (v0.152: 사망 처리 중 오류가 나도, 새로고침 없이 항상 부활 버튼이 뜨도록 분리)
+  function showDeathModal(pen = null) {
+    try {
+      const stones = state.player?.consumables?.magicStone || 0;
       if ($("deathInfo")) {
         $("deathInfo").innerHTML = `
           <div><strong>발키리가 전투 불능 상태가 되었습니다!</strong></div>
-          <div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${Number(pen.loss || 0).toLocaleString()} EXP</strong> 하락</div>
+          ${pen ? `<div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${Number(pen.loss || 0).toLocaleString()} EXP</strong> 하락</div>` : ""}
           <div style="margin-top:6px;">보유 마정석: <strong style="color:#38bdf8;">💎 ${stones}개</strong> (즉시 부활 필요: 10개)</div>
         `;
       }
@@ -3384,10 +3401,8 @@ export function initMyWorld() {
           ? "💎 마정석 10개로 제자리 즉시 부활 (HP/MP 100%)"
           : `💎 마정석 부족 (${stones}/10개)`;
       }
-      $("deathModal")?.classList.add("open");
-      updateHUD();
-      saveLocal();
-    }
+    } catch (_) {}
+    $("deathModal")?.classList.add("open");
   }
 
   function hurtAllyGuard(guard, rawDmg, sourceLabel) {
@@ -3678,7 +3693,13 @@ export function initMyWorld() {
       SFX[isCrit ? "crit" : "slash"]();
       spawnSlashArc(m.lat, m.lng);
     }
-    floatText(m.lat, m.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171");
+    // ⚔️ 피해 숫자 팝업 + 타격 스파크 + 넉백 (치명타는 크게·화면 흔들림)
+    try {
+      fxDamageNumber(m.lat, m.lng, dmg, { crit: isCrit });
+      fxImpact(m.lat, m.lng, isMagic ? "#a5b4fc" : (isCrit ? "#fde047" : "#fecaca"), isCrit);
+      fxKnockback(monsterMarkers.get(m.id)?.getElement(), state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? 11 : 6);
+      if (isCrit) shakeMap(false);
+    } catch (_) { floatText(m.lat, m.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171"); }
 
     if (m.hp <= 0) {
       killMonster(m);
@@ -3904,6 +3925,235 @@ export function initMyWorld() {
     window.__spawnGoldGoblin = () => { if (state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost") maybeSpawnGoldGoblin(null, true); };
   }
 
+  // ============================================================
+  // 🎁 바닥 드롭 아이템 (Ground Loot) — 적용자: Claude (v0.152)
+  //  - 몬스터 처치 시 물약·마정석·주문서·장비가 바닥에 흩어져 떨어짐 (골드·경험치는 즉시 지급)
+  //  - 유저 사망 시 소지품 일부(물약·정령탄·화살 15%, 미장착 장비 1개)를 쓰러진 자리에 떨어뜨림 (10분 보관)
+  //  - 가방에서 [⬇️ 바닥에 버리기]로 장비를 직접 내려놓을 수 있음
+  //  - 줍기: F 키(한글 자판 ㄹ) · 화면 🖐️ 줍기 버튼 · 아이템 클릭 — 반경 20m 안 아이템을 한 번에 줍기
+  //  - 바닥 아이템은 내 화면 전용(로컬), 몬스터 드롭은 2분 뒤 사라짐
+  // ============================================================
+  var GROUND_LOOT_PICK_RANGE_M = 20;
+  var GROUND_LOOT_TTL_MS = 120000;
+  var GROUND_LOOT_DEATH_TTL_MS = 600000;
+  var GROUND_LOOT_MAX = 150;
+  var GROUND_LOOT_BAG_LIMIT = 24;
+  var LOOT_ITEM_ROOT = "../assets/images/openmmo/items/";
+  var LOOT_CONS_META = {
+    hpPotion:      { name: "체력 물약",   icon: "healing_potion" },
+    greenPotion:   { name: "초록 물약",   icon: "green_potion" },
+    magicStone:    { name: "마정석",      icon: "blackvein_crystal_shard", glow: "#38bdf8" },
+    weaponScroll:  { name: "무기 마법서", icon: "scroll_of_enchant_weapon" },
+    armorScroll:   { name: "갑옷 마법서", icon: "scroll_of_enchant_armor" },
+    protectScroll: { name: "보호 주문서", icon: "protect_scroll", glow: "#facc15" },
+    soulshot:      { name: "정령탄",      icon: "terraclash_token" },
+    arrow:         { name: "화살",        icon: "iron_arrow" }
+  };
+  var GRADE_GLOW = { common: "#e5e7eb", rare: "#60a5fa", epic: "#c084fc", legend: "#fbbf24" };
+  var groundLoot = [];
+  var groundLootMarkers = new Map();
+
+  function groundLootLabel(g) {
+    if (g.kind === "gear") {
+      const meta = ITEM_CATALOG[g.itemId];
+      return `${meta?.name || "장비"}${g.enchant ? ` +${g.enchant}` : ""}`;
+    }
+    return `${LOOT_CONS_META[g.key]?.name || g.key} ×${g.qty}`;
+  }
+
+  function groundLootIcon(g) {
+    if (g.kind === "gear") return getItemIconUrl(g.itemId) || `${LOOT_ITEM_ROOT}loot_bag.webp`;
+    return `${LOOT_ITEM_ROOT}${LOOT_CONS_META[g.key]?.icon || "loot_bag"}.webp`;
+  }
+
+  function groundLootGlow(g) {
+    if (g.kind === "gear") return GRADE_GLOW[ITEM_CATALOG[g.itemId]?.grade] || "#e5e7eb";
+    return LOOT_CONS_META[g.key]?.glow || "#fde68a";
+  }
+
+  function spawnGroundLoot(lat, lng, entries, opts = {}) {
+    if (!entries || !entries.length) return;
+    const now = Date.now();
+    const n = entries.length;
+    entries.forEach((e, i) => {
+      // 떨어진 자리 주변 2~6m에 원형으로 흩뿌림
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.8;
+      const r = 2 + Math.random() * 4;
+      const dLat = (r * Math.cos(ang)) / 111320;
+      const dLng = (r * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
+      const g = {
+        id: `gl_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        kind: e.kind, key: e.key, qty: Math.max(1, Math.round(e.qty || 1)), itemId: e.itemId, enchant: e.enchant || 0, uid: e.uid || null,
+        lat: lat + dLat, lng: lng + dLng,
+        expiresAt: now + (opts.ttlMs || GROUND_LOOT_TTL_MS),
+        note: opts.note || "", from: opts.from || ""
+      };
+      groundLoot.push(g);
+      setTimeout(() => renderGroundLootMarker(g, true), 60 + i * 90);
+    });
+    while (groundLoot.length > GROUND_LOOT_MAX) removeGroundLoot(groundLoot[0].id);
+    updateLootPickButton();
+  }
+
+  function renderGroundLootMarker(g, fresh = false) {
+    if (!groundLoot.some((x) => x.id === g.id) || groundLootMarkers.has(g.id)) return;
+    const glow = groundLootGlow(g);
+    const qty = g.kind === "cons" && g.qty > 1 ? `<span class="gl-qty">${g.qty}</span>` : "";
+    const enc = g.kind === "gear" && g.enchant ? `<span class="gl-qty">+${g.enchant}</span>` : "";
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="ground-loot${fresh ? " gl-drop" : ""}${g.kind === "gear" ? " gl-gear" : ""}" style="--gl-glow:${glow};" title="${groundLootLabel(g)}">
+               <div class="gl-beam"></div>
+               <img src="${groundLootIcon(g)}" alt="" onerror="this.onerror=null;this.src='${LOOT_ITEM_ROOT}loot_bag.webp';" />${qty}${enc}
+               <div class="gl-name">${groundLootLabel(g)}</div>
+             </div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 26]
+    });
+    const mk = L.marker([g.lat, g.lng], { icon, zIndexOffset: 300 }).addTo(map);
+    mk.on("click", (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      const d = distMeters(state.pos.lat, state.pos.lng, g.lat, g.lng);
+      if (d <= GROUND_LOOT_PICK_RANGE_M) pickupNearbyLoot(true);
+      else {
+        state.pendingTarget = null; // 몬스터 추격 중이면 취소하고 아이템 쪽으로 이동
+        state.pendingLootPick = g.id;
+        moveValkyrieTo(g.lat, g.lng);
+        if (state.pendingLootPick && state.pos.targetLat == null) state.pendingLootPick = null;
+      }
+    });
+    groundLootMarkers.set(g.id, mk);
+  }
+
+  function removeGroundLoot(id) {
+    groundLoot = groundLoot.filter((x) => x.id !== id);
+    const mk = groundLootMarkers.get(id);
+    if (mk) { try { map.removeLayer(mk); } catch (_) {} }
+    groundLootMarkers.delete(id);
+  }
+
+  function getNearbyGroundLoot() {
+    return groundLoot.filter((g) => distMeters(state.pos.lat, state.pos.lng, g.lat, g.lng) <= GROUND_LOOT_PICK_RANGE_M);
+  }
+
+  function pickupNearbyLoot(manual = true) {
+    const p = state.player;
+    if (!p?.created) return 0;
+    if (state.isDead) { if (manual) notifyError("사망 중에는 아이템을 주울 수 없습니다."); return 0; }
+    const near = getNearbyGroundLoot();
+    if (!near.length) {
+      if (manual) showBanner(`🖐️ 주변 ${GROUND_LOOT_PICK_RANGE_M}m 안에 주울 아이템이 없습니다.`, 2200);
+      return 0;
+    }
+    if (!p.consumables) p.consumables = {};
+    if (!Array.isArray(p.inventory)) p.inventory = [];
+    const got = [];
+    let bagFull = false;
+    near.forEach((g, i) => {
+      if (g.kind === "gear") {
+        if (p.inventory.length >= GROUND_LOOT_BAG_LIMIT) { bagFull = true; return; }
+        p.inventory.push({ uid: g.uid || `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, itemId: g.itemId, enchant: g.enchant || 0 });
+      } else {
+        p.consumables[g.key] = (p.consumables[g.key] || 0) + g.qty;
+      }
+      got.push(groundLootLabel(g));
+      spawnLootPickupFx(g, i);
+      removeGroundLoot(g.id);
+    });
+    if (got.length) {
+      SFX.drop();
+      floatText(state.pos.lat, state.pos.lng, `🖐️ ${got.slice(0, 3).join(" · ")}${got.length > 3 ? ` 외 ${got.length - 3}` : ""}`, "#fde68a");
+      showBanner(`🖐️ 획득: ${got.join(", ")}`, 3200, "ok");
+    }
+    if (bagFull) notifyError(`🎒 가방이 가득 찼습니다 (${GROUND_LOOT_BAG_LIMIT}칸)! 장비를 정리한 뒤 다시 주우세요.`);
+    updateLootPickButton();
+    updateHUD();
+    saveLocal();
+    return got.length;
+  }
+
+  // 줍기 연출: 아이템이 캐릭터 쪽으로 빨려 들어감
+  function spawnLootPickupFx(g, i = 0) {
+    try {
+      const a = map.latLngToContainerPoint([g.lat, g.lng]);
+      const b = map.latLngToContainerPoint([state.pos.lat, state.pos.lng]);
+      const el = document.createElement("img");
+      el.className = "gl-fly";
+      el.src = groundLootIcon(g);
+      el.style.cssText = `left:${a.x}px;top:${a.y - 10}px;transition-delay:${i * 40}ms;`;
+      map.getContainer().appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.left = `${b.x}px`;
+        el.style.top = `${b.y - 24}px`;
+        el.style.transform = "translate(-50%,-50%) scale(0.35)";
+        el.style.opacity = "0.2";
+      }));
+      setTimeout(() => el.remove(), 520 + i * 40);
+    } catch (_) {}
+  }
+
+  function dropPlayerLootOnDeath() {
+    const p = state.player;
+    if (!p) return;
+    const drops = [];
+    ["hpPotion", "soulshot", "arrow"].forEach((k) => {
+      const have = Math.floor(p.consumables?.[k] || 0);
+      const lose = Math.floor(have * 0.15);
+      if (lose > 0) { p.consumables[k] = have - lose; drops.push({ kind: "cons", key: k, qty: lose }); }
+    });
+    const equippedUids = new Set(Object.values(p.equipment || {}).filter(Boolean));
+    const loose = (p.inventory || []).filter((it) => !equippedUids.has(it.uid));
+    if (loose.length) {
+      const it = loose[Math.floor(Math.random() * loose.length)];
+      p.inventory = p.inventory.filter((x) => x.uid !== it.uid);
+      drops.push({ kind: "gear", itemId: it.itemId, enchant: it.enchant || 0, uid: it.uid });
+    }
+    if (!drops.length) return;
+    spawnGroundLoot(state.pos.lat, state.pos.lng, drops, { ttlMs: GROUND_LOOT_DEATH_TTL_MS, note: "유품" });
+    addCombatLog({ category: "hit", icon: "🎒", title: "사망 · 소지품 일부를 떨어뜨림", detail: `${drops.map(groundLootLabel).join(", ")} — 쓰러진 자리에서 10분 안에 주우세요`, lat: state.pos.lat, lng: state.pos.lng, isDanger: true });
+  }
+
+  function updateLootPickButton() {
+    const btn = $("lootPickBtn");
+    if (!btn) return;
+    const n = state.player?.created ? getNearbyGroundLoot().length : 0;
+    btn.classList.toggle("show", n > 0);
+    const c = btn.querySelector(".gl-count");
+    if (c) c.textContent = n;
+  }
+
+  function groundLootTick() {
+    const now = Date.now();
+    groundLoot.filter((g) => g.expiresAt <= now).forEach((g) => removeGroundLoot(g.id));
+    // 곧 사라질 아이템 깜빡임
+    groundLoot.forEach((g) => {
+      const el = groundLootMarkers.get(g.id)?.getElement()?.querySelector(".ground-loot");
+      if (el) el.classList.toggle("gl-expiring", g.expiresAt - now < 15000);
+    });
+    // 아이템을 클릭해 걸어간 경우 도착하면 자동 줍기
+    if (state.pendingLootPick) {
+      const g = groundLoot.find((x) => x.id === state.pendingLootPick);
+      if (!g) state.pendingLootPick = null;
+      else if (distMeters(state.pos.lat, state.pos.lng, g.lat, g.lng) <= GROUND_LOOT_PICK_RANGE_M) {
+        state.pendingLootPick = null;
+        pickupNearbyLoot(true);
+      }
+    }
+    updateLootPickButton();
+  }
+
+  if ($("lootPickBtn")) $("lootPickBtn").onclick = () => pickupNearbyLoot(true);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    if (e.key === "f" || e.key === "F" || e.key === "ㄹ" || e.code === "KeyF") {
+      e.preventDefault();
+      pickupNearbyLoot(true);
+    }
+  });
+
   function killMonster(m) {
     if (!m || m.dead) return;
     m.hp = 0;
@@ -3953,48 +4203,34 @@ export function initMyWorld() {
       lng: m.lng
     });
 
+    // 🎁 v0.152: 드롭 아이템은 바닥에 떨어짐 → 걸어가서 줍기(F 키 · 🖐️ 줍기 버튼 · 아이템 클릭)
     const dropParts = [];
-    if (drops.potions > 0) {
-      state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + drops.potions;
-      dropParts.push(`❤️물약+${drops.potions}`);
-    }
+    const groundDrops = [];
     if (drops.bonusGpToken > 0) {
       dropParts.push(`🪙토큰+${drops.bonusGpToken}골드`);
     }
     if (huntTax.taxGp > 0) {
       dropParts.push(`🏛️세금-${huntTax.taxGp}골드(${huntTax.lordName})`);
     }
-    if (drops.magicStones > 0) {
-      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + drops.magicStones;
-      dropParts.push(`💎마정석+${drops.magicStones}`);
-    }
-    if (drops.weaponScrolls > 0) {
-      state.player.consumables.weaponScroll = (state.player.consumables.weaponScroll || 0) + drops.weaponScrolls;
-      dropParts.push(`📜무기서+${drops.weaponScrolls}`);
-    }
-    if (drops.armorScrolls > 0) {
-      state.player.consumables.armorScroll = (state.player.consumables.armorScroll || 0) + drops.armorScrolls;
-      dropParts.push(`🛡️갑옷서+${drops.armorScrolls}`);
-    }
-    if (drops.protectScrolls > 0) {
-      state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + drops.protectScrolls;
-      dropParts.push(`📜보호서+${drops.protectScrolls}`);
-    }
+    if (drops.potions > 0) groundDrops.push({ kind: "cons", key: "hpPotion", qty: drops.potions });
+    if (drops.magicStones > 0) groundDrops.push({ kind: "cons", key: "magicStone", qty: drops.magicStones });
+    if (drops.weaponScrolls > 0) groundDrops.push({ kind: "cons", key: "weaponScroll", qty: drops.weaponScrolls });
+    if (drops.armorScrolls > 0) groundDrops.push({ kind: "cons", key: "armorScroll", qty: drops.armorScrolls });
+    if (drops.protectScrolls > 0) groundDrops.push({ kind: "cons", key: "protectScroll", qty: drops.protectScrolls });
     if (drops.gearId && ITEM_CATALOG[drops.gearId]) {
       const meta = ITEM_CATALOG[drops.gearId];
-      state.player.inventory.push({
-        uid: `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        itemId: meta.id,
-        enchant: 0
-      });
-      dropParts.push(`${meta.icon}${meta.name}`);
+      groundDrops.push({ kind: "gear", itemId: meta.id, enchant: 0 });
       if (drops.isBossRare) {
         SFX.enchantOk();
-        launchEnchantFireworks(`👑 보스 레이드 희귀 드롭! [${meta.icon} ${meta.name}] 획득!! 👑`);
-        showBanner(`👑 [보스 레이드 전설 드롭!] ${m.tpl.name} 처치로 [${meta.icon} ${meta.name}]을(를) 획득했습니다!`, 6500);
+        launchEnchantFireworks(`👑 보스 레이드 희귀 드롭! [${meta.icon} ${meta.name}] 바닥에 떨어졌습니다!! 👑`);
+        showBanner(`👑 [보스 레이드 전설 드롭!] ${m.tpl.name}이(가) [${meta.icon} ${meta.name}]을(를) 떨어뜨렸습니다! F 키(또는 🖐️ 줍기)로 주우세요!`, 6500);
       } else {
-        showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}] 인벤토리에 획득했습니다!`, 5000);
+        showBanner(`🎁 레어 아이템 드롭! [${meta.icon} ${meta.name}]이(가) 바닥에 떨어졌습니다! F 키(또는 🖐️ 줍기)로 주우세요!`, 5000);
       }
+    }
+    if (groundDrops.length) {
+      spawnGroundLoot(m.lat, m.lng, groundDrops, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name });
+      dropParts.push(`🎁 아이템 ${groundDrops.length}종 드롭`);
     }
 
     if (m.goldGoblin) onGoldGoblinCaught(m);
@@ -4002,6 +4238,7 @@ export function initMyWorld() {
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
+    try { fxKill(m.lat, m.lng, m.tpl.isBoss ? "#f97316" : "#fde047", m.tpl.isBoss ? 12 : 5); } catch (_) {}
     const dropTxt = dropParts.length ? ` · ${dropParts.join(" ")}` : "";
     floatText(m.lat, m.lng, `+${m.tpl.gp} 골드${dropTxt}`, "#6ee7b7");
     if (lvUp > 0) {
@@ -4725,6 +4962,10 @@ export function initMyWorld() {
     state.pos.animUntil = now + 480;
 
     if (SFX[skillId]) SFX[skillId]();
+    try {
+      const pxPerM = Math.abs(map.latLngToContainerPoint([state.pos.lat, state.pos.lng]).y - map.latLngToContainerPoint([state.pos.lat + 1 / 111320, state.pos.lng]).y) || 0.2;
+      fxSkillCast(skillId, state.pos.lat, state.pos.lng, sk.color, Math.max(60, sk.radiusM * pxPerM));
+    } catch (_) {}
     spawnSkillVfx(skillId, state.pos.lat, state.pos.lng);
     spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
     if (skillId === "meteor" || skillId === "fire") shakeMap(true);
@@ -4820,6 +5061,9 @@ export function initMyWorld() {
   // Main Game Loops (Movement, Animation, Towers, Guards, Income, Tree Evolution)
   // ============================================================
   function gameTick() {
+    if (state.player?.created && (groundLoot.length || state.pendingLootPick) && (Date.now() % 450) < 95) {
+      try { groundLootTick(); } catch (_) {}
+    }
     if (walkState && state.player?.created) {
       walkLeashTick();
       if (Date.now() % 1000 < 95) renderWalkHud();
@@ -4848,7 +5092,7 @@ export function initMyWorld() {
           } else if (prevState && prevState !== ws.state) {
             renderTerritoryTile(tk);
           } else {
-            const cEl = castleMarkers[tk]?.getElement?.();
+            const cEl = tileLayers.get(tk)?.castleMarker?.getElement?.(); // v0.152: 정의되지 않은 castleMarkers 참조로 공성 중 매 틱 오류 나던 문제 수정
             const tagEl = cEl?.querySelector?.(".gps-2x-tag");
             if (tagEl) {
               const warWho = t.warAttackerName ? `[${t.warAttackerName}]` : "";
@@ -4873,11 +5117,10 @@ export function initMyWorld() {
         state.player.sailing = false;
         state.pos.anim = "die";
         lastPlayerVisualMode = "dead";
-        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-        if (!$("deathModal")?.classList.contains("open")) {
-          $("deathModal")?.classList.add("open");
-        }
+        try { if (playerMarker) playerMarker.setIcon(buildPlayerIcon()); } catch (_) {}
       }
+      // 사망 중인데 부활 창이 닫혀 있으면(오류·다른 창에 의해 닫힘) 즉시 다시 띄움 — 새로고침 불필요
+      if (!$("deathModal")?.classList.contains("open")) showDeathModal(null);
       state.pos.targetLat = null;
       state.pos.targetLng = null;
       state.pendingTarget = null;
@@ -5522,6 +5765,7 @@ export function initMyWorld() {
             m.anim = "attack";
             m.animUntil = now + 450;
             spawnSlashArc(foe.lat, foe.lng);
+            try { fxLunge(mk?.getElement(), m.lat, m.lng, foe.lat, foe.lng, m.tpl.isBoss ? "#f97316" : "#ef4444"); } catch (_) {}
             if (foe.kind === "guard") hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
             else hurtPlayer(m.tpl.atk, `👹${m.tpl.name}`, { category: "hit", lat: m.lat, lng: m.lng });
           }
@@ -6472,6 +6716,23 @@ export function initMyWorld() {
         btn.onclick = () => {
           SFX.click();
           openRpgModal("enchant");
+        };
+      });
+
+      body.querySelectorAll("[data-drop-ground]").forEach((btn) => {
+        btn.onclick = () => {
+          const uid = btn.dataset.dropGround;
+          const idx = (p.inventory || []).findIndex((x) => x.uid === uid);
+          if (idx < 0) return;
+          if (Object.values(p.equipment || {}).includes(uid)) return notifyError("장착 중인 장비는 버릴 수 없습니다. 먼저 해제하세요.");
+          const it = p.inventory[idx];
+          p.inventory.splice(idx, 1);
+          spawnGroundLoot(state.pos.lat, state.pos.lng, [{ kind: "gear", itemId: it.itemId, enchant: it.enchant || 0, uid: it.uid }], { ttlMs: GROUND_LOOT_DEATH_TTL_MS, note: "내려놓음" });
+          SFX.drop();
+          showBanner(`⬇️ [${ITEM_CATALOG[it.itemId]?.name || "장비"}] 바닥에 내려놓았습니다. (10분 뒤 사라짐 · F 키/🖐️ 줍기 버튼으로 다시 줍기)`, 4500);
+          renderRpgModalBody();
+          updateHUD();
+          saveLocal();
         };
       });
 

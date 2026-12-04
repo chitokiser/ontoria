@@ -134,7 +134,7 @@ const CONSUMABLES = [
   { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
-  { key: "protectScroll", name: "보호 주문서", icon: "scroll_bundle", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
+  { key: "protectScroll", name: "보호 주문서", icon: "protect_scroll", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
   { key: "soulshot", name: "정령탄", icon: "terraclash_token", desc: "공격 시 1개 소모 · 피해 ×1.5." },
   { key: "arrow", name: "화살", icon: "iron_arrow", desc: "활 장착 시 1발씩 소모." }
 ];
@@ -488,6 +488,7 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
             : `<button type="button" class="m-mini" data-equip="${it.uid}">장착</button>`}
           <button type="button" class="m-mini" data-go-ench="${it.uid}" style="border-color:#c084fc;color:#d8b4fe;">인챈트</button>
           ${equipped ? "" : `<button type="button" class="m-mini" data-sell="${it.uid}" style="border-color:#ef4444;color:#fca5a5;">매각 ${getSellPrice(it)}골드</button>`}
+          ${equipped ? "" : `<button type="button" class="m-mini" data-drop-ground="${it.uid}" style="border-color:#a3a3a3;color:#e5e5e5;">⬇️ 바닥에 버리기</button>`}
         </div>
       </div>`;
   }).join("");

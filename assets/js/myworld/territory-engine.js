@@ -74,13 +74,13 @@ export const ASSETS = {
 export const MONSTER_TEMPLATES = {
   // === TIER 1 (Lv.1~5) ===
   goblin: {
-    tier: 1, name: "T1 고블린 척후병", hp: 4500, atk: 280, def: 70, exp: 140, gold: 90, gp: 12, size: 34,
-    path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
+    tier: 1, name: "T1 고블린 척후병", hp: 4500, atk: 280, def: 70, exp: 140, gold: 90, gp: 12, size: 44,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/goblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   kobold: {
-    tier: 1, name: "T1 코볼트 약탈자", hp: 5800, atk: 330, def: 90, exp: 170, gold: 110, gp: 15, size: 36,
-    path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
+    tier: 1, name: "T1 코볼트 약탈자", hp: 5800, atk: 330, def: 90, exp: 170, gold: 110, gp: 15, size: 44,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/kobold/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 2 (Lv.6~10) ===
@@ -90,15 +90,15 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   skeleton: {
-    tier: 2, name: "T2 해골 병사", hp: 11500, atk: 520, def: 165, exp: 260, gold: 180, gp: 24, size: 46,
-    path: `${IMG_ROOT}worldmap/monsters/skeleton/`, pad: 3, start: 0,
+    tier: 2, name: "T2 해골 병사", hp: 11500, atk: 520, def: 165, exp: 260, gold: 180, gp: 24, size: 50,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/skeleton/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 3 (Lv.11~15) ===
   orc: {
-    tier: 3, name: "T3 오크 전사", hp: 18000, atk: 720, def: 250, exp: 340, gold: 240, gp: 30, size: 58,
-    path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
+    tier: 3, name: "T3 오크 전사", hp: 18000, atk: 720, def: 250, exp: 340, gold: 240, gp: 30, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/orc/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   gnoll: {
     tier: 3, name: "T3 놀 추적자", hp: 21000, atk: 810, def: 285, exp: 380, gold: 270, gp: 35, size: 48,
@@ -112,15 +112,15 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   pirate: {
-    tier: 4, name: "T4 해적 돌격대", hp: 34000, atk: 1150, def: 430, exp: 530, gold: 380, gp: 48, size: 40,
-    path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
+    tier: 4, name: "T4 해골 도적", hp: 34000, atk: 1150, def: 430, exp: 530, gold: 380, gp: 48, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/pirate/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 5 (Lv.21~25) ===
   forgotten_dead: {
-    tier: 5, name: "T5 잊혀진 망자", hp: 48000, atk: 1480, def: 560, exp: 650, gold: 460, gp: 58, size: 44,
-    path: `${IMG_ROOT}worldmap/monsters/zombie1/animation/`, pad: 0, start: 1,
-    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 6 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+    tier: 5, name: "T5 망자 주술사", hp: 48000, atk: 1480, def: 560, exp: 650, gold: 460, gp: 58, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/forgotten_dead/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   bugbear: {
     tier: 5, name: "T5 버그베어 집행자", hp: 54000, atk: 1620, def: 620, exp: 720, gold: 520, gp: 66, size: 52,
@@ -129,25 +129,25 @@ export const MONSTER_TEMPLATES = {
   },
   // === TIER 6 (Lv.26~30) ===
   pirate2: {
-    tier: 6, name: "T6 해적 선장", hp: 74000, atk: 2050, def: 790, exp: 860, gold: 620, gp: 78, size: 42,
-    path: `${IMG_ROOT}worldmap/monsters/pirate2/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
+    tier: 6, name: "T6 푸른 악마", hp: 74000, atk: 2050, def: 790, exp: 860, gold: 620, gp: 78, size: 60,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/pirate2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc2: {
-    tier: 6, name: "T6 오크 대장", hp: 82000, atk: 2220, def: 860, exp: 940, gold: 690, gp: 88, size: 64,
-    path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
+    tier: 6, name: "T6 오크 대장", hp: 82000, atk: 2220, def: 860, exp: 940, gold: 690, gp: 88, size: 62,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/orc2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 7 (Lv.31~35) ===
   thief_king: {
-    tier: 7, name: "T7 도적왕", hp: 112000, atk: 2750, def: 1080, exp: 1120, gold: 840, gp: 105, size: 46,
-    path: `${IMG_ROOT}worldmap/monsters/pirate3/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "3_3-PIRATE_IDLE_", frames: 6 }, walk: { prefix: "3_3-PIRATE_WALK_", frames: 6 }, attack: { prefix: "3_3-PIRATE_ATTACK_", frames: 6 }, hit: { prefix: "3_3-PIRATE_HURT_", frames: 6 }, death: { prefix: "3_3-PIRATE_DIE_", frames: 6 } }
+    tier: 7, name: "T7 그림자 도적왕", hp: 112000, atk: 2750, def: 1080, exp: 1120, gold: 840, gp: 105, size: 60,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/thief_king/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   cursed_miner: {
-    tier: 7, name: "T7 저주받은 광부 망령", hp: 124000, atk: 2950, def: 1160, exp: 1220, gold: 930, gp: 118, size: 48,
-    path: `${IMG_ROOT}worldmap/monsters/Zombie3/animation/`, pad: 0, start: 1,
-    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 5 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+    tier: 7, name: "T7 저주받은 해골 기사", hp: 124000, atk: 2950, def: 1160, exp: 1220, gold: 930, gp: 118, size: 60,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/cursed_miner/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 8 (Lv.36~40) ===
   ogre: {
@@ -156,20 +156,20 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc3: {
-    tier: 8, name: "T8 강철 오크 군주", hp: 182000, atk: 3880, def: 1560, exp: 1580, gold: 1250, gp: 156, size: 68,
-    path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
+    tier: 8, name: "T8 붉은 악마 군주", hp: 182000, atk: 3880, def: 1560, exp: 1580, gold: 1250, gp: 156, size: 68,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/orc3/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 9 (Lv.41~45) ===
   troll_warrior: {
-    tier: 9, name: "T9 전투 트롤", hp: 240000, atk: 4650, def: 1900, exp: 1850, gold: 1480, gp: 185, size: 54,
-    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll2/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+    tier: 9, name: "T9 설원 예티", hp: 240000, atk: 4650, def: 1900, exp: 1850, gold: 1480, gp: 185, size: 72,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/troll_warrior/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   troll: {
-    tier: 9, name: "T9 거대 트롤", hp: 265000, atk: 4980, def: 2050, exp: 2020, gold: 1640, gp: 205, size: 50,
-    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+    tier: 9, name: "T9 고대 공룡수", hp: 265000, atk: 4980, def: 2050, exp: 2020, gold: 1640, gp: 205, size: 74,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/troll/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 10 (Lv.46~50 · Boss) ===
   troll_warlord: {

@@ -181,6 +181,111 @@
     #walkHud .walk-hud-row { color: #bbf7d0; margin-top: 2px; }
     #walkHud .walk-hud-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 4px; overflow: hidden; }
     #walkHud .walk-hud-bar div { height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
+    /* ⚔️ 전투 연출 강화 (v0.152, combat-fx.js) */
+    .cfx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 640; overflow: hidden; }
+    .cfx-layer > div { position: absolute; pointer-events: none; }
+    .cfx-dmg { transform: translate(-50%, -50%); font: 900 15px/1 'Pretendard', system-ui, sans-serif; color: #fff;
+      -webkit-text-stroke: 1px rgba(0,0,0,0.75); text-shadow: 0 2px 0 #7f1d1d, 0 0 8px rgba(248,113,113,0.8); white-space: nowrap;
+      animation: cfxDmg 0.9s cubic-bezier(.2,1.4,.4,1) forwards; text-align: center; }
+    .cfx-dmg.crit { font-size: 24px; color: #fde047; text-shadow: 0 2px 0 #92400e, 0 0 14px rgba(250,204,21,0.95); animation: cfxCrit 1.15s cubic-bezier(.2,1.6,.4,1) forwards; }
+    .cfx-dmg.taken { color: #fecaca; font-size: 14px; text-shadow: 0 2px 0 #450a0a, 0 0 10px rgba(239,68,68,0.9); }
+    .cfx-dmg.heal { color: #86efac; text-shadow: 0 2px 0 #14532d, 0 0 10px rgba(34,197,94,0.9); }
+    .cfx-dmg .cfx-crit-lbl { display: block; font-size: 10px; letter-spacing: 1px; color: #fff7ed; margin-bottom: 1px; }
+    .cfx-dmg .cfx-src { display: block; font-size: 9px; color: #fca5a5; margin-bottom: 1px; -webkit-text-stroke: 0; }
+    @keyframes cfxDmg { 0% { transform: translate(-50%,-50%) scale(0.4); opacity: 0; } 18% { transform: translate(calc(-50% + var(--dx)*0.4), -95%) scale(1.25); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), -260%) scale(0.9); opacity: 0; } }
+    @keyframes cfxCrit { 0% { transform: translate(-50%,-50%) scale(0.3) rotate(-8deg); opacity: 0; } 15% { transform: translate(-50%,-90%) scale(1.6) rotate(4deg); opacity: 1; }
+      30% { transform: translate(-50%,-100%) scale(1.15) rotate(-2deg); } 100% { transform: translate(calc(-50% + var(--dx)), -280%) scale(1); opacity: 0; } }
+    .cfx-spark { width: var(--len); height: 3px; border-radius: 2px; transform-origin: 0 50%; transform: rotate(var(--ang)) translateX(4px);
+      animation: cfxSpark 0.32s ease-out forwards; box-shadow: 0 0 6px #fff; }
+    @keyframes cfxSpark { 0% { opacity: 1; transform: rotate(var(--ang)) translateX(2px) scaleX(0.3); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--ang)) translateX(18px) scaleX(1); } }
+    .cfx-ring { width: var(--sz, 64px); height: var(--sz, 64px); border: 3px solid; border-radius: 50%; transform: translate(-50%,-50%) scale(0.2);
+      animation: cfxRing 0.38s ease-out forwards; box-shadow: 0 0 12px rgba(255,255,255,0.6); }
+    @keyframes cfxRing { to { transform: translate(-50%,-50%) scale(1); opacity: 0; border-width: 1px; } }
+    .cfx-knock { animation: cfxKnock 0.26s ease-out; }
+    @keyframes cfxKnock { 0% { transform: translate(0,0); filter: brightness(3) saturate(0); } 35% { transform: translate(var(--kx), var(--ky)); filter: brightness(2.2) sepia(1) hue-rotate(-40deg) saturate(4); }
+      100% { transform: translate(0,0); filter: none; } }
+    .cfx-lunge { animation: cfxLunge 0.36s cubic-bezier(.5,0,.3,1); }
+    @keyframes cfxLunge { 0% { transform: translate(0,0); } 25% { transform: translate(calc(var(--lx) * -0.35), calc(var(--ly) * -0.35)) scale(0.95); }
+      55% { transform: translate(var(--lx), var(--ly)) scale(1.12); } 100% { transform: translate(0,0); } }
+    .cfx-claw { width: 46px; height: 46px; transform: translate(-50%,-50%) rotate(var(--rot)); animation: cfxClaw 0.42s ease-out forwards;
+      background: repeating-linear-gradient(115deg, transparent 0 9px, var(--c) 9px 12px, transparent 12px 17px); -webkit-mask: radial-gradient(circle, #000 45%, transparent 72%);
+      mask: radial-gradient(circle, #000 45%, transparent 72%); filter: drop-shadow(0 0 4px var(--c)); }
+    @keyframes cfxClaw { 0% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--rot)) scale(0.4, 0.2); } 30% { opacity: 1; transform: translate(-50%,-50%) rotate(var(--rot)) scale(1.1, 1); }
+      100% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--rot)) scale(1.2, 1.05); } }
+    .cfx-hurt { animation: cfxHurt 0.32s linear; }
+    @keyframes cfxHurt { 0%, 100% { transform: translateX(0); filter: none; } 20% { transform: translateX(-5px); filter: brightness(1.6) sepia(1) hue-rotate(-50deg) saturate(5); }
+      45% { transform: translateX(4px); } 70% { transform: translateX(-2px); } }
+    .cfx-vignette { position: fixed; inset: 0; z-index: 1900; pointer-events: none; opacity: var(--a);
+      background: radial-gradient(ellipse at center, transparent 50%, rgba(220,38,38,0.55) 82%, rgba(127,29,29,0.9) 100%); animation: cfxFade 0.42s ease-out forwards; }
+    .cfx-flash { position: fixed; inset: 0; z-index: 1890; pointer-events: none; background: radial-gradient(circle, var(--c) 0%, transparent 70%); mix-blend-mode: screen;
+      opacity: 0.38; animation: cfxFade 0.36s ease-out forwards; }
+    @keyframes cfxFade { to { opacity: 0; } }
+    .cfx-circle { width: var(--sz); height: calc(var(--sz) * 0.5); transform: translate(-50%,-50%) scale(0.3); border-radius: 50%;
+      border: 2px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 18px var(--c);
+      background: repeating-conic-gradient(from 0deg, transparent 0 14deg, color-mix(in srgb, var(--c) 45%, transparent) 14deg 18deg);
+      animation: cfxCircle 0.9s ease-out forwards; }
+    @keyframes cfxCircle { 0% { transform: translate(-50%,-50%) scale(0.2) rotate(0deg); opacity: 0; } 25% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(40deg); }
+      100% { transform: translate(-50%,-50%) scale(1.15) rotate(120deg); opacity: 0; } }
+    .cfx-bolt { width: 8px; height: var(--h); transform: translate(-50%, -100%); background: linear-gradient(to bottom, transparent, #e0f2fe 20%, #fff 50%, #7dd3fc);
+      clip-path: polygon(50% 0, 80% 30%, 45% 35%, 85% 65%, 40% 68%, 70% 100%, 20% 62%, 55% 58%, 15% 30%, 50% 26%);
+      filter: drop-shadow(0 0 8px #38bdf8) drop-shadow(0 0 16px #0ea5e9); animation: cfxBolt 0.3s steps(3) forwards; }
+    @keyframes cfxBolt { 0% { opacity: 1; } 50% { opacity: 0.3; } 75% { opacity: 1; } 100% { opacity: 0; } }
+    .cfx-shard { width: 6px; height: 16px; background: linear-gradient(#fff, #67e8f9); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%);
+      transform: translate(-50%,-50%) rotate(var(--ang)) translateY(0); filter: drop-shadow(0 0 4px #22d3ee); animation: cfxShard 0.65s ease-out forwards; }
+    @keyframes cfxShard { to { transform: translate(-50%,-50%) rotate(var(--ang)) translateY(calc(var(--dist) * -1)); opacity: 0; } }
+    .cfx-ember { width: 14px; height: 20px; transform: translate(-50%,-100%); border-radius: 50% 50% 40% 40%;
+      background: radial-gradient(ellipse at 50% 70%, #fff7ad, #f97316 50%, rgba(220,38,38,0) 75%); filter: blur(0.5px); animation: cfxEmber 1.1s ease-out forwards; }
+    @keyframes cfxEmber { 0% { opacity: 0; transform: translate(-50%,-100%) scale(0.4); } 20% { opacity: 1; transform: translate(-50%,-100%) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%,-180%) scale(0.5); } }
+    .cfx-crack { width: var(--sz); height: calc(var(--sz) * 0.55); transform: translate(-50%,-50%); border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(255,237,160,0.9) 0%, rgba(249,115,22,0.75) 20%, rgba(68,26,3,0.7) 45%, transparent 70%),
+        repeating-conic-gradient(from 10deg, rgba(30,10,0,0.75) 0 3deg, transparent 3deg 28deg);
+      animation: cfxCrack 1.5s ease-out forwards; }
+    @keyframes cfxCrack { 0% { opacity: 0; transform: translate(-50%,-50%) scale(0.4); } 12% { opacity: 1; transform: translate(-50%,-50%) scale(1.05); } 70% { opacity: 0.85; } 100% { opacity: 0; } }
+    .cfx-debris { width: 7px; height: 7px; background: #57534e; border-radius: 2px; box-shadow: 0 0 4px #f97316; transform: translate(-50%,-50%) rotate(var(--ang)) translateY(0);
+      animation: cfxShard 0.75s cubic-bezier(.2,.8,.4,1) forwards; }
+    .cfx-sweep { width: 120px; height: 120px; transform: translate(-50%,-50%) rotate(-70deg); border-radius: 50%;
+      background: conic-gradient(from 0deg, transparent 0 200deg, color-mix(in srgb, var(--c) 85%, white) 250deg, transparent 300deg);
+      -webkit-mask: radial-gradient(circle, transparent 40%, #000 42%, #000 58%, transparent 61%); mask: radial-gradient(circle, transparent 40%, #000 42%, #000 58%, transparent 61%);
+      filter: drop-shadow(0 0 8px #fff); animation: cfxSweep 0.33s ease-out forwards; }
+    @keyframes cfxSweep { to { transform: translate(-50%,-50%) rotate(160deg); opacity: 0; } }
+    .cfx-coin { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff7ad, #facc15 45%, #a16207);
+      box-shadow: 0 0 6px #facc15; transform: translate(-50%,-50%); animation: cfxCoin 0.8s cubic-bezier(.3,.7,.5,1) forwards; }
+    @keyframes cfxCoin { 0% { transform: translate(-50%,-50%); opacity: 1; } 45% { transform: translate(calc(-50% + var(--dx) * 0.6), calc(-50% - var(--h))); }
+      100% { transform: translate(calc(-50% + var(--dx)), -50%) ; opacity: 0; } }
+    .cfx-soul { width: 26px; height: 40px; transform: translate(-50%,-50%); border-radius: 50% 50% 45% 45%;
+      background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.9), rgba(186,230,253,0.5) 45%, transparent 70%); animation: cfxSoul 0.9s ease-out forwards; }
+    @keyframes cfxSoul { to { transform: translate(-50%,-180%) scale(0.6); opacity: 0; } }
+    /* 🎁 바닥 드롭 아이템 & 줍기 (v0.152) */
+    .ground-loot { position: relative; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; }
+    .ground-loot img { width: 28px; height: 28px; object-fit: contain; position: relative; z-index: 2;
+      filter: drop-shadow(0 0 4px var(--gl-glow)) drop-shadow(0 3px 2px rgba(0,0,0,0.6)); animation: glBob 1.8s ease-in-out infinite; }
+    .ground-loot::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 7px; border-radius: 50%;
+      background: radial-gradient(ellipse, var(--gl-glow) 0%, transparent 70%); opacity: 0.75; }
+    .ground-loot .gl-beam { position: absolute; left: 50%; bottom: 6px; width: 6px; height: 26px; transform: translateX(-50%);
+      background: linear-gradient(to top, var(--gl-glow), transparent); opacity: 0.0; filter: blur(1px); }
+    .ground-loot.gl-gear .gl-beam { opacity: 0.75; animation: glBeam 1.4s ease-in-out infinite; }
+    .ground-loot .gl-qty { position: absolute; right: -4px; bottom: 0; z-index: 3; font-size: 9px; font-weight: 900; color: #fff;
+      background: rgba(15,23,42,0.85); border-radius: 6px; padding: 0 3px; line-height: 13px; }
+    .ground-loot .gl-name { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 9px;
+      font-weight: 800; color: var(--gl-glow); text-shadow: 0 1px 2px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+    .ground-loot:hover .gl-name, .ground-loot.gl-gear .gl-name { opacity: 1; }
+    .ground-loot.gl-drop { animation: glDrop 0.55s cubic-bezier(.3,1.6,.5,1) both; }
+    .ground-loot.gl-expiring img { animation: glBlink 0.5s steps(2) infinite; }
+    @keyframes glDrop { 0% { transform: translateY(-34px) scale(0.4) rotate(-40deg); opacity: 0; } 60% { transform: translateY(2px) scale(1.15) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+    @keyframes glBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes glBeam { 0%, 100% { height: 22px; opacity: 0.45; } 50% { height: 34px; opacity: 0.85; } }
+    @keyframes glBlink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+    .gl-fly { position: absolute; z-index: 700; width: 26px; height: 26px; object-fit: contain; pointer-events: none; transform: translate(-50%,-50%);
+      transition: left 0.42s ease-in, top 0.42s ease-in, transform 0.42s ease-in, opacity 0.42s ease-in; filter: drop-shadow(0 0 6px #fde68a); }
+    #lootPickBtn { position: fixed; right: 16px; bottom: 150px; z-index: 1150; display: none; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 999px; border: 1px solid #facc15; background: linear-gradient(135deg, rgba(120,53,15,0.95), rgba(30,20,5,0.95));
+      color: #fde68a; font-weight: 900; font-size: 13px; box-shadow: 0 0 16px rgba(250,204,21,0.45); cursor: pointer; animation: glPulse 1.2s ease-in-out infinite; }
+    #lootPickBtn.show { display: inline-flex; }
+    #lootPickBtn kbd { font-size: 10px; background: rgba(255,255,255,0.15); border-radius: 4px; padding: 0 4px; border: 1px solid rgba(255,255,255,0.3); }
+    #lootPickBtn .gl-count { background: #facc15; color: #422006; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+    @keyframes glPulse { 0%, 100% { box-shadow: 0 0 10px rgba(250,204,21,0.35); } 50% { box-shadow: 0 0 22px rgba(250,204,21,0.8); } }
     /* 🐉 드래곤 탈것 (v0.151) */
     .dragon-mount { position: relative; width: 96px; height: 78px; margin-top: -18px; animation: dragonHover 1.6s ease-in-out infinite; }
     .dragon-mount .dragon-body { position: absolute; left: -6px; top: -4px; width: 108px; height: 108px; object-fit: contain;
@@ -783,7 +888,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.151</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.152</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -1124,7 +1229,7 @@
   </div>
 
   <!-- Death / Revive Modal (10 Magic Stones Instant Revive) -->
-  <div class="modal-bg" id="deathModal">
+  <div class="modal-bg" id="deathModal" style="z-index:3000;">
     <div class="modal-card">
       <h3>💀 전투 불능 (사망)</h3>
       <div class="info-box" id="deathInfo"></div>
@@ -1149,6 +1254,7 @@
   </div>
 
   <div id="walkHud"></div>
+  <button id="lootPickBtn" type="button" title="주변 20m 안의 바닥 아이템 모두 줍기 (단축키 F)">🖐️ 줍기 <kbd>F</kbd> <span class="gl-count">0</span></button>
 
   <!-- Rules & Dev Guide Modal -->
   <div class="modal-bg" id="guideModal">
@@ -1162,6 +1268,7 @@
         <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br><br>
         <strong>6. 🚶 도보 원정 모드 (하단 🚶 버튼):</strong> 실제 위치를 송신하며 직접 걸어서 사냥하는 모드. <strong>공격력·방어력 ×2 → 이번 원정 2km 걸으면 ×4</strong>, 이동 <strong>100m당 100 골드</strong>(하루 최대 <strong>10km · 10,000 골드</strong>). 말 탑승 불가 · 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격) · <strong>시속 20km 초과 구간은 무효</strong>(1분간 버프 중지).<br>
         <strong>7. 🐉 드래곤 고삐:</strong> 영지 <strong>10개 이상</strong> 보유한 영주만 🧙‍♂️ 희귀 아이템 상인에게 <strong>💎 마정석 500개</strong>로 구매. 하단 🐉 버튼으로 탑승 — <strong>시속 100km 비행</strong>(물 위 통과) · 공격 시 <strong>🔥 화염 브레스</strong>(피해 ×1.5, 사거리 20m, 화살 소모 없음) · <strong>공성 가능</strong> · 이동 <strong>10m당 10 골드</strong>(부족 시 자동 하차). 말·도보 원정 모드와 동시 사용 불가.<br>
+        <strong>8. 🎁 바닥 아이템 줍기 (F 키):</strong> 몬스터를 잡으면 물약·마정석·주문서·장비가 <strong>바닥에 떨어집니다</strong>. <strong>F 키</strong> 또는 화면의 <strong>🖐️ 줍기</strong> 버튼(아이템을 직접 눌러도 됨)으로 반경 20m 안 아이템을 한 번에 주우세요. 몬스터 드롭은 2분 뒤 사라지고, 내가 죽으면 소지품 일부(물약 15%·미장착 장비 1개)를 그 자리에 떨어뜨려 10분간 남습니다. 가방의 <strong>⬇️ 바닥에 버리기</strong>로 장비를 내려놓을 수도 있습니다.<br>
         전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
       </div>
       <button class="m-btn gold" id="closeGuideBtn" type="button">확인</button>
@@ -1169,7 +1276,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.151";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.152";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>

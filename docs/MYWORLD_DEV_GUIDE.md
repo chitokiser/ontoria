@@ -100,6 +100,21 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 - 💎 마정석 500개는 희귀 자원 정책(6.1)상 큰 소모처입니다. 가격·조건을 바꿀 때는 6.1 표와 9.1 변경 이력을 함께 갱신하세요.
 - 드래곤 스프라이트 원본(Sketchfab Black Dragon)의 라이선스·제작자 확인이 아직 필요합니다(`assets/images/worldmap/monsters/dragon_black/CREDITS.md`).
 
+### 2.7 🎁 바닥 드롭 아이템 · 줍기 · 사망/부활 · 전투 연출 — v0.152, 적용자: Claude
+
+| 항목 | 규칙 | 코드 (`myworld-app.js`) |
+| --- | --- | --- |
+| 몬스터 드롭 | 처치 시 물약·마정석·무기/갑옷 마법서·보호 주문서·장비가 **바닥에 흩어져 떨어짐**(2~6m 반경, 떨어지는 연출). 골드·경험치·토큰·세금은 기존처럼 즉시 처리. 몬스터 드롭은 **2분** 뒤 사라짐(마지막 15초 깜빡임) | `spawnGroundLoot`, `GROUND_LOOT_TTL_MS = 120000` |
+| 유저 사망 드롭 | 쓰러지면 **물약·정령탄·화살 15%** + **미장착 장비 1개**를 그 자리에 떨어뜨림(장착 장비는 안전). **10분** 보관, 부활 후 돌아가서 줍기 | `dropPlayerLootOnDeath`, `GROUND_LOOT_DEATH_TTL_MS = 600000` |
+| 직접 버리기 | 가방 장비 상세의 `⬇️ 바닥에 버리기` (장착 중 불가, 10분 보관) | `[data-drop-ground]` |
+| 줍기 | **F 키**(한글 자판 `ㄹ`도 동작) · 주울 게 있으면 뜨는 `🖐️ 줍기 F` 버튼 · 바닥 아이템 클릭(멀면 걸어가서 자동 줍기). 반경 **20m** 안 아이템을 한 번에 줍고 캐릭터 쪽으로 빨려드는 연출. 가방 24칸이 차면 장비는 남겨 둠 | `pickupNearbyLoot`, `GROUND_LOOT_PICK_RANGE_M = 20`, `#lootPickBtn` |
+| 표시 | 아이템 아이콘 + 등급색 발광(일반 흰색·희귀 파랑·영웅 보라·전설 금색), 장비는 빛기둥과 이름 표시, 소모품은 수량 배지. 바닥 아이템은 **내 화면 전용(로컬)** — 다른 유저에게는 보이지 않음 | `.ground-loot` CSS |
+| 신규 에셋 | `assets/images/openmmo/items/loot_bag.webp`(돈주머니, Blender 렌더) · `protect_scroll.webp`(황금빛 보호 주문서 — 기존 갑옷 마법서 아이콘을 재채색·발광 처리) | — |
+| 사망·부활 버그 수정 | 사망 처리 중 효과음 함수 오류(`soundEnabled` 미정의, v0.151에서 수정) 등으로 부활 창이 안 뜨면 새로고침해야 했던 문제 → **부활 창을 가장 먼저 띄우고**(`showDeathModal`), 사망 중인데 창이 닫혀 있으면 게임 틱마다 다시 띄움. 부활 창 `z-index: 3000` | `showDeathModal` |
+| 공성 틱 오류 수정 | 선전포고 준비/진행 중 정의되지 않은 `castleMarkers` 참조로 매 틱 오류 → 이동·몬스터 처리까지 멈추던 문제를 `tileLayers.get(tk).castleMarker`로 수정 | — |
+| 전투 연출 | `assets/js/myworld/combat-fx.js`: 피해 숫자 팝업(치명타 `CRITICAL!` 확대·흔들림), 타격 스파크·충격파, 맞은 대상 번쩍임·넉백, 몬스터 공격 시 돌진 + 할퀴기 자국, 유저 피격 시 붉은 화면 테두리 + 캐릭터 흔들림(피해 비율만큼 강하게), 스킬 시전 마법진·화면 색 번쩍임·스킬별 잔상(번개 다중 낙뢰·빙결 파편·화염 잔불·메테오 균열·베기 궤적), 처치 시 금화 튐·영혼 상승. 요소 수 상한 140, `prefers-reduced-motion` 존중 | `fxDamageNumber`, `fxImpact`, `fxKnockback`, `fxLunge`, `fxPlayerHurt`, `fxSkillCast`, `fxKill` |
+| T1~T9 몬스터 애니메이션 | 2D·저해상도 13종을 **3D 골격 애니메이션 렌더**로 교체(대기 6 · 걷기 6 · 공격 6 · 피격 3 · 사망 6프레임, 224px, 3/4 우측 시점). Quaternius Ultimate Monsters(CC0) 9종 + KayKit Skeletons(CC0) 4종. 이름 일부를 모델에 맞게 변경(7.1 표). 스탯·키는 그대로 | `assets/images/worldmap/monsters/q3d/<key>/`, `CREDITS.md` |
+
 ---
 
 ## 3. Google Maps 기반 수역 구분 (바다 · 강 · 호수 · 해안)
@@ -282,24 +297,24 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 
 | 티어 | 코드 ID | 몬스터명 | 권장 레벨 | HP | ATK | DEF | EXP | 처치 골드 | 보너스 토큰 | 에셋 경로 (`../assets/images/`) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **T1** | `goblin` | T1 고블린 척후병 | Lv.1~5 | 4,500 | 280 | 70 | 140 | 12 | ~20 | `worldmap/monsters/goblin/` (6f) |
-| **T1** | `kobold` | T1 코볼트 약탈자 | Lv.1~5 | 5,800 | 330 | 90 | 170 | 15 | ~20 | `worldmap/monsters/kobold/` (6f) |
+| **T1** | `goblin` | T1 고블린 척후병 | Lv.1~5 | 4,500 | 280 | 70 | 140 | 12 | ~20 | `worldmap/monsters/q3d/goblin/` (3D 애니메이션 · Quaternius Tribal) |
+| **T1** | `kobold` | T1 코볼트 약탈자 | Lv.1~5 | 5,800 | 330 | 90 | 170 | 15 | ~20 | `worldmap/monsters/q3d/kobold/` (3D 애니메이션 · Quaternius Monkroose) |
 | **T2** | `hobgoblin` | T2 홉고블린 투사 | Lv.6~10 | 9,500 | 460 | 140 | 230 | 20 | ~34 | `worldmap/monsters/openmmo/hobgoblin/` (OpenMMO) |
-| **T2** | `skeleton` | T2 해골 병사 | Lv.6~10 | 11,500 | 520 | 165 | 260 | 24 | ~34 | `worldmap/monsters/skeleton/` (6f OpenMMO 3D) |
-| **T3** | `orc` | T3 오크 전사 | Lv.11~15 | 18,000 | 720 | 250 | 340 | 30 | ~52 | `worldmap/monsters/orc/` (6f) |
+| **T2** | `skeleton` | T2 해골 병사 | Lv.6~10 | 11,500 | 520 | 165 | 260 | 24 | ~34 | `worldmap/monsters/q3d/skeleton/` (3D 애니메이션 · KayKit Skeleton Minion) |
+| **T3** | `orc` | T3 오크 전사 | Lv.11~15 | 18,000 | 720 | 250 | 340 | 30 | ~52 | `worldmap/monsters/q3d/orc/` (3D 애니메이션 · Quaternius Orc) |
 | **T3** | `gnoll` | T3 놀 추적자 | Lv.11~15 | 21,000 | 810 | 285 | 380 | 35 | ~52 | `worldmap/monsters/openmmo/gnoll/` (OpenMMO) |
 | **T4** | `floating_eye` | T4 부유 눈 | Lv.16~20 | 30,000 | 1,050 | 390 | 480 | 42 | ~74 | `worldmap/monsters/openmmo/floating_eye/` (OpenMMO) |
-| **T4** | `pirate` | T4 해적 돌격대 | Lv.16~20 | 34,000 | 1,150 | 430 | 530 | 48 | ~74 | `worldmap/monsters/pirate/` (6f) |
-| **T5** | `forgotten_dead` | T5 잊혀진 망자 | Lv.21~25 | 48,000 | 1,480 | 560 | 650 | 58 | ~102 | `worldmap/monsters/zombie1/animation/` (4~8f) |
+| **T4** | `pirate` | T4 해골 도적 | Lv.16~20 | 34,000 | 1,150 | 430 | 530 | 48 | ~74 | `worldmap/monsters/q3d/pirate/` (3D 애니메이션 · KayKit Skeleton Rogue) |
+| **T5** | `forgotten_dead` | T5 망자 주술사 | Lv.21~25 | 48,000 | 1,480 | 560 | 650 | 58 | ~102 | `worldmap/monsters/q3d/forgotten_dead/` (3D 애니메이션 · KayKit Skeleton Mage) |
 | **T5** | `bugbear` | T5 버그베어 집행자 | Lv.21~25 | 54,000 | 1,620 | 620 | 720 | 66 | ~102 | `worldmap/monsters/openmmo/bugbear/` (OpenMMO) |
-| **T6** | `pirate2` | T6 해적 선장 | Lv.26~30 | 74,000 | 2,050 | 790 | 860 | 78 | ~138 | `worldmap/monsters/pirate2/` (6f) |
-| **T6** | `orc2` | T6 오크 대장 | Lv.26~30 | 82,000 | 2,220 | 860 | 940 | 88 | ~138 | `worldmap/monsters/orc2/` (6f) |
-| **T7** | `thief_king` | T7 도적왕 | Lv.31~35 | 112,000 | 2,750 | 1,080 | 1,120 | 105 | ~185 | `worldmap/monsters/pirate3/` (6f) |
-| **T7** | `cursed_miner` | T7 저주받은 광부 망령 | Lv.31~35 | 124,000 | 2,950 | 1,160 | 1,220 | 118 | ~185 | `worldmap/monsters/Zombie3/animation/` (4~8f) |
+| **T6** | `pirate2` | T6 푸른 악마 | Lv.26~30 | 74,000 | 2,050 | 790 | 860 | 78 | ~138 | `worldmap/monsters/q3d/pirate2/` (3D 애니메이션 · Quaternius BlueDemon) |
+| **T6** | `orc2` | T6 오크 대장 | Lv.26~30 | 82,000 | 2,220 | 860 | 940 | 88 | ~138 | `worldmap/monsters/q3d/orc2/` (3D 애니메이션 · Quaternius Orc_Skull) |
+| **T7** | `thief_king` | T7 그림자 도적왕 | Lv.31~35 | 112,000 | 2,750 | 1,080 | 1,120 | 105 | ~185 | `worldmap/monsters/q3d/thief_king/` (3D 애니메이션 · Quaternius Ninja) |
+| **T7** | `cursed_miner` | T7 저주받은 해골 기사 | Lv.31~35 | 124,000 | 2,950 | 1,160 | 1,220 | 118 | ~185 | `worldmap/monsters/q3d/cursed_miner/` (3D 애니메이션 · KayKit Skeleton Warrior) |
 | **T8** | `ogre` | T8 오우거 군주 | Lv.36~40 | 165,000 | 3,600 | 1,450 | 1,450 | 140 | ~245 | `worldmap/monsters/openmmo/ogre/` (OpenMMO) |
-| **T8** | `orc3` | T8 강철 오크 군주 | Lv.36~40 | 182,000 | 3,880 | 1,560 | 1,580 | 156 | ~245 | `worldmap/monsters/orc3/` (6f) |
-| **T9** | `troll_warrior` | T9 전투 트롤 | Lv.41~45 | 240,000 | 4,650 | 1,900 | 1,850 | 185 | ~325 | `worldmap/troll/PNG/Animation/Troll2/` (10f) |
-| **T9** | `troll` | T9 거대 트롤 | Lv.41~45 | 265,000 | 4,980 | 2,050 | 2,020 | 205 | ~325 | `worldmap/troll/PNG/Animation/Troll1/` (10f) |
+| **T8** | `orc3` | T8 붉은 악마 군주 | Lv.36~40 | 182,000 | 3,880 | 1,560 | 1,580 | 156 | ~245 | `worldmap/monsters/q3d/orc3/` (3D 애니메이션 · Quaternius Demon) |
+| **T9** | `troll_warrior` | T9 설원 예티 | Lv.41~45 | 240,000 | 4,650 | 1,900 | 1,850 | 185 | ~325 | `worldmap/monsters/q3d/troll_warrior/` (3D 애니메이션 · Quaternius Yeti) |
+| **T9** | `troll` | T9 고대 공룡수 | Lv.41~45 | 265,000 | 4,980 | 2,050 | 2,020 | 205 | ~325 | `worldmap/monsters/q3d/troll/` (3D 애니메이션 · Quaternius Dino) |
 | **T10 (레이드)** | `troll_warlord` | T10 빙결 트롤 군주 | 정시 레이드 | 350,000 | 5,950 | 2,480 | 2,400 | 245 | ~430 | `worldmap/troll/PNG/Animation/Troll3/` (10f, walk=`Run_`) |
 | **T10 (레이드)** | `terraclash` | T10 테라클래시 | 정시 레이드 | 390,000 | 6,400 | 2,680 | 2,650 | 275 | ~430 | `worldmap/monsters/terraclash/` (6f) |
 | **T11 (레이드)** | `dragon` | T11 고대 드래곤 | 정시 레이드 | 520,000 | 7,600 | 3,200 | 3,200 | 330 | ~580 | `worldmap/monsters/dragon_black/` (8f 3D) |
@@ -448,6 +463,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-04 | `v0.134` | 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 | 안전지대 부활 후 몬스터에게 재차 사망하는 문제 해결: **캐슬 중심 반경 100m(`CASTLE_SAFE_RADIUS_M = 100`)** 이내 몬스터 스폰·추격·접근·공격 전면 차단 + 내/동맹 캐슬 100m 에메랄드 안전지대 원형 표시 + 부활 시 주변 몬스터 즉시 120m 밖 밀어내기 적용 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.136` | 전 몬스터 23종 12티어(T1~T12) 체계 전면 개편 | 기존 5티어 체계를 **12티어(T1~T12)**로 세분화하여 23종 전 몬스터 재배치(T1~T11 각 2종 + T12 최종 보스 `바르칸 군주`) · 티어별 HP(`4.5K→850K`), ATK(`280→10,500`), DEF(`70→4,400`), EXP(`140→4,800`), 처치 골드(`12→500`), 보너스 골드 토큰(`20→850`), 마정석·강화서·보호서·단계별 장비 드롭 풀(`DROP_GEAR_BY_TIER` 1~12) 및 AI 캐슬 HP/수비대/이름표 색상(`t1~t12`) 전면 연동 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.137` | 선착순 독점 선전포고 & 길드 합동 공성권 (안 A) | ① Supabase `myworld_war_declarations` + Realtime + `myworld_declare_war` / `myworld_clear_war_declaration` RPC 구축 ② **선착순 독점 공성권(준비 10분 + 공성 30분):** 이미 선전포고·공성 중인 성에는 타 유저/타 길드의 중복 선전포고·공격·병기 소환 차단(`🔒 공성중 MM:SS` 표시) ③ **같은 길드원 합동 공성 공유:** 선전포고자와 같은 길드원은 동일 타이머를 공유해 함께 공성 및 병기 소환 가능 ④ 30분 만료 또는 점령 완료 시 잠금 자동 해제 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_war_declarations` |
+| 2026-12-04 | `v0.152` | 🎁 바닥 드롭·줍기(F) · 부활 창 버그 · 전투 연출 · T1~T9 3D 애니메이션 (적용자: Claude) | ① 몬스터·유저 사망 시 아이템이 바닥에 떨어지고 F 키/🖐️ 줍기 버튼/클릭으로 줍기, 가방에서 바닥에 버리기, 신규 아이콘 2종(돈주머니·보호 주문서) ② 사망 시 부활 창이 새로고침 전까지 안 뜨던 문제 수정(창 우선 표시 + 매 틱 재표시) ③ 공성 중 `castleMarkers` 미정의 오류로 게임 틱이 멈추던 문제 수정 ④ `combat-fx.js` 전투·스킬 연출(피해 숫자·치명타·넉백·돌진·피격 화면·스킬 잔상·처치 연출) ⑤ T1~T9 몬스터 13종을 Quaternius·KayKit(CC0) 3D 골격 애니메이션 렌더로 교체(일부 이름 변경). 상세 **2.7절** | `assets/js/myworld/myworld-app.js`, `combat-fx.js`, `openmmo-ui.js`, `territory-engine.js`, `games/worldmap.html`, `assets/images/worldmap/monsters/q3d/*`, `assets/images/openmmo/items/{loot_bag,protect_scroll}.webp` |
 | 2026-12-04 | `v0.151` | 🐉 드래곤 고삐 (적용자: Claude) | 영지 10개 이상 영주 전용, 🧙‍♂️ 희귀 아이템 상인에게 💎 마정석 500개로 구매. 하단 🎒 버프 그룹 안 🐉 버튼 탑승 — 기수는 말 탈 때와 같은 3D 기마 자세(말만 숨긴 렌더, `assets/images/openmmo/dragonride/*.webp` 79종)로 드래곤 등에 앉음 — 시속 100km 비행(물 위 통과), 10m당 10 골드(부족 시 자동 하차), 탑승 중 모든 공격이 🔥 화염 브레스(피해 ×1.5 · 사거리 20m · 화살 소모 없음), 공성 가능, 말·도보 원정 모드와 동시 사용 불가. 상세 **2.6절** · 플레이 가이드 7번 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.148` | 🚶 도보 원정 모드 (적용자: Claude) | 하단 `🚶` 버튼으로 켜는 실제 걷기 모드 — 실시간 GPS 송신(`watchPosition`)으로 캐릭터가 실제 위치를 따라 이동, **공격력·방어력 ×2 → 원정 2km에 ×4**, **100m당 100 골드 · 하루 최대 10km(10,000 골드)**, 말 탑승 불가, 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격), **시속 20km 초과 구간 무효 + 1분 버프 중지**, 정확도 50m 초과 측정값 무시, 송신 45초 끊기면 버프 중지. 상세 규칙 **2.5절**, 초보자 가이드(🎯 미션 > 🌱 초보자 가이드)·플레이 가이드 6번 항목에 안내 | `assets/js/myworld/myworld-app.js`, `rpg-system.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.141` | 🏰 캐슬·아처타워·캐논타워 레벨별 이미지 (적용자: Claude) | Lv1~10 레벨업마다 지도 아이콘 교체 — Kenney Castle Kit(CC0) 부품을 레벨마다 더 높고 크게 조립해 Blender로 렌더, 포인트 색은 Lv1~3 목재 → 4~6 파랑 → 7~9 빨강 → 10 황금. 아이콘 크기도 레벨 따라 커짐(캐슬 78→104px, 타워 50→66px). 이미지 경로 `assets/images/worldmap/levels/{castle\|archer\|cannon}_lv{N}.webp`, 헬퍼 `getLevelBuildingImage(kind, level)` · `getLevelBuildingScale(level, max)` (`territory-engine.js`). 파손(wreck) 상태는 기존처럼 회색 필터 | `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `assets/images/worldmap/levels/*` |
