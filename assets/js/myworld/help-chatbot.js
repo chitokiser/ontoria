@@ -74,7 +74,7 @@ export const HELP_FAQ_LIST = [
     title: "⚡ 정령탄 · ❤️ 빨간물약 · 🧪 초록물약 사용법",
     keywords: ["정령탄", "정탄", "물약", "빨간물약", "포션", "초록물약", "화살", "회복", "hp", "mp", "소모품"],
     answer:
-      "1️⃣ <strong>❤️ HP 빨간 물약:</strong> 하단 바의 <strong>💚 포션 슬롯</strong>을 누르면 레벨과 관계없이 <strong>HP 2,500</strong>을 즉시 회복합니다. (상점 개당 50 골드 · 사냥 드롭)\n" +
+      "1️⃣ <strong>❤️ HP 빨간 물약:</strong> 하단 바의 <strong>💚 포션 슬롯</strong>을 누르거나 키보드 <strong>6 또는 Q</strong>를 누르면 레벨과 관계없이 <strong>HP 2,500</strong>을 즉시 회복합니다. (상점 개당 50 골드 · 사냥 드롭)\n" +
       "2️⃣ <strong>⚡ 정령탄(정탄):</strong> 하단 <strong>🎒 버프 그룹 → ⚡ 정탄</strong>을 ON으로 켜두면 모든 공격(몬스터·공성·레이드·기승 포함) 시 1개씩 소모되며 <strong>피해 ×1.5 + 폭발 연출</strong>이 발동합니다!\n" +
       "3️⃣ <strong>🧪 초록 물약:</strong> 하단 <strong>🎒 → 🧪</strong> 클릭 시 60초간 이동 속도 1.8배 상승!\n" +
       "4️⃣ <strong>🏹 화살:</strong> 활 장착 시 원거리 사격에 필요하며 상점에서 구매할 수 있습니다.",

@@ -1086,7 +1086,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.168</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.171</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1228,7 +1228,7 @@
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span></button>
+    <button class="slot-btn" id="slotHeal" type="button" title="❤️ 빨간 물약 사용 (HP 2,500 회복) [6 / Q]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span><span class="slot-key">6</span></button>
     <span class="skill-dock-sep" aria-hidden="true"></span>
     <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정 · 드래곤">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
     <button class="slot-btn" id="dockGroupBuildBtn" type="button" title="🏗️ 빠른 건설 (돈나무 · 금광)">🏗️</button>
@@ -1488,7 +1488,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.168";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.171";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.166";
     initMyWorld();
     initHelpChatbot();

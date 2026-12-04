@@ -694,7 +694,10 @@ function initAuth() {
         closeModal();
       }
     } catch (err) {
-      setFeedback("authFeedback", "error", err.message);
+      const msg = String(err?.message || "");
+      setFeedback("authFeedback", "error", /invalid login credentials/i.test(msg)
+        ? "이메일 또는 비밀번호가 맞지 않습니다. 구글로 가입한 계정은 비밀번호가 없으니 아래 [Google로 로그인] 버튼을 눌러 주세요."
+        : msg);
     } finally {
       submitBtn.disabled = false;
     }

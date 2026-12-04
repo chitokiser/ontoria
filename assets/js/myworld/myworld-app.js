@@ -6127,6 +6127,8 @@ export function initMyWorld() {
     });
 
     // 5. Skill cooldown badges
+    try { tickWorldBossSprite(now); } catch (_) {}
+
     applyClassSkillDock();
     document.querySelectorAll(".skill-dock [data-skill]").forEach((btn) => {
       const id = btn.dataset.skill;
@@ -8641,6 +8643,35 @@ export function initMyWorld() {
     return `내일 ${String(WORLD_BOSS_HOURS[0]).padStart(2, "0")}:00`;
   }
 
+  // 🐉 레이드 보스 애니메이션 (v0.171): 필드 몬스터 시절처럼 대기·공격·피격 프레임을 매 틱 재생
+  //   (이전에는 대기 0번 프레임 한 장만 그려서 정지 이미지처럼 보였음)
+  let worldBossAnim = { anim: "idle", until: 0, flip: false };
+  let worldBossNextSwingAt = 0;
+  function setWorldBossAnim(anim, ms) {
+    worldBossAnim = { ...worldBossAnim, anim, until: Date.now() + ms };
+    if (activeWorldBoss && state.pos) worldBossAnim.flip = state.pos.lng > activeWorldBoss.lng ? false : true;
+  }
+  function tickWorldBossSprite(now) {
+    if (!worldBossMarker || !activeWorldBoss || activeWorldBoss.status !== "active") return;
+    const started = !activeWorldBoss.raid_starts_at || new Date(activeWorldBoss.raid_starts_at).getTime() <= now;
+    // 개전 후 플레이어가 가까이 있으면 보스가 주기적으로 공격 모션 (실제 피해는 기존 반격 규칙대로)
+    if (started && !state.isDead && worldBossAnim.anim === "idle" && now >= worldBossNextSwingAt
+      && distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 70) {
+      setWorldBossAnim("attack", 700);
+      worldBossNextSwingAt = now + 2600 + Math.random() * 2200;
+    }
+    if (worldBossAnim.anim !== "idle" && now > worldBossAnim.until) worldBossAnim.anim = "idle";
+    const img = worldBossMarker.getElement?.()?.querySelector("img.world-boss-sprite");
+    if (!img) return;
+    const tpl = MONSTER_TEMPLATES[activeWorldBoss.boss_key] || MONSTER_TEMPLATES.dragon;
+    const url = getSpriteFrameUrl(tpl, worldBossAnim.anim, animTick);
+    if (url && img.getAttribute("src") !== url) img.src = url;
+    img.classList.toggle("alive-breathe", worldBossAnim.anim === "idle");
+    img.classList.toggle("hit-flash", worldBossAnim.anim === "hit");
+    const tf = worldBossAnim.flip ? "scaleX(-1)" : "";
+    if (img.style.transform !== tf) img.style.transform = tf;
+  }
+
   function renderWorldBossMarkerOnMap() {
     if (worldBossMarker) {
       try { map.removeLayer(worldBossMarker); } catch (_) {}
@@ -8682,14 +8713,14 @@ export function initMyWorld() {
     }
 
     const tpl = MONSTER_TEMPLATES[b.boss_key] || MONSTER_TEMPLATES.dragon;
-    const imgUrl = getSpriteFrameUrl(tpl, "idle", 0);
+    const imgUrl = getSpriteFrameUrl(tpl, worldBossAnim.anim || "idle", animTick);
     const icon = L.divIcon({
       className: "",
       html: `
         <div class="wm-marker" style="cursor:pointer;">
           <div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fef08a;font-size:10px;">${isPreStart ? `⏳ 개전 ${formatCountdownMmSs(startMs - now)}` : `🐉 RAID BOSS · ${hpPct.toFixed(1)}%`}</div>
           <div class="wm-hp-bar" style="width:92px;height:7px;border-color:#fde047;"><div class="wm-hp-fill" style="width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#facc15);"></div></div>
-          <img class="wm-sprite-img alive-breathe" src="${imgUrl}" style="width:108px;height:108px;filter:drop-shadow(0 0 18px #ef4444) drop-shadow(0 6px 10px rgba(0,0,0,0.85));" alt="월드 보스" />
+          <img class="wm-sprite-img world-boss-sprite${worldBossAnim.anim === "idle" ? " alive-breathe" : ""}" src="${imgUrl}" style="width:108px;height:108px;${worldBossAnim.flip ? "transform:scaleX(-1);" : ""}filter:drop-shadow(0 0 18px #ef4444) drop-shadow(0 6px 10px rgba(0,0,0,0.85));" alt="월드 보스" />
           <div class="wm-name-plate boss" style="font-size:11px;border-color:#fde047;">${escHtmlMarket(b.boss_name)}</div>
         </div>
       `,
@@ -8811,8 +8842,10 @@ export function initMyWorld() {
     spawnBurst(activeWorldBoss.lat, activeWorldBoss.lng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 130 : 85);
     floatText(activeWorldBoss.lat, activeWorldBoss.lng, `${shot.usedSoulshot ? "⚡" : ""}${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
 
+    setWorldBossAnim("hit", 320);
     // 보스 반격 (35% 확률 광역 브레스)
     if (Math.random() < 0.35) {
+      setTimeout(() => setWorldBossAnim("attack", 700), 330);
       hurtPlayer(Math.round((activeWorldBoss.atk || 3200) * 0.45), `🐉 ${activeWorldBoss.boss_name}`, { category: "hit", lat: activeWorldBoss.lat, lng: activeWorldBoss.lng });
     }
 
@@ -9904,6 +9937,15 @@ export function initMyWorld() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    // ❤️ 빨간 물약 단축키: 6 또는 Q (한글 자판 ㅂ 포함 — e.code 기준이라 자판 상태와 무관)
+    if (e.code === "Digit6" || e.code === "Numpad6" || e.code === "KeyQ") {
+      e.preventDefault();
+      if (!e.repeat || Date.now() - (state.lastPotionKeyAt || 0) > 350) {
+        state.lastPotionKeyAt = Date.now();
+        $("slotHeal")?.click();
+      }
+      return;
+    }
     const n = /^Digit([1-5])$/.exec(e.code || "")?.[1] || /^Numpad([1-5])$/.exec(e.code || "")?.[1];
     if (!n) return;
     const btn = document.querySelectorAll(".skill-dock [data-skill]")[Number(n) - 1];
@@ -10128,28 +10170,36 @@ export function initMyWorld() {
           state.pos.lat = lat;
           state.pos.lng = lng;
         }
-        // 🔑 로그인 안 된 상태(모바일 새 브라우저·카톡/유튜브 인앱 브라우저 등)에서 캐릭터가 없으면
-        //    바로 생성 화면을 띄우지 않고, 로그인해서 기존 캐릭터를 불러올지 먼저 묻습니다.
-        if (!state.authenticated && !state.player?.created && !state.guestChosen) {
+        // 🔑 v0.170: 로그인 필수 — 로그인하지 않으면 게임(캐릭터 생성 포함)에 들어갈 수 없음
+        if (!state.authenticated) {
           if (btnEl) { btnEl.disabled = false; btnEl.textContent = "📍 다시 확인"; }
           if (msgEl) {
             const next = encodeURIComponent("/games/worldmap.html");
+            // 카카오톡·인스타·페이스북·네이버·라인 등 앱 안 브라우저는 구글 로그인이 막히거나 로그인이 따로 저장됨
+            const ua = navigator.userAgent || "";
+            const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|Line\/|; wv\)|DaumApps|everytimeApp|SamsungBrowser\/[\d.]+ CrossApp/i.test(ua);
+            const isAndroid = /Android/i.test(ua);
+            const chromeIntent = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+            const btnCss = "display:block;width:100%;text-align:center;padding:12px;border-radius:10px;font-weight:900;text-decoration:none;margin-bottom:8px;border:0;";
             msgEl.innerHTML = `
-              <strong style="color:#fde68a;">🔑 로그인되어 있지 않습니다</strong><br><br>
-              다른 기기(PC 등)에서 만든 캐릭터가 있다면 <strong>같은 계정으로 로그인</strong>하면 그대로 불러옵니다.<br>
-              <span style="color:#94a3b8;font-size:12px;">카카오톡·유튜브 등 앱 안의 브라우저는 로그인이 따로 저장됩니다. 크롬·사파리에서 여는 것을 권장합니다.</span><br><br>
-              <a href="../index.html?login=1&next=${next}" class="btn-primary" style="display:block;text-align:center;padding:12px;border-radius:10px;background:linear-gradient(135deg,#ffe07d,#f5c542);color:#1a1205;font-weight:900;text-decoration:none;margin-bottom:8px;">🔑 로그인하고 내 캐릭터 불러오기</a>
-              <button type="button" id="guestStartBtn" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#cbd5e1;font-weight:700;">처음이에요 · 새 캐릭터로 시작</button>`;
-            $("guestStartBtn").onclick = () => { state.guestChosen = true; $("gpsGateModal").classList.remove("open"); openCharCreateModal(); };
+              <strong style="color:#fde68a;">🔑 로그인 후 플레이할 수 있습니다</strong><br><br>
+              마이월드는 ONETORIA 계정으로 로그인해야 시작할 수 있어요. 캐릭터·영지·골드가 계정에 저장되어 PC와 모바일 어디서든 이어서 플레이됩니다.<br>
+              ${inApp ? `<div style="margin:10px 0;padding:10px;border-radius:10px;background:rgba(127,29,29,0.4);border:1px solid rgba(248,113,113,0.5);color:#fecaca;font-size:13px;">⚠️ 지금은 <strong>앱 안의 브라우저</strong>입니다. 여기서는 구글 로그인이 막힐 수 있어요.<br>${isAndroid ? `<a href="${chromeIntent}" style="color:#fde68a;font-weight:900;">👉 크롬으로 열기</a>` : "오른쪽 위 메뉴(⋯)에서 <strong>‘Safari로 열기’</strong>를 눌러 주세요."}</div>` : `<span style="color:#94a3b8;font-size:12px;">구글로 가입했다면 비밀번호 없이 <strong>Google로 로그인</strong>을 누르세요.</span>`}<br>
+              <button type="button" id="gateGoogleBtn" style="${btnCss}background:#fff;color:#1f2937;">🟦 Google로 로그인</button>
+              <a href="../index.html?login=1&next=${next}" style="${btnCss}background:linear-gradient(135deg,#ffe07d,#f5c542);color:#1a1205;">🔑 이메일로 로그인 · 회원가입</a>`;
+            $("gateGoogleBtn").onclick = async () => {
+              if (!supabase) return;
+              // 구글 로그인 후 메인 페이지로 돌아오면(app.js) 저장해 둔 주소로 게임에 자동 복귀
+              try { localStorage.setItem("onetoria_after_login", JSON.stringify({ url: "/games/worldmap.html", at: Date.now() })); } catch (_) {}
+              const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin } });
+              if (error) notifyError(`Google 로그인 오류: ${error.message}`);
+            };
           }
           return;
         }
 
         $("gpsGateModal").classList.remove("open");
 
-        if (!state.authenticated && state.player?.created) {
-          setTimeout(() => showBanner("🔑 로그인하지 않은 게스트 캐릭터로 플레이 중입니다. 같은 계정으로 로그인하면 다른 기기의 캐릭터를 불러옵니다.", 7000), 2500);
-        }
         if (!state.player?.created) {
           openCharCreateModal();
         } else {
