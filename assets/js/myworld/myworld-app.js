@@ -1677,6 +1677,20 @@ export function initMyWorld() {
         L.circle([isl.lat, isl.lng], { radius: isl.radiusM * 0.82, color: "#22c55e", weight: 1.5, fillColor: "#4ade80", fillOpacity: 0.9, interactive: false }).addTo(map)
       );
     }
+    // 내 영지 / 동맹 영지 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 표시
+    if ((isMine || isGuildAlly) && !(terr.terrainType === "SEA" && !terr.ownerId)) {
+      islandLayers.push(
+        L.circle([castleLat, castleLng], {
+          radius: 100,
+          color: "#34d399",
+          weight: 1.4,
+          dashArray: "5, 6",
+          fillColor: "#10b981",
+          fillOpacity: 0.06,
+          interactive: false
+        }).addTo(map)
+      );
+    }
 
     // 순수 바다(SEA) 미점령 타일 위에는 AI 캐슬을 띄우지 않음! (점령된 바다 타일은 위 인공 섬 위에 표시)
     let castleMarker = null;
@@ -1783,7 +1797,7 @@ export function initMyWorld() {
     state.monsters.forEach((m, idx) => {
       if (m.tileKey !== tileKey || m.dead) return;
       const ang = (idx * 1.25) + 0.4;
-      const rad = 0.00038 + (idx % 3) * 0.00014;
+      const rad = 0.00105 + (idx % 3) * 0.00016; // 캐슬 중심 반경 100m 안전지대 바깥(115~150m) 포위 집결
       m.rallyToCastle = true;
       m.homeLat = cLat + Math.cos(ang) * rad;
       m.homeLng = cLng + Math.sin(ang) * rad;
@@ -2637,6 +2651,48 @@ export function initMyWorld() {
     return 5;
   }
 
+  const CASTLE_SAFE_RADIUS_M = 100; // 캐슬 중심 반경 100m 이내 몬스터 접근·스폰 전면 금지 안전지대
+
+  function getCastleCenterOfTile(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr) return null;
+    if (terr.terrainType === "SEA" && !terr.ownerId) return null;
+    const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+    return { lat: terr.castleLat ?? b.centerLat, lng: terr.castleLng ?? b.centerLng };
+  }
+
+  function pushOutsideCastleSafeZone(lat, lng, tileKey, minRadiusM = CASTLE_SAFE_RADIUS_M + 10) {
+    const c = getCastleCenterOfTile(tileKey);
+    if (!c) return { lat, lng, pushed: false };
+    const d = distMeters(c.lat, c.lng, lat, lng);
+    if (d >= minRadiusM) return { lat, lng, pushed: false };
+    const mPerDegLat = 111320;
+    const mPerDegLng = Math.max(1000, 111320 * Math.cos((c.lat * Math.PI) / 180));
+    let dx = (lng - c.lng) * mPerDegLng;
+    let dy = (lat - c.lat) * mPerDegLat;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) {
+      const ang = Math.random() * Math.PI * 2;
+      dx = Math.cos(ang);
+      dy = Math.sin(ang);
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+    return {
+      lat: c.lat + (dy * minRadiusM) / mPerDegLat,
+      lng: c.lng + (dx * minRadiusM) / mPerDegLng,
+      pushed: true
+    };
+  }
+
+  function isInsideCastleSafeZone(lat, lng, radiusM = CASTLE_SAFE_RADIUS_M) {
+    const tk = latLngToTile(lat, lng, TILE_ZOOM).key;
+    const c = getCastleCenterOfTile(tk);
+    if (c && distMeters(c.lat, c.lng, lat, lng) < radiusM) return true;
+    return false;
+  }
+
   function ensureTileMonsters(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr) return;
@@ -2651,18 +2707,21 @@ export function initMyWorld() {
     const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
     const pool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+    const cCenter = getCastleCenterOfTile(tileKey);
 
     const waterPaths = getCachedWaterPaths(tileKey);
     for (let i = existing.length; i < targetCount; i++) {
       const tplKey = pool[Math.floor(Math.random() * pool.length)];
       const tpl = MONSTER_TEMPLATES[tplKey];
       let pt = randomPointInTile(b, 0.16);
-      if (waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55)) {
-        for (let tries = 0; tries < 14; tries++) {
-          const cand = randomPointInTile(b, 0.14);
-          if (!isPointInWater(waterPaths, cand.lat, cand.lng, 55)) { pt = cand; break; }
-        }
+      for (let tries = 0; tries < 18; tries++) {
+        const inWater = waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55);
+        const inSafe = cCenter && distMeters(cCenter.lat, cCenter.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
+        if (!inWater && !inSafe) break;
+        pt = randomPointInTile(b, 0.14);
       }
+      const safeOut = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
+      pt = { lat: safeOut.lat, lng: safeOut.lng };
       const m = {
         id: `m_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
         tileKey,
@@ -4112,15 +4171,32 @@ export function initMyWorld() {
     });
 
     // 4. Monster AI: 평균 시속 17 km/h (0.76 m/tick) 정밀 튜닝!
+    // - 캐슬 중심 반경 100m 이내는 안전지대: 몬스터 스폰·접근·공격 전면 차단!
     // - 반경 100m 이내 접근 시 공격, 반경 100m 밖으로 도망가면 추격 중단 & 원위치 복귀!
-    // - 단, 캐슬 공성 중(siegeAggro)에는 영지 내 몬스터가 합심해 방어 공격!
     const MONSTER_STEP_M = (17000 / 3600) * 0.09; // 17 km/h -> 0.425 m per 90ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
       const mk = monsterMarkers.get(m.id);
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
+
+      // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
+      const homeClamp = pushOutsideCastleSafeZone(m.homeLat, m.homeLng, m.tileKey, CASTLE_SAFE_RADIUS_M + 12);
+      if (homeClamp.pushed) { m.homeLat = homeClamp.lat; m.homeLng = homeClamp.lng; }
+      const curClamp = pushOutsideCastleSafeZone(m.lat, m.lng, m.tileKey, CASTLE_SAFE_RADIUS_M + 6);
+      if (curClamp.pushed) {
+        m.lat = curClamp.lat;
+        m.lng = curClamp.lng;
+        m.aggro = false;
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+      }
+
       if (now >= m.frozenUntil && !state.isDead) {
-        const foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
+        let foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
+        // 대상이 캐슬 중심 반경 100m 안전지대 안에 있으면 어그로 해제 & 추격·공격 불가!
+        if (foe && isInsideCastleSafeZone(foe.lat, foe.lng, CASTLE_SAFE_RADIUS_M)) {
+          foe = null;
+          m.aggro = false;
+        }
         const dFromHome = foe ? distMeters(m.homeLat, m.homeLng, foe.lat, foe.lng) : Infinity;
 
         if (foe && (dFromHome <= 100 || foe.dist <= 100 || m.siegeAggro)) {
@@ -4133,11 +4209,19 @@ export function initMyWorld() {
           if (foe.dist > MELEE_RANGE_M) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
             const ratio = Math.min(1, spd / foe.dist);
-            m.flip = foe.lng < m.lng;
-            m.lat += (foe.lat - m.lat) * ratio;
-            m.lng += (foe.lng - m.lng) * ratio;
-            if (mk) mk.setLatLng([m.lat, m.lng]);
-            if (now > m.animUntil) m.anim = "walk";
+            const nextLat = m.lat + (foe.lat - m.lat) * ratio;
+            const nextLng = m.lng + (foe.lng - m.lng) * ratio;
+            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M)) {
+              // 100m 캐슬 안전지대 경계선에서 추격 중단!
+              m.aggro = false;
+              if (now > m.animUntil) m.anim = "idle";
+            } else {
+              m.flip = foe.lng < m.lng;
+              m.lat = nextLat;
+              m.lng = nextLng;
+              if (mk) mk.setLatLng([m.lat, m.lng]);
+              if (now > m.animUntil) m.anim = "walk";
+            }
           } else if (now - m.lastAtkAt >= 1650) {
             m.lastAtkAt = now;
             m.anim = "attack";
@@ -4151,8 +4235,11 @@ export function initMyWorld() {
           const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
           if (dHome > 6) {
             const ratio = Math.min(1, MONSTER_STEP_M / dHome);
-            m.lat += (m.homeLat - m.lat) * ratio;
-            m.lng += (m.homeLng - m.lng) * ratio;
+            const rLat = m.lat + (m.homeLat - m.lat) * ratio;
+            const rLng = m.lng + (m.homeLng - m.lng) * ratio;
+            const safeR = pushOutsideCastleSafeZone(rLat, rLng, m.tileKey, CASTLE_SAFE_RADIUS_M + 4);
+            m.lat = safeR.lat;
+            m.lng = safeR.lng;
             if (mk) mk.setLatLng([m.lat, m.lng]);
             if (now > m.animUntil) m.anim = "walk";
           } else if (now > m.animUntil && m.anim !== "idle") {
@@ -5734,6 +5821,21 @@ export function initMyWorld() {
     const safePt = findSafeRevivePoint();
     state.pos.lat = safePt.lat;
     state.pos.lng = safePt.lng;
+    // 부활 안전지대 반경 115m 내 몬스터 즉시 밀어내기 및 어그로 해제
+    const safeTileKey = latLngToTile(safePt.lat, safePt.lng, TILE_ZOOM).key;
+    state.monsters.forEach((m) => {
+      if (m.dead) return;
+      if (distMeters(safePt.lat, safePt.lng, m.lat, m.lng) < CASTLE_SAFE_RADIUS_M + 15) {
+        const pushed = pushOutsideCastleSafeZone(m.lat, m.lng, m.tileKey || safeTileKey, CASTLE_SAFE_RADIUS_M + 20);
+        m.lat = pushed.lat;
+        m.lng = pushed.lng;
+        m.homeLat = pushed.lat;
+        m.homeLng = pushed.lng;
+        m.aggro = false;
+        const mk = monsterMarkers.get(m.id);
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+      }
+    });
     if (playerMarker) playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
     map.panTo([state.pos.lat, state.pos.lng], { animate: true });
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
