@@ -282,9 +282,38 @@ export function initMyWorld() {
       const lock = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
       if (lock && lock.tabId === MY_TAB_ID) localStorage.removeItem(TAB_LOCK_KEY);
     } catch (_) {}
+    if (!dupSessionBlocked && typeof state !== "undefined" && state.authenticated && state.accessToken && supabaseConfig?.url && supabaseConfig?.anonKey) {
+      try {
+        fetch(`${supabaseConfig.url}/rest/v1/rpc/myworld_release_session`, {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseConfig.anonKey,
+            "Authorization": `Bearer ${state.accessToken}`
+          },
+          body: JSON.stringify({ p_session_token: MY_TAB_ID })
+        }).catch(() => {});
+      } catch (_) {}
+    }
   }
 
   $("dupRetryBtn")?.addEventListener("click", () => location.reload());
+  $("dupForceTakeoverBtn")?.addEventListener("click", async () => {
+    try {
+      localStorage.removeItem(TAB_LOCK_KEY);
+      if (dupChannel) dupChannel.postMessage({ type: "FORCE_KICK", tabId: MY_TAB_ID });
+      if (supabase) {
+        const devLbl = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "모바일" : "PC 웹";
+        await supabase.rpc("myworld_claim_session", {
+          p_session_token: MY_TAB_ID,
+          p_device_label: devLbl,
+          p_force: true
+        });
+      }
+    } catch (_) {}
+    location.reload();
+  });
 
   // 1) localStorage 활성 하트비트(5.5초 이내) 즉시 검사
   try {
@@ -312,6 +341,11 @@ export function initMyWorld() {
           activateDuplicateBlock(
             "이미 이 브라우저의 다른 탭(창)에서 마이월드가 실행 중입니다.<br><br>" +
             "이중 접속은 허용되지 않습니다. 기존 창을 닫은 뒤 다시 접속해 주세요."
+          );
+        } else if (msg.type === "FORCE_KICK") {
+          activateDuplicateBlock(
+            "다른 창에서 기존 접속을 강제 종료하고 새로 접속했습니다.<br><br>" +
+            "데이터 보호를 위해 이 창은 자동 종료되었습니다."
           );
         }
       };
@@ -522,7 +556,7 @@ export function initMyWorld() {
    * 정산 없이 바로 탭 닫기 / 모바일 백그라운드 전환 시 골드 잔액 끝까지 저장 (keepalive fetch)
    */
   function keepaliveFlushGpExit(closeSession = true) {
-    if (!state.authenticated || !state.accessToken || !supabaseConfig?.url || !supabaseConfig?.anonKey) return;
+    if (dupSessionBlocked || !state.authenticated || !state.accessToken || !supabaseConfig?.url || !supabaseConfig?.anonKey) return;
     const curGold = Math.max(0, Math.floor(Number(state.gpBalance || 0)));
     try {
       fetch(`${supabaseConfig.url}/rest/v1/rpc/myworld_save_gold_balance`, {
@@ -1270,6 +1304,23 @@ export function initMyWorld() {
       });
       const userEmail = (session.user.email || "").toLowerCase();
       state.isAdmin = ADMIN_EMAILS.includes(userEmail);
+
+      // ⛔ 서버(Supabase) 단일 세션 락 검증 — 다른 브라우저·시크릿창·PC↔모바일 이중 접속 최초 진입 즉시 차단!
+      const devLabel = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "모바일" : "PC 웹";
+      const { data: claimRes } = await supabase.rpc("myworld_claim_session", {
+        p_session_token: MY_TAB_ID,
+        p_device_label: devLabel,
+        p_force: false
+      });
+      if (claimRes && !claimRes.ok && claimRes.duplicate) {
+        activateDuplicateBlock(
+          `${claimRes.error || "⛔ 이미 다른 창/기기에서 이 계정으로 접속 중입니다!"}<br><br>` +
+          "골드·아이템 데이터 보호를 위해 동일 계정의 이중 접속은 최초 진입 시 차단됩니다.<br>" +
+          "기존 창/기기를 닫은 뒤 다시 접속하거나, 비정상 종료된 경우 아래 <strong>강제 종료 후 접속</strong> 버튼을 눌러 주세요."
+        );
+        return;
+      }
+
       if (state.isAdmin) {
         map.setMinZoom(3); // 관리자는 지구 전체 줌아웃 가능!
         showBanner("👑 ADMIN 전지구 모드 활성화! 지구상 모든 영지 시야 개방 · 무제한 이동 · 전지구 워프 가능", 5500);
@@ -1373,6 +1424,14 @@ export function initMyWorld() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_war_declarations" }, (payload) => {
           if (payload.new) applyServerWarRow(payload.new);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_active_sessions", filter: `user_id=eq.${state.userId}` }, (payload) => {
+          if (payload.new?.session_token && payload.new.session_token !== MY_TAB_ID) {
+            activateDuplicateBlock(
+              `⛔ 다른 창/기기(${payload.new.device_label || "외부 기기"})에서 이 계정으로 접속하여 현재 창이 자동 종료되었습니다!<br><br>` +
+              "골드·아이템 보호를 위해 이 창의 모든 저장이 즉시 중단되었습니다."
+            );
+          }
         })
         .subscribe();
       fetchGlobalMarketListings(false);
@@ -4907,6 +4966,13 @@ export function initMyWorld() {
     syncSeasonBoard(false);
     syncBountyBoard(false);
     syncActiveWarDeclarations();
+    if (state.authenticated && supabase) {
+      supabase.rpc("myworld_heartbeat_session", { p_session_token: MY_TAB_ID }).then(({ data }) => {
+        if (data && data.kicked) {
+          activateDuplicateBlock("⛔ 다른 기기/창에서 동일 계정으로 접속하여 현재 창이 자동 종료되었습니다!");
+        }
+      }).catch(() => {});
+    }
 
     // 선전 포고 10분 카운트다운 갱신 & 개전 알림
     Object.values(state.territories).forEach((t) => {
