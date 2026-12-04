@@ -1463,25 +1463,34 @@ export function initMyWorld() {
         state.gpBalance = 0; // 최초 접속 시 0 골드 시작!
       }
 
-      const sameLocalUser = !state.localSavedUserId || state.localSavedUserId === "local_player" || state.localSavedUserId === state.userId;
+      const sameLocalUser = Boolean(state.localSavedUserId && state.localSavedUserId === state.userId);
       if (cloudRow && cloudRow.char_name) {
+        // 🔒 1계정 1캐릭터 원칙 (서버 단일 원본):
+        // 다른 기기/브라우저 로컬 캐시에 엉뚱한 이름의 캐릭터(예: Mari vs 원토리)가 남아있어도
+        // 절대로 로컬 캐릭터로 서버를 덮어쓰지 않고, 무조건 서버 캐릭터를 최우선 로드!
         const cloudUpdatedMs = cloudRow.updated_at ? new Date(cloudRow.updated_at).getTime() : 0;
         const cloudHasFullInv = Array.isArray(cloudRow.inventory) && cloudRow.inventory.length > 0;
-        const localHasChar = sameLocalUser && Boolean(state.player?.created);
+        const sameCharName = Boolean(
+          state.player?.created
+          && state.player?.charName
+          && String(state.player.charName).trim() === String(cloudRow.char_name).trim()
+        );
+        const localHasSameChar = sameLocalUser && sameCharName;
         const localLv = Number(state.player?.level || 1);
         const cloudLv = Number(cloudRow.level || 1);
         const localExp = Number(state.player?.exp || 0);
         const cloudExp = Number(cloudRow.exp || 0);
-        const localIsStronger = localHasChar && (localLv > cloudLv || (localLv === cloudLv && localExp > cloudExp));
-        // 같은 계정에서 로컬 캐릭터가 클라우드보다 고레벨(예: PC Lv.6 vs 모바일 Lv.1)이면 고레벨 캐릭터를 우선 보존하고 클라우드로 즉시 덮어씀!
-        if (localIsStronger || (localHasChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && localLv >= cloudLv)))) {
+        const localIsStronger = localHasSameChar && (localLv > cloudLv || (localLv === cloudLv && localExp > cloudExp));
+
+        if (localIsStronger || (localHasSameChar && (!cloudHasFullInv || (state.localSavedAt > cloudUpdatedMs + 5000 && localLv >= cloudLv)))) {
           await syncProfileToSupabase();
         } else {
+          // 로컬에 다른 계정 또는 다른 이름의 옛날 캐릭터가 남아있으면 즉시 폐기하고 서버 캐릭터로 통일!
           state.player = hydratePlayerFromCloudRow(cloudRow);
           if (cloudRow.extra_state?.missionState) {
             state.missionState = cloudRow.extra_state.missionState;
           }
-          if (cloudRow.last_lat && cloudRow.last_lng && !localHasChar) {
+          if (cloudRow.last_lat && cloudRow.last_lng && !localHasSameChar) {
             state.pos.lat = Number(cloudRow.last_lat);
             state.pos.lng = Number(cloudRow.last_lng);
           }
@@ -1489,8 +1498,10 @@ export function initMyWorld() {
         }
         $("charCreateModal")?.classList.remove("open");
       } else {
+        // 서버에 캐릭터가 없는 신규/초기화 계정: 다른 기기·게스트 로컬 캐시로 자동 생성 금지!
         if (!sameLocalUser) {
           state.player = null;
+          try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
         } else if (state.player?.created) {
           await syncProfileToSupabase();
         }
