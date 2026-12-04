@@ -303,6 +303,7 @@ export function initMyWorld() {
   $("dupForceTakeoverBtn")?.addEventListener("click", async () => {
     try {
       localStorage.removeItem(TAB_LOCK_KEY);
+      try { sessionStorage.setItem("mw_force_claim", "1"); } catch (_) {}
       if (dupChannel) dupChannel.postMessage({ type: "FORCE_KICK", tabId: MY_TAB_ID });
       if (supabase) {
         const devLbl = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "모바일" : "PC 웹";
@@ -1319,10 +1320,13 @@ export function initMyWorld() {
 
       // ⛔ 서버(Supabase) 단일 세션 락 검증 — 다른 브라우저·시크릿창·PC↔모바일 이중 접속 최초 진입 즉시 차단!
       const devLabel = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "모바일" : "PC 웹";
+      // "강제 종료 후 접속"을 누르고 새로고침한 탭은 이번 진입에서 바로 세션을 가져옵니다.
+      let forceClaim = false;
+      try { forceClaim = sessionStorage.getItem("mw_force_claim") === "1"; sessionStorage.removeItem("mw_force_claim"); } catch (_) {}
       const { data: claimRes } = await supabase.rpc("myworld_claim_session", {
         p_session_token: MY_TAB_ID,
         p_device_label: devLabel,
-        p_force: false
+        p_force: forceClaim
       });
       if (claimRes && !claimRes.ok && claimRes.duplicate) {
         activateDuplicateBlock(
@@ -1340,11 +1344,22 @@ export function initMyWorld() {
 
       // PC ↔ 모바일 단일 캐릭터 + 인게임 골드(gold_balance, 최초 0 골드) 클라우드 동기화
       // (게임 중에는 economy_accounts 골드를 건드리지 않고, 마이페이지에서 골드 ↔ 골드 환전!)
-      const { data: cloudRow } = await supabase
-        .from("myworld_players")
-        .select("*")
-        .eq("user_id", state.userId)
-        .maybeSingle();
+      // 🛡️ 캐릭터 조회가 일시적으로 실패하면(네트워크·토큰 갱신 지연) 새 캐릭터 생성으로 넘어가 기존 캐릭터를
+      //    덮어쓰는 일이 없도록 재시도하고, 끝내 실패하면 생성 화면을 막습니다.
+      let cloudRow = null;
+      let cloudErr = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await supabase.from("myworld_players").select("*").eq("user_id", state.userId).maybeSingle();
+        cloudRow = res.data || null;
+        cloudErr = res.error || null;
+        if (!cloudErr) break;
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+      if (cloudErr) {
+        state.cloudLoadFailed = true;
+        return;
+      }
+      state.cloudHasChar = Boolean(cloudRow?.char_name);
 
       if (cloudRow && typeof cloudRow.gold_balance === "number") {
         state.gpBalance = Math.max(0, Number(cloudRow.gold_balance));
@@ -5456,26 +5471,77 @@ export function initMyWorld() {
           // 1차 파손(반파) 상태 또는 길드 동맹 유닛: 오사 방지
           gAnim = "idle";
         } else if (!isMine) {
-          // 적 성 경비병: 100m 이내 아군(플레이어 OR 원정 온 아군 가드/공성병기) 또는 공성 경보 시 밀착(24m) 교전!
-          const foe = findNearestHostileToEnemy(s.lat, s.lng, s.aggro ? 1500 : 100);
-          if (foe) {
-            if (foe.dist <= 100) s.aggro = true;
-            if (s.aggro) {
-              if (foe.dist > MELEE_RANGE_M) {
-                const ratio = Math.min(1, GUARD_STEP_M / foe.dist);
-                s.lat += (foe.lat - s.lat) * ratio;
-                s.lng += (foe.lng - s.lng) * ratio;
+          // 경비병 상태 분리: 평시 방어(aiRole="guard", isSiegeMode=false) vs 공성 출격(aiRole="siege", isSiegeMode=true)
+          if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+          const enemySiegeMode = Boolean(s.isSiegeMode);
+          s.aiRole = enemySiegeMode ? "siege" : "guard";
+          s.returningHome = false;
+
+          const curGuardTileKey = latLngToTile(s.lat, s.lng, TILE_ZOOM).key;
+          const ownTileKey = s.tileKey || latLngToTile(s.homeLat, s.homeLng, TILE_ZOOM).key;
+
+          let foe = null;
+          if (!enemySiegeMode && curGuardTileKey !== ownTileKey) {
+            // 평시 방어 경비병이 영지 경계를 벗어난 상태면 즉시 추격 중단 & 본진 초소로 복귀!
+            s.aggro = false;
+          } else {
+            const scanRange = enemySiegeMode ? 1500 : (s.aggro ? 320 : 100);
+            const cand = findNearestHostileToEnemy(s.lat, s.lng, scanRange);
+            if (cand) {
+              const foeTileKey = latLngToTile(cand.lat, cand.lng, TILE_ZOOM).key;
+              if (enemySiegeMode || foeTileKey === ownTileKey) {
+                foe = cand;
+                if (foe.dist <= 100 || enemySiegeMode) s.aggro = true;
+              } else {
+                // 적이 내 영지 경계(ownTileKey) 밖으로 도주 시 즉시 추격 중단!
+                s.aggro = false;
+              }
+            } else {
+              s.aggro = false;
+            }
+          }
+
+          if (foe && s.aggro) {
+            if (foe.dist > MELEE_RANGE_M) {
+              const ratio = Math.min(1, GUARD_STEP_M / foe.dist);
+              const nextLat = s.lat + (foe.lat - s.lat) * ratio;
+              const nextLng = s.lng + (foe.lng - s.lng) * ratio;
+              const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
+              if (!enemySiegeMode && nextTileKey !== ownTileKey) {
+                // 영지 경계선 도달 시 즉시 추격 중단 및 초소 복귀
+                s.aggro = false;
+              } else {
+                s.dir = getMoveDirection(foe.lat - s.lat, foe.lng - s.lng);
+                s.lat = nextLat;
+                s.lng = nextLng;
                 entry.marker.setLatLng([s.lat, s.lng]);
                 gAnim = "walk";
-              } else {
-                gAnim = "attack";
-                if (now - entry.lastShotAt >= 1500) {
-                  entry.lastShotAt = now;
-                  spawnSlashArc(foe.lat, foe.lng);
-                  if (foe.kind === "guard") hurtAllyGuard(foe.guard, s.dmg || 120, "🔴적경비");
-                  else hurtPlayer(s.dmg || 120, "🛡️적 경비병", { category: "hit", lat: s.lat, lng: s.lng });
-                }
               }
+            } else {
+              gAnim = "attack";
+              if (now - entry.lastShotAt >= 1500) {
+                entry.lastShotAt = now;
+                spawnSlashArc(foe.lat, foe.lng);
+                if (foe.kind === "guard") hurtAllyGuard(foe.guard, s.dmg || 120, "🔴적경비");
+                else hurtPlayer(s.dmg || 120, "🛡️적 경비병", { category: "hit", lat: s.lat, lng: s.lng });
+              }
+            }
+          }
+
+          // 평시 방어 모드에서 적이 없거나 경계를 넘어 추격 중단 시: 스폰 초소(homeLat/homeLng)로 복귀 후 대기
+          if ((!foe || !s.aggro) && !enemySiegeMode) {
+            const dHome = distMeters(s.lat, s.lng, s.homeLat, s.homeLng);
+            if (dHome > 6) {
+              const returnStep = Math.min(dHome, GUARD_STEP_M * 1.45);
+              const ratio = returnStep / dHome;
+              s.dir = getMoveDirection(s.homeLat - s.lat, s.homeLng - s.lng);
+              s.lat += (s.homeLat - s.lat) * ratio;
+              s.lng += (s.homeLng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+              s.returningHome = true;
+            } else {
+              gAnim = "idle";
             }
           }
         } else {
@@ -5498,7 +5564,13 @@ export function initMyWorld() {
           let bestEnemyDist = detectRange;
           const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
           const siegeActive = Boolean(siegeTerr && siegeTerr.ownerId !== state.userId && getTerritoryWarStatus(siegeTerr).state === "active");
-          if (siegeActive) {
+          // 아군 경비대/공성병기 상태 분리: 공성전 출격(aiRole="siege") vs 평시 방어(aiRole="guard")
+          const unitSiegeMode = Boolean((s.summoned && siegeActive) || (s.isSiegeMode && siegeActive));
+          s.isSiegeMode = unitSiegeMode;
+          s.aiRole = unitSiegeMode ? "siege" : "guard";
+          const unitHomeTileKey = s.tileKey || latLngToTile(s.homeLat, s.homeLng, TILE_ZOOM).key;
+
+          if (unitSiegeMode && siegeActive) {
             state.monsters.forEach((m) => {
               if (m.dead || m.tileKey !== siegeTerr.tileKey || (!m.rallyToCastle && !m.siegeAggro)) return;
               const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
@@ -5512,7 +5584,11 @@ export function initMyWorld() {
             if (es.id === s.id || isFriendlyUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
             const esTerr = state.territories[es.tileKey];
-            const canEngageEs = siegeActive || (esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
+            const esCurTileKey = latLngToTile(es.lat, es.lng, TILE_ZOOM).key;
+            // 평시 방어 모드: 내 영지(unitHomeTileKey) 내부에 침입한 적만 인식 / 공성전 출격 모드: 영지 제한 해제
+            const canEngageEs = unitSiegeMode
+              ? true
+              : (esCurTileKey === unitHomeTileKey && esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
             if (!canEngageEs) return;
             const de = distMeters(s.lat, s.lng, es.lat, es.lng);
             if (de <= bestEnemyDist) {
@@ -5524,10 +5600,17 @@ export function initMyWorld() {
             s.dir = getMoveDirection(nearEnemy.lat - s.lat, nearEnemy.lng - s.lng);
             if (nearEnemy.dist > atkRange) {
               const ratio = Math.min(1, marchStep / nearEnemy.dist);
-              s.lat += (nearEnemy.lat - s.lat) * ratio;
-              s.lng += (nearEnemy.lng - s.lng) * ratio;
-              entry.marker.setLatLng([s.lat, s.lng]);
-              gAnim = "walk";
+              const nextLat = s.lat + (nearEnemy.lat - s.lat) * ratio;
+              const nextLng = s.lng + (nearEnemy.lng - s.lng) * ratio;
+              if (!unitSiegeMode && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
+                // 평시 방어 모드에서는 내 영지 경계 밖으로 추격하지 않음
+                gAnim = "idle";
+              } else {
+                s.lat = nextLat;
+                s.lng = nextLng;
+                entry.marker.setLatLng([s.lat, s.lng]);
+                gAnim = "walk";
+              }
             } else {
               gAnim = "attack";
               const cd = spec?.cooldownMs || 1450;
@@ -5663,8 +5746,8 @@ export function initMyWorld() {
         const guardLabel = s.isWreck
           ? `🔧 ${spec.name.split(" ")[0]} 파손(수리)`
           : isMine
-            ? (state.activeSiegeTileKey ? `⚔️ [아군] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : s.summoned ? `📍 [소환] ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
-            : "🔴 적 경비병";
+            ? (s.aiRole === "siege" ? `⚔️ [공성] ${spec.name.split(" ")[0]} Lv.${s.level || 1}` : s.summoned ? `🛡️ [방어소환] ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}` : `💚 [방어] ${spec.icon}${spec.name.split(" ")[0]} Lv.${s.level || 1}`)
+            : (s.returningHome ? "↩️ 적 경비병 [복귀]" : (s.aiRole === "siege" ? "⚔️ 적 공성병" : "🔴 적 경비병 [방어]"));
         const gEl = entry.marker.getElement();
         const gImg = gEl?.querySelector("img.struct-img");
         const gHp = gEl?.querySelector(".wm-hp-fill");
@@ -5730,16 +5813,19 @@ export function initMyWorld() {
 
       if (now >= m.frozenUntil && !state.isDead) {
         let foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
-        // 대상이 캐슬 중심 반경 100m 안전지대 안에 있으면 어그로 해제 & 추격·공격 불가!
-        if (foe && isInsideCastleSafeZone(foe.lat, foe.lng, CASTLE_SAFE_RADIUS_M)) {
-          foe = null;
-          m.aggro = false;
+        // 대상이 캐슬 중심 반경 100m 안전지대 안에 있거나, 해당 몬스터의 소속 영지(m.tileKey) 밖으로 도망가면 즉시 추격 중단 & 복귀!
+        if (foe) {
+          const foeTileKey = latLngToTile(foe.lat, foe.lng, TILE_ZOOM).key;
+          if (isInsideCastleSafeZone(foe.lat, foe.lng, CASTLE_SAFE_RADIUS_M) || (m.tileKey && foeTileKey !== m.tileKey)) {
+            foe = null;
+            m.aggro = false;
+          }
         }
         const dFromHome = foe ? distMeters(m.homeLat, m.homeLng, foe.lat, foe.lng) : Infinity;
 
         if (foe && (dFromHome <= 100 || foe.dist <= 100 || m.siegeAggro)) {
           m.aggro = true;
-        } else if (!m.siegeAggro) {
+        } else {
           m.aggro = false;
         }
 
@@ -5749,8 +5835,9 @@ export function initMyWorld() {
             const ratio = Math.min(1, spd / foe.dist);
             const nextLat = m.lat + (foe.lat - m.lat) * ratio;
             const nextLng = m.lng + (foe.lng - m.lng) * ratio;
-            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M)) {
-              // 100m 캐슬 안전지대 경계선에서 추격 중단!
+            const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
+            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || (m.tileKey && nextTileKey !== m.tileKey)) {
+              // 100m 캐슬 안전지대 또는 소속 영지 경계선에서 추격 중단!
               m.aggro = false;
               if (now > m.animUntil) m.anim = "idle";
             } else {
@@ -6469,6 +6556,12 @@ export function initMyWorld() {
       onConfirm: ({ name, classId, gender, appearance, bonus }) => {
         const nick = (name || "").trim();
         if (nick.length < 2) return false;
+        // 🛡️ 로그인 계정에 이미 서버 캐릭터가 있으면 새로 만들지 않고 새로고침으로 기존 캐릭터를 불러옴
+        if (state.authenticated && state.cloudHasChar) {
+          showBanner("☁️ 이 계정에는 이미 캐릭터가 있습니다. 기존 캐릭터를 불러옵니다...", 3000, "ok");
+          setTimeout(() => location.reload(), 900);
+          return false;
+        }
         const p = createNewCharacter(nick, classId, gender);
         p.appearance = appearance;
         for (const k of ["str", "dex", "vit", "int"]) p.stats[k] += bonus?.[k] || 0;
@@ -7426,7 +7519,10 @@ export function initMyWorld() {
     const targetLat = state.pos.lat + dirLat * forwardCurve + perpLat * lateralSpread;
     const targetLng = state.pos.lng + dirLng * forwardCurve + perpLng * lateralSpread;
 
+    const isHostileSiege = Boolean(targetTerr && targetTerr.ownerId !== state.userId && !isGuildAllyOwner(targetTerr.ownerId));
     unit.summoned = true;
+    unit.isSiegeMode = isHostileSiege;
+    unit.aiRole = isHostileSiege ? "siege" : "guard";
     unit.formation = "crane_wing";
     unit.summonLat = targetLat;
     unit.summonLng = targetLng;
@@ -7452,6 +7548,8 @@ export function initMyWorld() {
       backLng = cLng + Math.sin(ang) * 0.00022;
     }
     unit.summoned = false;
+    unit.isSiegeMode = false;
+    unit.aiRole = "guard";
     unit.summonLat = null;
     unit.summonLng = null;
     if (backLat != null && backLng != null) {
@@ -9753,6 +9851,15 @@ export function initMyWorld() {
         const loaded = loadLocal();
         if (btnEl) btnEl.textContent = "☁️ 계정 캐릭터 동기화 중...";
         await trySupabaseAuth();
+
+        // ⛔ 이중 접속 차단 중이면 캐릭터 생성/월드 진입을 하지 않음 (생성 화면이 떠서 기존 캐릭터를 덮어쓰는 사고 방지)
+        if (dupSessionBlocked) return;
+        if (state.cloudLoadFailed) {
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 다시 시도"; }
+          if (msgEl) msgEl.innerHTML = `<span style="color:#fca5a5;"><strong>☁️ 계정 캐릭터를 불러오지 못했습니다.</strong></span><br><br>네트워크 상태를 확인한 뒤 다시 시도해 주세요.<br>기존 캐릭터는 서버에 안전하게 보관되어 있습니다.`;
+          state.cloudLoadFailed = false;
+          return;
+        }
 
         const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
         if ((!loaded && !state.player?.created) || ownedCount === 0) {
