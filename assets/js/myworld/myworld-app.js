@@ -3922,7 +3922,7 @@ export function initMyWorld() {
     creditGp(gold, "myworld_gold_goblin", "황금 고블린 처치");
     if (!state.player.consumables) state.player.consumables = {};
     state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stones;
-    state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + 30;
+    state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + 5;
     if (bonusScroll) state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + 1;
     const gg = ensureGoldGoblinQuest();
     gg.caught += 1;
@@ -6083,13 +6083,13 @@ export function initMyWorld() {
   // ============================================================
   const SUPPLY_COOLDOWN_MS = 4 * 60 * 60 * 1000;
   const STREAK_REWARDS = [
-    { day: 1, txt: "❤️물약×30 · ⚡정탄×50", gp: 100, items: { hpPotion: 30, soulshot: 50 } },
+    { day: 1, txt: "❤️물약×5 · ⚡정탄×50", gp: 100, items: { hpPotion: 5, soulshot: 50 } },
     { day: 2, txt: "🧪신속물약×2 · 📜×1 · 🛡️×1", gp: 150, items: { greenPotion: 2, weaponScroll: 1, armorScroll: 1 } },
     { day: 3, txt: "📜무기서×2 · 🛡️갑옷서×2", gp: 200, items: { weaponScroll: 2, armorScroll: 2 } },
-    { day: 4, txt: "📜×1 · 🛡️×1 · ❤️물약×50", gp: 250, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 50 } },
+    { day: 4, txt: "📜×1 · 🛡️×1 · ❤️물약×8", gp: 250, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 8 } },
     { day: 5, txt: "📜×2 · 🛡️×2 · ⚡정탄×150", gp: 300, items: { weaponScroll: 2, armorScroll: 2, soulshot: 150 } },
     { day: 6, txt: "📜×4 · 🛡️×4 · 🧪×3", gp: 400, items: { weaponScroll: 4, armorScroll: 4, greenPotion: 3 } },
-    { day: 7, txt: "🎁 7일 개근 대박: ✨보호서×1 · 📜×5 · 🛡️×5 · ❤️×100", gp: 1500, items: { protectScroll: 1, weaponScroll: 5, armorScroll: 5, hpPotion: 100 } }
+    { day: 7, txt: "🎁 7일 개근 대박: ✨보호서×1 · 📜×5 · 🛡️×5 · ❤️×15", gp: 1500, items: { protectScroll: 1, weaponScroll: 5, armorScroll: 5, hpPotion: 15 } }
   ];
 
   function weekKeyOf(d = new Date()) {
@@ -6141,12 +6141,12 @@ export function initMyWorld() {
   function getWeeklyDefs() {
     const w = ensureRetention().weekly;
     return [
-      { id: "w_days", icon: "📆", title: "이번 주 5일 접속", cur: w.activeDays.length, goal: 5, txt: "⚡정탄×200 · ❤️물약×100", gp: 300, items: { soulshot: 200, hpPotion: 100 } },
+      { id: "w_days", icon: "📆", title: "이번 주 5일 접속", cur: w.activeDays.length, goal: 5, txt: "⚡정탄×200 · ❤️물약×15", gp: 300, items: { soulshot: 200, hpPotion: 15 } },
       { id: "w_kill", icon: "👹", title: "몬스터 200마리 처치", cur: w.kills, goal: 200, txt: "📜무기서×5 · 🛡️갑옷서×5", gp: 500, items: { weaponScroll: 5, armorScroll: 5 } },
       { id: "w_loot", icon: "🎁", title: "전리품 120회 획득", cur: w.loots, goal: 120, txt: "📜×2 · 🛡️×2 · 🧪신속물약×3", gp: 300, items: { weaponScroll: 2, armorScroll: 2, greenPotion: 3 } },
       { id: "w_conq", icon: "🏰", title: "영지 3곳 점령", cur: w.conquers, goal: 3, txt: "📜×4 · 🛡️×4", gp: 800, items: { weaponScroll: 4, armorScroll: 4 } },
       { id: "w_ench", icon: "✨", title: "인챈트·업그레이드 10회", cur: w.enchants, goal: 10, txt: "📜×5 · 🛡️×5", gp: 400, items: { weaponScroll: 5, armorScroll: 5 } },
-      { id: "w_gob", icon: "💰", title: "황금 고블린 2마리 포획", cur: w.goblins, goal: 2, txt: "📜×3 · 🛡️×3 · ❤️물약×80", gp: 600, items: { weaponScroll: 3, armorScroll: 3, hpPotion: 80 } }
+      { id: "w_gob", icon: "💰", title: "황금 고블린 2마리 포획", cur: w.goblins, goal: 2, txt: "📜×3 · 🛡️×3 · ❤️물약×10", gp: 600, items: { weaponScroll: 3, armorScroll: 3, hpPotion: 10 } }
     ];
   }
 
@@ -6165,12 +6165,12 @@ export function initMyWorld() {
         { txt: "✨×1 · 📜×10 · 🛡️×10", gp: 4000, items: { protectScroll: 1, weaponScroll: 10, armorScroll: 10 } },
         { txt: "✨×2 · 📜×20 · 🛡️×20", gp: 8000, items: { protectScroll: 2, weaponScroll: 20, armorScroll: 20 } }]),
       ...tiers("conq", "🏰", "정복왕", p.totalConquests || 0, [3, 10, 30, 80], [
-        { txt: "📜×1 · 🛡️×1 · ❤️×100", gp: 500, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 100 } },
+        { txt: "📜×1 · 🛡️×1 · ❤️×15", gp: 500, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 15 } },
         { txt: "📜×3 · 🛡️×3", gp: 1500, items: { weaponScroll: 3, armorScroll: 3 } },
         { txt: "✨×1 · 📜×8 · 🛡️×8", gp: 4000, items: { protectScroll: 1, weaponScroll: 8, armorScroll: 8 } },
         { txt: "✨×2 · 📜×16 · 🛡️×16", gp: 10000, items: { protectScroll: 2, weaponScroll: 16, armorScroll: 16 } }]),
       ...tiers("lv", "⭐", "성장의 길", p.level || 1, [10, 20, 30, 50], [
-        { txt: "🧪×5 · ❤️×150", gp: 500, items: { greenPotion: 5, hpPotion: 150 } },
+        { txt: "🧪×5 · ❤️×20", gp: 500, items: { greenPotion: 5, hpPotion: 20 } },
         { txt: "📜×5 · 🛡️×5", gp: 1500, items: { weaponScroll: 5, armorScroll: 5 } },
         { txt: "✨×1 · 📜×8 · 🛡️×8", gp: 4000, items: { protectScroll: 1, weaponScroll: 8, armorScroll: 8 } },
         { txt: "✨×3 · 📜×20 · 🛡️×20", gp: 10000, items: { protectScroll: 3, weaponScroll: 20, armorScroll: 20 } }]),
@@ -6183,7 +6183,7 @@ export function initMyWorld() {
         { txt: "📜×6 · 🛡️×6", gp: 2000, items: { weaponScroll: 6, armorScroll: 6 } },
         { txt: "📜×16 · 🛡️×16 · ✨×2", gp: 6000, items: { weaponScroll: 16, armorScroll: 16, protectScroll: 2 } }]),
       ...tiers("streak", "🔥", "개근왕", r.streak.best || 0, [3, 7], [
-        { txt: "❤️×100 · ⚡×200", gp: 300, items: { hpPotion: 100, soulshot: 200 } },
+        { txt: "❤️×15 · ⚡×200", gp: 300, items: { hpPotion: 15, soulshot: 200 } },
         { txt: "📜×4 · 🛡️×4", gp: 1500, items: { weaponScroll: 4, armorScroll: 4 } }])
     ];
   }
@@ -6318,7 +6318,7 @@ export function initMyWorld() {
         r.supply.lastClaimAt = Date.now();
         r.supply.opened = (r.supply.opened || 0) + 1;
         const roll = Math.random();
-        const items = { hpPotion: 30 + Math.floor(Math.random() * 31), soulshot: 50 + Math.floor(Math.random() * 51) };
+        const items = { hpPotion: 3 + Math.floor(Math.random() * 4), soulshot: 50 + Math.floor(Math.random() * 51) };
         if (roll < 0.25) items.weaponScroll = 1;
         if (roll < 0.25) items.armorScroll = 1;
         const gp = 100 + Math.floor(Math.random() * 201);
@@ -6361,9 +6361,9 @@ export function initMyWorld() {
     const ms = ensureMissionState();
     const d = ms.daily;
     return [
-      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 골드 · ⚡정탄×30 · ❤️빨간물약×50", gp: 100, exp: 0,   items: { soulshot: 30, hpPotion: 50 } },
+      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 골드 · ⚡정탄×30 · ❤️빨간물약×5", gp: 100, exp: 0,   items: { soulshot: 30, hpPotion: 5 } },
       { id: "d_kill5",  icon: "👹", title: "필드 몬스터 5마리 처치",          cur: d.kills || 0,    goal: 5, rewardTxt: "+250 골드 · +350 EXP",              gp: 250, exp: 350, items: {} },
-      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 골드 · ❤️빨간물약×30",        gp: 150, exp: 0,   items: { hpPotion: 30 } },
+      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 골드 · ❤️빨간물약×5",         gp: 150, exp: 0,   items: { hpPotion: 5 } },
       { id: "d_upg1",   icon: "✨", title: "장비 인챈트 또는 병기 업그레이드", cur: d.upgrades || 0, goal: 1, rewardTxt: "+200 골드 · 📜무기서×1 🛡️갑옷서×1", gp: 200, exp: 0,   items: { weaponScroll: 1, armorScroll: 1 } },
       { id: "d_siege3", icon: "⚔️", title: "적 성 공성 또는 PvP 공격 3회",    cur: d.siegePvp || 0, goal: 3, rewardTxt: "+300 골드 · +500 EXP",              gp: 300, exp: 500, items: {} }
     ];
@@ -6376,7 +6376,7 @@ export function initMyWorld() {
     // 순차 잠금 + 실제 행동 검증: 이전 단계를 완료·수령해야 다음 단계가 열리고, 과거 기록으로 자동 완료되지 않음!
     return [
       { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
-      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · ❤️빨간물약×50", gp: 200, exp: 0, items: { hpPotion: 50 } },
+      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · ❤️빨간물약×10", gp: 200, exp: 0, items: { hpPotion: 10 } },
       { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
       { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
       { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
@@ -6657,12 +6657,12 @@ export function initMyWorld() {
             <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;" alt="HP 회복 빨간 물약" />
             <div>
               <strong>❤️ HP 회복 빨간 물약 — 보유: ${(p.consumables?.hpPotion || 0).toLocaleString()}개</strong><br>
-              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 5 골드 · 몬스터·레벨업·출석으로도 넉넉히 지급)</small>
+              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 골드 · 사냥 드롭 및 상점 구매)</small>
             </div>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-hp="100">100개(500골드)</button>
-            <button class="m-mini" data-buy-hp="500">500개(2,500골드)</button>
+            <button class="m-mini" data-buy-hp="10">10개(500골드)</button>
+            <button class="m-mini" data-buy-hp="50">50개(2,500골드)</button>
           </div>
         </div>
         <div class="gear-row">
@@ -6732,7 +6732,7 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-hp]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buyHp);
-          const cost = qty * 5; // HP 회복 빨간 물약 개당 5 골드 (넉넉히 · 적용자: Claude)
+          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 골드 (v0.156 밸런스 정상화)
           if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
@@ -9649,9 +9649,8 @@ export function initMyWorld() {
   $("slotHeal").onclick = () => {
     if (!state.player) return;
     if ((state.player.consumables.hpPotion || 0) <= 0) {
-      // 빨간 물약이 떨어지면 무료 긴급 보급 (인플레이션 무관 소모품)
-      state.player.consumables.hpPotion = 30;
-      showBanner("❤️ 빨간 물약 30개 무료 긴급 보급!");
+      notifyError("❤️ 빨간 물약이 부족합니다! ⚔️ RPG 상점(장비/매각 탭)에서 구매하거나 몬스터 사냥으로 획득하세요.");
+      return;
     }
     const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.consumables.hpPotion -= 1;
@@ -9817,14 +9816,6 @@ export function initMyWorld() {
     }
     setTimeout(() => announceRetentionOnLogin(), 4200);
     setInterval(() => updateMissionBadge(), 60000); // 보급 상자 4시간 타이머 등 배지 갱신
-    // ❤️ 빨간 물약 대방출 기념 1회 선물 (기존 유저 포함)
-    if (state.player && !state.player.redPotionGift1) {
-      state.player.redPotionGift1 = true;
-      if (!state.player.consumables) state.player.consumables = {};
-      state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + 200;
-      setTimeout(() => showBanner("❤️ 빨간 물약 대방출! 선물로 빨간 물약 200개가 지급되었습니다!", 6000, "ok"), 2500);
-      saveLocal();
-    }
     preloadCoreSprites();
     setInterval(gameTick, 90);
     setInterval(economyTick, 10000);

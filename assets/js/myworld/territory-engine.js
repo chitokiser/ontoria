@@ -492,10 +492,10 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
   const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null, isBossRare: false };
 
-  // 1) ❤️ HP 회복 빨간 물약: 인플레이션과 무관한 소모품이라 넉넉히 드롭 (적용자: Claude · 2026-12-04)
-  //    T1 75% 2~4개 → T12 95% 6~8개
-  if (Math.random() < Math.min(0.95, 0.73 + t * 0.02)) {
-    drops.potions = 2 + Math.floor(t / 3) + Math.floor(Math.random() * 3);
+  // 1) ❤️ HP 회복 빨간 물약: 과잉 공급 방지 밸런스 조정 (v0.156)
+  //    T1 18% 1개 → T12 40% 1~2개 (상점 구매와 사냥 수급 균형 유지)
+  if (Math.random() < Math.min(0.40, 0.16 + t * 0.02)) {
+    drops.potions = (t >= 8 && Math.random() < 0.35) ? 2 : 1;
   }
   // 2) 바닥 보너스 골드 토큰: 티어별 지수 비례 보상 (T1 ~20골드 → T12 ~850골드)
   if (Math.random() < Math.min(0.85, 0.34 + t * 0.04)) {

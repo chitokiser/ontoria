@@ -197,7 +197,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
     },
     inventory: [starterWeapon, starterArmor],
     consumables: {
-      hpPotion: 100,       // ❤️ 빨간 물약 넉넉히 지급 (인플레이션 무관 소모품)
+      hpPotion: 10,        // ❤️ 빨간 물약 (기본 시작 10개 · 상점 구매/사냥 드롭으로 조달)
       greenPotion: 3,      // 🧪 초록 물약 (60초간 이동속도 1.8배)
       magicStone: 0,       // 💎 마정석 (몬스터 사냥 전용 획득 · 사망 부활 10개 / 공성 병기 제작 필수)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
@@ -320,9 +320,9 @@ export function gainExp(player, amount) {
     leveledUp += 1;
   }
   if (leveledUp > 0) {
-    // 레벨업마다 ❤️ 빨간 물약 +20
+    // 레벨업마다 ❤️ 빨간 물약 +3 (HP/MP 완충과 별도 소량 지급)
     if (!player.consumables) player.consumables = {};
-    player.consumables.hpPotion = (player.consumables.hpPotion || 0) + 20 * leveledUp;
+    player.consumables.hpPotion = (player.consumables.hpPotion || 0) + 3 * leveledUp;
     const d = calcDerivedStats(player, false);
     player.hp = d.maxHp;
     player.mp = d.maxMp;
