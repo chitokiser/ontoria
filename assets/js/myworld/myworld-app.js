@@ -4414,27 +4414,39 @@ export function initMyWorld() {
     const pvpScore = pvpHits * 8 + notoriety * 2;
     const net = pvpScore - pveKills; // > 0 빨간색(PvP), < 0 파란색(PvE)
 
-    let r = 250, g = 204, b = 21; // 중립 황금색
-    let glow = "rgba(250,204,21,0.75)";
+    const lerpRgb = (a, b, t) => `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(a[2] + (b[2] - a[2]) * t)})`;
+    // 중립: 로열 골드 (3단 메탈릭 그라데이션)
+    const goldL = [254, 249, 195], goldM = [245, 158, 11], goldD = [180, 83, 9];
+    const redL  = [254, 202, 202], redM  = [239, 68, 68],  redD  = [153, 27, 27];
+    const blueL = [224, 242, 254], blueM = [56, 189, 248], blueD = [29, 78, 216];
+
+    let light = lerpRgb(goldL, goldL, 0);
+    let mid = lerpRgb(goldM, goldM, 0);
+    let dark = lerpRgb(goldD, goldD, 0);
+    let gem = "#ffffff";
+    let glow = "rgba(250,204,21,0.72)";
+
     if (net > 0) {
       const t = Math.min(1, net / 50);
-      r = Math.round(250 + (220 - 250) * t);
-      g = Math.round(204 + (38 - 204) * t);
-      b = Math.round(21 + (38 - 21) * t);
-      glow = `rgba(239,68,68,${(0.55 + t * 0.45).toFixed(2)})`;
+      light = lerpRgb(goldL, redL, t);
+      mid = lerpRgb(goldM, redM, t);
+      dark = lerpRgb(goldD, redD, t);
+      gem = t > 0.3 ? "#fecdd3" : "#ffffff";
+      glow = `rgba(239,68,68,${(0.55 + t * 0.4).toFixed(2)})`;
     } else if (net < 0) {
       const t = Math.min(1, (-net) / 50);
-      r = Math.round(250 + (37 - 250) * t);
-      g = Math.round(204 + (99 - 204) * t);
-      b = Math.round(21 + (235 - 21) * t);
-      glow = `rgba(56,189,248,${(0.55 + t * 0.45).toFixed(2)})`;
+      light = lerpRgb(goldL, blueL, t);
+      mid = lerpRgb(goldM, blueM, t);
+      dark = lerpRgb(goldD, blueD, t);
+      gem = t > 0.3 ? "#e0f2fe" : "#ffffff";
+      glow = `rgba(56,189,248,${(0.55 + t * 0.4).toFixed(2)})`;
     }
-    return { color: `rgb(${r},${g},${b})`, glow };
+    return { color: mid, light, mid, dark, gem, glow };
   }
 
   function buildAlignmentCrownHtml() {
     const st = getAlignmentCrownStyle();
-    return `<svg class="align-crown" viewBox="0 0 24 18" style="filter:drop-shadow(0 0 6px ${st.glow});" aria-hidden="true"><path d="M2 15L4 5L9 10L12 3L15 10L20 5L22 15Z" fill="${st.color}" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/><rect x="2.5" y="14.5" width="19" height="2.4" rx="1" fill="${st.color}" stroke="#0f172a" stroke-width="1"/></svg>`;
+    return `<svg class="align-crown" viewBox="0 0 32 22" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 7px ${st.glow});" aria-hidden="true"><defs><linearGradient id="alignCrownGrad" x1="0" y1="0" x2="0" y2="1"><stop class="ac-s1" offset="0%" stop-color="${st.light}"/><stop class="ac-s2" offset="55%" stop-color="${st.mid}"/><stop class="ac-s3" offset="100%" stop-color="${st.dark}"/></linearGradient></defs><path d="M5 17.5 L3.2 8.2 C3.1 7.6 3.8 7.3 4.3 7.7 L10.2 12.2 L15.4 3.4 C15.7 2.9 16.3 2.9 16.6 3.4 L21.8 12.2 L27.7 7.7 C28.2 7.3 28.9 7.6 28.8 8.2 L27 17.5 C26.9 18.1 26.4 18.5 25.8 18.5 L6.2 18.5 C5.6 18.5 5.1 18.1 5 17.5 Z" fill="url(#alignCrownGrad)" stroke="rgba(255,255,255,0.68)" stroke-width="0.65" stroke-linejoin="round"/><rect x="6.5" y="18.6" width="19" height="1.9" rx="0.95" fill="url(#alignCrownGrad)" stroke="rgba(255,255,255,0.5)" stroke-width="0.45"/><polygon class="ac-gem" points="16,9.8 18.1,13 16,15.6 13.9,13" fill="${st.gem}" opacity="0.95"/><circle cx="16" cy="2.6" r="1.25" fill="${st.light}"/><circle cx="3.6" cy="7.2" r="0.95" fill="${st.light}"/><circle cx="28.4" cy="7.2" r="0.95" fill="${st.light}"/></svg>`;
   }
 
   function buildPlayerIcon() {
@@ -4562,13 +4574,21 @@ export function initMyWorld() {
       return;
     }
     if (mode === "dead") return; // 누운 사망 상태 유지
-    // 성향 왕관 색상 실시간 업데이트 (PvP 많을수록 빨간색 · 몬스터 처치 많을수록 파란색)
+    // 성향 왕관 색상 실시간 업데이트 (3단 메탈릭 그라데이션: PvP 많을수록 루비 레드 · 몬스터 처치 많을수록 사파이어 블루)
     const crownSvg = el.querySelector(".align-crown");
     if (crownSvg) {
       const cs = getAlignmentCrownStyle();
-      crownSvg.style.filter = `drop-shadow(0 0 6px ${cs.glow})`;
-      crownSvg.querySelectorAll("path, rect").forEach((node) => {
-        if (node.getAttribute("fill") !== cs.color) node.setAttribute("fill", cs.color);
+      crownSvg.style.filter = `drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 7px ${cs.glow})`;
+      const s1 = crownSvg.querySelector(".ac-s1");
+      const s2 = crownSvg.querySelector(".ac-s2");
+      const s3 = crownSvg.querySelector(".ac-s3");
+      const gem = crownSvg.querySelector(".ac-gem");
+      if (s1 && s1.getAttribute("stop-color") !== cs.light) s1.setAttribute("stop-color", cs.light);
+      if (s2 && s2.getAttribute("stop-color") !== cs.mid) s2.setAttribute("stop-color", cs.mid);
+      if (s3 && s3.getAttribute("stop-color") !== cs.dark) s3.setAttribute("stop-color", cs.dark);
+      if (gem && gem.getAttribute("fill") !== cs.gem) gem.setAttribute("fill", cs.gem);
+      crownSvg.querySelectorAll("circle").forEach((c) => {
+        if (c.getAttribute("fill") !== cs.light) c.setAttribute("fill", cs.light);
       });
     }
     const myChamp = getSeasonChampion(state.userId);
