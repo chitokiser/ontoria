@@ -322,6 +322,12 @@ npx serve -l 8766 .
 - 렌더 도구: OpenMMO portrait 페이지 `main=<아이템>&off=<방패>&mask=1` (+ `window.__propAdj`, `__noGrip`).
 - 참고: 성직자(메이스)·도적(단검)은 시트에 기본 무기가 그려져 있어, 다른 무기를 들면 두 개가 함께 보일 수 있음.
 
+### 9-16. 주간 시즌 랭킹 · 현상수배 (2026-12-03 · 적용자: Claude)
+- 🏆 주간 시즌 랭킹 & 패권 칭호: `supabase/myworld_season_ranking.sql` (테이블 `myworld_season_awards`, RPC `myworld_season_board` · `myworld_claim_season_reward` · `myworld_settle_season`, pg_cron 일 17:01 UTC).
+- 💀 현상수배 & 복수전: `supabase/myworld_bounty.sql` (테이블 `myworld_bounties` · `myworld_bounty_log`, RPC `myworld_bounty_board` · `myworld_bounty_event` · `myworld_post_bounty` · `myworld_claim_bounty`).
+- **두 SQL 파일을 Supabase SQL Editor에서 실행해야 기능이 켜진다.** 실행 전에는 모달이 "불러오는 중"으로 남고 게임은 그대로 동작.
+- 상세 규칙·수치는 `docs/MYWORLD_DEV_GUIDE.md` 변경 이력 `v0.133` 참고.
+
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.
