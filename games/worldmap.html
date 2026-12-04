@@ -827,6 +827,65 @@
     }
     body.placing-mode #realMap { cursor: crosshair !important; }
 
+    /* 💬 도움말 도우미 챗봇 UI (v0.165) */
+    .hud-help-btn {
+      width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(56,189,248,0.65);
+      background: rgba(14,165,233,0.22); color: #7dd3fc; font-size: 11px; font-weight: 900;
+      display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; line-height: 1;
+    }
+    .hud-help-btn:hover { background: #0284c7; color: #fff; border-color: #bae6fd; }
+    .help-chat-pane { display: flex; flex-direction: column; gap: 8px; }
+    .help-chat-log {
+      height: 240px; max-height: 36dvh; overflow-y: auto; padding: 10px;
+      border-radius: 12px; background: rgba(4, 8, 18, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: flex; flex-direction: column; gap: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .help-msg { display: flex; }
+    .help-msg.user { justify-content: flex-end; }
+    .help-msg.bot { justify-content: flex-start; }
+    .help-bubble {
+      max-width: 88%; padding: 8px 11px; border-radius: 12px;
+      font-size: 0.79rem; line-height: 1.5; word-break: keep-all;
+    }
+    .help-msg.user .help-bubble {
+      background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+      border-bottom-right-radius: 3px; font-weight: 700;
+    }
+    .help-msg.bot .help-bubble {
+      background: rgba(30, 41, 59, 0.92); color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.1); border-bottom-left-radius: 3px;
+    }
+    .help-act-btn {
+      display: block; margin-top: 7px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(250,204,21,0.65); background: rgba(250,204,21,0.16);
+      color: #fde047; font-size: 0.74rem; font-weight: 800; cursor: pointer;
+    }
+    .help-act-btn:hover { background: rgba(250,204,21,0.3); }
+    .help-chips-wrap {
+      display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 0 4px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .help-chips-wrap::-webkit-scrollbar { display: none; }
+    .help-chip {
+      flex: 0 0 auto; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid rgba(56,189,248,0.4); background: rgba(15,23,42,0.85);
+      color: #bae6fd; font-size: 0.73rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .help-chip:hover, .help-chip:active { border-color: #facc15; color: #fef08a; background: rgba(250,204,21,0.15); }
+    .help-input-row { display: flex; gap: 6px; }
+    .help-input-row input {
+      flex: 1; min-width: 0; min-height: 40px; padding: 8px 11px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2); background: rgba(4,8,18,0.88);
+      color: #fff; font-size: 14px; font-weight: 600;
+    }
+    .help-input-row button {
+      padding: 0 14px; border-radius: 10px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff;
+      font-weight: 900; font-size: 0.82rem; flex-shrink: 0;
+    }
+
     /* ============================================================
        📱 모바일 전용 UI 최적화 (v0.162) — 겹침 제로 · 원핸드 바텀시트 · 초소형 폰 대응
        ============================================================ */
@@ -1024,7 +1083,10 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.164</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;">
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.165</span>
+        <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
+      </span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -1392,11 +1454,23 @@
   <div id="walkHud"></div>
   <button id="lootPickBtn" type="button" title="주변 20m 안의 바닥 아이템 모두 줍기 (단축키 F)">🖐️ 줍기 <kbd>F</kbd> <span class="gl-count">0</span></button>
 
-  <!-- Rules & Dev Guide Modal -->
+  <!-- Rules & Interactive Help Chatbot Modal -->
   <div class="modal-bg" id="guideModal">
     <div class="modal-card">
-      <h3>📘 마이월드 (My World) 플레이 &amp; 개발 가이드</h3>
-      <div class="info-box">
+      <h3>💬 마이월드 도우미 &amp; 플레이 가이드</h3>
+      <div class="tab-row">
+        <button class="rpg-tab active" data-guide-tab="chat" type="button">💬 도우미 채팅</button>
+        <button class="rpg-tab" data-guide-tab="rules" type="button">📘 전체 규칙</button>
+      </div>
+      <div id="guideTabChat" class="help-chat-pane">
+        <div class="help-chat-log" id="helpChatLog"></div>
+        <div class="help-chips-wrap" id="helpQuickChips" aria-label="예상 질문 목록"></div>
+        <div class="help-input-row">
+          <input type="text" id="helpChatInput" placeholder="예: 인챈트 하는법? 무기 사는법? 공성 하는법?" autocomplete="off" />
+          <button id="helpChatSendBtn" type="button">전송</button>
+        </div>
+      </div>
+      <div id="guideTabRules" class="info-box" style="display:none;">
         <strong>1. 필수 GPS 접속 &amp; 본진(수도) 정복:</strong> 위치(GPS) 권한 허용 후 접속 위치의 첫 성을 점령하면 본진(수도)으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다. (추가 점령 시 미지급)<br><br>
         <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 골드</strong>가 소모됩니다.<br><br>
         <strong>3. 2단계 파괴(수리) &amp; 전 병기 업그레이드:</strong> 타워·이동식 대포·공성 투석기·경비대는 1차 파손 시 완파 전 <strong>🔧 수리</strong>로 재사용 가능하며, 모든 생산 병기·타워는 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
@@ -1412,8 +1486,10 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.164";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.165";
+    import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.165";
     initMyWorld();
+    initHelpChatbot();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
