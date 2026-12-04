@@ -194,6 +194,27 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/shadow_master/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // === v0.152 복원: 에셋이 풍부한 기존 2D 몬스터 (새 3D 몬스터와 함께 스폰) ===
+  zombie_walker: {
+    tier: 5, name: "T5 잊혀진 망자", hp: 48000, atk: 1480, def: 560, exp: 650, gold: 460, gp: 58, size: 44,
+    path: `${IMG_ROOT}worldmap/monsters/zombie1/animation/`, pad: 0, start: 1,
+    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 6 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+  },
+  zombie_miner: {
+    tier: 7, name: "T7 저주받은 광부 망령", hp: 124000, atk: 2950, def: 1160, exp: 1220, gold: 930, gp: 118, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/Zombie3/animation/`, pad: 0, start: 1,
+    anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 5 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
+  },
+  troll_brute: {
+    tier: 9, name: "T9 전투 트롤", hp: 240000, atk: 4650, def: 1900, exp: 1850, gold: 1480, gp: 185, size: 54,
+    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+  },
+  troll_giant: {
+    tier: 9, name: "T9 거대 트롤", hp: 265000, atk: 4980, def: 2050, exp: 2020, gold: 1640, gp: 205, size: 50,
+    path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
+  },
   // === TIER 12 (Lv.56+ · 최종 Boss) ===
   barkan: {
     tier: 12, name: "T12 바르칸 군주", hp: 850000, atk: 10500, def: 4400, exp: 4800, gold: 4000, gp: 500, size: 64, isBoss: true,
@@ -207,11 +228,11 @@ export const TIER_MONSTERS = {
   2:  ["hobgoblin", "skeleton"],
   3:  ["orc", "gnoll"],
   4:  ["floating_eye", "pirate"],
-  5:  ["forgotten_dead", "bugbear"],
+  5:  ["forgotten_dead", "bugbear", "zombie_walker"],
   6:  ["pirate2", "orc2"],
-  7:  ["thief_king", "cursed_miner"],
+  7:  ["thief_king", "cursed_miner", "zombie_miner"],
   8:  ["ogre", "orc3"],
-  9:  ["troll_warrior", "troll"],
+  9:  ["troll_warrior", "troll", "troll_brute", "troll_giant"],
   10: ["troll_warlord", "terraclash"],
   11: ["dragon", "shadow_master"],
   12: ["barkan"]

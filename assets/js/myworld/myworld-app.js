@@ -97,7 +97,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js?v=0.152";
+} from "./territory-engine.js?v=0.153";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
