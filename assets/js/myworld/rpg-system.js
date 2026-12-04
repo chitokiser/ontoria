@@ -197,12 +197,12 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
     },
     inventory: [starterWeapon, starterArmor],
     consumables: {
-      hpPotion: 10,
+      hpPotion: 100,       // ❤️ 빨간 물약 넉넉히 지급 (인플레이션 무관 소모품)
       greenPotion: 3,      // 🧪 초록 물약 (60초간 이동속도 1.8배)
       magicStone: 0,       // 💎 마정석 (몬스터 사냥 전용 획득 · 사망 부활 10개 / 공성 병기 제작 필수)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)
       armorScroll: 8,      // 🛡️ 갑옷 마법서 (방어구/장신구 업그레이드)
-      protectScroll: 3,
+      protectScroll: 1,    // ✨ 희귀 자원: 시작 1장만
       soulshot: 50,        // ⚡ 정탄 (1 골드/개 · 공격 시 1개 소모 · 피해 ×1.5 + 폭발 연출)
       arrow: 100           // 🏹 화살 (활 장착 시 30m 사격 · 1발 소모)
     },
@@ -314,6 +314,9 @@ export function gainExp(player, amount) {
     leveledUp += 1;
   }
   if (leveledUp > 0) {
+    // 레벨업마다 ❤️ 빨간 물약 +20
+    if (!player.consumables) player.consumables = {};
+    player.consumables.hpPotion = (player.consumables.hpPotion || 0) + 20 * leveledUp;
     const d = calcDerivedStats(player, false);
     player.hp = d.maxHp;
     player.mp = d.maxMp;

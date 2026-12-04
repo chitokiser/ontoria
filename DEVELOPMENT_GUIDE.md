@@ -334,6 +334,20 @@ npx serve -l 8766 .
   - 새 기능 버튼을 추가할 때는 `.tool-dock`에 버튼을 넣고 `GROUPS`의 알맞은 묶음 탭에 id를 추가 → 자동으로 숨겨지고 탭으로 나온다.
   - 창 상단 탭 줄(`.dock-tabs`)은 처음 열릴 때 어떤 `.modal-bg`가 열렸는지 감지해 붙는다.
 
+### 9-18. 황금 고블린 이벤트 & 신규 퀘스트 (2026-12-04 · 적용자: Claude)
+- `myworld-app.js`의 `maybeSpawnGoldGoblin` · `tickGoldGoblin` · `onGoldGoblinCaught` · `renderGoldGoblinQuestTab`.
+- 수치 조정: `GOLD_GOBLIN_CHANCE`(0.05) · `GOLD_GOBLIN_COOLDOWN_MS`(3분) · `GOLD_GOBLIN_LIFE_MS`(20초), 보상은 `onGoldGoblinCaught`, 퀘스트 단계는 `getGoldGoblinQuestDefs`.
+- 시험용: 로컬(127.0.0.1/localhost) 또는 관리자 계정에서 브라우저 콘솔 `window.__spawnGoldGoblin()`으로 즉시 출현.
+
+### 9-19. 빨간 물약 대방출 · 재접속 유도 퀘스트 (2026-12-04 · 적용자: Claude)
+- 빨간 물약(hpPotion): 드롭 `territory-engine.js` `rollMonsterDrop` 1번, 시작 수량 `rpg-system.js` 100개, 레벨업 +20(`gainExp`), 상점 개당 5골드, 바닥 시 무료 30개, 1회 선물 200개(`redPotionGift1`).
+- 재접속 퀘스트: `myworld-app.js`의 `STREAK_REWARDS`(7일 출석) · `SUPPLY_COOLDOWN_MS`(4시간 상자) · `getWeeklyDefs`(주간 도전) · `getAchievementDefs`(업적) 숫자만 고치면 조정된다.
+
+### 9-20. 💎✨ 희귀 자원 정책 (2026-12-04 · 적용자: Claude) — 다른 개발자 필독
+- **💎 마정석**(부활·공성 병기)과 **✨ 보호 주문서**(인챈트 실패 시 장비 파괴 방지)는 희귀 자원이다.
+- 퀘스트·출석·보급 상자·업적·이벤트 보상에 함부로 넣지 말 것. 허용 획득처와 한도는 `docs/MYWORLD_DEV_GUIDE.md` **섹션 6.1 희귀 자원 정책** 표를 따른다.
+- 요약: 마정석은 사냥·월드 보스에서만. 보호 주문서는 몬스터 드롭 T5+ 1~6%, 상점 20,000골드·하루 1장, 대형 마일스톤에서만 1~3장.
+
 ### 9-7. 라이선스 주의
 - OpenMMO 저장소는 **PolyForm Noncommercial 1.0.0**. 온토리아 적용은 운영자가 저작권자/허락 보유를 확인(2026-12-03)한 것을 전제로 함.
 - 말 모델은 별도 **CC BY 4.0** — 출처 표기 유지 필수.

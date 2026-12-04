@@ -8,7 +8,7 @@
 --   power       : 최고 레벨 최강자   (결산 시점 레벨 → 경험치 순)
 --   boss        : 주간 보스 딜량왕   (그 주에 출현한 월드 보스 누적 딜량 합)
 -- 결산: 각 부문 Top 3 → myworld_season_awards 기록 (주·부문·순위당 1행, 멱등)
---   보상: 1위 50,000 골드 + 보호주문서 5 / 2위 30,000 + 3 / 3위 15,000 + 2  (myworld_claim_season_reward 로 수령)
+--   보상: 1위 50,000 골드 + 보호주문서 2 / 2위 30,000 + 1 / 3위 15,000 + 1  (myworld_claim_season_reward 로 수령)
 --   칭호: 직전 결산 주의 Top 3 = 이번 주 챔피언 (머리 위 왕관·오라, 성 깃발) — 다음 결산까지 유지
 -- 결산은 pg_cron(일 17:00 UTC) + 클라이언트가 보드를 불러올 때(myworld_season_board) 미결산 주를 자동 결산하는 이중 안전장치.
 -- 의존: myworld_players(user_id, char_name, level, exp, gold_balance), myworld_territories(owner_id),
@@ -98,7 +98,7 @@ declare
   v_rank integer;
   r record;
   v_gold bigint[] := array[50000, 30000, 15000];
-  v_scroll integer[] := array[5, 3, 2];
+  v_scroll integer[] := array[2, 1, 1];  -- ✨ 보호 주문서는 희귀 자원 (2026-12-04 하향: 5/3/2 → 2/1/1)
   v_count integer := 0;
 begin
   -- 아직 끝나지 않은 주는 결산 불가

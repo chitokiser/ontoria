@@ -439,9 +439,10 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
   const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null, isBossRare: false };
 
-  // 1) HP 회복 물약: 티어가 높을수록 확률·수량 증가
-  if (Math.random() < Math.min(0.75, 0.34 + t * 0.03)) {
-    drops.potions = 1 + (t >= 5 ? 1 : 0) + (t >= 9 ? 1 : 0);
+  // 1) ❤️ HP 회복 빨간 물약: 인플레이션과 무관한 소모품이라 넉넉히 드롭 (적용자: Claude · 2026-12-04)
+  //    T1 75% 2~4개 → T12 95% 6~8개
+  if (Math.random() < Math.min(0.95, 0.73 + t * 0.02)) {
+    drops.potions = 2 + Math.floor(t / 3) + Math.floor(Math.random() * 3);
   }
   // 2) 바닥 보너스 골드 토큰: 티어별 지수 비례 보상 (T1 ~20골드 → T12 ~850골드)
   if (Math.random() < Math.min(0.85, 0.34 + t * 0.04)) {
@@ -457,9 +458,10 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   const scrollQty = t >= 10 ? 3 : t >= 6 ? 2 : 1;
   if (Math.random() < scrollProb) drops.weaponScrolls = scrollQty;
   if (Math.random() < scrollProb) drops.armorScrolls = scrollQty;
-  // 5) 🛡️ 인챈트 보호 주문서: T3부터 드롭, T12 최대 45%
-  if (t >= 3 && Math.random() < Math.min(0.45, 0.05 + (t - 2) * 0.04)) {
-    drops.protectScrolls = t >= 11 ? 2 : 1;
+  // 5) ✨ 인챈트 보호 주문서 = 희귀 자원 (docs/MYWORLD_DEV_GUIDE.md "희귀 자원 정책"):
+  //    T5부터 드롭, T5 1% → T12 약 6%, 항상 1장 (적용자: Claude · 2026-12-04, 기존 T3~ 최대 45%·2장에서 하향)
+  if (t >= 5 && Math.random() < Math.min(0.06, 0.01 + (t - 5) * 0.007)) {
+    drops.protectScrolls = 1;
   }
   // 6) 장비 드롭: T10~T12 보스는 희귀 16종 장비 별도 확률(6% / 9% / 14%), 일반 티어별 단계적 장비 풀
   const bossRareChance = t >= 12 ? 0.14 : t >= 11 ? 0.09 : 0.06;
