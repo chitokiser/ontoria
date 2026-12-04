@@ -2944,19 +2944,24 @@ export function initMyWorld() {
       lastPlayerVisualMode = "dead";
       if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
 
-      // 레벨에 비례한 경험치 하락 적용
-      const pen = applyDeathPenalty(state.player);
+      // 레벨에 비례한 경험치 하락 적용 (오류 발생해도 사망 모달은 반드시 표시!)
+      let pen = { ratioPct: 0, loss: 0 };
+      try { pen = applyDeathPenalty(state.player) || pen; } catch (_) {}
       const stones = state.player.consumables?.magicStone || 0;
-      $("deathInfo").innerHTML = `
-        <div><strong>발키리가 전투 불능 상태가 되었습니다!</strong></div>
-        <div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${pen.loss.toLocaleString()} EXP</strong> 하락</div>
-        <div style="margin-top:6px;">보유 마정석: <strong style="color:#38bdf8;">💎 ${stones}개</strong> (즉시 부활 필요: 10개)</div>
-      `;
-      $("reviveStoneBtn").disabled = stones < 10;
-      $("reviveStoneBtn").textContent = stones >= 10
-        ? "💎 마정석 10개로 제자리 즉시 부활 (HP/MP 100%)"
-        : `💎 마정석 부족 (${stones}/10개)`;
-      $("deathModal").classList.add("open");
+      if ($("deathInfo")) {
+        $("deathInfo").innerHTML = `
+          <div><strong>발키리가 전투 불능 상태가 되었습니다!</strong></div>
+          <div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${Number(pen.loss || 0).toLocaleString()} EXP</strong> 하락</div>
+          <div style="margin-top:6px;">보유 마정석: <strong style="color:#38bdf8;">💎 ${stones}개</strong> (즉시 부활 필요: 10개)</div>
+        `;
+      }
+      if ($("reviveStoneBtn")) {
+        $("reviveStoneBtn").disabled = stones < 10;
+        $("reviveStoneBtn").textContent = stones >= 10
+          ? "💎 마정석 10개로 제자리 즉시 부활 (HP/MP 100%)"
+          : `💎 마정석 부족 (${stones}/10개)`;
+      }
+      $("deathModal")?.classList.add("open");
       updateHUD();
       saveLocal();
     }
@@ -3174,7 +3179,8 @@ export function initMyWorld() {
     const hpFill = el.querySelector(".wm-hp-fill");
     if (!img || !hpFill) return mk.setIcon(buildMonsterIcon(m));
 
-    const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const rawPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const pct = m.hp > 0 ? Math.max(4, rawPct) : 0; // 살아있으면 최소 4% 표시(빈 바 착시 방지)
     const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
     const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
@@ -3186,7 +3192,8 @@ export function initMyWorld() {
   }
 
   function buildMonsterIcon(m) {
-    const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const rawPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+    const pct = m.hp > 0 ? Math.max(4, rawPct) : 0; // 살아있으면 최소 4% 표시(빈 바 착시 방지)
     const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
     const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
@@ -3475,7 +3482,12 @@ export function initMyWorld() {
   }
 
   function killMonster(m) {
+    if (!m || m.dead) return;
+    m.hp = 0;
     m.dead = true;
+    if (state.pendingTarget?.kind === "monster" && state.pendingTarget?.id === m.id) {
+      state.pendingTarget = null;
+    }
     const mk = monsterMarkers.get(m.id);
     monsterMarkers.delete(m.id);
     state.monsters = state.monsters.filter((x) => x.id !== m.id);
@@ -3484,14 +3496,18 @@ export function initMyWorld() {
       const el = mk.getElement();
       const img = el?.querySelector("img.wm-sprite-img");
       if (img) {
-        const dieUrl = getSpriteFrameUrl(m.tpl, "death", 4);
-        img.src = dieUrl;
-        img.classList.add("monster-dying");
-        const hpBar = el.querySelector(".wm-hp-bar");
-        if (hpBar) hpBar.style.display = "none";
-        setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 540);
+        try {
+          const dieUrl = getSpriteFrameUrl(m.tpl, "death", 4);
+          img.src = dieUrl;
+          img.classList.add("monster-dying");
+          const hpBar = el.querySelector(".wm-hp-bar");
+          if (hpBar) hpBar.style.display = "none";
+          setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 540);
+        } catch (_) {
+          try { map.removeLayer(mk); } catch (__) {}
+        }
       } else {
-        map.removeLayer(mk);
+        try { map.removeLayer(mk); } catch (_) {}
       }
     }
 
@@ -4463,14 +4479,14 @@ export function initMyWorld() {
       updatePlayerMarkerInPlace();
     }
 
-    // 2. Passive HP/MP regen (1초 주기: 전투 중 HP 자연회복 중단, MP 소량 회복)
+    // 2. Passive HP/MP regen (1초 주기: 사망 중·전투 중 HP 자연회복 절대 금지, MP 소량 회복)
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
     if (now - state.lastRegenAt >= 1000) {
       state.lastRegenAt = now;
-      if (now > state.inCombatUntil && state.player.hp < derived.maxHp) {
+      if (!state.isDead && state.player.hp > 0 && now > state.inCombatUntil && state.player.hp < derived.maxHp) {
         state.player.hp = Math.min(derived.maxHp, state.player.hp + 12);
       }
-      if (state.player.mp < derived.maxMp) {
+      if (!state.isDead && state.player.mp < derived.maxMp) {
         state.player.mp = Math.min(derived.maxMp, state.player.mp + 5);
       }
     }
@@ -4851,6 +4867,10 @@ export function initMyWorld() {
     const MONSTER_STEP_M = (17000 / 3600) * 0.09; // 17 km/h -> 0.425 m per 90ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
+      if (!Number.isFinite(m.hp) || m.hp <= 0) {
+        killMonster(m);
+        return;
+      }
       const mk = monsterMarkers.get(m.id);
       if (m.goldGoblin) { tickGoldGoblin(m, mk, now); return; }
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
@@ -5025,8 +5045,9 @@ export function initMyWorld() {
     $("hudGold").textContent = `🪙 ${(state.player.gold || 0).toLocaleString()}`;
     $("hudStone").textContent = `💎 ${state.player.consumables?.magicStone || 0}`;
 
-    $("hpBar").style.width = `${Math.min(100, (state.player.hp / d.maxHp) * 100)}%`;
-    $("hpTxt").textContent = `${Math.round(state.player.hp)}/${d.maxHp}`;
+    const hpPct = state.player.hp > 0 ? Math.max(3, Math.min(100, (state.player.hp / d.maxHp) * 100)) : 0;
+    $("hpBar").style.width = `${hpPct}%`;
+    $("hpTxt").textContent = `${Math.max(0, Math.round(state.player.hp))}/${d.maxHp}`;
     $("mpBar").style.width = `${Math.min(100, (state.player.mp / d.maxMp) * 100)}%`;
     $("mpTxt").textContent = `${Math.round(state.player.mp)}/${d.maxMp}`;
     $("expBar").style.width = `${Math.min(100, (state.player.exp / needExp) * 100)}%`;
@@ -6867,6 +6888,10 @@ export function initMyWorld() {
     const safeTileKey = latLngToTile(safePt.lat, safePt.lng, TILE_ZOOM).key;
     state.monsters.forEach((m) => {
       if (m.dead) return;
+      if (!Number.isFinite(m.hp) || m.hp <= 0) {
+        killMonster(m);
+        return;
+      }
       if (distMeters(safePt.lat, safePt.lng, m.lat, m.lng) < CASTLE_SAFE_RADIUS_M + 15) {
         const pushed = pushOutsideCastleSafeZone(m.lat, m.lng, m.tileKey || safeTileKey, CASTLE_SAFE_RADIUS_M + 20);
         m.lat = pushed.lat;
