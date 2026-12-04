@@ -1367,7 +1367,7 @@ export function initMyWorld() {
     try {
       const p = state.player;
       const d = calcDerivedStats(p, isInGpsLocalBuff(), getWalkBuffMult());
-      await supabase.rpc("myworld_save_player_state", {
+      const saveRes = await supabase.rpc("myworld_save_player_state", {
         p_state: {
           charName: p.charName,
           charClass: p.charClass || "valkyrie_knight",
@@ -1406,7 +1406,20 @@ export function initMyWorld() {
           lastLng: state.pos?.lng || null
         }
       });
-    } catch (_) {}
+      // v0.174: 서버 저장 실패를 숨기지 않고 알림 — 저장이 안 되면 다른 유저에게 내 캐릭터가 보이지 않음
+      const failMsg = saveRes?.error?.message || (saveRes?.data && saveRes.data.ok === false ? (saveRes.data.error || "서버가 저장을 거부했습니다") : null);
+      if (failMsg) {
+        console.warn("[MyWorld] 캐릭터 서버 저장 실패:", failMsg, saveRes);
+        if (!state.profileSaveWarned) {
+          state.profileSaveWarned = true;
+          showBanner(`⚠️ 캐릭터가 서버에 저장되지 않았습니다 (${failMsg}). 이 상태에서는 다른 유저에게 내 캐릭터가 보이지 않습니다. 운영자에게 이 메시지를 알려 주세요.`, 12000);
+        }
+      } else {
+        state.profileSaveWarned = false;
+      }
+    } catch (err) {
+      console.warn("[MyWorld] 캐릭터 서버 저장 오류:", err);
+    }
   }
 
   function hydratePlayerFromCloudRow(row) {
@@ -7170,7 +7183,7 @@ export function initMyWorld() {
             <button class="m-mini" id="buyProtectBtn" title="인챈트 실패 시 장비 파괴를 막는 희귀 주문서 · 하루 1장 한정">✨ 보호서+1 (20,000골드 · 하루 1장)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
-            <input type="checkbox" id="useProtectChk" /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모)
+            <input type="checkbox" id="useProtectChk" ${(state.useProtectPref ?? true) ? "checked" : ""} /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모 · 안전 구간은 소모 안 함)
           </label>
           <div style="font-size:0.72rem;color:#fca5a5;margin-top:4px;">⚠️ 안전 인챈트: <strong>무기 +5 / 갑옷 +3</strong>까지 100% 성공 · 초과 시 실패하면 장비가 영구 파괴됩니다!</div>
         </div>
@@ -7222,9 +7235,27 @@ export function initMyWorld() {
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
 
+      // v0.173: 보호 주문서 체크 상태를 기억 (예전에는 강화할 때마다 화면이 다시 그려지며 체크가 풀려서
+      //         두 번째 강화부터 보호 없이 진행 → 보호서가 있어도 장비가 증발하던 문제)
+      const protectChk = $("useProtectChk");
+      if (protectChk) protectChk.onchange = () => { state.useProtectPref = protectChk.checked; };
+
       body.querySelectorAll("[data-ench]").forEach((btn) => {
         btn.onclick = () => {
           const useProtect = Boolean($("useProtectChk")?.checked);
+          const it = p.inventory.find((x) => x.uid === btn.dataset.ench);
+          const itMeta = it ? ITEM_CATALOG[it.itemId] : null;
+          const risk = it ? getEnchantInfo(it.enchant || 0, itMeta?.slot || "weapon") : null;
+          const haveProtect = p.consumables?.protectScroll || 0;
+          if (risk && !risk.safe && !risk.max) {
+            if (useProtect && haveProtect < 1) {
+              showBanner("✨ 보호 주문서가 없습니다! 실패하면 장비가 증발합니다. 보호서를 구하거나 체크를 해제한 뒤 진행하세요.", 5000);
+              return;
+            }
+            if (!useProtect && !confirm(`⚠️ 보호 주문서 사용이 꺼져 있습니다!\n\n[${itMeta?.name || "장비"} +${it.enchant || 0}] 강화에 실패하면 장비가 영구히 증발합니다. (성공률 ${Math.round(risk.rate * 100)}%)\n\n보호 없이 그대로 강화할까요?`)) {
+              return;
+            }
+          }
           const res = attemptEnchant(p, btn.dataset.ench, state.gpBalance, useProtect);
           if (!res.ok) {
             showBanner(res.error);
