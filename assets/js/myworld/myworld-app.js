@@ -5844,7 +5844,52 @@ export function initMyWorld() {
               nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
             }
           });
-          if (nearEnemy) {
+          // 🐉 레이드 출격 유닛: 레이드 보스를 향해 진군·공격 (v0.172)
+          const raidBoss = (s.summoned && s.raidBossId && activeWorldBoss && activeWorldBoss.id === s.raidBossId
+            && activeWorldBoss.status === "active" && activeWorldBoss.lat != null) ? activeWorldBoss : null;
+          if (raidBoss) {
+            const dBoss = distMeters(s.lat, s.lng, raidBoss.lat, raidBoss.lng);
+            const stopRange = isSiegeEngine ? Math.min(atkRange, 60) : 14;
+            s.dir = getMoveDirection(raidBoss.lat - s.lat, raidBoss.lng - s.lng);
+            if (dBoss > stopRange) {
+              const ratio = Math.min(1, (marchStep * 1.6) / dBoss);
+              s.lat += (raidBoss.lat - s.lat) * ratio;
+              s.lng += (raidBoss.lng - s.lng) * ratio;
+              entry.marker.setLatLng([s.lat, s.lng]);
+              gAnim = "walk";
+            } else {
+              gAnim = "attack";
+              const cd = spec?.cooldownMs || 1450;
+              if (now - entry.lastShotAt >= cd) {
+                entry.lastShotAt = now;
+                s.fireUntil = now + 440;
+                const raidMult = s.type === "CATAPULT" ? 2.5 : s.type === "MOBILE_CANNON" ? 1.8 : 1.0;
+                const raidDmg = Math.max(1, Math.round(gs.dmg * raidMult));
+                const bLat = raidBoss.lat, bLng = raidBoss.lng;
+                const landHit = () => {
+                  spawnBurst(bLat, bLng, s.type === "CATAPULT" ? "#f97316" : "#fde047", isSiegeEngine ? 110 : 70);
+                  floatText(bLat, bLng, `${spec.icon}아군 -${raidDmg.toLocaleString()}`, "#67e8f9");
+                  setWorldBossAnim("hit", 260);
+                  queueRaidUnitDamage(raidBoss.id, raidDmg);
+                };
+                if (isSiegeEngine) {
+                  const a = map.latLngToContainerPoint([s.lat, s.lng]);
+                  const b2 = map.latLngToContainerPoint([bLat, bLng]);
+                  const proj = document.createElement("div");
+                  proj.className = s.type === "CATAPULT" ? "boulder-proj" : "cannon-proj";
+                  proj.style.cssText = `left:${a.x}px;top:${a.y}px;`;
+                  map.getContainer().appendChild(proj);
+                  requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b2.x}px`; proj.style.top = `${b2.y}px`; }));
+                  SFX.cannon();
+                  setTimeout(() => { proj.remove(); landHit(); }, s.type === "CATAPULT" ? 520 : 440);
+                } else {
+                  spawnSlashArc(bLat, bLng);
+                  SFX.slash();
+                  landHit();
+                }
+              }
+            }
+          } else if (nearEnemy) {
             s.dir = getMoveDirection(nearEnemy.lat - s.lat, nearEnemy.lng - s.lng);
             if (nearEnemy.dist > atkRange) {
               const ratio = Math.min(1, marchStep / nearEnemy.dist);
@@ -7681,7 +7726,22 @@ export function initMyWorld() {
     return state.structures.filter((s) => s.ownerId === state.userId && isAllyCombatUnit(s.type));
   }
 
+  // 🐉 v0.172: 레이드 보스 근처(300m)에서는 공성 병기·경비대를 레이드용으로 소환 가능
+  function getRaidSummonState() {
+    const b = activeWorldBoss;
+    if (!b || b.status !== "active" || b.lat == null || b.lng == null) return null;
+    const dist = distMeters(state.pos.lat, state.pos.lng, b.lat, b.lng);
+    if (dist > 300) return null;
+    const startMs = b.raid_starts_at ? new Date(b.raid_starts_at).getTime() : 0;
+    if (startMs > Date.now()) return { ok: false, error: `⏳ 레이드 개전 ${formatCountdownMmSs(startMs - Date.now())} 전입니다! 개전 후 공성 병기를 소환할 수 있습니다.` };
+    const feePaid = Number(b.entry_fee_gold || 0) <= 0 || b.summoner_user_id === state.userId || paidRaidBossIds.has(b.id);
+    if (!feePaid) return { ok: false, error: "🎫 먼저 보스를 한 번 공격해 레이드 입장료를 결제한 뒤 공성 병기를 소환할 수 있습니다!" };
+    return { ok: true, mode: "raid" };
+  }
+
   function canSummonArmyHere() {
+    const raid = getRaidSummonState();
+    if (raid) return raid;
     const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     const terr = state.territories[curKey];
     if (!terr) {
@@ -7748,10 +7808,11 @@ export function initMyWorld() {
     if (unit.homeLat === undefined) { unit.homeLat = unit.lat; unit.homeLng = unit.lng; }
     // 🦅 학익진(鶴翼陣, Crane-Wing Formation) 진형 전개!
     // 적 성을 향해 중앙 선봉(경비대)과 좌우 반달 날개(이동식 대포·투석기)로 포위 배치
+    const isRaid = allow.mode === "raid";
     const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    const targetTerr = state.territories[state.activeSiegeTileKey || curTileKey];
-    const cLat = targetTerr ? (targetTerr.castleLat ?? targetTerr.bounds?.centerLat ?? state.pos.lat) : state.pos.lat;
-    const cLng = targetTerr ? (targetTerr.castleLng ?? targetTerr.bounds?.centerLng ?? state.pos.lng) : state.pos.lng;
+    const targetTerr = isRaid ? null : state.territories[state.activeSiegeTileKey || curTileKey];
+    const cLat = isRaid ? activeWorldBoss.lat : targetTerr ? (targetTerr.castleLat ?? targetTerr.bounds?.centerLat ?? state.pos.lat) : state.pos.lat;
+    const cLng = isRaid ? activeWorldBoss.lng : targetTerr ? (targetTerr.castleLng ?? targetTerr.bounds?.centerLng ?? state.pos.lng) : state.pos.lng;
     const baseAngle = Math.atan2(cLng - state.pos.lng, cLat - state.pos.lat);
     const isRangedSiege = unit.type === "MOBILE_CANNON" || unit.type === "CATAPULT";
     // 좌우 교차 날개 슬롯 (-1, +1, -2, +2, ...)
@@ -7776,6 +7837,7 @@ export function initMyWorld() {
       state.activeSiegeTileKey = targetTerr.tileKey;
     }
     unit.summoned = true;
+    unit.raidBossId = isRaid ? activeWorldBoss.id : null;
     unit.isSiegeMode = isHostileSiege;
     unit.siegeTargetTileKey = isHostileSiege && targetTerr ? targetTerr.tileKey : null;
     unit.aiRole = isHostileSiege ? "siege" : "guard";
@@ -7804,6 +7866,7 @@ export function initMyWorld() {
       backLng = cLng + Math.sin(ang) * 0.00022;
     }
     unit.summoned = false;
+    unit.raidBossId = null;
     unit.isSiegeMode = false;
     unit.aiRole = "guard";
     unit.summonLat = null;
@@ -7827,7 +7890,7 @@ export function initMyWorld() {
 
     $("armySummary").innerHTML = `
       보유 전투 병력/공성병기: <strong style="color:#fde047;">${units.length}기</strong> (출전 가능 ${readyCnt}기 · 소환됨 <strong style="color:#38bdf8;">${summonedCnt}기</strong>${repairList.length > 0 ? ` · <strong style="color:#fb923c;">수리 필요 ${repairList.length}기</strong>` : ""})<br>
-      <small style="color:#fca5a5;">⚔️ 사냥용 소환 불가 — <strong>선전 포고 10분 경과 후 공성전</strong> 또는 <strong>내 영지가 공격받을 때 방어용</strong>으로만 소환할 수 있습니다.</small>
+      <small style="color:#fca5a5;">⚔️ 사냥용 소환 불가 — <strong>선전 포고 10분 경과 후 공성전</strong>, <strong>내 영지가 공격받을 때 방어용</strong>, <strong>🐉 레이드 보스 300m 이내(개전 후·입장료 결제 후)</strong>에서만 소환할 수 있습니다.</small>${getRaidSummonState()?.ok ? `<br><strong style="color:#fde047;">🐉 지금 레이드 보스 근처입니다! 소환한 병력이 보스를 공격하고, 피해는 내 기여도로 집계됩니다.</strong>` : ""}
     `;
 
     const repAllBtn = $("repairAllArmyBtn");
@@ -8800,6 +8863,45 @@ export function initMyWorld() {
     SFX.conquer();
     spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 120);
     showBanner(`⚡ [${activeWorldBoss.boss_name}] 레이드 현장 도착! 옆의 🧙‍♂️ 희귀 상인 NPC도 확인하세요!`, 5500, "ok");
+  }
+
+  // 🐉 레이드에 소환한 공성 병기·경비대의 피해를 모아서 2.5초마다 서버에 반영 (내 기여도로 집계)
+  let raidUnitDmgAcc = 0;
+  let raidUnitDmgBossId = null;
+  let raidUnitFlushTimer = null;
+  function queueRaidUnitDamage(bossId, dmg) {
+    if (!bossId || !(dmg > 0)) return;
+    if (raidUnitDmgBossId && raidUnitDmgBossId !== bossId) raidUnitDmgAcc = 0;
+    raidUnitDmgBossId = bossId;
+    raidUnitDmgAcc += dmg;
+    if (!raidUnitFlushTimer) raidUnitFlushTimer = setTimeout(flushRaidUnitDamage, 2500);
+  }
+  async function flushRaidUnitDamage() {
+    raidUnitFlushTimer = null;
+    const dmg = Math.round(raidUnitDmgAcc);
+    const bossId = raidUnitDmgBossId;
+    raidUnitDmgAcc = 0;
+    if (!dmg || !bossId || !supabase || !state.authenticated) return;
+    if (!activeWorldBoss || activeWorldBoss.id !== bossId || activeWorldBoss.status !== "active") return;
+    try {
+      const { data, error } = await supabase.rpc("myworld_hit_world_boss", {
+        p_boss_id: bossId,
+        p_char_name: state.player?.charName || "영주",
+        p_damage: dmg
+      });
+      if (!error && data?.ok && activeWorldBoss && activeWorldBoss.id === bossId) {
+        activeWorldBoss.hp = Number(data.hp);
+        activeWorldBoss.status = data.status;
+        if (data.status === "defeated") {
+          SFX.enchantOk();
+          launchEnchantFireworks(`🏆 월드 보스 토벌 성공!! 🐉 보상 수령 가능!`);
+          showBanner(`🏆 [월드 보스 토벌 완료!] 🐉 버튼에서 기여도 순위 보상을 수령하세요!`, 7000, "ok");
+          await syncWorldBossState(false);
+        } else {
+          renderWorldBossMarkerOnMap();
+        }
+      }
+    } catch (_) {}
   }
 
   async function attackWorldBoss(skillMult = 1.0) {
