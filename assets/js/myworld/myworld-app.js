@@ -1181,10 +1181,14 @@ export function initMyWorld() {
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_guild_members" }, () => {
           syncMyGuildState(false);
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_war_declarations" }, (payload) => {
+          if (payload.new) applyServerWarRow(payload.new);
+        })
         .subscribe();
       fetchGlobalMarketListings(false);
       syncWorldBossState(false);
       syncMyGuildState(false);
+      syncActiveWarDeclarations();
     } catch (_) {}
   }
 
@@ -1628,11 +1632,14 @@ export function initMyWorld() {
 
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
     const warSt = !isMine ? getTerritoryWarStatus(terr) : { state: "none", remainMs: 0 };
-    const warRibbon = warSt.state === "prep"
-      ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;">📯 선전포고 ${formatCountdownMmSs(warSt.remainMs)}</div>`
-      : warSt.state === "active"
-        ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#ef4444,#991b1b);color:#fef08a;">🔥 공성 가능!</div>`
-        : "";
+    const warLockedByOther = warSt.state !== "none" && !isMyOrGuildWarDeclaration(terr);
+    const warRibbon = warLockedByOther
+      ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#475569,#334155);color:#e2e8f0;">🔒 ${terr.warAttackerName || "타 세력"} 공성중 ${formatCountdownMmSs(warSt.remainMs)}</div>`
+      : warSt.state === "prep"
+        ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;">📯 선전포고 ${formatCountdownMmSs(warSt.remainMs)}</div>`
+        : warSt.state === "active"
+          ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#ef4444,#991b1b);color:#fef08a;">🔥 공성 가능! ${formatCountdownMmSs(warSt.remainMs)}</div>`
+          : "";
     let flagBadge = "";
     if (isMine) {
       const flagContent = state.player?.flagImage
@@ -1806,27 +1813,139 @@ export function initMyWorld() {
     return count;
   }
 
-  function declareWarOnTile(tileKey) {
+  function isMyOrGuildWarDeclaration(terr) {
+    if (!terr || !terr.warAttackerId) return true;
+    if (terr.warAttackerId === state.userId) return true;
+    if (terr.warAttackerGuildId && state.myGuild && terr.warAttackerGuildId === state.myGuild.id) return true;
+    if (isGuildAllyOwner(terr.warAttackerId)) return true;
+    return false;
+  }
+
+  function applyServerWarRow(row) {
+    if (!row || !row.tile_key) return;
+    const terr = state.territories[row.tile_key];
+    if (!terr) return;
+    if (row.status !== "active" || new Date(row.war_expires_at).getTime() <= Date.now()) {
+      terr.warDeclaredAt = null;
+      terr.warStartAt = null;
+      terr.warExpiresAt = null;
+      terr.warAttackerId = null;
+      terr.warAttackerName = null;
+      terr.warAttackerGuildId = null;
+    } else {
+      terr.warDeclaredAt = new Date(row.declared_at || Date.now()).getTime();
+      terr.warStartAt = new Date(row.war_start_at).getTime();
+      terr.warExpiresAt = new Date(row.war_expires_at).getTime();
+      terr.warAttackerId = row.attacker_user_id;
+      terr.warAttackerName = row.attacker_name || "적 영주";
+      terr.warAttackerGuildId = row.attacker_guild_id || null;
+      if (terr.ownerId === state.userId || isGuildAllyOwner(terr.ownerId)) {
+        terr.underAttackUntil = Math.max(terr.underAttackUntil || 0, terr.warExpiresAt);
+      }
+    }
+    renderTerritoryTile(row.tile_key);
+  }
+
+  async function syncActiveWarDeclarations() {
+    if (!state.authenticated || !supabase) return;
+    try {
+      const { data } = await supabase
+        .from("myworld_war_declarations")
+        .select("*")
+        .eq("status", "active")
+        .gt("war_expires_at", new Date().toISOString())
+        .limit(100);
+      if (Array.isArray(data)) {
+        data.forEach((row) => applyServerWarRow(row));
+      }
+    } catch (_) {}
+  }
+
+  async function declareWarOnTile(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
     if (isGuildAllyOwner(terr.ownerId)) {
       notifyError("🤝 같은 길드(연맹) 동맹의 영지에는 선전 포고할 수 없습니다!");
       return;
     }
+
+    // 1) 로컬 선착순 독점 잠금 확인
+    const curWs = getTerritoryWarStatus(terr);
+    if (curWs.state !== "none" && !isMyOrGuildWarDeclaration(terr)) {
+      notifyError(`⛔ [${terr.warAttackerName || "타 세력"}]님이 이미 선전포고·공성 진행 중입니다! (${formatCountdownMmSs(curWs.remainMs)} 후 만료)`);
+      return;
+    }
+
     const now = Date.now();
+    let warStartMs = now + WAR_PREP_MS;
+    let warExpiresMs = now + WAR_PREP_MS + WAR_WINDOW_MS;
+    let attackerId = state.userId;
+    let attackerName = state.player?.charName || "적 영주";
+    let attackerGuildId = state.myGuild?.id || null;
+
+    // 2) 서버(Supabase) 선착순 독점 선전포고 잠금 검증 및 등록 (안 A)
+    if (state.authenticated && supabase) {
+      const defUid = (terr.ownerId && /^[0-9a-f-]{36}$/i.test(String(terr.ownerId))) ? terr.ownerId : null;
+      const { data, error } = await supabase.rpc("myworld_declare_war", {
+        p_tile_key: tileKey,
+        p_attacker_name: attackerName,
+        p_defender_user_id: defUid
+      });
+      if (error) {
+        notifyError(`선전 포고 서버 오류: ${error.message}`);
+        return;
+      }
+      if (data && !data.ok) {
+        if (data.locked && data.war_start_at && data.war_expires_at) {
+          terr.warStartAt = new Date(data.war_start_at).getTime();
+          terr.warExpiresAt = new Date(data.war_expires_at).getTime();
+          terr.warAttackerId = data.attacker_user_id;
+          terr.warAttackerName = data.attacker_name || "타 세력";
+          terr.warAttackerGuildId = data.attacker_guild_id || null;
+          renderTerritoryTile(tileKey);
+        }
+        notifyError(data.error || "이미 다른 세력이 선전포고·공성 진행 중입니다!");
+        return;
+      }
+      if (data?.war_start_at) warStartMs = new Date(data.war_start_at).getTime();
+      if (data?.war_expires_at) warExpiresMs = new Date(data.war_expires_at).getTime();
+      if (data?.attacker_user_id) attackerId = data.attacker_user_id;
+      if (data?.attacker_name) attackerName = data.attacker_name;
+      attackerGuildId = data?.attacker_guild_id || attackerGuildId;
+
+      if (data?.already_ours) {
+        terr.warStartAt = warStartMs;
+        terr.warExpiresAt = warExpiresMs;
+        terr.warAttackerId = attackerId;
+        terr.warAttackerName = attackerName;
+        terr.warAttackerGuildId = attackerGuildId;
+        renderTerritoryTile(tileKey);
+        const st = getTerritoryWarStatus(terr);
+        showBanner(
+          st.state === "prep"
+            ? `🤝 우리 길드 [${attackerName}]님의 선전포고가 진행 중입니다! ${formatCountdownMmSs(st.remainMs)} 후 합동 공성 개시!`
+            : `🔥 우리 길드 합동 공성 진행 중! (남은 공성 시간 ${formatCountdownMmSs(st.remainMs)})`,
+          5000,
+          "ok"
+        );
+        return;
+      }
+    }
+
     terr.warDeclaredAt = now;
-    terr.warStartAt = now + WAR_PREP_MS;
-    terr.warExpiresAt = now + WAR_PREP_MS + WAR_WINDOW_MS;
-    terr.warAttackerId = state.userId;
-    terr.warAttackerName = state.player?.charName || "적 영주";
+    terr.warStartAt = warStartMs;
+    terr.warExpiresAt = warExpiresMs;
+    terr.warAttackerId = attackerId;
+    terr.warAttackerName = attackerName;
+    terr.warAttackerGuildId = attackerGuildId;
     terr.warOpenNotified = false;
     SFX.alarm();
 
     if (terr.ownerId === null) {
       const rallied = rallyAiMonstersToCastle(tileKey);
-      showBanner(`📯 [선전 포고 완료!] 10분 후부터 캐슬 공격이 개시됩니다! AI 영지의 몬스터 ${rallied}마리가 성 방어를 위해 집결합니다!`, 6500, "ok");
+      showBanner(`📯 [선착순 독점 선전포고 완료!] 10분 후부터 30분간 공성 개시! AI 몬스터 ${rallied}마리가 성 주변(100m 외곽)으로 집결합니다!`, 6500, "ok");
     } else {
-      showBanner(`📯 [${terr.ownerName}] 영지에 선전 포고 완료! 10분 준비 시간 후부터 캐슬 공성이 가능합니다!`, 6500, "ok");
+      showBanner(`📯 [${terr.ownerName}] 영지에 독점 선전포고 완료! 10분 준비 후 30분간 공성 가능합니다! (같은 길드원 합동 공성 가능)`, 6500, "ok");
       if (state.authenticated && supabase && !String(terr.ownerId).startsWith("rival_")) {
         supabase.rpc("myworld_report_attack", {
           p_tile_key: tileKey,
@@ -1859,6 +1978,10 @@ export function initMyWorld() {
     }
 
     const ws = getTerritoryWarStatus(terr);
+    if (ws.state !== "none" && !isMyOrGuildWarDeclaration(terr)) {
+      notifyError(`⛔ [${terr.warAttackerName || "타 세력"}]님이 선착순 독점 공성 진행 중입니다! (${formatCountdownMmSs(ws.remainMs)} 후 만료)`);
+      return;
+    }
     if (ws.state === "none") {
       declareWarOnTile(tileKey);
       return;
@@ -1929,7 +2052,13 @@ export function initMyWorld() {
     res.territory.warDeclaredAt = null;
     res.territory.warStartAt = null;
     res.territory.warExpiresAt = null;
+    res.territory.warAttackerId = null;
+    res.territory.warAttackerName = null;
+    res.territory.warAttackerGuildId = null;
     res.territory.underAttackUntil = null;
+    if (state.authenticated && supabase) {
+      supabase.rpc("myworld_clear_war_declaration", { p_tile_key: tileKey }).catch(() => {});
+    }
     trackMissionProgress("conquer", 1);
 
     // Clear hostile monsters on conquered tile
@@ -4285,6 +4414,7 @@ export function initMyWorld() {
     checkScheduledWorldBossSpawn();
     syncSeasonBoard(false);
     syncBountyBoard(false);
+    syncActiveWarDeclarations();
 
     // 선전 포고 10분 카운트다운 갱신 & 개전 알림
     Object.values(state.territories).forEach((t) => {
@@ -5397,9 +5527,12 @@ export function initMyWorld() {
     const isMine = terr.ownerId === state.userId;
     const isAllyTerr = isGuildAllyOwner(terr.ownerId);
 
-    // 1) 적 영지 공성: 선전 포고 후 10분 경과(active) 시에만 소환 가능!
+    // 1) 적 영지 공성: 본인(또는 같은 길드) 선전 포고 후 10분 경과(active) 시에만 소환 가능!
     if (!isMine && !isAllyTerr) {
       const ws = getTerritoryWarStatus(terr);
+      if (ws.state !== "none" && !isMyOrGuildWarDeclaration(terr)) {
+        return { ok: false, error: `⛔ [${terr.warAttackerName || "타 세력"}]님이 독점 공성 진행 중입니다! (${formatCountdownMmSs(ws.remainMs)} 후 만료)` };
+      }
       if (ws.state === "active") return { ok: true, mode: "siege" };
       if (ws.state === "prep") {
         return { ok: false, error: `선전 포고 준비 중(${formatCountdownMmSs(ws.remainMs)} 남음)입니다! 개전 후 병기·경비대를 소환할 수 있습니다.` };
