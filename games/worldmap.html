@@ -170,6 +170,18 @@
       display: grid; place-items: center; border: 1px solid rgba(0,0,0,0.5);
     }
     .slot-badge.blue { background: #0284c7; }
+    .slot-badge.green { background: #16a34a; }
+    /* 🚶 도보 원정 모드 (v0.148) */
+    #walkHud { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 1200; display: none; min-width: 250px; max-width: 92vw;
+      background: rgba(6, 40, 24, 0.92); border: 1px solid rgba(134, 239, 172, 0.6); border-radius: 12px; padding: 7px 12px; color: #dcfce7;
+      font-size: 11.5px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); pointer-events: none; }
+    #walkHud.open { display: block; }
+    #walkHud .walk-hud-title { font-weight: 800; color: #86efac; display: flex; justify-content: space-between; gap: 10px; }
+    #walkHud .walk-hud-title span { color: #fde047; font-weight: 800; }
+    #walkHud .walk-hud-row { color: #bbf7d0; margin-top: 2px; }
+    #walkHud .walk-hud-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+    #walkHud .walk-hud-bar div { height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
+    body.walk-mode #slotWalk { box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34,197,94,0.7); }
     .slot-cd-txt {
       position: absolute; inset: 0; border-radius: 11px;
       background: rgba(0, 0, 0, 0.68); color: #fde047;
@@ -652,7 +664,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.147</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.148</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -748,6 +760,7 @@
     <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
     <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
     <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
+    <button class="slot-btn" id="slotWalk" type="button" title="🚶 도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span style="font-size:24px;line-height:1;">🚶</span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
   </div>
 
   <!-- Mandatory GPS Permission Gate Modal -->
@@ -969,6 +982,8 @@
     </div>
   </div>
 
+  <div id="walkHud"></div>
+
   <!-- Rules & Dev Guide Modal -->
   <div class="modal-bg" id="guideModal">
     <div class="modal-card">
@@ -978,7 +993,8 @@
         <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 골드</strong>가 소모됩니다.<br><br>
         <strong>3. 2단계 파괴(수리) &amp; 전 병기 업그레이드:</strong> 타워·이동식 대포·공성 투석기·경비대는 1차 파손 시 완파 전 <strong>🔧 수리</strong>로 재사용 가능하며, 모든 생산 병기·타워는 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
         <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 골드</strong> 돈나무 묘목 구매·식재 시 기존 모든 돈나무가 <strong>+50 골드씩</strong> 성장(<code>1~11.png</code> · 최대 <strong>10,000 골드</strong> 수확)합니다. 무역항은 새 항구(800 골드) 개설 또는 선박(무역선 300 골드 / 고깃배 180 골드, 최대 20대) 건조 시 <strong>금액의 1/10 골드</strong>가 배당으로 누적됩니다.<br><br>
-        <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br>
+        <strong>5. GPS 현장 2배 버프 &amp; 타일 공식:</strong> 실제 내 GPS 영지 내 전투력 <strong>2배</strong> · Zoom 15 타일 <code>(40,075,016.686 × cos(위도)) / 2^15</code>.<br><br>
+        <strong>6. 🚶 도보 원정 모드 (하단 🚶 버튼):</strong> 실제 위치를 송신하며 직접 걸어서 사냥하는 모드. <strong>공격력·방어력 ×2 → 이번 원정 2km 걸으면 ×4</strong>, 이동 <strong>100m당 100 골드</strong>(하루 최대 <strong>10km · 10,000 골드</strong>). 말 탑승 불가 · 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격) · <strong>시속 20km 초과 구간은 무효</strong>(1분간 버프 중지).<br>
         전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
       </div>
       <button class="m-btn gold" id="closeGuideBtn" type="button">확인</button>
@@ -986,7 +1002,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.147";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.148";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>

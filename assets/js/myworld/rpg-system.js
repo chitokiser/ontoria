@@ -254,7 +254,8 @@ export function getItemEffectiveStats(invItem) {
 /**
  * 캐릭터 최종 전투 능력치 계산 (스탯 + 장비/인챈트 + GPS 현장 2배 버프)
  */
-export function calcDerivedStats(player, isGpsLocalBuff = false) {
+export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
+  // walkMult: 🚶 도보 원정 모드 배율(1~4) — 공격력·방어력 모두 적용, GPS 2배와는 중복되지 않고 큰 쪽 적용
   const s = player.stats || { str: 10, dex: 10, vit: 10, int: 10 };
   let eqAtk = 0, eqDef = 0, eqHp = 0, eqMp = 0;
 
@@ -284,7 +285,9 @@ export function calcDerivedStats(player, isGpsLocalBuff = false) {
   const maxMp = 350 + lv * 45 + s.int * 28 + eqMp;
   const critChance = Math.min(0.65, 0.08 + s.dex * 0.012);
   const spellPower = 1 + s.int * 0.025 + (lv - 1) * 0.02;
-  const finalAtk = isGpsLocalBuff ? Math.round(baseAtk * 2) : Math.round(baseAtk);
+  const wm = Math.max(1, Math.min(4, Number(walkMult) || 1));
+  const atkMult = Math.max(isGpsLocalBuff ? 2 : 1, wm);
+  const finalAtk = Math.round(baseAtk * atkMult);
 
   return {
     baseAtk: Math.round(baseAtk),
@@ -292,7 +295,10 @@ export function calcDerivedStats(player, isGpsLocalBuff = false) {
     levelAtk,
     levelDmgMult,
     eqAtk,
-    def: Math.round(def),
+    def: Math.round(def * wm),
+    baseDef: Math.round(def),
+    atkMult,
+    walkMult: wm,
     maxHp: Math.round(maxHp),
     maxMp: Math.round(maxMp),
     critChance,

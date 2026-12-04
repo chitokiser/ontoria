@@ -45,7 +45,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=eq1";
+} from "./rpg-system.js?v=walk1";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -963,7 +963,7 @@ export function initMyWorld() {
     lastPresenceHp = Math.round(state.player.hp);
 
     try {
-      const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+      const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
       await supabase.rpc("myworld_update_presence", {
         p_lat: state.pos.lat,
         p_lng: state.pos.lng,
@@ -1159,7 +1159,7 @@ export function initMyWorld() {
     const ammo = consumeAttackAmmoAndSoulshot(tLat, tLng, skillMult !== 1.0);
     if (!ammo.ok) return;
 
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
@@ -1214,7 +1214,7 @@ export function initMyWorld() {
     if (!state.authenticated || !supabase || !state.player?.created) return;
     try {
       const p = state.player;
-      const d = calcDerivedStats(p, isInGpsLocalBuff());
+      const d = calcDerivedStats(p, isInGpsLocalBuff(), getWalkBuffMult());
       await supabase.rpc("myworld_save_player_state", {
         p_state: {
           charName: p.charName,
@@ -1244,6 +1244,8 @@ export function initMyWorld() {
             greenBuffUntil: p.greenBuffUntil || 0,
             redPotionGift1: Boolean(p.redPotionGift1),
             protectBuyDay: p.protectBuyDay || null,
+            walkDay: p.walkDay || null,
+            walkDayM: Math.round(p.walkDayM || 0),
             missionState: state.missionState || null
           },
           lastLat: state.pos?.lat || null,
@@ -1287,7 +1289,9 @@ export function initMyWorld() {
       soulshotEnabled: extra.soulshotEnabled !== false,
       greenBuffUntil: Number(extra.greenBuffUntil || 0),
       redPotionGift1: Boolean(extra.redPotionGift1 || base.redPotionGift1),
-      protectBuyDay: extra.protectBuyDay || base.protectBuyDay || null
+      protectBuyDay: extra.protectBuyDay || base.protectBuyDay || null,
+      walkDay: extra.walkDay || null,
+      walkDayM: Math.max(0, Number(extra.walkDayM || 0))
     };
   }
 
@@ -1552,6 +1556,217 @@ export function initMyWorld() {
   function isInGpsLocalBuff() {
     const cur = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     return cur.key === state.gps.tileKey;
+  }
+
+  // ============================================================
+  // 🚶 도보 원정 모드 (Walk Mode) — 적용자: Claude (v0.145)
+  //  - 실제 GPS 위치를 계속 송신(watchPosition)하며 직접 걸어서 사냥하는 모드
+  //  - 공격력·방어력 ×2.0 → 이번 원정에서 걸은 거리 2km에 ×4.0 도달 (GPS 2배와 중복 X, 큰 쪽 적용)
+  //  - 말 탑승 불가 · 캐릭터는 실제 위치 반경 60m 안에서만 움직임(몬스터 추격 포함)
+  //  - 이동 거리 100m마다 100 골드 (하루 최대 10km = 10,000 골드)
+  //  - 어뷰징 방지: 시속 20km 초과 구간은 거리·골드 무효 + 1분간 버프 중지, GPS 정확도 50m 초과 측정값 무시,
+  //    45초 이상 위치 송신이 끊기면 버프 일시 중지
+  // ============================================================
+  var WALK_MAX_SPEED_KMH = 20;
+  var WALK_DAILY_CAP_M = 10000;
+  var WALK_GOLD_PER_STEP = 100;   // 100m당 골드
+  var WALK_STEP_M = 100;
+  var WALK_BUFF_MIN = 2;
+  var WALK_BUFF_MAX = 4;
+  var WALK_BUFF_FULL_M = 2000;    // 이번 원정 누적 2km에 ×4.0
+  var WALK_LEASH_M = 60;          // 실제 위치에서 캐릭터가 벗어날 수 있는 거리
+  var WALK_STALE_MS = 45000;
+  var WALK_MAX_ACC_M = 50;
+  var WALK_MIN_SEG_M = 8;         // GPS 흔들림 무시
+  var WALK_OVERSPEED_PAUSE_MS = 60000;
+  var walkState = null;
+
+  function getWalkBuffMult() {
+    const w = walkState;
+    if (!w || !w.on || !w.lastFixAt) return 1;
+    const now = Date.now();
+    if (now - w.lastFixAt > WALK_STALE_MS) return 1;
+    if (now < (w.overSpeedUntil || 0)) return 1;
+    const r = Math.min(1, (w.sessionM || 0) / WALK_BUFF_FULL_M);
+    return Math.round((WALK_BUFF_MIN + (WALK_BUFF_MAX - WALK_BUFF_MIN) * r) * 10) / 10;
+  }
+
+  function isWalkModeOn() {
+    return Boolean(walkState && walkState.on);
+  }
+
+  function getWalkTodayM() {
+    const p = state.player;
+    if (!p) return 0;
+    const today = getTodayDateKey();
+    if (p.walkDay !== today) { p.walkDay = today; p.walkDayM = 0; }
+    return Math.max(0, Number(p.walkDayM || 0));
+  }
+
+  function renderWalkHud() {
+    const el = $("walkHud");
+    const badge = $("walkBadge");
+    const on = isWalkModeOn();
+    if (badge) { badge.textContent = on ? "ON" : "OFF"; badge.className = `slot-badge ${on ? "green" : "blue"}`; }
+    document.body.classList.toggle("walk-mode", on);
+    if (!el) return;
+    if (!on) { el.classList.remove("open"); return; }
+    const w = walkState;
+    const mult = getWalkBuffMult();
+    const todayKm = (getWalkTodayM() / 1000).toFixed(2);
+    const now = Date.now();
+    let status = `⚔️🛡️ ×${mult.toFixed(1)}`;
+    if (!w.lastFixAt) status = "📡 위치 수신 대기 중...";
+    else if (now < (w.overSpeedUntil || 0)) status = `🚗 시속 ${WALK_MAX_SPEED_KMH}km 초과 — 버프 중지 ${Math.ceil(((w.overSpeedUntil || 0) - now) / 1000)}초`;
+    else if (now - w.lastFixAt > WALK_STALE_MS) status = "📡 위치 송신 끊김 — 버프 일시 중지";
+    el.innerHTML = `
+      <div class="walk-hud-title">🚶 도보 원정 모드 <span>${status}</span></div>
+      <div class="walk-hud-row">이번 원정 ${(w.sessionM / 1000).toFixed(2)}km · 시속 ${w.speedKmh.toFixed(1)}km</div>
+      <div class="walk-hud-bar"><div style="width:${Math.min(100, (getWalkTodayM() / WALK_DAILY_CAP_M) * 100)}%"></div></div>
+      <div class="walk-hud-row">오늘 보상 ${todayKm} / ${WALK_DAILY_CAP_M / 1000}km · 🪙 +${(Math.floor(getWalkTodayM() / WALK_STEP_M) * WALK_GOLD_PER_STEP).toLocaleString()}</div>`;
+    el.classList.add("open");
+  }
+
+  function startWalkMode() {
+    if (!state.player?.created) return;
+    if (!navigator.geolocation) return notifyError("이 기기는 GPS 위치 송신을 지원하지 않아 도보 원정 모드를 켤 수 없습니다.");
+    if (state.player.mounted) {
+      state.player.mounted = false;
+      state.horseDistAccM = 0;
+      if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    }
+    walkState = { on: true, watchId: null, anchor: null, sessionM: 0, payAccM: 0, lastFixAt: 0, speedKmh: 0, overSpeedUntil: 0, lastWarnAt: 0, first: true };
+    walkState.watchId = navigator.geolocation.watchPosition(onWalkFix, onWalkFixError, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+    SFX.mount();
+    showBanner(`🚶 도보 원정 모드 ON! 실제로 걸으면 공격력·방어력 ×${WALK_BUFF_MIN} → 2km 걸으면 ×${WALK_BUFF_MAX} · 100m당 ${WALK_GOLD_PER_STEP} 골드 (하루 ${WALK_DAILY_CAP_M / 1000}km까지 · 말 탑승 불가)`, 7000, "ok");
+    renderWalkHud();
+    updateHUD();
+  }
+
+  function stopWalkMode(reason) {
+    if (!walkState) return;
+    if (walkState.watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(walkState.watchId);
+    const km = (walkState.sessionM / 1000).toFixed(2);
+    walkState = null;
+    renderWalkHud();
+    updateHUD();
+    saveLocal();
+    showBanner(reason || `🚶 도보 원정 모드 OFF (이번 원정 ${km}km)`, 4500);
+  }
+
+  function onWalkFixError(err) {
+    if (!isWalkModeOn()) return;
+    if (err && err.code === 1) {
+      stopWalkMode("⛔ 위치 권한이 거부되어 도보 원정 모드를 종료했습니다.");
+    }
+  }
+
+  function onWalkFix(pos) {
+    const w = walkState;
+    if (!w || !w.on || !state.player) return;
+    const c = pos.coords || {};
+    const lat = c.latitude, lng = c.longitude;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (Number(c.accuracy || 0) > WALK_MAX_ACC_M) {
+      // 정확도 낮은 측정값은 거리·버프 계산에서 제외
+      renderWalkHud();
+      return;
+    }
+    const ts = Number(pos.timestamp || Date.now());
+    const prevTile = state.gps.tileKey;
+    state.gps.lat = lat;
+    state.gps.lng = lng;
+    state.gps.tileKey = latLngToTile(lat, lng, TILE_ZOOM).key;
+    state.gps.active = true;
+
+    if (w.first) {
+      // 첫 수신: 캐릭터를 실제 위치로 이동
+      w.first = false;
+      w.anchor = { lat, lng, ts };
+      w.lastFixAt = Date.now();
+      if (distMeters(state.pos.lat, state.pos.lng, lat, lng) > WALK_LEASH_M) {
+        teleportPlayerTo(lat, lng, null);
+      }
+      renderWalkHud();
+      updateHUD();
+      return;
+    }
+
+    const a = w.anchor;
+    const segM = distMeters(a.lat, a.lng, lat, lng);
+    const dt = Math.max(0.001, (ts - a.ts) / 1000);
+    w.lastFixAt = Date.now();
+    if (segM >= WALK_MIN_SEG_M) {
+      const kmh = (segM / dt) * 3.6;
+      w.speedKmh = kmh;
+      if (kmh > WALK_MAX_SPEED_KMH) {
+        // 차량·순간이동 의심 구간: 거리·골드 무효, 1분간 버프 중지
+        w.overSpeedUntil = Date.now() + WALK_OVERSPEED_PAUSE_MS;
+        if (Date.now() - w.lastWarnAt > 15000) {
+          w.lastWarnAt = Date.now();
+          notifyError(`🚗 시속 ${kmh.toFixed(0)}km 이동이 감지되었습니다! 도보 원정은 시속 ${WALK_MAX_SPEED_KMH}km 이내만 인정됩니다. (이 구간 거리·골드 무효 · 1분간 버프 중지)`);
+        }
+      } else {
+        w.sessionM += segM;
+        const todayM = getWalkTodayM();
+        const add = Math.max(0, Math.min(segM, WALK_DAILY_CAP_M - todayM));
+        if (add > 0) {
+          state.player.walkDayM = todayM + add;
+          w.payAccM += add;
+          if (w.payAccM >= WALK_STEP_M) {
+            const steps = Math.floor(w.payAccM / WALK_STEP_M);
+            w.payAccM -= steps * WALK_STEP_M;
+            const gold = steps * WALK_GOLD_PER_STEP;
+            creditGp(gold, "myworld_walk_reward", `도보 원정 ${steps * WALK_STEP_M}m`);
+            SFX.coin();
+            floatText(state.pos.lat, state.pos.lng, `🚶 +${gold} 골드`, "#86efac");
+            if (state.player.walkDayM >= WALK_DAILY_CAP_M) {
+              showBanner(`🏁 오늘 도보 원정 보상 한도(${WALK_DAILY_CAP_M / 1000}km · ${(WALK_DAILY_CAP_M / WALK_STEP_M * WALK_GOLD_PER_STEP).toLocaleString()} 골드)를 모두 받았습니다! 버프는 계속 유지됩니다.`, 6000, "ok");
+            }
+            saveLocal();
+          }
+        }
+      }
+      w.anchor = { lat, lng, ts };
+    } else {
+      w.speedKmh = Math.min(w.speedKmh, (segM / dt) * 3.6);
+    }
+
+    // 캐릭터를 실제 위치로 걸어가게 (추격 중이 아니면)
+    const farM = distMeters(state.pos.lat, state.pos.lng, lat, lng);
+    if (farM > 150) {
+      teleportPlayerTo(lat, lng, null);
+    } else if (!state.pendingTarget && farM > 3) {
+      state.pos.targetLat = lat;
+      state.pos.targetLng = lng;
+    }
+    if (prevTile !== state.gps.tileKey) ensureSurroundingTerritories(lat, lng);
+    renderWalkHud();
+    updateHUD();
+  }
+
+  // 도보 모드: 실제 위치 반경 밖으로 끌려가면 추격 취소 후 복귀
+  function walkLeashTick() {
+    if (!isWalkModeOn() || !walkState.lastFixAt) return;
+    const d = distMeters(state.pos.lat, state.pos.lng, state.gps.lat, state.gps.lng);
+    if (d > WALK_LEASH_M + 5) {
+      state.pendingTarget = null;
+      state.pos.targetLat = state.gps.lat;
+      state.pos.targetLng = state.gps.lng;
+    }
+  }
+
+  function walkBlocksTarget(lat, lng) {
+    if (!isWalkModeOn()) return false;
+    if (!walkState.lastFixAt) {
+      notifyError("📡 도보 원정 모드: 실제 위치를 수신하는 중입니다. 잠시만 기다려 주세요.");
+      return true;
+    }
+    if (distMeters(state.gps.lat, state.gps.lng, lat, lng) > WALK_LEASH_M) {
+      notifyError(`🚶 도보 원정 모드: 실제 내 위치 ${WALK_LEASH_M}m 안의 목표만 공격·이동할 수 있습니다. 직접 걸어서 더 가까이 가세요!`);
+      return true;
+    }
+    return false;
   }
 
   // ============================================================
@@ -2255,7 +2470,7 @@ export function initMyWorld() {
       (s) => s.tileKey === tileKey && s.ownerId !== state.userId && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
     ).length;
 
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const shieldMult = aliveDefenders > 0 ? 0.5 : 1.0; // 수비대 생존 시 캐슬 피해 50% 감소
     const dmg = Math.max(10, Math.round(derived.atk * skillMult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
@@ -2850,7 +3065,7 @@ export function initMyWorld() {
     if (!ammo.ok) return;
     const cs = getCombatStructureStats(s);
     if (!s.maxHp) { s.maxHp = cs.maxHp; s.hp = s.maxHp; }
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const dmg = Math.round(derived.atk * skillMult * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
 
@@ -2910,7 +3125,7 @@ export function initMyWorld() {
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
     state.inCombatUntil = Date.now() + 6500;
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const dmg = meta?.rawDirect ? Math.max(1, Math.round(rawDmg)) : Math.max(15, Math.round(rawDmg - derived.def * 0.3));
     state.player.hp = Math.max(0, state.player.hp - dmg);
     state.pos.anim = "hit";
@@ -3235,7 +3450,7 @@ export function initMyWorld() {
     if (m.dead) return;
     const ammo = consumeAttackAmmoAndSoulshot(m.lat, m.lng, isMagic);
     if (!ammo.ok) { state.pendingTarget = null; return; }
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const raw = derived.atk * skillMult * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
@@ -3377,7 +3592,7 @@ export function initMyWorld() {
     if (!pt) return;
     lastGoldGoblinAt = now;
     const base = MONSTER_TEMPLATES.goblin;
-    const atk = calcDerivedStats(state.player, isInGpsLocalBuff()).atk;
+    const atk = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()).atk;
     const hp = Math.max(2500, Math.round(atk * 4.5));
     const tpl = { ...base, name: "✨ 황금 고블린", tier: 1, hp, atk: 0, def: 0, exp: 600, gold: 0, gp: 0, size: 54 };
     const m = {
@@ -4037,6 +4252,10 @@ export function initMyWorld() {
   }
 
   function moveValkyrieTo(lat, lng) {
+    if (walkBlocksTarget(lat, lng)) {
+      state.pendingTarget = null;
+      return;
+    }
     if (dupSessionBlocked || state.isDead || (state.player && state.player.hp <= 0)) {
       state.pos.targetLat = null;
       state.pos.targetLng = null;
@@ -4184,6 +4403,14 @@ export function initMyWorld() {
       placeStructureAt(e.latlng.lat, e.latlng.lng);
       return;
     }
+    if (isWalkModeOn()) {
+      // 도보 원정 모드: 지도 클릭 이동 불가 (실제로 걸어서 이동)
+      if (Date.now() - (state.lastWalkClickWarnAt || 0) > 4000) {
+        state.lastWalkClickWarnAt = Date.now();
+        showBanner("🚶 도보 원정 모드에서는 지도를 눌러 이동할 수 없습니다. 실제로 걸으면 캐릭터가 따라옵니다! (몬스터는 눌러서 공격)", 3500);
+      }
+      return;
+    }
     moveValkyrieTo(e.latlng.lat, e.latlng.lng);
   });
 
@@ -4287,6 +4514,10 @@ export function initMyWorld() {
   // Main Game Loops (Movement, Animation, Towers, Guards, Income, Tree Evolution)
   // ============================================================
   function gameTick() {
+    if (walkState && state.player?.created) {
+      walkLeashTick();
+      if (Date.now() % 1000 < 95) renderWalkHud();
+    }
     if (dupSessionBlocked || !state.player?.created) return;
     const now = Date.now();
     animTick += 1;
@@ -4480,7 +4711,7 @@ export function initMyWorld() {
     }
 
     // 2. Passive HP/MP regen (1초 주기: 사망 중·전투 중 HP 자연회복 절대 금지, MP 소량 회복)
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     if (now - state.lastRegenAt >= 1000) {
       state.lastRegenAt = now;
       if (!state.isDead && state.player.hp > 0 && now > state.inCombatUntil && state.player.hp < derived.maxHp) {
@@ -5036,7 +5267,7 @@ export function initMyWorld() {
     } catch (_) {}
     if (!state.player) return;
     const buff = isInGpsLocalBuff();
-    const d = calcDerivedStats(state.player, buff);
+    const d = calcDerivedStats(state.player, buff, getWalkBuffMult());
     const needExp = expForLevel(state.player.level);
     const inc = calcIncomePerMinute(state, state.userId);
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
@@ -5053,7 +5284,7 @@ export function initMyWorld() {
     $("expBar").style.width = `${Math.min(100, (state.player.exp / needExp) * 100)}%`;
     $("expTxt").textContent = `${state.player.exp}/${needExp}`;
 
-    $("hudAtk").textContent = `⚔️${d.atk}${buff ? " (2x)" : ""} 🛡️${d.def}`;
+    $("hudAtk").textContent = `⚔️${d.atk}${d.atkMult > 1 ? ` (${d.atkMult.toFixed(1).replace(/\.0$/, "")}x)` : ""} 🛡️${d.def}${d.walkMult > 1 ? ` (${d.walkMult.toFixed(1).replace(/\.0$/, "")}x)` : ""}`;
     $("hudTerrCount").textContent = `🏰 영지 ${ownedCount}개`;
 
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
@@ -5551,6 +5782,16 @@ export function initMyWorld() {
           <span style="color:#fef9c3;">지금 내가 실제로 서 있는 GPS 위치의 영지 안에서는 <strong>캐릭터 공격력이 2배</strong>로 강화됩니다!</span><br>
           <small style="color:#fde68a;">좌상단 상태창에 <strong>⚔️공격력 (2x)</strong>와 상단 <strong>📍 GPS 2배 버프!</strong>가 표시될 때 사냥·성 공략을 시작하면 훨씬 쉽게 성장할 수 있습니다.</small>
         </div>
+        <div class="info-box" style="border-color:#22c55e;background:rgba(34,197,94,0.13);">
+          <strong style="color:#86efac;font-size:0.88rem;">🚶 [도보 원정 모드] 직접 걸으면 공격력·방어력 최대 4배 + 골드!</strong><br>
+          <span style="color:#dcfce7;">하단 <strong>🚶 버튼</strong>을 켜고 휴대폰을 들고 실제로 걸어 보세요. 캐릭터가 내 실제 위치를 따라 움직입니다.</span><br>
+          <small style="color:#bbf7d0;">
+            • 공격력·방어력 <strong>×2</strong>로 시작 → 이번 원정에서 <strong>2km</strong> 걸으면 <strong>×4</strong><br>
+            • 걸은 거리 <strong>100m마다 100 골드</strong> (하루 최대 <strong>10km = 10,000 골드</strong>)<br>
+            • 말은 탈 수 없고, 지도를 눌러 이동할 수 없어요. 실제 위치 <strong>60m 안</strong>의 몬스터를 눌러 공격하세요.<br>
+            • <strong>시속 20km를 넘으면</strong>(차·오토바이) 그 구간은 거리·골드가 인정되지 않고 1분간 버프가 멈춰요.
+          </small>
+        </div>
         <div class="info-box" style="border-color:rgba(56,189,248,0.45);">
           <strong>🌱 마이월드 초보자 핵심 조작법 (완료 ${doneCnt}/${steps.length})</strong><br>
           • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 골드)<br>
@@ -5626,7 +5867,7 @@ export function initMyWorld() {
   function renderRpgModalBody() {
     const body = $("rpgModalBody");
     const p = state.player;
-    const d = calcDerivedStats(p, isInGpsLocalBuff());
+    const d = calcDerivedStats(p, isInGpsLocalBuff(), getWalkBuffMult());
 
     if (state.activeRpgTab === "stats") {
       const cls = VALKYRIE_CLASSES[p.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
@@ -5825,7 +6066,7 @@ export function initMyWorld() {
         queueGpDelta(-12000);
         const tax = payLordTaxIfLandless(12000, "shop_tax");
         p.hasHorseReins = true;
-        p.mounted = true;
+        p.mounted = !isWalkModeOn();
         state.horseDistAccM = 0;
         renderRpgModalBody(); updateHUD(); saveLocal();
         notifySpend(`🐴 OpenMMO 말고삐 구매 & 말 탑승 완료 (속도 ×3 · 10m당 1 골드)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, 12000, "mount");
@@ -6862,7 +7103,7 @@ export function initMyWorld() {
     if (!state.player) return;
     if ((state.player.consumables.magicStone || 0) < 10) return showBanner("💎 마정석이 부족합니다 (10개 필요)");
     state.player.consumables.magicStone -= 10;
-    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.hp = d.maxHp;
     state.player.mp = d.maxMp;
     clearCombatOnRevive();
@@ -6877,7 +7118,7 @@ export function initMyWorld() {
 
   $("reviveRetreatBtn").onclick = () => {
     if (!state.player) return;
-    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.hp = Math.round(d.maxHp * 0.8);
     state.player.mp = Math.round(d.maxMp * 0.8);
     clearCombatOnRevive();
@@ -7514,7 +7755,7 @@ export function initMyWorld() {
 
     lastWorldBossHitAt = now;
     state.inCombatUntil = now + 6500;
-    const derived = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const ssBonus = (state.player.soulshotEnabled !== false && (state.player.consumables?.soulshot || 0) > 0) ? 1.5 : 1.0;
     if (ssBonus > 1) state.player.consumables.soulshot -= 1;
@@ -8625,7 +8866,7 @@ export function initMyWorld() {
       state.player.consumables.hpPotion = 30;
       showBanner("❤️ 빨간 물약 30개 무료 긴급 보급!");
     }
-    const d = calcDerivedStats(state.player, isInGpsLocalBuff());
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.consumables.hpPotion -= 1;
     state.player.hp = Math.min(d.maxHp, state.player.hp + Math.round(d.maxHp * 0.45));
     SFX.heal();
@@ -8672,6 +8913,9 @@ export function initMyWorld() {
       showBanner("🐴 상점에서 OpenMMO 말고삐(1,200 골드)를 구매하면 말에 탑승(속도 ×3 · 10m당 1 골드)할 수 있습니다!");
       return;
     }
+    if (!state.player.mounted && isWalkModeOn()) {
+      return notifyError("🚶 도보 원정 모드에서는 말을 탈 수 없습니다! (모드를 끄면 탑승 가능)");
+    }
     if (!state.player.mounted) {
       if (state.gpBalance < 1) {
         return notifyError(`골드가 부족하여 말을 탈 수 없습니다! (10m당 1 골드 소모 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
@@ -8685,6 +8929,14 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
   };
+
+  if ($("slotWalk")) {
+    $("slotWalk").onclick = () => {
+      if (!state.player?.created) return;
+      if (isWalkModeOn()) stopWalkMode();
+      else startWalkMode();
+    };
+  }
 
   $("cancelPlaceBtn").onclick = () => exitPlacementMode();
   window.addEventListener("keydown", (e) => {

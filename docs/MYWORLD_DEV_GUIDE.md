@@ -64,6 +64,26 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
   - **해당 영지 내에서만 전투력(ATK) 2배 (`× 2.0`) 적용**
   - HUD에 `📍 현장 GPS 전투력 2배` 배지가 활성화됩니다.
 
+### 2.5 🚶 도보 원정 모드 (Walk Mode) — v0.148, 적용자: Claude
+
+유저가 **실제 위치를 계속 송신하며 직접 걸어서** 몬스터를 잡는 모드입니다. 하단 퀵슬롯 `🚶`(`#slotWalk`) 버튼으로 켜고 끕니다.
+
+| 항목 | 규칙 | 코드 상수 (`myworld-app.js`) |
+| --- | --- | --- |
+| 위치 송신 | 켜는 순간 `navigator.geolocation.watchPosition` 시작, 첫 수신 시 캐릭터를 실제 위치로 이동. 이후 캐릭터가 실제 위치를 따라 걸어감(150m 이상 차이 나면 순간 이동) | — |
+| 공격력·방어력 버프 | **×2.0으로 시작 → 이번 원정 누적 2km에서 ×4.0** (선형 증가, 0.1 단위). ATK·DEF 모두 적용. GPS 현장 2배와 **중복되지 않고 큰 쪽** 적용 | `WALK_BUFF_MIN = 2`, `WALK_BUFF_MAX = 4`, `WALK_BUFF_FULL_M = 2000` |
+| 골드 보상 | 인정된 이동 거리 **100m마다 100 골드** (`creditGp`, 사유 `myworld_walk_reward`) | `WALK_STEP_M = 100`, `WALK_GOLD_PER_STEP = 100` |
+| 하루 한도 | **하루 최대 10km(=10,000 골드)**까지만 골드 보상. 한도 이후에도 버프는 유지. 날짜·누적은 `player.walkDay` / `player.walkDayM` (서버 `extra_state` 저장) | `WALK_DAILY_CAP_M = 10000` |
+| 말 탑승 | **불가** — 켤 때 자동 하차, 모드 중 🐴 버튼은 거부, 말고삐 구매 시에도 탑승하지 않음 | — |
+| 이동·공격 제한 | 지도 클릭 이동 불가. 몬스터·성·타워·PvP 추격은 **실제 위치 60m 이내 목표만** 허용(`walkBlocksTarget`), 60m 밖으로 끌려가면 추격 취소 후 복귀(`walkLeashTick`) | `WALK_LEASH_M = 60` |
+| 어뷰징 방지 ① 속도 | 두 측정값 사이 속도가 **시속 20km 초과**면 그 구간 거리·골드 무효 + **1분간 버프 중지**(차량·순간이동 의심) | `WALK_MAX_SPEED_KMH = 20`, `WALK_OVERSPEED_PAUSE_MS = 60000` |
+| 어뷰징 방지 ② 정확도 | GPS 정확도(`coords.accuracy`) **50m 초과** 측정값은 무시, 8m 미만 움직임은 GPS 흔들림으로 보고 누적하지 않음 | `WALK_MAX_ACC_M = 50`, `WALK_MIN_SEG_M = 8` |
+| 어뷰징 방지 ③ 송신 끊김 | 위치 수신이 **45초 이상 끊기면** 버프 일시 중지(×1) | `WALK_STALE_MS = 45000` |
+| 화면 | 하단 `#walkHud` 패널: 현재 배율·이번 원정 거리·속도·오늘 보상(km/골드) 진행바. 좌상단 HUD에 `⚔️ATK (x배) 🛡️DEF (x배)` 표시 | — |
+
+- 전투 계산: `calcDerivedStats(player, isGpsLocalBuff, walkMult)` (`rpg-system.js`) — `atk = baseAtk × max(GPS?2:1, walkMult)`, `def = baseDef × walkMult`. 신규 전투 코드에서도 반드시 `getWalkBuffMult()`를 세 번째 인자로 넘기세요.
+- 한계: 거리·한도 판정은 클라이언트에서 이루어집니다. 서버 검증(RPC)이 필요해지면 `myworld_walk_reward` 사유의 골드 저널을 기준으로 일일 합계를 서버에서 다시 제한하세요.
+
 ---
 
 ## 3. Google Maps 기반 수역 구분 (바다 · 강 · 호수 · 해안)
@@ -412,6 +432,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-04 | `v0.134` | 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 | 안전지대 부활 후 몬스터에게 재차 사망하는 문제 해결: **캐슬 중심 반경 100m(`CASTLE_SAFE_RADIUS_M = 100`)** 이내 몬스터 스폰·추격·접근·공격 전면 차단 + 내/동맹 캐슬 100m 에메랄드 안전지대 원형 표시 + 부활 시 주변 몬스터 즉시 120m 밖 밀어내기 적용 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.136` | 전 몬스터 23종 12티어(T1~T12) 체계 전면 개편 | 기존 5티어 체계를 **12티어(T1~T12)**로 세분화하여 23종 전 몬스터 재배치(T1~T11 각 2종 + T12 최종 보스 `바르칸 군주`) · 티어별 HP(`4.5K→850K`), ATK(`280→10,500`), DEF(`70→4,400`), EXP(`140→4,800`), 처치 골드(`12→500`), 보너스 골드 토큰(`20→850`), 마정석·강화서·보호서·단계별 장비 드롭 풀(`DROP_GEAR_BY_TIER` 1~12) 및 AI 캐슬 HP/수비대/이름표 색상(`t1~t12`) 전면 연동 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.137` | 선착순 독점 선전포고 & 길드 합동 공성권 (안 A) | ① Supabase `myworld_war_declarations` + Realtime + `myworld_declare_war` / `myworld_clear_war_declaration` RPC 구축 ② **선착순 독점 공성권(준비 10분 + 공성 30분):** 이미 선전포고·공성 중인 성에는 타 유저/타 길드의 중복 선전포고·공격·병기 소환 차단(`🔒 공성중 MM:SS` 표시) ③ **같은 길드원 합동 공성 공유:** 선전포고자와 같은 길드원은 동일 타이머를 공유해 함께 공성 및 병기 소환 가능 ④ 30분 만료 또는 점령 완료 시 잠금 자동 해제 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_war_declarations` |
+| 2026-12-04 | `v0.148` | 🚶 도보 원정 모드 (적용자: Claude) | 하단 `🚶` 버튼으로 켜는 실제 걷기 모드 — 실시간 GPS 송신(`watchPosition`)으로 캐릭터가 실제 위치를 따라 이동, **공격력·방어력 ×2 → 원정 2km에 ×4**, **100m당 100 골드 · 하루 최대 10km(10,000 골드)**, 말 탑승 불가, 지도 클릭 이동 불가(실제 위치 60m 안 목표만 공격), **시속 20km 초과 구간 무효 + 1분 버프 중지**, 정확도 50m 초과 측정값 무시, 송신 45초 끊기면 버프 중지. 상세 규칙 **2.5절**, 초보자 가이드(🎯 미션 > 🌱 초보자 가이드)·플레이 가이드 6번 항목에 안내 | `assets/js/myworld/myworld-app.js`, `rpg-system.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.141` | 🏰 캐슬·아처타워·캐논타워 레벨별 이미지 (적용자: Claude) | Lv1~10 레벨업마다 지도 아이콘 교체 — Kenney Castle Kit(CC0) 부품을 레벨마다 더 높고 크게 조립해 Blender로 렌더, 포인트 색은 Lv1~3 목재 → 4~6 파랑 → 7~9 빨강 → 10 황금. 아이콘 크기도 레벨 따라 커짐(캐슬 78→104px, 타워 50→66px). 이미지 경로 `assets/images/worldmap/levels/{castle\|archer\|cannon}_lv{N}.webp`, 헬퍼 `getLevelBuildingImage(kind, level)` · `getLevelBuildingScale(level, max)` (`territory-engine.js`). 파손(wreck) 상태는 기존처럼 회색 필터 | `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `assets/images/worldmap/levels/*` |
 | 2026-12-04 | `v0.141` | 🌊 수로 데이터 Supabase 공유 캐시 (적용자: Claude) | Overpass에서 한 번 받은 타일(z15)의 지형 분류(`terrain`)와 물 좌표열(`paths`)을 `myworld_tile_water` 테이블에 저장해 모든 플레이어가 공유. 조회 순서 메모리/localStorage → Supabase(`myworld_tile_water_get`, 40ms 묶음 조회) → Overpass(성공 시 `myworld_tile_water_put`으로 저장, 로그인 유저만). 먼저 저장된 값 유지(first-write-wins), 180일 지난 값만 갱신. Overpass 실패·부분 실패 응답은 저장 안 함. SQL 미배포 시 자동으로 기존 Overpass 방식 유지 | `supabase/myworld_tile_water.sql`, `assets/js/myworld/tile-math.js`, `myworld-app.js` |
 | 2026-12-04 | `v0.139` | 레이드급 보스 5종(T10~T12) 일반 필드 상시 스폰 제외 · 정시 레이드 전용화 | `ensureTileMonsters()`에서 `isBoss: true` 레이드 보스 5종(`빙결 트롤 군주`, `테라클래시`, `고대 드래곤`, `그림자 군주`, `바르칸 군주`)의 일반 필드 상시 스폰을 차단하고, **매일 12:00 · 20:00 · 22:00 정시 월드 보스 레이드(`WORLD_BOSS_ROSTER`)**로만 출현하도록 통합 (T10~T12 일반 필드는 최상위 일반 몬스터인 T9 전투/거대 트롤이 순찰) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
