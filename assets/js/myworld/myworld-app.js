@@ -1022,6 +1022,8 @@ export function initMyWorld() {
             hairStyle: p.hairStyle || null,
             soulshotEnabled: p.soulshotEnabled !== false,
             greenBuffUntil: p.greenBuffUntil || 0,
+            redPotionGift1: Boolean(p.redPotionGift1),
+            protectBuyDay: p.protectBuyDay || null,
             missionState: state.missionState || null
           },
           lastLat: state.pos?.lat || null,
@@ -1063,7 +1065,9 @@ export function initMyWorld() {
       mounted: Boolean(row.is_mounted),
       hasHorseReins: Boolean(row.has_horse_reins),
       soulshotEnabled: extra.soulshotEnabled !== false,
-      greenBuffUntil: Number(extra.greenBuffUntil || 0)
+      greenBuffUntil: Number(extra.greenBuffUntil || 0),
+      redPotionGift1: Boolean(extra.redPotionGift1 || base.redPotionGift1),
+      protectBuyDay: extra.protectBuyDay || base.protectBuyDay || null
     };
   }
 
@@ -2830,7 +2834,12 @@ export function initMyWorld() {
 
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
     const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
-    const pool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
+    const rawPool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
+    // 레이드급 보스(isBoss: true — T10~T12 5종)는 일반 필드에 상시 스폰하지 않고 정시 월드 보스 레이드(12시·20시·22시)에만 출현!
+    let pool = rawPool.filter((k) => !MONSTER_TEMPLATES[k]?.isBoss);
+    if (pool.length === 0) {
+      pool = (TIER_MONSTERS[9] || ["troll_warrior", "troll"]).filter((k) => !MONSTER_TEMPLATES[k]?.isBoss);
+    }
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
     const cCenter = getCastleCenterOfTile(tileKey);
 
@@ -2896,7 +2905,7 @@ export function initMyWorld() {
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
     const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
     if (img.getAttribute("src") !== url) img.src = url;
-    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}`;
+    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}`;
     img.style.transform = m.flip ? "scaleX(-1)" : "";
     hpFill.style.width = `${pct}%`;
   }
@@ -2913,8 +2922,8 @@ export function initMyWorld() {
       html: `
         <div class="wm-marker">
           <div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
-          <div class="wm-name-plate t${m.tpl.tier}">${m.tpl.name}</div>
+          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
+          <div class="wm-name-plate t${m.tpl.tier}${m.goldGoblin ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>
         </div>
       `,
       iconSize: [m.tpl.size + 24, m.tpl.size + 26],
@@ -2994,6 +3003,202 @@ export function initMyWorld() {
     return { taxGp, lordName: terr.ownerName || "영주" };
   }
 
+  // ============================================================
+  // 💰 황금 고블린 (적용자: Claude): 필드 사냥 중 낮은 확률로 도망치는 황금 고블린 출현
+  //  - 일반 몬스터 처치 시 5% (3분 쿨다운) → 내 근처 18~28m에 출현, 20초 안에 잡아야 함
+  //  - 플레이어가 45m 안에 오면 반대 방향으로 지그재그 도주(도보보다 느림), 맞으면 0.7초 비틀거림
+  //  - 처치: 2,000~4,000 골드 + 💎마정석 1~2 (+5% 보호 주문서) · 놓치면 연기와 함께 사라짐
+  //  - 🌟 황금 고블린 사냥꾼 퀘스트: 누적 1·5·15·30마리 단계 보상 (missionState.goldGoblin)
+  // ============================================================
+  const GOLD_GOBLIN_CHANCE = 0.05;
+  const GOLD_GOBLIN_COOLDOWN_MS = 3 * 60 * 1000;
+  const GOLD_GOBLIN_LIFE_MS = 20 * 1000;
+  let lastGoldGoblinAt = 0;
+
+  function ensureGoldGoblinQuest() {
+    const ms = ensureMissionState();
+    if (!ms.goldGoblin) ms.goldGoblin = { caught: 0, escaped: 0, best: null, claimed: {} };
+    if (!ms.goldGoblin.claimed) ms.goldGoblin.claimed = {};
+    return ms.goldGoblin;
+  }
+
+  function getGoldGoblinQuestDefs() {
+    return [
+      { id: "gg_1", goal: 1, title: "첫 황금 고블린 포획", rewardTxt: "+1,000 골드 · 📜×1 · 🛡️×1", gp: 1000, exp: 300, items: { weaponScroll: 1, armorScroll: 1 } },
+      { id: "gg_5", goal: 5, title: "황금 고블린 사냥꾼", rewardTxt: "+3,000 골드 · 📜×3 · 🛡️×3", gp: 3000, exp: 800, items: { weaponScroll: 3, armorScroll: 3 } },
+      { id: "gg_15", goal: 15, title: "황금 고블린 추적 전문가", rewardTxt: "+8,000 골드 · 📜×6 · 🛡️×6 · ✨보호서×1", gp: 8000, exp: 2000, items: { weaponScroll: 6, armorScroll: 6, protectScroll: 1 } },
+      { id: "gg_30", goal: 30, title: "전설의 황금 사냥꾼", rewardTxt: "+20,000 골드 · 📜×10 · 🛡️×10 · ✨보호서×2", gp: 20000, exp: 5000, items: { weaponScroll: 10, armorScroll: 10, protectScroll: 2 } }
+    ];
+  }
+
+  function renderGoldGoblinQuestTab(body) {
+    const gg = ensureGoldGoblinQuest();
+    const defs = getGoldGoblinQuestDefs();
+    const live = state.monsters.find((x) => x.goldGoblin && !x.dead);
+    body.innerHTML = `
+      <div class="info-box" style="border-color:#facc15;background:linear-gradient(135deg,rgba(250,204,21,0.18),rgba(234,88,12,0.12));">
+        <strong style="color:#fde047;">💰 황금 고블린 출현 규칙</strong><br>
+        <span style="color:#fef9c3;">필드 몬스터를 사냥하면 <strong>낮은 확률</strong>로 근처에 <strong>✨ 황금 고블린</strong>이 나타납니다.
+        <strong>20초 안에</strong> 쫓아가 잡으면 <strong>골드 2,000~4,000 · 💎마정석 1~2개</strong> 대박 드롭!
+        가까이 가면 도망치니 활(30m)이나 말을 타고 추격하면 유리합니다.</span>
+        ${live ? `<div style="margin-top:6px;color:#fca5a5;font-weight:900;">⏱️ 지금 황금 고블린 출현 중! 남은 시간 ${Math.max(0, Math.ceil((live.expiresAt - Date.now()) / 1000))}초</div>` : ""}
+      </div>
+      <div class="info-box" style="text-align:center;">
+        🌟 누적 포획 <strong style="color:#fde047;">${gg.caught}</strong>마리 · 놓친 고블린 ${gg.escaped}마리${gg.best ? ` · 최고 대박 ${Number(gg.best).toLocaleString()} 골드` : ""}
+      </div>
+      ${defs.map((q) => {
+        const done = gg.caught >= q.goal;
+        const claimed = Boolean(gg.claimed[q.id]);
+        const pct = Math.min(100, Math.round((gg.caught / q.goal) * 100));
+        return `
+          <div class="gear-row" style="${done && !claimed ? "border-color:#facc15;background:rgba(250,204,21,0.14);" : ""}">
+            <div style="flex:1;min-width:0;">
+              <strong>💰 ${q.title} (${Math.min(gg.caught, q.goal)}/${q.goal})</strong><br>
+              <small style="color:#fde047;">보상: ${q.rewardTxt}</small>
+              <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:4px;margin-top:4px;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#facc15,#f97316);border-radius:4px;"></div></div>
+            </div>
+            <button class="m-mini ${claimed ? "eq" : ""}" data-claim-gg="${q.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : `${pct}%`}</button>
+          </div>`;
+      }).join("")}
+    `;
+    body.querySelectorAll("[data-claim-gg]").forEach((btn) => {
+      btn.onclick = () => {
+        const q = defs.find((x) => x.id === btn.dataset.claimGg);
+        if (!q || gg.caught < q.goal || gg.claimed[q.id]) return;
+        gg.claimed[q.id] = true;
+        grantMissionReward(q.gp, q.exp, q.items, q.title);
+        openMissionModal("goblin");
+      };
+    });
+  }
+
+  function maybeSpawnGoldGoblin(killed, force = false) {
+    const now = Date.now();
+    if (!force) {
+      if (killed?.tpl?.isBoss || killed?.goldGoblin) return;
+      if (now - lastGoldGoblinAt < GOLD_GOBLIN_COOLDOWN_MS) return;
+      if (state.monsters.some((x) => x.goldGoblin && !x.dead)) return;
+      if (Math.random() >= GOLD_GOBLIN_CHANCE) return;
+    }
+    const tileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const waterPaths = getCachedWaterPaths(tileKey);
+    let pt = null;
+    for (let i = 0; i < 14 && !pt; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 18 + Math.random() * 10;
+      const lat = state.pos.lat + (Math.sin(ang) * dist) / 111320;
+      const lng = state.pos.lng + (Math.cos(ang) * dist) / (111320 * Math.cos((state.pos.lat * Math.PI) / 180));
+      if (waterPaths.length && isPointInWater(waterPaths, lat, lng, 25)) continue;
+      if (isInsideCastleSafeZone(lat, lng, CASTLE_SAFE_RADIUS_M)) continue;
+      pt = { lat, lng };
+    }
+    if (!pt) return;
+    lastGoldGoblinAt = now;
+    const base = MONSTER_TEMPLATES.goblin;
+    const atk = calcDerivedStats(state.player, isInGpsLocalBuff()).atk;
+    const hp = Math.max(2500, Math.round(atk * 4.5));
+    const tpl = { ...base, name: "✨ 황금 고블린", tier: 1, hp, atk: 0, def: 0, exp: 600, gold: 0, gp: 0, size: 54 };
+    const m = {
+      id: `gg_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      tileKey, tplKey: "goblin", tpl, goldGoblin: true,
+      lat: pt.lat, lng: pt.lng, homeLat: pt.lat, homeLng: pt.lng,
+      speedMult: 1, hp, maxHp: hp, anim: "walk", animUntil: 0, frozenUntil: 0, lastAtkAt: 0,
+      aggro: false, siegeAggro: false, dead: false,
+      expiresAt: now + GOLD_GOBLIN_LIFE_MS, zig: Math.random() < 0.5 ? 1 : -1, zigAt: now
+    };
+    state.monsters.push(m);
+    createMonsterMarker(m);
+    SFX.enchantOk();
+    spawnBurst(m.lat, m.lng, "#facc15", 60);
+    showBanner("💰 ✨ 황금 고블린 출현!! 20초 안에 잡으면 골드·마정석 대박! (가까이 가면 도망칩니다)", 5000, "ok");
+    addCombatLog({ category: "kill", icon: "💰", title: "황금 고블린 출현!", detail: "20초 안에 처치하세요", lat: m.lat, lng: m.lng });
+  }
+
+  function tickGoldGoblin(m, mk, now) {
+    const remain = m.expiresAt - now;
+    if (remain <= 0) {
+      m.dead = true;
+      state.monsters = state.monsters.filter((x) => x.id !== m.id);
+      monsterMarkers.delete(m.id);
+      if (mk) {
+        const el = mk.getElement();
+        if (el) el.classList.add("gold-goblin-poof");
+        setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 520);
+      }
+      spawnBurst(m.lat, m.lng, "#e5e7eb", 40);
+      const gg = ensureGoldGoblinQuest();
+      gg.escaped += 1;
+      if (state.pendingTarget?.id === m.id) state.pendingTarget = null;
+      showBanner("💨 황금 고블린이 연기와 함께 도망쳤습니다... 다음엔 더 빨리!", 4000);
+      saveLocal();
+      return;
+    }
+    const plate = mk?.getElement()?.querySelector(".wm-name-plate");
+    if (plate) {
+      const txt = `✨ 황금 고블린 ⏱${Math.ceil(remain / 1000)}s`;
+      if (plate.textContent !== txt) plate.textContent = txt;
+      plate.classList.toggle("hurry", remain < 6000);
+    }
+    if (now >= m.frozenUntil) {
+      const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+      let tLat = 0, tLng = 0;
+      if (d < 45) {
+        // 플레이어 반대 방향 + 지그재그
+        if (now - m.zigAt > 900) { m.zig = -m.zig; m.zigAt = now; }
+        const kx = 111320 * Math.cos((m.lat * Math.PI) / 180);
+        let ax = (m.lng - state.pos.lng) * kx, ay = (m.lat - state.pos.lat) * 111320;
+        const len = Math.hypot(ax, ay) || 1;
+        ax /= len; ay /= len;
+        const zx = -ay * m.zig * 0.6, zy = ax * m.zig * 0.6;
+        const step = (11000 / 3600) * 0.09; // 11 km/h: 도보(20 km/h)로 따라잡을 수 있음
+        tLng = ((ax + zx) * step) / kx;
+        tLat = ((ay + zy) * step) / 111320;
+      } else if (Math.random() < 0.05) {
+        tLat = (Math.random() - 0.5) * 2 / 111320;
+        tLng = (Math.random() - 0.5) * 2 / 111320;
+      }
+      if (tLat || tLng) {
+        const nLat = m.lat + tLat, nLng = m.lng + tLng;
+        if (!isInsideCastleSafeZone(nLat, nLng, CASTLE_SAFE_RADIUS_M)) {
+          m.flip = tLng < 0;
+          m.lat = nLat;
+          m.lng = nLng;
+          if (mk) mk.setLatLng([m.lat, m.lng]);
+        }
+        if (now > m.animUntil) m.anim = "walk";
+      } else if (now > m.animUntil) {
+        m.anim = "idle";
+      }
+    }
+    if (m.anim === "hit" && now < m.animUntil && m.frozenUntil < now + 400) m.frozenUntil = now + 700; // 맞으면 비틀
+    if (mk) updateMonsterMarkerInPlace(m, mk);
+  }
+
+  function onGoldGoblinCaught(m) {
+    const gold = 2000 + Math.floor(Math.random() * 2001);
+    const stones = 1 + (Math.random() < 0.35 ? 1 : 0); // 💎 마정석은 귀하게: 1~2개
+    const bonusScroll = Math.random() < 0.05 ? 1 : 0; // ✨보호 주문서는 희귀: 5%
+    creditGp(gold, "myworld_gold_goblin", "황금 고블린 처치");
+    if (!state.player.consumables) state.player.consumables = {};
+    state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stones;
+    state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + 30;
+    if (bonusScroll) state.player.consumables.protectScroll = (state.player.consumables.protectScroll || 0) + 1;
+    const gg = ensureGoldGoblinQuest();
+    gg.caught += 1;
+    trackRetentionProgress("goblin", 1);
+    gg.best = Math.max(gg.best || 0, gold);
+    updateMissionBadge();
+    SFX.enchantOk();
+    spawnBurst(m.lat, m.lng, "#facc15", 160);
+    launchEnchantFireworks(`💰 황금 고블린 포획!! +${gold.toLocaleString()} 골드 💰`);
+    floatText(m.lat, m.lng, `💰+${gold.toLocaleString()} 💎+${stones}`, "#fde047");
+    showBanner(`💰 황금 고블린 포획! +${gold.toLocaleString()} 골드 · 💎마정석 +${stones} · ❤️물약 +30${bonusScroll ? " · ✨보호 주문서 +1" : ""} (누적 ${gg.caught}마리 · 🎯 미션 > 🌟 황금 고블린)`, 6500, "ok");
+    addCombatLog({ category: "kill", icon: "💰", title: "황금 고블린 포획!", detail: `+${gold.toLocaleString()} 골드 · 💎+${stones}`, lat: m.lat, lng: m.lng });
+  }
+  if (typeof window !== "undefined") {
+    window.__spawnGoldGoblin = () => { if (state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost") maybeSpawnGoldGoblin(null, true); };
+  }
+
   function killMonster(m) {
     m.dead = true;
     const mk = monsterMarkers.get(m.id);
@@ -3037,7 +3242,7 @@ export function initMyWorld() {
     const dropParts = [];
     if (drops.potions > 0) {
       state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + drops.potions;
-      dropParts.push(`💚포션+${drops.potions}`);
+      dropParts.push(`❤️물약+${drops.potions}`);
     }
     if (drops.bonusGpToken > 0) {
       dropParts.push(`🪙토큰+${drops.bonusGpToken}골드`);
@@ -3078,6 +3283,8 @@ export function initMyWorld() {
       }
     }
 
+    if (m.goldGoblin) onGoldGoblinCaught(m);
+    else maybeSpawnGoldGoblin(m);
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
@@ -4302,6 +4509,7 @@ export function initMyWorld() {
     state.monsters.forEach((m) => {
       if (m.dead) return;
       const mk = monsterMarkers.get(m.id);
+      if (m.goldGoblin) { tickGoldGoblin(m, mk, now); return; }
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
 
       // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
@@ -4522,6 +4730,7 @@ export function initMyWorld() {
 
   function trackMissionProgress(eventType, amount = 1) {
     const ms = ensureMissionState();
+    trackRetentionProgress(eventType, amount);
     const b = ms.beginner;
     const claimed = b.claimed || {};
     if (eventType === "conquer") {
@@ -4549,13 +4758,296 @@ export function initMyWorld() {
     updateMissionBadge();
   }
 
+  // ============================================================
+  // 🔁 재접속 유도 퀘스트 (적용자: Claude · 2026-12-04)
+  //  🔥 7일 연속 출석 (하루라도 빠지면 1일차로 리셋, 7일차 대박) · ⏳ 4시간마다 무료 보급 상자
+  //  📅 주간 도전 (매주 월요일 초기화, 6개 + 올클리어 상자) · 🏅 평생 업적 (단계별 칭호·보상)
+  //  상태: state.missionState.retention (서버 extra_state.missionState에 함께 저장)
+  //  인플레이션 방지: 보상은 소모품(물약·정탄·주문서) 위주, 골드는 소량 · 💎마정석은 퀘스트 보상에서 제외(사냥 전용)
+  // ============================================================
+  const SUPPLY_COOLDOWN_MS = 4 * 60 * 60 * 1000;
+  const STREAK_REWARDS = [
+    { day: 1, txt: "❤️물약×30 · ⚡정탄×50", gp: 100, items: { hpPotion: 30, soulshot: 50 } },
+    { day: 2, txt: "🧪신속물약×2 · 📜×1 · 🛡️×1", gp: 150, items: { greenPotion: 2, weaponScroll: 1, armorScroll: 1 } },
+    { day: 3, txt: "📜무기서×2 · 🛡️갑옷서×2", gp: 200, items: { weaponScroll: 2, armorScroll: 2 } },
+    { day: 4, txt: "📜×1 · 🛡️×1 · ❤️물약×50", gp: 250, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 50 } },
+    { day: 5, txt: "📜×2 · 🛡️×2 · ⚡정탄×150", gp: 300, items: { weaponScroll: 2, armorScroll: 2, soulshot: 150 } },
+    { day: 6, txt: "📜×4 · 🛡️×4 · 🧪×3", gp: 400, items: { weaponScroll: 4, armorScroll: 4, greenPotion: 3 } },
+    { day: 7, txt: "🎁 7일 개근 대박: ✨보호서×1 · 📜×5 · 🛡️×5 · ❤️×100", gp: 1500, items: { protectScroll: 1, weaponScroll: 5, armorScroll: 5, hpPotion: 100 } }
+  ];
+
+  function weekKeyOf(d = new Date()) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const dow = (x.getDay() + 6) % 7; // 월=0
+    x.setDate(x.getDate() - dow);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  }
+  function dayKeyOffset(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function ensureRetention() {
+    const ms = ensureMissionState();
+    if (!ms.retention) ms.retention = {};
+    const r = ms.retention;
+    const today = getTodayDateKey();
+    if (!r.streak) r.streak = { lastDay: null, count: 0, claimedDay: null, best: 0 };
+    if (r.streak.lastDay !== today) {
+      r.streak.count = r.streak.lastDay === dayKeyOffset(-1) ? (r.streak.count % 7) + 1 : 1;
+      r.streak.lastDay = today;
+      r.streak.best = Math.max(r.streak.best || 0, r.streak.count);
+      r.streak.isNewDay = true;
+    }
+    if (!r.supply) r.supply = { lastClaimAt: 0, opened: 0 };
+    const wk = weekKeyOf();
+    if (!r.weekly || r.weekly.weekKey !== wk) {
+      r.weekly = { weekKey: wk, kills: 0, conquers: 0, goblins: 0, enchants: 0, pvp: 0, loots: 0, activeDays: [], claimed: {}, allClaimed: false };
+    }
+    if (!r.weekly.activeDays.includes(today)) r.weekly.activeDays.push(today);
+    if (!r.life) r.life = { enchants: 0, pvp: 0 };
+    if (!r.ach) r.ach = {};
+    return r;
+  }
+
+  function trackRetentionProgress(eventType, amount = 1) {
+    const r = ensureRetention();
+    const w = r.weekly;
+    if (eventType === "kill") w.kills += amount;
+    else if (eventType === "loot") w.loots += amount;
+    else if (eventType === "conquer") w.conquers += amount;
+    else if (eventType === "goblin") w.goblins += amount;
+    else if (eventType === "enchant" || eventType === "upgrade") { w.enchants += amount; r.life.enchants += amount; }
+    else if (eventType === "siege_pvp") { w.pvp += amount; r.life.pvp += amount; }
+  }
+
+  function getWeeklyDefs() {
+    const w = ensureRetention().weekly;
+    return [
+      { id: "w_days", icon: "📆", title: "이번 주 5일 접속", cur: w.activeDays.length, goal: 5, txt: "⚡정탄×200 · ❤️물약×100", gp: 300, items: { soulshot: 200, hpPotion: 100 } },
+      { id: "w_kill", icon: "👹", title: "몬스터 200마리 처치", cur: w.kills, goal: 200, txt: "📜무기서×5 · 🛡️갑옷서×5", gp: 500, items: { weaponScroll: 5, armorScroll: 5 } },
+      { id: "w_loot", icon: "🎁", title: "전리품 120회 획득", cur: w.loots, goal: 120, txt: "📜×2 · 🛡️×2 · 🧪신속물약×3", gp: 300, items: { weaponScroll: 2, armorScroll: 2, greenPotion: 3 } },
+      { id: "w_conq", icon: "🏰", title: "영지 3곳 점령", cur: w.conquers, goal: 3, txt: "📜×4 · 🛡️×4", gp: 800, items: { weaponScroll: 4, armorScroll: 4 } },
+      { id: "w_ench", icon: "✨", title: "인챈트·업그레이드 10회", cur: w.enchants, goal: 10, txt: "📜×5 · 🛡️×5", gp: 400, items: { weaponScroll: 5, armorScroll: 5 } },
+      { id: "w_gob", icon: "💰", title: "황금 고블린 2마리 포획", cur: w.goblins, goal: 2, txt: "📜×3 · 🛡️×3 · ❤️물약×80", gp: 600, items: { weaponScroll: 3, armorScroll: 3, hpPotion: 80 } }
+    ];
+  }
+
+  function getAchievementDefs() {
+    const p = state.player || {};
+    const r = ensureRetention();
+    const gg = ensureGoldGoblinQuest();
+    const tiers = (key, icon, name, cur, goals, rewards) => goals.map((g, i) => ({
+      id: `a_${key}_${i}`, icon, title: `${name} ${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][i]}`, cur, goal: g, ...rewards[i]
+    }));
+    return [
+      ...tiers("kill", "⚔️", "몬스터 학살자", p.totalKills || 0, [100, 500, 2000, 5000, 10000], [
+        { txt: "📜×3 · 🛡️×3", gp: 300, items: { weaponScroll: 3, armorScroll: 3 } },
+        { txt: "📜×4 · 🛡️×4", gp: 800, items: { weaponScroll: 4, armorScroll: 4 } },
+        { txt: "📜×5 · 🛡️×5", gp: 2000, items: { weaponScroll: 5, armorScroll: 5 } },
+        { txt: "✨×1 · 📜×10 · 🛡️×10", gp: 4000, items: { protectScroll: 1, weaponScroll: 10, armorScroll: 10 } },
+        { txt: "✨×2 · 📜×20 · 🛡️×20", gp: 8000, items: { protectScroll: 2, weaponScroll: 20, armorScroll: 20 } }]),
+      ...tiers("conq", "🏰", "정복왕", p.totalConquests || 0, [3, 10, 30, 80], [
+        { txt: "📜×1 · 🛡️×1 · ❤️×100", gp: 500, items: { weaponScroll: 1, armorScroll: 1, hpPotion: 100 } },
+        { txt: "📜×3 · 🛡️×3", gp: 1500, items: { weaponScroll: 3, armorScroll: 3 } },
+        { txt: "✨×1 · 📜×8 · 🛡️×8", gp: 4000, items: { protectScroll: 1, weaponScroll: 8, armorScroll: 8 } },
+        { txt: "✨×2 · 📜×16 · 🛡️×16", gp: 10000, items: { protectScroll: 2, weaponScroll: 16, armorScroll: 16 } }]),
+      ...tiers("lv", "⭐", "성장의 길", p.level || 1, [10, 20, 30, 50], [
+        { txt: "🧪×5 · ❤️×150", gp: 500, items: { greenPotion: 5, hpPotion: 150 } },
+        { txt: "📜×5 · 🛡️×5", gp: 1500, items: { weaponScroll: 5, armorScroll: 5 } },
+        { txt: "✨×1 · 📜×8 · 🛡️×8", gp: 4000, items: { protectScroll: 1, weaponScroll: 8, armorScroll: 8 } },
+        { txt: "✨×3 · 📜×20 · 🛡️×20", gp: 10000, items: { protectScroll: 3, weaponScroll: 20, armorScroll: 20 } }]),
+      ...tiers("ench", "🔨", "장인의 손길", r.life.enchants || 0, [10, 50, 200], [
+        { txt: "📜×2 · 🛡️×2", gp: 300, items: { weaponScroll: 2, armorScroll: 2 } },
+        { txt: "✨×1 · 📜×5 · 🛡️×5", gp: 1000, items: { protectScroll: 1, weaponScroll: 5, armorScroll: 5 } },
+        { txt: "✨×3", gp: 3000, items: { protectScroll: 3 } }]),
+      ...tiers("gob", "💰", "황금 수집가", gg.caught || 0, [3, 10, 25], [
+        { txt: "📜×2 · 🛡️×2", gp: 500, items: { weaponScroll: 2, armorScroll: 2 } },
+        { txt: "📜×6 · 🛡️×6", gp: 2000, items: { weaponScroll: 6, armorScroll: 6 } },
+        { txt: "📜×16 · 🛡️×16 · ✨×2", gp: 6000, items: { weaponScroll: 16, armorScroll: 16, protectScroll: 2 } }]),
+      ...tiers("streak", "🔥", "개근왕", r.streak.best || 0, [3, 7], [
+        { txt: "❤️×100 · ⚡×200", gp: 300, items: { hpPotion: 100, soulshot: 200 } },
+        { txt: "📜×4 · 🛡️×4", gp: 1500, items: { weaponScroll: 4, armorScroll: 4 } }])
+    ];
+  }
+
+  function supplyReadyIn() {
+    const r = ensureRetention();
+    return Math.max(0, (r.supply.lastClaimAt || 0) + SUPPLY_COOLDOWN_MS - Date.now());
+  }
+
+  function countRetentionClaimable() {
+    if (!state.player?.created) return 0;
+    const r = ensureRetention();
+    let n = 0;
+    if (r.streak.claimedDay !== getTodayDateKey()) n++;
+    if (supplyReadyIn() === 0) n++;
+    const wd = getWeeklyDefs();
+    wd.forEach((q) => { if (q.cur >= q.goal && !r.weekly.claimed[q.id]) n++; });
+    if (!r.weekly.allClaimed && wd.every((q) => r.weekly.claimed[q.id])) n++;
+    getAchievementDefs().forEach((q) => { if (q.cur >= q.goal && !r.ach[q.id]) n++; });
+    return n;
+  }
+
+  function announceRetentionOnLogin() {
+    if (!state.player?.created) return;
+    const r = ensureRetention();
+    if (!r.streak.isNewDay) return;
+    r.streak.isNewDay = false;
+    const day = r.streak.count;
+    const today = STREAK_REWARDS[day - 1];
+    showBanner(`🔥 연속 출석 ${day}일째! 오늘의 출석 보상 [${today.txt}]이 기다립니다 → 🎯 미션 > 🔥 출석·보급${day < 7 ? ` (7일차 개근 대박까지 ${7 - day}일!)` : " · 오늘은 7일차 대박!"}`, 7000, "ok");
+    updateMissionBadge();
+  }
+
+  function renderRetentionTab(tab, body) {
+    const r = ensureRetention();
+    const today = getTodayDateKey();
+    const btn = (attr, id, ok, claimed, lbl) =>
+      `<button class="m-mini ${claimed ? "eq" : ""}" ${attr}="${id}" ${(!ok || claimed) ? "disabled" : ""}>${claimed ? "완료" : ok ? "🎁 수령" : lbl}</button>`;
+    const row = (q, claimed, attr) => {
+      const done = q.cur >= q.goal;
+      const pct = Math.min(100, Math.round((q.cur / q.goal) * 100));
+      return `
+        <div class="gear-row" style="${done && !claimed ? "border-color:#facc15;background:rgba(250,204,21,0.14);" : ""}">
+          <div style="flex:1;min-width:0;">
+            <strong>${q.icon} ${q.title} (${Math.min(q.cur, q.goal).toLocaleString()}/${q.goal.toLocaleString()})</strong><br>
+            <small style="color:#fde047;">보상: ${q.gp ? `+${q.gp.toLocaleString()} 골드 · ` : ""}${q.txt}</small>
+            <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:4px;margin-top:4px;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#38bdf8,#facc15);border-radius:4px;"></div></div>
+          </div>
+          ${btn(attr, q.id, done, claimed, `${pct}%`)}
+        </div>`;
+    };
+
+    if (tab === "streak") {
+      const sDay = r.streak.count;
+      const claimedToday = r.streak.claimedDay === today;
+      const readyIn = supplyReadyIn();
+      const hh = Math.floor(readyIn / 3600000), mm = Math.floor((readyIn % 3600000) / 60000);
+      body.innerHTML = `
+        <div class="info-box" style="border-color:#f97316;background:linear-gradient(135deg,rgba(249,115,22,0.18),rgba(250,204,21,0.1));text-align:center;">
+          <div style="font-size:1.05rem;font-weight:900;color:#fdba74;">🔥 연속 출석 ${sDay}일째</div>
+          <small style="color:#fed7aa;">하루라도 빠지면 1일차로 돌아갑니다! 7일 개근 시 대박 보상 · 최고 기록 ${r.streak.best}일</small>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0;">
+          ${STREAK_REWARDS.map((s) => {
+            const past = s.day < sDay || (s.day === sDay && claimedToday);
+            const cur = s.day === sDay && !claimedToday;
+            return `<div style="border-radius:10px;padding:6px 2px;text-align:center;font-size:0.68rem;line-height:1.25;border:1px solid ${cur ? "#facc15" : "rgba(148,163,184,0.3)"};background:${past ? "rgba(34,197,94,0.18)" : cur ? "rgba(250,204,21,0.2)" : "rgba(15,23,42,0.6)"};${s.day === 7 ? "box-shadow:0 0 10px rgba(250,204,21,0.5);" : ""}">
+              <div style="font-weight:900;color:${cur ? "#fde047" : "#e2e8f0"};">${s.day}일</div>
+              <div style="font-size:1rem;">${past ? "✅" : s.day === 7 ? "🎁" : "📦"}</div>
+            </div>`;
+          }).join("")}
+        </div>
+        <div class="gear-row" style="${!claimedToday ? "border-color:#facc15;background:rgba(250,204,21,0.14);" : ""}">
+          <div style="flex:1;"><strong>📅 오늘(${sDay}일차) 출석 보상</strong><br><small style="color:#fde047;">+${STREAK_REWARDS[sDay - 1].gp.toLocaleString()} 골드 · ${STREAK_REWARDS[sDay - 1].txt}</small></div>
+          ${btn("data-ret-streak", "today", true, claimedToday, "")}
+        </div>
+        <div class="gear-row" style="${readyIn === 0 ? "border-color:#38bdf8;background:rgba(56,189,248,0.14);" : ""}">
+          <div style="flex:1;"><strong>⏳ 4시간마다 무료 보급 상자</strong><br><small style="color:#bae6fd;">${readyIn === 0 ? "지금 열 수 있습니다! (물약·정탄·주문서 랜덤)" : `다음 상자까지 ${hh}시간 ${mm}분 — 잊지 말고 다시 오세요!`}</small></div>
+          ${btn("data-ret-supply", "box", readyIn === 0, false, "⏳")}
+        </div>
+        <div class="info-box" style="font-size:0.78rem;color:#cbd5e1;">💡 출석·보급 상자·주간 도전·업적 보상은 🎯 버튼 배지 숫자로 알려 드립니다.</div>
+      `;
+    } else if (tab === "weekly") {
+      const defs = getWeeklyDefs();
+      const allDone = defs.every((q) => r.weekly.claimed[q.id]);
+      const now = new Date();
+      const daysLeft = 7 - ((now.getDay() + 6) % 7);
+      body.innerHTML = `
+        <div class="info-box" style="border-color:#38bdf8;">
+          <strong>📅 주간 도전 (${r.weekly.weekKey} 주)</strong> — 매주 월요일 00:00 초기화 · <strong style="color:#fde047;">${daysLeft}일 남음</strong><br>
+          <small>6개를 모두 수령하면 🎁 주간 올클리어 상자(✨보호서×1 · 📜×5 · 🛡️×5 · +3,000 골드)!</small>
+        </div>
+        ${defs.map((q) => row(q, Boolean(r.weekly.claimed[q.id]), "data-ret-week")).join("")}
+        <button class="m-btn gold" type="button" id="retWeekAllBtn" ${(!allDone || r.weekly.allClaimed) ? "disabled" : ""} style="margin-top:8px;">
+          ${r.weekly.allClaimed ? "✅ 이번 주 올클리어 상자 수령 완료" : allDone ? "🎁 주간 올클리어 상자 열기!" : `🎁 6개 모두 수령 시 주간 올클리어 상자 (${defs.filter((q) => r.weekly.claimed[q.id]).length}/6)`}
+        </button>
+      `;
+    } else {
+      const defs = getAchievementDefs();
+      const doneCnt = defs.filter((q) => r.ach[q.id]).length;
+      // 업적은 단계별로: 각 계열에서 다음 미수령 단계 + 이미 받은 단계 개수만 보여 깔끔하게
+      const groups = {};
+      defs.forEach((q) => { const g = q.id.split("_")[1]; (groups[g] = groups[g] || []).push(q); });
+      body.innerHTML = `
+        <div class="info-box" style="border-color:#a855f7;text-align:center;">
+          <strong style="color:#e9d5ff;">🏅 평생 업적 ${doneCnt} / ${defs.length} 달성</strong><br>
+          <small>단계를 깰수록 보상이 커집니다. 다음 단계가 바로 다음 목표!</small>
+        </div>
+        ${Object.values(groups).map((list) => {
+          const next = list.find((q) => !r.ach[q.id]);
+          const got = list.filter((q) => r.ach[q.id]).length;
+          if (!next) return `<div class="gear-row" style="opacity:0.7;"><div><strong>${list[0].icon} ${list[list.length - 1].title} 완료 👑</strong><br><small>모든 단계 달성 (${got}/${list.length})</small></div></div>`;
+          return row({ ...next, title: `${next.title} · ${got}/${list.length}단계` }, false, "data-ret-ach");
+        }).join("")}
+      `;
+    }
+
+    const grant = (gp, items, title) => grantMissionReward(gp, 0, items, title);
+    body.querySelectorAll("[data-ret-streak]").forEach((b) => {
+      b.onclick = () => {
+        if (r.streak.claimedDay === today) return;
+        r.streak.claimedDay = today;
+        const s = STREAK_REWARDS[r.streak.count - 1];
+        if (s.day === 7) launchEnchantFireworks("🔥 7일 연속 출석 개근 대박!! 🎁");
+        grant(s.gp, s.items, `${s.day}일차 출석 보상`);
+        openMissionModal("streak");
+      };
+    });
+    body.querySelectorAll("[data-ret-supply]").forEach((b) => {
+      b.onclick = () => {
+        if (supplyReadyIn() > 0) return;
+        r.supply.lastClaimAt = Date.now();
+        r.supply.opened = (r.supply.opened || 0) + 1;
+        const roll = Math.random();
+        const items = { hpPotion: 30 + Math.floor(Math.random() * 31), soulshot: 50 + Math.floor(Math.random() * 51) };
+        if (roll < 0.25) items.weaponScroll = 1;
+        if (roll < 0.25) items.armorScroll = 1;
+        const gp = 100 + Math.floor(Math.random() * 201);
+        if (roll < 0.08) { items.weaponScroll = 3; items.armorScroll = 3; launchEnchantFireworks("📦 보급 상자 대박! 주문서 묶음 획득!"); }
+        grant(gp, items, "4시간 보급 상자");
+        showBanner(`📦 보급 상자 개봉! +${gp} 골드 · ❤️${items.hpPotion} · ⚡${items.soulshot}${items.weaponScroll ? ` · 📜${items.weaponScroll} · 🛡️${items.armorScroll}` : ""} — 4시간 뒤 또 오세요!`, 6000, "ok");
+        openMissionModal("streak");
+      };
+    });
+    body.querySelectorAll("[data-ret-week]").forEach((b) => {
+      b.onclick = () => {
+        const q = getWeeklyDefs().find((x) => x.id === b.dataset.retWeek);
+        if (!q || q.cur < q.goal || r.weekly.claimed[q.id]) return;
+        r.weekly.claimed[q.id] = true;
+        grant(q.gp, q.items, q.title);
+        openMissionModal("weekly");
+      };
+    });
+    const allBtn = body.querySelector("#retWeekAllBtn");
+    if (allBtn) allBtn.onclick = () => {
+      if (r.weekly.allClaimed || !getWeeklyDefs().every((q) => r.weekly.claimed[q.id])) return;
+      r.weekly.allClaimed = true;
+      launchEnchantFireworks("🎁 주간 도전 올클리어!! 🎁");
+      grant(3000, { protectScroll: 1, weaponScroll: 5, armorScroll: 5 }, "주간 올클리어 상자");
+      openMissionModal("weekly");
+    };
+    body.querySelectorAll("[data-ret-ach]").forEach((b) => {
+      b.onclick = () => {
+        const q = getAchievementDefs().find((x) => x.id === b.dataset.retAch);
+        if (!q || q.cur < q.goal || r.ach[q.id]) return;
+        r.ach[q.id] = true;
+        launchEnchantFireworks(`🏅 업적 달성! [${q.title}]`);
+        grant(q.gp, q.items, `업적: ${q.title}`);
+        openMissionModal("ach");
+      };
+    });
+  }
+
   function getDailyMissionDefs() {
     const ms = ensureMissionState();
     const d = ms.daily;
     return [
-      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 골드 · ⚡정탄×30",             gp: 100, exp: 0,   items: { soulshot: 30 } },
+      { id: "d_login",  icon: "📅", title: "오늘의 출석 체크",               cur: d.login || 1,    goal: 1, rewardTxt: "+100 골드 · ⚡정탄×30 · ❤️빨간물약×50", gp: 100, exp: 0,   items: { soulshot: 30, hpPotion: 50 } },
       { id: "d_kill5",  icon: "👹", title: "필드 몬스터 5마리 처치",          cur: d.kills || 0,    goal: 5, rewardTxt: "+250 골드 · +350 EXP",              gp: 250, exp: 350, items: {} },
-      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 골드 · 💚포션×3",              gp: 150, exp: 0,   items: { hpPotion: 3 } },
+      { id: "d_loot5",  icon: "🎁", title: "전투 보상 / 전리품 5회 획득",     cur: d.loots || 0,    goal: 5, rewardTxt: "+150 골드 · ❤️빨간물약×30",        gp: 150, exp: 0,   items: { hpPotion: 30 } },
       { id: "d_upg1",   icon: "✨", title: "장비 인챈트 또는 병기 업그레이드", cur: d.upgrades || 0, goal: 1, rewardTxt: "+200 골드 · 📜무기서×1 🛡️갑옷서×1", gp: 200, exp: 0,   items: { weaponScroll: 1, armorScroll: 1 } },
       { id: "d_siege3", icon: "⚔️", title: "적 성 공성 또는 PvP 공격 3회",    cur: d.siegePvp || 0, goal: 3, rewardTxt: "+300 골드 · +500 EXP",              gp: 300, exp: 500, items: {} }
     ];
@@ -4568,7 +5060,7 @@ export function initMyWorld() {
     // 순차 잠금 + 실제 행동 검증: 이전 단계를 완료·수령해야 다음 단계가 열리고, 과거 기록으로 자동 완료되지 않음!
     return [
       { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
-      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · 💚포션×5", gp: 200, exp: 0, items: { hpPotion: 5 } },
+      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · ❤️빨간물약×50", gp: 200, exp: 0, items: { hpPotion: 50 } },
       { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
       { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
       { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
@@ -4584,6 +5076,9 @@ export function initMyWorld() {
     dailies.forEach((m) => { if (m.cur >= m.goal && !ms.daily.claimed[m.id]) cnt++; });
     if (dailies.every((m) => ms.daily.claimed[m.id]) && !ms.daily.allClearClaimed) cnt++;
     getBeginnerStepDefs().forEach((m) => { if (m.unlocked && m.cur >= m.goal && !ms.beginner.claimed[m.id]) cnt++; });
+    const gg = ensureGoldGoblinQuest();
+    getGoldGoblinQuestDefs().forEach((q) => { if (gg.caught >= q.goal && !gg.claimed[q.id]) cnt++; });
+    cnt += countRetentionClaimable();
     return cnt;
   }
 
@@ -4616,6 +5111,17 @@ export function initMyWorld() {
     });
     const body = $("missionModalBody");
     const ms = ensureMissionState();
+
+    if (tab === "goblin") {
+      renderGoldGoblinQuestTab(body);
+      $("missionModal").classList.add("open");
+      return;
+    }
+    if (tab === "streak" || tab === "weekly" || tab === "ach") {
+      renderRetentionTab(tab, body);
+      $("missionModal").classList.add("open");
+      return;
+    }
 
     if (tab === "daily") {
       const dailies = getDailyMissionDefs();
@@ -4661,7 +5167,7 @@ export function initMyWorld() {
           if (!allReady) return;
           ms.daily.allClearClaimed = true;
           launchEnchantFireworks("🏆 일일 미션 올클리어 달성!! 🏆");
-          grantMissionReward(500, 300, { weaponScroll: 3, armorScroll: 3, protectScroll: 1 }, "일일 미션 올클리어");
+          grantMissionReward(500, 300, { weaponScroll: 3, armorScroll: 3 }, "일일 미션 올클리어");
           openMissionModal("daily");
         };
       }
@@ -4819,12 +5325,12 @@ export function initMyWorld() {
             <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;" alt="HP 회복 빨간 물약" />
             <div>
               <strong>❤️ HP 회복 빨간 물약 — 보유: ${(p.consumables?.hpPotion || 0).toLocaleString()}개</strong><br>
-              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 50 골드)</small>
+              <small>사용 시 최대 HP의 45% 즉시 회복 (개당 5 골드 · 몬스터·레벨업·출석으로도 넉넉히 지급)</small>
             </div>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button class="m-mini" data-buy-hp="10">10개(500골드)</button>
-            <button class="m-mini" data-buy-hp="50">50개(2,500골드)</button>
+            <button class="m-mini" data-buy-hp="100">100개(500골드)</button>
+            <button class="m-mini" data-buy-hp="500">500개(2,500골드)</button>
           </div>
         </div>
         <div class="gear-row">
@@ -4894,7 +5400,7 @@ export function initMyWorld() {
       body.querySelectorAll("[data-buy-hp]").forEach((btn) => {
         btn.onclick = () => {
           const qty = Number(btn.dataset.buyHp);
-          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 골드
+          const cost = qty * 5; // HP 회복 빨간 물약 개당 5 골드 (넉넉히 · 적용자: Claude)
           if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
           state.gpBalance -= cost;
           queueGpDelta(-cost);
@@ -5017,7 +5523,7 @@ export function initMyWorld() {
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
             <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900골드)</button>
             <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900골드)</button>
-            <button class="m-mini" id="buyProtectBtn">✨ 보호서+1 (1,500골드)</button>
+            <button class="m-mini" id="buyProtectBtn" title="인챈트 실패 시 장비 파괴를 막는 희귀 주문서 · 하루 1장 한정">✨ 보호서+1 (20,000골드 · 하루 1장)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모)
@@ -5059,10 +5565,15 @@ export function initMyWorld() {
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
       $("buyProtectBtn").onclick = () => {
-        if (state.gpBalance < 1500) return showBanner("골드가 부족합니다 (1,500 골드 필요)");
-        state.gpBalance -= 1500;
-        queueGpDelta(-1500);
-        payLordTaxIfLandless(1500, "shop_tax");
+        // ✨ 보호 주문서 = 희귀 자원 (docs/MYWORLD_DEV_GUIDE.md "희귀 자원 정책"): 20,000 골드 · 하루 1장 한정
+        const PROTECT_PRICE = 20000;
+        const today = getTodayDateKey();
+        if (p.protectBuyDay === today) return showBanner("✨ 보호 주문서는 하루 1장만 구매할 수 있습니다. 내일 다시 오세요!");
+        if (state.gpBalance < PROTECT_PRICE) return showBanner(`골드가 부족합니다 (${PROTECT_PRICE.toLocaleString()} 골드 필요)`);
+        state.gpBalance -= PROTECT_PRICE;
+        queueGpDelta(-PROTECT_PRICE);
+        payLordTaxIfLandless(PROTECT_PRICE, "shop_tax");
+        p.protectBuyDay = today;
         p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
         SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
       };
@@ -6315,10 +6826,11 @@ export function initMyWorld() {
   // ============================================================
   const WORLD_BOSS_HOURS = [12, 20, 22];
   const WORLD_BOSS_ROSTER = [
-    { key: "dragon", name: "🔥 고대 흑룡 발라카스 (월드 보스)", maxHp: 5000000 },
-    { key: "barkan", name: "💀 파멸군주 바르칸 (월드 보스)", maxHp: 6000000 },
-    { key: "shadow_master", name: "🌑 심연의 그림자 군주 (월드 보스)", maxHp: 5500000 },
-    { key: "terraclash", name: "🌋 대지파괴자 테라클래시 (월드 보스)", maxHp: 4500000 }
+    { key: "troll_warlord", name: "❄️ 빙결 트롤 군주 (T10 레이드 보스)", maxHp: 4000000 },
+    { key: "terraclash", name: "🌋 대지파괴자 테라클래시 (T10 레이드 보스)", maxHp: 4500000 },
+    { key: "dragon", name: "🔥 고대 흑룡 발라카스 (T11 레이드 보스)", maxHp: 5000000 },
+    { key: "shadow_master", name: "🌑 심연의 그림자 군주 (T11 레이드 보스)", maxHp: 5500000 },
+    { key: "barkan", name: "💀 파멸군주 바르칸 (T12 최종 레이드 보스)", maxHp: 6000000 }
   ];
   let activeWorldBoss = null;
   let worldBossMarker = null;
@@ -6561,7 +7073,7 @@ export function initMyWorld() {
     { key: "power", icon: "⚔️", name: "최고 레벨", title: "최강자", unit: (v) => `LV.${Number(v).toLocaleString()}` },
     { key: "boss", icon: "🐉", name: "보스 딜량", title: "딜량왕", unit: (v) => `${Number(v).toLocaleString()} 딜` }
   ];
-  var SEASON_REWARD_TXT = ["50,000 골드 + 📜보호주문서 5", "30,000 골드 + 📜보호주문서 3", "15,000 골드 + 📜보호주문서 2"];
+  var SEASON_REWARD_TXT = ["50,000 골드 + ✨보호주문서 2", "30,000 골드 + ✨보호주문서 1", "15,000 골드 + ✨보호주문서 1"];
   // var: 초기화 순서와 무관하게(성·캐릭터 렌더가 먼저 호출돼도) 안전하게 참조
   var seasonBoard = null;
   var seasonChampions = new Map(); // user_id -> { rank, title, cats[] }
@@ -7411,14 +7923,9 @@ export function initMyWorld() {
   $("slotHeal").onclick = () => {
     if (!state.player) return;
     if ((state.player.consumables.hpPotion || 0) <= 0) {
-      if (state.gpBalance >= 40) {
-        state.gpBalance -= 40;
-        state.player.consumables.hpPotion = 5;
-        showBanner("💚 HP 포션 5개를 40 골드로 보급했습니다!");
-      } else {
-        showBanner("포션과 골드가 부족합니다.");
-        return;
-      }
+      // 빨간 물약이 떨어지면 무료 긴급 보급 (인플레이션 무관 소모품)
+      state.player.consumables.hpPotion = 30;
+      showBanner("❤️ 빨간 물약 30개 무료 긴급 보급!");
     }
     const d = calcDerivedStats(state.player, isInGpsLocalBuff());
     state.player.consumables.hpPotion -= 1;
@@ -7503,6 +8010,16 @@ export function initMyWorld() {
     updateBannerDefault();
     if (isInGpsLocalBuff()) {
       showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
+    }
+    setTimeout(() => announceRetentionOnLogin(), 4200);
+    setInterval(() => updateMissionBadge(), 60000); // 보급 상자 4시간 타이머 등 배지 갱신
+    // ❤️ 빨간 물약 대방출 기념 1회 선물 (기존 유저 포함)
+    if (state.player && !state.player.redPotionGift1) {
+      state.player.redPotionGift1 = true;
+      if (!state.player.consumables) state.player.consumables = {};
+      state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + 200;
+      setTimeout(() => showBanner("❤️ 빨간 물약 대방출! 선물로 빨간 물약 200개가 지급되었습니다!", 6000, "ok"), 2500);
+      saveLocal();
     }
     preloadCoreSprites();
     setInterval(gameTick, 90);

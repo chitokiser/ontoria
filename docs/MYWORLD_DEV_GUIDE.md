@@ -185,7 +185,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 4. **무기 마법서 · 갑옷 마법서 분리 인챈트 (`+0` → `+15`) & 안전 강화/파괴 규칙:**
    - **무기(`weapon`):** **📜 무기 마법서** 사용 · **안전 인챈트 `+5`까지 100% 성공** · `+6`부터 확률 점차 하락(`65% → 4%`), **실패 시 무기 파괴(증발)**!
    - **갑옷/방어구(`armor`, `helmet`, `ring`):** **🛡️ 갑옷 마법서** 사용 · **안전 인챈트 `+3`까지 100% 성공** · `+4`부터 확률 점차 하락(`65% → 3%`), **실패 시 장비 파괴(증발)**!
-   - 보호 주문서 사용 시 파괴를 방지하며, 장착 중이 아닌 불필요한 장비는 인벤토리에서 **상점 매각(`GP` 환급)** 할 수 있습니다.
+   - **✨ 보호 주문서**를 체크하고 인챈트하면, 안전 구간을 넘긴 강화가 실패해도 **장비가 파괴되지 않고 현재 강화 수치를 그대로 유지**합니다(주문서 1장 소모, 성공해도 소모). 안전 구간 이내 강화에는 소모되지 않습니다. 희귀 자원이므로 **6.1 희귀 자원 정책**을 반드시 따를 것. 장착 중이 아닌 불필요한 장비는 인벤토리에서 **상점 매각(`GP` 환급)** 할 수 있습니다.
 5. **사망 패널티 & 마정석 10개 즉시 부활:**
    - 유저 사망(HP 0) 시 **레벨에 비례하여 경험치가 하락**합니다(`5% + Lv × 1.5%`, 최대 `35%`).
    - 사망 모달에서 **💎 마정석 10개**를 소모해 제자리 즉시 부활(HP/MP 100%)하거나, 무료로 영지 외곽 귀환 부활(HP 50%)을 선택할 수 있습니다.
@@ -193,7 +193,26 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
    - 레벨업 시 기본 능력치가 자동 상승합니다(`ATK +22/Lv`, `DEF +8/Lv`, `HP +130/Lv`, `MP +40/Lv`) + 자유 스탯 `+5`.
    - `⚔️ RPG 모달 → 🚩 깃발/리셋` 탭에서 **성 깃발 이미지 직접 업로드(64×64 최적화) 또는 프리셋 6종 교체**와 **게임 전체 리셋** 기능을 제공합니다.
 7. **몬스터 처치 드롭 테이블:**
-   - 💚 HP 포션 (`38%`), 🪙 GP 토큰 보너스 (`34%`), 💎 마정석 (`35%`), 📜 무기 마법서 (`22%`), 🛡️ 갑옷 마법서 (`22%`), ✨ 보호 주문서 (`T2+ 8~18%`), ⚔️ 티어별 장비 아이템 (`12~27%`)
+   - 💚 HP 포션 (`38%`), 🪙 GP 토큰 보너스 (`34%`), 💎 마정석 (`35%`), 📜 무기 마법서 (`22%`), 🛡️ 갑옷 마법서 (`22%`), ✨ 보호 주문서 (`T5+ 1~6%`, 6.1 정책), ⚔️ 티어별 장비 아이템 (`12~27%`)
+
+
+### 6.1 💎✨ 희귀 자원 정책 (Rare Resource Policy) — 모든 개발자 필수 준수
+
+> 2026-12-04 운영자 지시로 확정 (정리: Claude). **💎 마정석**과 **✨ 보호 주문서**는 게임 경제의 핵심 희소 자원이다.
+> 새 퀘스트·이벤트·상점·보상을 추가할 때 이 두 자원을 함부로 넣지 말 것. 넣어야 한다면 아래 한도를 지키고, 이 표와 변경 이력에 기록할 것.
+
+| 자원 | 용도 (가치) | 허용 획득처 · 한도 | 금지 |
+|---|---|---|---|
+| 💎 **마정석** | 즉시 부활(10개) · 공성 병기 제작 비용 | ① 필드 몬스터 드롭(`territory-engine.js` `rollMonsterDrop` 3번) ② 황금 고블린 처치 1~2개(몬스터) ③ 월드 보스 레이드 순위 보상(`stoneReward`, 서버 RPC) | 퀘스트·출석·보급 상자·업적·주간 도전·시즌 랭킹 보상, 상점 판매, 무료 선물 |
+| ✨ **보호 주문서** | 인챈트 실패 시 장비 파괴 방지 (고강화의 생명줄) | ① 시작 1장 ② 몬스터 드롭 **T5 이상, 1%→T12 약 6%, 항상 1장** ③ 상점 **20,000 골드 · 하루 1장 한정**(`protectBuyDay`) ④ 대형 마일스톤만: 7일 연속 출석 7일차 1장 · 주간 올클리어 상자 1장 · 황금 고블린 15/30마리 1/2장 · 평생 업적 상위 단계 1~3장 · 황금 고블린 처치 5% 확률 1장 · 주간 시즌 랭킹 1/2/3위 2/1/1장 | 일일 미션(올클리어 포함)·4시간 보급 상자·주간 개별 도전 보상, 반복 가능한 저가 상점 판매, 확률 25% 이상 드롭 |
+| ❤️ 빨간 물약 · ⚡ 정탄 · 📜 무기서 · 🛡️ 갑옷서 | 일반 소모품 | 넉넉히 지급해도 됨 (퀘스트 보상의 기본 재료) | — |
+| 🪙 골드 | 경제 화폐 (인플레이션 주의) | 퀘스트 보상은 소량 위주 | 대량 무상 지급 |
+
+**체크리스트 (보상 추가 시):**
+- [ ] 보상 목록에 `magicStone`이 들어가 있지 않은가? (사냥·보스 외 금지)
+- [ ] `protectScroll`은 위 허용처의 "대형 마일스톤"에 해당하는가? 1회 지급량 1~3장 이내인가?
+- [ ] 반복 보상(일일·4시간·주간 개별)에 보호 주문서를 넣지 않았는가?
+- [ ] 변경 시 이 표와 **9.1 변경 이력**을 함께 갱신했는가?
 
 ---
 
@@ -213,66 +232,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 성 (Castle) | `../assets/images/towers/중세 판타지 성채 게임 아이콘.png` | 영지 중앙 캐슬 |
 | 경비대 (Guard) | `../assets/images/knight/_PNG/1_KNIGHT/` | `Knight_01__IDLE/WALK/ATTACK_000~009.png` |
 | 항구 & 무역선 | `../assets/images/worldmap/shops/dock.png`, `ship/1~4.png` | 해안 영지 무역 |
-| 몬스터 (T1~T12 · 23종) | `../assets/images/worldmap/monsters/{goblin,kobold,orc,orc2,orc3,pirate,pirate2,pirate3,skeleton,zombie1,Zombie3,terraclash,dragon_black,shadow_master,barkan,openmmo/*}/`, `../assets/images/worldmap/troll/PNG/Animation/Troll{1,2,3}/` | 12티어 전 몬스터 스프라이트 (아래 7.1 도감 참조) |
-
-### 7.1 📖 12티어(T1~T12) 몬스터 도감 · 전투 스탯 · 보상 사양서 (개발자 공유용)
-
-> **기준 소스:** `assets/js/myworld/territory-engine.js` (`MONSTER_TEMPLATES`, `TIER_MONSTERS`, `DROP_GEAR_BY_TIER`, `rollMonsterDrop`, `AI_CASTLE_HP_BY_TIER`, `AI_CASTLE_DEFENSE_BY_TIER`)  
-> **참고 원천:** `https://github.com/Julian-adv/OpenMMO` (`data-src/monsters.csv` & 공식 몬스터 렌더)  
-> **안전지대 규칙:** 모든 캐슬 중심 반경 **100m (`CASTLE_SAFE_RADIUS_M = 100`)** 이내에는 몬스터 스폰·추격·접근·공격이 전면 차단됩니다.
-
-#### (1) 전체 몬스터 23종 도감 (T1 ~ T12)
-
-| 티어 | 코드 ID | 몬스터명 | 권장 레벨 | HP | ATK | DEF | EXP | 처치 골드 | 보너스 골드 토큰 | 에셋 경로 (상대경로 `../assets/images/`) |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **T1** | `goblin` | T1 고블린 척후병 | Lv.1~5 | 4,500 | 280 | 70 | 140 | 12 | ~20 | `worldmap/monsters/goblin/` (6f) |
-| **T1** | `kobold` | T1 코볼트 약탈자 | Lv.1~5 | 5,800 | 330 | 90 | 170 | 15 | ~20 | `worldmap/monsters/kobold/` (6f) |
-| **T2** | `hobgoblin` | T2 홉고블린 투사 | Lv.6~10 | 9,500 | 460 | 140 | 230 | 20 | ~34 | `worldmap/monsters/openmmo/hobgoblin/` (OpenMMO) |
-| **T2** | `skeleton` | T2 해골 병사 | Lv.6~10 | 11,500 | 520 | 165 | 260 | 24 | ~34 | `worldmap/monsters/skeleton/` (6f OpenMMO 3D) |
-| **T3** | `orc` | T3 오크 전사 | Lv.11~15 | 18,000 | 720 | 250 | 340 | 30 | ~52 | `worldmap/monsters/orc/` (6f) |
-| **T3** | `gnoll` | T3 놀 추적자 | Lv.11~15 | 21,000 | 810 | 285 | 380 | 35 | ~52 | `worldmap/monsters/openmmo/gnoll/` (OpenMMO) |
-| **T4** | `floating_eye` | T4 부유 눈 | Lv.16~20 | 30,000 | 1,050 | 390 | 480 | 42 | ~74 | `worldmap/monsters/openmmo/floating_eye/` (OpenMMO) |
-| **T4** | `pirate` | T4 해적 돌격대 | Lv.16~20 | 34,000 | 1,150 | 430 | 530 | 48 | ~74 | `worldmap/monsters/pirate/` (6f) |
-| **T5** | `forgotten_dead` | T5 잊혀진 망자 | Lv.21~25 | 48,000 | 1,480 | 560 | 650 | 58 | ~102 | `worldmap/monsters/zombie1/animation/` (4~8f) |
-| **T5** | `bugbear` | T5 버그베어 집행자 | Lv.21~25 | 54,000 | 1,620 | 620 | 720 | 66 | ~102 | `worldmap/monsters/openmmo/bugbear/` (OpenMMO) |
-| **T6** | `pirate2` | T6 해적 선장 | Lv.26~30 | 74,000 | 2,050 | 790 | 860 | 78 | ~138 | `worldmap/monsters/pirate2/` (6f) |
-| **T6** | `orc2` | T6 오크 대장 | Lv.26~30 | 82,000 | 2,220 | 860 | 940 | 88 | ~138 | `worldmap/monsters/orc2/` (6f) |
-| **T7** | `thief_king` | T7 도적왕 | Lv.31~35 | 112,000 | 2,750 | 1,080 | 1,120 | 105 | ~185 | `worldmap/monsters/pirate3/` (6f) |
-| **T7** | `cursed_miner` | T7 저주받은 광부 망령 | Lv.31~35 | 124,000 | 2,950 | 1,160 | 1,220 | 118 | ~185 | `worldmap/monsters/Zombie3/animation/` (4~8f) |
-| **T8** | `ogre` | T8 오우거 군주 | Lv.36~40 | 165,000 | 3,600 | 1,450 | 1,450 | 140 | ~245 | `worldmap/monsters/openmmo/ogre/` (OpenMMO) |
-| **T8** | `orc3` | T8 강철 오크 군주 | Lv.36~40 | 182,000 | 3,880 | 1,560 | 1,580 | 156 | ~245 | `worldmap/monsters/orc3/` (6f) |
-| **T9** | `troll_warrior` | T9 전투 트롤 | Lv.41~45 | 240,000 | 4,650 | 1,900 | 1,850 | 185 | ~325 | `worldmap/troll/PNG/Animation/Troll2/` (10f) |
-| **T9** | `troll` | T9 거대 트롤 | Lv.41~45 | 265,000 | 4,980 | 2,050 | 2,020 | 205 | ~325 | `worldmap/troll/PNG/Animation/Troll1/` (10f) |
-| **T10 (Boss)** | `troll_warlord` | T10 빙결 트롤 군주 | Lv.46~50 | 350,000 | 5,950 | 2,480 | 2,400 | 245 | ~430 | `worldmap/troll/PNG/Animation/Troll3/` (10f, walk=`Run_`) |
-| **T10 (Boss)** | `terraclash` | T10 테라클래시 | Lv.46~50 | 390,000 | 6,400 | 2,680 | 2,650 | 275 | ~430 | `worldmap/monsters/terraclash/` (6f) |
-| **T11 (Boss)** | `dragon` | T11 고대 드래곤 | Lv.51~55 | 520,000 | 7,600 | 3,200 | 3,200 | 330 | ~580 | `worldmap/monsters/dragon_black/` (8f 3D) |
-| **T11 (Boss)** | `shadow_master` | T11 그림자 군주 | Lv.51~55 | 600,000 | 8,300 | 3,520 | 3,600 | 380 | ~580 | `worldmap/monsters/shadow_master/` (6f) |
-| **T12 (최종 Boss)** | `barkan` | T12 바르칸 군주 | Lv.56+ | 850,000 | 10,500 | 4,400 | 4,800 | 500 | ~850 | `worldmap/monsters/barkan/` (6f) |
-
-#### (2) 티어별 아이템 · 장비 드롭 풀 (`rollMonsterDrop`)
-
-| 티어 | HP 물약 | 💎 마정석 (사냥 전용) | 📜 무기/갑옷 마법서 | 🛡️ 보호 주문서 | 티어 전용 장비 드롭 풀 (`DROP_GEAR_BY_TIER`) | 보스 희귀 16종 추가 확률 |
-|---|---|---|---|---|---|---|
-| **T1** | 1개 (37%) | 1개 (31%) | 각 1장 (19%) | - | `leather_boots`, `leather_gloves`, `moon_earring` | - |
-| **T2** | 1개 (40%) | 1개 (36%) | 각 1장 (22%) | - | `winged_helm`, `silver_necklace`, `wooden_shield` | - |
-| **T3** | 1개 (43%) | 1개 (40%) | 각 1장 (24%) | 1장 (9%) | `iron_leggings`, `wooden_shield`, `winged_helm` | - |
-| **T4** | 1개 (46%) | 2개 (45%) | 각 1장 (27%) | 1장 (13%) | `hunter_bow`, `silver_halberd`, `iron_leggings` | - |
-| **T5** | 2개 (49%) | 2개 (50%) | 각 1장 (30%) | 1장 (17%) | `hunter_bow`, `silver_halberd`, `raven_shield` | - |
-| **T6** | 2개 (52%) | 3개 (55%) | 각 2장 (33%) | 1장 (21%) | `paladin_plate`, `raven_shield`, `plate_greaves` | - |
-| **T7** | 2개 (55%) | 3개 (60%) | 각 2장 (36%) | 1장 (25%) | `paladin_plate`, `plate_greaves`, `wool_cape`, `cross_belt` | - |
-| **T8** | 2개 (58%) | 4개 (64%) | 각 2장 (38%) | 1장 (29%) | `rune_earring`, `plate_gauntlets`, `ruby_ring`, `cross_belt` | - |
-| **T9** | 3개 (61%) | 4개 (69%) | 각 2장 (41%) | 1장 (33%) | `valkyrie_boots`, `shadow_cloak`, `earth_amulet`, `flame_lance` | - |
-| **T10** | 3개 (64%) | 5개 (74%) | 각 3장 (44%) | 1장 (37%) | `flame_lance`, `elven_longbow`, `valhalla_crown`, `shadow_cloak`, `earth_amulet` | **6%** (`isBoss`) |
-| **T11** | 3개 (67%) | 5개 (79%) | 각 3장 (47%) | 2장 (41%) | `dragon_slayer`, `valhalla_bow`, `aegis_armor`, `mirror_shield` | **9%** (`isBoss`) |
-| **T12** | 3개 (70%) | 6개 (84%) | 각 3장 (50%) | 2장 (45%) | `dragon_slayer`, `valhalla_bow`, `aegis_armor`, `mirror_shield`, `imperial_signet` | **14%** (`isBoss`) |
-
-#### (3) 영지 티어 해금 및 AI 성 스탯 규칙
-- **영지 해금:** 보유 영지가 `N`개일 때 다음 AI 영지 티어는 `min(12, N + 1)` (`getNextAiTier`), 내 영지 리스폰 티어는 `min(12, max(1, N))` (`getOwnedTerritoryMonsterTier`).
-- **AI 성 기본 체력 (`AI_CASTLE_HP_BY_TIER`):** T1 `120,000` → T6 `680,000` → T10 `1,780,000` → T12 `2,800,000` (2번째 점령부터 `(보유수+1)²` 제곱 스케일링 적용).
-- **신규 몬스터 추가 시 개발자 체크리스트:**
-  1. `assets/images/worldmap/monsters/<id>/`에 투명 PNG 프레임 배치 (0-padding 여부 `pad`, 시작 번호 `start` 일치 필수).
-  2. `territory-engine.js`의 `MONSTER_TEMPLATES` 및 `TIER_MONSTERS[tier]`에 등록.
-  3. 배포 전 `node` 스크립트로 `getSpriteFrameUrl()` 전체 프레임 파일 존재 여부(`Missing: 0`) 검증 후 본 도감 표 동기화.
+| 몬스터 (T1~T5) | `../assets/images/worldmap/monsters/{goblin,kobold,orc,orc2,pirate,skeleton,terraclash,dragon,barkan}/` | 티어별 애니메이션 |
 
 ---
 
@@ -303,6 +263,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 - [ ] **영지 점령 · 몬스터 티어 · PvP 규칙:** 첫 점령 지급 자원, 티어 상승 기준, 타 유저 영지 점령 시 자원 귀속 규칙 변경 시 → **섹션 4** 갱신
 - [ ] **시설 한도 · GP 비용 · 돈나무 진화 공식:** 영지당 최대 수량, 건설 GP, 분당 수익, 돈나무 1~11단계 임계값/배율 변경 시 → **섹션 5** 갱신
 - [ ] **OpenMMO RPG · 인챈트 정책:** 클래스, 레벨업 스탯 포인트, 장비 카탈로그, 인챈트 성공 확률/비용/하락 규칙 변경 시 → **섹션 6** 갱신
+- [ ] **희귀 자원(💎 마정석 · ✨ 보호 주문서) 획득처 추가/변경 시:** → **섹션 6.1 희귀 자원 정책** 한도 확인 및 표 갱신
 - [ ] **에셋 · DB 스키마:** 이미지/스프라이트 경로 변경 또는 Supabase 테이블/RPC 변경 시 → **섹션 7, 8** 갱신
 - [ ] **변경 이력 기록:** 아래 **9.1 변경 이력(Changelog)** 표에 날짜, 버전, 변경 항목, 변경 전/후 요약, 수정 파일 기록
 
@@ -386,8 +347,10 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-04 | `v0.134` | 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 | 안전지대 부활 후 몬스터에게 재차 사망하는 문제 해결: **캐슬 중심 반경 100m(`CASTLE_SAFE_RADIUS_M = 100`)** 이내 몬스터 스폰·추격·접근·공격 전면 차단 + 내/동맹 캐슬 100m 에메랄드 안전지대 원형 표시 + 부활 시 주변 몬스터 즉시 120m 밖 밀어내기 적용 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.136` | 전 몬스터 23종 12티어(T1~T12) 체계 전면 개편 | 기존 5티어 체계를 **12티어(T1~T12)**로 세분화하여 23종 전 몬스터 재배치(T1~T11 각 2종 + T12 최종 보스 `바르칸 군주`) · 티어별 HP(`4.5K→850K`), ATK(`280→10,500`), DEF(`70→4,400`), EXP(`140→4,800`), 처치 골드(`12→500`), 보너스 골드 토큰(`20→850`), 마정석·강화서·보호서·단계별 장비 드롭 풀(`DROP_GEAR_BY_TIER` 1~12) 및 AI 캐슬 HP/수비대/이름표 색상(`t1~t12`) 전면 연동 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.137` | 선착순 독점 선전포고 & 길드 합동 공성권 (안 A) | ① Supabase `myworld_war_declarations` + Realtime + `myworld_declare_war` / `myworld_clear_war_declaration` RPC 구축 ② **선착순 독점 공성권(준비 10분 + 공성 30분):** 이미 선전포고·공성 중인 성에는 타 유저/타 길드의 중복 선전포고·공격·병기 소환 차단(`🔒 공성중 MM:SS` 표시) ③ **같은 길드원 합동 공성 공유:** 선전포고자와 같은 길드원은 동일 타이머를 공유해 함께 공성 및 병기 소환 가능 ④ 30분 만료 또는 점령 완료 시 잠금 자동 해제 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_war_declarations` |
+| 2026-12-04 | `v0.139` | 레이드급 보스 5종(T10~T12) 일반 필드 상시 스폰 제외 · 정시 레이드 전용화 | `ensureTileMonsters()`에서 `isBoss: true` 레이드 보스 5종(`빙결 트롤 군주`, `테라클래시`, `고대 드래곤`, `그림자 군주`, `바르칸 군주`)의 일반 필드 상시 스폰을 차단하고, **매일 12:00 · 20:00 · 22:00 정시 월드 보스 레이드(`WORLD_BOSS_ROSTER`)**로만 출현하도록 통합 (T10~T12 일반 필드는 최상위 일반 몬스터인 T9 전투/거대 트롤이 순찰) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.135` | 🧭 오른쪽 도구 버튼 18개 → 7개로 묶기 (적용자: Claude) | 비슷한 기능끼리 버튼 하나로 묶고 열린 창 위에 탭 줄 표시 — 🏰 영지(영지 관리·내 영지 목록·소환/귀환) · ⚔️ 캐릭터(캐릭터·거래소) · 🎯 퀘스트(미션·보스 레이드·시즌 랭킹) · 🤝 대인(길드·현상수배·전투 기록) · ⚙️ 설정 메뉴(GPS·지도·효과음·가이드). ✕ 나가기 · 📍 내 위치는 그대로. 숨긴 버튼은 DOM에 남겨 기존 로직 무변경, 숨긴 버튼 알림은 대표 버튼의 주황 점 배지로 표시 | `assets/js/myworld/dock-groups.js`, `games/worldmap.html` |
-| 2026-12-04 | `v0.138` | 💰 황금 고블린 & 신규 퀘스트 (적용자: Claude) | ① 필드 일반 몬스터 처치 시 **5%** 확률(3분 쿨다운)로 내 근처 18~28m에 `✨ 황금 고블린` 출현 — 금빛 스프라이트·남은 시간 이름표(⏱20s, 6초 이하 빨간 깜빡임) ② 플레이어가 45m 안에 오면 반대쪽으로 지그재그 도주(11 km/h, 도보 20 km/h보다 느림), 맞으면 0.7초 비틀 ③ **20초 안에 처치** 시 2,000~4,000 골드 + 💎마정석 3~6 (+25% 보호 주문서 1) · 놓치면 연기와 함께 사라짐 ④ 신규 퀘스트 `🎯 미션 > 🌟 황금 고블린`: 누적 포획 1·5·15·30마리 단계 보상(최대 20,000 골드 · 💎40 · ✨5), 미션 배지 연동 (`missionState.goldGoblin`) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-04 | `v0.138` | 💰 황금 고블린 & 신규 퀘스트 (적용자: Claude) | ① 필드 일반 몬스터 처치 시 **5%** 확률(3분 쿨다운)로 내 근처 18~28m에 `✨ 황금 고블린` 출현 — 금빛 스프라이트·남은 시간 이름표(⏱20s, 6초 이하 빨간 깜빡임) ② 플레이어가 45m 안에 오면 반대쪽으로 지그재그 도주(11 km/h, 도보 20 km/h보다 느림), 맞으면 0.7초 비틀 ③ **20초 안에 처치** 시 2,000~4,000 골드 + 💎마정석 1~2 (+5% 보호 주문서 1) · 놓치면 연기와 함께 사라짐 ④ 신규 퀘스트 `🎯 미션 > 🌟 황금 고블린`: 누적 포획 1·5·15·30마리 단계 보상(최대 20,000 골드 · 📜8 · 🛡️8 · ✨5, 마정석 없음), 미션 배지 연동 (`missionState.goldGoblin`) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
 | 2026-12-04 | `v0.138` | ❤️ 빨간 물약(HP 회복) 대방출 (적용자: Claude) | 인플레이션과 무관한 소모품이라 넉넉히 지급 — ① 몬스터 드롭: T1 75% 2~4개 → T12 95% 6~8개 ② 신규 캐릭터 시작 100개 ③ 레벨업마다 +20 ④ 일일 출석 +50 · 전리품 미션 +30 · 초보자 STEP2 +50 ⑤ 황금 고블린 포획 +30 ⑥ 바닥나면 무료 긴급 보급 30개(기존: 40골드에 5개) ⑦ 상점가 개당 50 → 5 골드(100개 500골드 / 500개 2,500골드) ⑧ 기존 유저 포함 1회 선물 200개(`redPotionGift1`, 서버 extra_state 저장) | `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `rpg-system.js` |
-| 2026-12-04 | `v0.138` | 🔁 재접속 유도 퀘스트 4종 (적용자: Claude) | `🎯 미션 & 퀘스트` 창 탭 6개로 확장 — ① **🔥 7일 연속 출석**: 날마다 커지는 보상, 하루라도 빠지면 1일차 리셋, 7일차 개근 대박(✨×3 · 💎×15 · ❤️×100 · 1,500골드), 접속 시 "연속 N일째" 안내 ② **⏳ 4시간마다 무료 보급 상자**: 물약·정탄 + 랜덤 마정석·주문서(8% 보호서 대박), 남은 시간 표시 ③ **📅 주간 도전 6종**(5일 접속·몬스터 200·전리품 120·영지 3·인챈트 10·황금 고블린 2, 매주 월요일 초기화) + 주간 올클리어 상자 ④ **🏅 평생 업적 21단계**(몬스터 학살자 Ⅰ~Ⅴ · 정복왕 · 성장의 길 · 장인의 손길 · 황금 수집가 · 개근왕) — 다음 단계만 보여 줘 늘 다음 목표가 보이게 ⑤ 받을 보상은 🎯 배지 숫자에 합산(1분마다 갱신). 인플레이션 방지를 위해 보상은 소모품 위주 · 골드 소량. 상태는 `missionState.retention`(서버 extra_state 동기화) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-04 | `v0.138` | 🔁 재접속 유도 퀘스트 4종 (적용자: Claude) | `🎯 미션 & 퀘스트` 창 탭 6개로 확장 — ① **🔥 7일 연속 출석**: 날마다 커지는 보상, 하루라도 빠지면 1일차 리셋, 7일차 개근 대박(✨×3 · 📜×3 · 🛡️×3 · ❤️×100 · 1,500골드), 접속 시 "연속 N일째" 안내 ② **⏳ 4시간마다 무료 보급 상자**: 물약·정탄 + 랜덤 주문서(8% 보호서 대박), 남은 시간 표시 ③ **📅 주간 도전 6종**(5일 접속·몬스터 200·전리품 120·영지 3·인챈트 10·황금 고블린 2, 매주 월요일 초기화) + 주간 올클리어 상자 ④ **🏅 평생 업적 21단계**(몬스터 학살자 Ⅰ~Ⅴ · 정복왕 · 성장의 길 · 장인의 손길 · 황금 수집가 · 개근왕) — 다음 단계만 보여 줘 늘 다음 목표가 보이게 ⑤ 받을 보상은 🎯 배지 숫자에 합산(1분마다 갱신). 인플레이션 방지를 위해 보상은 소모품 위주 · 골드 소량 · 💎마정석은 퀘스트 보상에서 제외(사냥 전용 희소 자원). 상태는 `missionState.retention`(서버 extra_state 동기화) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-04 | `v0.138` | 💎✨ 희귀 자원 정책 확정 · 보호 주문서 하향 (적용자: Claude) | 운영자 지시: 마정석·보호 주문서는 희귀템 — **섹션 6.1 희귀 자원 정책** 신설. 마정석: 퀘스트·출석·보급·업적·시즌 보상에서 전면 제외(사냥·보스 전용), 황금 고블린 3~6 → 1~2. 보호 주문서: 몬스터 드롭 T3+ 최대 45%·2장 → **T5+ 1~6%·1장**, 상점 1,500골드 무제한 → **20,000골드·하루 1장**, 시작 3 → 1장, 일일 올클리어·보급 상자·주간 개별 도전에서 제외, 출석 7일차/주간 올클리어 각 1장, 업적·고블린 단계 상위만 1~3장, 고블린 처치 25% → 5%, 시즌 랭킹 5/3/2 → 2/1/1(SQL) | `docs/MYWORLD_DEV_GUIDE.md`, `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `rpg-system.js`, `supabase/myworld_season_ranking.sql` |
 
