@@ -517,6 +517,18 @@ export const MAX_SHIPS_PER_HARBOR = 20;
 export const TRADE_SHIP_COST_GP = 3000;
 export const FISHING_BOAT_COST_GP = 1800;
 export const MAX_CASTLE_LEVEL = 10;
+// 레벨별 건물 이미지 (Lv1~10, Kenney Castle Kit CC0 렌더) — 적용자: Claude (v0.141)
+//  kind: "castle" | "archer" | "cannon"  →  assets/images/worldmap/levels/{kind}_lv{N}.webp
+export function getLevelBuildingImage(kind, level = 1) {
+  const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
+  return `${IMG_ROOT}worldmap/levels/${kind}_lv${lv}.webp`;
+}
+// 레벨이 오를수록 지도 아이콘도 조금씩 커지도록 (Lv1 = 1.0 → Lv10 = maxScale)
+export function getLevelBuildingScale(level = 1, maxScale = 1.3) {
+  const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
+  return 1 + (maxScale - 1) * (lv - 1) / 9;
+}
+
 
 export function getCastleUpgradeCostGp(castleLevel = 1) {
   if (castleLevel >= MAX_CASTLE_LEVEL) return 0;

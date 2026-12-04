@@ -22,8 +22,9 @@ import {
   findSafeLandPoint,
   setTileTerrainOverride,
   getWaterDepthAt,
-  WATER_DEPTH
-} from "./tile-math.js?v=depth1";
+  WATER_DEPTH,
+  setWaterDataStore
+} from "./tile-math.js?v=water1";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -58,6 +59,8 @@ import {
   TRADE_SHIP_COST_GP,
   FISHING_BOAT_COST_GP,
   MAX_CASTLE_LEVEL,
+  getLevelBuildingImage,
+  getLevelBuildingScale,
   getCastleUpgradeCostGp,
   upgradeCastleOnTile,
   buildBoatAtHarbor,
@@ -93,7 +96,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js";
+} from "./territory-engine.js?v=0.141";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -198,6 +201,31 @@ export function initMyWorld() {
   };
   let currentLayerKey = "street";
   mapLayers.street.addTo(map);
+
+  // 수로 데이터 공유 캐시 (Supabase myworld_tile_water) — Overpass 의존 감소 · 적용자: Claude (v0.141)
+  if (isConfigured && supabase) {
+    let waterStoreOff = false;
+    setWaterDataStore({
+      getMany: async (keys) => {
+        if (waterStoreOff) return [];
+        const { data, error } = await supabase.rpc("myworld_tile_water_get", { p_keys: keys });
+        if (error) {
+          if (error.code === "PGRST202" || error.code === "42883") waterStoreOff = true; // SQL 미배포
+          throw error;
+        }
+        return data || [];
+      },
+      put: async (key, patch) => {
+        if (waterStoreOff || !state.authenticated) return;
+        const { error } = await supabase.rpc("myworld_tile_water_put", {
+          p_key: key,
+          p_terrain: patch.terrain ?? null,
+          p_paths: patch.paths ?? null
+        });
+        if (error && (error.code === "PGRST202" || error.code === "42883")) waterStoreOff = true;
+      }
+    });
+  }
 
   // Runtime state
   const ADMIN_EMAILS = ["daguri75@gmail.com"];
@@ -1663,6 +1691,7 @@ export function initMyWorld() {
     const castleLabelText = terr.cityName
       ? `${terr.isCapital ? "👑 " : "🏙️ "}${terr.cityName} · Lv.${terr.castleLevel || 1}`
       : badgeText;
+    const castleLvImg = Math.max(1, Math.min(MAX_CASTLE_LEVEL, terr.castleLevel || 1));
     const castleHtml = `
       <div class="wm-marker castle-marker">
         ${seasonCastleFlag(terr.ownerId)}
@@ -1670,7 +1699,7 @@ export function initMyWorld() {
         ${flagBadge}
         ${warRibbon || gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${(isMine || isGuildAlly) ? "ally" : ""}" style="width:${hpPct}%"></div></div>
-        <img class="castle-img" src="${ASSETS.castle}" alt="Castle" />
+        <img class="castle-img castle-lv${castleLvImg}" src="${getLevelBuildingImage("castle", castleLvImg)}" style="width:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;height:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;" alt="Castle Lv.${castleLvImg}" />
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
     `;
@@ -2204,10 +2233,12 @@ export function initMyWorld() {
       const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !isWreck ? "ally" : ""}" style="width:${barPct}%;${isWreck ? "background:#f97316;" : ""}"></div></div>`;
       const wreckStyle = isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
       const lbl = isWreck ? "🔧 아처 파손(수리)" : (isMine ? `🏹 아처 Lv.${cs.level}` : `🏹 수비 아처 Lv.${cs.level}`);
+      const towerPx = Math.round(50 * getLevelBuildingScale(cs.level, 1.32));
+      size = [towerPx - 6, towerPx + 2];
       html = `
         <div class="wm-marker">
           ${hpBar}
-          <img class="struct-img tower-img" src="${ASSETS.archerTower}" style="${wreckStyle}" alt="아처타워" />
+          <img class="struct-img tower-img" src="${getLevelBuildingImage("archer", cs.level)}" style="${wreckStyle}width:${towerPx}px;height:${towerPx}px;" alt="아처타워 Lv.${cs.level}" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">${lbl}</div>
         </div>
       `;
@@ -2220,10 +2251,12 @@ export function initMyWorld() {
       const hpBar = `<div class="wm-hp-bar"><div class="wm-hp-fill ${isMine && !isWreck ? "ally" : ""}" style="width:${barPct}%;${isWreck ? "background:#f97316;" : ""}"></div></div>`;
       const wreckStyle = isWreck ? "filter:grayscale(1) brightness(0.58);" : "";
       const lbl = isWreck ? "🔧 캐논 파손(수리)" : (isMine ? `💣 캐논 Lv.${cs.level}` : `💣 수비 캐논 Lv.${cs.level}`);
+      const towerPx = Math.round(50 * getLevelBuildingScale(cs.level, 1.32));
+      size = [towerPx - 6, towerPx + 2];
       html = `
         <div class="wm-marker">
           ${hpBar}
-          <img class="struct-img tower-img" src="${ASSETS.cannonTower}" style="${wreckStyle}" alt="캐논타워" />
+          <img class="struct-img tower-img" src="${getLevelBuildingImage("cannon", cs.level)}" style="${wreckStyle}width:${towerPx}px;height:${towerPx}px;" alt="캐논타워 Lv.${cs.level}" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">${lbl}</div>
         </div>
       `;

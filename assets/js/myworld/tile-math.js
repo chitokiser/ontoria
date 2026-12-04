@@ -152,11 +152,99 @@ function saveWaterGeomCache() {
   } catch (_) {}
 }
 
+// ============================================================
+// 수로 데이터 공유 캐시 (Supabase) — 적용자: Claude (v0.141)
+//  Overpass에서 한 번 받은 타일의 지형/물 좌표를 Supabase(myworld_tile_water)에 저장해
+//  모든 플레이어가 같이 쓴다. 조회 순서: 메모리/localStorage → Supabase → Overpass.
+//  store는 myworld-app.js가 setWaterDataStore()로 주입 (미주입 시 기존 동작 그대로).
+// ============================================================
+let waterStore = null; // { getMany(keys) => Promise<Array<{tile_key, terrain, paths}>>, put(key, {terrain?, paths?}) => Promise }
+const remoteRows = new Map();      // tileKey -> { terrain, paths } | null (없음 확인됨)
+const remoteWaiters = new Map();   // tileKey -> Array<resolve>
+let remoteBatch = new Set();
+let remoteTimer = null;
+const putSent = new Set();
+
+export function setWaterDataStore(store) {
+  waterStore = store && typeof store.getMany === "function" ? store : null;
+}
+
+function flushRemoteBatch() {
+  remoteTimer = null;
+  const keys = [...remoteBatch].slice(0, 40);
+  keys.forEach((k) => remoteBatch.delete(k));
+  if (remoteBatch.size) remoteTimer = setTimeout(flushRemoteBatch, 30);
+  const done = (rows) => {
+    const byKey = new Map((rows || []).map((r) => [r.tile_key, r]));
+    for (const k of keys) {
+      const r = byKey.get(k) || null;
+      remoteRows.set(k, r);
+      (remoteWaiters.get(k) || []).forEach((fn) => fn(r));
+      remoteWaiters.delete(k);
+    }
+  };
+  Promise.resolve()
+    .then(() => waterStore.getMany(keys))
+    .then(done, () => {
+      // 조회 실패: 이번엔 없음으로 처리하되 캐시하지 않음 (다음 기회에 재시도)
+      for (const k of keys) {
+        (remoteWaiters.get(k) || []).forEach((fn) => fn(null));
+        remoteWaiters.delete(k);
+      }
+    });
+}
+
+function getRemoteTileRow(key) {
+  if (!waterStore) return Promise.resolve(null);
+  if (remoteRows.has(key)) return Promise.resolve(remoteRows.get(key));
+  return new Promise((resolve) => {
+    if (!remoteWaiters.has(key)) remoteWaiters.set(key, []);
+    remoteWaiters.get(key).push(resolve);
+    remoteBatch.add(key);
+    if (!remoteTimer) remoteTimer = setTimeout(flushRemoteBatch, 40);
+  });
+}
+
+function putRemoteTile(key, patch) {
+  if (!waterStore || typeof waterStore.put !== "function") return;
+  const tag = `${key}|${patch.terrain ? "t" : ""}${patch.paths ? "p" : ""}`;
+  if (putSent.has(tag)) return;
+  putSent.add(tag);
+  const prev = remoteRows.get(key) || {};
+  remoteRows.set(key, { ...prev, tile_key: key, ...patch });
+  Promise.resolve().then(() => waterStore.put(key, patch)).catch(() => {});
+}
+
+const waterPathInflight = new Map(); // tileKey -> Promise
+
 /**
  * 타일 내 실제 수로/해안선 폴리라인(좌표열) 조회 (Overpass API `out geom`)
  */
-export async function fetchTileWaterPaths(bounds) {
-  if (waterGeomCache.has(bounds.key)) return waterGeomCache.get(bounds.key);
+export function fetchTileWaterPaths(bounds) {
+  if (waterGeomCache.has(bounds.key)) return Promise.resolve(waterGeomCache.get(bounds.key));
+  if (waterPathInflight.has(bounds.key)) return waterPathInflight.get(bounds.key);
+  const p = (async () => {
+    // 1) 공유 캐시(Supabase)
+    const row = await getRemoteTileRow(bounds.key);
+    if (row && Array.isArray(row.paths)) {
+      waterGeomCache.set(bounds.key, row.paths);
+      saveWaterGeomCache();
+      return row.paths;
+    }
+    // 2) Overpass 원본 조회 → 성공 시 공유 캐시에 저장
+    const fresh = await fetchTileWaterPathsFromOverpass(bounds);
+    if (fresh) {
+      putRemoteTile(bounds.key, { paths: fresh });
+      return fresh;
+    }
+    return [];
+  })().finally(() => waterPathInflight.delete(bounds.key));
+  waterPathInflight.set(bounds.key, p);
+  return p;
+}
+
+// Overpass 조회 성공 시 paths 배열, 실패(네트워크/오류 응답) 시 null
+async function fetchTileWaterPathsFromOverpass(bounds) {
   try {
     const pad = 0.0025;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
@@ -170,8 +258,9 @@ export async function fetchTileWaterPaths(bounds) {
       signal: ctrl.signal
     });
     clearTimeout(timer);
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const json = await res.json();
+    if (json.remark && /runtime error|timed out|Too many/i.test(json.remark)) return null;
     const paths = [];
     for (const el of json.elements || []) {
       if (Array.isArray(el.geometry) && el.geometry.length >= 2) {
@@ -191,7 +280,7 @@ export async function fetchTileWaterPaths(bounds) {
     saveWaterGeomCache();
     return paths;
   } catch (_) {
-    return [];
+    return null;
   }
 }
 
@@ -320,9 +409,23 @@ export function classifyTileTerrain(bounds, onUpdate) {
     if (onUpdate) onUpdate(t);
     return Promise.resolve(t);
   }
-  return new Promise((resolve) => {
-    overpassQueue.push({ bounds, onUpdate, resolve });
-    drainOverpassQueue();
+  return getRemoteTileRow(bounds.key).then((row) => {
+    if (row && TERRAIN_META[row.terrain]) {
+      terrainMemCache.set(bounds.key, row.terrain);
+      saveTerrainCache();
+      if (onUpdate) onUpdate(row.terrain);
+      return row.terrain;
+    }
+    if (terrainMemCache.has(bounds.key)) {
+      // 공유 캐시 조회 사이에 다른 경로로 판정이 끝난 경우
+      const t = terrainMemCache.get(bounds.key);
+      if (onUpdate) onUpdate(t);
+      return t;
+    }
+    return new Promise((resolve) => {
+      overpassQueue.push({ bounds, onUpdate, resolve });
+      drainOverpassQueue();
+    });
   });
 }
 
@@ -367,8 +470,14 @@ async function drainOverpassQueue() {
       else if (hasLake) detected = "LAKE";
       else if (!hasLandFeature) detected = "SEA"; // 도로·건물·토지·해안선이 전혀 없는 순수 공해(바다) 타일!
 
+      if (json.remark && /runtime error|timed out|Too many/i.test(json.remark)) {
+        // Overpass 부분 실패 응답: 결과를 믿을 수 없으므로 저장하지 않음
+        resolve(getCachedOrDefaultTerrain(bounds.key));
+        return;
+      }
       terrainMemCache.set(bounds.key, detected);
       saveTerrainCache();
+      putRemoteTile(bounds.key, { terrain: detected });
       if (onUpdate) onUpdate(detected);
       resolve(detected);
     } else {
