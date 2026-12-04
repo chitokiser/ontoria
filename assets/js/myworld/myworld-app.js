@@ -5697,24 +5697,29 @@ export function initMyWorld() {
           if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
 
           const atkRange = s.type === "CATAPULT" ? 100 : s.type === "MOBILE_CANNON" ? 140 : MELEE_RANGE_M;
-          const detectRange = Math.max(130, atkRange);
           const marchStep = isSiegeEngine ? 1.45 : 2.2;
 
-          // 주변 가장 가까운 적 탐색 — 경비대·공성병기는 일반 사냥(필드 몬스터)에 사용 불가!
-          // (선전포고 10분 후 공성전 시 성 방어에 집결한 적 몬스터/수비대 또는 내 영지 방어 전투에만 참여)
-          let nearEnemy = null;
-          let bestEnemyDist = detectRange;
-          const siegeTerr = state.activeSiegeTileKey ? state.territories[state.activeSiegeTileKey] : null;
-          const siegeActive = Boolean(siegeTerr && siegeTerr.ownerId !== state.userId && getTerritoryWarStatus(siegeTerr).state === "active");
+          // 공성 대상 영지 자동 판별: activeSiegeTileKey → 유닛의 siegeTargetTileKey → 유닛이 현재 서 있는 적 영지
+          const unitCurTileKey = latLngToTile(s.lat, s.lng, TILE_ZOOM).key;
+          const standingTerr = state.territories[unitCurTileKey];
+          const siegeTerr = (state.activeSiegeTileKey && state.territories[state.activeSiegeTileKey])
+            || (s.siegeTargetTileKey && state.territories[s.siegeTargetTileKey])
+            || ((s.summoned || s.isSiegeMode) && standingTerr && standingTerr.ownerId !== state.userId && !isGuildAllyOwner(standingTerr.ownerId) ? standingTerr : null);
+          const siegeActive = Boolean(siegeTerr && siegeTerr.ownerId !== state.userId && !isGuildAllyOwner(siegeTerr.ownerId) && getTerritoryWarStatus(siegeTerr).state === "active");
           // 아군 경비대/공성병기 상태 분리: 공성전 출격(aiRole="siege") vs 평시 방어(aiRole="guard")
-          const unitSiegeMode = Boolean((s.summoned && siegeActive) || (s.isSiegeMode && siegeActive));
+          const unitSiegeMode = Boolean(siegeActive && (s.summoned || s.isSiegeMode || unitCurTileKey === siegeTerr.tileKey));
           s.isSiegeMode = unitSiegeMode;
           s.aiRole = unitSiegeMode ? "siege" : "guard";
           const unitHomeTileKey = s.tileKey || latLngToTile(s.homeLat, s.homeLng, TILE_ZOOM).key;
 
+          // 공성 출격 시 넓은 탐지 반경(360m)으로 적 수비대·타워·집결 몬스터를 적극 교전!
+          const detectRange = unitSiegeMode ? Math.max(360, atkRange) : Math.max(150, atkRange);
+          let nearEnemy = null;
+          let bestEnemyDist = detectRange;
+
           if (unitSiegeMode && siegeActive) {
             state.monsters.forEach((m) => {
-              if (m.dead || m.tileKey !== siegeTerr.tileKey || (!m.rallyToCastle && !m.siegeAggro)) return;
+              if (m.dead || m.tileKey !== siegeTerr.tileKey) return;
               const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
               if (dm <= bestEnemyDist) {
                 bestEnemyDist = dm;
@@ -5727,10 +5732,14 @@ export function initMyWorld() {
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
             const esTerr = state.territories[es.tileKey];
             const esCurTileKey = latLngToTile(es.lat, es.lng, TILE_ZOOM).key;
-            // 평시 방어 모드: 내 영지(unitHomeTileKey) 내부에 침입한 적만 인식 / 공성전 출격 모드: 영지 제한 해제
+            // 공성전 출격 모드: 영지 제한 없이 모든 적 수비대·타워 공격
+            // 소환된 상태에서 적 영지에 진입해 교전 중이면 적 수비대/타워에 반격
+            // 평시 방어 모드: 내 영지(unitHomeTileKey) 내부에 침입한 적만 인식
             const canEngageEs = unitSiegeMode
               ? true
-              : (esCurTileKey === unitHomeTileKey && esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
+              : (s.summoned && esCurTileKey === unitCurTileKey && standingTerr && standingTerr.ownerId !== state.userId && !isGuildAllyOwner(standingTerr.ownerId))
+                ? true
+                : (esCurTileKey === unitHomeTileKey && esTerr && esTerr.ownerId === state.userId && (esTerr.underAttackUntil > now || esTerr.castleHp < esTerr.castleMaxHp));
             if (!canEngageEs) return;
             const de = distMeters(s.lat, s.lng, es.lat, es.lng);
             if (de <= bestEnemyDist) {
@@ -5913,11 +5922,11 @@ export function initMyWorld() {
         }
       }
 
-      // 2) AI / 타 유저 수비 타워(아처/캐논): 사거리 30m 내 가장 가까운 아군(플레이어 OR 아군 가드)에게 반격 사격! (파손 시 사격 불가 · 아군·길드동맹 타워 오인 사격 원천 차단)
+      // 2) AI / 타 유저 수비 타워(아처/캐논): 배치 반경(38m/50m)에 맞춘 실전 사거리(아처 70m · 캐논 95m)로 성채 접근 적 자동 사격!
       const isMyTower = isGuildAllyOwner(s.ownerId) || (!s.isAiDefense && !s.fromDbRemote && (s.ownerId === state.userId || s.ownerId === "local_player" || (state.territories[s.tileKey]?.ownerId === state.userId && !String(s.ownerId || "").startsWith("rival_"))));
       if ((s.type === "ARCHER" || s.type === "CANNON") && !isMyTower && !s.isWreck) {
         const cd = s.type === "CANNON" ? 3200 : 1900;
-        const range = 30;
+        const range = s.type === "CANNON" ? 95 : 70;
         if (now - entry.lastShotAt >= cd) {
           const target = findNearestHostileToEnemy(s.lat, s.lng, range);
           if (target) {
@@ -7662,8 +7671,12 @@ export function initMyWorld() {
     const targetLng = state.pos.lng + dirLng * forwardCurve + perpLng * lateralSpread;
 
     const isHostileSiege = Boolean(targetTerr && targetTerr.ownerId !== state.userId && !isGuildAllyOwner(targetTerr.ownerId));
+    if (isHostileSiege && targetTerr) {
+      state.activeSiegeTileKey = targetTerr.tileKey;
+    }
     unit.summoned = true;
     unit.isSiegeMode = isHostileSiege;
+    unit.siegeTargetTileKey = isHostileSiege && targetTerr ? targetTerr.tileKey : null;
     unit.aiRole = isHostileSiege ? "siege" : "guard";
     unit.formation = "crane_wing";
     unit.summonLat = targetLat;

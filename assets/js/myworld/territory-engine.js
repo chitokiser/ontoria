@@ -803,8 +803,10 @@ export function seedAiCastleDefenses(state, terr, waterPaths = [], ownedCount = 
   const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || 15);
   const cLat = terr.castleLat ?? b.centerLat;
   const cLng = terr.castleLng ?? b.centerLng;
-  const towerR = 0.00105; // 성 주변 약 105m 링
-  const guardR = 0.0007;
+  // 사정거리(아처 70m / 캐논 95m)에 맞춰 성 바로 주변에 밀착 방어 진형 배치!
+  const archerR = 0.00034; // 성 중심 약 36~38m 링 (아처 사거리 70m로 성 전체 커버)
+  const cannonR = 0.00046; // 성 중심 약 48~51m 링 (캐논 사거리 95m로 성 및 접근로 커버)
+  const guardR = 0.00028;  // 성문 바로 앞 약 30m 근접 수비 링
 
   const totalTowers = cfg.archers + cfg.cannons;
   let idx = 0;
@@ -817,8 +819,8 @@ export function seedAiCastleDefenses(state, terr, waterPaths = [], ownedCount = 
       ownerId: "ai_garrison",
       isAiDefense: true,
       type: "ARCHER",
-      lat: cLat + Math.cos(ang) * towerR,
-      lng: cLng + Math.sin(ang) * towerR,
+      lat: cLat + Math.cos(ang) * archerR,
+      lng: cLng + Math.sin(ang) * archerR,
       hp: archerHp,
       maxHp: archerHp,
       dmg: Math.round(cfg.towerDmg * atkScale),
@@ -835,8 +837,8 @@ export function seedAiCastleDefenses(state, terr, waterPaths = [], ownedCount = 
       ownerId: "ai_garrison",
       isAiDefense: true,
       type: "CANNON",
-      lat: cLat + Math.cos(ang) * towerR,
-      lng: cLng + Math.sin(ang) * towerR,
+      lat: cLat + Math.cos(ang) * cannonR,
+      lng: cLng + Math.sin(ang) * cannonR,
       hp: cannonHp,
       maxHp: cannonHp,
       dmg: Math.round(cfg.towerDmg * 1.75 * atkScale),
