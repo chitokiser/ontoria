@@ -120,6 +120,9 @@
     const updateDots = () => {
       GROUPS.forEach((g) => {
         if (!g.dot) return;
+        const head = $(g.head);
+        // 캐릭터 버튼은 얼굴 이미지를 갱신할 때 내용을 비우므로 점 배지를 다시 붙인다
+        if (head && !head.contains(g.dot)) head.appendChild(g.dot);
         let n = 0, alert = false;
         g.tabs.forEach(([id]) => {
           if (id === g.head) return;
@@ -134,6 +137,7 @@
     };
     new MutationObserver(updateDots).observe(store, { subtree: true, attributes: true, childList: true, characterData: true });
     updateDots();
+    setInterval(updateDots, 3000);
   }
 
   function attachTabs(modal, group, activeId) {
