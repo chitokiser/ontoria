@@ -128,15 +128,73 @@ function playTone(freq, dur = 0.08, type = "sine", vol = 0.12, delay = 0, slideT
   o.stop(t + dur + 0.02);
 }
 
+function playNoiseBurst(dur = 0.09, filterFreq = 2200, q = 1.2, vol = 0.14, delay = 0, filterType = "bandpass") {
+  if (!soundEnabled) return;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const sr = audioCtx.sampleRate;
+  const frames = Math.max(64, Math.floor(sr * dur));
+  const buf = audioCtx.createBuffer(1, frames, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = filterType;
+  flt.frequency.setValueAtTime(filterFreq, audioCtx.currentTime + delay);
+  flt.Q.setValueAtTime(q, audioCtx.currentTime + delay);
+  const g = audioCtx.createGain();
+  const t = audioCtx.currentTime + delay;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(flt);
+  flt.connect(g);
+  g.connect(audioCtx.destination);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
 const SFX = {
-  slash:     () => { playTone(520, 0.06, "triangle", 0.13, 0, 180); playTone(140, 0.08, "sawtooth", 0.12, 0.02, 55); },
+  // 묵직하고 시원한 검격 타격음 (서브베이스 묵직함 + 시원한 칼바람 노이즈 + 강철 울림)
+  slash:     () => {
+    playTone(138, 0.11, "sine",     0.22, 0.00, 42);
+    playTone(260, 0.09, "triangle", 0.16, 0.01, 78);
+    playNoiseBurst(0.11, 2600, 1.1, 0.16, 0.00, "bandpass");
+    playTone(940, 0.07, "sawtooth", 0.09, 0.015, 290);
+  },
   arrow:     () => { playTone(320, 0.08, "triangle", 0.11, 0, 740); playTone(980, 0.09, "sine", 0.06, 0.04, 420); },
   soulshot:  () => {
     playTone(880, 0.12, "sawtooth", 0.11, 0.0, 2200);
     playTone(1760, 0.16, "triangle", 0.13, 0.03, 920);
     playTone(2640, 0.14, "sine", 0.09, 0.06, 1320);
   },
-  crit:      () => { playTone(880, 0.07, "sawtooth", 0.16, 0, 320); playTone(120, 0.13, "square", 0.16, 0.02, 42); },
+  // 초강력 묵직·시원한 치명타!
+  crit:      () => {
+    playTone(112, 0.16, "sine",     0.26, 0.00, 32);
+    playTone(320, 0.12, "sawtooth", 0.18, 0.01, 68);
+    playNoiseBurst(0.14, 3200, 1.0, 0.20, 0.00, "bandpass");
+    playTone(1380, 0.11, "triangle", 0.14, 0.02, 520);
+  },
+  // 피격 시 비명 + 둔탁한 피격음
+  hurt:      () => {
+    playTone(125, 0.10, "sine",     0.18, 0.00, 48);
+    playTone(720, 0.15, "sawtooth", 0.13, 0.01, 410);
+    playTone(1180, 0.13, "triangle", 0.10, 0.02, 690);
+    playNoiseBurst(0.08, 1500, 2.2, 0.09, 0.01, "bandpass");
+  },
+  // 금광 클릭 채굴 사운드 (곡괭이 금속 깡! 깡! + 암석 부서짐)
+  mine:      () => {
+    playTone(2150, 0.09, "triangle", 0.14, 0.00, 1680);
+    playTone(3240, 0.07, "sine",     0.10, 0.00, 2600);
+    playNoiseBurst(0.09, 1400, 1.5, 0.11, 0.02, "bandpass");
+    playTone(2320, 0.10, "triangle", 0.14, 0.14, 1790);
+    playTone(3480, 0.08, "sine",     0.10, 0.14, 2740);
+    playNoiseBurst(0.11, 1200, 1.3, 0.12, 0.16, "bandpass");
+  },
   lightning: () => { playTone(1150, 0.07, "sawtooth", 0.15, 0, 220); playTone(180, 0.16, "square", 0.14, 0.04, 48); },
   ice:       () => { playTone(1320, 0.12, "sine", 0.13, 0, 880); playTone(1760, 0.14, "triangle", 0.1, 0.05, 1100); },
   fire:      () => { playTone(220, 0.22, "sawtooth", 0.17, 0, 62); playTone(380, 0.16, "triangle", 0.12, 0.04, 110); },
@@ -169,11 +227,13 @@ const SFX = {
   ship:      () => { playTone(185, 0.28, "sawtooth", 0.12, 0, 165); playTone(220, 0.22, "triangle", 0.1, 0.06, 200); },
   flag:      () => { [523, 659, 784].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.06)); },
   death:     () => {
-    // 비명(고음→저음 슬라이드 + 떨림) + 바닥에 쓰러지는 둔탁한 소리
-    playTone(980, 0.36, "sawtooth", 0.16, 0.0, 360);
-    playTone(820, 0.32, "triangle", 0.14, 0.05, 290);
-    playTone(540, 0.28, "sine",     0.12, 0.18, 170);
-    playTone(110, 0.22, "square",   0.15, 0.36, 55);
+    // 비명(고음→저음 슬라이드 + 포먼트 떨림) + 바닥에 묵직하게 쓰러지는 소리
+    playTone(1080, 0.42, "sawtooth", 0.18, 0.00, 320);
+    playTone(860,  0.38, "triangle", 0.15, 0.04, 240);
+    playTone(580,  0.34, "sine",     0.14, 0.16, 150);
+    playNoiseBurst(0.22, 1800, 2.0, 0.12, 0.02, "bandpass");
+    playTone(95,   0.26, "sine",     0.24, 0.36, 36);
+    playNoiseBurst(0.18, 420,  0.8, 0.18, 0.36, "lowpass");
   },
   alarm:     () => { [740, 520, 740, 520, 880].forEach((f, i) => playTone(f, 0.14, "sawtooth", 0.16, i * 0.12)); },
   drop:      () => { [784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.09, "sine", 0.12, i * 0.045)); },
@@ -966,6 +1026,9 @@ export function initMyWorld() {
       return;
     }
 
+    if (state.player) {
+      state.player.totalPvpKills = (state.player.totalPvpKills || 0) + 1;
+    }
     const ammo = consumeAttackAmmoAndSoulshot(tLat, tLng, skillMult !== 1.0);
     if (!ammo.ok) return;
 
@@ -2390,9 +2453,10 @@ export function initMyWorld() {
     let actionsHtml = "";
 
     if (s.type === "MINE") {
+      SFX.mine(); // 금광 클릭 시 곡괭이 채굴 사운드!
       const mr = calcMineRates(s);
       infoHtml = `
-        <div>총 매장량: <strong style="color:#fde047;">${mr.maxRes.toLocaleString()} 골드</strong> (랜덤 5,000~500,000 골드)</div>
+        <div>총 매장량: <strong style="color:#fde047;">${mr.maxRes.toLocaleString()} 골드</strong> (랜덤 5,000~1,500,000 골드)</div>
         <div>잔여 매장량: <strong style="color:${mr.remRes > 0 ? "#6ee7b7" : "#fb7185"};">${Math.round(mr.remRes).toLocaleString()} 골드</strong></div>
         <div>배치 광부: <strong style="color:#38bdf8;">${mr.miners} / ${MAX_MINERS_PER_MINE}명</strong></div>
         <div>광부 1인 일일 채굴량(매장량의 1/2000): <strong>${mr.perMinerDailyGp.toFixed(1)} 골드/일</strong></div>
@@ -2699,7 +2763,7 @@ export function initMyWorld() {
     state.player.hp = Math.max(0, state.player.hp - dmg);
     state.pos.anim = "hit";
     state.pos.animUntil = Date.now() + 280;
-    playTone(150, 0.11, "sawtooth", 0.14, 0, 65);
+    if (state.player.hp > 0) SFX.hurt(); // 피격 시 비명 + 타격음!
     shakeMap(false);
     floatText(state.pos.lat, state.pos.lng, `${sourceLabel} -${dmg}`, "#fb7185");
     addCombatLog({
@@ -2725,6 +2789,7 @@ export function initMyWorld() {
       state.structures.forEach((s) => { s.aggro = false; });
       SFX.death(); // 비명과 함께 쓰러짐!
       floatText(state.pos.lat, state.pos.lng, "💀 꺄악!! 전투 불능!", "#ef4444");
+      lastPlayerVisualMode = "dead";
       if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
 
       // 레벨에 비례한 경험치 하락 적용
@@ -3498,15 +3563,46 @@ export function initMyWorld() {
     return getSpriteFrameUrl(ASSETS.valkyrie, animName, tick);
   }
 
+  // 성향 왕관 색상 계산: PvP 많이 할수록 빨간색(#ef4444), 몬스터 사냥 많이 할수록 파란색(#2563eb)
+  function getAlignmentCrownStyle() {
+    const pveKills = Number(state.player?.totalKills || 0);
+    const pvpHits = Number(state.player?.totalPvpKills || 0);
+    const notoriety = Number(getBounty(state.userId)?.notoriety || 0);
+    const pvpScore = pvpHits * 8 + notoriety * 2;
+    const net = pvpScore - pveKills; // > 0 빨간색(PvP), < 0 파란색(PvE)
+
+    let r = 250, g = 204, b = 21; // 중립 황금색
+    let glow = "rgba(250,204,21,0.75)";
+    if (net > 0) {
+      const t = Math.min(1, net / 50);
+      r = Math.round(250 + (220 - 250) * t);
+      g = Math.round(204 + (38 - 204) * t);
+      b = Math.round(21 + (38 - 21) * t);
+      glow = `rgba(239,68,68,${(0.55 + t * 0.45).toFixed(2)})`;
+    } else if (net < 0) {
+      const t = Math.min(1, (-net) / 50);
+      r = Math.round(250 + (37 - 250) * t);
+      g = Math.round(204 + (99 - 204) * t);
+      b = Math.round(21 + (235 - 21) * t);
+      glow = `rgba(56,189,248,${(0.55 + t * 0.45).toFixed(2)})`;
+    }
+    return { color: `rgb(${r},${g},${b})`, glow };
+  }
+
+  function buildAlignmentCrownHtml() {
+    const st = getAlignmentCrownStyle();
+    return `<svg class="align-crown" viewBox="0 0 24 18" style="filter:drop-shadow(0 0 6px ${st.glow});" aria-hidden="true"><path d="M2 15L4 5L9 10L12 3L15 10L20 5L22 15Z" fill="${st.color}" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/><rect x="2.5" y="14.5" width="19" height="2.4" rx="1" fill="${st.color}" stroke="#0f172a" stroke-width="1"/></svg>`;
+  }
+
   function buildPlayerIcon() {
-    // 사망 시 완전히 누운 상태(마지막 die 프레임 + 84도 누움) 유지!
+    // 사망 시 완전히 누운 상태(마지막 die 프레임 + 88도 누움) 유지!
     if (state.isDead) {
       const deadUrl = getPlayerClassSpriteUrl("die", 5);
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="wm-sprite-img dead-lying${/^(blob|data):/.test(deadUrl) ? " omo-dead" : ""}" src="${deadUrl}" style="width:44px;height:44px;" alt="사망한 캐릭터" />
+            <img class="wm-sprite-img dead-lying${/^(blob|data):/.test(deadUrl) ? " omo-dead" : ""}" src="${deadUrl}" style="width:48px;height:48px;" alt="사망한 캐릭터" />
             <div class="wm-name-plate boss">💀 ${state.player?.charName || "발키리"} (사망)</div>
           </div>
         `,
@@ -3523,12 +3619,14 @@ export function initMyWorld() {
       ? "filter:drop-shadow(0 0 10px #22c55e);"
       : isInGpsLocalBuff() ? "filter:drop-shadow(0 0 10px #facc15);" : "";
     const isMoving = state.pos.targetLat !== null;
+    const crownHtml = buildAlignmentCrownHtml();
 
     if (state.player?.sailing) {
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
+            ${crownHtml}
             <img class="boat-sprite" src="${getBoatFrameUrl(state.pos.dir, animTick)}" style="${flipStyle}" alt="배" />
             <div class="wm-name-plate player">⛵ ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}</div>
           </div>
@@ -3546,6 +3644,7 @@ export function initMyWorld() {
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
+            ${crownHtml}
             <img class="${mCls}" src="${mUrl}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
           </div>
@@ -3559,6 +3658,7 @@ export function initMyWorld() {
       className: "",
       html: `
         <div class="wm-marker" style="pointer-events:none;">
+          ${crownHtml}
           <img class="wm-sprite-img" src="${url}" style="${/^(blob|data):/.test(url) ? "width:58px;height:58px;margin-top:-14px;" : "width:42px;height:42px;"}${flipStyle}${buffGlow}" alt="발키리" />
           <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
         </div>
@@ -3585,6 +3685,15 @@ export function initMyWorld() {
       return;
     }
     if (mode === "dead") return; // 누운 사망 상태 유지
+    // 성향 왕관 색상 실시간 업데이트 (PvP 많을수록 빨간색 · 몬스터 처치 많을수록 파란색)
+    const crownSvg = el.querySelector(".align-crown");
+    if (crownSvg) {
+      const cs = getAlignmentCrownStyle();
+      crownSvg.style.filter = `drop-shadow(0 0 6px ${cs.glow})`;
+      crownSvg.querySelectorAll("path, rect").forEach((node) => {
+        if (node.getAttribute("fill") !== cs.color) node.setAttribute("fill", cs.color);
+      });
+    }
     const myChamp = getSeasonChampion(state.userId);
     const wmEl = el.querySelector(".wm-marker");
     if (wmEl) {

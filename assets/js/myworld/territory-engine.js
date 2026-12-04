@@ -87,7 +87,7 @@ export const MONSTER_TEMPLATES = {
   hobgoblin: {
     tier: 2, name: "T2 홉고블린 투사", hp: 9500, atk: 460, def: 140, exp: 230, gold: 155, gp: 20, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/hobgoblin/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   skeleton: {
     tier: 2, name: "T2 해골 병사", hp: 11500, atk: 520, def: 165, exp: 260, gold: 180, gp: 24, size: 46,
@@ -103,13 +103,13 @@ export const MONSTER_TEMPLATES = {
   gnoll: {
     tier: 3, name: "T3 놀 추적자", hp: 21000, atk: 810, def: 285, exp: 380, gold: 270, gp: 35, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/gnoll/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 4 (Lv.16~20) ===
   floating_eye: {
     tier: 4, name: "T4 부유 눈", hp: 30000, atk: 1050, def: 390, exp: 480, gold: 340, gp: 42, size: 44,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/floating_eye/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   pirate: {
     tier: 4, name: "T4 해적 돌격대", hp: 34000, atk: 1150, def: 430, exp: 530, gold: 380, gp: 48, size: 40,
@@ -125,7 +125,7 @@ export const MONSTER_TEMPLATES = {
   bugbear: {
     tier: 5, name: "T5 버그베어 집행자", hp: 54000, atk: 1620, def: 620, exp: 720, gold: 520, gp: 66, size: 52,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/bugbear/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   // === TIER 6 (Lv.26~30) ===
   pirate2: {
@@ -153,7 +153,7 @@ export const MONSTER_TEMPLATES = {
   ogre: {
     tier: 8, name: "T8 오우거 군주", hp: 165000, atk: 3600, def: 1450, exp: 1450, gold: 1120, gp: 140, size: 58,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/ogre/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   orc3: {
     tier: 8, name: "T8 강철 오크 군주", hp: 182000, atk: 3880, def: 1560, exp: 1580, gold: 1250, gp: 156, size: 68,

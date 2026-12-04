@@ -212,4 +212,4 @@ button.omo-cell-item { cursor: pointer; }
 .slot-btn .omo-slot-ic { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); pointer-events: none; }
 
 /* 지도 위 OpenMMO 캐릭터: 사망 프레임이 이미 누운 자세라 회전하지 않음 */
-.wm-sprite-img.dead-lying.omo-dead { transform: none !important; }
+.wm-sprite-img.dead-lying.omo-dead { transform: rotate(-88deg) translateY(14px) !important; }
