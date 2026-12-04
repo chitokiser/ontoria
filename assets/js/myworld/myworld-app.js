@@ -692,14 +692,15 @@ export function initMyWorld() {
   async function syncPublicTerritoriesAndAlerts() {
     if (!state.authenticated || !supabase) return;
     try {
-      // 1. 공개 영지 및 상대 영주 깃발 동기화 + 내 영지 상실 감지
+      // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화 + 내 영지 상실 감지
       const { data: pubTerrs } = await supabase
         .from("myworld_territories")
-        .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_hp, castle_max_hp, flag_preset, flag_image")
+        .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
         .not("owner_id", "is", null)
         .limit(150);
 
       let lostTileAlert = null;
+      const changedTerrKeys = [];
       if (Array.isArray(pubTerrs)) {
         pubTerrs.forEach((row) => {
           const b = tileToBounds(row.x, row.y, row.z || TILE_ZOOM);
@@ -709,6 +710,16 @@ export function initMyWorld() {
             lostTileAlert = { tileKey: row.tile_key, attacker: row.owner_name || "적 영주" };
           }
           if (!existing || row.owner_id !== state.userId) {
+            const nextLv = Number(row.castle_level) || existing?.castleLevel || 1;
+            const nextHp = Number(row.castle_hp) || 12000;
+            const nextMaxHp = Number(row.castle_max_hp) || Math.max(12000, 12000 + (nextLv - 1) * 6000);
+            const changed = !existing
+              || existing.ownerId !== row.owner_id
+              || (existing.castleLevel || 1) !== nextLv
+              || existing.castleHp !== nextHp
+              || existing.castleMaxHp !== nextMaxHp
+              || existing.cityName !== (row.city_name || existing?.cityName || "")
+              || existing.flagPreset !== (row.flag_preset || "🚩");
             state.territories[row.tile_key] = {
               ...(existing || {}),
               tileKey: row.tile_key,
@@ -723,14 +734,21 @@ export function initMyWorld() {
               isRivalPlayer: row.owner_id !== state.userId,
               terrainType: row.terrain_type || "LAND",
               tier: row.tier || 1,
-              castleHp: row.castle_hp || 12000,
-              castleMaxHp: row.castle_max_hp || 12000,
+              castleLevel: nextLv,
+              castleHp: nextHp,
+              castleMaxHp: nextMaxHp,
               flagPreset: row.flag_preset || "🚩",
               flagImage: row.flag_image || null
             };
+            if (changed) changedTerrKeys.push(row.tile_key);
           } else if (existing && row.owner_id === state.userId) {
             existing.flagPreset = row.flag_preset || existing.flagPreset;
             existing.flagImage = row.flag_image || existing.flagImage;
+            if (Number(row.castle_level) > (existing.castleLevel || 1)) {
+              existing.castleLevel = Number(row.castle_level);
+              existing.castleMaxHp = Math.max(existing.castleMaxHp || 12000, Number(row.castle_max_hp) || 12000);
+              changedTerrKeys.push(row.tile_key);
+            }
           }
         });
         // 수도(본진) 함락 시 남은 내 영지가 있으면 자동으로 새 수도(천도) 지정!
@@ -742,6 +760,9 @@ export function initMyWorld() {
           showBanner(`👑 기존 수도가 함락되어 영지 [${nextCap.tileKey}]로 자동 천도(새 본진 지정)되었습니다!`, 6000);
         }
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+        changedTerrKeys.forEach((tk) => {
+          if (tileLayers.has(tk)) renderTerritoryTile(tk);
+        });
       }
 
       // 1.5. 타 유저가 설치한 실시간 시설(타워/가드/돈나무/금광/항구) 동기화
@@ -944,6 +965,53 @@ export function initMyWorld() {
     });
     renderCombatLogList(filter);
     $("combatLogModal").classList.add("open");
+  }
+
+  async function syncCastleStateToDb(tileKey) {
+    if (!state.authenticated || !supabase || !tileKey) return;
+    const t = state.territories[tileKey];
+    if (!t || t.ownerId !== state.userId) return;
+    try {
+      await supabase.rpc("myworld_sync_castle_state", {
+        p_tile_key: tileKey,
+        p_castle_level: Math.max(1, Math.round(t.castleLevel || 1)),
+        p_castle_hp: Math.max(0, Math.round(t.castleHp || t.castleMaxHp || 12000)),
+        p_castle_max_hp: Math.max(12000, Math.round(t.castleMaxHp || 12000))
+      });
+    } catch (_) {}
+  }
+
+  async function syncStructureStateToDb(s) {
+    if (!state.authenticated || !supabase || !s || s.fromDbRemote || s.isAiDefense) return;
+    if (s.ownerId !== state.userId && state.territories[s.tileKey]?.ownerId !== state.userId) return;
+    try {
+      const cs = getCombatStructureStats(s);
+      const { data } = await supabase.rpc("myworld_sync_structure_state", {
+        p_tile_key: s.tileKey,
+        p_struct_type: s.type,
+        p_lat: Number(s.lat),
+        p_lng: Number(s.lng),
+        p_level: Math.max(1, Math.round(s.level || 1)),
+        p_hp: Math.max(1, Math.round(s.hp || cs?.maxHp || 1200)),
+        p_max_hp: Math.max(100, Math.round(s.maxHp || cs?.maxHp || 1200)),
+        p_struct_id: s.dbId || s.id || null
+      });
+      if (data?.ok && data.id) s.dbId = data.id;
+    } catch (_) {}
+  }
+
+  async function syncMyOwnedUpgradesToCloud() {
+    if (!state.authenticated || !supabase || dupSessionBlocked) return;
+    const myTerrs = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    for (const t of myTerrs) {
+      if ((t.castleLevel || 1) > 1 || (t.castleMaxHp || 12000) > 12000) {
+        await syncCastleStateToDb(t.tileKey);
+      }
+    }
+    const myStructs = state.structures.filter((s) => !s.fromDbRemote && !s.isAiDefense && (s.ownerId === state.userId || state.territories[s.tileKey]?.ownerId === state.userId));
+    for (const s of myStructs) {
+      await syncStructureStateToDb(s);
+    }
   }
 
   let lastPresencePushAt = 0;
@@ -3252,7 +3320,7 @@ export function initMyWorld() {
 
     const upgGuardBtn = $("upgradeGuardBtn");
     if (upgGuardBtn) {
-      upgGuardBtn.onclick = () => {
+      upgGuardBtn.onclick = async () => {
         const res = upgradeCombatStructureById(state, s.id, state.userId);
         if (!res.ok) return notifyError(res.error);
         queueGpDelta(-res.costGp, "myworld_upgrade", `${spec.name} Lv.${res.newLevel} 업그레이드`);
@@ -3261,6 +3329,7 @@ export function initMyWorld() {
         openStructureDetailModal(s);
         updateHUD();
         saveLocal();
+        syncStructureStateToDb(s);
       };
     }
 
@@ -4899,15 +4968,8 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
 
-    if (state.authenticated && supabase) {
-      try {
-        await supabase.rpc("myworld_build_structure", {
-          p_tile_key: clickedTile.key,
-          p_struct_type: type,
-          p_lat: lat,
-          p_lng: lng
-        });
-      } catch (_) {}
+    if (state.authenticated && supabase && res?.struct) {
+      syncStructureStateToDb(res.struct);
     }
   }
 
@@ -7259,7 +7321,7 @@ export function initMyWorld() {
           updateHUD();
           saveLocal();
           if (state.authenticated && supabase) {
-            try { await supabase.rpc("myworld_upgrade_castle", { p_tile_key: curKey }); } catch (_) {}
+            syncCastleStateToDb(curKey);
           }
         };
       }
@@ -9835,6 +9897,7 @@ export function initMyWorld() {
       showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
     }
     setTimeout(() => announceRetentionOnLogin(), 4200);
+    setTimeout(() => syncMyOwnedUpgradesToCloud(), 2200);
     setInterval(() => updateMissionBadge(), 60000); // 보급 상자 4시간 타이머 등 배지 갱신
     preloadCoreSprites();
     setInterval(gameTick, 90);
