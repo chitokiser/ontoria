@@ -5999,6 +5999,7 @@ export function initMyWorld() {
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
                 <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙에 영지 생성</button>
               </div>
+              <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:8px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
               ${allOwned.map((t) => {
                 const tMeta = TERRAIN_META[t.terrainType || "LAND"];
                 return `
@@ -6032,6 +6033,21 @@ export function initMyWorld() {
             </div>
           `;
         }).join("")) + adminSectionHtml;
+
+    const adminGrantBtn = $("adminGrantTestGoldBtn");
+    if (adminGrantBtn && state.isAdmin) {
+      adminGrantBtn.onclick = async () => {
+        creditGp(10000000, "admin_test_grant", "관리자 테스트용 골드 지급");
+        if (!state.player.consumables) state.player.consumables = {};
+        state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + 5000;
+        SFX.enchantOk();
+        showBanner("👑 [ADMIN] 테스트용 +10,000,000 골드 · 💎마정석 +5,000개 즉시 지급 완료!", 5500, "ok");
+        updateHUD();
+        saveLocal();
+        await flushGpDeltaToDb(true);
+        await syncProfileToSupabase();
+      };
+    }
 
     const adminWarpBtn = $("adminWarpMapCenterBtn");
     if (adminWarpBtn) {
