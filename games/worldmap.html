@@ -22,8 +22,9 @@
     html, body {
       width: 100%; height: 100%; overflow: hidden;
       background: #060b16; font-family: "Noto Sans KR", sans-serif; color: #f8fafc;
-      user-select: none;
+      user-select: none; overscroll-behavior: none;
     }
+    button, .slot-btn, .round-btn, .m-btn, .m-mini, .rpg-tab { touch-action: manipulation; }
     #realMap { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1; }
     .leaflet-control-attribution, .leaflet-control-zoom { display: none !important; }
 
@@ -826,10 +827,122 @@
     }
     body.placing-mode #realMap { cursor: crosshair !important; }
 
-    @media (max-width: 560px) {
-      .hud-tl { width: 176px; padding: 7px 9px; font-size: 11px; }
-      .top-banner { top: auto; bottom: calc(70px + env(safe-area-inset-bottom)); max-width: 92vw; font-size: 11px; }
-      .slot-btn { width: 42px; height: 42px; font-size: 18px; }
+    /* ============================================================
+       📱 모바일 전용 UI 최적화 (v0.162) — 겹침 제로 · 원핸드 바텀시트 · 초소형 폰 대응
+       ============================================================ */
+    @media (max-width: 640px) {
+      /* 좌상단 RPG HUD: 콤팩트화하여 지도 시야 확보 & 우상단 골드와 간격 보장 */
+      .hud-tl {
+        top: calc(6px + env(safe-area-inset-top));
+        left: calc(6px + env(safe-area-inset-left));
+        width: 154px; padding: 6px 8px; border-radius: 11px; font-size: 10px;
+      }
+      .hud-title { font-size: 11px; margin-bottom: 3px; }
+      .hud-sub-row { font-size: 9px; margin-bottom: 4px; }
+      .hud-bar-row { gap: 4px; margin-bottom: 3px; }
+      .hud-bar-lbl { width: 19px; font-size: 8.5px; }
+      .hud-bar-track { height: 6px; }
+      .hud-bar-num { width: 48px; font-size: 8.5px; }
+      .hud-tl-foot { margin-top: 3px; font-size: 9px; }
+
+      /* 우상단 골드 필 & 세로 도구 독 */
+      .hud-tr {
+        top: calc(6px + env(safe-area-inset-top));
+        right: calc(6px + env(safe-area-inset-right));
+        gap: 5px;
+      }
+      .gp-pill { padding: 5px 9px; border-radius: 10px; font-size: 11.5px; gap: 1px; }
+      .gp-pill small { font-size: 8.5px; }
+      .tool-dock { gap: 5px; }
+      .round-btn { width: 36px; height: 36px; font-size: 15px; }
+
+      /* 하단 스킬독: 8개 버튼이 360px 폰에서도 가로 스크롤 없이 한 줄에 쏙! */
+      .skill-dock {
+        gap: 4px; padding: 5px 7px; border-radius: 14px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        max-width: calc(100vw - 12px);
+      }
+      .slot-btn { width: 39px; height: 39px; font-size: 17px; border-radius: 10px; }
+      .slot-btn .omo-slot-ic { width: 24px; height: 24px; }
+      .slot-badge { min-width: 15px; height: 15px; font-size: 8.5px; top: -3px; right: -3px; }
+      .skill-dock-sep { height: 24px; margin: 0 1px; }
+
+      /* 배너 · 팝오버 트레이 · 도보 HUD · 전체화면 버튼 겹침 완전 방지 */
+      .top-banner {
+        top: auto; bottom: calc(60px + env(safe-area-inset-bottom));
+        padding: 4px 11px; max-width: calc(100vw - 20px); font-size: 10.5px;
+      }
+      .skill-dock-tray {
+        bottom: calc(92px + env(safe-area-inset-bottom));
+        gap: 8px; padding: 8px 10px;
+      }
+      #walkHud {
+        bottom: calc(94px + env(safe-area-inset-bottom));
+        min-width: 220px; padding: 6px 10px; font-size: 10.5px;
+      }
+      .onetoria-fs-float {
+        bottom: calc(92px + env(safe-area-inset-bottom)) !important;
+        right: 6px !important;
+        padding: 5px 8px !important;
+        font-size: 0.65rem !important;
+      }
+
+      /* 공성 대형 캐슬 HP 바 · 배치 모드 바: 상단 HUD 아래에 깔끔 배치 */
+      .siege-hp-bar-wrap {
+        top: calc(104px + env(safe-area-inset-top));
+        width: calc(100vw - 16px); padding: 7px 10px; border-radius: 12px; gap: 4px;
+      }
+      .siege-hp-head { font-size: 11px; }
+      .siege-hp-track { height: 19px; }
+      .siege-hp-txt { font-size: 10.5px; }
+      .siege-hp-foot { font-size: 10px; flex-wrap: wrap; gap: 5px; }
+      .place-bar {
+        top: calc(104px + env(safe-area-inset-top));
+        max-width: calc(100vw - 16px); padding: 6px 11px; font-size: 11px;
+        white-space: normal; text-align: center;
+      }
+
+      /* 모달: 모바일 친화적 바텀시트 스타일 + 넉넉한 터치 영역 */
+      .modal-bg { align-items: flex-end; padding: 0; }
+      #gpsGateModal.modal-bg,
+      #dupSessionModal.modal-bg,
+      #deathModal.modal-bg { align-items: center; padding: 14px; }
+      .modal-card {
+        max-width: 100%; border-radius: 20px 20px 0 0;
+        max-height: 82dvh; padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      }
+      #gpsGateModal .modal-card,
+      #dupSessionModal .modal-card,
+      #deathModal .modal-card { border-radius: 18px; max-width: 420px; padding: 16px; }
+      .modal-card h3 { font-size: 1rem; margin-bottom: 8px; }
+      .gear-row { padding: 8px 9px; font-size: 0.78rem; gap: 6px; }
+      .m-mini { padding: 7px 11px; font-size: 0.75rem; min-height: 34px; }
+      .rpg-tab { padding: 8px 6px; font-size: 0.76rem; }
+      .dock-tabs button { padding: 8px 10px; font-size: 0.76rem; }
+      .dock-menu { right: 48px !important; min-width: 176px; }
+    }
+
+    /* 초소형 스마트폰 (320px~380px) 추가 보정 */
+    @media (max-width: 380px) {
+      .hud-tl { width: 142px; padding: 5px 7px; }
+      .gp-pill { padding: 4px 7px; font-size: 10.5px; }
+      .round-btn { width: 33px; height: 33px; font-size: 14px; }
+      .skill-dock { gap: 3px; padding: 4px 6px; }
+      .slot-btn { width: 35px; height: 35px; font-size: 15.5px; }
+      .slot-btn .omo-slot-ic { width: 21px; height: 21px; }
+    }
+
+    /* 모바일 가로 모드(Landscape) 대응 */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .hud-tl { width: 160px; padding: 5px 8px; font-size: 9.5px; }
+      .hud-sub-row { display: none; }
+      .tool-dock { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 240px; gap: 4px; }
+      .round-btn { width: 32px; height: 32px; font-size: 14px; }
+      .skill-dock { padding: 4px 7px; bottom: 5px; }
+      .slot-btn { width: 36px; height: 36px; font-size: 16px; }
+      .top-banner { top: 6px; bottom: auto; font-size: 10px; padding: 4px 10px; }
+      .modal-card { max-height: 88dvh; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -911,7 +1024,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.161</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.162</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -1299,7 +1412,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.161";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.162";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>
