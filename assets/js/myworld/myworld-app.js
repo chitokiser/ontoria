@@ -3062,10 +3062,10 @@ export function initMyWorld() {
         iconSize: [38, 44],
         iconAnchor: [19, 34]
       });
-      const startLat = s.lat - 0.00018;
-      const startLng = s.lng + 0.00024;
+      const startLat = s.lat - 0.00003;
+      const startLng = s.lng - 0.00005;
       extraMarker = L.marker([startLat, startLng], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
-      minerState = { lat: startLat, lng: startLng, phase: "MINING", phaseUntil: Date.now() + 3000 + Math.random() * 1500 };
+      minerState = { lat: startLat, lng: startLng, flip: false, phase: "MINING", phaseUntil: Date.now() + 3000 + Math.random() * 1500 };
     } else if (s.type === "HARBOR") {
       // 배는 반드시 100% 실제 물(강/해안) 좌표열(waterRoute) 위에서만 운항!
       const route = Array.isArray(s.waterRoute) && s.waterRoute.length >= 2 ? s.waterRoute : null;
@@ -5464,20 +5464,24 @@ export function initMyWorld() {
       if (!entry) return;
 
       if (s.type === "MINE" && entry.extraMarker && entry.minerState) {
-        // 광부 루프: 금광 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+골드/+G) -> 금광 복귀(TO_MINE)
+        // 광부 루프: 금광 바로 앞 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+골드/+G) -> 금광 복귀(TO_MINE)
         const ms = entry.minerState;
         const terr = state.territories[s.tileKey];
-        const castleLat = terr?.bounds?.centerLat ?? s.lat;
-        const castleLng = terr?.bounds?.centerLng ?? s.lng;
-        const mineLat = s.lat - 0.00018;
-        const mineLng = s.lng + 0.00024;
+        const castleLat = terr?.castleLat ?? terr?.bounds?.centerLat ?? s.lat;
+        const castleLng = terr?.castleLng ?? terr?.bounds?.centerLng ?? s.lng;
+        // 금광 입구 바로 옆(약 5m)에 밀착해 실제 금광을 향해 곡괭이질!
+        const mineLat = s.lat - 0.00003;
+        const mineLng = s.lng - 0.00005;
         let animName = "mine";
         let carryHtml = "";
 
-        // 광부 이동 속도: 시속 17 km/h 정밀 튜닝 (0.755 m / 160ms tick)
+        // 광부 이동 속도: 시속 17 km/h 정밀 튜닝
         const MINER_STEP_M = (17000 / 3600) * 0.09;
         if (ms.phase === "MINING") {
           animName = "mine";
+          ms.lat = mineLat;
+          ms.lng = mineLng;
+          ms.flip = false; // 광산(오른쪽)을 바라보며 채굴
           if (now >= ms.phaseUntil) {
             ms.phase = "TO_CASTLE";
           }
@@ -5485,7 +5489,7 @@ export function initMyWorld() {
           animName = "walk";
           carryHtml = `<div class="miner-carry">🪙</div>`;
           const d = distMeters(ms.lat, ms.lng, castleLat, castleLng);
-          if (d <= 22) {
+          if (d <= 20) {
             if (s.ownerId === state.userId) {
               const mr = calcMineRates(s);
               const deliverGp = Math.min(mr.remRes, Math.max(0.5, mr.gpPerMin * 0.25));
@@ -5500,19 +5504,22 @@ export function initMyWorld() {
             ms.phase = "TO_MINE";
           } else {
             const ratio = Math.min(1, MINER_STEP_M / d);
+            ms.flip = castleLng < ms.lng;
             ms.lat += (castleLat - ms.lat) * ratio;
             ms.lng += (castleLng - ms.lng) * ratio;
           }
         } else if (ms.phase === "TO_MINE") {
           animName = "walk";
           const d = distMeters(ms.lat, ms.lng, mineLat, mineLng);
-          if (d <= 18) {
+          if (d <= 5) {
             ms.lat = mineLat;
             ms.lng = mineLng;
+            ms.flip = false;
             ms.phase = "MINING";
             ms.phaseUntil = now + 3200;
           } else {
             const ratio = Math.min(1, MINER_STEP_M / d);
+            ms.flip = mineLng < ms.lng;
             ms.lat += (mineLat - ms.lat) * ratio;
             ms.lng += (mineLng - ms.lng) * ratio;
           }
@@ -5524,6 +5531,7 @@ export function initMyWorld() {
         const mImg = mEl?.querySelector("img.miner-img");
         if (mImg) {
           if (mImg.getAttribute("src") !== mUrl) mImg.src = mUrl;
+          mImg.style.transform = ms.flip ? "scaleX(-1)" : "";
           let carryEl = mEl.querySelector(".miner-carry");
           if (carryHtml && !carryEl) {
             carryEl = document.createElement("div");
