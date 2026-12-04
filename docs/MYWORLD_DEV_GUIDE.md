@@ -232,7 +232,63 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 성 (Castle) | `../assets/images/towers/중세 판타지 성채 게임 아이콘.png` | 영지 중앙 캐슬 |
 | 경비대 (Guard) | `../assets/images/knight/_PNG/1_KNIGHT/` | `Knight_01__IDLE/WALK/ATTACK_000~009.png` |
 | 항구 & 무역선 | `../assets/images/worldmap/shops/dock.png`, `ship/1~4.png` | 해안 영지 무역 |
-| 몬스터 (T1~T5) | `../assets/images/worldmap/monsters/{goblin,kobold,orc,orc2,pirate,skeleton,terraclash,dragon,barkan}/` | 티어별 애니메이션 |
+| 몬스터 (T1~T12 · 23종) | `../assets/images/worldmap/monsters/{goblin,kobold,orc,orc2,orc3,pirate,pirate2,pirate3,skeleton,zombie1,Zombie3,terraclash,dragon_black,shadow_master,barkan,openmmo/*}/`, `../assets/images/worldmap/troll/PNG/Animation/Troll{1,2,3}/` | 12티어 전 몬스터 스프라이트 (아래 7.1 도감 참조) |
+
+### 7.1 📖 12티어(T1~T12) 몬스터 도감 · 전투 스탯 · 드롭 사양서 (개발자 공유용)
+
+> **기준 소스:** `assets/js/myworld/territory-engine.js` (`MONSTER_TEMPLATES`, `TIER_MONSTERS`, `DROP_GEAR_BY_TIER`, `rollMonsterDrop`, `AI_CASTLE_HP_BY_TIER`, `AI_CASTLE_DEFENSE_BY_TIER`)  
+> **참고 원천:** `https://github.com/Julian-adv/OpenMMO` (`data-src/monsters.csv` & 공식 몬스터 렌더)  
+> **스폰 규칙:**
+> - **캐슬 100m 안전지대 (`CASTLE_SAFE_RADIUS_M = 100`):** 모든 캐슬 중심 반경 100m 이내 몬스터 스폰·추격·접근·공격 전면 차단.
+> - **레이드급 보스 정시 전용 (`isBoss: true`):** T10~T12 보스 5종(`troll_warlord`, `terraclash`, `dragon`, `shadow_master`, `barkan`)은 **일반 필드에 상시 스폰하지 않으며, 매일 12:00 · 20:00 · 22:00 정시 월드 보스 레이드(`WORLD_BOSS_ROSTER`)로만 출현**합니다. (T10~T12 영지 일반 필드는 최상위 일반 몬스터인 T9 트롤 계열이 순찰)
+
+| 티어 | 코드 ID | 몬스터명 | 권장 레벨 | HP | ATK | DEF | EXP | 처치 골드 | 보너스 토큰 | 에셋 경로 (`../assets/images/`) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **T1** | `goblin` | T1 고블린 척후병 | Lv.1~5 | 4,500 | 280 | 70 | 140 | 12 | ~20 | `worldmap/monsters/goblin/` (6f) |
+| **T1** | `kobold` | T1 코볼트 약탈자 | Lv.1~5 | 5,800 | 330 | 90 | 170 | 15 | ~20 | `worldmap/monsters/kobold/` (6f) |
+| **T2** | `hobgoblin` | T2 홉고블린 투사 | Lv.6~10 | 9,500 | 460 | 140 | 230 | 20 | ~34 | `worldmap/monsters/openmmo/hobgoblin/` (OpenMMO) |
+| **T2** | `skeleton` | T2 해골 병사 | Lv.6~10 | 11,500 | 520 | 165 | 260 | 24 | ~34 | `worldmap/monsters/skeleton/` (6f OpenMMO 3D) |
+| **T3** | `orc` | T3 오크 전사 | Lv.11~15 | 18,000 | 720 | 250 | 340 | 30 | ~52 | `worldmap/monsters/orc/` (6f) |
+| **T3** | `gnoll` | T3 놀 추적자 | Lv.11~15 | 21,000 | 810 | 285 | 380 | 35 | ~52 | `worldmap/monsters/openmmo/gnoll/` (OpenMMO) |
+| **T4** | `floating_eye` | T4 부유 눈 | Lv.16~20 | 30,000 | 1,050 | 390 | 480 | 42 | ~74 | `worldmap/monsters/openmmo/floating_eye/` (OpenMMO) |
+| **T4** | `pirate` | T4 해적 돌격대 | Lv.16~20 | 34,000 | 1,150 | 430 | 530 | 48 | ~74 | `worldmap/monsters/pirate/` (6f) |
+| **T5** | `forgotten_dead` | T5 잊혀진 망자 | Lv.21~25 | 48,000 | 1,480 | 560 | 650 | 58 | ~102 | `worldmap/monsters/zombie1/animation/` (4~8f) |
+| **T5** | `bugbear` | T5 버그베어 집행자 | Lv.21~25 | 54,000 | 1,620 | 620 | 720 | 66 | ~102 | `worldmap/monsters/openmmo/bugbear/` (OpenMMO) |
+| **T6** | `pirate2` | T6 해적 선장 | Lv.26~30 | 74,000 | 2,050 | 790 | 860 | 78 | ~138 | `worldmap/monsters/pirate2/` (6f) |
+| **T6** | `orc2` | T6 오크 대장 | Lv.26~30 | 82,000 | 2,220 | 860 | 940 | 88 | ~138 | `worldmap/monsters/orc2/` (6f) |
+| **T7** | `thief_king` | T7 도적왕 | Lv.31~35 | 112,000 | 2,750 | 1,080 | 1,120 | 105 | ~185 | `worldmap/monsters/pirate3/` (6f) |
+| **T7** | `cursed_miner` | T7 저주받은 광부 망령 | Lv.31~35 | 124,000 | 2,950 | 1,160 | 1,220 | 118 | ~185 | `worldmap/monsters/Zombie3/animation/` (4~8f) |
+| **T8** | `ogre` | T8 오우거 군주 | Lv.36~40 | 165,000 | 3,600 | 1,450 | 1,450 | 140 | ~245 | `worldmap/monsters/openmmo/ogre/` (OpenMMO) |
+| **T8** | `orc3` | T8 강철 오크 군주 | Lv.36~40 | 182,000 | 3,880 | 1,560 | 1,580 | 156 | ~245 | `worldmap/monsters/orc3/` (6f) |
+| **T9** | `troll_warrior` | T9 전투 트롤 | Lv.41~45 | 240,000 | 4,650 | 1,900 | 1,850 | 185 | ~325 | `worldmap/troll/PNG/Animation/Troll2/` (10f) |
+| **T9** | `troll` | T9 거대 트롤 | Lv.41~45 | 265,000 | 4,980 | 2,050 | 2,020 | 205 | ~325 | `worldmap/troll/PNG/Animation/Troll1/` (10f) |
+| **T10 (레이드)** | `troll_warlord` | T10 빙결 트롤 군주 | 정시 레이드 | 350,000 | 5,950 | 2,480 | 2,400 | 245 | ~430 | `worldmap/troll/PNG/Animation/Troll3/` (10f, walk=`Run_`) |
+| **T10 (레이드)** | `terraclash` | T10 테라클래시 | 정시 레이드 | 390,000 | 6,400 | 2,680 | 2,650 | 275 | ~430 | `worldmap/monsters/terraclash/` (6f) |
+| **T11 (레이드)** | `dragon` | T11 고대 드래곤 | 정시 레이드 | 520,000 | 7,600 | 3,200 | 3,200 | 330 | ~580 | `worldmap/monsters/dragon_black/` (8f 3D) |
+| **T11 (레이드)** | `shadow_master` | T11 그림자 군주 | 정시 레이드 | 600,000 | 8,300 | 3,520 | 3,600 | 380 | ~580 | `worldmap/monsters/shadow_master/` (6f) |
+| **T12 (레이드)** | `barkan` | T12 바르칸 군주 | 정시 레이드 | 850,000 | 10,500 | 4,400 | 4,800 | 500 | ~850 | `worldmap/monsters/barkan/` (6f) |
+
+- **장비 드롭 풀 (`DROP_GEAR_BY_TIER`):** T1~T3 일반 → T4~T6 희귀 → T7~T8 정예 희귀 → T9~T10 영웅 → T11~T12 전설(보스 희귀 16종 별도 확률 6%/9%/14%). 💎 마정석·✨ 보호 주문서 한도는 **섹션 6.1 희귀 자원 정책**을 엄격히 준수합니다.
+- **영지 해금 및 AI 성 스탯:** 보유 영지 `N`개 기준 다음 AI 티어 `min(12, N + 1)`, 내 영지 리스폰 `min(12, max(1, N))`, AI 성 기본 체력 T1 `120,000` ~ T12 `2,800,000` (`(N+1)²` 제곱 스케일링).
+
+### 7.2 🤝 협업 개발자 필수 참고 규칙 (아키텍처 · 정책 체크리스트)
+
+다른 개발자가 마이월드 기능을 추가·수정할 때 반드시 준수해야 하는 공통 규칙입니다:
+
+1. **우측 도구 버튼 그룹 구조 (`assets/js/myworld/dock-groups.js`):**
+   - 우측 독은 4대 대표 그룹(`🏰 영지/목록/소환`, `⚔️ 캐릭터/거래소`, `🎯 미션/보스/시즌`, `🤝 길드/현상수배/전투기록`) + `📍 내 위치` + `⚙️ 설정(GPS/지도/소리/가이드)` + `✕ 나가기`로 정리되어 있습니다.
+   - 신규 모달·기능 추가 시 우측 독에 단독 버튼을 계속 늘리지 말고 반드시 `dock-groups.js`의 `GROUPS` 또는 `SETTINGS` 안에 통합하세요.
+2. **선착순 독점 선전포고 & 길드 합동 공성권 (`myworld_war_declarations`):**
+   - 선전포고 시 **준비 10분 + 공성 30분(총 40분)** 서버 독점 잠금이 걸리며, 타 유저/타 길드의 중복 선전포고·캐슬 공격·공성 병기 소환은 차단됩니다.
+   - 단, **선전포고자와 같은 길드(연맹)원**은 동일 타이머를 공유해 합동 공성에 참여할 수 있습니다.
+3. **길드(연맹) 아군 판정 (`myworld_guilds`, `myworld_guild_members`, `myworld_guild_alerts`):**
+   - 길드원 영지는 무료 자유 이동이 허용되며, 동맹 성·타워·경비대·길드원 캐릭터 간 공격/PvP/광역 스킬 오사는 전면 차단됩니다.
+   - 동맹 성이 선전포고·침입·공격 경보를 받으면 길드원도 동맹 영지 안에서 방어 지원군(`🪖`)을 소환할 수 있습니다.
+4. **인게임 화폐 표기 & 경제 수치:**
+   - 마이월드 게임 화면 내 모든 화폐 표기는 **`골드`**로 통일합니다 (`GP`는 마이페이지 1:1 환전 안내에서만 사용).
+   - 돈나무는 묘목 `1,000 골드` 식재 시 기존 모든 돈나무 **`+50 골드` 고정 성장 · 최대 `10,000 골드` 수확** 상한을 유지합니다.
+5. **신규 몬스터·에셋 추가 전 필수 검증:**
+   - 모든 프레임 파일이 실제 경로에 존재하는지 `node` 스크립트로 검증(`Missing: 0`)하고, 배포 시 `games/worldmap.html`의 `#appVersionTag` 및 `?v=`를 `+0.001` 올린 뒤 **섹션 7.1과 9.1 변경 이력**을 함께 갱신하세요.
 
 ---
 
