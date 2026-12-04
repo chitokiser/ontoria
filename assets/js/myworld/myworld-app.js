@@ -75,6 +75,8 @@ import {
   deleteStructureById,
   rollMonsterDrop,
   BOSS_RAID_DROP_GEAR,
+  LORD_RAID_BOSS_SPECS,
+  RARE_MERCHANT_STONE_PRICES,
   getTreeEvolution,
   getTreeHarvestValueGp,
   harvestMoneyTreeById,
@@ -2174,6 +2176,14 @@ export function initMyWorld() {
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">${mineLabel}</div>
         </div>
       `;
+    } else if (s.type === "CATHEDRAL") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.cathedral}" style="width:62px;height:62px;filter:drop-shadow(0 0 10px rgba(250,204,21,0.7));" alt="성당" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛪ 성당 (바르칸 소환)</div>
+        </div>
+      `;
+      size = [68, 76];
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const tShips = s.tradeShips || 0;
@@ -2373,6 +2383,21 @@ export function initMyWorld() {
           ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : "🌱 성장 대기 중 (신규 묘목 식재 시 +50 골드 · 최대 10,000 골드)"}
         </button>
       `;
+    } else if (s.type === "CATHEDRAL") {
+      infoEl.innerHTML = `
+        <strong>⛪ 대성당 (영지 최고급 성소)</strong><br>
+        • 소유 효과: <strong>5일에 1회 💀 바르칸 군주 레이드 소환 가능</strong><br>
+        • 소환 비용: 💎 마정석 800개 · 유저당 레이드 입장료 <strong>16,000 골드</strong> 수익!
+      `;
+      actionsEl.innerHTML = `
+        <button class="m-btn gold" id="openRaidFromCathedralBtn" type="button">💀 바르칸 군주 레이드 소환 열기</button>
+      `;
+      setTimeout(() => {
+        $("openRaidFromCathedralBtn")?.addEventListener("click", () => {
+          $("structDetailModal")?.classList.remove("open");
+          openBossRaidModal();
+        });
+      }, 0);
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const terr = state.territories[s.tileKey];
@@ -5786,7 +5811,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -6834,11 +6859,86 @@ export function initMyWorld() {
   ];
   let activeWorldBoss = null;
   let worldBossMarker = null;
+  let rareMerchantMarker = null;
   let worldBossRanking = [];
   let unclaimedBossRewards = [];
+  let lordRaidCooldowns = {}; // boss_key -> next_available_at ISO
+  const paidRaidBossIds = new Set();
   let lastWorldBossHitAt = 0;
   let lastNotifiedBossId = null;
   let lastAutoSpawnSlot = "";
+
+  function isRareMerchantOpenForBoss(boss) {
+    if (!boss || boss.status !== "active") return false;
+    const now = Date.now();
+    const openAt = boss.npc_open_at ? new Date(boss.npc_open_at).getTime() : (new Date(boss.spawned_at || now).getTime() - 3600000);
+    const closeAt = boss.npc_close_at ? new Date(boss.npc_close_at).getTime() : new Date(boss.expires_at || (now + 3600000)).getTime();
+    return now >= openAt && now <= closeAt;
+  }
+
+  function openRareMerchantModal() {
+    const modal = $("rareMerchantModal");
+    const body = $("rareMerchantModalBody");
+    if (!modal || !body) return;
+    if (!activeWorldBoss || !isRareMerchantOpenForBoss(activeWorldBoss)) {
+      return notifyError("🧙‍♂️ 희귀 아이템 판매 상인은 레이드 시작 1시간 전 ~ 시작 후 1시간 동안만 이용할 수 있습니다!");
+    }
+    const myStones = Number(state.player?.consumables?.magicStone || 0);
+    const closeMs = Math.max(0, new Date(activeWorldBoss.npc_close_at || activeWorldBoss.expires_at).getTime() - Date.now());
+    const rowsHtml = BOSS_RAID_DROP_GEAR.map((gid) => {
+      const meta = ITEM_CATALOG[gid];
+      if (!meta) return "";
+      const price = RARE_MERCHANT_STONE_PRICES[gid] || 150;
+      const canBuy = myStones >= price;
+      return `
+        <div class="gear-row" style="border-color:${canBuy ? "rgba(168,85,247,0.65)" : "rgba(100,116,139,0.35)"};">
+          <div>
+            <strong>${meta.icon} ${meta.name}</strong> <small style="color:#c084fc;">[${meta.grade}]</small><br>
+            <small style="color:#94a3b8;">⚔️+${meta.atk} 🛡️+${meta.def} ❤️+${meta.hp} · 💎 <strong style="color:#67e8f9;">마정석 ${price}개</strong></small>
+          </div>
+          <button class="m-mini ${canBuy ? "eq" : ""}" data-buy-rare="${meta.id}" data-stone-price="${price}" ${canBuy ? "" : "style=\"opacity:0.55;\""}>💎 ${price}개 구매</button>
+        </div>
+      `;
+    }).join("");
+
+    body.innerHTML = `
+      <div class="info-box" style="border-color:#a855f7;background:rgba(88,28,135,0.28);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>🧙‍♂️ 레이드 한정 희귀 상인 NPC</strong>
+          <span style="color:#67e8f9;font-weight:900;">보유 💎 ${myStones.toLocaleString()}개</span>
+        </div>
+        <small style="color:#e9d5ff;">레이드 시작 1시간 전 ~ 시작 후 1시간 동안만 개장 (남은 시간 ⏱️ ${formatCountdownMmSs(closeMs)}) · <strong>오직 마정석으로만</strong> 희귀 장비 구매 가능!</small>
+      </div>
+      ${rowsHtml}
+    `;
+
+    body.querySelectorAll("[data-buy-rare]").forEach((btn) => {
+      btn.onclick = () => {
+        const gid = btn.dataset.buyRare;
+        const price = Number(btn.dataset.stonePrice || 0);
+        const curStones = Number(state.player?.consumables?.magicStone || 0);
+        if (curStones < price) {
+          return notifyError(`💎 마정석이 부족합니다! (필요: ${price}개 / 보유: ${curStones}개)`);
+        }
+        const meta = ITEM_CATALOG[gid];
+        if (!meta) return;
+        state.player.consumables.magicStone = curStones - price;
+        state.player.inventory.push({
+          uid: `npc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          itemId: meta.id,
+          enchant: 0
+        });
+        SFX.enchantOk();
+        showBanner(`🧙‍♂️ 희귀 상인에게 [${meta.icon} ${meta.name}] 구매 완료! (💎 마정석 -${price}개)`, 5000, "ok");
+        updateHUD();
+        saveLocal();
+        openRareMerchantModal();
+      };
+    });
+    modal.classList.add("open");
+  }
+
+  $("closeRareMerchantBtn")?.addEventListener("click", () => $("rareMerchantModal")?.classList.remove("open"));
 
   function getNextScheduledRaidLabel() {
     const now = new Date();
@@ -6861,6 +6961,10 @@ export function initMyWorld() {
       try { map.removeLayer(worldBossMarker); } catch (_) {}
       worldBossMarker = null;
     }
+    if (rareMerchantMarker) {
+      try { map.removeLayer(rareMerchantMarker); } catch (_) {}
+      rareMerchantMarker = null;
+    }
     const bar = $("worldBossBar");
     const txt = $("worldBossBarTxt");
     const badge = $("bossRaidBadge");
@@ -6875,14 +6979,20 @@ export function initMyWorld() {
     }
 
     const b = activeWorldBoss;
-    const remMs = Math.max(0, new Date(b.expires_at).getTime() - Date.now());
+    const now = Date.now();
+    const startMs = b.raid_starts_at ? new Date(b.raid_starts_at).getTime() : 0;
+    const isPreStart = startMs > now;
+    const remMs = Math.max(0, new Date(b.expires_at).getTime() - now);
     const hpPct = Math.max(0, Math.min(100, (Number(b.hp) / Math.max(1, Number(b.max_hp))) * 100));
+    const feeTxt = Number(b.entry_fee_gold || 0) > 0 ? ` · 입장료 ${Number(b.entry_fee_gold).toLocaleString()}골드` : "";
     if (txt) {
-      txt.textContent = `🐉 ${b.boss_name} · ❤️${Number(b.hp).toLocaleString()} (${hpPct.toFixed(1)}%) · ⏱️${formatCountdownMmSs(remMs)}`;
+      txt.textContent = isPreStart
+        ? `⏳ ${b.boss_name} ${formatCountdownMmSs(startMs - now)} 후 개전 · 🧙‍♂️ 희귀 상인 개장중!${feeTxt}`
+        : `🐉 ${b.boss_name} · ❤️${Number(b.hp).toLocaleString()} (${hpPct.toFixed(1)}%) · ⏱️${formatCountdownMmSs(remMs)}${feeTxt}`;
     }
     if (bar) bar.classList.add("open");
     if (badge) {
-      badge.textContent = "LIVE";
+      badge.textContent = isPreStart ? "예고" : "LIVE";
       badge.style.display = "grid";
     }
 
@@ -6892,7 +7002,7 @@ export function initMyWorld() {
       className: "",
       html: `
         <div class="wm-marker" style="cursor:pointer;">
-          <div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fef08a;font-size:10px;">🐉 WORLD BOSS · ${hpPct.toFixed(1)}%</div>
+          <div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fef08a;font-size:10px;">${isPreStart ? `⏳ 개전 ${formatCountdownMmSs(startMs - now)}` : `🐉 RAID BOSS · ${hpPct.toFixed(1)}%`}</div>
           <div class="wm-hp-bar" style="width:92px;height:7px;border-color:#fde047;"><div class="wm-hp-fill" style="width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#facc15);"></div></div>
           <img class="wm-sprite-img alive-breathe" src="${imgUrl}" style="width:108px;height:108px;filter:drop-shadow(0 0 18px #ef4444) drop-shadow(0 6px 10px rgba(0,0,0,0.85));" alt="월드 보스" />
           <div class="wm-name-plate boss" style="font-size:11px;border-color:#fde047;">${escHtmlMarket(b.boss_name)}</div>
@@ -6906,12 +7016,61 @@ export function initMyWorld() {
       L.DomEvent.stopPropagation(ev);
       attackWorldBoss(1.0);
     });
+
+    // 🧙‍♂️ 희귀 아이템 판매 상인 NPC: 레이드 시작 1시간 전 ~ 시작 후 1시간 동안 레이드 보스 바로 옆에 출현!
+    if (isRareMerchantOpenForBoss(b)) {
+      const npcIcon = L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker" style="cursor:pointer;">
+            <div class="gps-2x-tag" style="background:linear-gradient(135deg,#7c3aed,#db2777);color:#fef08a;font-size:9.5px;">💎 마정석 희귀 상점</div>
+            <img class="wm-sprite-img alive-breathe" src="${ASSETS.rareMerchant}" style="width:66px;height:66px;filter:drop-shadow(0 0 12px #c084fc) drop-shadow(0 4px 8px rgba(0,0,0,0.85));" alt="희귀 상인 NPC" />
+            <div class="wm-name-plate player" style="font-size:10px;border-color:#c084fc;color:#f3e8ff;">🧙‍♂️ 희귀 상인 NPC</div>
+          </div>
+        `,
+        iconSize: [108, 102],
+        iconAnchor: [54, 72]
+      });
+      rareMerchantMarker = L.marker([b.lat - 0.00014, b.lng + 0.00024], { icon: npcIcon, zIndexOffset: 925 }).addTo(map);
+      rareMerchantMarker.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        openRareMerchantModal();
+      });
+    }
   }
 
-  function warpToWorldBoss() {
+  async function ensureRaidEntryPaid(boss) {
+    if (!boss || Number(boss.entry_fee_gold || 0) <= 0) return true;
+    if (boss.summoner_user_id === state.userId || paidRaidBossIds.has(boss.id)) return true;
+    if (!state.authenticated || !supabase) {
+      notifyError("레이드 참전은 로그인 후 가능합니다!");
+      return false;
+    }
+    const fee = Number(boss.entry_fee_gold);
+    if (!confirm(`🎫 [${boss.boss_name}] 레이드 입장료 ${fee.toLocaleString()} 골드를 소환 영주(${boss.summoner_name || "영주"})에게 지불하고 입장하시겠습니까?`)) {
+      return false;
+    }
+    const { data, error } = await supabase.rpc("myworld_pay_raid_entry", { p_boss_id: boss.id });
+    if (error || !data?.ok) {
+      notifyError(data?.error || error?.message || "입장료 결제 실패");
+      return false;
+    }
+    paidRaidBossIds.add(boss.id);
+    if (!data.already_paid && Number(data.fee_paid || 0) > 0) {
+      state.gpBalance = Math.max(0, state.gpBalance - Number(data.fee_paid));
+      updateHUD();
+      saveLocal();
+      showBanner(`🎫 레이드 입장료 ${Number(data.fee_paid).toLocaleString()} 골드 결제 완료! (소환 영주 [${data.summoner_name || "영주"}]님께 지급됨)`, 5000, "ok");
+    }
+    return true;
+  }
+
+  async function warpToWorldBoss() {
     if (!activeWorldBoss || activeWorldBoss.status !== "active") {
       return notifyError("현재 출현 중인 월드 보스가 없습니다!");
     }
+    const paid = await ensureRaidEntryPaid(activeWorldBoss);
+    if (!paid) return;
     const offsetLat = activeWorldBoss.lat - 0.00018;
     const offsetLng = activeWorldBoss.lng + 0.00012;
     state.pos.lat = offsetLat;
@@ -6924,13 +7083,19 @@ export function initMyWorld() {
     $("bossRaidModal")?.classList.remove("open");
     SFX.conquer();
     spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 120);
-    showBanner(`⚡ 월드 보스 [${activeWorldBoss.boss_name}] 레이드 현장으로 즉시 워프했습니다! 보스를 클릭해 협동 공격하세요!`, 5500, "ok");
+    showBanner(`⚡ [${activeWorldBoss.boss_name}] 레이드 현장 도착! 옆의 🧙‍♂️ 희귀 상인 NPC도 확인하세요!`, 5500, "ok");
   }
 
   async function attackWorldBoss(skillMult = 1.0) {
     if (!activeWorldBoss || activeWorldBoss.status !== "active") return;
     if (!state.authenticated || !supabase) return notifyError("월드 보스 레이드 참전은 로그인 후 가능합니다!");
     if (state.isDead) return;
+    const startMs = activeWorldBoss.raid_starts_at ? new Date(activeWorldBoss.raid_starts_at).getTime() : 0;
+    if (startMs > Date.now()) {
+      return notifyError(`⏳ 레이드 시작까지 ${formatCountdownMmSs(startMs - Date.now())} 남았습니다! 옆의 🧙‍♂️ 희귀 상인 NPC는 지금 이용 가능합니다!`);
+    }
+    const paid = await ensureRaidEntryPaid(activeWorldBoss);
+    if (!paid) return;
     const now = Date.now();
     if (now - lastWorldBossHitAt < 650) return;
 
@@ -7002,9 +7167,22 @@ export function initMyWorld() {
       if (live && announceNew && lastNotifiedBossId !== live.id) {
         lastNotifiedBossId = live.id;
         SFX.alarm();
-        showBanner(`🐉 [전 서버 월드 보스 출현!] ${live.boss_name} 등장! 상단 바 또는 🐉 버튼으로 즉시 참전하세요!`, 7000, "ok");
+        const feeNote = Number(live.entry_fee_gold || 0) > 0
+          ? ` (소환 영주: ${live.summoner_name || "영주"} · 입장료 ${Number(live.entry_fee_gold).toLocaleString()} 골드)`
+          : "";
+        showBanner(`🐉 [전 서버 레이드 보스 출현!] ${live.boss_name}${feeNote} · 🧙‍♂️ 희귀 상인 NPC 개장!`, 7500, "ok");
       }
       activeWorldBoss = live || null;
+
+      if (state.authenticated && state.userId && state.userId !== "local_player") {
+        const { data: cdRows } = await supabase
+          .from("myworld_lord_raid_cooldowns")
+          .select("boss_key, next_available_at")
+          .eq("user_id", state.userId);
+        const cdMap = {};
+        (cdRows || []).forEach((r) => { cdMap[r.boss_key] = r.next_available_at; });
+        lordRaidCooldowns = cdMap;
+      }
 
       if (activeWorldBoss) {
         const { data: ranks } = await supabase
@@ -7453,14 +7631,84 @@ export function initMyWorld() {
         `).join("")
       : "";
 
+    // 영주 소환 레이드 보스 5종 (A~E) 조건 실시간 평가
+    function evaluateLordRaidCondition(bossKey) {
+      const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+      let bestTile = null;
+      let bestSummary = "";
+      for (const t of myTiles) {
+        const list = state.structures.filter((s) => s.tileKey === t.tileKey && s.ownerId === state.userId && !s.isAiDefense);
+        if (bossKey === "troll_warlord") {
+          const trees = list.filter((s) => s.type === "TREE").length;
+          if (!bestSummary || trees > parseInt(bestSummary, 10)) bestSummary = `${trees}/50그루`;
+          if (trees >= 50) { bestTile = t; break; }
+        } else if (bossKey === "terraclash") {
+          const bigMines = list.filter((s) => s.type === "MINE" && Number(s.reserveRemainGp ?? s.reserveMaxGp ?? 0) >= 1000000).length;
+          const maxRem = Math.max(0, ...list.filter((s) => s.type === "MINE").map((s) => Math.round(Number(s.reserveRemainGp ?? s.reserveMaxGp ?? 0))));
+          bestSummary = bigMines > 0 ? `충족 (${bigMines}개)` : `최대 잔여 ${maxRem.toLocaleString()}/1,000,000`;
+          if (bigMines >= 1) { bestTile = t; break; }
+        } else if (bossKey === "dragon") {
+          const lv10Archers = list.filter((s) => s.type === "ARCHER" && (s.level || 1) >= 10).length;
+          bestSummary = `${lv10Archers}/10개`;
+          if (lv10Archers >= 10) { bestTile = t; break; }
+        } else if (bossKey === "shadow_master") {
+          const lv10Cannons = list.filter((s) => s.type === "CANNON" && (s.level || 1) >= 10).length;
+          bestSummary = `${lv10Cannons}/10개`;
+          if (lv10Cannons >= 10) { bestTile = t; break; }
+        } else if (bossKey === "barkan") {
+          const cath = list.filter((s) => s.type === "CATHEDRAL").length;
+          bestSummary = `${cath}/1개`;
+          if (cath >= 1) { bestTile = t; break; }
+        }
+      }
+      return { ok: Boolean(bestTile), tile: bestTile, summary: bestSummary || "보유 영지 없음" };
+    }
+
+    const myStones = Number(state.player?.consumables?.magicStone || 0);
+    const merchantBtnHtml = (activeWorldBoss && isRareMerchantOpenForBoss(activeWorldBoss))
+      ? `<button class="m-btn" id="openRareMerchantFromRaidBtn" type="button" style="margin-top:8px;background:linear-gradient(135deg,rgba(124,58,237,0.42),rgba(219,39,119,0.38));border:1px solid #c084fc;color:#f3e8ff;">🧙‍♂️ 희귀 아이템 판매 상인 NPC 열기 (💎 마정석 ${myStones.toLocaleString()}개 보유)</button>`
+      : "";
+
+    const lordSummonRows = LORD_RAID_BOSS_SPECS.map((sp) => {
+      const cond = evaluateLordRaidCondition(sp.key);
+      const cdIso = lordRaidCooldowns[sp.key];
+      const cdMs = cdIso ? Math.max(0, new Date(cdIso).getTime() - Date.now()) : 0;
+      const onCd = cdMs > 0;
+      const cdLabel = onCd ? `⏳ 쿨타임 ${Math.floor(cdMs / 3600000)}h ${Math.floor((cdMs % 3600000) / 60000)}m` : `${sp.cooldownDays}일 1회`;
+      const hasStones = myStones >= sp.stoneCost;
+      const canSummon = cond.ok && hasStones && !onCd;
+      return `
+        <div class="gear-row" style="border-color:${canSummon ? "#10b981" : "rgba(148,163,184,0.28)"};flex-direction:column;align-items:stretch;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div>
+              <strong>[${sp.code}] ${sp.icon} ${sp.name}</strong>
+              <span style="font-size:10.5px;color:${cond.ok ? "#6ee7b7" : "#fca5a5"};margin-left:4px;">(${cond.summary})</span><br>
+              <small style="color:#cbd5e1;">조건: ${sp.condLabel} · ${cdLabel}</small><br>
+              <small style="color:#fde047;">소환비 💎${sp.stoneCost}개 · <strong>유저당 입장료 ${sp.entryFeeGold.toLocaleString()} 골드 영주 수익!</strong></small>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="m-mini ${canSummon ? "eq" : ""}" data-lord-summon="${sp.key}" data-delay="0" style="flex:1;${canSummon ? "" : "opacity:0.55;"}">⚡ 즉시 소환</button>
+            <button class="m-mini" data-lord-summon="${sp.key}" data-delay="60" style="flex:1;border-color:#c084fc;color:#e9d5ff;${canSummon ? "" : "opacity:0.55;"}">🧙‍♂️ 1시간 전 예고 (상인 선출현)</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const lordSummonHtml = `
+      <div class="sec-lbl" style="margin-top:12px;">👑 영주 레이드 보스 소환 (입장료 수익 · 글로벌 알림)</div>
+      <div class="info-box" style="font-size:0.74rem;color:#cbd5e1;margin-bottom:8px;">
+        • 영지 조건 달성 시 영주가 직접 레이드 보스를 소환해 전 서버에 알리고 <strong>유저당 입장료 골드 수익</strong>을 얻습니다.<br>
+        • 참여자는 기여도 순위에 따라 <strong>💎 마정석</strong>을 보상받으며, <strong>레이드 시작 1시간 전~후 1시간</strong> 보스 옆에 출현하는 <strong>🧙‍♂️ 희귀 상인 NPC</strong>에게 마정석으로 희귀 16종 장비를 구매할 수 있습니다.
+      </div>
+      ${lordSummonRows}
+    `;
+
     const ruleHtml = `
       <div class="info-box" style="margin-top:10px;font-size:0.75rem;color:#cbd5e1;line-height:1.55;">
-        <strong>🏆 기여도 순위 보상 테이블</strong><br>
-        • <strong>1위:</strong> 20,000 골드 · 💎마정석 15개 · 보스 전용 16종 장비 <strong>35%</strong><br>
-        • <strong>2~3위:</strong> 12,000 골드 · 💎마정석 10개 · 보스 전용 16종 장비 <strong>22%</strong><br>
-        • <strong>4~10위:</strong> 6,000 골드 · 💎마정석 6개 · 보스 전용 16종 장비 <strong>12%</strong><br>
-        • <strong>참여 전원:</strong> 3,000 골드 · 💎마정석 3개 · 보스 전용 16종 장비 <strong>6%</strong><br>
-        • <strong>⚡ 막타 보너스:</strong> 추가 +5,000 골드 · 💎마정석 +5개
+        <strong>🏆 기여도 순위 💎 마정석 보상 (보스 등급별 1.0배 ~ 4.5배)</strong><br>
+        • <strong>1위:</strong> 💎 30~135개 · 보스 장비 30% · <strong>2~3위:</strong> 💎 20~90개 · 20%<br>
+        • <strong>4~10위:</strong> 💎 12~54개 · 10% · <strong>참여 전원:</strong> 💎 6~27개 · <strong>막타:</strong> 💎 +10~45개
       </div>
     `;
 
@@ -7468,9 +7716,51 @@ export function initMyWorld() {
       ? `<button class="m-btn" id="adminSpawnBossBtn" type="button" style="margin-top:10px;background:rgba(220,38,38,0.28);border:1px solid #ef4444;color:#fecaca;">👑 [ADMIN] 내 위치에 월드 보스 즉시 소환</button>`
       : "";
 
-    body.innerHTML = liveHtml + rewardHtml + ruleHtml + adminHtml;
+    body.innerHTML = liveHtml + merchantBtnHtml + rewardHtml + lordSummonHtml + ruleHtml + adminHtml;
 
     $("modalWarpBossBtn")?.addEventListener("click", () => warpToWorldBoss());
+    $("openRareMerchantFromRaidBtn")?.addEventListener("click", () => openRareMerchantModal());
+
+    body.querySelectorAll("[data-lord-summon]").forEach((btn) => {
+      btn.onclick = async () => {
+        if (!state.authenticated || !supabase) return notifyError("로그인 후 레이드 보스를 소환할 수 있습니다!");
+        const bossKey = btn.dataset.lordSummon;
+        const delayMin = Number(btn.dataset.delay || 0);
+        const sp = LORD_RAID_BOSS_SPECS.find((x) => x.key === bossKey);
+        if (!sp) return;
+        const cond = evaluateLordRaidCondition(bossKey);
+        if (!cond.ok || !cond.tile) {
+          return notifyError(`소환 조건 미달! (${sp.condLabel} · 현재: ${cond.summary})`);
+        }
+        const curStones = Number(state.player?.consumables?.magicStone || 0);
+        if (curStones < sp.stoneCost) {
+          return notifyError(`💎 마정석이 부족합니다! (필요: ${sp.stoneCost}개 / 보유: ${curStones}개)`);
+        }
+        btn.disabled = true;
+        const cLat = (cond.tile.castleLat ?? cond.tile.bounds?.centerLat ?? state.pos.lat) + 0.0012;
+        const cLng = (cond.tile.castleLng ?? cond.tile.bounds?.centerLng ?? state.pos.lng) + 0.0011;
+        const { data, error } = await supabase.rpc("myworld_summon_lord_raid_boss", {
+          p_boss_key: bossKey,
+          p_tile_key: cond.tile.tileKey,
+          p_lat: cLat,
+          p_lng: cLng,
+          p_summoner_name: state.player?.charName || "영주",
+          p_delay_minutes: delayMin
+        });
+        if (error || !data?.ok) {
+          btn.disabled = false;
+          return notifyError(data?.error || error?.message || "레이드 소환 실패");
+        }
+        state.player.consumables.magicStone = Math.max(0, curStones - sp.stoneCost);
+        SFX.enchantOk();
+        launchEnchantFireworks(`🐉 ${sp.icon} ${sp.name} 글로벌 소환!! 🧙‍♂️ 희귀 상인 NPC 출현!`);
+        showBanner(`🐉 [${sp.name}] 소환 완료! (💎-${sp.stoneCost} · 유저당 입장료 ${sp.entryFeeGold.toLocaleString()} 골드 수익 · ${delayMin > 0 ? "1시간 뒤 개전 / 희귀 상인 개장!" : "즉시 개전!"})`, 7000, "ok");
+        updateHUD();
+        saveLocal();
+        await syncWorldBossState(false);
+        renderBossRaidModal();
+      };
+    });
 
     body.querySelectorAll("[data-claim-boss]").forEach((btn) => {
       btn.onclick = async () => {
@@ -7480,12 +7770,16 @@ export function initMyWorld() {
           btn.disabled = false;
           return notifyError(data?.error || error?.message || "보상 수령 실패");
         }
-        state.gpBalance = Number(data.newGoldBalance ?? (state.gpBalance + Number(data.goldReward || 0)));
+        const goldR = Number(data.gold_reward ?? data.goldReward ?? 0);
+        const stoneR = Number(data.stone_reward ?? data.stoneReward ?? 0);
+        const rarePct = data.rare_chance !== undefined ? Number(data.rare_chance) * 100 : Number(data.rarePct || 6);
+        const isKiller = Boolean(data.is_killer ?? data.isKiller);
+        state.gpBalance = Number(data.newGoldBalance ?? (state.gpBalance + goldR));
         if (!state.player.consumables) state.player.consumables = {};
-        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + Number(data.stoneReward || 0);
+        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stoneR;
 
         let rareTxt = "";
-        if (Math.random() * 100 < Number(data.rarePct || 6)) {
+        if (Math.random() * 100 < rarePct) {
           const gid = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
           const meta = ITEM_CATALOG[gid];
           if (meta) {
@@ -7499,7 +7793,7 @@ export function initMyWorld() {
           }
         }
         SFX.enchantOk();
-        showBanner(`🎁 월드 보스 ${data.rank}위${data.isKiller ? " (막타!)" : ""} 보상 수령! +${Number(data.goldReward).toLocaleString()} 골드 · 💎마정석 +${data.stoneReward}개${rareTxt}`, 7000, "ok");
+        showBanner(`🎁 월드 보스 ${data.rank}위${isKiller ? " (막타!)" : ""} 보상 수령! +${goldR.toLocaleString()} 골드 · 💎마정석 +${stoneR}개${rareTxt}`, 7000, "ok");
         updateHUD();
         saveLocal();
         await syncWorldBossState(false);

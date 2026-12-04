@@ -52,6 +52,8 @@ export const ASSETS = {
     3: { path: `${IMG_ROOT}knight/_PNG/3_KNIGHT/`, num: "03" }
   },
   castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
+  cathedral: `${IMG_ROOT}worldmap/shops/cathedral.png`,
+  rareMerchant: `${IMG_ROOT}worldmap/shops/rare_merchant.png`,
   goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
   shop: `${IMG_ROOT}shops/shop2.png`,
   archerTower: `${IMG_ROOT}towers/tower.png`,
@@ -228,14 +230,44 @@ export const STRUCTURE_SPECS = {
   GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 5000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
   GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 6500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
   MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 9000,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
-  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" }
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
+  CATHEDRAL:     { type: "CATHEDRAL",     name: "성당",            icon: "⛪", maxPerTile: 1,  costGp: 50000, gpPerMin: 0,   goldPerMin: 0,   desc: "[영지당 1개 · 대성당] 소유 시 5일에 1회 💀 바르칸 군주 레이드 소환 가능! (입장료 16,000 골드 수익)" }
+};
+
+// 영주 소환 레이드 보스 5종 사양 (A~E)
+export const LORD_RAID_BOSS_SPECS = [
+  { key: "troll_warlord", code: "A", icon: "❄️", name: "빙결 트롤 군주", condLabel: "영지 내 돈나무 50개 보유", cooldownDays: 1, stoneCost: 50,  entryFeeGold: 1000,  maxHp: 4000000 },
+  { key: "terraclash",    code: "B", icon: "🌋", name: "테라클래시",     condLabel: "잔여 매장량 100만 이상 금광 1개 이상", cooldownDays: 2, stoneCost: 100, entryFeeGold: 2000,  maxHp: 4500000 },
+  { key: "dragon",        code: "C", icon: "🔥", name: "고대 드래곤",    condLabel: "Lv.10 아처 타워 10개 이상 보유", cooldownDays: 3, stoneCost: 200, entryFeeGold: 4000,  maxHp: 5000000 },
+  { key: "shadow_master", code: "D", icon: "🌑", name: "그림자 군주",    condLabel: "Lv.10 캐논 타워 10개 이상 보유", cooldownDays: 4, stoneCost: 400, entryFeeGold: 8000,  maxHp: 5500000 },
+  { key: "barkan",        code: "E", icon: "💀", name: "바르칸 군주",    condLabel: "영지 내 ⛪ 성당 1개 소유", cooldownDays: 5, stoneCost: 800, entryFeeGold: 16000, maxHp: 6000000 }
+];
+
+// 희귀 아이템 판매 상인 NPC (💎 마정석 전용 가격표 — 골드 구매 불가)
+export const RARE_MERCHANT_STONE_PRICES = {
+  wool_cape:       40,
+  cross_belt:      60,
+  ruby_ring:       70,
+  rune_earring:    80,
+  plate_gauntlets: 90,
+  valkyrie_boots:  140,
+  shadow_cloak:    150,
+  earth_amulet:    160,
+  flame_lance:     180,
+  elven_longbow:   190,
+  valhalla_crown:  210,
+  imperial_signet: 320,
+  mirror_shield:   340,
+  aegis_armor:     380,
+  dragon_slayer:   450,
+  valhalla_bow:    460
 };
 
 // 돈나무 성장 정책:
 // - 신규 영지 점령으로 자동 설치되는 기본 돈나무는 기존 나무를 성장시키지 않음
-// - 나를 포함한 누군가가 상점에서 10,000 골드로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +1,000 골드씩 성장
+// - 나를 포함한 누군가가 상점에서 1,000 골드로 새 돈나무 묘목을 구매할 때마다 기존 나무가 +50 골드씩 성장 (최대 10,000 골드)
 export const MINE_RESERVE_MIN_GP = 5000;
-export const MINE_RESERVE_MAX_GP = 500000;
+export const MINE_RESERVE_MAX_GP = 1500000; // 100만 이상 대형 금광 출현 지원 (테라클래시 소환 조건)
 export const MAX_MINERS_PER_MINE = 20;
 export const MINER_HIRE_COST_GP = 2500;
 export const MINER_DAILY_FRACTION = 1 / 2000; // 광부 1명당 하루 매장량의 1/2000 채굴

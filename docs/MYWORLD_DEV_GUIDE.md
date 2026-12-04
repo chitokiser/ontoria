@@ -227,6 +227,8 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 금광 (Gold Mine) | `../assets/images/worldmap/shops/gold.png` | 정적 아이콘 + 광부 애니메이션 |
 | 돈나무 (Money Tree) | `../assets/images/worldmap/tree/{1..11}.png` | 가치 단계별 자동 변화 (`1.png`~`11.png`) |
 | 상점 (Shop) | `../assets/images/shops/shop2.png` | 영지 상점 |
+| 성당 (Cathedral) | `../assets/images/worldmap/shops/cathedral.png` | 영지당 1개 (`50,000 골드`) · 💀 바르칸 군주 레이드 소환 조건 |
+| 희귀 상인 NPC | `../assets/images/worldmap/shops/rare_merchant.png` | 레이드 시작 1시간 전~후 1시간 보스 옆 출현 · 💎 마정석 전용 희귀 16종 상점 |
 | 아처 타워 | `../assets/images/towers/tower.png` | 화살 발사 이펙트 |
 | 캐논 타워 | `../assets/images/towers/tower2.png` | 포탄 및 폭발 이펙트 |
 | 성 (Castle) | `../assets/images/towers/중세 판타지 성채 게임 아이콘.png` | 영지 중앙 캐슬 |
@@ -289,6 +291,13 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
    - 돈나무는 묘목 `1,000 골드` 식재 시 기존 모든 돈나무 **`+50 골드` 고정 성장 · 최대 `10,000 골드` 수확** 상한을 유지합니다.
 5. **신규 몬스터·에셋 추가 전 필수 검증:**
    - 모든 프레임 파일이 실제 경로에 존재하는지 `node` 스크립트로 검증(`Missing: 0`)하고, 배포 시 `games/worldmap.html`의 `#appVersionTag` 및 `?v=`를 `+0.001` 올린 뒤 **섹션 7.1과 9.1 변경 이력**을 함께 갱신하세요.
+6. **영주 소환 레이드 보스 5종(A~E) · 입장료 · 희귀 상인 NPC (`myworld_summon_lord_raid_boss`, `myworld_pay_raid_entry`):**
+   - **A. 빙결 트롤 군주:** 영지 돈나무 50개 / 1일 1회 / 💎50 소환 / 입장료 `1,000 골드`
+   - **B. 테라클래시:** 잔여 매장량 100만+ 금광 1개+(채굴로 감소 시 불가, `MINE_RESERVE_MAX_GP = 1,500,000`) / 2일 1회 / 💎100 / 입장료 `2,000 골드`
+   - **C. 고대 드래곤:** Lv.10 아처 타워 10개+ / 3일 1회 / 💎200 / 입장료 `4,000 골드`
+   - **D. 그림자 군주:** Lv.10 캐논 타워 10개+ / 4일 1회 / 💎400 / 입장료 `8,000 골드`
+   - **E. 바르칸 군주:** ⛪ 성당(`CATHEDRAL`) 1개 소유 / 5일 1회 / 💎800 / 입장료 `16,000 골드`
+   - 모든 입장료는 서버 RPC로 소환 영주 `gold_balance`에 즉시 지급되며, 참여자는 기여도 순위에 따라 **💎 마정석**을 보상받아 레이드 시작 **1시간 전 ~ 시작 후 1시간** 보스 옆에 출현하는 **🧙‍♂️ 희귀 상인 NPC**에게 마정석 전용 희귀 16종 장비를 구매할 수 있습니다.
 
 ---
 
@@ -404,6 +413,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-04 | `v0.136` | 전 몬스터 23종 12티어(T1~T12) 체계 전면 개편 | 기존 5티어 체계를 **12티어(T1~T12)**로 세분화하여 23종 전 몬스터 재배치(T1~T11 각 2종 + T12 최종 보스 `바르칸 군주`) · 티어별 HP(`4.5K→850K`), ATK(`280→10,500`), DEF(`70→4,400`), EXP(`140→4,800`), 처치 골드(`12→500`), 보너스 골드 토큰(`20→850`), 마정석·강화서·보호서·단계별 장비 드롭 풀(`DROP_GEAR_BY_TIER` 1~12) 및 AI 캐슬 HP/수비대/이름표 색상(`t1~t12`) 전면 연동 | `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-04 | `v0.137` | 선착순 독점 선전포고 & 길드 합동 공성권 (안 A) | ① Supabase `myworld_war_declarations` + Realtime + `myworld_declare_war` / `myworld_clear_war_declaration` RPC 구축 ② **선착순 독점 공성권(준비 10분 + 공성 30분):** 이미 선전포고·공성 중인 성에는 타 유저/타 길드의 중복 선전포고·공격·병기 소환 차단(`🔒 공성중 MM:SS` 표시) ③ **같은 길드원 합동 공성 공유:** 선전포고자와 같은 길드원은 동일 타이머를 공유해 함께 공성 및 병기 소환 가능 ④ 30분 만료 또는 점령 완료 시 잠금 자동 해제 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_war_declarations` |
 | 2026-12-04 | `v0.139` | 레이드급 보스 5종(T10~T12) 일반 필드 상시 스폰 제외 · 정시 레이드 전용화 | `ensureTileMonsters()`에서 `isBoss: true` 레이드 보스 5종(`빙결 트롤 군주`, `테라클래시`, `고대 드래곤`, `그림자 군주`, `바르칸 군주`)의 일반 필드 상시 스폰을 차단하고, **매일 12:00 · 20:00 · 22:00 정시 월드 보스 레이드(`WORLD_BOSS_ROSTER`)**로만 출현하도록 통합 (T10~T12 일반 필드는 최상위 일반 몬스터인 T9 전투/거대 트롤이 순찰) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-04 | `v0.140` | 👑 영주 소환 레이드 보스 5종(A~E) · 입장료 경제 · ⛪ 성당 · 🧙‍♂️ 희귀 상인 NPC | ① 신규 투명 PNG 에셋 2종 제작(`cathedral.png`, `rare_merchant.png`) 및 `CATHEDRAL`(성당, 영지당 1개) 시설·금광 최대 매장량 `1,500,000 골드` 상향 ② Supabase `myworld_boss_entries`, `myworld_lord_raid_cooldowns` + RPC `myworld_summon_lord_raid_boss` / `myworld_pay_raid_entry` / `myworld_claim_boss_reward` 확장 ③ 영지 조건별 5종 소환(돈나무50→빙결트롤 1일/💎50/1,000골드, 100만+금광→테라클래시 2일/💎100/2,000골드, Lv10아처10→드래곤 3일/💎200/4,000골드, Lv10캐논10→그림자군주 4일/💎400/8,000골드, 성당→바르칸 5일/💎800/16,000골드) + 글로벌 알림 + 입장료 소환 영주 즉시 정산 ④ 참여자 기여도 순위 💎 마정석 보상 + 레이드 시작 1시간 전~후 1시간 보스 옆 **🧙‍♂️ 희귀 상인 NPC(마정석 전용 16종 상점)** 구현 | `assets/images/worldmap/shops/cathedral.png`, `assets/images/worldmap/shops/rare_merchant.png`, `assets/js/myworld/territory-engine.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md`, Supabase `myworld_lord_raid_system` |
 | 2026-12-04 | `v0.135` | 🧭 오른쪽 도구 버튼 18개 → 7개로 묶기 (적용자: Claude) | 비슷한 기능끼리 버튼 하나로 묶고 열린 창 위에 탭 줄 표시 — 🏰 영지(영지 관리·내 영지 목록·소환/귀환) · ⚔️ 캐릭터(캐릭터·거래소) · 🎯 퀘스트(미션·보스 레이드·시즌 랭킹) · 🤝 대인(길드·현상수배·전투 기록) · ⚙️ 설정 메뉴(GPS·지도·효과음·가이드). ✕ 나가기 · 📍 내 위치는 그대로. 숨긴 버튼은 DOM에 남겨 기존 로직 무변경, 숨긴 버튼 알림은 대표 버튼의 주황 점 배지로 표시 | `assets/js/myworld/dock-groups.js`, `games/worldmap.html` |
 | 2026-12-04 | `v0.138` | 💰 황금 고블린 & 신규 퀘스트 (적용자: Claude) | ① 필드 일반 몬스터 처치 시 **5%** 확률(3분 쿨다운)로 내 근처 18~28m에 `✨ 황금 고블린` 출현 — 금빛 스프라이트·남은 시간 이름표(⏱20s, 6초 이하 빨간 깜빡임) ② 플레이어가 45m 안에 오면 반대쪽으로 지그재그 도주(11 km/h, 도보 20 km/h보다 느림), 맞으면 0.7초 비틀 ③ **20초 안에 처치** 시 2,000~4,000 골드 + 💎마정석 1~2 (+5% 보호 주문서 1) · 놓치면 연기와 함께 사라짐 ④ 신규 퀘스트 `🎯 미션 > 🌟 황금 고블린`: 누적 포획 1·5·15·30마리 단계 보상(최대 20,000 골드 · 📜8 · 🛡️8 · ✨5, 마정석 없음), 미션 배지 연동 (`missionState.goldGoblin`) | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
 | 2026-12-04 | `v0.138` | ❤️ 빨간 물약(HP 회복) 대방출 (적용자: Claude) | 인플레이션과 무관한 소모품이라 넉넉히 지급 — ① 몬스터 드롭: T1 75% 2~4개 → T12 95% 6~8개 ② 신규 캐릭터 시작 100개 ③ 레벨업마다 +20 ④ 일일 출석 +50 · 전리품 미션 +30 · 초보자 STEP2 +50 ⑤ 황금 고블린 포획 +30 ⑥ 바닥나면 무료 긴급 보급 30개(기존: 40골드에 5개) ⑦ 상점가 개당 50 → 5 골드(100개 500골드 / 500개 2,500골드) ⑧ 기존 유저 포함 1회 선물 200개(`redPotionGift1`, 서버 extra_state 저장) | `assets/js/myworld/myworld-app.js`, `territory-engine.js`, `rpg-system.js` |
