@@ -243,6 +243,98 @@ const SFX = {
 export function initMyWorld() {
   const $ = (id) => document.getElementById(id);
 
+  // ============================================================
+  // ⛔ 웹 진입 즉시 이중 접속(중복 탭/창) 원천 차단 (v0.145)
+  // ============================================================
+  const TAB_LOCK_KEY = "onetoria_myworld_tab_lock_v1";
+  const MY_TAB_ID = `mwtab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let dupSessionBlocked = false;
+  let tabHeartbeatTimer = null;
+  let dupChannel = null;
+
+  function activateDuplicateBlock(reasonMsg) {
+    if (dupSessionBlocked) return;
+    dupSessionBlocked = true;
+    clearInterval(tabHeartbeatTimer);
+    tabHeartbeatTimer = null;
+    try {
+      const lock = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
+      if (lock && lock.tabId === MY_TAB_ID) localStorage.removeItem(TAB_LOCK_KEY);
+    } catch (_) {}
+    $("gpsGateModal")?.classList.remove("open");
+    if (reasonMsg && $("dupSessionMsg")) $("dupSessionMsg").innerHTML = reasonMsg;
+    $("dupSessionModal")?.classList.add("open");
+  }
+
+  function writeTabLock(uid = null) {
+    if (dupSessionBlocked) return;
+    try {
+      localStorage.setItem(TAB_LOCK_KEY, JSON.stringify({
+        tabId: MY_TAB_ID,
+        userId: uid || "guest",
+        at: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function releaseTabLock() {
+    try {
+      const lock = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
+      if (lock && lock.tabId === MY_TAB_ID) localStorage.removeItem(TAB_LOCK_KEY);
+    } catch (_) {}
+  }
+
+  $("dupRetryBtn")?.addEventListener("click", () => location.reload());
+
+  // 1) localStorage 활성 하트비트(5.5초 이내) 즉시 검사
+  try {
+    const existingLock = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
+    if (existingLock && existingLock.tabId && existingLock.tabId !== MY_TAB_ID && (Date.now() - Number(existingLock.at || 0)) < 5500) {
+      activateDuplicateBlock(
+        "이미 이 브라우저의 다른 탭(창)에서 마이월드에 접속 중입니다.<br><br>" +
+        "동일 브라우저/계정의 이중 접속은 웹 진입 단계에서 즉시 차단됩니다.<br>" +
+        "기존 창을 닫은 뒤 아래 <strong>다시 접속</strong> 버튼을 눌러주세요."
+      );
+      return;
+    }
+  } catch (_) {}
+
+  // 2) BroadcastChannel 실시간 이중 탭 감지 (동시 클릭/신규 탭 즉시 차단)
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      dupChannel = new BroadcastChannel("onetoria_myworld_single_tab_v1");
+      dupChannel.onmessage = (ev) => {
+        const msg = ev?.data;
+        if (!msg || msg.tabId === MY_TAB_ID) return;
+        if (msg.type === "PING" && !dupSessionBlocked) {
+          dupChannel.postMessage({ type: "PONG", tabId: MY_TAB_ID });
+        } else if (msg.type === "PONG") {
+          activateDuplicateBlock(
+            "이미 이 브라우저의 다른 탭(창)에서 마이월드가 실행 중입니다.<br><br>" +
+            "이중 접속은 허용되지 않습니다. 기존 창을 닫은 뒤 다시 접속해 주세요."
+          );
+        }
+      };
+      dupChannel.postMessage({ type: "PING", tabId: MY_TAB_ID });
+    } catch (_) {}
+  }
+
+  // 3) 락 점유 & 2초 하트비트 + 창 닫힐 때 즉시 해제
+  writeTabLock();
+  tabHeartbeatTimer = setInterval(() => {
+    if (dupSessionBlocked) return;
+    try {
+      const cur = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
+      if (cur && cur.tabId && cur.tabId !== MY_TAB_ID && (Date.now() - Number(cur.at || 0)) < 5500) {
+        activateDuplicateBlock("다른 탭에서 마이월드 접속이 감지되어 현재 탭이 보호 잠금되었습니다.");
+        return;
+      }
+    } catch (_) {}
+    writeTabLock(typeof state !== "undefined" ? state.userId : null);
+  }, 2000);
+  window.addEventListener("beforeunload", releaseTabLock);
+  window.addEventListener("pagehide", releaseTabLock);
+
   // Default starting coordinates (Seoul City Hall dry inland area; overridden by real GPS immediately)
   let initLat = 37.5663;
   let initLng = 126.9779;
@@ -401,7 +493,7 @@ export function initMyWorld() {
    * - 게임 종료 후 마이페이지에서 마이월드 골드 ↔ ONETORIA 골드를 정확히 환전합니다!
    */
   async function flushGpDeltaToDb(force = false, closeSession = false) {
-    if (!state.authenticated || !supabase) return;
+    if (dupSessionBlocked || !state.authenticated || !supabase) return;
     if (gpFlushInFlight && !force) return;
     const now = Date.now();
     const myEntries = getMyPendingJournalEntries();
@@ -991,6 +1083,7 @@ export function initMyWorld() {
   }
 
   function onOtherPlayerClick(op) {
+    if (dupSessionBlocked || state.isDead || (state.player && state.player.hp <= 0)) return;
     if (isGuildAllyOwner(op?.user_id)) {
       showBanner(`🤝 [${op.char_name}]님은 같은 길드(연맹) 동맹입니다! 함께 공성·방어전을 펼쳐보세요!`, 3600, "ok");
       return;
@@ -3055,7 +3148,7 @@ export function initMyWorld() {
   }
 
   function onMonsterClick(m) {
-    if (m.dead) return;
+    if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
@@ -3869,6 +3962,12 @@ export function initMyWorld() {
   }
 
   function moveValkyrieTo(lat, lng) {
+    if (dupSessionBlocked || state.isDead || (state.player && state.player.hp <= 0)) {
+      state.pos.targetLat = null;
+      state.pos.targetLng = null;
+      state.pendingTarget = null;
+      return;
+    }
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
     if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
@@ -4005,7 +4104,7 @@ export function initMyWorld() {
   }
 
   map.on("click", (e) => {
-    if (!state.player?.created) return;
+    if (dupSessionBlocked || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     if (state.placementMode) {
       placeStructureAt(e.latlng.lat, e.latlng.lng);
       return;
@@ -4018,7 +4117,7 @@ export function initMyWorld() {
   // ============================================================
   function castSkill(skillId) {
     const sk = SKILLS[skillId];
-    if (!sk || !state.player?.created) return;
+    if (dupSessionBlocked || !sk || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     const now = Date.now();
     if ((state.skillCooldowns[skillId] || 0) > now) return;
     if (state.player.mp < sk.mp) {
@@ -4113,9 +4212,27 @@ export function initMyWorld() {
   // Main Game Loops (Movement, Animation, Towers, Guards, Income, Tree Evolution)
   // ============================================================
   function gameTick() {
-    if (!state.player?.created) return;
+    if (dupSessionBlocked || !state.player?.created) return;
     const now = Date.now();
     animTick += 1;
+
+    // 사망 상태(HP <= 0) 강제 동기화: 절대 서서 걸어다니지 않고 바닥에 누운 상태 유지!
+    if (state.player.hp <= 0 || state.isDead) {
+      if (!state.isDead) {
+        state.isDead = true;
+        state.player.mounted = false;
+        state.player.sailing = false;
+        state.pos.anim = "die";
+        lastPlayerVisualMode = "dead";
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        if (!$("deathModal")?.classList.contains("open")) {
+          $("deathModal")?.classList.add("open");
+        }
+      }
+      state.pos.targetLat = null;
+      state.pos.targetLng = null;
+      state.pendingTarget = null;
+    }
 
     // 0.5. 타 유저 실시간 부드러운 위치 보간 (텔레포트 방지 + PvP 밀착 이동 표현)
     if (state.otherPlayers.length > 0) {
@@ -4152,8 +4269,8 @@ export function initMyWorld() {
       }
     }
 
-    // 1. Valkyrie smooth movement + pending target auto-strike (칼 2m / 활 30m)
-    if (state.pos.targetLat !== null && state.pos.targetLng !== null) {
+    // 1. Valkyrie smooth movement + pending target auto-strike (칼 2m / 활 30m) — 사망 시 이동 완전 차단!
+    if (!state.isDead && state.pos.targetLat !== null && state.pos.targetLng !== null) {
       const d = distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
       const stopDist = state.pendingTarget ? getPlayerAttackRangeM() : MELEE_RANGE_M;
       if (d <= stopDist) {
@@ -4771,7 +4888,7 @@ export function initMyWorld() {
 
   // Economy Income & Monster Respawn Tick (every 10 seconds)
   function economyTick() {
-    if (!state.player?.created) return;
+    if (dupSessionBlocked || !state.player?.created) return;
     const inc = calcIncomePerMinute(state, state.userId);
     if (inc.gpPerMin > 0 || inc.goldPerMin > 0) {
       const gpAdd = Math.max(1, Math.round(inc.gpPerMin / 6));
