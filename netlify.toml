@@ -18,9 +18,19 @@
   status = 200
 
 [[redirects]]
-  from = "/mmo"
-  to = "/mmo.html"
+  from = "/myworld"
+  to = "/myworld.html"
   status = 200
+
+[[redirects]]
+  from = "/mmo"
+  to = "/myworld.html"
+  status = 301
+
+[[redirects]]
+  from = "/mmo.html"
+  to = "/myworld.html"
+  status = 301
 
 [[redirects]]
   from = "/admin"

@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ONETORIA — 탈중앙화 게임 DAO · 17종 Web3 게임</title>
-  <meta name="description" content="ONETORIA는 17종 게임, 유저 주도 대회와 공동 잭팟을 DAO 거버넌스로 연결하는 opBNB 기반 플레이어 중심 Web3 게임 생태계입니다." />
+  <title>ONETORIA — 마이월드: 내 동네가 전장이 되는 GPS 영지 RPG · 17종 웹게임</title>
+  <meta name="description" content="실제 지도 위 영지를 점령하고 걸어서 사냥하는 GPS 영지 RPG 마이월드와 17종 웹게임, 유저 대회, 공동 잭팟을 한 계정으로 즐기는 ONETORIA." />
   <meta name="google-site-verification" content="sGaRdF9mU4AWu8I7yd6GtY8ENjzcVnR5yK9LF3G04VE" />
-  <meta name="keywords" content="ONETORIA, 원토리아, P2E 게임, 무료 웹게임, 3D 웹게임, USDT 게임, opBNB, 게임 대회, 아케이드 게임, Web3 게임, DAO" />
+  <meta name="keywords" content="ONETORIA, 원토리아, 마이월드, GPS 게임, 위치기반 RPG, 영지 전략 게임, P2E 게임, 무료 웹게임, 3D 웹게임, USDT 게임, opBNB, 게임 대회, 아케이드 게임, Web3 게임, DAO" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="canonical" href="https://onetoria.netlify.app/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ONETORIA" />
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:url" content="https://onetoria.netlify.app/" />
-  <meta property="og:title" content="ONETORIA — 탈중앙화 게임 DAO · 17종 Web3 게임" />
-  <meta property="og:description" content="17종 게임을 즐기고, 유저가 대회를 열고 참여하며, Lv.5+ DAO 투표로 보상·경제 방향에 참여하세요." />
+  <meta property="og:title" content="ONETORIA 마이월드 — 내 동네가 전장이 된다" />
+  <meta property="og:description" content="GPS 영지 정복 · 도보 원정 · 드래곤 공성 · 정시 레이드 보스. 모은 골드는 GP로 바꿔 17종 게임과 대회에서." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="ONETORIA — 탈중앙화 게임 DAO" />
-  <meta name="twitter:description" content="17종 게임·유저 대회·공동 잭팟을 하나로 연결하는 플레이어 중심 Web3 게임 DAO." />
+  <meta name="twitter:title" content="ONETORIA 마이월드 — 내 동네가 전장이 된다" />
+  <meta name="twitter:description" content="실제 지도 위 영지 RPG 마이월드와 17종 웹게임·유저 대회·공동 잭팟을 한 계정으로." />
   <meta name="twitter:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <script type="application/ld+json">
   {
@@ -94,6 +94,22 @@
   <link rel="stylesheet" href="./assets/css/style.css" />
   <link rel="stylesheet" href="./assets/css/onut-bank-dashboard.css?v=2" />
   <style>
+    .mw-hero-show { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 12px; }
+    .mw-hero-video { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: #000 url(./assets/video/myworld-poster.jpg) center / cover; border: 1px solid rgba(245, 197, 66, 0.35); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+    .mw-hero-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .mw-hero-badge { position: absolute; left: 12px; top: 12px; font-size: 0.72rem; font-weight: 800; color: #fff; background: rgba(0, 0, 0, 0.55); padding: 5px 10px; border-radius: 999px; }
+    .mw-hero-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mw-hero-tiles a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; text-decoration: none; color: #f8fafc; background: rgba(12, 22, 44, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); text-align: center; }
+    .mw-hero-tiles a:hover { border-color: rgba(245, 197, 66, 0.45); }
+    .mw-hero-tiles img { width: 56px; height: 56px; object-fit: contain; }
+    .mw-hero-tiles strong { font-size: 0.84rem; }
+    .mw-hero-tiles small { font-size: 0.7rem; color: #94a3b8; }
+    .mw-hero-foot { margin: 0; font-size: 0.8rem; color: #94a3b8; line-height: 1.6; }
+    .hero-v3 #statJackpotGp { font-size: clamp(1rem, 1.6vw, 1.25rem); white-space: nowrap; overflow: visible; text-overflow: clip; }
+    .treasury-vault-row { display: grid; grid-template-columns: 1fr minmax(0, 430px); gap: 36px; align-items: center; margin-bottom: 36px; }
+    .treasury-vault-copy h3 { margin: 0 0 8px; }
+    .treasury-vault-copy p { color: var(--text-secondary); line-height: 1.7; margin: 0; }
+    @media (max-width: 900px) { .treasury-vault-row { grid-template-columns: 1fr; justify-items: center; } .mw-hero-tiles img { width: 44px; height: 44px; } }
     .hero-dao-card-header {
       align-items: center;
     }
@@ -150,7 +166,7 @@
         <img src="./logo/onetori-mascot.jpg" alt="원토리 - ONETORIA 마스코트" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="nav-brand-name">ONETORIA</span>
-          <span class="nav-brand-sub">opBNB CHAIN · GP → P → USDT</span>
+          <span class="nav-brand-sub">PLAY · EARN · TOGETHER</span>
         </div>
       </a>
 
@@ -162,7 +178,7 @@
         <li><a href="#start-guide">🎯 시작·미션</a></li>
         <li><a href="#calculator">GP→P→USDT</a></li>
         <li><a href="#faq">FAQ</a></li>
-        <li><a href="#dao">DAO</a></li>
+        <li><a href="#dao">커뮤니티 투표</a></li>
         <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤 마이페이지</a></li>
         <li class="mobile-only-nav"><a href="./tournaments.html" class="btn btn-gold btn-sm" style="width:100%;">🏆 주간 대회·잭팟</a></li>
       </ul>
@@ -186,126 +202,62 @@
     <section class="hero hero-v3">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="hero-status"><span class="hero-status-dot" aria-hidden="true"></span>opBNB 메인넷에서 운영 중인 게임 DAO</p>
+          <p class="hero-status"><span class="hero-status-dot" aria-hidden="true"></span>🗺️ ONETORIA 대표 게임 · 마이월드</p>
 
           <h1 class="hero-title">
-            게임을 플레이하고,<br />
-            <span class="hero-title-accent">DAO에 참여하세요.</span>
+            내 동네가<br />
+            <span class="hero-title-accent">전장이 된다.</span>
           </h1>
           <p class="hero-desc">
-            17종 게임과 유저가 여는 대회, 공동 잭팟을 한곳에서 즐기세요. 플레이로 모은 GP는 USDT로 출금할 수 있고, Lv.5부터는 보상과 경제 방향을 투표로 정합니다.
+            실제 지도 위 영지를 점령하고, 걸어서 사냥하고, 드래곤을 타고 공성하세요. 매일 정해진 시간엔 모두가 모여 레이드 보스에 도전합니다. 게임에서 모은 골드는 ONETORIA GP로 바꿔 다른 게임과 대회에서도 쓸 수 있어요.
           </p>
 
           <div class="hero-cta-group">
-            <a href="./games.html" class="btn btn-gold btn-lg hero-cta-main">게임 시작하기</a>
-            <a href="#dao" class="hero-cta-sub">DAO 참여 방식 보기</a>
+            <a href="./myworld.html" class="btn btn-gold btn-lg hero-cta-main">▶ 마이월드 시작하기</a>
+            <a href="./games.html" class="hero-cta-sub">전체 게임 17종 보기</a>
           </div>
 
           <div class="hero-tournament-card">
-            <span class="hero-tournament-icon" aria-hidden="true">🏆</span>
+            <span class="hero-tournament-icon" aria-hidden="true">🐉</span>
             <div class="hero-tournament-copy">
-              <strong>유저가 대회를 열고, 다른 유저가 참가합니다</strong>
-              <span class="hero-tournament-note">1,000,000 GP부터 개설할 수 있고, 참가 후 게임 점수가 순위에 반영됩니다.</span>
+              <strong>오늘의 레이드 보스 · 12:00 · 20:00 · 22:00</strong>
+              <span class="hero-tournament-note">정시 월드 보스와 영주가 소환하는 A~E 레이드. 기여도 순위대로 💎 마정석 보상.</span>
             </div>
             <div class="hero-tournament-actions">
-              <a href="./tournaments.html#tournamentList" class="hero-mini-btn is-primary">대회 참가</a>
-              <a href="./tournaments.html#createTForm" class="hero-mini-btn">대회 개설</a>
+              <a href="./myworld.html#raid" class="hero-mini-btn is-primary">레이드 보기</a>
+              <a href="./myworld.html#guide" class="hero-mini-btn">초보자 가이드</a>
             </div>
           </div>
 
           <dl class="hero-metrics">
             <div class="metric-item">
+              <dt class="metric-label">몬스터</dt>
+              <dd class="metric-value">12티어</dd>
+            </div>
+            <div class="metric-item">
+              <dt class="metric-label">골드 → GP</dt>
+              <dd class="metric-value text-gold">1 : 1</dd>
+            </div>
+            <div class="metric-item">
               <dt class="metric-label">공동 잭팟</dt>
               <dd class="metric-value text-gold" id="statJackpotGp">1,000,000+ GP</dd>
-            </div>
-            <div class="metric-item">
-              <dt class="metric-label">바로 할 수 있는 게임</dt>
-              <dd class="metric-value">17종</dd>
-            </div>
-            <div class="metric-item">
-              <dt class="metric-label">DAO 투표 참여</dt>
-              <dd class="metric-value">Lv.5+</dd>
             </div>
           </dl>
         </div>
 
         <div class="hero-visual">
-          <!-- ONETORIA On-Chain Vault (금고) : 출금 · 충전 진입점 -->
-          <div class="vault" id="heroVault" aria-label="ONETORIA opBNB USDT 금고">
-            <div class="vault-body">
-              <span class="vault-bolt b1"></span><span class="vault-bolt b2"></span>
-              <span class="vault-bolt b3"></span><span class="vault-bolt b4"></span>
-              <span class="vault-hinge h1"></span><span class="vault-hinge h2"></span>
-
-              <div class="vault-door" id="vaultDoor">
-                <div class="vault-ring" aria-hidden="true"></div>
-                <div class="vault-spokes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-                <div class="vault-core">
-                  <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Emblem" />
-                </div>
-              </div>
-
-              <div class="vault-plate">
-                <div class="vault-plate-row">
-                  <span class="vault-led" id="vaultLed"></span>
-                  <span class="vault-plate-title">ONETORIA Vault</span>
-                  <a class="vault-plate-chain" href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" title="opBNBScan에서 금고 컨트랙트 확인">0x50b1…e54A ↗</a>
-                </div>
-                <div class="vault-readout">
-                  <div>
-                    <span class="vault-readout-label">USDT 총 보유고</span>
-                    <strong class="vault-readout-value font-mono" id="vaultReserveUsdt">조회 중…</strong>
-                  </div>
-                  <p class="vault-reserve-split font-mono" id="vaultReserveSplit"></p>
-                  <div>
-                    <span class="vault-readout-label">내 금고 잔액</span>
-                    <strong class="vault-readout-value font-mono" id="vaultMyBalance">로그인 필요</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div class="vault-actions">
-                <a href="./mypage.html?vault=withdraw#usdtWithdrawCard" class="vault-link vault-action is-withdraw" data-vault-action="withdraw">
-                  <span class="vault-action-title">USDT 출금</span>
-                  <span class="vault-action-sub">GP → P → USDT · Lv.2부터</span>
-                </a>
-                <a href="./mypage.html?vault=deposit#usdtDepositCard" class="vault-link vault-action is-deposit" data-vault-action="deposit">
-                  <span class="vault-action-title">USDT 충전</span>
-                  <span class="vault-action-sub">1 USDT = 1,000 P 자동 적립</span>
-                </a>
-              </div>
+          <div class="mw-hero-show">
+            <a class="mw-hero-video" href="./myworld.html#promo" aria-label="마이월드 홍보영상 보기">
+              <video src="./assets/video/myworld-promo.mp4" onerror="var b=this.parentNode.querySelector('.mw-hero-badge');if(b)b.textContent='🎬 홍보영상 곧 공개';" poster="./assets/video/myworld-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+              <span class="mw-hero-badge">🎬 홍보영상</span>
+            </a>
+            <div class="mw-hero-tiles">
+              <a href="./myworld.html#how"><img src="./assets/images/worldmap/levels/castle_lv10.webp" alt="" loading="lazy" /><strong>영지 정복</strong><small>캐슬 Lv.1→10</small></a>
+              <a href="./myworld.html#guide"><img src="./assets/images/worldmap/monsters/q3d/orc/idle_000.png" alt="" loading="lazy" /><strong>도보 원정</strong><small>걸으면 최대 ×4</small></a>
+              <a href="./myworld.html#raid"><img src="./assets/images/worldmap/monsters/dragon_black/idle_000.png" alt="" loading="lazy" /><strong>레이드</strong><small>A~E 보스</small></a>
+              <a href="./myworld.html#gp"><img src="./assets/images/openmmo/items/coin_pile.webp" alt="" loading="lazy" /><strong>골드→GP</strong><small>1:1 전환</small></a>
             </div>
-            <p class="vault-formula">출금 환산: ⌊(GP − 5,000) × Lv ÷ 2,000⌋ P, 1,000 P = 0.95 USDT</p>
-          </div>
-
-          <div class="hero-dao-card">
-            <div class="hero-dao-card-header">
-              <strong class="hero-dao-card-title">플레이가 의사결정으로 이어집니다</strong>
-              <div class="hero-mascot-mark">
-                <img src="./logo/onetori-mascot.jpg" alt="원토리 - ONETORIA 마스코트" width="80" height="80" />
-              </div>
-            </div>
-            <div class="hero-game-mosaic" aria-label="ONETORIA 게임 미리보기">
-              <a class="hero-game-feature" href="./games/tanks.html" aria-label="3D 탱크 게임 플레이">
-                <img src="./assets/games/tanks/maps/verdant.webp" alt="" fetchpriority="high" />
-                <span class="hero-game-caption"><strong>3D 탱크</strong><small>월드 배틀</small></span>
-              </a>
-              <div class="hero-game-stack">
-                <a class="hero-game-tile" href="./games/fighter.html" aria-label="격투 게임 플레이">
-                  <img src="./assets/games/fighter/arenas/arena0.png" alt="" loading="lazy" />
-                  <span class="hero-game-caption"><strong>파이터</strong></span>
-                </a>
-                <a class="hero-game-tile" href="./games/worldmap.html" aria-label="월드 RPG 플레이">
-                  <img src="./assets/games/cards/worldmap.svg" alt="" loading="lazy" />
-                  <span class="hero-game-caption"><strong>월드 RPG</strong></span>
-                </a>
-              </div>
-            </div>
-            <ol class="hero-dao-steps" aria-label="게임 DAO 참여 흐름">
-              <li class="hero-dao-step"><strong>플레이</strong><small>게임·대회로 GP 획득</small></li>
-              <li class="hero-dao-step"><strong>투표</strong><small>Lv.5부터 제안·투표</small></li>
-              <li class="hero-dao-step"><strong>성장</strong><small>보상·경제에 반영</small></li>
-            </ol>
+            <p class="mw-hero-foot">플레이로 모은 GP는 대회와 다른 게임에서 쓰고, 원하면 USDT로 출금할 수도 있어요. 보상 규칙은 플레이어 투표로 함께 다듬습니다.</p>
           </div>
         </div>
       </div>
@@ -812,10 +764,64 @@
       <div class="container">
         <div class="section-header">
           <span class="section-badge">TREASURY &amp; SECURITY</span>
-          <h2 class="section-title">투명한 <span class="gradient-text-cyan">USDT 보상 금고</span>와 온체인 보안</h2>
+          <h2 class="section-title">누구나 확인할 수 있는 <span class="gradient-text-cyan">보상 금고</span></h2>
           <p class="section-desc">
             보상 금고 잔액이 지급 부채를 항상 상회하도록 커버리지 비율을 관리하며, 5개의 분리된 스마트 컨트랙트로 권한을 통제합니다.
           </p>
+        </div>
+
+        <div class="hero-v3 treasury-vault-row">
+          <div class="treasury-vault-copy">
+            <h3>보상 금고 · 출금과 충전</h3>
+            <p>게임에서 모은 GP는 P를 거쳐 USDT로 출금할 수 있고, USDT로 P를 충전할 수도 있습니다. 금고 잔액은 누구나 확인할 수 있도록 공개돼 있어요.</p>
+          </div>
+            <!-- ONETORIA On-Chain Vault (금고) : 출금 · 충전 진입점 -->
+            <div class="vault" id="heroVault" aria-label="ONETORIA opBNB USDT 금고">
+              <div class="vault-body">
+                <span class="vault-bolt b1"></span><span class="vault-bolt b2"></span>
+                <span class="vault-bolt b3"></span><span class="vault-bolt b4"></span>
+                <span class="vault-hinge h1"></span><span class="vault-hinge h2"></span>
+
+                <div class="vault-door" id="vaultDoor">
+                  <div class="vault-ring" aria-hidden="true"></div>
+                  <div class="vault-spokes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  <div class="vault-core">
+                    <img src="./logo/onetoria_logo_1795838569874.jpg" alt="ONETORIA Emblem" />
+                  </div>
+                </div>
+
+                <div class="vault-plate">
+                  <div class="vault-plate-row">
+                    <span class="vault-led" id="vaultLed"></span>
+                    <span class="vault-plate-title">ONETORIA Vault</span>
+                    <a class="vault-plate-chain" href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" title="opBNBScan에서 금고 컨트랙트 확인">0x50b1…e54A ↗</a>
+                  </div>
+                  <div class="vault-readout">
+                    <div>
+                      <span class="vault-readout-label">USDT 총 보유고</span>
+                      <strong class="vault-readout-value font-mono" id="vaultReserveUsdt">조회 중…</strong>
+                    </div>
+                    <p class="vault-reserve-split font-mono" id="vaultReserveSplit"></p>
+                    <div>
+                      <span class="vault-readout-label">내 금고 잔액</span>
+                      <strong class="vault-readout-value font-mono" id="vaultMyBalance">로그인 필요</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="vault-actions">
+                  <a href="./mypage.html?vault=withdraw#usdtWithdrawCard" class="vault-link vault-action is-withdraw" data-vault-action="withdraw">
+                    <span class="vault-action-title">USDT 출금</span>
+                    <span class="vault-action-sub">GP → P → USDT · Lv.2부터</span>
+                  </a>
+                  <a href="./mypage.html?vault=deposit#usdtDepositCard" class="vault-link vault-action is-deposit" data-vault-action="deposit">
+                    <span class="vault-action-title">USDT 충전</span>
+                    <span class="vault-action-sub">1 USDT = 1,000 P 자동 적립</span>
+                  </a>
+                </div>
+              </div>
+              <p class="vault-formula">출금 환산: ⌊(GP − 5,000) × Lv ÷ 2,000⌋ P, 1,000 P = 0.95 USDT</p>
+            </div>
         </div>
 
         <div class="treasury-grid">
@@ -1068,9 +1074,9 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
       <div class="container">
         <div class="section-header">
           <span class="section-badge">PHASED DECENTRALIZATION</span>
-          <h2 class="section-title">단계적 <span class="gradient-text-cyan">ONETORIA DAO</span> 거버넌스</h2>
+          <h2 class="section-title">플레이어가 <span class="gradient-text-cyan">함께 정하는</span> 보상 규칙</h2>
           <p class="section-desc">
-            안정적인 초기 운영에서 출발해 멀티시그, 커뮤니티 투표, 온체인 Governor 및 타임락으로 권한을 투명하게 이양합니다.
+            Lv.5부터 잭팟 집행·보상 배분 같은 운영 방향을 투표로 함께 정합니다. 운영 권한은 단계적으로 커뮤니티에 넘어가요.
           </p>
         </div>
 
@@ -1596,8 +1602,8 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
               </div>
               <div class="onut-benefit-item">
                 <span class="onut-benefit-icon" aria-hidden="true">🧩</span>
-                <div><strong>MMO 특수 아이템</strong><p>ONUT 스테이킹 보유자 혜택과 게임 아이템 연동을 기획 중입니다.</p></div>
-                <a class="onut-benefit-link" href="./mmo.html">MMO 보기</a>
+                <div><strong>마이월드 특수 아이템</strong><p>ONUT 스테이킹 보유자 혜택과 마이월드 아이템 연동을 기획 중입니다.</p></div>
+                <a class="onut-benefit-link" href="./myworld.html">마이월드 보기</a>
               </div>
             </div>
           </article>
@@ -1763,7 +1769,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             </div>
           </div>
           <p style="font-size: 0.85rem; color: var(--text-secondary);">
-            여러 게임을 하나의 통합 계정, 하나의 GP 포인트 원장, 하나의 DAO 거버넌스로 연결하는 BNB Smart Chain 기반 글로벌 Web3 게임 플랫폼.
+            대표 게임 마이월드와 여러 웹게임을 하나의 계정, 하나의 GP 포인트로 즐기는 플레이어 중심 게임 플랫폼.
           </p>
         </div>
 

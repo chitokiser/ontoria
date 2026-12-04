@@ -383,15 +383,6 @@ export const ONETORIA = {
     return data || { ok: false, error: "UNKNOWN" };
   },
 
-  async getOpenMMOCharacter() {
-    if (!isConfigured || !supabase) return { ok: false, linked: false };
-    const user = await this.getSessionUser();
-    if (!user) return { ok: false, linked: false };
-    const { data, error } = await supabase.rpc("get_my_openmmo_character");
-    if (error || !data) return { ok: false, linked: false, error: error?.message };
-    return data;
-  },
-
   async getLeaderboard(board = "gp") {
     if (!isConfigured || !supabase) return [];
     const { data, error } = await supabase.rpc("get_onetoria_leaderboard", {

@@ -11,8 +11,6 @@
 | 구분 | 현재 경로 | 비고 |
 | --- | --- | --- |
 | **ONETORIA 웹/DAO 프로젝트** | `G:\내 드라이브\project\onetoria` | 구 `G:\내 드라이브\공유문서\onetoria`에서 변경 |
-| **OpenMMO 배포 설정 폴더** | `G:\내 드라이브\project\onetoria\openmmo-deploy` | Docker Compose, Nginx, UGP Bridge |
-| **OpenMMO 로컬 실행 스택** | `C:\Users\Asus\Desktop\project\onetoria-mmo\OpenMMO` | Docker Desktop 컨테이너 (`localhost:8888`) |
 
 ---
 
@@ -101,11 +99,6 @@ Windows 기본 Python `http.server`는 `.js` MIME 타입 이슈가 있을 수 �
 cd "G:\내 드라이브\project\onetoria"
 npx serve -l 8766 .
 ```
-
-### OpenMMO 로컬 실행 (Docker Desktop)
-자세한 실행 및 Cloudflare Tunnel 연결 방법은 [openmmo-deploy/README.md](./openmmo-deploy/README.md)를 참고하세요.
-
----
 
 ## 7. PWA 설치 · 일일 미션 · 웹 푸시
 
@@ -347,6 +340,12 @@ npx serve -l 8766 .
 - **💎 마정석**(부활·공성 병기)과 **✨ 보호 주문서**(인챈트 실패 시 장비 파괴 방지)는 희귀 자원이다.
 - 퀘스트·출석·보급 상자·업적·이벤트 보상에 함부로 넣지 말 것. 허용 획득처와 한도는 `docs/MYWORLD_DEV_GUIDE.md` **섹션 6.1 희귀 자원 정책** 표를 따른다.
 - 요약: 마정석은 사냥·월드 보스에서만. 보호 주문서는 몬스터 드롭 T5+ 1~6%, 상점 20,000골드·하루 1장, 대형 마일스톤에서만 1~3장.
+
+### 9-22. ONETORIA OpenMMO 서비스 종료 · 마이월드 대표 게임 (2026-12-04 · 적용자: Claude)
+- 운영자 결정: **ONETORIA OpenMMO 서비스는 운영하지 않음.** `mmo.html`, `openmmo-deploy/`, 게임 허브의 OpenMMO 카드, 마이페이지·관리자의 "원토리상인 좌판 거래 → GP" 기능, SDK `getOpenMMOCharacter()`를 삭제했다. `/mmo`, `/mmo.html`은 마이월드 랜딩(`/myworld.html`)으로 301 이동.
+- Supabase의 좌판 거래 테이블·RPC(`claim_openmmo_gold_deposit` 등)는 데이터 보존을 위해 DB에 남겨 두었다(화면에서 호출하지 않음).
+- 마이월드가 쓰는 OpenMMO 원작 **아트 에셋**(캐릭터 렌더·말·아이템 아이콘, `assets/images/openmmo/`, `openmmo-ui.js`)은 게임 화면 구성 요소라 그대로 유지한다(서비스와 무관).
+- 마이월드를 사이트 대표 게임으로: 인덱스 히어로가 마이월드를 소개하고, 게임 실행 전 랜딩 `myworld.html`(골드→GP 환전, 초보자 가이드, 홍보영상, 게임 방법, 레이드 보스, 바로가기)을 거친다.
 
 ### 9-21. 🚶 도보 원정 모드 (2026-12-04 · v0.148 · 적용자: Claude)
 - 하단 `🚶` 버튼(`#slotWalk`)으로 켜면 실제 GPS 위치를 계속 송신하며 걸어서 사냥합니다. 캐릭터는 실제 위치를 따라 움직이고, 지도 클릭 이동은 막힙니다(실제 위치 60m 안 목표만 공격).
