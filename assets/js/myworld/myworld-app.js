@@ -2097,12 +2097,13 @@ export function initMyWorld() {
     const gpsRibbon = isGpsTile ? `<div class="gps-2x-tag">📍 GPS 2배</div>` : "";
     const warSt = !isMine ? getTerritoryWarStatus(terr) : { state: "none", remainMs: 0 };
     const warLockedByOther = warSt.state !== "none" && !isMyOrGuildWarDeclaration(terr);
+    const warWho = terr.warAttackerName || "공성군";
     const warRibbon = warLockedByOther
-      ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#475569,#334155);color:#e2e8f0;">🔒 ${terr.warAttackerName || "타 세력"} 공성중 ${formatCountdownMmSs(warSt.remainMs)}</div>`
+      ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#475569,#334155);color:#e2e8f0;">🔒 ${warWho} 공성중 ${formatCountdownMmSs(warSt.remainMs)}</div>`
       : warSt.state === "prep"
-        ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;">📯 선전포고 ${formatCountdownMmSs(warSt.remainMs)}</div>`
+        ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;">📯 ${warWho} 선전포고! 개전 ${formatCountdownMmSs(warSt.remainMs)}</div>`
         : warSt.state === "active"
-          ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#ef4444,#991b1b);color:#fef08a;">🔥 공성 가능! ${formatCountdownMmSs(warSt.remainMs)}</div>`
+          ? `<div class="gps-2x-tag" style="background:linear-gradient(135deg,#ef4444,#991b1b);color:#fef08a;">🔥 ${warWho} 공성전! ${formatCountdownMmSs(warSt.remainMs)}</div>`
           : "";
     let flagBadge = "";
     if (isMine) {
@@ -2385,6 +2386,7 @@ export function initMyWorld() {
         terr.warAttackerName = attackerName;
         terr.warAttackerGuildId = attackerGuildId;
         renderTerritoryTile(tileKey);
+        updateSiegeHudBar();
         const st = getTerritoryWarStatus(terr);
         showBanner(
           st.state === "prep"
@@ -2431,8 +2433,105 @@ export function initMyWorld() {
       }
     }
     renderTerritoryTile(tileKey);
+    updateSiegeHudBar();
     saveLocal();
   }
+
+  async function requestGuildSiegeRally(tileKey) {
+    if (!state.authenticated || !supabase) return notifyError("로그인 후 길드원 공성 소환을 신청할 수 있습니다!");
+    if (!state.myGuild) return notifyError("🤝 길드(연맹)에 가입해야 길드원 공성 소환을 신청할 수 있습니다!");
+    const terr = state.territories[tileKey];
+    if (!terr) return notifyError("대상 영지를 찾을 수 없습니다.");
+    const cLat = terr.castleLat ?? terr.bounds?.centerLat ?? state.pos.lat;
+    const cLng = terr.castleLng ?? terr.bounds?.centerLng ?? state.pos.lng;
+    const targetName = terr.cityName || terr.ownerName || `T${terr.tier || 1} AI 성`;
+    const ws = getTerritoryWarStatus(terr);
+    const timeNote = ws.state === "prep"
+      ? `개전까지 ${formatCountdownMmSs(ws.remainMs)}`
+      : ws.state === "active"
+        ? `공성 진행 중 (남은 ${formatCountdownMmSs(ws.remainMs)})`
+        : "공성 집결";
+    const { data, error } = await supabase.rpc("myworld_broadcast_guild_war_alert", {
+      p_target_owner_id: state.userId,
+      p_tile_key: tileKey,
+      p_lat: cLat,
+      p_lng: cLng,
+      p_defender_name: targetName,
+      p_attacker_name: state.player?.charName || "길드원",
+      p_message: `⚔️ [길드 공성 소환 요청!] [${state.player?.charName || "영주"}]님이 [${targetName}] 공성전에 길드원 합류를 요청했습니다! (${timeNote})`
+    });
+    if (error || !data?.ok) return notifyError(data?.error || error?.message || "길드 공성 소환 전송 실패");
+    SFX.alarm();
+    showBanner(`📯 [${state.myGuild.name}] 전 길드원에게 [${targetName}] 공성 소환 신청을 전송했습니다!`, 5500, "ok");
+  }
+
+  let currentSiegeHudTileKey = null;
+  function updateSiegeHudBar() {
+    const wrap = $("siegeHpBar");
+    if (!wrap) return;
+    let targetTerr = null;
+    if (state.activeSiegeTileKey && state.territories[state.activeSiegeTileKey]) {
+      const t = state.territories[state.activeSiegeTileKey];
+      if (t.ownerId !== state.userId && getTerritoryWarStatus(t).state !== "none") {
+        targetTerr = t;
+      }
+    }
+    if (!targetTerr) {
+      // 현재 위치 반경 750m 이내에 선전포고/공성 중인 적 성이 있으면 자동 표시!
+      let bestDist = 750;
+      Object.values(state.territories).forEach((t) => {
+        if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId)) return;
+        const ws = getTerritoryWarStatus(t);
+        if (ws.state === "none") return;
+        const cLat = t.castleLat ?? t.bounds?.centerLat;
+        const cLng = t.castleLng ?? t.bounds?.centerLng;
+        if (cLat == null || cLng == null) return;
+        const d = distMeters(state.pos.lat, state.pos.lng, cLat, cLng);
+        if (d <= bestDist) { bestDist = d; targetTerr = t; }
+      });
+    }
+    if (!targetTerr) {
+      currentSiegeHudTileKey = null;
+      wrap.classList.remove("open");
+      return;
+    }
+    currentSiegeHudTileKey = targetTerr.tileKey;
+    const ws = getTerritoryWarStatus(targetTerr);
+    const maxHp = Math.max(1, Math.round(targetTerr.castleMaxHp || 120000));
+    const curHp = Math.max(0, Math.round(targetTerr.castleHp || 0));
+    const pct = curHp > 0 ? Math.max(2, Math.min(100, (curHp / maxHp) * 100)) : 0;
+    const titleName = targetTerr.cityName || targetTerr.ownerName || `T${targetTerr.tier || 1} AI 성`;
+    const aliveDef = state.structures.filter(
+      (s) => s.tileKey === targetTerr.tileKey && s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && !s.isWreck && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
+    ).length;
+
+    if ($("siegeHpTitle")) {
+      $("siegeHpTitle").textContent = ws.state === "prep"
+        ? `📯 [${titleName}] 선전포고 대기 중`
+        : `🔥 [${titleName}] 공성전 진행 중!`;
+    }
+    if ($("siegeHpTimer")) {
+      $("siegeHpTimer").textContent = ws.state === "prep"
+        ? `⏳ 개전 ${formatCountdownMmSs(ws.remainMs)}`
+        : `⏱️ 남은 ${formatCountdownMmSs(ws.remainMs)}`;
+    }
+    if ($("siegeHpFill")) $("siegeHpFill").style.width = `${pct}%`;
+    if ($("siegeHpTxt")) $("siegeHpTxt").textContent = `❤️ ${curHp.toLocaleString()} / ${maxHp.toLocaleString()} (${((curHp / maxHp) * 100).toFixed(1)}%)`;
+    if ($("siegeHpStatus")) {
+      $("siegeHpStatus").textContent = aliveDef > 0
+        ? `🛡️ 수비대 ${aliveDef}기 생존 (성 피해 50% 방어막)`
+        : `🦅 학익진 집중 포화 · 정탄 & 전 스킬 100% 적중!`;
+    }
+    const rallyBtn = $("siegeRallyGuildBtn");
+    if (rallyBtn) {
+      rallyBtn.style.display = state.myGuild ? "" : "none";
+    }
+    wrap.classList.add("open");
+  }
+
+  $("siegeRallyGuildBtn")?.addEventListener("click", () => {
+    if (currentSiegeHudTileKey) requestGuildSiegeRally(currentSiegeHudTileKey);
+  });
 
   function attackCastle(tileKey, skillMult = 1.0) {
     const terr = state.territories[tileKey];
@@ -2452,9 +2551,16 @@ export function initMyWorld() {
       return;
     }
     if (ws.state === "prep") {
+      updateSiegeHudBar();
       notifyError(`선전 포고 준비 중입니다! ${formatCountdownMmSs(ws.remainMs)} 후에 캐슬 공격이 가능합니다!`);
       return;
     }
+
+    const cLat = terr.castleLat ?? terr.bounds.centerLat;
+    const cLng = terr.castleLng ?? terr.bounds.centerLng;
+    // 공성 시에도 정탄(⚡ ×1.5 폭발) & 활 화살 정상 발동!
+    const ammo = consumeAttackAmmoAndSoulshot(cLat, cLng, skillMult !== 1.0);
+    if (!ammo.ok) return;
 
     state.inCombatUntil = Date.now() + 6500;
     state.activeSiegeTileKey = tileKey;
@@ -2463,30 +2569,32 @@ export function initMyWorld() {
     const myGuardCount = state.structures.filter((s) => s.type === "GUARD" && s.ownerId === state.userId).length;
     if (myGuardCount > 0 && !terr._guardsRallied) {
       terr._guardsRallied = true;
-      showBanner(`🛡️ 내 경비대 ${myGuardCount}명이 공성전에 함께 출동합니다!`, 3500);
+      showBanner(`🦅 내 경비대 ${myGuardCount}명이 학익진 공성전에 함께 출동합니다!`, 3500);
     }
 
     const aliveDefenders = state.structures.filter(
-      (s) => s.tileKey === tileKey && s.ownerId !== state.userId && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
+      (s) => s.tileKey === tileKey && s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && !s.isWreck && (s.type === "GUARD" || s.type === "ARCHER" || s.type === "CANNON")
     ).length;
 
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const shieldMult = aliveDefenders > 0 ? 0.5 : 1.0; // 수비대 생존 시 캐슬 피해 50% 감소
-    const dmg = Math.max(10, Math.round(derived.atk * skillMult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
+    const dmg = Math.max(10, Math.round(derived.atk * skillMult * ammo.mult * shieldMult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     terr.castleHp = Math.max(0, terr.castleHp - dmg);
     trackMissionProgress("siege_pvp", 1);
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
-    state.pos.flip = terr.bounds.centerLng < state.pos.lng;
+    state.pos.flip = cLng < state.pos.lng;
 
     SFX[isCrit ? "crit" : "slash"]();
     shakeMap(isCrit);
-    spawnSlashArc(terr.bounds.centerLat, terr.bounds.centerLng);
-    spawnBurst(terr.bounds.centerLat, terr.bounds.centerLng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 110 : 75);
+    spawnSlashArc(cLat, cLng);
+    spawnBurst(cLat, cLng, ammo.usedSoulshot ? "#38bdf8" : (isCrit ? "#facc15" : "#f43f5e"), isCrit ? 115 : 80);
     const shieldTag = aliveDefenders > 0 ? " 🛡️방어막" : "";
-    floatText(terr.bounds.centerLat, terr.bounds.centerLng, `${isCrit ? "CRIT! " : ""}-${dmg}${shieldTag}`, isCrit ? "#fde047" : "#fb7185");
+    const ssTag = ammo.usedSoulshot ? " ⚡정탄" : "";
+    floatText(cLat, cLng, `${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}${ssTag}${shieldTag}`, isCrit ? "#fde047" : "#fb7185");
+    updateSiegeHudBar();
 
     if (terr.castleHp <= 0) {
       completeConquest(tileKey);
@@ -2549,6 +2657,8 @@ export function initMyWorld() {
     spawnBurst(res.territory.bounds.centerLat, res.territory.bounds.centerLng, "#facc15", 190);
     const celebTitle = res.territory.cityName || (res.isFirst ? "내 수도" : "새 영지");
     launchEnchantFireworks(`🎆 ${celebTitle} 캐슬 점령 대성공!! 👑`);
+    setTimeout(() => launchEnchantFireworks(`👑 ${celebTitle} 승리 축포!! 🎆`), 1100);
+    updateSiegeHudBar();
 
     if (res.isFirst) {
       showBanner(`👑 수도(본진) 점령 성공! 기본 돈나무 5그루 + 금광 1개 자동 설치 · +${bonusGp} 골드!`, 6500);
@@ -4417,6 +4527,56 @@ export function initMyWorld() {
   // ============================================================
   // Skills & Quick Attack
   // ============================================================
+  function spawnSkillVfx(skillId, lat, lng) {
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    const rect = map.getContainer().getBoundingClientRect();
+    const sx = rect.left + pt.x;
+    const sy = rect.top + pt.y;
+
+    if (skillId === "slash") {
+      spawnSlashArc(lat, lng);
+      setTimeout(() => spawnSlashArc(lat + 0.00003, lng - 0.00003), 90);
+    } else if (skillId === "lightning") {
+      const bolt = document.createElement("div");
+      bolt.className = "vfx-bolt";
+      bolt.style.left = `${sx}px`;
+      bolt.style.top = `${sy}px`;
+      document.body.appendChild(bolt);
+      setTimeout(() => bolt.remove(), 460);
+      spawnBurst(lat, lng, "#38bdf8", 110);
+    } else if (skillId === "ice") {
+      const nova = document.createElement("div");
+      nova.className = "vfx-ice-nova";
+      nova.style.left = `${sx}px`;
+      nova.style.top = `${sy}px`;
+      document.body.appendChild(nova);
+      setTimeout(() => nova.remove(), 600);
+    } else if (skillId === "fire") {
+      const nova = document.createElement("div");
+      nova.className = "vfx-fire-nova";
+      nova.style.left = `${sx}px`;
+      nova.style.top = `${sy}px`;
+      document.body.appendChild(nova);
+      setTimeout(() => nova.remove(), 620);
+    } else if (skillId === "meteor") {
+      const met = document.createElement("div");
+      met.className = "vfx-meteor";
+      met.style.left = `${sx}px`;
+      met.style.top = `${sy}px`;
+      document.body.appendChild(met);
+      setTimeout(() => {
+        met.remove();
+        const blast = document.createElement("div");
+        blast.className = "vfx-fire-nova";
+        blast.style.left = `${sx}px`;
+        blast.style.top = `${sy}px`;
+        document.body.appendChild(blast);
+        shakeMap(true);
+        setTimeout(() => blast.remove(), 620);
+      }, 390);
+    }
+  }
+
   function castSkill(skillId) {
     const sk = SKILLS[skillId];
     if (dupSessionBlocked || !sk || !state.player?.created || state.isDead || state.player.hp <= 0) return;
@@ -4433,6 +4593,7 @@ export function initMyWorld() {
     state.pos.animUntil = now + 480;
 
     if (SFX[skillId]) SFX[skillId]();
+    spawnSkillVfx(skillId, state.pos.lat, state.pos.lng);
     spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
     if (skillId === "meteor" || skillId === "fire") shakeMap(true);
 
@@ -4440,6 +4601,7 @@ export function initMyWorld() {
     let hits = 0;
     const targets = state.monsters.filter((m) => !m.dead && distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng) <= sk.radiusM);
     targets.forEach((m) => {
+      spawnSkillVfx(skillId, m.lat, m.lng);
       damageMonster(m, sk.mult, skillId !== "slash", sk.freezeMs || 0);
       hits++;
     });
@@ -4448,15 +4610,17 @@ export function initMyWorld() {
     state.otherPlayers
       .filter((op) => op.last_lat && op.last_lng && distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng) <= sk.radiusM)
       .forEach((op) => {
+        spawnSkillVfx(skillId, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng);
         attackOtherPlayer(op, sk.mult);
         hits++;
       });
 
-    // Also hit nearby hostile castle & enemy towers/guards within radius
+    // Also hit nearby hostile castle & enemy towers/guards within radius (모든 스킬 캐슬 65m 적중!)
     state.structures
-      .filter((s) => s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= sk.radiusM)
+      .filter((s) => s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= Math.max(sk.radiusM, 55))
       .slice()
       .forEach((s) => {
+        spawnSkillVfx(skillId, s.lat, s.lng);
         damageEnemyDefense(s, sk.mult);
         hits++;
       });
@@ -4467,7 +4631,8 @@ export function initMyWorld() {
       if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
-      if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= sk.radiusM) {
+      if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= Math.max(sk.radiusM, 65)) {
+        spawnSkillVfx(skillId, cLat, cLng);
         attackCastle(t.tileKey, sk.mult);
         hits++;
       }
@@ -4521,6 +4686,42 @@ export function initMyWorld() {
     if (dupSessionBlocked || !state.player?.created) return;
     const now = Date.now();
     animTick += 1;
+
+    // 0.2. 공성전 대형 캐슬 HP HUD & 성 위 개전/공성 타이머 1초 실시간 갱신
+    if (animTick % 10 === 0) {
+      updateSiegeHudBar();
+      Object.keys(state.territories).forEach((tk) => {
+        const t = state.territories[tk];
+        if (!t || !t.warStartAt) return;
+        const ws = getTerritoryWarStatus(t);
+        if (ws.state === "prep" || ws.state === "active") {
+          const prevState = t._lastWarTimerState;
+          t._lastWarTimerState = ws.state;
+          if (ws.state === "active" && !t.warOpenNotified) {
+            t.warOpenNotified = true;
+            renderTerritoryTile(tk);
+            if (isMyOrGuildWarDeclaration(t)) {
+              SFX.alarm();
+              showBanner(`🔥 [${t.cityName || t.ownerName || "적 성"}] 공성전 개시! 30분간 성채 공격이 가능합니다!`, 6000, "ok");
+            }
+          } else if (prevState && prevState !== ws.state) {
+            renderTerritoryTile(tk);
+          } else {
+            const cEl = castleMarkers[tk]?.getElement?.();
+            const tagEl = cEl?.querySelector?.(".gps-2x-tag");
+            if (tagEl) {
+              const warWho = t.warAttackerName ? `[${t.warAttackerName}]` : "";
+              tagEl.textContent = ws.state === "prep"
+                ? `📯 ${warWho} 선전포고! 개전 ${formatCountdownMmSs(ws.remainMs)}`
+                : `🔥 ${warWho} 공성전! ${formatCountdownMmSs(ws.remainMs)}`;
+            }
+          }
+        } else if (t._lastWarTimerState === "prep" || t._lastWarTimerState === "active") {
+          t._lastWarTimerState = "none";
+          renderTerritoryTile(tk);
+        }
+      });
+    }
 
     // 사망 상태(HP <= 0) 강제 동기화: 절대 서서 걸어다니지 않고 바닥에 누운 상태 유지!
     if (state.player.hp <= 0 || state.isDead) {
@@ -6757,18 +6958,39 @@ export function initMyWorld() {
     queueGpDelta(-summonCost);
 
     if (unit.homeLat === undefined) { unit.homeLat = unit.lat; unit.homeLng = unit.lng; }
-    // 플레이어 주변 원형 진형(반경 약 12~18m)에 즉시 배치
-    const ang = (idx * 1.15) + Math.random() * 0.25;
-    const radDeg = 0.00013 + (idx % 3) * 0.00003;
-    const targetLat = state.pos.lat + Math.cos(ang) * radDeg;
-    const targetLng = state.pos.lng + Math.sin(ang) * radDeg;
+    // 🦅 학익진(鶴翼陣, Crane-Wing Formation) 진형 전개!
+    // 적 성을 향해 중앙 선봉(경비대)과 좌우 반달 날개(이동식 대포·투석기)로 포위 배치
+    const curTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const targetTerr = state.territories[state.activeSiegeTileKey || curTileKey];
+    const cLat = targetTerr ? (targetTerr.castleLat ?? targetTerr.bounds?.centerLat ?? state.pos.lat) : state.pos.lat;
+    const cLng = targetTerr ? (targetTerr.castleLng ?? targetTerr.bounds?.centerLng ?? state.pos.lng) : state.pos.lng;
+    const baseAngle = Math.atan2(cLng - state.pos.lng, cLat - state.pos.lat);
+    const isRangedSiege = unit.type === "MOBILE_CANNON" || unit.type === "CATAPULT";
+    // 좌우 교차 날개 슬롯 (-1, +1, -2, +2, ...)
+    const side = idx % 2 === 0 ? 1 : -1;
+    const wingRank = Math.floor(idx / 2) + (isRangedSiege ? 1.5 : 0.4);
+    const wingSpreadRad = Math.min(1.22, wingRank * 0.28) * side; // 최대 ±70도 반달형 전개
+    const arcRadiusDeg = isRangedSiege
+      ? (0.00032 + wingRank * 0.00004) // 원거리 공성병기: 좌우 외곽 양익
+      : (0.00018 + wingRank * 0.00003); // 근접 경비대: 중앙~내측 포위 날개
+    // 학익진의 곡선(중앙이 약간 뒤, 양익이 적 성을 감싸며 전진)
+    const forwardCurve = Math.cos(wingSpreadRad) * arcRadiusDeg;
+    const lateralSpread = Math.sin(wingSpreadRad) * arcRadiusDeg * 1.25;
+    const dirLat = Math.cos(baseAngle);
+    const dirLng = Math.sin(baseAngle);
+    const perpLat = -dirLng;
+    const perpLng = dirLat;
+    const targetLat = state.pos.lat + dirLat * forwardCurve + perpLat * lateralSpread;
+    const targetLng = state.pos.lng + dirLng * forwardCurve + perpLng * lateralSpread;
+
     unit.summoned = true;
+    unit.formation = "crane_wing";
     unit.summonLat = targetLat;
     unit.summonLng = targetLng;
     unit.lat = targetLat;
     unit.lng = targetLng;
     renderSingleStructure(unit);
-    spawnBurst(targetLat, targetLng, "#38bdf8", 68);
+    spawnBurst(targetLat, targetLng, isRangedSiege ? "#f97316" : "#38bdf8", 74);
     trackMissionProgress("army", 1);
     return { ok: true, costGp: summonCost };
   }
@@ -6931,7 +7153,7 @@ export function initMyWorld() {
         }
       });
       if (okCnt === 0) return notifyError("소환 가능한 병력이 없습니다!");
-      notifySpend(`⚡ 전체 전투 병력 ${okCnt}기 내 위치 즉시 소환 완료!`, spent, "conquer");
+      notifySpend(`🦅 학익진(鶴翼陣) 진형 전개 완료! (전투 병력 ${okCnt}기 소환)`, spent, "conquer");
       updateHUD();
       saveLocal();
       openArmyModal();

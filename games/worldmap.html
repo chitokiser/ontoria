@@ -654,6 +654,73 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
+    /* 공성전 초대형 캐슬 HP 바 & 스킬 VFX 애니메이션 (v0.149) */
+    .siege-hp-bar-wrap {
+      position: fixed; top: calc(50px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      z-index: 1090; display: none; flex-direction: column; gap: 5px;
+      width: min(440px, 92vw); padding: 9px 13px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(69, 10, 10, 0.94));
+      border: 2px solid #f59e0b; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(239, 68, 68, 0.45);
+    }
+    .siege-hp-bar-wrap.open { display: flex; }
+    .siege-hp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 900; color: #fef08a; }
+    .siege-hp-track {
+      position: relative; width: 100%; height: 22px; border-radius: 999px; overflow: hidden;
+      background: rgba(2, 6, 23, 0.9); border: 1.5px solid rgba(250, 204, 21, 0.75);
+    }
+    .siege-hp-fill {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #dc2626 0%, #ef4444 45%, #f59e0b 100%);
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.35);
+      transition: width 0.22s ease-out;
+    }
+    .siege-hp-txt {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 11.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .siege-hp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #fecaca; }
+    .vfx-bolt {
+      position: fixed; pointer-events: none; z-index: 1175; width: 28px; height: 260px;
+      transform: translate(-50%, -100%);
+      background: linear-gradient(180deg, rgba(56,189,248,0) 0%, #38bdf8 35%, #ffffff 70%, #fde047 100%);
+      filter: drop-shadow(0 0 18px #38bdf8) drop-shadow(0 0 36px #ffffff);
+      clip-path: polygon(45% 0%, 62% 0%, 42% 45%, 72% 45%, 30% 100%, 50% 56%, 24% 56%);
+      animation: vfxBoltFlash 0.42s ease-out forwards;
+    }
+    @keyframes vfxBoltFlash { 0% { opacity: 0; transform: translate(-50%,-115%) scaleY(0.4); } 25% { opacity: 1; transform: translate(-50%,-95%) scaleY(1.05); } 100% { opacity: 0; transform: translate(-50%,-90%) scaleX(1.6); } }
+    .vfx-ice-nova {
+      position: fixed; pointer-events: none; z-index: 1175; width: 140px; height: 140px; border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.2);
+      border: 4px solid #67e8f9;
+      background: radial-gradient(circle, rgba(224,242,254,0.85) 0%, rgba(56,189,248,0.45) 55%, rgba(14,116,144,0) 75%);
+      box-shadow: 0 0 26px #38bdf8, inset 0 0 18px #fff;
+      animation: vfxNovaExpand 0.56s cubic-bezier(.16,1,.3,1) forwards;
+    }
+    .vfx-fire-nova {
+      position: fixed; pointer-events: none; z-index: 1175; width: 165px; height: 165px; border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.2);
+      border: 5px solid #fb923c;
+      background: radial-gradient(circle, rgba(254,240,138,0.95) 0%, rgba(249,115,22,0.7) 45%, rgba(220,38,38,0) 75%);
+      box-shadow: 0 0 34px #f97316, 0 0 56px #ef4444;
+      animation: vfxNovaExpand 0.58s cubic-bezier(.16,1,.3,1) forwards;
+    }
+    @keyframes vfxNovaExpand {
+      0%   { opacity: 1; transform: translate(-50%,-50%) scale(0.18) rotate(0deg); }
+      65%  { opacity: 0.9; transform: translate(-50%,-50%) scale(1.15) rotate(45deg); }
+      100% { opacity: 0; transform: translate(-50%,-50%) scale(1.55) rotate(90deg); }
+    }
+    .vfx-meteor {
+      position: fixed; pointer-events: none; z-index: 1180; width: 58px; height: 58px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fde047 35%, #f97316 70%, #b91c1c 100%);
+      box-shadow: 0 0 28px #f97316, 0 0 56px #ef4444, -22px -28px 34px rgba(249,115,22,0.85);
+      animation: vfxMeteorDrop 0.46s cubic-bezier(.4,0,.85,.45) forwards;
+    }
+    @keyframes vfxMeteorDrop {
+      0%   { opacity: 0.9; transform: translate(calc(-50% - 140px), calc(-50% - 210px)) scale(0.75); }
+      85%  { opacity: 1;   transform: translate(-50%, -50%) scale(1.25); }
+      100% { opacity: 0;   transform: translate(-50%, -50%) scale(2.1); }
+    }
   </style>
   <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=4" />
 </head>
@@ -664,7 +731,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.148</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.149</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -718,6 +785,22 @@
   <div class="place-bar" id="placeBar">
     <span id="placeBarTxt">📍 배치 모드 — 내 영지 안의 원하는 위치를 클릭하세요!</span>
     <button class="place-cancel-btn" id="cancelPlaceBtn" type="button">✕ 취소</button>
+  </div>
+
+  <!-- Giant Siege Castle HP Bar (공성전 진행 시 대형 캐슬 HP 바 + 길드원 소환 버튼) -->
+  <div class="siege-hp-bar-wrap" id="siegeHpBar">
+    <div class="siege-hp-head">
+      <span id="siegeHpTitle">🏰 공성전 진행 중</span>
+      <span id="siegeHpTimer" style="color:#fca5a5;">⏱️ 00:00</span>
+    </div>
+    <div class="siege-hp-track">
+      <div class="siege-hp-fill" id="siegeHpFill" style="width:100%;"></div>
+      <div class="siege-hp-txt" id="siegeHpTxt">❤️ 120,000 / 120,000 (100%)</div>
+    </div>
+    <div class="siege-hp-foot">
+      <span id="siegeHpStatus">🦅 학익진 공성 · 모든 스킬 &amp; 정탄 적용</span>
+      <button class="place-cancel-btn" id="siegeRallyGuildBtn" type="button" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;">📯 길드원 공성 소환</button>
+    </div>
   </div>
 
   <!-- Top-Right 골드 Pill & Vertical Tool Dock -->
@@ -1002,7 +1085,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.148";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.149";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>
