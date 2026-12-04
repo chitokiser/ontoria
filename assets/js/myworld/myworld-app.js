@@ -1399,7 +1399,7 @@ export function initMyWorld() {
         } else if (ownedCount > 0 && dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
           seedRivalTerritory(state, b, "rival_selena", "여제 셀레나", 3);
         } else {
-          const tier = isStartTile ? 1 : Math.min(5, getNextAiTier(ownedCount));
+          const tier = isStartTile ? 1 : Math.min(12, getNextAiTier(ownedCount));
           const cachedTerrain = getCachedOrDefaultTerrain(b.key);
           state.territories[b.key] = createTerritoryData(b, {
             ownerId: null,
@@ -2644,11 +2644,7 @@ export function initMyWorld() {
   // Field Monsters Spawning & Respawn (내 점령 영지에서도 점령 수에 비례한 티어로 리스폰)
   // ============================================================
   function getOwnedTerritoryMonsterTier(ownedCount) {
-    if (ownedCount <= 1) return 1;
-    if (ownedCount <= 3) return 2;
-    if (ownedCount <= 5) return 3;
-    if (ownedCount <= 8) return 4;
-    return 5;
+    return Math.min(12, Math.max(1, ownedCount || 1));
   }
 
   const CASTLE_SAFE_RADIUS_M = 100; // 캐슬 중심 반경 100m 이내 몬스터 접근·스폰 전면 금지 안전지대

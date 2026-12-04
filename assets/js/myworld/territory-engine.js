@@ -70,130 +70,149 @@ export const ASSETS = {
 };
 
 export const MONSTER_TEMPLATES = {
+  // === TIER 1 (Lv.1~5) ===
   goblin: {
-    tier: 1, name: "T1 고블린 척후병", hp: 5500, atk: 340, def: 90, exp: 160, gold: 100, gp: 14, size: 34,
+    tier: 1, name: "T1 고블린 척후병", hp: 4500, atk: 280, def: 70, exp: 140, gold: 90, gp: 12, size: 34,
     path: `${IMG_ROOT}worldmap/monsters/goblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   kobold: {
-    tier: 1, name: "T1 코볼트 약탈자", hp: 7200, atk: 410, def: 120, exp: 190, gold: 120, gp: 16, size: 36,
+    tier: 1, name: "T1 코볼트 약탈자", hp: 5800, atk: 330, def: 90, exp: 170, gold: 110, gp: 15, size: 36,
     path: `${IMG_ROOT}worldmap/monsters/kobold/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
-  orc: {
-    tier: 2, name: "T2 오크 전사", hp: 24000, atk: 980, def: 380, exp: 380, gold: 250, gp: 28, size: 58,
-    path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
-    anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
-  },
+  // === TIER 2 (Lv.6~10) ===
   hobgoblin: {
-    tier: 2, name: "T2 홉고블린 투사", hp: 22500, atk: 940, def: 360, exp: 360, gold: 240, gp: 26, size: 48,
+    tier: 2, name: "T2 홉고블린 투사", hp: 9500, atk: 460, def: 140, exp: 230, gold: 155, gp: 20, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/hobgoblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
   skeleton: {
-    tier: 2, name: "T2 해골 병사", hp: 25000, atk: 1020, def: 400, exp: 400, gold: 265, gp: 29, size: 46,
+    tier: 2, name: "T2 해골 병사", hp: 11500, atk: 520, def: 165, exp: 260, gold: 180, gp: 24, size: 46,
     path: `${IMG_ROOT}worldmap/monsters/skeleton/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // === TIER 3 (Lv.11~15) ===
+  orc: {
+    tier: 3, name: "T3 오크 전사", hp: 18000, atk: 720, def: 250, exp: 340, gold: 240, gp: 30, size: 58,
+    path: `${IMG_ROOT}worldmap/monsters/orc/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "ORK_01_IDLE_", frames: 6 }, walk: { prefix: "ORK_01_WALK_", frames: 6 }, attack: { prefix: "ORK_01_ATTAK_", frames: 6 }, hit: { prefix: "ORK_01_HURT_", frames: 6 }, death: { prefix: "ORK_01_DIE_", frames: 6 } }
+  },
   gnoll: {
-    tier: 2, name: "T2 놀 추적자", hp: 26000, atk: 1050, def: 410, exp: 410, gold: 270, gp: 30, size: 48,
+    tier: 3, name: "T3 놀 추적자", hp: 21000, atk: 810, def: 285, exp: 380, gold: 270, gp: 35, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/gnoll/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
+  // === TIER 4 (Lv.16~20) ===
   floating_eye: {
-    tier: 2, name: "T2 부유 눈", hp: 27000, atk: 1180, def: 390, exp: 430, gold: 280, gp: 31, size: 44,
+    tier: 4, name: "T4 부유 눈", hp: 30000, atk: 1050, def: 390, exp: 480, gold: 340, gp: 42, size: 44,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/floating_eye/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
   pirate: {
-    tier: 2, name: "T2 해적 돌격대", hp: 28000, atk: 1120, def: 440, exp: 440, gold: 290, gp: 32, size: 40,
+    tier: 4, name: "T4 해적 돌격대", hp: 34000, atk: 1150, def: 430, exp: 530, gold: 380, gp: 48, size: 40,
     path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
     anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
   },
+  // === TIER 5 (Lv.21~25) ===
   forgotten_dead: {
-    tier: 2, name: "T2 잊혀진 망자", hp: 29500, atk: 1160, def: 450, exp: 445, gold: 290, gp: 32, size: 44,
+    tier: 5, name: "T5 잊혀진 망자", hp: 48000, atk: 1480, def: 560, exp: 650, gold: 460, gp: 58, size: 44,
     path: `${IMG_ROOT}worldmap/monsters/zombie1/animation/`, pad: 0, start: 1,
     anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 6 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
   },
   bugbear: {
-    tier: 2, name: "T2 버그베어 집행자", hp: 30500, atk: 1200, def: 470, exp: 450, gold: 295, gp: 33, size: 52,
+    tier: 5, name: "T5 버그베어 집행자", hp: 54000, atk: 1620, def: 620, exp: 720, gold: 520, gp: 66, size: 52,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/bugbear/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
+  // === TIER 6 (Lv.26~30) ===
   pirate2: {
-    tier: 2, name: "T2 해적 선장", hp: 32000, atk: 1260, def: 490, exp: 460, gold: 300, gp: 34, size: 42,
+    tier: 6, name: "T6 해적 선장", hp: 74000, atk: 2050, def: 790, exp: 860, gold: 620, gp: 78, size: 42,
     path: `${IMG_ROOT}worldmap/monsters/pirate2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
   },
   orc2: {
-    tier: 3, name: "T3 오크 대장", hp: 75000, atk: 2350, def: 950, exp: 760, gold: 500, gp: 52, size: 64,
+    tier: 6, name: "T6 오크 대장", hp: 82000, atk: 2220, def: 860, exp: 940, gold: 690, gp: 88, size: 64,
     path: `${IMG_ROOT}worldmap/monsters/orc2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_02_IDLE_", frames: 6 }, walk: { prefix: "ORK_02_WALK_", frames: 6 }, attack: { prefix: "ORK_02_ATTAK_", frames: 6 }, hit: { prefix: "ORK_02_HURT_", frames: 6 }, death: { prefix: "ORK_02_DIE_", frames: 6 } }
   },
+  // === TIER 7 (Lv.31~35) ===
   thief_king: {
-    tier: 3, name: "T3 도적왕", hp: 78000, atk: 2480, def: 980, exp: 790, gold: 520, gp: 54, size: 46,
+    tier: 7, name: "T7 도적왕", hp: 112000, atk: 2750, def: 1080, exp: 1120, gold: 840, gp: 105, size: 46,
     path: `${IMG_ROOT}worldmap/monsters/pirate3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "3_3-PIRATE_IDLE_", frames: 6 }, walk: { prefix: "3_3-PIRATE_WALK_", frames: 6 }, attack: { prefix: "3_3-PIRATE_ATTACK_", frames: 6 }, hit: { prefix: "3_3-PIRATE_HURT_", frames: 6 }, death: { prefix: "3_3-PIRATE_DIE_", frames: 6 } }
   },
   cursed_miner: {
-    tier: 3, name: "T3 저주받은 광부 망령", hp: 82000, atk: 2580, def: 1010, exp: 810, gold: 530, gp: 55, size: 48,
+    tier: 7, name: "T7 저주받은 광부 망령", hp: 124000, atk: 2950, def: 1160, exp: 1220, gold: 930, gp: 118, size: 48,
     path: `${IMG_ROOT}worldmap/monsters/Zombie3/animation/`, pad: 0, start: 1,
     anims: { idle: { prefix: "Idle", frames: 4 }, walk: { prefix: "Walk", frames: 6 }, attack: { prefix: "Attack", frames: 5 }, hit: { prefix: "Hurt", frames: 5 }, death: { prefix: "Dead", frames: 8 } }
   },
+  // === TIER 8 (Lv.36~40) ===
   ogre: {
-    tier: 3, name: "T3 오우거 군주", hp: 84000, atk: 2520, def: 1040, exp: 820, gold: 540, gp: 56, size: 58,
+    tier: 8, name: "T8 오우거 군주", hp: 165000, atk: 3600, def: 1450, exp: 1450, gold: 1120, gp: 140, size: 58,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/ogre/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 1 }, walk: { prefix: "idle_", frames: 1 }, attack: { prefix: "idle_", frames: 1 }, hit: { prefix: "idle_", frames: 1 }, death: { prefix: "idle_", frames: 1 } }
   },
   orc3: {
-    tier: 3, name: "T3 강철 오크 군주", hp: 88000, atk: 2650, def: 1080, exp: 860, gold: 560, gp: 58, size: 68,
+    tier: 8, name: "T8 강철 오크 군주", hp: 182000, atk: 3880, def: 1560, exp: 1580, gold: 1250, gp: 156, size: 68,
     path: `${IMG_ROOT}worldmap/monsters/orc3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "ORK_03_IDLE_", frames: 6 }, walk: { prefix: "ORK_03_WALK_", frames: 6 }, attack: { prefix: "ORK_03_ATTAK_", frames: 6 }, hit: { prefix: "ORK_03_HURT_", frames: 6 }, death: { prefix: "ORK_03_DIE_", frames: 6 } }
   },
+  // === TIER 9 (Lv.41~45) ===
   troll_warrior: {
-    tier: 3, name: "T3 전투 트롤", hp: 94000, atk: 2800, def: 1140, exp: 900, gold: 590, gp: 61, size: 54,
+    tier: 9, name: "T9 전투 트롤", hp: 240000, atk: 4650, def: 1900, exp: 1850, gold: 1480, gp: 185, size: 54,
     path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   troll: {
-    tier: 3, name: "T3 거대 트롤", hp: 102000, atk: 2950, def: 1200, exp: 950, gold: 620, gp: 64, size: 50,
+    tier: 9, name: "T9 거대 트롤", hp: 265000, atk: 4980, def: 2050, exp: 2020, gold: 1640, gp: 205, size: 50,
     path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll1/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Walk_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
+  // === TIER 10 (Lv.46~50 · Boss) ===
   troll_warlord: {
-    tier: 3, name: "T3 빙결 트롤 군주", hp: 108000, atk: 3100, def: 1260, exp: 990, gold: 650, gp: 67, size: 56,
+    tier: 10, name: "T10 빙결 트롤 군주", hp: 350000, atk: 5950, def: 2480, exp: 2400, gold: 1960, gp: 245, size: 56, isBoss: true,
     path: `${IMG_ROOT}worldmap/troll/PNG/Animation/Troll3/`, pad: 3, start: 0,
     anims: { idle: { prefix: "Idle_", frames: 10 }, walk: { prefix: "Run_", frames: 10 }, attack: { prefix: "Attack_", frames: 10 }, hit: { prefix: "Hurt_", frames: 10 }, death: { prefix: "Dead_", frames: 10 } }
   },
   terraclash: {
-    tier: 4, name: "T4 테라클래시", hp: 240000, atk: 4800, def: 1950, exp: 1400, gold: 920, gp: 90, size: 52, isBoss: true,
+    tier: 10, name: "T10 테라클래시", hp: 390000, atk: 6400, def: 2680, exp: 2650, gold: 2200, gp: 275, size: 52, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/terraclash/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // === TIER 11 (Lv.51~55 · Boss) ===
   dragon: {
-    tier: 4, name: "T4 고대 드래곤", hp: 310000, atk: 5600, def: 2250, exp: 1750, gold: 1120, gp: 110, size: 84, isBoss: true,
+    tier: 11, name: "T11 고대 드래곤", hp: 520000, atk: 7600, def: 3200, exp: 3200, gold: 2650, gp: 330, size: 84, isBoss: true,
     // Sketchfab "Black Dragon with idle animation" 3D 렌더 (assets/images/worldmap/monsters/dragon_black/CREDITS.md)
     path: `${IMG_ROOT}worldmap/monsters/dragon_black/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 8 }, walk: { prefix: "idle_", frames: 8 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "idle_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   shadow_master: {
-    tier: 5, name: "T5 그림자 군주", hp: 580000, atk: 8400, def: 3400, exp: 2700, gold: 1800, gp: 170, size: 58, isBoss: true,
+    tier: 11, name: "T11 그림자 군주", hp: 600000, atk: 8300, def: 3520, exp: 3600, gold: 3050, gp: 380, size: 58, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/shadow_master/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // === TIER 12 (Lv.56+ · 최종 Boss) ===
   barkan: {
-    tier: 5, name: "T5 바르칸 군주", hp: 720000, atk: 9600, def: 3850, exp: 3100, gold: 2100, gp: 200, size: 62, isBoss: true,
+    tier: 12, name: "T12 바르칸 군주", hp: 850000, atk: 10500, def: 4400, exp: 4800, gold: 4000, gp: 500, size: 64, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
 };
 
 export const TIER_MONSTERS = {
-  1: ["goblin", "kobold"],
-  2: ["orc", "hobgoblin", "skeleton", "gnoll", "floating_eye", "pirate", "forgotten_dead", "bugbear", "pirate2"],
-  3: ["orc2", "thief_king", "cursed_miner", "ogre", "orc3", "troll_warrior", "troll", "troll_warlord"],
-  4: ["terraclash", "dragon"],
-  5: ["shadow_master", "barkan"]
+  1:  ["goblin", "kobold"],
+  2:  ["hobgoblin", "skeleton"],
+  3:  ["orc", "gnoll"],
+  4:  ["floating_eye", "pirate"],
+  5:  ["forgotten_dead", "bugbear"],
+  6:  ["pirate2", "orc2"],
+  7:  ["thief_king", "cursed_miner"],
+  8:  ["ogre", "orc3"],
+  9:  ["troll_warrior", "troll"],
+  10: ["troll_warlord", "terraclash"],
+  11: ["dragon", "shadow_master"],
+  12: ["barkan"]
 };
 
 export const MAX_TOWERS_PER_TILE = 20;
@@ -400,28 +419,57 @@ export const BOSS_RAID_DROP_GEAR = [
 ];
 
 const DROP_GEAR_BY_TIER = {
-  1: ["winged_helm", "silver_necklace", "moon_earring", "leather_gloves", "leather_boots"],
-  2: ["silver_halberd", "hunter_bow", "wooden_shield", "iron_leggings"],
-  3: ["paladin_plate", "raven_shield", "plate_greaves"],
-  4: ["paladin_plate", "raven_shield", "plate_greaves"],
-  5: ["paladin_plate", "raven_shield", "plate_greaves"]
+  1:  ["leather_boots", "leather_gloves", "moon_earring"],
+  2:  ["winged_helm", "silver_necklace", "wooden_shield"],
+  3:  ["iron_leggings", "wooden_shield", "winged_helm"],
+  4:  ["hunter_bow", "silver_halberd", "iron_leggings"],
+  5:  ["hunter_bow", "silver_halberd", "raven_shield"],
+  6:  ["paladin_plate", "raven_shield", "plate_greaves"],
+  7:  ["paladin_plate", "plate_greaves", "wool_cape", "cross_belt"],
+  8:  ["rune_earring", "plate_gauntlets", "ruby_ring", "cross_belt"],
+  9:  ["valkyrie_boots", "shadow_cloak", "earth_amulet", "flame_lance"],
+  10: ["flame_lance", "elven_longbow", "valhalla_crown", "shadow_cloak", "earth_amulet"],
+  11: ["dragon_slayer", "valhalla_bow", "aegis_armor", "mirror_shield"],
+  12: ["dragon_slayer", "valhalla_bow", "aegis_armor", "mirror_shield", "imperial_signet"]
 };
 
+const BONUS_GOLD_TOKEN_BY_TIER = [0, 20, 34, 52, 74, 102, 138, 185, 245, 325, 430, 580, 850];
+
 export function rollMonsterDrop(tier = 1, isBoss = false) {
+  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
   const drops = { potions: 0, bonusGpToken: 0, magicStones: 0, weaponScrolls: 0, armorScrolls: 0, protectScrolls: 0, gearId: null, isBossRare: false };
-  if (Math.random() < 0.38) drops.potions = 1 + (tier >= 3 ? 1 : 0);
-  if (Math.random() < 0.34) drops.bonusGpToken = Math.round((12 + tier * 18) * (0.8 + Math.random() * 0.5));
-  if (Math.random() < 0.35) drops.magicStones = 1 + (tier >= 3 ? 1 : 0); // 💎 마정석 드롭
-  if (Math.random() < 0.22) drops.weaponScrolls = 1;                     // 📜 무기 마법서 드롭
-  if (Math.random() < 0.22) drops.armorScrolls = 1;                      // 🛡️ 갑옷 마법서 드롭
-  if (tier >= 2 && Math.random() < 0.08 + tier * 0.02) drops.protectScrolls = 1;
-  // 보스급 레이드 몬스터(T4~T5) 사냥 시 낮은 확률(T4 5%, T5 8%)로 보스 전용 희귀 16종 장비 드롭!
-  if (isBoss && Math.random() < (tier >= 5 ? 0.08 : 0.05)) {
+
+  // 1) HP 회복 물약: 티어가 높을수록 확률·수량 증가
+  if (Math.random() < Math.min(0.75, 0.34 + t * 0.03)) {
+    drops.potions = 1 + (t >= 5 ? 1 : 0) + (t >= 9 ? 1 : 0);
+  }
+  // 2) 바닥 보너스 골드 토큰: 티어별 지수 비례 보상 (T1 ~20골드 → T12 ~850골드)
+  if (Math.random() < Math.min(0.85, 0.34 + t * 0.04)) {
+    const baseToken = BONUS_GOLD_TOKEN_BY_TIER[t] || 20;
+    drops.bonusGpToken = Math.round(baseToken * (0.8 + Math.random() * 0.45));
+  }
+  // 3) 💎 마정석 드롭 (사냥 전용): T1 1개(30%) → T12 최대 6개(85%)
+  if (Math.random() < Math.min(0.85, 0.26 + t * 0.048)) {
+    drops.magicStones = Math.max(1, Math.round(0.6 + t * 0.42));
+  }
+  // 4) 📜 무기·갑옷 마법서 드롭: 티어 비례 확률 및 수량 증가
+  const scrollProb = Math.min(0.55, 0.16 + t * 0.028);
+  const scrollQty = t >= 10 ? 3 : t >= 6 ? 2 : 1;
+  if (Math.random() < scrollProb) drops.weaponScrolls = scrollQty;
+  if (Math.random() < scrollProb) drops.armorScrolls = scrollQty;
+  // 5) 🛡️ 인챈트 보호 주문서: T3부터 드롭, T12 최대 45%
+  if (t >= 3 && Math.random() < Math.min(0.45, 0.05 + (t - 2) * 0.04)) {
+    drops.protectScrolls = t >= 11 ? 2 : 1;
+  }
+  // 6) 장비 드롭: T10~T12 보스는 희귀 16종 장비 별도 확률(6% / 9% / 14%), 일반 티어별 단계적 장비 풀
+  const bossRareChance = t >= 12 ? 0.14 : t >= 11 ? 0.09 : 0.06;
+  if (isBoss && Math.random() < bossRareChance) {
     drops.gearId = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
     drops.isBossRare = true;
-  } else if (Math.random() < 0.12 + tier * 0.02) {
-    const pool = DROP_GEAR_BY_TIER[Math.min(5, Math.max(1, tier))] || DROP_GEAR_BY_TIER[1];
+  } else if (Math.random() < Math.min(0.32, 0.10 + t * 0.018)) {
+    const pool = DROP_GEAR_BY_TIER[t] || DROP_GEAR_BY_TIER[1];
     drops.gearId = pool[Math.floor(Math.random() * pool.length)];
+    if (t >= 9) drops.isBossRare = true;
   }
   return drops;
 }
@@ -561,15 +609,11 @@ export function getMinerFrameUrl(animName, tick) {
 }
 
 /**
- * 플레이어가 보유한 영지 수에 따라 다음 AI 영지의 몬스터 티어 결정
- * 첫 영지 = T1 (쉬움) -> 이후 점진적 상승 T2 -> T3 -> T4 -> T5
+ * 플레이어가 보유한 영지 수에 따라 다음 AI 영지의 몬스터 티어 결정 (T1 ~ T12)
+ * 첫 영지 = T1 -> 영지 점령할 때마다 단계적으로 T2 ~ T12 해금
  */
 export function getNextAiTier(ownedTerritoryCount) {
-  if (ownedTerritoryCount <= 0) return 1;
-  if (ownedTerritoryCount <= 2) return 2;
-  if (ownedTerritoryCount <= 4) return 3;
-  if (ownedTerritoryCount <= 6) return 4;
-  return 5;
+  return Math.min(12, Math.max(1, (ownedTerritoryCount || 0) + 1));
 }
 
 /**
@@ -604,11 +648,18 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
  * 캐슬 기본 체력 10배 상향 + 2번째 AI 영지부터 보유 영지 수에 따라 제곱(n²) 난이도 적용
  */
 export const AI_CASTLE_HP_BY_TIER = {
-  1: 120000,
-  2: 280000,
-  3: 550000,
-  4: 950000,
-  5: 1600000
+  1:  120000,
+  2:  190000,
+  3:  280000,
+  4:  390000,
+  5:  520000,
+  6:  680000,
+  7:  880000,
+  8:  1120000,
+  9:  1420000,
+  10: 1780000,
+  11: 2200000,
+  12: 2800000
 };
 
 export function getAiDifficultyScale(ownedTerritoryCount = 0) {
@@ -618,11 +669,18 @@ export function getAiDifficultyScale(ownedTerritoryCount = 0) {
 }
 
 export const AI_CASTLE_DEFENSE_BY_TIER = {
-  1: { archers: 2, cannons: 0, guards: 3, guardHp: 1800,  guardAtk: 120, towerDmg: 110 },
-  2: { archers: 2, cannons: 1, guards: 4, guardHp: 3800,  guardAtk: 210, towerDmg: 180 },
-  3: { archers: 3, cannons: 1, guards: 5, guardHp: 7200,  guardAtk: 320, towerDmg: 270 },
-  4: { archers: 3, cannons: 2, guards: 6, guardHp: 13000, guardAtk: 460, towerDmg: 380 },
-  5: { archers: 4, cannons: 3, guards: 7, guardHp: 22000, guardAtk: 650, towerDmg: 520 }
+  1:  { archers: 2, cannons: 0, guards: 3, guardHp: 1800,  guardAtk: 120, towerDmg: 110 },
+  2:  { archers: 2, cannons: 0, guards: 3, guardHp: 2800,  guardAtk: 165, towerDmg: 145 },
+  3:  { archers: 2, cannons: 1, guards: 4, guardHp: 4200,  guardAtk: 220, towerDmg: 185 },
+  4:  { archers: 2, cannons: 1, guards: 4, guardHp: 6000,  guardAtk: 285, towerDmg: 230 },
+  5:  { archers: 3, cannons: 1, guards: 5, guardHp: 8400,  guardAtk: 360, towerDmg: 285 },
+  6:  { archers: 3, cannons: 1, guards: 5, guardHp: 11500, guardAtk: 440, towerDmg: 345 },
+  7:  { archers: 3, cannons: 2, guards: 6, guardHp: 15200, guardAtk: 530, towerDmg: 410 },
+  8:  { archers: 3, cannons: 2, guards: 6, guardHp: 19800, guardAtk: 630, towerDmg: 485 },
+  9:  { archers: 4, cannons: 2, guards: 7, guardHp: 25500, guardAtk: 750, towerDmg: 570 },
+  10: { archers: 4, cannons: 3, guards: 7, guardHp: 32500, guardAtk: 890, towerDmg: 670 },
+  11: { archers: 5, cannons: 3, guards: 8, guardHp: 41000, guardAtk: 1050, towerDmg: 790 },
+  12: { archers: 5, cannons: 4, guards: 9, guardHp: 52000, guardAtk: 1280, towerDmg: 950 }
 };
 
 export function createTerritoryData(bounds, options = {}) {
