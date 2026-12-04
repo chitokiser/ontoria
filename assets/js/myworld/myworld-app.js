@@ -4638,6 +4638,15 @@ export function initMyWorld() {
       }
     });
 
+    // Also hit active World / Raid Boss within skill radius (말 탑승 여부 무관 + 정령탄 정상 발동!)
+    if (activeWorldBoss && activeWorldBoss.status === "active" && activeWorldBoss.lat != null && activeWorldBoss.lng != null) {
+      if (distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= Math.max(sk.radiusM, 65)) {
+        spawnSkillVfx(skillId, activeWorldBoss.lat, activeWorldBoss.lng);
+        attackWorldBoss(sk.mult);
+        hits++;
+      }
+    }
+
     if (hits === 0) {
       showBanner(`${sk.icon} ${sk.name} 발동! (사거리 내 적을 향해 가까이 이동하세요)`);
     }
@@ -5501,6 +5510,17 @@ export function initMyWorld() {
       ssBadge.style.background = (state.player.soulshotEnabled !== false && ssCnt > 0) ? "#0284c7" : "#475569";
     }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
+    const buffGrpBadge = $("buffGroupBadge");
+    if (buffGrpBadge) {
+      const ssOn = state.player.soulshotEnabled !== false && ssCnt > 0;
+      const activeCnt = (ssOn ? 1 : 0) + (gRem > 0 ? 1 : 0) + (state.player.mounted ? 1 : 0) + (isWalkModeOn() ? 1 : 0);
+      if (activeCnt > 0) {
+        buffGrpBadge.style.display = "grid";
+        buffGrpBadge.textContent = activeCnt === 1 && ssOn ? "⚡" : `${activeCnt}`;
+      } else {
+        buffGrpBadge.style.display = "none";
+      }
+    }
     updateMissionBadge();
   }
 
@@ -7964,24 +7984,25 @@ export function initMyWorld() {
     const paid = await ensureRaidEntryPaid(activeWorldBoss);
     if (!paid) return;
     const now = Date.now();
-    if (now - lastWorldBossHitAt < 650) return;
+    if (skillMult === 1.0 && now - lastWorldBossHitAt < 650) return;
 
     const d = distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng);
     const weapon = getEquippedWeaponMeta(state.player);
-    const atkRange = weapon?.weaponKind === "bow" ? 42 : 28;
+    const atkRange = skillMult !== 1.0 ? 65 : (weapon?.weaponKind === "bow" ? 42 : 28);
     if (d > atkRange) {
       moveValkyrieTo(activeWorldBoss.lat, activeWorldBoss.lng);
       showBanner(`🏃 월드 보스에게 접근 중... (${Math.round(d)}m)`);
       return;
     }
 
+    const shot = consumeAttackAmmoAndSoulshot(activeWorldBoss.lat, activeWorldBoss.lng, skillMult !== 1.0);
+    if (!shot.ok) return;
+
     lastWorldBossHitAt = now;
     state.inCombatUntil = now + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
-    const ssBonus = (state.player.soulshotEnabled !== false && (state.player.consumables?.soulshot || 0) > 0) ? 1.5 : 1.0;
-    if (ssBonus > 1) state.player.consumables.soulshot -= 1;
-    const dmg = Math.max(50, Math.round(derived.atk * skillMult * ssBonus * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
+    const dmg = Math.max(50, Math.round(derived.atk * skillMult * shot.mult * (isCrit ? 1.65 : 1.0) * (0.92 + Math.random() * 0.16)));
 
     state.pos.anim = "attack";
     state.pos.animUntil = now + 420;
@@ -7990,7 +8011,7 @@ export function initMyWorld() {
     shakeMap(isCrit);
     spawnSlashArc(activeWorldBoss.lat, activeWorldBoss.lng);
     spawnBurst(activeWorldBoss.lat, activeWorldBoss.lng, isCrit ? "#facc15" : "#f43f5e", isCrit ? 130 : 85);
-    floatText(activeWorldBoss.lat, activeWorldBoss.lng, `${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
+    floatText(activeWorldBoss.lat, activeWorldBoss.lng, `${shot.usedSoulshot ? "⚡" : ""}${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
 
     // 보스 반격 (35% 확률 광역 브레스)
     if (Math.random() < 0.35) {
@@ -9157,8 +9178,49 @@ export function initMyWorld() {
       if (!state.player?.created) return;
       if (isWalkModeOn()) stopWalkMode();
       else startWalkMode();
+      updateHUD();
     };
   }
+
+  // 하단 스킬독 그룹 팝오버 트레이 (🎒 버프·이동 / 🏗️ 빠른 건설)
+  function closeBottomDockTrays() {
+    $("dockTrayBuff")?.classList.remove("open");
+    $("dockTrayBuild")?.classList.remove("open");
+    $("dockGroupBuffBtn")?.classList.remove("group-open");
+    $("dockGroupBuildBtn")?.classList.remove("group-open");
+  }
+  function toggleBottomDockTray(trayId, btnId) {
+    const tray = $(trayId);
+    const btn = $(btnId);
+    if (!tray || !btn) return;
+    const wasOpen = tray.classList.contains("open");
+    closeBottomDockTrays();
+    if (!wasOpen) {
+      tray.classList.add("open");
+      btn.classList.add("group-open");
+      SFX.click();
+    }
+  }
+  if ($("dockGroupBuffBtn")) {
+    $("dockGroupBuffBtn").onclick = (e) => {
+      e.stopPropagation();
+      toggleBottomDockTray("dockTrayBuff", "dockGroupBuffBtn");
+    };
+  }
+  if ($("dockGroupBuildBtn")) {
+    $("dockGroupBuildBtn").onclick = (e) => {
+      e.stopPropagation();
+      toggleBottomDockTray("dockTrayBuild", "dockGroupBuildBtn");
+    };
+  }
+  ["quickBuildTree", "quickBuildMine"].forEach((id) => {
+    $(id)?.addEventListener("click", () => closeBottomDockTrays());
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target?.closest?.(".skill-dock-tray") && !e.target?.closest?.("#dockGroupBuffBtn") && !e.target?.closest?.("#dockGroupBuildBtn")) {
+      closeBottomDockTrays();
+    }
+  });
 
   $("cancelPlaceBtn").onclick = () => exitPlacementMode();
   window.addEventListener("keydown", (e) => {

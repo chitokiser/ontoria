@@ -181,7 +181,47 @@
     #walkHud .walk-hud-row { color: #bbf7d0; margin-top: 2px; }
     #walkHud .walk-hud-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 4px; overflow: hidden; }
     #walkHud .walk-hud-bar div { height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
-    body.walk-mode #slotWalk { box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34,197,94,0.7); }
+    body.walk-mode #slotWalk,
+    body.walk-mode #dockGroupBuffBtn { box-shadow: 0 0 0 2px #22c55e, 0 0 14px rgba(34,197,94,0.7); }
+    .skill-dock-sep {
+      width: 1px; height: 28px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.16); margin: 0 2px;
+    }
+    .slot-btn.group-open {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.22);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+    }
+    .skill-dock-tray {
+      position: fixed;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%) translateY(8px);
+      z-index: 1050;
+      display: none; align-items: flex-start; gap: 10px;
+      padding: 9px 12px; border-radius: 14px;
+      background: rgba(10, 15, 28, 0.95); backdrop-filter: blur(14px);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      max-width: calc(100vw - 20px);
+    }
+    .skill-dock-tray.open {
+      display: flex;
+      animation: trayPop 0.14s ease-out forwards;
+    }
+    @keyframes trayPop {
+      from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.96); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+    .tray-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .tray-lbl {
+      font-size: 9.5px; font-weight: 800; color: #cbd5e1; white-space: nowrap;
+      letter-spacing: -0.2px;
+    }
+    @media (max-width: 640px) {
+      .skill-dock-tray { bottom: calc(62px + env(safe-area-inset-bottom)); gap: 8px; padding: 8px 10px; }
+    }
     .slot-cd-txt {
       position: absolute; inset: 0; border-radius: 11px;
       background: rgba(0, 0, 0, 0.68); color: #fde047;
@@ -731,7 +771,7 @@
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
-      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.149</span>
+      <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.150</span>
     </div>
     <div class="hud-sub-row">
       <span class="hud-gold" id="hudGold">🪙 1,000</span>
@@ -830,20 +870,47 @@
     </div>
   </div>
 
-  <!-- Bottom-Center Combat & Quick Build Dock -->
+  <!-- Bottom-Center Grouped Popover Trays (버프·이동 / 빠른 건설) -->
+  <div class="skill-dock-tray" id="dockTrayBuff" role="group" aria-label="버프 및 이동">
+    <div class="tray-item">
+      <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
+      <span class="tray-lbl">정탄</span>
+    </div>
+    <div class="tray-item">
+      <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
+      <span class="tray-lbl">초록물약</span>
+    </div>
+    <div class="tray-item">
+      <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
+      <span class="tray-lbl">말고삐</span>
+    </div>
+    <div class="tray-item">
+      <button class="slot-btn" id="slotWalk" type="button" title="🚶 도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span style="font-size:24px;line-height:1;">🚶</span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
+      <span class="tray-lbl">도보원정</span>
+    </div>
+  </div>
+  <div class="skill-dock-tray" id="dockTrayBuild" role="group" aria-label="빠른 건설">
+    <div class="tray-item">
+      <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 골드 / 기존 나무 +50 골드 성장 · 최대 10,000 골드)">🌳<span class="slot-badge blue">50</span></button>
+      <span class="tray-lbl">돈나무</span>
+    </div>
+    <div class="tray-item">
+      <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 골드)">⛏️<span class="slot-badge blue">4</span></button>
+      <span class="tray-lbl">금광</span>
+    </div>
+  </div>
+
+  <!-- Bottom-Center Combat Dock (급하게 쓰는 전투 스킬 5 + HP 물약 + 그룹 2개) -->
   <div class="skill-dock">
-    <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 골드 / 기존 나무 +50 골드 성장 · 최대 10,000 골드)">🌳<span class="slot-badge blue">50</span></button>
-    <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 골드)">⛏️<span class="slot-badge blue">4</span></button>
     <button class="slot-btn" data-skill="slash" type="button" title="⚔️ 발키리 베기 (MP 0)">⚔️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="lightning" type="button" title="⚡ 천둥 창격 (MP 35)">⚡<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" id="slotHeal" type="button" title="💚 HP 포션 사용"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span></button>
-    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
-    <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
-    <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
-    <button class="slot-btn" id="slotWalk" type="button" title="🚶 도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span style="font-size:24px;line-height:1;">🚶</span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
+    <span class="skill-dock-sep" aria-hidden="true"></span>
+    <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
+    <button class="slot-btn" id="dockGroupBuildBtn" type="button" title="🏗️ 빠른 건설 (돈나무 · 금광)">🏗️</button>
   </div>
 
   <!-- Mandatory GPS Permission Gate Modal -->
@@ -1085,7 +1152,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.149";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.150";
     initMyWorld();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>
