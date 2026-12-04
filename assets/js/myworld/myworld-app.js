@@ -1991,7 +1991,13 @@ export function initMyWorld() {
     active.add(playerTileKey); // 플레이어가 서 있는 타일은 절대 언로드하지 않음!
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
-      active.add(state.gps.tileKey);
+      // 처음 접속한 초보자도 시작 GPS 영지 + 주변 8방향 타일이 모두 보여 AI T1 영지를 골라 점령 가능!
+      const gpsT = parseTileKey(state.gps.tileKey);
+      if (gpsT) {
+        getSurroundingTiles(gpsT.x, gpsT.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
+      } else {
+        active.add(state.gps.tileKey);
+      }
       return active;
     }
     // 점령 후에는 내 영지 + 바로 인접한 8방향 정복 가능 영지만 활성화
@@ -2045,9 +2051,15 @@ export function initMyWorld() {
         }
       });
     } else if (ownedCount === 0) {
+      // 처음 접속(보유 영지 0개)해도 시작 타일 + 주변 8개 타일(3×3) 모두 표시!
+      const seen = new Set();
       const gpsT = parseTileKey(state.gps.tileKey);
-      candidateBounds.push(tileToBounds(gpsT.x, gpsT.y, TILE_ZOOM));
-      if (playerTile.key !== state.gps.tileKey) {
+      getSurroundingTiles(gpsT.x, gpsT.y, 1, TILE_ZOOM).forEach((b) => {
+        seen.add(b.key);
+        candidateBounds.push(b);
+      });
+      if (!seen.has(playerTile.key)) {
+        seen.add(playerTile.key);
         candidateBounds.push(tileToBounds(playerTile.x, playerTile.y, TILE_ZOOM));
       }
     } else {
@@ -2076,14 +2088,15 @@ export function initMyWorld() {
         } else if (ownedCount > 0 && dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
           seedRivalTerritory(state, b, "rival_selena", "여제 셀레나", 3);
         } else {
-          const tier = isStartTile ? 1 : Math.min(12, getNextAiTier(ownedCount));
+          // 초보자(보유 영지 0개)에게 보이는 주변 미점령 AI 영지는 모두 1티어(T1)로 생성!
+          const tier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
           const cachedTerrain = getCachedOrDefaultTerrain(b.key);
           state.territories[b.key] = createTerritoryData(b, {
             ownerId: null,
             ownerName: `AI T${tier} 수비군`,
             terrainType: cachedTerrain,
             tier,
-            ownedCount: isStartTile ? 0 : ownedCount
+            ownedCount: ownedCount === 0 ? 0 : ownedCount
           });
         }
       }

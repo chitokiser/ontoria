@@ -697,6 +697,9 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
   const myTiles = Object.values(territories).filter((t) => t.ownerId === myOwnerId);
   if (myTiles.length === 0) {
     if (targetTileKey === gpsTileKey || (playerTileKey && targetTileKey === playerTileKey)) return true;
+    // 처음 접속한 초보자도 GPS 시작 타일 주변 8방향 타일로 자유 이동해 AI T1 영지를 골라 점령 가능!
+    const target = parseTileKey(targetTileKey);
+    if (gpsTileKey && isAdjacentTile(parseTileKey(gpsTileKey), target)) return true;
     // 보유 영지가 없는 초보자가 타 유저 영지에서 시작한 경우: 해당 영주의 모든 영지(수도 포함)를 자유롭게 이동해 T1 사냥터로 갈 수 있음!
     const hostOwnerId = territories[gpsTileKey]?.ownerId || (playerTileKey ? territories[playerTileKey]?.ownerId : null);
     if (hostOwnerId && hostOwnerId !== myOwnerId && targetOwnerId === hostOwnerId) {
