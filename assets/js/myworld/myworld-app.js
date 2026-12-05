@@ -932,7 +932,7 @@ export function initMyWorld() {
           });
           if (state.authenticated && supabase && tilesToClaim.size > 0) {
             tilesToClaim.forEach((tk) => {
-              supabase.rpc("myworld_claim_territory_structures", { p_tile_key: tk }).catch(() => {});
+              supabase.rpc("myworld_claim_territory_structures", { p_tile_key: tk }).then(null, () => {});
             });
           }
           renderAllStructures();
@@ -2823,7 +2823,7 @@ export function initMyWorld() {
           p_tile_key: tileKey,
           p_attacker_name: `📯 [선전포고 · 10분후 개전] ${state.player?.charName || "적 영주"}`,
           p_castle_hp: Math.round(terr.castleHp)
-        }).catch(() => {});
+        }).then(null, () => {}); // supabase 빌더엔 .catch 없음 → then(null, fn)
         const cLat = terr.castleLat ?? terr.bounds?.centerLat ?? state.pos.lat;
         const cLng = terr.castleLng ?? terr.bounds?.centerLng ?? state.pos.lng;
         supabase.rpc("myworld_broadcast_guild_war_alert", {
@@ -2834,7 +2834,7 @@ export function initMyWorld() {
           p_defender_name: terr.ownerName || "동맹 영주",
           p_attacker_name: state.player?.charName || "적 영주",
           p_message: `📯 [${state.player?.charName || "적 영주"}]님이 동맹 [${terr.ownerName || "영주"}]님의 성에 선전포고! 10분 안에 집결해 합동 방어하세요!`
-        }).catch(() => {});
+        }).then(null, () => {});
       }
     }
     renderTerritoryTile(tileKey);
@@ -3015,7 +3015,7 @@ export function initMyWorld() {
             p_tile_key: tileKey,
             p_attacker_name: state.player?.charName || "적 영주",
             p_castle_hp: Math.round(terr.castleHp)
-          }).catch(() => {});
+          }).then(null, () => {});
         }
       }
     }
@@ -3036,7 +3036,7 @@ export function initMyWorld() {
     res.territory.warAttackerGuildId = null;
     res.territory.underAttackUntil = null;
     if (state.authenticated && supabase) {
-      supabase.rpc("myworld_clear_war_declaration", { p_tile_key: tileKey }).catch(() => {});
+      supabase.rpc("myworld_clear_war_declaration", { p_tile_key: tileKey }).then(null, () => {});
     }
     trackMissionProgress("conquer", 1);
 
@@ -3323,7 +3323,7 @@ export function initMyWorld() {
       s.ownerId = state.userId;
       s.fromDbRemote = false;
       if (state.authenticated && supabase) {
-        supabase.rpc("myworld_claim_territory_structures", { p_tile_key: s.tileKey }).catch(() => {});
+        supabase.rpc("myworld_claim_territory_structures", { p_tile_key: s.tileKey }).then(null, () => {});
       }
     }
 
@@ -4054,7 +4054,7 @@ export function initMyWorld() {
         p_lord_user_id: terr.ownerId,
         p_tax_gp: taxGp,
         p_reason: reason
-      }).catch(() => {});
+      }).then(null, () => {});
     }
     return { taxGp, lordName: terr.ownerName || "영주" };
   }
@@ -4403,43 +4403,36 @@ export function initMyWorld() {
       if (state.monsters.some((x) => (x.goldGoblin || x.treasureCart) && !x.dead)) return;
       if (Math.random() >= TREASURE_CART_CHANCE) return;
     } else if (state.monsters.some((x) => x.treasureCart && !x.dead)) {
-      return;
+      return "이미 보물 수레가 도주 중입니다";
     }
-    if (treasureCartSpawning || !state.player?.created) return;
+    if (treasureCartSpawning) return "소환 처리 중";
+    if (!state.player?.created) return "캐릭터가 없습니다";
+    if (state.isDead) return "사망 중에는 소환되지 않습니다";
     treasureCartSpawning = true;
     lastTreasureCartAt = now;
     try {
+      // v0.193: 길찾기 응답을 기다리지 않고 즉시 등장 → 도로 경로는 등장 후 받아서 도로로 합류
       const p0 = { lat: state.pos.lat, lng: state.pos.lng };
       const tileKey = latLngToTile(p0.lat, p0.lng, TILE_ZOOM).key;
       const waterPaths = getCachedWaterPaths(tileKey);
-      let spawn = null, ang = 0;
-      for (let i = 0; i < 14 && !spawn; i++) {
-        ang = Math.random() * Math.PI * 2;
-        const c = offsetLatLng(p0.lat, p0.lng, ang, 26 + Math.random() * 10);
-        if (waterPaths.length && isPointInWater(waterPaths, c.lat, c.lng, 25)) continue;
+      let start = null;
+      // 1차: 물가·성 안전지대를 넉넉히 피함 → 2차: 물가 조건 완화(강변에서도 등장)
+      for (let i = 0; i < 40 && !start; i++) {
+        const strict = i < 16;
+        const ang = Math.random() * Math.PI * 2;
+        const c = offsetLatLng(p0.lat, p0.lng, ang, (strict ? 26 : 18) + Math.random() * (strict ? 10 : 25));
+        if (waterPaths.length && isPointInWater(waterPaths, c.lat, c.lng, strict ? 25 : 6)) continue;
         if (isInsideCastleSafeZone(c.lat, c.lng, CASTLE_SAFE_RADIUS_M)) continue;
-        spawn = c;
+        start = c;
       }
       // 캐슬 안전지대(100m) 안에서 강제 소환(또는 테스트) 시 안전지대 바로 바깥(114m)에 스폰!
-      if (!spawn && force) {
-        ang = Math.random() * Math.PI * 2;
-        const rawC = offsetLatLng(p0.lat, p0.lng, ang, 30);
+      if (!start && force) {
+        const rawC = offsetLatLng(p0.lat, p0.lng, Math.random() * Math.PI * 2, 30);
         const pushed = pushOutsideCastleSafeZone(rawC.lat, rawC.lng, tileKey, CASTLE_SAFE_RADIUS_M + 14);
-        spawn = { lat: pushed.lat, lng: pushed.lng };
+        start = { lat: pushed.lat, lng: pushed.lng };
       }
-      if (!spawn) return;
-      // 근처 도로 위에서 출발: 경로 첫 점(도로에 스냅된 점)이 너무 멀지 않으면 그 자리에서 등장
-      const far = offsetLatLng(spawn.lat, spawn.lng, ang + (Math.random() - 0.5) * 0.8, 420 + Math.random() * 100);
-      const route = await fetchRoadRoute(spawn.lat, spawn.lng, far.lat, far.lng);
-      let start = spawn, path = null;
-      if (route) {
-        const snapD = distMeters(p0.lat, p0.lng, route[0].lat, route[0].lng);
-        if (snapD >= 12 && snapD <= 90 && !isInsideCastleSafeZone(route[0].lat, route[0].lng, CASTLE_SAFE_RADIUS_M)) {
-          start = route[0];
-          path = route;
-        }
-      }
-      if (state.isDead) return;
+      if (!start) return "주변에 등장할 자리가 없습니다 (물·성 안전지대)";
+      const path = null;
       const atk = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()).atk;
       const hp = Math.max(6000, Math.round(atk * 9));
       const tpl = { ...TREASURE_CART_TPL, hp };
@@ -4459,8 +4452,10 @@ export function initMyWorld() {
       SFX.coin();
       spawnBurst(m.lat, m.lng, "#f59e0b", 70);
       floatText(m.lat, m.lng, "끼햐햐! 금화는 내 거다~!", "#fdba74");
-      showBanner(`🛒💰 ${reason || "보물 고블린 수레 출현!!"} ${path ? "도로를 따라" : "들판으로"} 도망칩니다 — 때리면 금화가 쏟아지고, 부수면 수레째 털 수 있어요! (60초)`, 6000, "ok");
+      showBanner(`🛒💰 ${reason || "보물 고블린 수레 출현!!"} 근처 도로로 도망칩니다 — 때리면 금화가 쏟아지고, 부수면 수레째 털 수 있어요! (60초)`, 6000, "ok");
       addCombatLog({ category: "kill", icon: "🛒", title: "보물 고블린 수레 출현!", detail: "60초 안에 쫓아가서 털어버리세요", lat: m.lat, lng: m.lng });
+      planTreasureCartRoute(m); // 실제 도로 경로를 받아 도로로 합류
+      return `보물 수레 소환 완료 (내 위치에서 ${Math.round(distMeters(p0.lat, p0.lng, m.lat, m.lng))}m)`;
     } finally {
       treasureCartSpawning = false;
     }
@@ -4609,7 +4604,19 @@ export function initMyWorld() {
     addCombatLog({ category: "kill", icon: "🛒", title: "보물 수레 털기 성공!", detail: `+${instant.toLocaleString()} 골드 · 바닥 금화 ${pile.toLocaleString()} · 💎+${stones}`, lat: m.lat, lng: m.lng });
   }
   if (typeof window !== "undefined") {
-    window.__spawnTreasureCart = () => { if (state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost") maybeSpawnTreasureCart(null, true); };  }
+    window.__spawnTreasureCart = async () => {
+      if (!(state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+        const msg = "⛔ 관리자 계정만 보물 수레를 소환할 수 있습니다";
+        console.warn(msg);
+        return msg;
+      }
+      let msg;
+      try { msg = (await maybeSpawnTreasureCart(null, true)) || "소환 안 됨"; } catch (e) { msg = `소환 오류: ${e?.message || e}`; }
+      console.info(`🛒 ${msg}`);
+      if (!msg.startsWith("보물 수레 소환 완료")) showBanner(`🛒 [ADMIN] ${msg}`, 3500);
+      return msg;
+    };
+  }
 
   // ============================================================
   // 🎁 바닥 드롭 아이템 (Ground Loot) — 적용자: Claude (v0.152)

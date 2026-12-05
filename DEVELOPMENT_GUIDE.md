@@ -341,6 +341,11 @@ npx serve -l 8766 .
 - 퀘스트·출석·보급 상자·업적·이벤트 보상에 함부로 넣지 말 것. 허용 획득처와 한도는 `docs/MYWORLD_DEV_GUIDE.md` **섹션 6.1 희귀 자원 정책** 표를 따른다.
 - 요약: 마정석은 사냥·월드 보스에서만. 보호 주문서는 몬스터 드롭 T5+ 1~6%, 상점 20,000골드·하루 1장, 대형 마일스톤에서만 1~3장.
 
+### 9-41. 🛒 보물 수레 즉시 등장 · supabase `.rpc().catch` 오류 수정 (v0.194 · 2026-12-05 · 적용자: Claude)
+- 보물 수레가 길찾기(OSRM) 응답을 최대 8초 기다린 뒤 등장하던 것을 **즉시 등장 → 등장 후 도로 경로를 받아 합류**로 변경. 강변에서는 물가 조건을 완화, 성 안전지대 안이면 안전지대 바로 바깥(114m)에 등장(v0.193 방식 유지).
+- `__spawnTreasureCart()`가 결과 문구를 반환(콘솔·배너): 관리자 아님 / 이미 도주 중 / 등장 자리 없음 / 소환 완료(거리).
+- **중요:** supabase-js v2의 `supabase.rpc(...)` 반환값(PostgrestBuilder)에는 `.catch`가 없다 → `.rpc(...).catch(...)`는 즉시 TypeError. v0.192 신규 캐릭터 시작 영지 자동 등극(`completeConquest`)에서 이 오류로 월드 시작 흐름이 중단됨(게임 루프 미가동). 선전포고·공성 보고·영주 상납·시설 소유권 귀속 등 7곳 모두 `.then(null, () => {})`로 교체. **앞으로 rpc에 `.catch` 직접 금지** (`await`+try/catch 또는 `.then(null, fn)` 사용).
+
 ### 9-40. 🛒 보물 고블린 수레 (v0.189 · 2026-12-05 · 적용자: Claude)
 - 황금 고블린의 동료가 금화 수레를 끌고 **실제 도로**를 따라 도망치는 추격 이벤트. 코드: `myworld-app.js`의 `maybeSpawnTreasureCart` · `tickTreasureCart` · `spillTreasureCoins` · `onTreasureCartLooted`.
 - 출현: 일반 몬스터 처치 시 2.5%(6분 쿨다운), 황금 고블린 포획 시 30% 확률로 동료 수레 등장. 테스트: 관리자/localhost 콘솔에서 `__spawnTreasureCart()`.
