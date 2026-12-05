@@ -754,12 +754,26 @@
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 26px rgba(251, 113, 133, 0.55);
     }
     .modal-card {
+      position: relative;
       width: 100%; max-width: 450px; max-height: 86vh; overflow-y: auto;
       border-radius: 18px; padding: 18px;
       background: linear-gradient(155deg, #0d172a, #171130);
       border: 1px solid rgba(250, 204, 21, 0.45); box-shadow: 0 18px 48px rgba(0,0,0,0.7);
     }
-    .modal-card h3 { font-size: 1.08rem; font-weight: 900; color: #fde047; margin-bottom: 10px; }
+    .modal-card h3 { font-size: 1.08rem; font-weight: 900; color: #fde047; margin-bottom: 10px; padding-right: 38px; }
+    .modal-x-btn {
+      position: sticky; top: 0; float: right; z-index: 45;
+      width: 34px; height: 34px; margin: -4px -4px 4px 8px;
+      border-radius: 50%; border: 1.5px solid rgba(250, 204, 21, 0.6);
+      background: rgba(15, 23, 42, 0.94); color: #fef08a;
+      font-size: 16px; font-weight: 900; line-height: 1;
+      display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s, background 0.12s;
+    }
+    .modal-x-btn:hover, .modal-x-btn:active {
+      background: #ef4444; border-color: #fecaca; color: #fff; transform: scale(0.94);
+    }
     .info-box {
       padding: 10px 12px; border-radius: 11px; background: rgba(4, 8, 18, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.8rem; line-height: 1.55; margin-bottom: 10px;
@@ -1086,7 +1100,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.182</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.183</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1488,10 +1502,77 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.182";
-    import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.166";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.183";
+    import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
+  </script>
+  <script>
+    // 📱 모바일 모달 우상단 고정 ✕ 닫기 버튼 · 바깥 탭 닫기 · 휴대폰 뒤로가기(popstate) 모달 닫기 가드 (v0.183)
+    (function initMobileModalUx() {
+      const LOCKED_IDS = new Set(["gpsGateModal", "dupSessionModal", "deathModal", "charCreateModal"]);
+      const getOpenClosableModals = () =>
+        Array.from(document.querySelectorAll(".modal-bg.open")).filter((m) => !LOCKED_IDS.has(m.id));
+
+      // 1) 모든 일반 모달 상단 우측에 항상 보이는 sticky ✕ 닫기 버튼 자동 주입 + 바깥 배경 탭 시 닫기
+      document.querySelectorAll(".modal-bg").forEach((modal) => {
+        if (LOCKED_IDS.has(modal.id)) return;
+        const card = modal.querySelector(".modal-card");
+        if (card && !card.querySelector(".modal-x-btn")) {
+          const xBtn = document.createElement("button");
+          xBtn.type = "button";
+          xBtn.className = "modal-x-btn";
+          xBtn.setAttribute("aria-label", "창 닫기");
+          xBtn.title = "닫기";
+          xBtn.textContent = "✕";
+          xBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            modal.classList.remove("open");
+          });
+          card.insertBefore(xBtn, card.firstChild);
+        }
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) modal.classList.remove("open");
+        });
+      });
+
+      // 2) 휴대폰 뒤로가기 버튼/제스처 시 게임 종료 대신 열린 모달만 안전하게 닫기
+      try {
+        history.replaceState({ mwGuard: "base" }, "");
+        history.pushState({ mwGuard: "stay" }, "");
+      } catch (_) {}
+
+      window.addEventListener("popstate", () => {
+        const openModals = getOpenClosableModals();
+        if (openModals.length > 0) {
+          openModals[openModals.length - 1].classList.remove("open");
+          try { history.pushState({ mwGuard: "stay" }, ""); } catch (_) {}
+          return;
+        }
+        const dockMenu = document.querySelector(".dock-menu.open");
+        if (dockMenu) {
+          dockMenu.classList.remove("open");
+          try { history.pushState({ mwGuard: "stay" }, ""); } catch (_) {}
+          return;
+        }
+        const openTray = document.querySelector(".skill-dock-tray.open");
+        if (openTray) {
+          openTray.classList.remove("open");
+          document.querySelectorAll(".slot-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+          try { history.pushState({ mwGuard: "stay" }, ""); } catch (_) {}
+          return;
+        }
+        // 열린 창이 없어도 실수 뒤로가기로 게임이 강제 종료/재시작되지 않도록 방지
+        try { history.pushState({ mwGuard: "stay" }, ""); } catch (_) {}
+        const toast = document.getElementById("frontToast");
+        if (toast) {
+          toast.textContent = "🔙 게임을 나가려면 우측 상단 ✕ 버튼을 눌러주세요.";
+          toast.className = "front-toast show";
+          clearTimeout(window.__mwBackToastTimer);
+          window.__mwBackToastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+        }
+      });
+    })();
   </script>
   <script src="../assets/js/myworld/dock-groups.js?v=2" defer></script>
   <script src="../assets/js/game-fullscreen.js" defer></script>
