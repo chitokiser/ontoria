@@ -1156,11 +1156,15 @@ export function initMyWorld() {
       const opDir = op.rideDir || (op.flip ? "left" : "right");
       const opLook = { charClass: op.char_class || "valkyrie_knight", gender: op.gender || "female" };
       const opDragon = op.dragon_mounted === true || op.dragon_mounted === "true";
-      const imgUrl = op.is_mounted
-        ? getRideFrameUrl(opDir, isMoving, animTick)
-        : getSpriteFrameUrl(ASSETS.valkyrie, isMoving ? "run" : "idle", animTick);
-      const sz = op.is_mounted ? 60 : 42;
-      const flipStyle = (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
+      // v0.175: 상대 캐릭터를 그 사람의 직업·성별 외형으로 표시 (예전에는 모두 발키리 스프라이트)
+      const riderUrl = op.is_mounted ? getRiderFrameUrl(opLook, opDir, isMoving, animTick) : null;
+      const footUrl = op.is_mounted ? null : getClassSpriteUrlFor(opLook, isMoving ? "run" : "idle", animTick);
+      const imgUrl = op.is_mounted ? (riderUrl || getRideFrameUrl(opDir, isMoving, animTick)) : footUrl;
+      const isOmoFoot = !op.is_mounted && /^(blob|data):/.test(footUrl || "");
+      const sz = op.is_mounted ? 60 : isOmoFoot ? 58 : 42;
+      const flipStyle = riderUrl ? "" : (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
+      const imgCls = riderUrl ? getRideClass(opDir, op.flip, isMoving, "") : "wm-sprite-img";
+      const imgExtra = isOmoFoot ? "margin-top:-14px;" : "";
       const opChamp = getSeasonChampion(op.user_id);
       // 🐉 상대가 드래곤 탑승 중이면 드래곤 + 기수로 표시 (v0.168)
       const dragonHtml = opDragon ? `
@@ -1175,7 +1179,7 @@ export function initMyWorld() {
       const html = dragonHtml || `
         <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img" src="${imgUrl}" style="width:${sz}px;height:${sz}px;${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
+          <img class="${imgCls}" src="${imgUrl}" style="${riderUrl ? "" : `width:${sz}px;height:${sz}px;`}${imgExtra}${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
           <div class="wm-name-plate boss">${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : "⚔️ "}${op.char_name} LV.${op.level || 1}</div>
         </div>
       `;
@@ -4575,6 +4579,18 @@ export function initMyWorld() {
       return dLat >= 0 ? "up" : "down";
     }
     return dLng < 0 ? "left" : "right";
+  }
+
+  // 임의 캐릭터(다른 유저 등)의 직업·성별 지도 스프라이트
+  function getClassSpriteUrlFor(look, animName, tick) {
+    const omo = getMapFrameUrl(look, animName, tick);
+    if (omo) return omo;
+    const cls = VALKYRIE_CLASSES[look?.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
+    const isMale = look?.gender === "male";
+    if (cls.spriteKind === "knight") return getGuardFrameUrl(isMale ? 7 : 1, animName === "run" ? "walk" : animName, tick, isMale ? "GUARD_PALADIN" : "GUARD");
+    if (cls.spriteKind === "hero") return isMale ? cls.maleImg : cls.femaleImg;
+    if (isMale && cls.maleImg) return cls.maleImg;
+    return getSpriteFrameUrl(ASSETS.valkyrie, animName, tick);
   }
 
   function getPlayerClassSpriteUrl(animName, tick) {
