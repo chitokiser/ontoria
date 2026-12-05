@@ -8243,6 +8243,11 @@ export function initMyWorld() {
             <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
               <div style="font-weight:900;color:#fde047;margin-bottom:6px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
               <div style="display:flex;gap:6px;margin-bottom:6px;">
+                <input type="text" id="adminPlaceSearchInput" class="input-box" placeholder="🔍 지명·도시·영지 검색 (예: 미국 시카고, 서울 강남, S1)" autocomplete="off" style="margin-bottom:0;flex:1;min-height:38px;padding:6px 10px;font-size:13px;" />
+                <button class="m-mini" id="adminPlaceSearchBtn" type="button" style="min-height:38px;padding:0 12px;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#bae6fd;">🔍 검색</button>
+              </div>
+              <div id="adminPlaceSearchResults" style="display:none;margin-bottom:8px;"></div>
+              <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
                 <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙 내 영지 생성(T1)</button>
               </div>
@@ -8257,8 +8262,8 @@ export function initMyWorld() {
                 return `
                   <div class="gear-row">
                     <div>
-                      <strong>${t.isCapital ? "👑" : "🏰"} ${t.ownerName || "영주"} [${t.tileKey}]</strong> ${tMeta.icon}<br>
-                      <small>Lv.${t.castleLevel || 1} 성 · HP ${Math.round(t.castleHp || 0).toLocaleString()}</small>
+                      <strong>${t.isCapital ? "👑" : "🏰"} ${t.cityName ? `🏙️ ${t.cityName} · ` : ""}${t.ownerName || "영주"}</strong> <small style="color:#38bdf8;font-weight:800;">[T${t.tier || 1}]</small> ${tMeta.icon}<br>
+                      <small>Lv.${t.castleLevel || 1} 성 · HP ${Math.round(t.castleHp || 0).toLocaleString()} · ${t.tileKey}</small>
                     </div>
                     <button class="m-mini" data-jump="${t.tileKey}">⚡ 워프</button>
                   </div>
@@ -8331,6 +8336,133 @@ export function initMyWorld() {
         $("empireModal")?.classList.remove("open");
         openRareMerchantModal(true);
       };
+    }
+
+    const adminPlaceSearchBtn = $("adminPlaceSearchBtn");
+    const adminPlaceSearchInput = $("adminPlaceSearchInput");
+    const adminPlaceSearchResults = $("adminPlaceSearchResults");
+    const runAdminPlaceSearch = async () => {
+      if (!state.isAdmin || !adminPlaceSearchInput || !adminPlaceSearchResults) return;
+      const q = adminPlaceSearchInput.value.trim();
+      if (!q) return notifyError("검색할 지명·도시·영지 이름을 입력하세요! (예: 미국 시카고, 서울, S1)");
+      const ql = q.toLowerCase();
+      adminPlaceSearchResults.style.display = "block";
+      adminPlaceSearchResults.innerHTML = `<div class="info-box" style="margin-bottom:0;">🔍 "${q}" 전 세계 지명·영지 검색 중...</div>`;
+
+      // 1) 기존 점령 영지(도시명 · 영주명 · 타일키) 매칭
+      const matchedTerrs = Object.values(state.territories).filter((t) =>
+        t.ownerId && (
+          String(t.cityName || "").toLowerCase().includes(ql)
+          || String(t.ownerName || "").toLowerCase().includes(ql)
+          || String(t.tileKey || "").toLowerCase().includes(ql)
+        )
+      ).slice(0, 5);
+
+      // 2) OpenStreetMap Nominatim 전 세계 지명 검색 (한글/영문 모두 지원: 예 "미국 시카고")
+      let geoList = [];
+      try {
+        const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko,en&q=${encodeURIComponent(q)}`);
+        if (resp.ok) {
+          const arr = await resp.json();
+          if (Array.isArray(arr)) geoList = arr;
+        }
+      } catch (_) {}
+
+      const rows = [];
+      matchedTerrs.forEach((t) => {
+        rows.push(`
+          <div class="gear-row" style="border-color:rgba(250,204,21,0.45);">
+            <div>
+              <strong>🏰 ${t.cityName ? `🏙️ ${t.cityName} · ` : ""}${t.ownerName}</strong> <small style="color:#38bdf8;">[T${t.tier || 1}]</small><br>
+              <small>기존 영지 · ${t.tileKey}</small>
+            </div>
+            <button class="m-mini" data-jump="${t.tileKey}">⚡ 이동</button>
+          </div>
+        `);
+      });
+      geoList.forEach((g, idx) => {
+        const gLat = Number(g.lat);
+        const gLng = Number(g.lon);
+        const label = String(g.display_name || q).split(",").slice(0, 3).join(", ");
+        rows.push(`
+          <div class="gear-row" style="border-color:rgba(56,189,248,0.45);">
+            <div style="min-width:0;flex:1;">
+              <strong>📍 ${label}</strong><br>
+              <small>${gLat.toFixed(4)}, ${gLng.toFixed(4)}</small>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button class="m-mini" data-geo-warp="${idx}" data-lat="${gLat}" data-lng="${gLng}" data-name="${label.replace(/"/g, "&quot;")}">⚡ 워프</button>
+              <button class="m-mini" data-geo-claim="${idx}" data-lat="${gLat}" data-lng="${gLng}" data-name="${label.replace(/"/g, "&quot;")}" style="background:rgba(16,185,129,0.22);border-color:#10b981;color:#6ee7b7;">🏗️ T1생성</button>
+            </div>
+          </div>
+        `);
+      });
+
+      if (rows.length === 0) {
+        adminPlaceSearchResults.innerHTML = `<div class="info-box" style="margin-bottom:0;color:#fca5a5;">❌ "${q}" 검색 결과가 없습니다. 영문이나 도시명으로 다시 입력해 보세요. (예: Chicago, 미국 시카고, Tokyo)</div>`;
+        return;
+      }
+      adminPlaceSearchResults.innerHTML = rows.join("");
+      adminPlaceSearchResults.querySelectorAll("[data-jump]").forEach((btn) => {
+        btn.onclick = () => {
+          const t = state.territories[btn.dataset.jump];
+          if (!t) return;
+          state.pos.lat = t.bounds.centerLat;
+          state.pos.lng = t.bounds.centerLng;
+          state.pos.targetLat = null;
+          state.pos.targetLng = null;
+          map.setView([state.pos.lat, state.pos.lng], 15);
+          ensurePlayerMarker();
+          playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+          ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+          $("empireModal").classList.remove("open");
+          updateBannerDefault();
+          showBanner(`⚡ [${t.cityName || t.ownerName || t.tileKey}] 영지로 즉시 이동했습니다!`, 4000, "ok");
+        };
+      });
+      adminPlaceSearchResults.querySelectorAll("[data-geo-warp]").forEach((btn) => {
+        btn.onclick = () => {
+          const gLat = Number(btn.dataset.lat);
+          const gLng = Number(btn.dataset.lng);
+          const gName = btn.dataset.name || q;
+          state.pos.lat = gLat;
+          state.pos.lng = gLng;
+          state.pos.targetLat = null;
+          state.pos.targetLng = null;
+          map.setView([gLat, gLng], 15);
+          ensurePlayerMarker();
+          playerMarker.setLatLng([gLat, gLng]);
+          ensureSurroundingTerritories(gLat, gLng);
+          $("empireModal").classList.remove("open");
+          updateBannerDefault();
+          showBanner(`🌍 [ADMIN] "${gName}" 위치로 즉시 워프했습니다!`, 4500, "ok");
+        };
+      });
+      adminPlaceSearchResults.querySelectorAll("[data-geo-claim]").forEach((btn) => {
+        btn.onclick = async () => {
+          const gLat = Number(btn.dataset.lat);
+          const gLng = Number(btn.dataset.lng);
+          const gName = btn.dataset.name || q;
+          $("empireModal").classList.remove("open");
+          await adminClaimTileAt(gLat, gLng);
+          const tk = latLngToTile(gLat, gLng, TILE_ZOOM).key;
+          const shortCity = gName.split(",")[0].trim().slice(0, 18);
+          if (state.territories[tk] && shortCity && !state.territories[tk].cityName) {
+            state.territories[tk].cityName = shortCity;
+            renderTerritoryTile(tk);
+            saveLocal();
+            if (state.authenticated && supabase) {
+              try { await supabase.rpc("myworld_set_city_name", { p_tile_key: tk, p_city_name: shortCity }); } catch (_) {}
+            }
+          }
+        };
+      });
+    };
+    if (adminPlaceSearchBtn) adminPlaceSearchBtn.onclick = runAdminPlaceSearch;
+    if (adminPlaceSearchInput) {
+      adminPlaceSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); runAdminPlaceSearch(); }
+      });
     }
 
     const adminWarpBtn = $("adminWarpMapCenterBtn");
