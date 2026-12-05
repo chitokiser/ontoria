@@ -386,6 +386,12 @@ export function initMyWorld() {
     maxZoom: 19
   }).setView([initLat, initLng], 15);
   initCombatFx(map); // ⚔️ 전투 연출 레이어 (v0.152)
+  // v0.176: 지도를 옮기거나 확대/축소하면 화면 안 다른 유저 시설 표시를 갱신
+  let structViewTimer = null;
+  map.on("moveend zoomend", () => {
+    clearTimeout(structViewTimer);
+    structViewTimer = setTimeout(() => { try { if (state.player?.created) renderAllStructures(); } catch (_) {} }, 250);
+  });
 
   const mapLayers = {
     street:  L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 }),
@@ -821,11 +827,26 @@ export function initMyWorld() {
       }
 
       // 1.5. 타 유저가 설치한 실시간 시설(타워/가드/돈나무/금광/항구/성당) 동기화
-      if (activeTileArr.length > 0) {
+      // v0.176: 내 주변 활성 영지 + 지금 화면에 보이는 영지(최대 49칸)의 다른 유저 시설까지 불러옴
+      const structTileSet = new Set(activeTileArr);
+      try {
+        if (map.getZoom() >= 14) {
+          const bb = map.getBounds();
+          const a = latLngToTile(bb.getNorth(), bb.getWest(), TILE_ZOOM);
+          const c = latLngToTile(bb.getSouth(), bb.getEast(), TILE_ZOOM);
+          for (let x = Math.min(a.x, c.x); x <= Math.max(a.x, c.x) && structTileSet.size < activeTileArr.length + 49; x++) {
+            for (let y = Math.min(a.y, c.y); y <= Math.max(a.y, c.y) && structTileSet.size < activeTileArr.length + 49; y++) {
+              structTileSet.add(`${TILE_ZOOM}:${x}:${y}`);
+            }
+          }
+        }
+      } catch (_) {}
+      const structTileArr = Array.from(structTileSet);
+      if (structTileArr.length > 0) {
         let structQuery = supabase
           .from("myworld_structures")
           .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
-          .in("tile_key", activeTileArr)
+          .in("tile_key", structTileArr)
           .eq("is_deleted", false)
           .limit(500);
         if (state.authenticated && /^[0-9a-f-]{36}$/i.test(String(state.userId || ""))) {
@@ -3002,9 +3023,20 @@ export function initMyWorld() {
   // ============================================================
   function renderAllStructures() {
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    // v0.176: 다른 유저 시설(돈나무·금광·타워 등)도 화면에 보이는 범위면 표시
+    //   (예전에는 그 영지 칸 안에 들어가야만 보여서, 옆에서는 남이 심은 돈나무가 안 보였음)
+    let viewBounds = null;
+    try { if (map.getZoom() >= 14) viewBounds = map.getBounds().pad(0.15); } catch (_) {}
+    let remoteShown = 0;
     const visibleStructs = state.isAdmin
       ? state.structures
-      : state.structures.filter((s) => s.ownerId === state.userId || s.tileKey === playerTileKey);
+      : state.structures.filter((s) => {
+        if (s.ownerId === state.userId || s.tileKey === playerTileKey) return true;
+        if (!viewBounds || s.lat == null || s.lng == null || remoteShown >= 400) return false;
+        if (!viewBounds.contains([s.lat, s.lng])) return false;
+        remoteShown++;
+        return true;
+      });
     const validIds = new Set(visibleStructs.map((s) => s.id));
     for (const [id, entry] of structMarkers) {
       if (!validIds.has(id)) {
