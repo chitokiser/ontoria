@@ -178,6 +178,169 @@ export function simulateRace(stadiumId, raceNo, reveal = null) {
 function me0(teams, i, s) { return `${teams[i].emoji} ${teams[i].runners[Math.min(3, s.leg)].name},`; }
 function pick(R, arr) { return arr[Math.floor(R() * arr.length)]; }
 
+
+// ============================================================
+// 🎺 경기장 사운드 엔진 (v0.220) — 전부 WebAudio 합성 · 게임 🔊/🔇 설정을 따름
+//  - 공용 리버브(경기장 울림) + 컴프레서
+//  - 금관 팡파르(디튠 톱니파 3겹 + 열리는 필터) · 팀파니 · 큰북/스네어 · 심벌 · 출발 총성 · 심판 호루라기 · 바통 종
+//  - 관중 함성: 노이즈 2겹 루프(웅성거림 + 환호) — 경기 흐름에 따라 커졌다 작아짐 · 반칙 땐 "우우~"
+// ============================================================
+const RA = (() => {
+  let ac = null, master = null, verb = null, noise = null, crowd = null;
+  const enabled = () => { try { return localStorage.getItem("onetoria_myworld_sound") !== "off"; } catch (_) { return true; } };
+  function init() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      ac = new AC();
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+      master = ac.createGain(); master.gain.value = 0.6;
+      master.connect(comp); comp.connect(ac.destination);
+      // 경기장 울림 (지수 감쇠 노이즈 임펄스)
+      verb = ac.createConvolver();
+      const len = Math.floor(ac.sampleRate * 2.8);
+      const ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4); }
+      verb.buffer = ir;
+      const vg = ac.createGain(); vg.gain.value = 0.32; verb.connect(vg); vg.connect(master);
+      noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    } catch (_) { ac = null; }
+    return ac;
+  }
+  if (typeof document !== "undefined") {
+    const wake = () => { if (ac && ac.state === "suspended") ac.resume().catch(() => {}); };
+    ["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+  }
+  const ready = () => enabled() && init() && ac.state !== "closed";
+  function out(node, wet = 0.4, vol = 1) {
+    const g = ac.createGain(); g.gain.value = vol; node.connect(g); g.connect(master);
+    if (wet > 0) { const w = ac.createGain(); w.gain.value = wet; node.connect(w); w.connect(verb); }
+  }
+  function env(g, t0, a, peak, hold, rel) {
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + a);
+    g.gain.setValueAtTime(Math.max(0.0002, peak), t0 + a + hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + hold + rel);
+  }
+  function noiseSrc(t0, dur) { const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; n.start(t0, Math.random() * 1.5); n.stop(t0 + dur + 0.05); return n; }
+  // 금관 한 음 (디튠 3겹 + 필터 스웰)
+  function brassNote(f, t0, dur, vol = 0.09) {
+    const g = ac.createGain(); const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 1.4;
+    lp.frequency.setValueAtTime(380, t0); lp.frequency.exponentialRampToValueAtTime(Math.min(5200, f * 7), t0 + 0.07); lp.frequency.exponentialRampToValueAtTime(Math.min(3000, f * 4), t0 + 0.07 + dur);
+    [-8, 0, 7].forEach((dt) => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t0); o.stop(t0 + dur + 0.4); });
+    const sub = ac.createOscillator(); sub.type = "triangle"; sub.frequency.value = f / 2; const sg = ac.createGain(); sg.gain.value = 0.5; sub.connect(sg); sg.connect(lp); sub.start(t0); sub.stop(t0 + dur + 0.4);
+    lp.connect(g); env(g, t0, 0.05, vol, Math.max(0.01, dur - 0.05), 0.32); out(g, 0.55);
+  }
+  function chord(fs, t0, dur, vol) { fs.forEach((f) => brassNote(f, t0, dur, vol / Math.sqrt(fs.length))); }
+  function timpani(f, t0, vol = 0.5) {
+    const o = ac.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f * 1.06, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.12);
+    const g = ac.createGain(); env(g, t0, 0.006, vol, 0.02, 1.3); o.connect(g); o.start(t0); o.stop(t0 + 1.5); out(g, 0.5);
+    const o2 = ac.createOscillator(); o2.frequency.value = f * 1.5; const g2 = ac.createGain(); env(g2, t0, 0.006, vol * 0.35, 0.01, 0.6); o2.connect(g2); o2.start(t0); o2.stop(t0 + 0.8); out(g2, 0.4);
+    const n = noiseSrc(t0, 0.12); const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * 4; const g3 = ac.createGain(); env(g3, t0, 0.003, vol * 0.4, 0, 0.09); n.connect(bp); bp.connect(g3); out(g3, 0.3);
+  }
+  function kick(t0, vol = 0.6) {
+    const o = ac.createOscillator(); o.frequency.setValueAtTime(130, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.16);
+    const g = ac.createGain(); env(g, t0, 0.004, vol, 0.03, 0.32); o.connect(g); o.start(t0); o.stop(t0 + 0.45); out(g, 0.25);
+  }
+  function snare(t0, vol = 0.3) {
+    const n = noiseSrc(t0, 0.25); const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1400;
+    const g = ac.createGain(); env(g, t0, 0.003, vol, 0.01, 0.17); n.connect(hp); hp.connect(g); out(g, 0.35);
+    const o = ac.createOscillator(); o.type = "triangle"; o.frequency.value = 190; const g2 = ac.createGain(); env(g2, t0, 0.003, vol * 0.6, 0, 0.09); o.connect(g2); o.start(t0); o.stop(t0 + 0.15); out(g2, 0.2);
+  }
+  function crash(t0, vol = 0.35, len = 2.2) {
+    const n = noiseSrc(t0, len); const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 4200;
+    const g = ac.createGain(); env(g, t0, 0.004, vol, 0.02, len); n.connect(hp); hp.connect(g); out(g, 0.6);
+  }
+  function whistle(t0, vol = 0.12) {
+    [0, 0.32].forEach((d) => {
+      const o = ac.createOscillator(); o.frequency.value = 2850; const lfo = ac.createOscillator(); lfo.frequency.value = 34; const lg = ac.createGain(); lg.gain.value = 140;
+      lfo.connect(lg); lg.connect(o.frequency); const g = ac.createGain(); env(g, t0 + d, 0.01, vol, d ? 0.42 : 0.18, 0.05);
+      o.connect(g); o.start(t0 + d); lfo.start(t0 + d); o.stop(t0 + d + 0.7); lfo.stop(t0 + d + 0.7); out(g, 0.3);
+    });
+  }
+  function bell(f, t0, vol = 0.12) {
+    [1, 2.76, 5.4].forEach((m, i) => { const o = ac.createOscillator(); o.frequency.value = f * m; const g = ac.createGain(); env(g, t0, 0.003, vol / (i + 1), 0, 1.1 / (i + 1)); o.connect(g); o.start(t0); o.stop(t0 + 1.3); out(g, 0.5); });
+  }
+  function pistol(t0) {
+    const n = noiseSrc(t0, 0.4); const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3800;
+    const g = ac.createGain(); env(g, t0, 0.002, 0.9, 0.01, 0.35); n.connect(lp); lp.connect(g); out(g, 0.7);
+    kick(t0, 0.8);
+  }
+  function ooh(t0, vol = 0.18) {
+    // 관중 "우우~" (포먼트 걸린 톱니파 여러 겹이 내려감)
+    for (let k = 0; k < 6; k++) {
+      const o = ac.createOscillator(); o.type = "sawtooth"; const f0 = 190 + Math.random() * 140; const st = t0 + Math.random() * 0.08;
+      o.frequency.setValueAtTime(f0 * 1.12, st); o.frequency.exponentialRampToValueAtTime(f0 * 0.82, st + 0.9);
+      const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 2.2;
+      const g = ac.createGain(); env(g, st, 0.12, vol / 3, 0.35, 0.5); o.connect(bp); bp.connect(g); o.start(st); o.stop(st + 1.2); out(g, 0.5);
+    }
+  }
+  // 관중 함성 (지속 루프)
+  function crowdLevel(level, ramp = 0.6) {
+    if (!ready()) { if (crowd && ac) crowd.g.gain.setTargetAtTime(0, ac.currentTime, 0.2); return; }
+    const now = ac.currentTime;
+    if (!crowd && level > 0.001) {
+      const g = ac.createGain(); g.gain.value = 0;
+      const mk = (freq, q, gain) => { const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = gain; n.connect(bp); bp.connect(gg); gg.connect(g); n.start(); return { n, gg }; };
+      const a = mk(700, 0.7, 1.0), b = mk(2300, 1.1, 0.45);
+      // 환호 부분은 출렁이게
+      const lfo = ac.createOscillator(); lfo.frequency.value = 0.35; const lg = ac.createGain(); lg.gain.value = 0.25; lfo.connect(lg); lg.connect(b.gg.gain); lfo.start();
+      out(g, 0.5);
+      crowd = { g, srcs: [a.n, b.n, lfo] };
+    }
+    if (crowd) {
+      crowd.g.gain.cancelScheduledValues(now);
+      crowd.g.gain.setTargetAtTime(Math.max(0, level) * 0.5, now, ramp / 3);
+      if (level <= 0.001) { clearTimeout(crowd.kill); crowd.kill = setTimeout(() => { if (crowd && crowd.g.gain.value < 0.003) { crowd.srcs.forEach((x) => { try { x.stop(); } catch (_) {} }); crowd = null; } }, 4000); }
+      else clearTimeout(crowd.kill);
+    }
+  }
+  const N = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, C3: 130.81, G2: 98, C2: 65.41 };
+  return {
+    ready,
+    now: () => (ac ? ac.currentTime : 0),
+    crowd: crowdLevel,
+    countdown(n, vol = 1) { if (!ready()) return; const t = ac.currentTime + 0.01; timpani(N.G2, t, 0.45 * vol); bell(n === 1 ? 1046 : 784, t, 0.1 * vol); },
+    start(vol = 1) {
+      if (!ready()) return; const t = ac.currentTime + 0.01;
+      pistol(t); crash(t + 0.05, 0.3 * vol);
+      // 빠-빠-빠-빰~! 출발 팡파르
+      const v = 0.34 * vol;
+      chord([N.G4, N.C4], t + 0.15, 0.13, v); chord([N.G4, N.C4], t + 0.32, 0.13, v); chord([N.G4, N.C4], t + 0.49, 0.13, v);
+      chord([N.C5, N.E4, N.G4, N.C4], t + 0.68, 1.0, v * 1.25);
+      timpani(N.C2 * 2, t + 0.68, 0.55 * vol); kick(t + 0.68, 0.6 * vol);
+    },
+    beat(when, strong, final, vol = 1) {
+      if (!ready()) return; const t = Math.max(ac.currentTime + 0.005, when);
+      kick(t, (strong ? 0.42 : 0.26) * vol * (final ? 1.35 : 1));
+      if (!strong || final) snare(t + (final ? 0 : 0.0), (final ? 0.22 : 0.14) * vol);
+      if (final && strong) timpani(N.C3, t, 0.22 * vol);
+    },
+    event(kind, vol = 1) {
+      if (!ready()) return; const t = ac.currentTime + 0.01;
+      if (kind === "ref") whistle(t, 0.11 * vol);
+      else if (kind === "pass") bell(1318, t, 0.07 * vol);
+      else if (kind === "foul" || kind === "chaos") ooh(t, 0.14 * vol);
+      else if (kind === "drama") { ooh(t, 0.22 * vol); timpani(N.G2, t, 0.3 * vol); }
+      else if (kind === "finish") bell(988, t, 0.09 * vol);
+    },
+    victory(vol = 1) {
+      if (!ready()) return; const t = ac.currentTime + 0.02; const v = 0.38 * vol;
+      // 팀파니 롤 → 다-다-다 → 빠밤~!!
+      for (let i = 0; i < 10; i++) timpani(i % 2 ? N.G2 : N.C2 * 2, t + i * 0.055, 0.16 + i * 0.03);
+      crash(t + 0.58, 0.4 * vol, 2.8);
+      chord([N.C4, N.E4, N.G4], t + 0.58, 0.32, v);
+      chord([N.F4, N.A4, N.C5], t + 0.94, 0.32, v);
+      chord([N.G4, N.B4, N.D5], t + 1.30, 0.32, v);
+      chord([N.C5, N.E5, N.G5, N.C4], t + 1.68, 1.9, v * 1.3);
+      timpani(N.C2 * 2, t + 1.68, 0.7 * vol); kick(t + 1.68, 0.7 * vol); crash(t + 1.68, 0.35 * vol, 3);
+    }
+  };
+})();
+
 // ---------- 시간표 ----------
 export const RACE_PERIOD = 600;
 export function raceStartSec(raceNo) { return raceNo * RACE_PERIOD; }
@@ -633,22 +796,84 @@ export function initRelayStadium(ctx) {
       iconAnchor: [size / 2, size]
     });
   }
+  // 경기장 기준 미터 좌표(x 동쪽 · y 북쪽) → 위경도
+  function geoOff(st, x, y) { const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180); return [st.lat + y / M_PER_LAT, st.lng + x / kx]; }
+  const ringPts = (st, lane, step = 4) => { const pts = []; for (let d = 0; d <= 400; d += step) { const g = geoTrack(st, d, lane); pts.push([g.lat, g.lng]); } return pts; };
+  // 🏟️ 경기장 (v0.220): 관중석 링(관중 물결) · 붉은 우레탄 트랙 · 줄무늬 잔디 · 체크무늬 결승선 · 바통 구역 · 조명탑 4개 · 깃발 · 전광판
   function buildTrackLayers(st) {
     const layers = [];
-    for (let lane = -0.5; lane <= 3.5; lane += 1) {
-      const pts = []; for (let d = 0; d <= 400; d += 5) { const g = geoTrack(st, d, lane); pts.push([g.lat, g.lng]); }
-      layers.push(L.polyline(pts, { color: lane === -0.5 || lane === 3.5 ? "#fff7ed" : "#ffffff", weight: lane === -0.5 || lane === 3.5 ? 3 : 1.5, opacity: 0.85, interactive: false }).addTo(map));
-    }
-    // 트랙 바닥(주황 띠)
-    const band = []; for (let d = 0; d <= 400; d += 5) { const g = geoTrack(st, d, 1.5); band.push([g.lat, g.lng]); }
-    layers.unshift(L.polyline(band, { color: "#c2410c", weight: 34, opacity: 0.55, interactive: false, lineCap: "round" }).addTo(map));
-    [0, 100, 200, 300].forEach((d, k) => {
-      const a = geoTrack(st, d, -0.6), b = geoTrack(st, d, 3.6);
-      layers.push(L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: k === 0 ? "#fde047" : "#ffffff", weight: k === 0 ? 5 : 3, opacity: 0.95, dashArray: k === 0 ? null : "4 4", interactive: false }).addTo(map));
+    const add = (l) => { layers.push(l.addTo(map)); return l; };
+    const P = { interactive: false };
+    // 관중석 (콘크리트 링 + 좌석 줄 + 관중 점 물결)
+    add(L.polygon([ringPts(st, 6.6, 5), ringPts(st, 3.95, 5)], { ...P, stroke: false, fillColor: "#334155", fillOpacity: 0.92 }));
+    [4.35, 4.85, 5.35, 5.85, 6.3].forEach((ln, k) => {
+      add(L.polyline(ringPts(st, ln, 5), { ...P, color: k % 2 ? "#475569" : "#1e293b", weight: 5, opacity: 0.9 }));
+      add(L.polyline(ringPts(st, ln, 5), { ...P, color: TEAM_COLORS[k % 4], weight: 3.4, opacity: 0.95, dashArray: "1 5", lineCap: "round", className: `relay-crowd rc${k % 3}` }));
     });
-    const fl = geoTrack(st, 0, -1.8);
-    layers.push(L.marker([fl.lat, fl.lng], { interactive: false, icon: L.divIcon({ className: "", html: `<div class="relay-finish">🏁 FINISH</div>`, iconSize: [70, 18], iconAnchor: [35, 9] }) }).addTo(map));
+    add(L.polyline(ringPts(st, 6.65, 5), { ...P, color: "#fde047", weight: 3, opacity: 0.95 }));
+    add(L.polyline(ringPts(st, 3.9, 5), { ...P, color: "#0f172a", weight: 3, opacity: 0.9 }));
+    // 트랙 (붉은 우레탄) + 레인
+    add(L.polygon([ringPts(st, 3.75), ringPts(st, -0.75)], { ...P, stroke: false, fillColor: "#b4432a", fillOpacity: 0.95 }));
+    for (let ln = -0.5; ln <= 3.5; ln += 1) add(L.polyline(ringPts(st, ln), { ...P, color: "#fff", weight: ln === -0.5 || ln === 3.5 ? 2.6 : 1.3, opacity: 0.92 }));
+    // 잔디 (줄무늬) + 필드 라인 + 센터 서클
+    add(L.polygon(ringPts(st, -0.8), { ...P, stroke: false, fillColor: "#16a34a", fillOpacity: 0.95 }));
+    for (let k = -5; k <= 5; k += 2) add(L.polygon([geoOff(st, k * 12 - 6, -40), geoOff(st, k * 12 + 6, -40), geoOff(st, k * 12 + 6, 40), geoOff(st, k * 12 - 6, 40)], { ...P, stroke: false, fillColor: "#22c55e", fillOpacity: 0.55 }));
+    add(L.polygon([geoOff(st, -62, -28), geoOff(st, 62, -28), geoOff(st, 62, 28), geoOff(st, -62, 28)], { ...P, color: "#ffffff", weight: 1.6, opacity: 0.7, fill: false }));
+    add(L.polyline([geoOff(st, 0, -28), geoOff(st, 0, 28)], { ...P, color: "#ffffff", weight: 1.6, opacity: 0.7 }));
+    add(L.circle([st.lat, st.lng], { ...P, radius: 10, color: "#ffffff", weight: 1.6, opacity: 0.7, fill: false }));
+    add(L.marker([st.lat, st.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-logo">🏟️ ONETORIA<br><small>MONSTER RELAY</small></div>`, iconSize: [120, 34], iconAnchor: [60, 17] }) }));
+    // 바통 구역 (노란 띠)
+    [100, 200, 300].forEach((d) => {
+      const outer = [], inner = [];
+      for (let k = d - 4; k <= d + 4; k += 1) { const o = geoTrack(st, k, 3.6), n = geoTrack(st, k, -0.6); outer.push([o.lat, o.lng]); inner.unshift([n.lat, n.lng]); }
+      add(L.polygon([...outer, ...inner], { ...P, stroke: false, fillColor: "#facc15", fillOpacity: 0.38 }));
+      const a = geoTrack(st, d, -0.6), b = geoTrack(st, d, 3.6);
+      add(L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { ...P, color: "#ffffff", weight: 2.4, opacity: 0.95, dashArray: "4 4" }));
+    });
+    // 체크무늬 결승선 (흑백 2줄 엇갈림)
+    [0, 0.55].forEach((d, k) => {
+      const a = geoTrack(st, d, -0.7), b = geoTrack(st, d, 3.7);
+      add(L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { ...P, color: "#ffffff", weight: 6, opacity: 1 }));
+      add(L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { ...P, color: "#0f172a", weight: 6, opacity: 1, dashArray: "6 6", dashOffset: k ? "6" : "0" }));
+    });
+    // 레인 번호 (출발선 뒤)
+    [0, 1, 2, 3].forEach((ln) => { const g = geoTrack(st, 397.6, ln); add(L.marker([g.lat, g.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-lane-no" style="--tc:${TEAM_COLORS[ln]}">${ln + 1}</div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) })); });
+    const fl = geoTrack(st, 0, -1.9);
+    add(L.marker([fl.lat, fl.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-finish">🏁 FINISH</div>`, iconSize: [70, 18], iconAnchor: [35, 9] }) }));
+    // 조명탑 4개
+    [[-125, 96], [125, 96], [-125, -96], [125, -96]].forEach(([x, y]) => add(L.marker(geoOff(st, x, y), { ...P, zIndexOffset: 300, icon: L.divIcon({ className: "", html: `<div class="relay-light"><i></i><b></b></div>`, iconSize: [34, 60], iconAnchor: [17, 58] }) })));
+    // 팀 깃발 (관중석 바깥)
+    for (let k = 0; k < 12; k++) { const g = geoTrack(st, 17 + k * 33.3, 6.9); add(L.marker([g.lat, g.lng], { ...P, zIndexOffset: 290, icon: L.divIcon({ className: "", html: `<div class="relay-flag" style="--tc:${TEAM_COLORS[k % 4]};animation-delay:${(k * 0.13).toFixed(2)}s"></div>`, iconSize: [18, 26], iconAnchor: [2, 25] }) })); }
+    // 전광판 (북쪽 관중석 위)
+    const board = add(L.marker(geoOff(st, 0, 106), { ...P, zIndexOffset: 480, icon: L.divIcon({ className: "", html: `<div class="relay-board"><div class="rb-top">🏟️ MONSTER RELAY</div><div class="rb-main">준비 중</div><div class="rb-sub"></div></div>`, iconSize: [190, 62], iconAnchor: [95, 62] }) }));
+    layers.board = board;
     return layers;
+  }
+  function updateBoard(mr, st, t) {
+    const el = mr.layers.board?.getElement();
+    if (!el) return;
+    const sim = mr.sim;
+    let main, sub;
+    if (t < 0) { main = `제 ${mr.raceNo % 10000}경기 · 출발 ${Math.ceil(-t)}초 전`; sub = sim.teams.map((tm) => `<span style="color:${tm.color}">${tm.emoji}${escapeHtml(tm.runners[0].name)}</span>`).join(" "); }
+    else {
+      const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+      const fr = sim.frames[fi];
+      const winEv = sim.events.find((e) => e.kind === "win" && e.t <= t);
+      if (winEv) { const w = sim.teams[winEv.team]; main = `🏆 ${w.emoji} ${escapeHtml(w.name)} 우승!`; sub = `🎉 축하합니다!`; }
+      else {
+        const ord = sim.teams.map((tm, i) => ({ i, d: fr[i][0] })).sort((a, b) => b.d - a.d);
+        const ld = sim.teams[ord[0].i];
+        main = `1위 ${ld.emoji} ${escapeHtml(ld.runners[Math.min(3, fr[ord[0].i][1])].name)} · ${Math.round(ord[0].d)}m`;
+        sub = `${t.toFixed(0)}초 · ` + ord.slice(1).map((o) => `${sim.teams[o.i].emoji}${Math.round(o.d)}`).join(" ");
+      }
+    }
+    const html = `${main}|${sub}`;
+    if (mr.boardHtml === html) return;
+    mr.boardHtml = html;
+    const m = el.querySelector(".rb-main"), s2 = el.querySelector(".rb-sub");
+    if (m) m.innerHTML = main;
+    if (s2) s2.innerHTML = sub;
+    el.querySelector(".relay-board")?.classList.toggle("win", main.startsWith("🏆"));
   }
   function clearMapRace(id) {
     const mr = mapRaces.get(id);
@@ -677,6 +902,7 @@ export function initRelayStadium(ctx) {
     const cur = currentRaceNo(ns), nxt = cur + 1;
     let view = null;
     try { view = map.getZoom() >= 14 ? map.getBounds().pad(0.3) : null; } catch (_) {}
+    try { map.getContainer().classList.toggle("relay-far", map.getZoom() < 16); } catch (_) {}
     let hudRace = null, hudT = 0, hudDist = Infinity;
     stadiums.forEach((st) => {
       // 경기 중(시작~종료+8초) 또는 다음 경기 출발 30초 전
@@ -734,16 +960,21 @@ export function initRelayStadium(ctx) {
       // 새 사건 → 그 몬스터 머리 위 말풍선
       const evs = sim.events.filter((e) => e.t <= t);
       if (evs.length > mr.shown) {
+        mr.newEv = (mr.newEv || []).concat(evs.slice(mr.shown).slice(-4).map((e) => e.kind));
         evs.slice(mr.shown).slice(-2).forEach((e) => {
           if (e.kind === "pass") return;
           const [d] = fr ? fr[e.team] : [0];
           const g = geoTrack(st, d, e.team);
           ctx.floatText?.(g.lat, g.lng, e.text.length > 34 ? `${e.text.slice(0, 33)}…` : e.text, e.kind === "ref" ? "#fca5a5" : e.kind === "win" ? "#fde047" : e.kind === "drama" ? "#fdba74" : "#ffffff");
-          if (e.kind === "win") { ctx.SFX.enchantOk(); }
-          else if (e.kind === "foul" || e.kind === "drama") ctx.SFX.slash?.();
+          if (e.kind === "win") {
+            const fg = geoTrack(st, 0, 1.5);
+            const cf = L.marker([fg.lat, fg.lng], { interactive: false, zIndexOffset: 520, icon: L.divIcon({ className: "", html: `<div class="relay-confetti">${Array.from({ length: 26 }, (_, k) => `<i style="--a:${(k * 360) / 26}deg;--c:${TEAM_COLORS[k % 4]};--d:${(0.6 + (k % 5) * 0.18).toFixed(2)}s"></i>`).join("")}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(map);
+            mr.layers.push(cf);
+          }
         });
         mr.shown = evs.length;
       }
+      updateBoard(mr, st, t);
       const dd = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng);
       const center = map.getCenter();
       const dc = ctx.distMeters(center.lat, center.lng, st.lat, st.lng);
@@ -752,6 +983,46 @@ export function initRelayStadium(ctx) {
     // 화면에 없는 경기장의 경기는 정리
     for (const id of [...mapRaces.keys()]) if (!stadiums.some((s) => s.id === id)) clearMapRace(id);
     updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
+    raceAudio(hudRace?.mr || null, hudT, hudDist);
+    document.body.classList.toggle("relay-live", Boolean(hudRace && hudT >= 0 && hudT < hudRace.mr.sim.duration + 6));
+  }
+  // 🎺 화면 중심/내 위치에서 가장 가까운 경기 하나만 소리 (멀수록 작게)
+  function raceAudio(mr, t, dist) {
+    if (!mr) { RA.crowd(0, 1.5); return; }
+    const vol = Math.max(0.3, Math.min(1, 1 - (dist - 150) / 900));
+    const sim = mr.sim;
+    const cue = (k, fn) => { mr.cues = mr.cues || new Set(); if (!mr.cues.has(k)) { mr.cues.add(k); fn(); } };
+    // 카운트다운 3·2·1 → 출발 총성 + 팡파르
+    if (t >= -3.05 && t < -2.5) cue("c3", () => RA.countdown(3, vol));
+    if (t >= -2.05 && t < -1.5) cue("c2", () => RA.countdown(2, vol));
+    if (t >= -1.05 && t < -0.5) cue("c1", () => RA.countdown(1, vol));
+    if (t >= 0 && t < 1.5) cue("go", () => RA.start(vol));
+    const winEv = sim.events.find((e) => e.kind === "win");
+    const won = winEv && t >= winEv.t;
+    if (won && t < winEv.t + 3) cue("win", () => RA.victory(vol));
+    // 관중 함성
+    const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+    const lead = t >= 0 ? Math.max(...sim.frames[fi].map((x) => x[0])) : 0;
+    let lvl;
+    if (t < 0) lvl = 0.12 + 0.18 * Math.max(0, 1 + t / 30);
+    else if (won) lvl = Math.max(0.15, 0.95 - (t - winEv.t) * 0.08);
+    else lvl = 0.32 + 0.45 * (lead / 400) + (t < 2 ? 0.3 : 0);
+    if (mr.newEv?.length) {
+      mr.newEv.forEach((k) => { if (k !== "win") RA.event(k, vol); if (k === "drama" || k === "foul") lvl += 0.2; });
+      mr.newEv = [];
+    }
+    RA.crowd(Math.min(1, lvl) * vol, 0.8);
+    // 응원 북 (마지막 100m는 빠르고 크게)
+    if (t >= 0.8 && !won && RA.ready()) {
+      const final = lead >= 300;
+      const step = final ? 0.3 : 0.5;
+      if (mr.beatT == null || mr.beatT < t - 1) mr.beatT = Math.ceil(t / step) * step;
+      while (mr.beatT < t + 0.25) {
+        const n = Math.round(mr.beatT / step);
+        RA.beat(RA.now() + (mr.beatT - t), n % 2 === 0, final, vol);
+        mr.beatT += step;
+      }
+    }
   }
   function watchOnMap(st) {
     $("relayModal")?.classList.remove("open");
