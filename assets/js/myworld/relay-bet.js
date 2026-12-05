@@ -365,15 +365,30 @@ export function initRelayStadium(ctx) {
 
   const sb = () => (state.authenticated ? getSupabase() : null);
 
+  // v0.221: 경기장 목록은 공개 데이터 → 로그인 완료를 기다리지 않고 읽음.
+  //  예전엔 시작 6초 뒤 한 번만(로그인 전이면 빈 목록) 읽고 2분 뒤 재시도라, 그동안 경기장이 안 보이고
+  //  안전지대도 꺼져 몬스터에게 맞았음 → 기기 캐시로 즉시 표시 + 실패 시 8초마다 재시도 + 1분마다 갱신
+  const STAD_CACHE = "onetoria_relay_stadiums_v1";
+  let stadiumsOk = false, lastLoadAt = 0, loading = false, lastLoadPos = null;
+  try {
+    const c = JSON.parse(localStorage.getItem(STAD_CACHE) || "null");
+    if (Array.isArray(c?.list) && Date.now() - (c.at || 0) < 7 * 86400000) stadiums = c.list.filter((x) => x && x.id && Number.isFinite(x.lat) && Number.isFinite(x.lng));
+  } catch (_) {}
   async function loadStadiums() {
-    const s = sb();
-    if (!s) return;
+    let s = null;
+    try { s = getSupabase(); } catch (_) {}
+    if (!s || loading) return;
+    loading = true;
+    lastLoadAt = Date.now();
+    lastLoadPos = state.pos ? { lat: state.pos.lat, lng: state.pos.lng } : null;
     try {
       const { data, error } = await s.from("myworld_relay_stadiums").select("id, owner_id, owner_name, tile_key, lat, lng, name, active, jackpot, races_settled").limit(300);
-      if (error) { stadiums = []; return; }
-      stadiums = data || [];
+      if (error || !Array.isArray(data)) return; // 실패해도 이전 목록(안전지대)은 유지
+      stadiums = data;
+      stadiumsOk = true;
+      try { localStorage.setItem(STAD_CACHE, JSON.stringify({ at: Date.now(), list: data.map(({ id, owner_id, owner_name, tile_key, lat, lng, name, active, jackpot }) => ({ id, owner_id, owner_name, tile_key, lat, lng, name, active, jackpot })) })); } catch (_) {}
       renderStadiumMarkers();
-    } catch (_) {}
+    } catch (_) {} finally { loading = false; }
   }
 
   function renderStadiumMarkers() {
@@ -1210,8 +1225,16 @@ export function initRelayStadium(ctx) {
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);
   if ($("relayCloseBtn")) $("relayCloseBtn").onclick = () => { $("relayModal")?.classList.remove("open"); cancelAnimationFrame(rafId); };
   // 주기: 경기장 목록 2분 · 배당/세금 수령 1분
-  setTimeout(() => { loadStadiums(); settleAndClaim(true); }, 6000);
-  setInterval(() => { if (state.authenticated && !document.hidden) loadStadiums(); }, 120000);
+  // 캐시된 경기장 바로 표시 → 서버 목록 읽기 (실패하면 8초마다 · 성공 후 1분마다 · 300m 넘게 이동/워프 시 즉시)
+  setTimeout(() => { try { renderStadiumMarkers(); } catch (_) {} loadStadiums(); }, 1500);
+  setTimeout(() => settleAndClaim(true), 6000);
+  setInterval(() => {
+    if (document.hidden) return;
+    const age = Date.now() - lastLoadAt;
+    const moved = lastLoadPos && state.pos ? ctx.distMeters(lastLoadPos.lat, lastLoadPos.lng, state.pos.lat, state.pos.lng) > 300 : false;
+    if ((!stadiumsOk && age > 8000) || age > 60000 || (moved && age > 3000)) loadStadiums();
+  }, 2000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoadAt > 5000) loadStadiums(); });
   setInterval(() => { if (state.authenticated && !document.hidden) settleAndClaim(false); }, 60000);
   if (typeof window !== "undefined") {
     window.__relaySim = (id = "test", race = null) => simulateRace(id, race ?? nextRaceNo(Date.now() / 1000));
