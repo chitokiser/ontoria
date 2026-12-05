@@ -29,3 +29,13 @@ Composite rendered by Claude in Blender Cycles: walk 8 · idle 6 · hit 3 · dea
 | Cart (canopy removed, wood tinted) | cart | KayKit Medieval Hexagon Pack — Kay Lousberg (kaylousberg.com) | CC0 1.0 |
 | Coin stacks | coin_stack_large, coin_stack_medium | KayKit Dungeon Pack — Kay Lousberg | CC0 1.0 |
 | Treasure chest | chest_gold | KayKit Dungeon Pack — Kay Lousberg | CC0 1.0 |
+
+## 영지 위기 이벤트 (v0.205)
+
+| Game key | Source | License |
+| --- | --- | --- |
+| sloth_thief (🦥 나무늘보 도적) | Monkroose — Ultimate Monsters, Quaternius · 갈색 재채색 + 도둑 보따리·눈가리개는 Claude가 Blender로 추가 | CC0 1.0 |
+| rock_golem (🪨 바위 골렘) | Claude가 Blender 기본 도형(바위 덩어리·금 광맥·빛나는 눈)으로 직접 만든 절차적 모델·애니메이션 | 프로젝트 자유 사용 |
+| plague_rat (☣️ 역병 쥐) | Claude가 Blender 기본 도형으로 직접 만든 절차적 모델·애니메이션 (초록 역병 기운) | 프로젝트 자유 사용 |
+
+`assets/images/worldmap/crisis/rubble.png` (붕괴 잔해) — Claude가 Blender로 직접 렌더.

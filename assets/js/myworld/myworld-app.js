@@ -101,7 +101,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js?v=0.153";
+} from "./territory-engine.js?v=0.205";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -2558,7 +2558,7 @@ export function initMyWorld() {
     // 2. 플레이어가 진입하지 않은 미점령 타일의 몬스터는 제거하여 DOM/CPU 리소스 절약
     state.monsters = state.monsters.filter((m) => {
       // 도주형 이벤트 몬스터(황금 고블린·보물 수레)는 타일 경계를 넘나들어도 유지
-      const keep = m.tileKey === playerTileKey || m.treasureCart || m.goldGoblin;
+      const keep = m.tileKey === playerTileKey || m.treasureCart || m.goldGoblin || m.crisisKind;
       if (!keep) {
         const mk = monsterMarkers.get(m.id);
         if (mk) map.removeLayer(mk);
@@ -3503,7 +3503,7 @@ export function initMyWorld() {
       html = `
         <div class="wm-marker">
           <img class="struct-img tree-img" src="${th.evo.img}" alt="돈나무" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🌳 Lv.${th.evo.stage} (수확 ${th.harvestGp.toLocaleString()}골드)</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">🌳 Lv.${th.evo.stage} (수확 ${th.harvestGp.toLocaleString()}골드)${s.thiefLossPct ? ` <span style="color:#fca5a5;">🪓-${s.thiefLossPct}%</span>` : ""}</div>
         </div>
       `;
     } else if (s.type === "MINE") {
@@ -3514,11 +3514,14 @@ export function initMyWorld() {
         s.miners = s.miners || 1;
       }
       const mr = calcMineRates(s);
-      const mineLabel = mr.remRes <= 0
-        ? "⛏️ 고갈 (삭제 가능)"
-        : `⛏️ 광부${mr.miners} · ${Math.round(mr.remRes).toLocaleString()}골드`;
+      const mineLabel = s.collapsed
+        ? "⚠️ 갱도 붕괴! 광부 갇힘"
+        : mr.remRes <= 0
+          ? "⛏️ 고갈 (삭제 가능)"
+          : `⛏️ 광부${mr.miners} · ${Math.round(mr.remRes).toLocaleString()}골드`;
       html = `
-        <div class="wm-marker">
+        <div class="wm-marker${s.collapsed ? " mine-collapsed" : ""}">
+          ${s.collapsed ? `<img class="mine-rubble" src="../assets/images/worldmap/crisis/rubble.png" alt="" />` : ""}
           <img class="struct-img" src="${ASSETS.goldMine}" alt="금광" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">${mineLabel}</div>
         </div>
@@ -5400,6 +5403,522 @@ export function initMyWorld() {
   }
 
   // ============================================================
+  // 🛡️ 영지 위기 이벤트 (적용자: Claude · v0.205) — "자는 동안에도 일하는 영지"에 긴장감
+  //  공통: 마지막 접속 시각(missionState.crisis.lastActiveAt)으로 "얼마나 자리를 비웠나"를 계산
+  //  🦥 돈나무 도둑(나무늘보 도적단)
+  //   - 비운 시간 6시간마다 1번(최대 4번) 습격 → 그 영지 칸의 내 경비병·타워 수로 방어 판정(대신 싸움)
+  //     실패하면 그 돈나무 가치 -6%(누적 최대 -40%) · 결과는 접속 시 "자리 비운 동안 영지 소식"으로 보고
+  //   - 3시간 이상 비우고 접속하면 실제 도적 3마리가 돈나무 옆에서 나무를 캐는 중 → 10분 안에 처치!
+  //     못 막으면 1분마다 그 나무 가치 -2% · 주변 내 타워·경비병도 함께 공격 · 처치 보상 골드
+  //  🪨 금광 붕괴 경보
+  //   - 8시간 이상 비우면 금광 1곳이 붕괴 → 광부 갇힘(그 금광 채굴·납품 중지) + 바위 골렘 3마리
+  //   - 골렘을 모두 부수면 광부 구출 + 그날 채굴량(하루치) 보너스 · 24시간 지나면 광부가 겨우 탈출(보너스 없음)
+  //  ☣️ 역병 쥐떼
+  //   - 4×4 영지 구역 단위로 6시간마다 25% 확률 발생(시드 고정 → 같은 구역 영주 모두 같은 역병을 봄)
+  //   - 역병 구역에 내 영지가 있으면 수입 -30% · 그 구역에 들어가면 쥐떼가 몰려옴
+  //   - 쥐 40마리 처치 시 내 구역 정화 · 근처(300m)에 다른 영주가 함께 있으면 1명당 처치 효율 +50%(협동)
+  //   - 남의 구역 쥐를 잡아줘도 마리당 골드 보상
+  //  상태: missionState.crisis (서버 extra_state에 저장)
+  // ============================================================
+  const CRISIS_IMG = "../assets/images/worldmap/crisis/";
+  const Q3D = "../assets/images/worldmap/monsters/q3d/";
+  const crisisAnims = { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } };
+  const CRISIS_TPL = {
+    thief: { tier: 1, name: "🦥 나무늘보 도적", size: 50, path: `${Q3D}sloth_thief/`, pad: 3, start: 0, anims: crisisAnims, exp: 260, gold: 0, gp: 0, def: 0 },
+    golem: { tier: 2, name: "🪨 바위 골렘", size: 60, path: `${Q3D}rock_golem/`, pad: 3, start: 0, anims: crisisAnims, exp: 420, gold: 0, gp: 0, def: 0 },
+    rat: { tier: 1, name: "☣️ 역병 쥐", size: 36, path: `${Q3D}plague_rat/`, pad: 3, start: 0, anims: crisisAnims, exp: 60, gold: 0, gp: 0, def: 0 }
+  };
+  const THIEF_RAID_MS = 10 * 60 * 1000;
+  const COLLAPSE_LIFE_MS = 24 * 60 * 60 * 1000;
+  const PLAGUE_SLOT_MS = 6 * 60 * 60 * 1000;
+  const PLAGUE_GOAL = 40;
+  const PLAGUE_REGION_ZOOM = TILE_ZOOM - 2;
+  let crisisBooted = false;
+
+  function ensureCrisisState() {
+    const ms = ensureMissionState();
+    if (!ms.crisis) ms.crisis = { lastActiveAt: 0, treeLoss: {}, thiefRaid: null, collapse: null, plague: {}, stats: { thiefWins: 0, thiefLosses: 0, raidsCleared: 0, miners: 0, rats: 0, plagues: 0 }, claimed: {}, report: [] };
+    const c = ms.crisis;
+    c.treeLoss = c.treeLoss || {}; c.plague = c.plague || {}; c.claimed = c.claimed || {}; c.report = c.report || [];
+    c.stats = Object.assign({ thiefWins: 0, thiefLosses: 0, raidsCleared: 0, miners: 0, rats: 0, plagues: 0 }, c.stats || {});
+    return c;
+  }
+  const structKey = (s) => String(s?.dbId || s?.id || "");
+  function myStructs(type) { return state.structures.filter((s) => s.type === type && s.ownerId === state.userId && !s.isAiDefense); }
+  function myDefenseNear(lat, lng, radiusM, tileKey = null) {
+    return state.structures.filter((s) => s.ownerId === state.userId && !s.isWreck && !s.isAiDefense
+      && (s.type === "ARCHER" || s.type === "CANNON" || isAllyCombatUnit(s.type))
+      && (tileKey ? s.tileKey === tileKey : distMeters(lat, lng, s.lat, s.lng) <= radiusM));
+  }
+  function crisisAtkStats() {
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    return { atk: d.atk, maxHp: d.maxHp, def: d.def };
+  }
+
+  // 시설에 위기 상태 반영 (돈나무 가치 하락 % · 붕괴 금광)
+  function applyCrisisToStructures() {
+    const c = ensureCrisisState();
+    const liveKeys = new Set();
+    state.structures.forEach((s) => {
+      if (s.ownerId !== state.userId) return;
+      const k = structKey(s);
+      if (s.type === "TREE") {
+        liveKeys.add(k);
+        const pct = Math.min(40, Number(c.treeLoss[k] || 0));
+        if ((s.thiefLossPct || 0) !== pct) { s.thiefLossPct = pct; if (structMarkers.has(s.id)) renderSingleStructure(s); }
+      } else if (s.type === "MINE") {
+        const col = Boolean(c.collapse && !c.collapse.done && c.collapse.mineKey === k);
+        if (Boolean(s.collapsed) !== col) { s.collapsed = col; if (structMarkers.has(s.id)) renderSingleStructure(s); }
+      }
+    });
+    // 수확(삭제)된 나무 기록 정리
+    if (state.structures.length) Object.keys(c.treeLoss).forEach((k) => { if (!liveKeys.has(k)) delete c.treeLoss[k]; });
+  }
+
+  function addTreeLoss(tree, pct) {
+    const c = ensureCrisisState();
+    const k = structKey(tree);
+    c.treeLoss[k] = Math.min(40, Number(c.treeLoss[k] || 0) + pct);
+    applyCrisisToStructures();
+    return c.treeLoss[k];
+  }
+
+  function spawnCrisisMonster(kind, lat, lng, extra = {}) {
+    const st = crisisAtkStats();
+    const base = CRISIS_TPL[kind];
+    const hpMul = kind === "golem" ? 9 : kind === "thief" ? 5 : 1.4;
+    const hp = Math.max(kind === "rat" ? 600 : 3000, Math.round(st.atk * hpMul));
+    const atk = Math.round(st.def * 0.3 + st.maxHp * (kind === "golem" ? 0.07 : kind === "thief" ? 0.035 : 0.025));
+    const tpl = { ...base, hp, atk };
+    const t = Date.now();
+    const m = {
+      id: `cr_${kind}_${t}_${Math.random().toString(36).slice(2, 6)}`,
+      tileKey: latLngToTile(lat, lng, TILE_ZOOM).key, tplKey: `crisis_${kind}`, tpl, crisisKind: kind,
+      lat, lng, homeLat: lat, homeLng: lng, speedMult: 1, hp, maxHp: hp, anim: kind === "thief" ? "attack" : "idle", animUntil: 0, frozenUntil: 0, lastAtkAt: 0,
+      aggro: false, siegeAggro: false, dead: false, lastTowerHitAt: t, ...extra
+    };
+    state.monsters.push(m);
+    createMonsterMarker(m);
+    return m;
+  }
+
+  // 이벤트 몬스터 공통 AI: 집(나무·금광·플레이어 주변)에서 너무 멀리 가지 않고, 가까운 플레이어를 공격
+  function tickCrisisMonster(m, mk, now) {
+    const c = ensureCrisisState();
+    const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+    const cfg = m.crisisKind === "rat" ? { aggro: 45, leash: 70, kmh: 15, cd: 1100 }
+      : m.crisisKind === "golem" ? { aggro: 30, leash: 40, kmh: 8, cd: 1900 }
+        : { aggro: 8, leash: 12, kmh: 6, cd: 1500 };
+    // 도적: 시간 초과 시 나무를 들고 도주
+    if (m.crisisKind === "thief") {
+      const raid = c.thiefRaid;
+      if (!raid || raid.id !== m.raidId) { removeCrisisMonster(m, true); return; }
+      const plate = mk?.getElement()?.querySelector(".wm-name-plate");
+      const remain = raid.until - now;
+      if (plate) {
+        const txt = `🦥 도적 · 🪓 ${Math.max(0, Math.ceil(remain / 60000))}분`;
+        if (plate.textContent !== txt) plate.textContent = txt;
+        plate.classList.toggle("hurry", remain < 120000);
+      }
+    }
+    if (now >= m.frozenUntil && !state.isDead) {
+      const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
+      const chase = d <= cfg.aggro && distMeters(m.homeLat, m.homeLng, state.pos.lat, state.pos.lng) <= cfg.leash;
+      const tLat = chase ? state.pos.lat : m.homeLat;
+      const tLng = chase ? state.pos.lng : m.homeLng;
+      const gap = chase ? d : dHome;
+      if (chase && d <= MELEE_RANGE_M + 1) {
+        if (now - m.lastAtkAt >= cfg.cd) {
+          m.lastAtkAt = now; m.anim = "attack"; m.animUntil = now + 450;
+          spawnSlashArc(state.pos.lat, state.pos.lng);
+          hurtPlayer(m.tpl.atk, m.tpl.name, { category: "hit", lat: m.lat, lng: m.lng });
+        }
+      } else if (gap > 1.2) {
+        const step = ((cfg.kmh * 1000) / 3600) * 0.09;
+        const k = Math.min(1, step / gap);
+        m.flip = tLng < m.lng;
+        m.lat += (tLat - m.lat) * k; m.lng += (tLng - m.lng) * k;
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+        if (now > m.animUntil) m.anim = "walk";
+      } else if (now > m.animUntil) {
+        m.anim = m.crisisKind === "thief" ? "attack" : "idle"; // 도적은 제자리에서 계속 나무를 캠
+        if (m.crisisKind === "thief") m.animUntil = now + 500;
+      }
+    }
+    // 주변 내 타워·경비병이 함께 공격 (2.5초마다)
+    if (now - (m.lastTowerHitAt || 0) >= 2500) {
+      m.lastTowerHitAt = now;
+      const defs = myDefenseNear(m.lat, m.lng, 75);
+      if (defs.length) {
+        const dmg = Math.round(m.maxHp * 0.04 * Math.min(4, defs.length));
+        m.hp -= dmg;
+        m.anim = "hit"; m.animUntil = now + 250;
+        try { fxDamageNumber(m.lat, m.lng, dmg, { crit: false }); fxImpact(m.lat, m.lng, "#93c5fd", false); } catch (_) {}
+        if (Math.random() < 0.3) floatText(m.lat, m.lng, `🏹 우리 수비대 지원 사격! (${defs.length})`, "#93c5fd");
+        if (m.hp <= 0) { killMonster(m); return; }
+      }
+    }
+    if (mk) updateMonsterMarkerInPlace(m, mk);
+  }
+
+  function removeCrisisMonster(m, poof = false) {
+    m.dead = true;
+    state.monsters = state.monsters.filter((x) => x.id !== m.id);
+    const mk = monsterMarkers.get(m.id);
+    monsterMarkers.delete(m.id);
+    if (mk) {
+      if (poof) { const el = mk.getElement(); if (el) el.classList.add("gold-goblin-poof"); setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 520); }
+      else { try { map.removeLayer(mk); } catch (_) {} }
+    }
+    if (state.pendingTarget?.id === m.id) state.pendingTarget = null;
+  }
+
+  // ---------- 🦥 돈나무 도둑 ----------
+  function startThiefRaid(reasonTxt = "") {
+    const c = ensureCrisisState();
+    const trees = myStructs("TREE");
+    if (!trees.length || (c.thiefRaid && Date.now() < c.thiefRaid.until)) return false;
+    const tree = trees.sort((a, b) => getTreeHarvestValueGp(b, state.globalTreeCount, state.globalTreePoolPerTree || 0).harvestGp - getTreeHarvestValueGp(a, state.globalTreeCount, state.globalTreePoolPerTree || 0).harvestGp)[Math.floor(Math.random() * Math.min(3, trees.length))];
+    const now = Date.now();
+    const raid = { id: `raid_${now}`, treeKey: structKey(tree), lat: tree.lat, lng: tree.lng, startedAt: now, until: now + THIEF_RAID_MS, lastTickAt: now, lostPct: 0 };
+    c.thiefRaid = raid;
+    spawnThieves(raid);
+    SFX.alarm?.();
+    showBanner(`🦥🪓 ${reasonTxt}나무늘보 도적단이 내 돈나무를 캐 가려고 합니다! 10분 안에 막지 못하면 나무 가치가 계속 떨어져요! (🛡️ 버튼 → 위치 보기)`, 7000);
+    addCombatLog({ category: "hit", icon: "🦥", title: "돈나무 도둑 출현!", detail: "10분 안에 도적 3마리를 처치하세요", lat: raid.lat, lng: raid.lng, isDanger: true });
+    try { navigator.vibrate?.([200, 100, 200]); } catch (_) {}
+    saveLocal();
+    return true;
+  }
+
+  function spawnThieves(raid) {
+    if (state.monsters.some((m) => m.crisisKind === "thief" && !m.dead && m.raidId === raid.id)) return;
+    const n = raid.remaining ?? 3;
+    for (let i = 0; i < n; i++) {
+      const p = offsetLatLng(raid.lat, raid.lng, (i / n) * Math.PI * 2 + Math.random(), 5 + Math.random() * 3);
+      spawnCrisisMonster("thief", p.lat, p.lng, { raidId: raid.id, homeLat: p.lat, homeLng: p.lng });
+    }
+  }
+
+  function tickThiefRaid(now) {
+    const c = ensureCrisisState();
+    const raid = c.thiefRaid;
+    if (!raid) return;
+    const tree = state.structures.find((s) => s.type === "TREE" && structKey(s) === raid.treeKey);
+    if (!tree) { c.thiefRaid = null; state.monsters.filter((m) => m.crisisKind === "thief").forEach((m) => removeCrisisMonster(m, true)); return; }
+    if (state.structures.length && !state.monsters.some((m) => m.crisisKind === "thief" && !m.dead)) spawnThieves(raid);
+    // 1분마다 가치 하락
+    if (now - raid.lastTickAt >= 60000 && now < raid.until + 1000) {
+      raid.lastTickAt = now;
+      const tot = addTreeLoss(tree, 2);
+      raid.lostPct += 2;
+      floatText(tree.lat, tree.lng, `🪓 나무를 캐는 중… 가치 -2% (누적 -${tot}%)`, "#fca5a5");
+      saveLocal();
+    }
+    if (now >= raid.until) {
+      c.thiefRaid = null;
+      c.stats.thiefLosses += 1;
+      state.monsters.filter((m) => m.crisisKind === "thief").forEach((m) => removeCrisisMonster(m, true));
+      const tot = addTreeLoss(tree, 4);
+      showBanner(`💨 나무늘보 도적단이 돈나무 뿌리를 캐서 달아났습니다… 그 나무 가치 누적 -${tot}%. 경비병·타워를 돈나무 근처에 두면 대신 막아줍니다!`, 6500);
+      addCombatLog({ category: "hit", icon: "🦥", title: "돈나무 도둑에게 당함", detail: `나무 가치 누적 -${tot}%`, lat: tree.lat, lng: tree.lng, isDanger: true });
+      saveLocal();
+    }
+  }
+
+  function onThiefKilled(m) {
+    const c = ensureCrisisState();
+    const raid = c.thiefRaid;
+    if (!raid || raid.id !== m.raidId) return;
+    const left = state.monsters.filter((x) => x.crisisKind === "thief" && !x.dead && x.raidId === raid.id).length;
+    raid.remaining = left;
+    if (left > 0) { floatText(m.lat, m.lng, `🦥 도적 처치! 남은 도적 ${left}`, "#fde047"); return; }
+    c.thiefRaid = null;
+    c.stats.raidsCleared += 1;
+    const gold = 900 + Math.floor(Math.random() * 900) + Math.round((Date.now() < raid.until ? (raid.until - Date.now()) / 1000 : 0)); // 빨리 막을수록 보너스
+    creditGp(gold, "myworld_crisis_thief", "나무늘보 도적단 격퇴");
+    spawnGroundLoot(m.lat, m.lng, [{ kind: "cons", key: "hpPotion", qty: 3 }, ...(Math.random() < 0.15 ? [{ kind: "cons", key: "mapFragment", qty: 1 }] : [])], { from: "도적단 보따리" });
+    SFX.enchantOk();
+    launchEnchantFireworks(`🛡️ 나무늘보 도적단 격퇴! 돈나무를 지켰다! +${gold.toLocaleString()} 골드`);
+    showBanner(`🛡️ 도적단 격퇴! 돈나무를 지켜냈습니다 +${gold.toLocaleString()} 골드 (빨리 막을수록 보너스) · 도적 보따리가 바닥에!`, 6000, "ok");
+    addCombatLog({ category: "kill", icon: "🛡️", title: "돈나무 도둑 격퇴", detail: `+${gold.toLocaleString()} 골드`, lat: m.lat, lng: m.lng });
+    updateMissionBadge();
+    saveLocal();
+  }
+
+  // ---------- 🪨 금광 붕괴 ----------
+  function startMineCollapse(reasonTxt = "") {
+    const c = ensureCrisisState();
+    if (c.collapse && !c.collapse.done) return false;
+    const mines = myStructs("MINE").filter((s) => calcMineRates(s).remRes > 0);
+    if (!mines.length) return false;
+    const mine = mines[Math.floor(Math.random() * mines.length)];
+    const now = Date.now();
+    c.collapse = { id: `col_${now}`, mineKey: structKey(mine), lat: mine.lat, lng: mine.lng, startedAt: now, until: now + COLLAPSE_LIFE_MS, golemsLeft: 3, done: false };
+    applyCrisisToStructures();
+    spawnGolems(c.collapse);
+    SFX.alarm?.();
+    showBanner(`🪨⚠️ ${reasonTxt}금광 갱도가 무너져 광부가 갇혔습니다! 바위 골렘을 부수고 광부를 구하면 하루치 채굴량 보너스! (그동안 이 금광은 채굴 중지)`, 7500);
+    addCombatLog({ category: "hit", icon: "🪨", title: "금광 붕괴 경보!", detail: "바위 골렘 3마리를 처치해 광부를 구하세요", lat: mine.lat, lng: mine.lng, isDanger: true });
+    try { navigator.vibrate?.([300, 120, 300]); } catch (_) {}
+    saveLocal();
+    return true;
+  }
+
+  function spawnGolems(col) {
+    if (state.monsters.some((m) => m.crisisKind === "golem" && !m.dead && m.collapseId === col.id)) return;
+    for (let i = 0; i < (col.golemsLeft || 3); i++) {
+      const p = offsetLatLng(col.lat, col.lng, (i / 3) * Math.PI * 2 + 0.4, 9 + Math.random() * 4);
+      spawnCrisisMonster("golem", p.lat, p.lng, { collapseId: col.id });
+    }
+  }
+
+  function tickMineCollapse(now) {
+    const c = ensureCrisisState();
+    const col = c.collapse;
+    if (!col || col.done) return;
+    const mine = state.structures.find((s) => s.type === "MINE" && structKey(s) === col.mineKey);
+    if (state.structures.length && !mine) { col.done = true; applyCrisisToStructures(); return; }
+    if (now >= col.until) {
+      col.done = true;
+      state.monsters.filter((m) => m.crisisKind === "golem").forEach((m) => removeCrisisMonster(m, true));
+      applyCrisisToStructures();
+      showBanner("⛏️ 갇혔던 광부가 하루 만에 겨우 빠져나왔습니다… (구출 보너스 없음) 다음엔 직접 가서 구해주세요!", 5500);
+      saveLocal();
+      return;
+    }
+    // 금광 근처(250m)에 가면 골렘 등장
+    if (mine && distMeters(state.pos.lat, state.pos.lng, col.lat, col.lng) < 250) spawnGolems(col);
+  }
+
+  function onGolemKilled(m) {
+    const c = ensureCrisisState();
+    const col = c.collapse;
+    if (!col || col.done || col.id !== m.collapseId) return;
+    col.golemsLeft = state.monsters.filter((x) => x.crisisKind === "golem" && !x.dead && x.collapseId === col.id).length;
+    if (col.golemsLeft > 0) { floatText(m.lat, m.lng, `🪨 바위 골렘 처치! 남은 골렘 ${col.golemsLeft}`, "#fde047"); saveLocal(); return; }
+    col.done = true;
+    c.stats.miners += 1;
+    const mine = state.structures.find((s) => s.type === "MINE" && structKey(s) === col.mineKey);
+    const mr = mine ? calcMineRates({ ...mine, collapsed: false }) : null;
+    const bonus = Math.round(Math.max(800, Math.min(25000, (mr?.totalDailyGp || 800) * 1.0)));
+    creditGp(bonus, "myworld_crisis_mine", "갇힌 광부 구출 보너스");
+    applyCrisisToStructures();
+    SFX.enchantOk();
+    launchEnchantFireworks(`⛏️ 광부 구출 성공! 오늘 채굴량 보너스 +${bonus.toLocaleString()} 골드`);
+    showBanner(`⛏️ 광부를 구했습니다! 고마움의 표시로 오늘 채굴량 보너스 +${bonus.toLocaleString()} 골드 · 금광 채굴 재개!`, 6500, "ok");
+    addCombatLog({ category: "kill", icon: "⛏️", title: "광부 구출", detail: `+${bonus.toLocaleString()} 골드`, lat: col.lat, lng: col.lng });
+    updateMissionBadge();
+    saveLocal();
+  }
+
+  // ---------- ☣️ 역병 쥐떼 ----------
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function plagueRegionKey(lat, lng) { return latLngToTile(lat, lng, PLAGUE_REGION_ZOOM).key; }
+  function plagueSlot(now = Date.now()) { return Math.floor(now / PLAGUE_SLOT_MS); }
+  function isPlagueRegion(regionKey, slot = plagueSlot()) {
+    if (state.__forcePlague === regionKey && slot === plagueSlot()) return true; // 관리자 테스트
+    return (hashStr(`${regionKey}|${slot}|plague`) % 100) < 25;
+  }
+  function plagueId(regionKey, slot = plagueSlot()) { return `${regionKey}@${slot}`; }
+  function plagueKills(regionKey) { return Number(ensureCrisisState().plague[plagueId(regionKey)] || 0); }
+  function myPlagueRegions() {
+    const set = new Set();
+    Object.values(state.territories).forEach((t) => {
+      if (t.ownerId !== state.userId) return;
+      const b = t.bounds || null;
+      const lat = t.castleLat ?? b?.centerLat; const lng = t.castleLng ?? b?.centerLng;
+      if (lat == null || lng == null) return;
+      const rk = plagueRegionKey(lat, lng);
+      if (isPlagueRegion(rk) && plagueKills(rk) < PLAGUE_GOAL) set.add(rk);
+    });
+    return [...set];
+  }
+  function plagueIncomeMult() { return myPlagueRegions().length ? 0.7 : 1; }
+  function nearbyAlliesForPlague() {
+    const now = Date.now();
+    return (state.otherPlayers || []).filter((op) => op.last_lat != null && distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng) <= 300
+      && (!op.updated_at || now - new Date(op.updated_at).getTime() < 3 * 60 * 1000)).length;
+  }
+
+  function tickPlague(now) {
+    const c = ensureCrisisState();
+    // 오래된 슬롯 기록 정리
+    const cur = plagueSlot(now);
+    Object.keys(c.plague).forEach((k) => { if (Number(k.split("@")[1]) < cur - 1) delete c.plague[k]; });
+    const rk = plagueRegionKey(state.pos.lat, state.pos.lng);
+    const active = isPlagueRegion(rk) && plagueKills(rk) < PLAGUE_GOAL;
+    const rats = state.monsters.filter((m) => m.crisisKind === "rat" && !m.dead);
+    if (!active) {
+      rats.filter((m) => m.plagueId !== plagueId(rk)).forEach((m) => removeCrisisMonster(m, true));
+      return;
+    }
+    if (state.isDead) return;
+    // 쥐떼 유지 (최대 7마리, 4초마다 1마리씩 몰려옴)
+    if (rats.length < 7 && now - (c.lastRatSpawnAt || 0) > 4000) {
+      c.lastRatSpawnAt = now;
+      const p = offsetLatLng(state.pos.lat, state.pos.lng, Math.random() * Math.PI * 2, 28 + Math.random() * 14);
+      spawnCrisisMonster("rat", p.lat, p.lng, { plagueId: plagueId(rk), homeLat: state.pos.lat, homeLng: state.pos.lng });
+    }
+    // 쥐의 집(배회 중심)을 플레이어 근처로 갱신 → 계속 따라옴
+    rats.forEach((m) => { m.homeLat = state.pos.lat; m.homeLng = state.pos.lng; });
+  }
+
+  function onRatKilled(m) {
+    const c = ensureCrisisState();
+    const [rk, slot] = String(m.plagueId || "").split("@");
+    if (!rk || Number(slot) !== plagueSlot()) return;
+    const allies = nearbyAlliesForPlague();
+    const add = 1 + allies * 0.5;
+    const id = plagueId(rk);
+    const before = Number(c.plague[id] || 0);
+    c.plague[id] = Math.min(PLAGUE_GOAL, before + add);
+    c.stats.rats += 1;
+    const mine = myPlagueRegions().includes(rk) || Object.values(state.territories).some((t) => t.ownerId === state.userId && t.castleLat != null && plagueRegionKey(t.castleLat, t.castleLng) === rk);
+    const g = mine ? 15 : 40; // 남의 구역 쥐를 잡아주면 더 많이 받음 (협동 유도)
+    creditGp(g, "myworld_crisis_rat", "역병 쥐 처치");
+    floatText(m.lat, m.lng, `☣️ ${Math.floor(c.plague[id])}/${PLAGUE_GOAL}${allies ? ` · 협동 ×${add}` : ""} +${g}골드`, "#86efac");
+    if (before < PLAGUE_GOAL && c.plague[id] >= PLAGUE_GOAL) {
+      c.stats.plagues += 1;
+      const bonus = 2500;
+      creditGp(bonus, "myworld_crisis_plague", "역병 구역 정화");
+      state.monsters.filter((x) => x.crisisKind === "rat").forEach((x) => removeCrisisMonster(x, true));
+      SFX.enchantOk();
+      launchEnchantFireworks(`☣️ 역병 구역 정화 완료! +${bonus.toLocaleString()} 골드`);
+      showBanner(`🧹 이 구역의 역병 쥐떼를 몰아냈습니다! +${bonus.toLocaleString()} 골드${mine ? " · 내 영지 수입 정상화" : " · 이웃 영주들이 고마워합니다"}`, 6500, "ok");
+      addCombatLog({ category: "kill", icon: "🧹", title: "역병 구역 정화", detail: `+${bonus.toLocaleString()} 골드${allies ? ` · 협동 영주 ${allies}명` : ""}` });
+      updateMissionBadge();
+    }
+    saveLocal();
+  }
+
+  function onCrisisMonsterKilled(m) {
+    if (m.crisisKind === "thief") onThiefKilled(m);
+    else if (m.crisisKind === "golem") onGolemKilled(m);
+    else if (m.crisisKind === "rat") onRatKilled(m);
+  }
+
+  // ---------- 자리 비운 동안 (오프라인 정산) ----------
+  function resolveOfflineCrisis(offMs) {
+    const c = ensureCrisisState();
+    const report = [];
+    const offH = offMs / 3600000;
+    // 도적 습격: 6시간마다 1번, 최대 4번 → 경비병·타워가 대신 싸움
+    const raids = Math.min(4, Math.floor(offH / 6));
+    const trees = myStructs("TREE");
+    for (let i = 0; i < raids && trees.length; i++) {
+      const tree = trees[Math.floor(Math.random() * trees.length)];
+      const defs = myDefenseNear(tree.lat, tree.lng, 0, tree.tileKey).length;
+      const win = Math.random() < Math.min(0.9, 0.2 + defs * 0.18);
+      if (win) { c.stats.thiefWins += 1; report.push(defs ? `🛡️ 도적 습격 #${i + 1}: 경비병·타워 ${defs}기가 나무늘보 도적단을 물리쳤습니다!` : `🍀 도적 습격 #${i + 1}: 도적단이 길을 잃고 헛걸음했습니다. (다음엔 운이 없을지도… 경비병·타워를 두세요)`); }
+      else { c.stats.thiefLosses += 1; const tot = addTreeLoss(tree, 6); report.push(`🦥 도적 습격 #${i + 1}: ${defs ? `수비대 ${defs}기가 버텼지만` : "지키는 수비대가 없어"} 돈나무 한 그루 가치 -6% (누적 -${tot}%)`); }
+    }
+    if (offH >= 3 && trees.length && startThiefRaid("자리를 비운 사이 ")) report.push("🪓 지금도 도적단이 돈나무를 캐는 중! 10분 안에 가서 막으세요.");
+    if (offH >= 8 && startMineCollapse("자리를 비운 사이 ")) report.push("🪨 금광 갱도 붕괴! 광부가 갇혀 채굴이 멈췄습니다. 바위 골렘을 부수고 구출하세요.");
+    const pr = myPlagueRegions();
+    if (pr.length) report.push(`☣️ 내 영지 구역 ${pr.length}곳에 역병 쥐떼가 퍼졌습니다. 영지 수입 -30% (쥐 ${PLAGUE_GOAL}마리 처치로 정화 · 이웃 영주와 함께하면 더 빨라요)`);
+    if (report.length) {
+      c.report = [{ at: Date.now(), offH: Math.round(offH * 10) / 10, lines: report }, ...(c.report || [])].slice(0, 5);
+      setTimeout(() => openCrisisModal(true), 2500);
+    }
+    saveLocal();
+  }
+
+  // ---------- UI ----------
+  function getActiveCrises() {
+    const c = ensureCrisisState();
+    const out = [];
+    const now = Date.now();
+    if (c.thiefRaid && now < c.thiefRaid.until) out.push({ kind: "thief", icon: "🦥", txt: `돈나무 도둑 · ${Math.ceil((c.thiefRaid.until - now) / 60000)}분 남음`, lat: c.thiefRaid.lat, lng: c.thiefRaid.lng });
+    if (c.collapse && !c.collapse.done) out.push({ kind: "collapse", icon: "🪨", txt: `금광 붕괴 · 광부 갇힘 · 골렘 ${c.collapse.golemsLeft ?? 3}`, lat: c.collapse.lat, lng: c.collapse.lng });
+    myPlagueRegions().forEach((rk) => out.push({ kind: "plague", icon: "☣️", txt: `역병 쥐떼 · 정화 ${Math.floor(plagueKills(rk))}/${PLAGUE_GOAL} · 수입 -30%`, rk }));
+    const here = plagueRegionKey(state.pos.lat, state.pos.lng);
+    if (isPlagueRegion(here) && plagueKills(here) < PLAGUE_GOAL && !out.some((x) => x.rk === here)) out.push({ kind: "plague", icon: "☣️", txt: `이웃 구역 역병 · 정화 ${Math.floor(plagueKills(here))}/${PLAGUE_GOAL} (도와주면 마리당 40골드)`, rk: here });
+    return out;
+  }
+
+  function updateCrisisUI() {
+    const btn = $("crisisBtn");
+    if (!btn || !state.player?.created) return;
+    const list = getActiveCrises();
+    btn.classList.toggle("show", list.length > 0);
+    const t = btn.querySelector(".crisis-txt");
+    if (t) t.textContent = list.length ? `영지 위기 ${list.map((x) => x.icon).join("")}` : "";
+    const inc = $("incomeRateVal");
+    if (inc && plagueIncomeMult() < 1 && !inc.textContent.includes("☣️")) inc.textContent += " · ☣️역병 -30%";
+  }
+
+  function openCrisisModal(withReport = false) {
+    const c = ensureCrisisState();
+    const body = $("crisisBody");
+    if (!body) return;
+    const list = getActiveCrises();
+    const rep = withReport && c.report?.[0] && Date.now() - c.report[0].at < 120000 ? c.report[0] : null;
+    body.innerHTML = `
+      ${rep ? `<div class="info-box" style="border-color:#f59e0b;background:rgba(120,53,15,0.35);"><strong style="color:#fdba74;">🌙 자리 비운 ${rep.offH}시간 동안의 영지 소식</strong><br>${rep.lines.map((l) => `<div style="margin-top:4px;">${l}</div>`).join("")}</div>` : ""}
+      ${list.length ? list.map((x, i) => `
+        <div class="gear-row">
+          <div style="flex:1;min-width:0;"><strong>${x.icon} ${x.txt}</strong></div>
+          ${x.lat != null ? `<button class="m-mini" data-crisis-go="${i}" type="button">📍 위치 보기</button>` : ""}
+        </div>`).join("") : `<div class="info-box" style="text-align:center;">🕊️ 지금은 영지가 평화롭습니다.</div>`}
+      <div class="info-box" style="font-size:12px;color:#cbd5e1;">
+        🦥 <strong>돈나무 도둑</strong>: 오래 비우면 도적단이 돈나무를 캐 갑니다. 돈나무 근처에 <strong>경비병·타워</strong>를 두면 자리를 비워도 대신 싸워요.<br>
+        🪨 <strong>금광 붕괴</strong>: 8시간 넘게 비우면 갱도가 무너집니다. 골렘을 부수고 광부를 구하면 하루치 채굴 보너스!<br>
+        ☣️ <strong>역병 쥐떼</strong>: 구역 전체에 퍼지는 재해. 근처 영주와 함께 잡으면 1명당 처치 효율 +50%, 남의 구역을 도와도 보상!
+      </div>
+      <div class="info-box" style="text-align:center;font-size:12px;">🛡️ 격퇴 ${c.stats.raidsCleared + c.stats.thiefWins} · 당함 ${c.stats.thiefLosses} · ⛏️ 구출 ${c.stats.miners} · ☣️ 쥐 ${c.stats.rats}마리 · 정화 ${c.stats.plagues}회</div>`;
+    body.querySelectorAll("[data-crisis-go]").forEach((b) => {
+      b.onclick = () => {
+        const x = list[Number(b.dataset.crisisGo)];
+        $("crisisModal")?.classList.remove("open");
+        try { map.setView([x.lat, x.lng], Math.max(map.getZoom(), 17)); } catch (_) {}
+      };
+    });
+    $("crisisModal")?.classList.add("open");
+  }
+
+  function crisisTick() {
+    if (!state.player?.created || dupSessionBlocked) return;
+    const c = ensureCrisisState();
+    const now = Date.now();
+    if (!crisisBooted) {
+      // 접속 직후: 서버 시설 목록이 들어올 시간을 준 뒤 오프라인 정산
+      if (!state.structures.length && now - (state.crisisBootWaitStart || (state.crisisBootWaitStart = now)) < 15000) return;
+      crisisBooted = true;
+      const last = Number(c.lastActiveAt || 0);
+      c.lastActiveAt = now;
+      if (last > 0 && now - last >= 3 * 3600000) resolveOfflineCrisis(now - last);
+      if (c.thiefRaid && now < c.thiefRaid.until) spawnThieves(c.thiefRaid);
+    }
+    if (now - (c.lastActiveAt || 0) > 60000 && !document.hidden) c.lastActiveAt = now;
+    applyCrisisToStructures();
+    tickThiefRaid(now);
+    tickMineCollapse(now);
+    tickPlague(now);
+    updateCrisisUI();
+  }
+  setInterval(() => { try { crisisTick(); } catch (e) { console.warn("crisisTick", e); } }, 2000);
+  if ($("crisisBtn")) $("crisisBtn").onclick = () => openCrisisModal(false);
+  if ($("crisisCloseBtn")) $("crisisCloseBtn").onclick = () => $("crisisModal")?.classList.remove("open");
+  if (typeof window !== "undefined") {
+    // 관리자/로컬 테스트: __crisisTest("thief"|"collapse"|"plague"|"offline", 시간)
+    window.__crisisTest = (kind = "thief", hours = 10) => {
+      if (!(state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost")) return "⛔ 관리자 계정만";
+      const c = ensureCrisisState();
+      if (kind === "thief") { c.thiefRaid = null; return startThiefRaid("[테스트] ") ? "도적단 출현" : "내 돈나무가 없습니다"; }
+      if (kind === "collapse") { c.collapse = null; return startMineCollapse("[테스트] ") ? "금광 붕괴" : "내 금광이 없습니다"; }
+      if (kind === "plague") {
+        // 지금 구역에 역병이 없으면, 역병이 걸린 가장 가까운 시간대를 찾지 않고 테스트용으로 강제 표시
+        const rk = plagueRegionKey(state.pos.lat, state.pos.lng);
+        state.__forcePlague = rk;
+        return `역병 강제 발생 (구역 ${rk})`;
+      }
+      if (kind === "offline") { c.thiefRaid = null; c.collapse = null; resolveOfflineCrisis(hours * 3600000); return `자리 비움 ${hours}시간 정산`; }
+      return "kind: thief | collapse | plague | offline";
+    };
+  }
+
+  // ============================================================
   // 🎁 바닥 드롭 아이템 (Ground Loot) — 적용자: Claude (v0.152)
   //  - 몬스터 처치 시 물약·마정석·주문서·장비가 바닥에 흩어져 떨어짐 (골드·경험치는 즉시 지급)
   //  - 유저 사망 시 소지품 일부(물약·정령탄·화살 15%, 미장착 장비 1개)를 쓰러진 자리에 떨어뜨림 (10분 보관)
@@ -5726,7 +6245,8 @@ export function initMyWorld() {
       dropParts.push(`🎁 아이템 ${groundDrops.length}종 드롭`);
     }
 
-    if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.25); }
+    if (m.crisisKind) { onCrisisMonsterKilled(m); if (m.crisisKind !== "rat") maybeDropTreasureMap(m, 0.06); }
+    else if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.25); }
     else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.4); }
     else { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
     const lvUp = gainExp(state.player, m.tpl.exp);
@@ -6935,6 +7455,10 @@ export function initMyWorld() {
       if (s.type === "MINE" && entry.extraMarker && entry.minerState) {
         // 광부 루프: 금광 바로 앞 채굴(MINING) -> 금화 들고 성으로 이동(TO_CASTLE) -> 성에 납품(+골드/+G) -> 금광 복귀(TO_MINE)
         const ms = entry.minerState;
+        // 🪨 갱도 붕괴: 광부가 갇혀 보이지 않음 (구출 전까지 납품 중지)
+        const mel = entry.extraMarker.getElement?.();
+        if (mel) mel.style.opacity = s.collapsed ? "0" : "";
+        if (s.collapsed) { ms.phase = "MINING"; ms.phaseUntil = Date.now() + 3000; return; }
         const terr = state.territories[s.tileKey];
         const castleLat = terr?.castleLat ?? terr?.bounds?.centerLat ?? s.lat;
         const castleLng = terr?.castleLng ?? terr?.bounds?.centerLng ?? s.lng;
@@ -6959,7 +7483,9 @@ export function initMyWorld() {
           carryHtml = `<div class="miner-carry">🪙</div>`;
           const d = distMeters(ms.lat, ms.lng, castleLat, castleLng);
           if (d <= 20) {
-            if (s.ownerId === state.userId) {
+            if (s.collapsed) {
+              if (Math.random() < 0.3) floatText(castleLat, castleLng, "🪨 갱도가 무너져 광부가 갇혀 있어요!", "#fca5a5");
+            } else if (s.ownerId === state.userId) {
               const mr = calcMineRates(s);
               const deliverGp = Math.min(mr.remRes, Math.max(0.5, mr.gpPerMin * 0.25));
               if (deliverGp > 0) {
@@ -7441,6 +7967,7 @@ export function initMyWorld() {
       const mk = monsterMarkers.get(m.id);
       if (m.goldGoblin) { tickGoldGoblin(m, mk, now); return; }
       if (m.treasureCart) { tickTreasureCart(m, mk, now); return; }
+      if (m.crisisKind) { tickCrisisMonster(m, mk, now); return; }
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
 
       // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
@@ -7547,7 +8074,7 @@ export function initMyWorld() {
     economyTickCount += 1;
     const inc = calcIncomePerMinute(state, state.userId);
     if (inc.gpPerMin > 0 || inc.goldPerMin > 0) {
-      const gpAdd = Math.max(1, Math.round(inc.gpPerMin / 6));
+      const gpAdd = Math.max(1, Math.round((inc.gpPerMin / 6) * plagueIncomeMult())); // ☣️ 역병 구역이면 수입 -30%
       const goldAdd = Math.round(inc.goldPerMin / 6);
       creditGp(gpAdd);
       state.player.gold = (state.player.gold || 0) + goldAdd;

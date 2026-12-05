@@ -647,7 +647,9 @@ export function getTreeHarvestValueGp(tree, globalTreeCount, globalTreePoolPerTr
   const idStr = String(tree?.id || "");
   const isFree = Boolean(tree?.isStarterFree) || idStr.startsWith("init_") || idStr.startsWith("st_auto_") || idStr.startsWith("rival_");
   // 배당 풀(90% ÷ N) 균등분배 방식: 누적 배당금(최대 10,000 골드)만 수확하여 인플레이션·무한복사 원천 차단!
-  const harvestGp = Math.min(TREE_MAX_GROWTH_GP, evo.growthGp);
+  // v0.205 🦥 돈나무 도둑에게 당한 만큼 가치 하락 (tree.thiefLossPct, 최대 40%)
+  const lossPct = Math.max(0, Math.min(40, Number(tree?.thiefLossPct || 0)));
+  const harvestGp = Math.floor(Math.min(TREE_MAX_GROWTH_GP, evo.growthGp) * (1 - lossPct / 100));
   return {
     baseGp: 0,
     growthGp: evo.growthGp,
@@ -1095,6 +1097,7 @@ export function calcIncomePerMinute(state, myOwnerId) {
       treeCount += 1;
     } else if (s.type === "MINE") {
       mineCount += 1;
+      if (s.collapsed) continue; // v0.205 🪨 갱도 붕괴: 광부 구출 전까지 채굴 중지
       const mr = calcMineRates(s);
       gpPerMin += mr.gpPerMin * lakeBonus;
       goldPerMin += (mr.gpPerMin * 22) * lakeBonus;
