@@ -341,6 +341,16 @@ npx serve -l 8766 .
 - 퀘스트·출석·보급 상자·업적·이벤트 보상에 함부로 넣지 말 것. 허용 획득처와 한도는 `docs/MYWORLD_DEV_GUIDE.md` **섹션 6.1 희귀 자원 정책** 표를 따른다.
 - 요약: 마정석은 사냥·월드 보스에서만. 보호 주문서는 몬스터 드롭 T5+ 1~6%, 상점 20,000골드·하루 1장, 대형 마일스톤에서만 1~3장.
 
+### 9-40. 🛒 보물 고블린 수레 (v0.189 · 2026-12-05 · 적용자: Claude)
+- 황금 고블린의 동료가 금화 수레를 끌고 **실제 도로**를 따라 도망치는 추격 이벤트. 코드: `myworld-app.js`의 `maybeSpawnTreasureCart` · `tickTreasureCart` · `spillTreasureCoins` · `onTreasureCartLooted`.
+- 출현: 일반 몬스터 처치 시 2.5%(6분 쿨다운), 황금 고블린 포획 시 30% 확률로 동료 수레 등장. 테스트: 관리자/localhost 콘솔에서 `__spawnTreasureCart()`.
+- 도로 추적: OSRM 공개 서버(`routing.openstreetmap.de` 도보 → `router.project-osrm.org` 차도)로 플레이어 반대편 400~520m 경로를 받아 그 선을 따라 이동, 경로 끝에서 다음 경로를 다시 요청. 경로를 못 받으면 들판 도주(물·성 안전지대 회피).
+- 속도: 플레이어 70m 안 시속 12km(도보로 따라잡힘), 70~140m 시속 6km, 140m 밖이면 멈춰서 놀림. 맞으면 0.45초 휘청.
+- 금화: 입힌 피해 비율만큼 바닥에 금화(`groundLoot` 새 종류 `kind:"gold"`) 1~3더미로 쏟아짐 → F 키로 주우면 `creditGp`. 모든 피해 경로(평타·스킬·소환 유닛)를 HP 감소로 감지. 3분 보관.
+- 수레 파괴(수레째 털기): 3,500~6,000골드 중 60% 즉시 + 40%는 금화 더미 4개로 바닥에, 💎마정석 1~2, 물약 5, ✨보호 주문서 4%. 60초 안에 못 털면 사라짐.
+- 퀘스트: 미션 > 🌟 황금 고블린 탭 아래 "보물 고블린 수레" 1·5·12대 단계 보상 (`missionState.treasureCart`). 12대 단계만 ✨보호서 1장.
+- 스프라이트: `assets/images/worldmap/monsters/q3d/treasure_cart/` (walk 8 · idle 6 · hit 3 · death 6, 224×224). Quaternius Tribal 고블린 + KayKit 수레(덮개 제거·나무색 보정) + KayKit 금화 더미·황금 보물상자를 Blender로 합성 렌더. 모두 CC0.
+
 ### 9-39. ✅ "PC에서 만든 캐릭터가 모바일에서 사라짐"의 진짜 원인 (v0.182 · 2026-12-05 · 적용자: Claude)
 - v0.180에서 추가한 오류 표시로 휴대폰에서 **`createCharacter is not defined`** 확인. `hydratePlayerFromCloudRow()`가 존재하지 않는 `createCharacter()`를 호출 → 서버 캐릭터를 처음 불러오는 기기(새 폰·새 브라우저)마다 예외 → 예전엔 `trySupabaseAuth()`의 빈 catch가 삼켜 "캐릭터 없음"으로 보고 생성 화면을 띄웠음. 이미 그 캐릭터가 로컬에 있는 PC는 이 함수를 타지 않아 문제가 안 보였음.
 - 수정: `createNewCharacter()`(rpg-system.js의 실제 함수)로 교체.

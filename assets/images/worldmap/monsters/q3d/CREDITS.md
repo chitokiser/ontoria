@@ -18,3 +18,14 @@ Each monster: idle 6 · walk 6 · attack 6 · hit 3 · death 6 frames, 224×224 
 | pirate | Skeleton_Rogue | KayKit Skeletons — Kay Lousberg | CC0 1.0 |
 | forgotten_dead | Skeleton_Mage | KayKit Skeletons — Kay Lousberg | CC0 1.0 |
 | cursed_miner | Skeleton_Warrior | KayKit Skeletons — Kay Lousberg | CC0 1.0 |
+
+## treasure_cart (v0.184 · 보물 고블린 수레)
+
+Composite rendered by Claude in Blender Cycles: walk 8 · idle 6 · hit 3 · death 6 frames, 224×224 PNG, 3/4 view facing right.
+
+| Part | Source model | Pack / Author | License |
+| --- | --- | --- | --- |
+| Goblin puller | Tribal | Ultimate Monsters — Quaternius (quaternius.com) | CC0 1.0 |
+| Cart (canopy removed, wood tinted) | cart | KayKit Medieval Hexagon Pack — Kay Lousberg (kaylousberg.com) | CC0 1.0 |
+| Coin stacks | coin_stack_large, coin_stack_medium | KayKit Dungeon Pack — Kay Lousberg | CC0 1.0 |
+| Treasure chest | chest_gold | KayKit Dungeon Pack — Kay Lousberg | CC0 1.0 |
