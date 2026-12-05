@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.210";
+import { initRelayStadium } from "./relay-bet.js?v=0.212";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -1180,7 +1180,7 @@ export function initMyWorld() {
   let lastPresenceHp = null;
 
   async function syncLiveMultiplayerPresence(force = false, forceHp = false) {
-    if (!state.authenticated || !supabase || !state.player?.created) return;
+    if (dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
     if (document.hidden && !force && !forceHp) return; // 백그라운드 탭 트래픽(Egress) 절감
     const now = Date.now();
     const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 1;
@@ -1789,7 +1789,7 @@ export function initMyWorld() {
   }
 
   async function syncProfileToSupabase() {
-    if (!state.authenticated || !supabase || !state.player?.created) return;
+    if (dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
     try {
       const p = state.player;
       const d = calcDerivedStats(p, isInGpsLocalBuff(), getWalkBuffMult());
@@ -1947,17 +1947,18 @@ export function initMyWorld() {
         state.cloudLoadFailed = true;
         return;
       }
-      state.cloudHasChar = Boolean(cloudRow?.char_name);
+      const isCloudDeleted = Boolean(cloudRow?.extra_state?.charDeleted === true);
+      state.cloudHasChar = Boolean(cloudRow?.char_name && !isCloudDeleted);
       state.authEmail = userEmail;
 
-      if (cloudRow && typeof cloudRow.gold_balance === "number") {
+      if (cloudRow && !isCloudDeleted && typeof cloudRow.gold_balance === "number") {
         state.gpBalance = Math.max(0, Number(cloudRow.gold_balance));
       } else {
-        state.gpBalance = 0; // 최초 접속 시 0 골드 시작!
+        state.gpBalance = 0; // 최초 접속 또는 캐릭터 삭제 후 0 골드 시작!
       }
 
       const sameLocalUser = Boolean(state.localSavedUserId && state.localSavedUserId === state.userId);
-      if (cloudRow && cloudRow.char_name) {
+      if (cloudRow && cloudRow.char_name && !isCloudDeleted) {
         // 🔒 1계정 1캐릭터 원칙 (서버 단일 원본):
         // 다른 기기/브라우저 로컬 캐시에 엉뚱한 이름의 캐릭터(예: Mari vs 원토리)가 남아있어도
         // 절대로 로컬 캐릭터로 서버를 덮어쓰지 않고, 무조건 서버 캐릭터를 최우선 로드!
@@ -4273,11 +4274,13 @@ export function initMyWorld() {
       for (let tries = 0; tries < 18; tries++) {
         const inWater = waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55);
         const inSafe = cCenter && distMeters(cCenter.lat, cCenter.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
-        if (!inWater && !inSafe) break;
+        const inStadium = isInStadiumZone(pt.lat, pt.lng, 20); // 🏟️ 이어달리기 경기장 주변에는 사냥 몬스터 스폰 금지
+        if (!inWater && !inSafe && !inStadium) break;
         pt = randomPointInTile(b, 0.14);
       }
       const safeOut = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
       pt = { lat: safeOut.lat, lng: safeOut.lng };
+      if (isInStadiumZone(pt.lat, pt.lng, 20)) { const po = pushOutsideStadiumZone(pt.lat, pt.lng, 25); pt = { lat: po.lat, lng: po.lng }; }
       const m = {
         id: `m_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
         tileKey,
@@ -5908,9 +5911,35 @@ export function initMyWorld() {
   }
   setInterval(() => { try { crisisTick(); } catch (e) { console.warn("crisisTick", e); } }, 2000);
 
+  // 🏟️ 경기장 주변 구역 (v0.212): 트랙(가로 ±161m · 세로 ±76m 타원) + 여유 거리 → 사냥 몬스터 스폰·출입 금지
+  var relayApi = null; // var: 다른 함수가 초기화 전에 불러도 오류가 나지 않도록
+  function stadiumZoneHit(lat, lng, marginM) {
+    const STADIUM_HALF_X = 161, STADIUM_HALF_Y = 76;
+    const list = relayApi?.getStadiums?.() || [];
+    for (const st of list) {
+      if (Math.abs(st.lat - lat) > 0.004 || Math.abs(st.lng - lng) > 0.004) continue;
+      const kx = 111320 * Math.cos((st.lat * Math.PI) / 180);
+      const dx = (lng - st.lng) * kx, dy = (lat - st.lat) * 111320;
+      const ax = STADIUM_HALF_X + marginM, ay = STADIUM_HALF_Y + marginM;
+      const e = (dx / ax) ** 2 + (dy / ay) ** 2;
+      if (e <= 1) return { st, dx, dy, ax, ay, e, kx };
+    }
+    return null;
+  }
+  function isInStadiumZone(lat, lng, marginM = 20) { return Boolean(stadiumZoneHit(lat, lng, marginM + 20)); }
+  function pushOutsideStadiumZone(lat, lng, extraM = 10) {
+    const h = stadiumZoneHit(lat, lng, 40 + extraM);
+    if (!h) return { lat, lng, pushed: false };
+    let dx = h.dx, dy = h.dy;
+    if (Math.abs(dx) + Math.abs(dy) < 1) { dx = 0; dy = -1; }
+    const e = (dx / h.ax) ** 2 + (dy / h.ay) ** 2;
+    const k = 1 / Math.sqrt(Math.max(e, 1e-9)); // 타원 경계까지 늘리는 배율
+    return { lat: h.st.lat + (dy * k * 1.02) / 111320, lng: h.st.lng + (dx * k * 1.02) / h.kx, pushed: true };
+  }
+
   // 🏟️ 몬스터 이어달리기 배팅 경기장 (relay-bet.js · v0.208)
   try {
-    initRelayStadium({
+    relayApi = initRelayStadium({
       $, state, map, L, getSupabase: () => supabase, distMeters, latLngToTile, TILE_ZOOM,
       creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText
     });
@@ -7997,13 +8026,20 @@ export function initMyWorld() {
         m.aggro = false;
         if (mk) mk.setLatLng([m.lat, m.lng]);
       }
+      // 🏟️ 이어달리기 경기장 주변(트랙 + 여유 20m)에는 사냥 몬스터 출입 금지
+      if (isInStadiumZone(m.homeLat, m.homeLng, 25)) { const ph = pushOutsideStadiumZone(m.homeLat, m.homeLng, 30); m.homeLat = ph.lat; m.homeLng = ph.lng; }
+      if (isInStadiumZone(m.lat, m.lng, 0)) {
+        const pc = pushOutsideStadiumZone(m.lat, m.lng, 6);
+        m.lat = pc.lat; m.lng = pc.lng; m.aggro = false;
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+      }
 
       if (now >= m.frozenUntil && !state.isDead) {
         let foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
         // 대상이 캐슬 중심 반경 100m 안전지대 안에 있거나, 해당 몬스터의 소속 영지(m.tileKey) 밖으로 도망가면 즉시 추격 중단 & 복귀!
         if (foe) {
           const foeTileKey = latLngToTile(foe.lat, foe.lng, TILE_ZOOM).key;
-          if (isInsideCastleSafeZone(foe.lat, foe.lng, CASTLE_SAFE_RADIUS_M) || (m.tileKey && foeTileKey !== m.tileKey)) {
+          if (isInsideCastleSafeZone(foe.lat, foe.lng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(foe.lat, foe.lng, 0) || (m.tileKey && foeTileKey !== m.tileKey)) {
             foe = null;
             m.aggro = false;
           }
@@ -8023,8 +8059,8 @@ export function initMyWorld() {
             const nextLat = m.lat + (foe.lat - m.lat) * ratio;
             const nextLng = m.lng + (foe.lng - m.lng) * ratio;
             const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
-            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || (m.tileKey && nextTileKey !== m.tileKey)) {
-              // 100m 캐슬 안전지대 또는 소속 영지 경계선에서 추격 중단!
+            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(nextLat, nextLng, 0) || (m.tileKey && nextTileKey !== m.tileKey)) {
+              // 100m 캐슬 안전지대 · 경기장 · 소속 영지 경계선에서 추격 중단!
               m.aggro = false;
               if (now > m.animUntil) m.anim = "idle";
             } else {
@@ -9314,17 +9350,22 @@ export function initMyWorld() {
           showBanner("캐릭터 삭제가 취소되었습니다.", 3000);
           return;
         }
+        // 🔒 백그라운드 presence/프로필 자동 저장이 삭제된 캐릭터 이름을 되살리지 못하도록 먼저 차단!
+        const prevPlayer = state.player;
+        dupSessionBlocked = true;
+        state.player = null;
+        await new Promise((r) => setTimeout(r, 200));
+
         let resetTerrCount = myTerrCnt;
         if (state.authenticated && supabase) {
           const { data, error } = await supabase.rpc("myworld_reset_my_character");
           if (error || !data?.ok) {
+            state.player = prevPlayer;
+            dupSessionBlocked = false;
             return notifyError(data?.error || error?.message || "서버 캐릭터 삭제 실패 — 잠시 후 다시 시도해 주세요.");
           }
           resetTerrCount = Number(data.reset_territories ?? myTerrCnt);
         }
-        // beforeunload 자동 저장 차단 후 로컬 캐시 완전 삭제
-        dupSessionBlocked = true;
-        state.player = null;
         state.territories = {};
         state.structures = [];
         try {
