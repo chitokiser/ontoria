@@ -7998,7 +7998,8 @@ export function initMyWorld() {
             }).join("")}
           </select>
           <button class="m-mini" id="adminSetTierBtn" type="button" style="min-height:34px;">⚙️ 티어 변경</button>
-          <button class="m-mini" id="adminDeleteTerrBtn" type="button" style="min-height:34px;background:rgba(239,68,68,0.22);border-color:#ef4444;color:#fca5a5;">🗑️ 영지 삭제</button>
+          <button class="m-mini" id="adminResetToAiBtn" type="button" style="min-height:34px;background:rgba(16,185,129,0.22);border-color:#10b981;color:#6ee7b7;">♻️ AI T1 복원</button>
+          <button class="m-mini" id="adminDeleteTerrBtn" type="button" style="min-height:34px;background:rgba(239,68,68,0.22);border-color:#ef4444;color:#fca5a5;">🗑️ 완전 삭제</button>
         </div>
       ` : ""}
     `;
@@ -8036,40 +8037,42 @@ export function initMyWorld() {
         openTerritoryModal(curKey);
       };
     }
-    const adminDeleteTerrBtn = $("adminDeleteTerrBtn");
-    if (adminDeleteTerrBtn && state.isAdmin) {
-      adminDeleteTerrBtn.onclick = async () => {
-        if (!confirm(`👑 [ADMIN] 영지 [${curKey}]를 정말 삭제(초기화)할까요?\n소유권과 내부 시설물이 모두 제거됩니다.`)) return;
+    const clearTileLocalEntities = (tk) => {
+      state.structures = state.structures.filter((s) => {
+        if (s.tileKey !== tk) return true;
+        const ent = structMarkers.get(s.id);
+        if (ent) {
+          map.removeLayer(ent.marker);
+          if (ent.extraMarker) map.removeLayer(ent.extraMarker);
+          structMarkers.delete(s.id);
+        }
+        return false;
+      });
+      state.monsters = state.monsters.filter((m) => {
+        if (m.tileKey !== tk) return true;
+        const mk = monsterMarkers.get(m.id);
+        if (mk) map.removeLayer(mk);
+        monsterMarkers.delete(m.id);
+        return false;
+      });
+      const layer = tileLayers.get(tk);
+      if (layer) {
+        map.removeLayer(layer.rect);
+        if (layer.castleMarker) map.removeLayer(layer.castleMarker);
+        tileLayers.delete(tk);
+      }
+    };
+
+    const adminResetToAiBtn = $("adminResetToAiBtn");
+    if (adminResetToAiBtn && state.isAdmin) {
+      adminResetToAiBtn.onclick = async () => {
+        if (!confirm(`♻️ [ADMIN] 영지 [${curKey}]의 소유권·시설을 비우고 깨끗한 T1 AI 영지로 복원할까요?`)) return;
         if (state.authenticated && supabase) {
           try { await supabase.rpc("myworld_admin_reset_territory", { p_tile_key: curKey }); } catch (_) {}
         }
-        // 로컬 시설물·몬스터·지도 레이어 정리
-        state.structures = state.structures.filter((s) => {
-          if (s.tileKey !== curKey) return true;
-          const ent = structMarkers.get(s.id);
-          if (ent) {
-            map.removeLayer(ent.marker);
-            if (ent.extraMarker) map.removeLayer(ent.extraMarker);
-            structMarkers.delete(s.id);
-          }
-          return false;
-        });
-        state.monsters = state.monsters.filter((m) => {
-          if (m.tileKey !== curKey) return true;
-          const mk = monsterMarkers.get(m.id);
-          if (mk) map.removeLayer(mk);
-          monsterMarkers.delete(m.id);
-          return false;
-        });
         const oldBounds = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
         const oldTerrain = terr.terrainType || getCachedOrDefaultTerrain(curKey);
-        const layer = tileLayers.get(curKey);
-        if (layer) {
-          map.removeLayer(layer.rect);
-          if (layer.castleMarker) map.removeLayer(layer.castleMarker);
-          tileLayers.delete(curKey);
-        }
-        // 삭제 후 빈 땅이 되지 않고 누구나 점령·건설할 수 있는 깨끗한 T1 AI 영지로 즉시 재생성!
+        clearTileLocalEntities(curKey);
         const freshAi = createTerritoryData(oldBounds, {
           ownerId: null,
           ownerName: "AI T1 수비군",
@@ -8086,8 +8089,26 @@ export function initMyWorld() {
         updateHUD();
         updateBannerDefault();
         saveLocal();
+        SFX.enchantOk();
+        showBanner(`♻️ [ADMIN] 영지 [${curKey}]를 깨끗한 T1 AI 영지로 복원했습니다!`, 4500, "ok");
+      };
+    }
+
+    const adminDeleteTerrBtn = $("adminDeleteTerrBtn");
+    if (adminDeleteTerrBtn && state.isAdmin) {
+      adminDeleteTerrBtn.onclick = async () => {
+        if (!confirm(`🗑️ [ADMIN] 영지 [${curKey}]를 지도와 서버에서 완전히 삭제할까요?\n(바다 위 실수 영지 제거용 · 육지에서 실수로 삭제했다면 '지도 중앙 T1 AI 영지 복원'으로 되살릴 수 있습니다)`)) return;
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_admin_reset_territory", { p_tile_key: curKey }); } catch (_) {}
+        }
+        clearTileLocalEntities(curKey);
+        delete state.territories[curKey];
+        $("terrModal").classList.remove("open");
+        updateHUD();
+        updateBannerDefault();
+        saveLocal();
         SFX.click();
-        showBanner(`🗑️ [ADMIN] 영지 [${curKey}] 소유권·시설을 삭제하고 깨끗한 T1 AI 영지로 초기화했습니다! (누구나 다시 점령 가능)`, 5000, "ok");
+        showBanner(`🗑️ [ADMIN] 영지 [${curKey}]를 완전히 삭제했습니다! (복원이 필요하면 👑 내 영지 목록 → ♻️ 지도 중앙 T1 AI 영지 복원)`, 5000, "ok");
       };
     }
     const saveCityBtn = $("saveCityNameBtn");
@@ -8221,10 +8242,11 @@ export function initMyWorld() {
           return `
             <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
               <div style="font-weight:900;color:#fde047;margin-bottom:6px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
-              <div style="display:flex;gap:6px;margin-bottom:8px;">
+              <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
-                <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙에 영지 생성</button>
+                <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙 내 영지 생성(T1)</button>
               </div>
+              <button class="m-btn" id="adminRestoreAiAtMapCenterBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#bae6fd;">♻️ 지도 중앙에 T1 AI 영지 복원 · 생성 (삭제된 육지 복구)</button>
               <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
               <div style="display:flex;gap:6px;margin-bottom:8px;">
                 <button class="m-btn" id="adminGrantRareGearBtn" type="button" style="flex:1;margin-top:0;background:rgba(168,85,247,0.25);border:1px solid #c084fc;color:#f3e8ff;">👑 희귀 16종 장비 전체 지급</button>
@@ -8334,6 +8356,36 @@ export function initMyWorld() {
         const c = map.getCenter();
         $("empireModal").classList.remove("open");
         await adminClaimTileAt(c.lat, c.lng);
+      };
+    }
+
+    const adminRestoreAiBtn = $("adminRestoreAiAtMapCenterBtn");
+    if (adminRestoreAiBtn && state.isAdmin) {
+      adminRestoreAiBtn.onclick = async () => {
+        const c = map.getCenter();
+        const t = latLngToTile(c.lat, c.lng, TILE_ZOOM);
+        const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+        const freshAi = createTerritoryData(b, {
+          ownerId: null,
+          ownerName: "AI T1 수비군",
+          terrainType: getCachedOrDefaultTerrain(b.key),
+          tier: 1,
+          ownedCount: 0
+        });
+        state.territories[b.key] = freshAi;
+        state.structures = state.structures.filter((s) => !(s.tileKey === b.key && s.isAiDefense));
+        seedAiCastleDefenses(state, freshAi, [], 0);
+        renderTerritoryTile(b.key);
+        renderAllStructures();
+        ensureTileMonsters(b.key);
+        $("empireModal").classList.remove("open");
+        updateBannerDefault();
+        saveLocal();
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_admin_reset_territory", { p_tile_key: b.key }); } catch (_) {}
+        }
+        SFX.enchantOk();
+        showBanner(`♻️ [ADMIN] 지도 중앙 [${b.key}]에 깨끗한 T1 AI 영지를 복원·생성했습니다!`, 4800, "ok");
       };
     }
 
