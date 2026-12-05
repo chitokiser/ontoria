@@ -695,7 +695,7 @@ export function getNextAiTier(ownedTerritoryCount) {
  * - 내가 보유한 영지 내부 OR 내 영지와 8방향 인접한 영지
  * - 아직 보유 영지가 0개일 때는 현재 GPS 시작 영지 내부에서만 이동 가능
  */
-export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null, isAdmin = false, guildAllyIds = null, raidTileKey = null) {
+export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null, isAdmin = false, guildAllyIds = null, raidTileKey = null, rallyTileKey = null) {
   if (isAdmin) return true; // 관리자는 지구상 모든 영지에 무제한 접근 가능
   if (raidTileKey) {
     if (targetTileKey === raidTileKey) return true;
@@ -705,6 +705,18 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
     if (rTile && tTile && isAdjacentTile(rTile, tTile) && playerTileKey) {
       const pTile = parseTileKey(playerTileKey);
       if (playerTileKey === raidTileKey || (pTile && isAdjacentTile(rTile, pTile))) {
+        return true;
+      }
+    }
+  }
+  if (rallyTileKey) {
+    if (targetTileKey === rallyTileKey) return true;
+    const gTile = parseTileKey(rallyTileKey);
+    const tTile = parseTileKey(targetTileKey);
+    // 길드 공성 소환을 수락해 워프한 현장에서도 자유 이동·합동 공성 가능
+    if (gTile && tTile && isAdjacentTile(gTile, tTile) && playerTileKey) {
+      const pTile = parseTileKey(playerTileKey);
+      if (playerTileKey === rallyTileKey || (pTile && isAdjacentTile(gTile, pTile))) {
         return true;
       }
     }

@@ -689,12 +689,18 @@ export function initMyWorld() {
 
   let lastAttackReportAt = {};
   let alertModalTileKey = null;
+  let alertModalWarpOpts = null;
 
-  function showTerritoryAlertModal(title, htmlMsg, tileKey) {
+  function showTerritoryAlertModal(title, htmlMsg, tileKey, opts = null) {
     alertModalTileKey = tileKey || null;
+    alertModalWarpOpts = opts || null;
     $("alertModalTitle").textContent = title;
     $("alertModalBody").innerHTML = htmlMsg;
-    $("alertJumpBtn").style.display = tileKey ? "block" : "none";
+    const jumpBtn = $("alertJumpBtn");
+    if (jumpBtn) {
+      jumpBtn.style.display = tileKey ? "block" : "none";
+      jumpBtn.textContent = opts?.btnLabel || "📍 해당 영지로 즉시 이동";
+    }
     $("alertModal").classList.add("open");
     SFX.alarm();
   }
@@ -1303,6 +1309,13 @@ export function initMyWorld() {
       return null;
     }
     return latLngToTile(activeWorldBoss.lat, activeWorldBoss.lng, TILE_ZOOM).key;
+  }
+
+  function getActiveGuildSiegeRallyTileKey() {
+    if (!state.guildSiegeRallyTileKey || Date.now() >= (state.guildSiegeRallyUntil || 0)) {
+      return null;
+    }
+    return state.guildSiegeRallyTileKey;
   }
 
   function scheduleBroadcastMySummonedUnits(forceEmpty = false) {
@@ -2500,6 +2513,15 @@ export function initMyWorld() {
         if (rt) getSurroundingTiles(rt.x, rt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
       }
     }
+    const rallyTileKey = getActiveGuildSiegeRallyTileKey();
+    if (rallyTileKey) {
+      active.add(rallyTileKey);
+      const gt = parseTileKey(rallyTileKey);
+      const pt = parseTileKey(playerTileKey);
+      if (gt && pt && Math.abs(gt.x - pt.x) <= 1 && Math.abs(gt.y - pt.y) <= 1) {
+        getSurroundingTiles(gt.x, gt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
+      }
+    }
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
       // 처음 접속한 초보자도 시작 GPS 영지 + 주변 8방향 타일이 모두 보여 AI T1 영지를 골라 점령 가능!
@@ -2771,7 +2793,7 @@ export function initMyWorld() {
     const isMine = terr.ownerId === state.userId;
     const isGuildAlly = isGuildAllyOwner(terr.ownerId);
     const isRival = Boolean(terr.ownerId && !isMine && !isGuildAlly);
-    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey());
+    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey());
     const isGpsTile = tileKey === state.gps.tileKey;
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
 
@@ -2933,7 +2955,7 @@ export function initMyWorld() {
       return;
     }
 
-    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds)) {
+    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
       return;
     }
@@ -4320,7 +4342,7 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey())) {
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -6248,7 +6270,7 @@ export function initMyWorld() {
       && activeWorldBoss.lat != null && activeWorldBoss.lng != null
       && distMeters(lat, lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 650
     );
-    if (!nearActiveRaid && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey())) {
+    if (!nearActiveRaid && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -6569,7 +6591,7 @@ export function initMyWorld() {
     Object.values(state.territories).forEach((t) => {
       if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId)) return;
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) return;
+      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= Math.max(sk.radiusM, 65)) {
@@ -9862,6 +9884,13 @@ export function initMyWorld() {
   $("alertJumpBtn").onclick = () => {
     $("alertModal").classList.remove("open");
     if (!alertModalTileKey) return;
+    if (alertModalWarpOpts?.isGuildWarp) {
+      warpToGuildTerritory(alertModalTileKey, alertModalWarpOpts.lat ?? null, alertModalWarpOpts.lng ?? null, {
+        isSiegeRally: Boolean(alertModalWarpOpts.isSiegeRally),
+        label: alertModalWarpOpts.label || ""
+      });
+      return;
+    }
     const t = state.territories[alertModalTileKey];
     if (t?.bounds) {
       map.setView([t.castleLat ?? t.bounds.centerLat, t.castleLng ?? t.bounds.centerLng], 15);
@@ -11432,19 +11461,52 @@ export function initMyWorld() {
     state.guildAlerts = [alertRow, ...(state.guildAlerts || []).filter((a) => a.id !== alertRow.id)].slice(0, 15);
     updateGuildAlertBadge();
 
-    if (alertRow.tile_key && state.territories[alertRow.tile_key]) {
+    const isSiegeRally = String(alertRow.message || "").includes("길드 공성 소환");
+    if (!isSiegeRally && alertRow.tile_key && state.territories[alertRow.tile_key]) {
       state.territories[alertRow.tile_key].underAttackUntil = Date.now() + 20 * 60 * 1000;
       renderTerritoryTile(alertRow.tile_key);
     }
 
+    // 본인이 직접 보낸 공성 소환 요청은 본인에게 팝업하지 않음
+    if (isSiegeRally && alertRow.attacker_name && alertRow.attacker_name === state.player?.charName) {
+      if ($("guildModal")?.classList.contains("open")) renderGuildModal();
+      return;
+    }
+
     SFX.alarm();
-    showTerritoryAlertModal(
-      `🚨 [길드 긴급 선전포고!] ${state.myGuild.emblem || "🛡️"} ${state.myGuild.name} 합동 방어 출동!`,
-      `<strong>${alertRow.attacker_name || "적대 세력"}</strong>이(가) 동맹 <strong>${alertRow.defender_name || "길드원"}</strong>님의 영지(<code>${alertRow.tile_key}</code>)에 선전포고했습니다!<br><br>` +
-      `${alertRow.message || ""}<br><br>` +
-      `<span style="color:#6ee7b7;font-weight:900;">⚡ 지금 즉시 동맹 성으로 무료 이동 후 🪖 군단 지휘에서 경비대·공성 병기를 소환해 함께 성을 지키세요!</span>`,
-      alertRow.tile_key
-    );
+    if (isSiegeRally) {
+      showTerritoryAlertModal(
+        `⚔️ [길드 공성 소환!] ${state.myGuild.emblem || "🛡️"} ${state.myGuild.name} 합동 공성 출동!`,
+        `<strong>${alertRow.attacker_name || "길드원"}</strong>님이 <strong>${alertRow.defender_name || alertRow.tile_key}</strong> 공성 현장으로 소환을 요청했습니다!<br><br>` +
+        `${alertRow.message || ""}<br><br>` +
+        `<span style="color:#fde047;font-weight:900;">⚡ 아래 [수락 · 공성 현장 즉시 워프]를 누르면 해당 공성 현장으로 즉시 순간이동합니다!</span>`,
+        alertRow.tile_key,
+        {
+          isGuildWarp: true,
+          isSiegeRally: true,
+          lat: Number.isFinite(Number(alertRow.lat)) ? Number(alertRow.lat) : null,
+          lng: Number.isFinite(Number(alertRow.lng)) ? Number(alertRow.lng) : null,
+          label: alertRow.defender_name || alertRow.tile_key,
+          btnLabel: "⚡ 수락 · 공성 현장 즉시 워프"
+        }
+      );
+    } else {
+      showTerritoryAlertModal(
+        `🚨 [길드 긴급 선전포고!] ${state.myGuild.emblem || "🛡️"} ${state.myGuild.name} 합동 방어 출동!`,
+        `<strong>${alertRow.attacker_name || "적대 세력"}</strong>이(가) 동맹 <strong>${alertRow.defender_name || "길드원"}</strong>님의 영지(<code>${alertRow.tile_key}</code>)에 선전포고했습니다!<br><br>` +
+        `${alertRow.message || ""}<br><br>` +
+        `<span style="color:#6ee7b7;font-weight:900;">⚡ 지금 즉시 동맹 성으로 무료 워프 후 🪖 군단 지휘에서 경비대·공성 병기를 소환해 함께 성을 지키세요!</span>`,
+        alertRow.tile_key,
+        {
+          isGuildWarp: true,
+          isSiegeRally: false,
+          lat: Number.isFinite(Number(alertRow.lat)) ? Number(alertRow.lat) : null,
+          lng: Number.isFinite(Number(alertRow.lng)) ? Number(alertRow.lng) : null,
+          label: alertRow.defender_name || alertRow.tile_key,
+          btnLabel: "🛡️ 수락 · 동맹 성 즉시 워프"
+        }
+      );
+    }
     if ($("guildModal")?.classList.contains("open")) renderGuildModal();
   }
 
@@ -11501,9 +11563,10 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
-  function warpToGuildTerritory(tileKey, fallbackLat = null, fallbackLng = null) {
-    let lat = fallbackLat;
-    let lng = fallbackLng;
+  function warpToGuildTerritory(tileKey, fallbackLat = null, fallbackLng = null, opts = {}) {
+    const isSiegeRally = Boolean(opts?.isSiegeRally);
+    let lat = Number.isFinite(fallbackLat) ? fallbackLat : null;
+    let lng = Number.isFinite(fallbackLng) ? fallbackLng : null;
     const terr = tileKey ? state.territories[tileKey] : null;
     if (terr) {
       lat = terr.castleLat ?? terr.bounds?.centerLat ?? lat;
@@ -11517,18 +11580,39 @@ export function initMyWorld() {
       }
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return notifyError("동맹 영지 좌표를 찾을 수 없습니다.");
+      return notifyError("이동할 영지 좌표를 찾을 수 없습니다.");
+    }
+    // 공성 현장 워프 시 성 한가운데가 아닌 공성 외곽(약 30m 남동쪽)에 착지
+    if (isSiegeRally) {
+      lat = lat - 0.00024;
+      lng = lng + 0.00018;
+      if (tileKey) {
+        state.guildSiegeRallyTileKey = tileKey;
+        state.guildSiegeRallyUntil = Date.now() + 45 * 60 * 1000;
+        state.activeSiegeTileKey = tileKey;
+      }
     }
     state.pos.lat = lat;
     state.pos.lng = lng;
     state.pos.targetLat = null;
     state.pos.targetLng = null;
-    map.setView([lat, lng], Math.max(map.getZoom(), 16));
-    updatePlayerMarker();
-    ensureSurroundingTiles(lat, lng);
+    ensurePlayerMarker();
+    playerMarker.setLatLng([lat, lng]);
+    ensureSurroundingTerritories(lat, lng);
+    map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true });
     $("guildModal")?.classList.remove("open");
-    SFX.mount();
-    showBanner(`🤝 동맹 영지(${terr?.ownerName || tileKey})로 무료 합류 완료! 선전포고·침입 시 🪖 버튼으로 지원군을 소환하세요!`, 5500, "ok");
+    $("alertModal")?.classList.remove("open");
+    SFX.conquer();
+    spawnBurst(lat, lng, isSiegeRally ? "#facc15" : "#34d399", 115);
+    const placeLabel = opts?.label || terr?.cityName || terr?.ownerName || tileKey;
+    if (isSiegeRally) {
+      syncActiveWarDeclarations().then(() => updateSiegeHudBar()).catch(() => {});
+      syncLiveMultiplayerPresence(true);
+      showBanner(`⚡ [길드 공성 소환 수락!] [${placeLabel}] 공성 현장으로 즉시 워프했습니다! 🪖 군단 지휘로 병기를 소환해 합동 공성하세요!`, 6000, "ok");
+    } else {
+      syncLiveMultiplayerPresence(true);
+      showBanner(`🤝 동맹 영지(${placeLabel})로 무료 워프 완료! 선전포고·침입 시 🪖 버튼으로 지원군을 소환하세요!`, 5500, "ok");
+    }
     saveLocal();
   }
 
@@ -11629,13 +11713,14 @@ export function initMyWorld() {
       ? recentAlerts.map((a) => {
           const minsAgo = Math.max(0, Math.floor((now - new Date(a.created_at).getTime()) / 60000));
           const isHot = minsAgo < 20;
+          const isRally = String(a.message || "").includes("길드 공성 소환");
           return `
-            <div style="padding:8px 10px;border-radius:10px;background:${isHot ? "rgba(185,28,28,0.28)" : "rgba(15,23,42,0.75)"};border:1px solid ${isHot ? "#f87171" : "rgba(148,163,184,0.25)"};margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="padding:8px 10px;border-radius:10px;background:${isHot ? (isRally ? "rgba(180,83,9,0.28)" : "rgba(185,28,28,0.28)") : "rgba(15,23,42,0.75)"};border:1px solid ${isHot ? (isRally ? "#facc15" : "#f87171") : "rgba(148,163,184,0.25)"};margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="font-size:11px;line-height:1.4;">
-                <div style="font-weight:900;color:${isHot ? "#fca5a5" : "#cbd5e1"};">${isHot ? "🚨 긴급" : "📜 기록"} · ${minsAgo}분 전</div>
+                <div style="font-weight:900;color:${isHot ? (isRally ? "#fde047" : "#fca5a5") : "#cbd5e1"};">${isRally ? "⚔️ 공성 소환" : (isHot ? "🚨 긴급" : "📜 기록")} · ${minsAgo}분 전</div>
                 <div style="color:#e2e8f0;">${a.message || `${a.attacker_name} → ${a.defender_name} 성 공격`}</div>
               </div>
-              <button class="m-btn gold guild-warp-alert-btn" data-tk="${a.tile_key}" data-lat="${a.lat}" data-lng="${a.lng}" type="button" style="width:auto;min-width:78px;margin:0;padding:6px 10px;font-size:11px;">🛡️ 방어 출동</button>
+              <button class="m-btn gold guild-warp-alert-btn" data-tk="${a.tile_key}" data-lat="${a.lat}" data-lng="${a.lng}" data-rally="${isRally ? "1" : "0"}" data-label="${(a.defender_name || a.tile_key || "").replace(/"/g, "&quot;")}" type="button" style="width:auto;min-width:86px;margin:0;padding:6px 10px;font-size:11px;">${isRally ? "⚡ 수락·워프" : "🛡️ 방어 출동"}</button>
             </div>
           `;
         }).join("")
@@ -11696,7 +11781,10 @@ export function initMyWorld() {
 
     body.querySelectorAll(".guild-warp-alert-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        warpToGuildTerritory(btn.dataset.tk, Number(btn.dataset.lat), Number(btn.dataset.lng));
+        warpToGuildTerritory(btn.dataset.tk, Number(btn.dataset.lat), Number(btn.dataset.lng), {
+          isSiegeRally: btn.dataset.rally === "1",
+          label: btn.dataset.label || ""
+        });
       });
     });
 
