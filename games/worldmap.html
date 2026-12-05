@@ -304,6 +304,26 @@
     #relayAlert button { padding: 7px 12px; border-radius: 999px; border: 1px solid #fde047; background: #facc15; color: #422006; font-weight: 900; font-size: 13px; cursor: pointer; }
     #relayAlert button[data-ra="bet"] { background: transparent; color: #fde047; }
     #relayAlert button[data-ra="close"] { background: transparent; color: #fef3c7; border-color: rgba(255,255,255,0.4); padding: 7px 10px; }
+    #relayCheer { position: fixed; right: 12px; bottom: 96px; z-index: 1290; width: min(300px, calc(100vw - 24px)); display: none; padding: 10px 12px; border-radius: 16px;
+      background: linear-gradient(160deg, rgba(124,45,18,0.96), rgba(67,20,7,0.96)); border: 2px solid #fb923c; color: #fff7ed; box-shadow: 0 10px 34px rgba(0,0,0,0.55); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    #relayCheer.show { display: block; animation: rcIn 0.35s ease-out; }
+    @keyframes rcIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    #relayCheer .rc-title { font-weight: 900; font-size: 15px; color: #fde047; display: flex; justify-content: space-between; }
+    #relayCheer .rc-sub { font-size: 12px; color: #fed7aa; margin: 2px 0 8px; }
+    #relayCheer .rc-teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #relayCheer .rc-team { border: 2px solid var(--tc); background: rgba(0,0,0,0.35); color: #fff; border-radius: 12px; padding: 6px 2px; cursor: pointer; font-weight: 800; touch-action: manipulation; transition: transform 0.08s, opacity 0.2s; }
+    #relayCheer .rc-team span { font-size: 22px; display: block; line-height: 1.1; }
+    #relayCheer .rc-team small { font-size: 10px; line-height: 1.15; display: block; color: #fde68a; }
+    #relayCheer .rc-team.picked { background: var(--tc); box-shadow: 0 0 14px var(--tc); }
+    #relayCheer .rc-team.off { opacity: 0.35; }
+    #relayCheer .rc-team.pump { animation: rcPump 0.16s ease-out; }
+    #relayCheer .rc-team:disabled { cursor: default; }
+    @keyframes rcPump { 0% { transform: scale(1); } 40% { transform: scale(0.88); } 100% { transform: scale(1); } }
+    #relayCheer .rc-gauge { position: relative; height: 14px; margin: 9px 0 5px; border-radius: 999px; background: rgba(0,0,0,0.45); border: 1px solid rgba(253,186,116,0.6); overflow: hidden; }
+    #relayCheer .rc-gauge i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #f59e0b, #f97316, #ef4444); border-radius: 999px; }
+    #relayCheer .rc-gauge i.hot { background: linear-gradient(90deg, #f97316, #ef4444, #fde047); box-shadow: 0 0 12px #fde047; }
+    #relayCheer .rc-gauge s { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -2px; background: #fde047; display: none; }
+    #relayCheer .rc-foot { font-size: 12px; font-weight: 800; color: #fef3c7; text-align: center; min-height: 15px; }
     #relayHud { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 1140; display: none; min-width: 260px; max-width: min(92vw, 520px);
       padding: 6px 12px; border-radius: 14px; background: rgba(15,23,42,0.88); border: 1px solid #ca8a04; color: #fff; font-size: 12px; cursor: pointer; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
     #relayHud.show { display: block; }
@@ -1198,7 +1218,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.217</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.218</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1575,6 +1595,7 @@
   <!-- 🏟️ 몬스터 이어달리기 배팅 경기장 (적용자: Claude · v0.208) -->
   <div id="relayHud" title="눌러서 배팅 패널 열기"></div>
   <div id="relayAlert"></div>
+  <div id="relayCheer" aria-live="polite"></div>
   <div class="modal-bg" id="relayModal">
     <div class="modal-card relay-card">
       <h3>🏟️ 몬스터 이어달리기</h3>
@@ -1635,7 +1656,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.217";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.218";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

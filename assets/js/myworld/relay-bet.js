@@ -47,13 +47,17 @@ export function relayStrengths(stadiumId, raceNo) {
   const h = relayHash(stadiumId, raceNo);
   return [0, 1, 2, 3].map((i) => 50 + (parseInt(h.substr(i * 2, 2), 16) % 51));
 }
-export function relayWinner(stadiumId, raceNo) {
+// v0.218: reveal = 서버가 출발 4초 전에 공개하는 { buffs:[0~100]×4, r:"8자리 hex" } — 없으면 예전 공식(비밀값 적용 전 경기)
+export function relayWinner(stadiumId, raceNo, reveal = null) {
   const h = relayHash(stadiumId, raceNo);
   const s = relayStrengths(stadiumId, raceNo);
-  const r = parseInt(md5(`${h}:win`).substr(0, 8), 16) / 4294967296;
-  const tot = s.reduce((a, x) => a + x * x, 0);
+  const b = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(100, Math.floor(Number(reveal?.buffs?.[i]) || 0))));
+  const rHex = reveal?.r && /^[0-9a-f]{8}$/i.test(reveal.r) ? reveal.r : md5(`${h}:win`).substr(0, 8);
+  const r = parseInt(rHex, 16) / 4294967296;
+  const w = s.map((x, i) => x * x * (1000 + b[i]) * (1000 + b[i]));
+  const tot = w.reduce((a, x) => a + x, 0);
   let acc = 0;
-  for (let i = 0; i < 4; i++) { acc += s[i] * s[i]; if (acc >= r * tot) return i; }
+  for (let i = 0; i < 4; i++) { acc += w[i]; if (acc >= r * tot) return i; }
   return 3;
 }
 
@@ -92,9 +96,11 @@ function rng(seedHex) {
 }
 const DT = 0.1;
 export const RACE_DIST = 400;
-export function simulateRace(stadiumId, raceNo) {
+export function simulateRace(stadiumId, raceNo, reveal = null) {
   const teams = relayTeams(stadiumId, raceNo);
-  const W = relayWinner(stadiumId, raceNo);
+  const sw = Number(reveal?.winner);
+  const W = reveal && reveal.winner != null && Number.isInteger(sw) && sw >= 0 && sw <= 3 ? sw : relayWinner(stadiumId, raceNo, reveal);
+  const cheer = [0, 1, 2, 3].map((i) => 1 + Math.max(0, Math.min(100, Number(reveal?.buffs?.[i]) || 0)) / 1000); // 📣 응원 버프(최대 +10%)
   const R = rng(md5(`${relayHash(stadiumId, raceNo)}:sim`));
   const st = teams.map((t) => ({ dist: 0, leg: 0, stun: 0, slow: 0, slowMul: 1, boost: 0, pass: 0, done: false, finishT: null, legSpd: [0, 1, 2, 3].map(() => 0.93 + R() * 0.14) }));
   const frames = [];
@@ -113,7 +119,7 @@ export function simulateRace(stadiumId, raceNo) {
       if (s.stun > 0) { s.stun -= DT; return; }
       const runner = teams[i].runners[s.leg];
       const legProg = (s.dist - s.leg * 100) / 100;
-      let spd = (7.2 + ((teams[i].strength - 50) / 50) * 1.6) * s.legSpd[s.leg] * (1 - 0.12 * legProg * legProg);
+      let spd = (7.2 + ((teams[i].strength - 50) / 50) * 1.6) * cheer[i] * s.legSpd[s.leg] * (1 - 0.12 * legProg * legProg);
       if (s.slow > 0) { s.slow -= DT; spd *= s.slowMul; }
       if (s.boost > 0) { s.boost -= DT; spd *= 1.45; }
       // 🔥 막판 연출: 우승팀이 뒤처지면 스퍼트, 앞선 팀엔 막판 반칙이 쏟아짐
@@ -188,7 +194,7 @@ export function initRelayStadium(ctx) {
   let openStadium = null;
   let modalTimer = null;
   let rafId = 0;
-  let simCache = { key: "", sim: null };
+  const simCache = new Map();
   let lastState = null;
   let lastClaimAt = 0;
   const imgCache = new Map();
@@ -230,10 +236,40 @@ export function initRelayStadium(ctx) {
     return list.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
   }
 
-  function getSim(stadiumId, raceNo) {
+  // 🔒 결과 공개 캐시 (v0.218): 출발 4초 전부터 서버가 팀별 📣응원 버프 + 비밀 추첨값 + 우승팀을 알려 줌
+  const reveals = new Map(); // "id:race" -> { reveal, final, busy, nextTry }
+  function revealFor(stadiumId, raceNo) {
     const key = `${stadiumId}:${raceNo}`;
-    if (simCache.key !== key) simCache = { key, sim: simulateRace(stadiumId, raceNo) };
-    return simCache.sim;
+    let e = reveals.get(key);
+    if (!e) {
+      e = { reveal: null, final: false, busy: false, nextTry: 0 };
+      reveals.set(key, e);
+      if (reveals.size > 40) reveals.delete(reveals.keys().next().value);
+    }
+    const t = nowSec() - raceStartSec(raceNo);
+    if (!e.final && !e.busy && t >= -4 && t < 120 && Date.now() >= e.nextTry) {
+      const s = sb();
+      if (!s) { if (t > 3) e.final = true; return e; }
+      e.busy = true;
+      s.rpc("myworld_relay_reveal", { p_stadium: stadiumId, p_race: raceNo }).then(({ data, error }) => {
+        e.busy = false;
+        if (data?.ok) { e.reveal = { buffs: data.buffs || [0, 0, 0, 0], r: data.r, winner: data.winner }; e.final = true; }
+        else if (error && /myworld_relay_reveal|schema cache|does not exist/i.test(String(error.message || ""))) e.final = true; // 서버 SQL 적용 전 → 예전 공식
+        else e.nextTry = Date.now() + 1500;
+      }, () => { e.busy = false; e.nextTry = Date.now() + 2000; });
+    }
+    return e;
+  }
+  function getSim(stadiumId, raceNo) {
+    const e = revealFor(stadiumId, raceNo);
+    const key = `${stadiumId}:${raceNo}:${e.reveal ? `${e.reveal.r}:${e.reveal.buffs}:${e.reveal.winner}` : "base"}`;
+    let sim = simCache.get(key);
+    if (!sim) {
+      sim = simulateRace(stadiumId, raceNo, e.reveal);
+      simCache.set(key, sim);
+      if (simCache.size > 8) simCache.delete(simCache.keys().next().value);
+    }
+    return sim;
   }
 
   async function fetchState(stadiumId, raceNo) {
@@ -312,6 +348,7 @@ export function initRelayStadium(ctx) {
       const stones = Math.floor(state.player?.consumables?.magicStone || 0);
       body.innerHTML = `
         <div class="info-box">🏟️ <strong>몬스터 이어달리기</strong> — 몬스터 4마리가 한 팀이 되어 400m를 이어 달립니다. 바나나·다리 걸기·지름길·도핑… <strong>반칙이 난무!</strong><br>
+        배팅 마감 뒤 1분은 <strong>📣 응원 타임</strong> — 응원할 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
         경기 시작 1분 전까지 이길 팀에 골드를 걸면, 맞힌 사람들이 판돈(세금 10% 제외)을 건 금액 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
         ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 ${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
         ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 판돈의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
@@ -330,6 +367,7 @@ export function initRelayStadium(ctx) {
     const canBet = st.active && betCloseIn > 0;
     const data = await fetchState(st.id, nxt);
     lastState = data;
+    if (lastState) lastState._race = nxt;
     if (data?.stadium) Object.assign(st, data.stadium);
     const teams = relayTeams(st.id, nxt);
     const pools = data?.pools || [];
@@ -346,7 +384,7 @@ export function initRelayStadium(ctx) {
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
-        · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>`}
+        · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 응원 타임! 오른쪽 아래 응원판을 연타</b>` : ""}`}
         <br><small>총 판돈 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 ${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}씩 균등 배팅)</span>` : ""}</small>
       </div>
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
@@ -354,7 +392,7 @@ export function initRelayStadium(ctx) {
         ${[1000, 5000, 20000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">${v.toLocaleString()}</button>`).join("")}</div>` : ""}
       <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet)).join("")}</div>
       ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="판돈 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
-      <small style="color:#94a3b8;display:block;">※ 우승팀은 경기 번호로 미리 정해진 공정한 공식(서버 검증)으로 결정되고, 반칙은 연출입니다. 🏦 시스템 배팅은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
+      <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣응원 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(배팅 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 배팅은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
     body.querySelectorAll("[data-amt]").forEach((b) => { b.onclick = () => { const i = $("relayAmount"); if (i) i.value = b.dataset.amt; }; });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => { b.onclick = () => placeBet(st, nxt, Number(b.dataset.team)); });
     const tg = $("relayToggleBtn");
@@ -625,7 +663,8 @@ export function initRelayStadium(ctx) {
     const sim = mr.sim;
     const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
     const fr = t < 0 ? null : sim.frames[fi];
-    const order = sim.teams.map((tm, i) => ({ i, d: fr ? fr[i][0] : 0 })).sort((a, b) => b.d - a.d);
+    const rk = (i) => sim.ranking.findIndex((x) => x.i === i);
+    const order = sim.teams.map((tm, i) => ({ i, d: fr ? fr[i][0] : 0, done: fr ? fr[i][3] : 0 })).sort((a, b) => (a.done && b.done ? rk(a.i) - rk(b.i) : b.d - a.d));
     const evs = sim.events.filter((e) => e.t <= t).slice(-2).reverse();
     hud.classList.add("show");
     hud.innerHTML = `<div class="rh-title">🏟️ 제 ${mr.raceNo % 10000}경기 ${t < 0 ? `출발 ${Math.ceil(-t)}초 전` : t > sim.duration ? "🏁 경기 종료" : `${t.toFixed(0)}초`}</div>
@@ -649,9 +688,10 @@ export function initRelayStadium(ctx) {
       if (raceNo == null || !visible) { if (mapRaces.has(st.id) && (!visible || raceNo == null)) clearMapRace(st.id); return; }
       let mr = mapRaces.get(st.id);
       if (mr && mr.raceNo !== raceNo) { clearMapRace(st.id); mr = null; }
-      const sim = getSimFor(st.id, raceNo);
+      const sim = getSim(st.id, raceNo);
       const t = ns - raceStartSec(raceNo);
       if (t > sim.duration + 8) { clearMapRace(st.id); return; }
+      if (mr && mr.sim !== sim) { mr.sim = sim; mr.shown = sim.events.filter((e) => e.t <= t).length; } // 결과 공개로 경기 확정
       if (!mr) {
         mr = { raceNo, sim, layers: buildTrackLayers(st), runners: [], waiters: [], shown: sim.events.filter((e) => e.t <= t).length, lastF: -1 };
         sim.teams.forEach((team, i) => {
@@ -713,11 +753,6 @@ export function initRelayStadium(ctx) {
     for (const id of [...mapRaces.keys()]) if (!stadiums.some((s) => s.id === id)) clearMapRace(id);
     updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
   }
-  function getSimFor(id, raceNo) {
-    const mr = mapRaces.get(id);
-    if (mr && mr.raceNo === raceNo) return mr.sim;
-    return getSim(id, raceNo);
-  }
   function watchOnMap(st) {
     $("relayModal")?.classList.remove("open");
     // 멀리 있으면 경기장 가운데 안전지대로 워프
@@ -751,7 +786,7 @@ export function initRelayStadium(ctx) {
     const ns = nowSec();
     const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
     box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 배팅 마감!`}</div>
-      <div class="ra-sub">${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 ${Number(st.jackpot).toLocaleString()}` : ""}</div>
+      <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 응원 타임! 경기장에서 응원할 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 ${Number(st.jackpot).toLocaleString()}` : ""}</div>
       <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">🎫 배팅판</button><button type="button" data-ra="close">✕</button></div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));
@@ -776,6 +811,126 @@ export function initRelayStadium(ctx) {
     if (tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
     else if (toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
   }, 1000);
+
+  // ============================================================
+  // 📣 응원 타임 (v0.218): 배팅 마감(출발 60초 전) ~ 출발 5초 전
+  //  - 경기장 근처(400m) 또는 배팅판을 연 유저에게 응원판 표시
+  //  - 응원할 팀을 고르면(경기당 1팀 고정) 그 버튼을 연타/탭 → 게이지가 차오르고, 멈추면 식음
+  //  - 최고 게이지를 서버에 기록 → 서버가 팀별로 합산해 그 팀 전력에 실제 버프(최대 +10% · 수치 비공개)
+  // ============================================================
+  const CHEER_SHOUT = ["📣 힘내라!", "📣 달려!!", "🔥 가즈아!", "📣 할 수 있다!", "🎺 빰빠밤!", "👏 와아아!"];
+  const ch = { msgUntil: 0, key: "", st: null, raceNo: 0, team: null, g: 0, peak: 0, sent: 0, sending: false, lastTap: 0, lastSendAt: 0, taps: 0, serverOff: false, lastT: 0 };
+  function cheerStadium() {
+    const act = stadiums.filter((x) => x.active);
+    if (!act.length) return null;
+    if ($("relayModal")?.classList.contains("open")) { const o = act.find((x) => x.id === openStadium); if (o) return o; }
+    const n = act.map((x) => ({ x, d: ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng) })).sort((a, b) => a.d - b.d)[0];
+    return n.d < 400 ? n.x : null;
+  }
+  function cheerBetTeam(st, raceNo) {
+    // 이 경기에 내가 가장 많이 건 팀 (배팅판에서 받아 둔 정보)
+    if (!lastState?.mine?.length || lastState?.stadium?.id !== st.id) return null;
+    const sum = [0, 0, 0, 0];
+    lastState.mine.forEach((b) => { sum[b.team] += Number(b.amount) || 0; });
+    const best = sum.indexOf(Math.max(...sum));
+    return sum[best] > 0 && lastState._race === raceNo ? best : null;
+  }
+  function renderCheer(st, raceNo) {
+    const box = $("relayCheer");
+    if (!box) return;
+    const teams = relayTeams(st.id, raceNo);
+    const betT = cheerBetTeam(st, raceNo);
+    box.innerHTML = `<div class="rc-title">📣 응원 타임! <b id="rcLeft"></b></div>
+      <div class="rc-sub" id="rcSub">응원할 팀을 골라 마구 연타하세요!</div>
+      <div class="rc-teams">${teams.map((t) => `<button type="button" class="rc-team" data-ct="${t.idx}" style="--tc:${t.color}"><span>${t.emoji}</span><small>${escapeHtml(t.runners[0].name)}${betT === t.idx ? "<br><b>내 배팅</b>" : ""}</small></button>`).join("")}</div>
+      <div class="rc-gauge"><i id="rcFill"></i><s id="rcPeak"></s></div>
+      <div class="rc-foot" id="rcFoot">${betT != null ? `${TEAM_EMOJI[betT]} 내가 건 팀을 응원해 보세요!` : "버튼을 빠르게 누를수록 게이지가 올라가요"}</div>`;
+    box.querySelectorAll(".rc-team").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); cheerTap(Number(b.dataset.ct), b); });
+      b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); cheerTap(Number(b.dataset.ct), b); } });
+    });
+  }
+  function cheerTap(team, btn) {
+    const ns = nowSec();
+    const toStart = raceStartSec(ch.raceNo) - ns;
+    if (!ch.st || toStart <= 5 || toStart > 61) return;
+    if (ch.team == null) {
+      ch.team = team;
+      $("relayCheer")?.querySelectorAll(".rc-team").forEach((b) => b.classList.toggle("picked", Number(b.dataset.ct) === team));
+      $("relayCheer")?.querySelectorAll(".rc-team").forEach((b) => b.classList.toggle("off", Number(b.dataset.ct) !== team));
+    } else if (team !== ch.team) {
+      const f = $("rcFoot"); if (f) f.textContent = `이번 경기는 ${TEAM_EMOJI[ch.team]} 팀만 응원할 수 있어요!`;
+      ch.msgUntil = performance.now() + 1800;
+      return;
+    }
+    const now = performance.now();
+    if (now - ch.lastTap < 55) return; // 초당 18회 이상은 무시
+    ch.lastTap = now;
+    ch.g = Math.min(100, ch.g + 8 * (1 - ch.g / 125));
+    ch.peak = Math.max(ch.peak, Math.floor(ch.g));
+    ch.taps += 1;
+    if (btn) { btn.classList.remove("pump"); void btn.offsetWidth; btn.classList.add("pump"); }
+    try { navigator.vibrate?.(8); } catch (_) {}
+    if (ch.taps % 4 === 0) ctx.SFX.arrow?.();
+    if (ch.taps % 7 === 0) {
+      const g = geoTrack(ch.st, 0, ch.team);
+      ctx.floatText?.(g.lat, g.lng, CHEER_SHOUT[Math.floor(Math.random() * CHEER_SHOUT.length)], "#fdba74");
+    }
+  }
+  function cheerSend(force = false) {
+    if (ch.serverOff || ch.sending || ch.team == null || ch.peak <= ch.sent) return;
+    if (!force && Date.now() - ch.lastSendAt < 2500) return;
+    const s = sb();
+    if (!s) return;
+    const p = ch.peak;
+    ch.sending = true;
+    ch.lastSendAt = Date.now();
+    s.rpc("myworld_relay_cheer", { p_stadium: ch.st.id, p_race: ch.raceNo, p_team: ch.team, p_power: p }).then(({ data, error }) => {
+      ch.sending = false;
+      if (data?.ok) ch.sent = Math.max(ch.sent, p);
+      else if (data?.error === "team_locked" && data.team != null) { ch.team = Number(data.team); ch.sent = 0; }
+      else if (error && /myworld_relay_cheer|schema cache|does not exist/i.test(String(error.message || ""))) ch.serverOff = true;
+    }, () => { ch.sending = false; });
+  }
+  function cheerLoop() {
+    const box = $("relayCheer");
+    if (!box) return;
+    const now = performance.now();
+    const dt = ch.lastT ? Math.min(0.3, (now - ch.lastT) / 1000) : 0;
+    ch.lastT = now;
+    if (!state.authenticated || !state.player?.created) { box.classList.remove("show"); return; }
+    const ns = nowSec();
+    // 진행 중인 응원(출발 후 7초까지 결과 문구)은 유지, 아니면 다음 경기 기준
+    let raceNo = nextRaceNo(ns);
+    if (ch.key && ch.raceNo === raceNo - 1 && ns - raceStartSec(ch.raceNo) < 7) raceNo = ch.raceNo;
+    const toStart = raceStartSec(raceNo) - ns;
+    const st = toStart <= 60 && toStart > -7 ? (ch.raceNo === raceNo && ch.st ? stadiums.find((x) => x.id === ch.st.id && x.active) || null : cheerStadium()) : null;
+    if (!st) { box.classList.remove("show"); return; }
+    const key = `${st.id}:${raceNo}`;
+    if (ch.key !== key) {
+      Object.assign(ch, { key, st, raceNo, team: null, g: 0, peak: 0, sent: 0, sending: false, taps: 0, lastSendAt: 0 });
+      renderCheer(st, raceNo);
+    }
+    box.classList.add("show");
+    ch.g = Math.max(0, ch.g - 14 * dt); // 멈추면 식음
+    const fill = $("rcFill"), pk = $("rcPeak"), left = $("rcLeft"), foot = $("rcFoot"), sub = $("rcSub");
+    if (fill) { fill.style.width = `${ch.g.toFixed(1)}%`; fill.classList.toggle("hot", ch.g >= 85); }
+    if (pk) { pk.style.left = `${ch.peak}%`; pk.style.display = ch.peak > 0 ? "block" : "none"; }
+    if (toStart > 5) {
+      if (left) left.textContent = fmtMS(toStart - 5);
+      if (ch.team != null && foot && now > ch.msgUntil) foot.textContent = ch.serverOff ? "응원 서버 준비 중 — 응원은 화면에만 표시됩니다" : ch.g >= 90 ? "🔥🔥 경기장이 들썩인다! 최고 열기!" : ch.g >= 60 ? "🔥 열광! 조금만 더!!" : ch.g >= 30 ? "좋아요! 더 빠르게!" : `${TEAM_EMOJI[ch.team]} 계속 연타!`;
+      cheerSend(toStart < 7);
+    } else {
+      box.querySelectorAll(".rc-team").forEach((b) => { b.disabled = true; });
+      if (toStart > 0) { cheerSend(true); if (left) left.textContent = ""; if (foot) foot.textContent = ch.peak > 0 ? `${TEAM_EMOJI[ch.team]} 팀 응원 완료!` : ""; if (sub) sub.textContent = "📣 응원 마감 — 응원 열기 집계 중…"; }
+      else {
+        if (left) left.textContent = "";
+        if (sub) sub.textContent = ch.peak > 0 ? `🏁 출발! ${TEAM_EMOJI[ch.team]} 팀에 응원이 전해졌습니다!` : "🏁 출발! 다음 경기엔 응원해 보세요";
+        if (foot) foot.textContent = "";
+      }
+    }
+  }
+  setInterval(() => { try { cheerLoop(); } catch (e) { console.warn("relay cheer", e); } }, 50);
   if ($("relayHud")) $("relayHud").onclick = () => {
     const nearest = [...mapRaces.keys()][0];
     if (nearest) openRelayModal(nearest);
