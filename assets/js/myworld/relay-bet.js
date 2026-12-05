@@ -204,7 +204,7 @@ const RA = (() => {
       const ir = ac.createBuffer(2, len, ac.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4); }
       verb.buffer = ir;
-      const vg = ac.createGain(); vg.gain.value = 0.32; verb.connect(vg); vg.connect(master);
+      const vg = ac.createGain(); vg.gain.value = 0.2; verb.connect(vg); vg.connect(master);
       noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     } catch (_) { ac = null; }
@@ -239,7 +239,6 @@ const RA = (() => {
     const o = ac.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f * 1.06, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.12);
     const g = ac.createGain(); env(g, t0, 0.006, vol, 0.02, 1.3); o.connect(g); o.start(t0); o.stop(t0 + 1.5); out(g, 0.5);
     const o2 = ac.createOscillator(); o2.frequency.value = f * 1.5; const g2 = ac.createGain(); env(g2, t0, 0.006, vol * 0.35, 0.01, 0.6); o2.connect(g2); o2.start(t0); o2.stop(t0 + 0.8); out(g2, 0.4);
-    const n = noiseSrc(t0, 0.12); const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * 4; const g3 = ac.createGain(); env(g3, t0, 0.003, vol * 0.4, 0, 0.09); n.connect(bp); bp.connect(g3); out(g3, 0.3);
   }
   function kick(t0, vol = 0.6) {
     const o = ac.createOscillator(); o.frequency.setValueAtTime(130, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.16);
@@ -251,8 +250,8 @@ const RA = (() => {
     const o = ac.createOscillator(); o.type = "triangle"; o.frequency.value = 190; const g2 = ac.createGain(); env(g2, t0, 0.003, vol * 0.6, 0, 0.09); o.connect(g2); o.start(t0); o.stop(t0 + 0.15); out(g2, 0.2);
   }
   function crash(t0, vol = 0.35, len = 2.2) {
-    const n = noiseSrc(t0, len); const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 4200;
-    const g = ac.createGain(); env(g, t0, 0.004, vol, 0.02, len); n.connect(hp); hp.connect(g); out(g, 0.6);
+    const n = noiseSrc(t0, len); const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 6500; bp.Q.value = 0.9;
+    const g = ac.createGain(); env(g, t0, 0.01, vol * 0.35, 0.02, len * 0.7); n.connect(bp); bp.connect(g); out(g, 0.3);
   }
   function whistle(t0, vol = 0.12) {
     [0, 0.32].forEach((d) => {
@@ -265,8 +264,8 @@ const RA = (() => {
     [1, 2.76, 5.4].forEach((m, i) => { const o = ac.createOscillator(); o.frequency.value = f * m; const g = ac.createGain(); env(g, t0, 0.003, vol / (i + 1), 0, 1.1 / (i + 1)); o.connect(g); o.start(t0); o.stop(t0 + 1.3); out(g, 0.5); });
   }
   function pistol(t0) {
-    const n = noiseSrc(t0, 0.4); const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3800;
-    const g = ac.createGain(); env(g, t0, 0.002, 0.9, 0.01, 0.35); n.connect(lp); lp.connect(g); out(g, 0.7);
+    const n = noiseSrc(t0, 0.2); const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
+    const g = ac.createGain(); env(g, t0, 0.002, 0.45, 0.005, 0.14); n.connect(lp); lp.connect(g); out(g, 0.25);
     kick(t0, 0.8);
   }
   function ooh(t0, vol = 0.18) {
@@ -277,6 +276,12 @@ const RA = (() => {
       const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 2.2;
       const g = ac.createGain(); env(g, st, 0.12, vol / 3, 0.35, 0.5); o.connect(bp); bp.connect(g); o.start(st); o.stop(st + 1.2); out(g, 0.5);
     }
+  }
+  // 짧은 관중 환호 (출발·우승 때만 · 저역 위주로 부드럽게)
+  function cheerSwell(t0, vol = 0.12, len = 2.2) {
+    const n = noiseSrc(t0, len + 0.2); const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; lp.Q.value = 0.3;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    n.connect(lp); lp.connect(g); out(g, 0.15);
   }
   // 관중 함성 (지속 루프)
   function crowdLevel(level, ramp = 0.6) {
@@ -302,11 +307,11 @@ const RA = (() => {
   return {
     ready,
     now: () => (ac ? ac.currentTime : 0),
-    crowd: crowdLevel,
+    crowd: () => {}, // v0.224: 계속 깔리던 노이즈 함성 루프 제거(잡소리)
     countdown(n, vol = 1) { if (!ready()) return; const t = ac.currentTime + 0.01; timpani(N.G2, t, 0.45 * vol); bell(n === 1 ? 1046 : 784, t, 0.1 * vol); },
     start(vol = 1) {
       if (!ready()) return; const t = ac.currentTime + 0.01;
-      pistol(t); crash(t + 0.05, 0.3 * vol);
+      pistol(t); crash(t + 0.05, 0.3 * vol); cheerSwell(t + 0.1, 0.1 * vol, 2.4);
       // 빠-빠-빠-빰~! 출발 팡파르
       const v = 0.34 * vol;
       chord([N.G4, N.C4], t + 0.15, 0.13, v); chord([N.G4, N.C4], t + 0.32, 0.13, v); chord([N.G4, N.C4], t + 0.49, 0.13, v);
@@ -315,17 +320,15 @@ const RA = (() => {
     },
     beat(when, strong, final, vol = 1) {
       if (!ready()) return; const t = Math.max(ac.currentTime + 0.005, when);
-      kick(t, (strong ? 0.42 : 0.26) * vol * (final ? 1.35 : 1));
-      if (!strong || final) snare(t + (final ? 0 : 0.0), (final ? 0.22 : 0.14) * vol);
-      if (final && strong) timpani(N.C3, t, 0.22 * vol);
+      kick(t, (strong ? 0.34 : 0.2) * vol);
+      if (final && strong) timpani(N.C3, t, 0.16 * vol);
     },
     event(kind, vol = 1) {
       if (!ready()) return; const t = ac.currentTime + 0.01;
-      if (kind === "ref") whistle(t, 0.11 * vol);
-      else if (kind === "pass") bell(1318, t, 0.07 * vol);
-      else if (kind === "foul" || kind === "chaos") ooh(t, 0.14 * vol);
-      else if (kind === "drama") { ooh(t, 0.22 * vol); timpani(N.G2, t, 0.3 * vol); }
-      else if (kind === "finish") bell(988, t, 0.09 * vol);
+      if (kind === "ref") whistle(t, 0.06 * vol);
+      else if (kind === "pass") bell(1318, t, 0.05 * vol);
+      else if (kind === "drama") timpani(N.G2, t, 0.28 * vol);
+      else if (kind === "finish") bell(988, t, 0.07 * vol);
     },
     victory(vol = 1) {
       if (!ready()) return; const t = ac.currentTime + 0.02; const v = 0.38 * vol;
@@ -336,7 +339,7 @@ const RA = (() => {
       chord([N.F4, N.A4, N.C5], t + 0.94, 0.32, v);
       chord([N.G4, N.B4, N.D5], t + 1.30, 0.32, v);
       chord([N.C5, N.E5, N.G5, N.C4], t + 1.68, 1.9, v * 1.3);
-      timpani(N.C2 * 2, t + 1.68, 0.7 * vol); kick(t + 1.68, 0.7 * vol); crash(t + 1.68, 0.35 * vol, 3);
+      timpani(N.C2 * 2, t + 1.68, 0.7 * vol); kick(t + 1.68, 0.7 * vol); crash(t + 1.68, 0.35 * vol, 3); cheerSwell(t + 0.6, 0.13 * vol, 3.2);
     }
   };
 })();
@@ -1023,14 +1026,16 @@ export function initRelayStadium(ctx) {
     else if (won) lvl = Math.max(0.15, 0.95 - (t - winEv.t) * 0.08);
     else lvl = 0.32 + 0.45 * (lead / 400) + (t < 2 ? 0.3 : 0);
     if (mr.newEv?.length) {
-      mr.newEv.forEach((k) => { if (k !== "win") RA.event(k, vol); if (k === "drama" || k === "foul") lvl += 0.2; });
+      const pri = ["ref", "drama", "finish", "pass"];
+      const k0 = pri.find((k) => mr.newEv.includes(k));
+      if (k0 && Date.now() - (mr.lastSfx || 0) > 1500) { mr.lastSfx = Date.now(); RA.event(k0, vol); }
       mr.newEv = [];
     }
     RA.crowd(Math.min(1, lvl) * vol, 0.8);
     // 응원 북 (마지막 100m는 빠르고 크게)
-    if (t >= 0.8 && !won && RA.ready()) {
-      const final = lead >= 300;
-      const step = final ? 0.3 : 0.5;
+    if (t >= 0.8 && !won && lead >= 300 && RA.ready()) {
+      const final = true;
+      const step = 0.42;
       if (mr.beatT == null || mr.beatT < t - 1) mr.beatT = Math.ceil(t / step) * step;
       while (mr.beatT < t + 0.25) {
         const n = Math.round(mr.beatT / step);

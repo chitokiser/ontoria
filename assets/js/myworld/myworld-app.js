@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.223";
+import { initRelayStadium } from "./relay-bet.js?v=0.224";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -4043,6 +4043,7 @@ export function initMyWorld() {
   function hurtPlayer(rawDmg, sourceLabel, meta = null) {
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
+    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대: 어떤 공격도 받지 않음 (v0.224)
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const dmg = meta?.rawDirect ? Math.max(1, Math.round(rawDmg)) : Math.max(15, Math.round(rawDmg - derived.def * 0.3));
@@ -4160,12 +4161,13 @@ export function initMyWorld() {
   function findNearestHostileToEnemy(lat, lng, maxRangeM) {
     let best = null;
     let bestD = maxRangeM;
-    if (!state.isDead) {
+    // 🏟️ 경기장 안전지대 안의 플레이어·아군은 적(경비병·타워·몬스터)의 표적이 되지 않음 (v0.224)
+    if (!state.isDead && !isInStadiumZone(state.pos.lat, state.pos.lng, 0)) {
       const dp = distMeters(lat, lng, state.pos.lat, state.pos.lng);
       if (dp <= bestD) { bestD = dp; best = { kind: "player", lat: state.pos.lat, lng: state.pos.lng }; }
     }
     state.structures.forEach((g) => {
-      if (isAllyCombatUnit(g.type) && g.ownerId === state.userId && !g.isWreck && (g.hp === undefined || g.hp > 0)) {
+      if (isAllyCombatUnit(g.type) && g.ownerId === state.userId && !g.isWreck && (g.hp === undefined || g.hp > 0) && !isInStadiumZone(g.lat, g.lng, 0)) {
         const dg = distMeters(lat, lng, g.lat, g.lng);
         if (dg <= bestD) { bestD = dg; best = { kind: "guard", guard: g, lat: g.lat, lng: g.lng }; }
       }
@@ -7651,6 +7653,8 @@ export function initMyWorld() {
         } else if (!isMine) {
           // 경비병 상태 분리: 평시 방어(aiRole="guard", isSiegeMode=false) vs 공성 출격(aiRole="siege", isSiegeMode=true)
           if (s.homeLat === undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
+          // 🏟️ 초소가 경기장 안이면 경기장 밖으로 옮김 (v0.224)
+          if (isInStadiumZone(s.homeLat, s.homeLng, 10)) { const ph = pushOutsideStadiumZone(s.homeLat, s.homeLng, 20); s.homeLat = ph.lat; s.homeLng = ph.lng; }
           const enemySiegeMode = Boolean(s.isSiegeMode);
           s.aiRole = enemySiegeMode ? "siege" : "guard";
           s.returningHome = false;
@@ -7685,8 +7689,8 @@ export function initMyWorld() {
               const nextLat = s.lat + (foe.lat - s.lat) * ratio;
               const nextLng = s.lng + (foe.lng - s.lng) * ratio;
               const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
-              if (!enemySiegeMode && nextTileKey !== ownTileKey) {
-                // 영지 경계선 도달 시 즉시 추격 중단 및 초소 복귀
+              if ((!enemySiegeMode && nextTileKey !== ownTileKey) || isInStadiumZone(nextLat, nextLng, 0)) {
+                // 영지 경계선 도달 시 즉시 추격 중단 및 초소 복귀 · 🏟️ 경기장 안으로는 들어가지 않음 (v0.224)
                 s.aggro = false;
               } else {
                 s.dir = getMoveDirection(foe.lat - s.lat, foe.lng - s.lng);
