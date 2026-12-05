@@ -5587,6 +5587,29 @@ export function initMyWorld() {
     moveValkyrieTo(e.latlng.lat, e.latlng.lng);
   });
 
+  // 👑 관리자 전용: 지도 아무 곳이나 우클릭(모바일 길게 누르기)하면 해당 지점으로 즉시 순간이동(워프)!
+  function adminInstantWarpTo(lat, lng, label = "") {
+    if (!state.isAdmin || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    state.pos.lat = lat;
+    state.pos.lng = lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    map.setView([lat, lng], Math.max(map.getZoom(), 15));
+    ensurePlayerMarker();
+    playerMarker.setLatLng([lat, lng]);
+    ensureSurroundingTerritories(lat, lng);
+    updateBannerDefault();
+    SFX.conquer();
+    spawnBurst(lat, lng, "#facc15", 95);
+    showBanner(`⚡ [ADMIN 워프] ${label ? `[${label}] ` : ""}(${lat.toFixed(4)}, ${lng.toFixed(4)}) 위치로 즉시 이동했습니다!`, 4200, "ok");
+  }
+
+  map.on("contextmenu", (e) => {
+    if (!state.isAdmin || dupSessionBlocked || !state.player?.created) return;
+    if (e.originalEvent) e.originalEvent.preventDefault();
+    adminInstantWarpTo(e.latlng.lat, e.latlng.lng, "지정 위치");
+  });
+
   // ============================================================
   // Skills & Quick Attack
   // ============================================================
@@ -8241,12 +8264,20 @@ export function initMyWorld() {
           const allOwned = Object.values(state.territories).filter((t) => t.ownerId);
           return `
             <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
-              <div style="font-weight:900;color:#fde047;margin-bottom:6px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
+              <div style="font-weight:900;color:#fde047;margin-bottom:4px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
+              <div style="font-size:11px;color:#7dd3fc;margin-bottom:6px;">💡 <strong>지정 장소 즉시 워프:</strong> 지도 아무 곳이나 <strong>우클릭(모바일 길게 누르기)</strong> 또는 아래 검색·좌표·즐겨찾기 클릭!</div>
               <div style="display:flex;gap:6px;margin-bottom:6px;">
-                <input type="text" id="adminPlaceSearchInput" class="input-box" placeholder="🔍 지명·도시·영지 검색 (예: 미국 시카고, 서울 강남, S1)" autocomplete="off" style="margin-bottom:0;flex:1;min-height:38px;padding:6px 10px;font-size:13px;" />
+                <input type="text" id="adminPlaceSearchInput" class="input-box" placeholder="🔍 도시·영지·좌표 (예: 미국 시카고, 41.878,-87.629)" autocomplete="off" style="margin-bottom:0;flex:1;min-height:38px;padding:6px 10px;font-size:13px;" />
                 <button class="m-mini" id="adminPlaceSearchBtn" type="button" style="min-height:38px;padding:0 12px;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#bae6fd;">🔍 검색</button>
               </div>
               <div id="adminPlaceSearchResults" style="display:none;margin-bottom:8px;"></div>
+              <div style="margin-bottom:8px;padding:7px 8px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(250,204,21,0.28);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                  <span style="font-size:11px;font-weight:800;color:#fde047;">📌 지정 장소 즐겨찾기 워프</span>
+                  <button class="m-mini" id="adminSaveBookmarkBtn" type="button" style="padding:3px 8px;font-size:11px;">+ 현재 위치 저장</button>
+                </div>
+                <div id="adminBookmarksWrap" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+              </div>
               <div style="display:flex;gap:6px;margin-bottom:6px;">
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
                 <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙 내 영지 생성(T1)</button>
@@ -8338,13 +8369,82 @@ export function initMyWorld() {
       };
     }
 
+    const ADMIN_BM_KEY = "onetoria_myworld_admin_bookmarks_v1";
+    const loadAdminBookmarks = () => {
+      try {
+        const arr = JSON.parse(localStorage.getItem(ADMIN_BM_KEY) || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) { return []; }
+    };
+    const saveAdminBookmarks = (arr) => {
+      try { localStorage.setItem(ADMIN_BM_KEY, JSON.stringify(arr.slice(0, 24))); } catch (_) {}
+    };
+    const renderAdminBookmarks = () => {
+      const wrap = $("adminBookmarksWrap");
+      if (!wrap) return;
+      const list = loadAdminBookmarks();
+      if (list.length === 0) {
+        wrap.innerHTML = `<span style="font-size:11px;color:#94a3b8;">저장된 장소가 없습니다. 원하는 곳에서 [+ 현재 위치 저장]을 눌러 1클릭 워프 목록을 만드세요!</span>`;
+        return;
+      }
+      wrap.innerHTML = list.map((bm, i) => `
+        <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(30,41,59,0.92);border:1px solid rgba(56,189,248,0.45);font-size:11px;">
+          <button type="button" data-bm-warp="${i}" style="background:none;border:none;color:#e0f2fe;font-weight:800;cursor:pointer;padding:0;">⚡ ${bm.name}</button>
+          <button type="button" data-bm-del="${i}" style="background:none;border:none;color:#f87171;font-weight:900;cursor:pointer;padding:0 2px;" title="삭제">✕</button>
+        </span>
+      `).join("");
+      wrap.querySelectorAll("[data-bm-warp]").forEach((b) => {
+        b.onclick = () => {
+          const item = loadAdminBookmarks()[Number(b.dataset.bmWarp)];
+          if (!item) return;
+          $("empireModal").classList.remove("open");
+          adminInstantWarpTo(Number(item.lat), Number(item.lng), item.name);
+        };
+      });
+      wrap.querySelectorAll("[data-bm-del]").forEach((b) => {
+        b.onclick = () => {
+          const arr = loadAdminBookmarks();
+          arr.splice(Number(b.dataset.bmDel), 1);
+          saveAdminBookmarks(arr);
+          renderAdminBookmarks();
+        };
+      });
+    };
+    renderAdminBookmarks();
+    const saveBmBtn = $("adminSaveBookmarkBtn");
+    if (saveBmBtn && state.isAdmin) {
+      saveBmBtn.onclick = () => {
+        const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+        const defName = state.territories[curTk]?.cityName || `지점 ${loadAdminBookmarks().length + 1}`;
+        const name = prompt("저장할 장소 이름을 입력하세요 (예: 미국 시카고, 하노이 본진):", defName);
+        if (!name || !name.trim()) return;
+        const arr = loadAdminBookmarks();
+        arr.unshift({ name: name.trim().slice(0, 18), lat: state.pos.lat, lng: state.pos.lng });
+        saveAdminBookmarks(arr);
+        renderAdminBookmarks();
+        SFX.click();
+        showBanner(`📌 [${name.trim()}] 지정 장소 즐겨찾기에 저장했습니다!`, 3500, "ok");
+      };
+    }
+
     const adminPlaceSearchBtn = $("adminPlaceSearchBtn");
     const adminPlaceSearchInput = $("adminPlaceSearchInput");
     const adminPlaceSearchResults = $("adminPlaceSearchResults");
     const runAdminPlaceSearch = async () => {
       if (!state.isAdmin || !adminPlaceSearchInput || !adminPlaceSearchResults) return;
       const q = adminPlaceSearchInput.value.trim();
-      if (!q) return notifyError("검색할 지명·도시·영지 이름을 입력하세요! (예: 미국 시카고, 서울, S1)");
+      if (!q) return notifyError("검색할 지명·도시·좌표를 입력하세요! (예: 미국 시카고, 41.8781, -87.6298)");
+      // 0) "위도, 경도" 직접 입력 시 즉시 워프!
+      const coordMatch = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]+\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = Number(coordMatch[1]);
+        const lng = Number(coordMatch[2]);
+        if (lat >= -85 && lat <= 85 && lng >= -180 && lng <= 180) {
+          $("empireModal").classList.remove("open");
+          adminInstantWarpTo(lat, lng, "지정 좌표");
+          return;
+        }
+      }
       const ql = q.toLowerCase();
       adminPlaceSearchResults.style.display = "block";
       adminPlaceSearchResults.innerHTML = `<div class="info-box" style="margin-bottom:0;">🔍 "${q}" 전 세계 지명·영지 검색 중...</div>`;
