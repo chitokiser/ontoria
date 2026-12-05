@@ -1566,6 +1566,7 @@ export function initMyWorld() {
         return;
       }
       state.cloudHasChar = Boolean(cloudRow?.char_name);
+      state.authEmail = userEmail;
 
       if (cloudRow && typeof cloudRow.gold_balance === "number") {
         state.gpBalance = Math.max(0, Number(cloudRow.gold_balance));
@@ -1682,7 +1683,12 @@ export function initMyWorld() {
       syncWorldBossState(false);
       syncMyGuildState(false);
       syncActiveWarDeclarations();
-    } catch (_) {}
+    } catch (err) {
+      // v0.180: 계정 동기화 도중 오류가 나면 조용히 넘어가 "캐릭터 없음"으로 오인 → 생성 화면이 뜨던 경로 차단
+      console.warn("[MyWorld] 계정 캐릭터 동기화 오류:", err);
+      state.authSyncError = String(err?.message || err || "알 수 없는 오류");
+      if (state.authenticated && !state.player?.created) state.cloudLoadFailed = true;
+    }
   }
 
   // ============================================================
@@ -10375,7 +10381,7 @@ export function initMyWorld() {
         if (dupSessionBlocked) return;
         if (state.cloudLoadFailed) {
           if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 다시 시도"; }
-          if (msgEl) msgEl.innerHTML = `<span style="color:#fca5a5;"><strong>☁️ 계정 캐릭터를 불러오지 못했습니다.</strong></span><br><br>네트워크 상태를 확인한 뒤 다시 시도해 주세요.<br>기존 캐릭터는 서버에 안전하게 보관되어 있습니다.`;
+          if (msgEl) msgEl.innerHTML = `<span style="color:#fca5a5;"><strong>☁️ 계정 캐릭터를 불러오지 못했습니다.</strong></span><br><br>네트워크 상태를 확인한 뒤 다시 시도해 주세요.<br>기존 캐릭터는 서버에 안전하게 보관되어 있습니다.${state.authSyncError ? `<br><span style="font-size:12px;color:#94a3b8;">오류: ${escHtmlMarket(state.authSyncError)}</span>` : ""}`;
           state.cloudLoadFailed = false;
           return;
         }
@@ -10408,6 +10414,33 @@ export function initMyWorld() {
               try { localStorage.setItem("onetoria_after_login", JSON.stringify({ url: "/games/worldmap.html", at: Date.now() })); } catch (_) {}
               const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin } });
               if (error) notifyError(`Google 로그인 오류: ${error.message}`);
+            };
+          }
+          return;
+        }
+
+        // v0.180: 서버에 캐릭터가 없는 계정이면 바로 생성 화면을 띄우지 않고 "어느 계정으로 로그인했는지" 먼저 보여 줌
+        //         (휴대폰에서 다른 구글 계정으로 로그인해 놓고 캐릭터가 사라졌다고 오해하는 경우 방지)
+        if (!state.player?.created && !state.newCharConfirmed) {
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 다시 확인"; }
+          if (msgEl) {
+            const btnCss = "display:block;width:100%;text-align:center;padding:12px;border-radius:10px;font-weight:900;border:0;margin-bottom:8px;";
+            msgEl.innerHTML = `
+              <strong style="color:#fde68a;">🆕 이 계정에는 마이월드 캐릭터가 없습니다</strong><br><br>
+              로그인 계정: <strong style="color:#7dd3fc;">${escHtmlMarket(state.authEmail || "(알 수 없음)")}</strong><br>
+              <span style="color:#94a3b8;font-size:12px;">PC 등 다른 기기에서 만든 캐릭터가 있다면, 그 캐릭터를 만든 <strong>같은 계정</strong>으로 로그인했는지 확인해 주세요.</span>
+              ${state.authSyncError ? `<br><span style="color:#fca5a5;font-size:12px;">동기화 오류: ${escHtmlMarket(state.authSyncError)}</span>` : ""}<br><br>
+              <button type="button" id="gateSwitchAcctBtn" style="${btnCss}background:#fff;color:#1f2937;">🔄 다른 계정으로 로그인</button>
+              <button type="button" id="gateNewCharBtn" style="${btnCss}background:linear-gradient(135deg,#ffe07d,#f5c542);color:#1a1205;">✨ 이 계정으로 새 캐릭터 만들기</button>`;
+            $("gateSwitchAcctBtn").onclick = async () => {
+              try { await supabase?.auth.signOut(); } catch (_) {}
+              try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+              location.reload();
+            };
+            $("gateNewCharBtn").onclick = () => {
+              state.newCharConfirmed = true;
+              $("gpsGateModal").classList.remove("open");
+              openCharCreateModal();
             };
           }
           return;
