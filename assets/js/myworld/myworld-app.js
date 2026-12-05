@@ -700,11 +700,12 @@ export function initMyWorld() {
   }
 
   const ownerFlagCache = new Map(); // owner_id → { preset, image, at }
+  const OWNER_FLAG_CACHE_TTL_MS = 10 * 60 * 1000; // 10분 캐시 (Supabase Egress 절감)
   async function refreshOwnerFlagCache(ownerIds) {
     if (!supabase) return;
     const now = Date.now();
     const need = Array.from(new Set((ownerIds || []).filter((id) => id && id !== state.userId && /^[0-9a-f-]{36}$/i.test(String(id)))))
-      .filter((id) => !ownerFlagCache.has(id) || now - ownerFlagCache.get(id).at > 30000);
+      .filter((id) => !ownerFlagCache.has(id) || now - ownerFlagCache.get(id).at > OWNER_FLAG_CACHE_TTL_MS);
     if (need.length === 0) return;
     try {
       for (let i = 0; i < need.length; i += 80) {
@@ -718,34 +719,42 @@ export function initMyWorld() {
   async function syncPublicTerritoriesAndAlerts() {
     if (!supabase) return;
     try {
-      // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화 (비로그인/최초 접속 유저도 기존 영주 영지를 100% 동일하게 표시!)
+      // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화
+      // ⚡ Supabase Egress 95%+ 절감 (v0.177):
+      //    - 대용량 Base64 `flag_image`를 영지 행마다 반복 다운로드하지 않고 `ownerFlagCache`(유저당 1회·10분 캐시)로 대체!
+      //    - 전체 조회가 250건 미만이면 이미 전 영지가 포함되므로 중복 `localRes` 조회 생략!
+      const TERR_SELECT_COLS = "tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset";
       const activeTileArr = Array.from(getActiveTileKeys());
-      const [globalRes, localRes] = await Promise.all([
-        supabase
+      const globalRes = await supabase
+        .from("myworld_territories")
+        .select(TERR_SELECT_COLS)
+        .not("owner_id", "is", null)
+        .limit(250);
+      let localRes = { data: [] };
+      if ((globalRes?.data?.length || 0) >= 250 && activeTileArr.length > 0) {
+        localRes = await supabase
           .from("myworld_territories")
-          .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
-          .not("owner_id", "is", null)
-          .limit(250),
-        activeTileArr.length > 0
-          ? supabase
-              .from("myworld_territories")
-              .select("tile_key, x, y, z, owner_id, owner_name, city_name, is_capital, terrain_type, tier, castle_level, castle_hp, castle_max_hp, flag_preset, flag_image")
-              .in("tile_key", activeTileArr)
-              .not("owner_id", "is", null)
-          : Promise.resolve({ data: [] })
-      ]);
+          .select(TERR_SELECT_COLS)
+          .in("tile_key", activeTileArr)
+          .not("owner_id", "is", null);
+      }
       const pubTerrMap = new Map();
       (globalRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
       (localRes?.data || []).forEach((r) => pubTerrMap.set(r.tile_key, r));
       const pubTerrs = Array.from(pubTerrMap.values());
-      // 🚩 상대 영주 깃발: 영주 본인 프로필(myworld_players)의 최신 깃발을 우선 적용 (v0.168)
-      //    — 깃발을 바꾸면 프로필에는 바로 저장되지만 영지 행에는 늦게/누락 반영되는 경우가 있어 다른 유저 화면에서 옛 깃발이 보이던 문제
+      // 🚩 상대 영주 깃발: 영주 본인 프로필(myworld_players) 10분 캐시 우선 적용
       await refreshOwnerFlagCache(pubTerrs.map((r) => r.owner_id));
       pubTerrs.forEach((r) => {
-        const of = ownerFlagCache.get(r.owner_id);
-        if (of && !of.none && r.owner_id !== state.userId) {
-          r.flag_preset = of.preset || r.flag_preset;
-          r.flag_image = of.image || null;
+        if (r.owner_id === state.userId) {
+          r.flag_image = state.player?.flagImage || null;
+        } else {
+          const of = ownerFlagCache.get(r.owner_id);
+          if (of && !of.none) {
+            r.flag_preset = of.preset || r.flag_preset;
+            r.flag_image = of.image || null;
+          } else {
+            r.flag_image = state.territories[r.tile_key]?.flagImage || null;
+          }
         }
       });
 
@@ -1105,12 +1114,13 @@ export function initMyWorld() {
 
   async function syncLiveMultiplayerPresence(force = false, forceHp = false) {
     if (!state.authenticated || !supabase || !state.player?.created) return;
+    if (document.hidden && !force && !forceHp) return; // 백그라운드 탭 트래픽(Egress) 절감
     const now = Date.now();
     const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 1;
     const hpChanged = lastPresenceHp === null || Math.abs(Math.round(state.player.hp) - lastPresenceHp) > 2;
     const hasOthers = state.otherPlayers.length > 0;
-    // 주변에 다른 유저가 없고 정지 상태이면 4.5초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
-    if (!force && !forceHp && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 4500) return;
+    // 주변에 다른 유저가 없고 정지 상태이면 10초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
+    if (!force && !forceHp && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 10000) return;
 
     lastPresencePushAt = now;
     lastPresenceLat = state.pos.lat;
@@ -6252,8 +6262,10 @@ export function initMyWorld() {
   }
 
   // Economy Income & Monster Respawn Tick (every 10 seconds)
+  let economyTickCount = 0;
   function economyTick() {
     if (dupSessionBlocked || !state.player?.created) return;
+    economyTickCount += 1;
     const inc = calcIncomePerMinute(state, state.userId);
     if (inc.gpPerMin > 0 || inc.goldPerMin > 0) {
       const gpAdd = Math.max(1, Math.round(inc.gpPerMin / 6));
@@ -6263,16 +6275,23 @@ export function initMyWorld() {
       floatText(state.pos.lat, state.pos.lng, `+${gpAdd} 골드`, "#fde047");
     }
 
-    // 60초 주기 DB 골드 저장 + 10초 주기 실시간 멀티플레이어·글로벌거래소·월드보스 레이드 동기화
+    // 60초 주기 DB 골드 저장 + 분산 폴링(Egress 95%+ 절감 · 백그라운드 탭 일시중지)
     flushGpDeltaToDb(false);
-    syncPublicTerritoriesAndAlerts();
-    fetchGlobalMarketListings(true);
-    syncWorldBossState(true);
-    checkScheduledWorldBossSpawn();
-    syncSeasonBoard(false);
-    syncBountyBoard(false);
-    syncActiveWarDeclarations();
-    if (state.authenticated && supabase) {
+    const isHidden = Boolean(document.hidden);
+    if (!isHidden) {
+      if (economyTickCount % 3 === 0) syncPublicTerritoriesAndAlerts(); // 30초 주기 (변경 시 Realtime 즉시 반영)
+      if (economyTickCount % 3 === 1) {
+        syncWorldBossState(true);
+        syncActiveWarDeclarations();
+      }
+      if (economyTickCount % 6 === 2) { // 60초 주기 (모달 열 때도 즉시 갱신)
+        fetchGlobalMarketListings(true);
+        syncSeasonBoard(false);
+        syncBountyBoard(false);
+      }
+      checkScheduledWorldBossSpawn();
+    }
+    if (economyTickCount % 3 === 0 && state.authenticated && supabase) {
       supabase.rpc("myworld_heartbeat_session", { p_session_token: MY_TAB_ID }).then(({ data }) => {
         if (data && data.kicked) {
           activateDuplicateBlock("⛔ 다른 기기/창에서 동일 계정으로 접속하여 현재 창이 자동 종료되었습니다!");
