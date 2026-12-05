@@ -134,7 +134,7 @@ const CONSUMABLES = [
   { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "사망 시 10개로 제자리 부활." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
-  { key: "protectScroll", name: "보호 주문서", icon: "protect_scroll", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
+  { key: "protectScroll", name: "보호 주문서", icon: "protect_scroll", desc: "인챈트 실패 시 장비 파괴를 막습니다. (단, 강화 수치는 +0으로 초기화)" },
   { key: "soulshot", name: "정령탄", icon: "terraclash_token", desc: "공격 시 1개 소모 · 피해 ×1.5." },
   { key: "arrow", name: "화살", icon: "iron_arrow", desc: "활 장착 시 1발씩 소모." },
   { key: "mapFragment", name: "보물 지도 조각", icon: "map_fragment", desc: "펼치면 반경 1km 안 어딘가에 보물이 묻힙니다. (🗺️ 버튼)" }

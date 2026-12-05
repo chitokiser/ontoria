@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=12";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -50,7 +50,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=skill1";
+} from "./rpg-system.js?v=skill2";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -4770,8 +4770,8 @@ export function initMyWorld() {
       if (!start) return "주변에 등장할 자리가 없습니다 (물·성 안전지대)";
       const path = null;
       const atk = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()).atk;
-      // v0.195: 너무 빨리 털려서 재미없음 → 평타 약 30대 분량 (금화가 여러 번 나눠 쏟아짐)
-      const hp = Math.max(20000, Math.round(atk * 30));
+      // v0.200: 웬만해선 못 부숨(평타 약 150대 분량) → 맞을 때마다·달릴 때마다 금화·아이템이 조금씩 떨어지는 게 핵심 재미
+      const hp = Math.max(120000, Math.round(atk * 150));
       const tpl = { ...TREASURE_CART_TPL, hp };
       const t = Date.now();
       const m = {
@@ -4782,7 +4782,7 @@ export function initMyWorld() {
         aggro: false, siegeAggro: false, dead: false,
         expiresAt: t + TREASURE_CART_LIFE_MS, lastTick: t, lastTauntAt: t,
         path, pathIdx: 0, onRoad: Boolean(path), routing: false,
-        coinPool: 2400 + Math.floor(Math.random() * 1000), spilled: 0, spillCount: 0
+        coinPool: 3000 + Math.floor(Math.random() * 1200), lastTrickleAt: t, lastSpillAt: 0, spilled: 0, spillCount: 0
       };
       state.monsters.push(m);
       createMonsterMarker(m);
@@ -4841,26 +4841,37 @@ export function initMyWorld() {
     m.tileKey = latLngToTile(m.lat, m.lng, TILE_ZOOM).key;
   }
 
-  function spillTreasureCoins(m, lost) {
+  // v0.200: 수레는 웬만해선 못 부수는 대신, 맞을 때마다·달리는 동안 금화와 아이템을 "조금씩" 흘림
+  //  - 피격(0.35초에 1번까지): 금화 30~80 + 18% 확률 아이템 / 도주 중(플레이어 70m 안): 3.5초마다 금화 15~35 + 6% 아이템
+  function rollTreasureCartItem() {
+    const r = Math.random();
+    if (r < 0.5) return { kind: "cons", key: "hpPotion", qty: 1 + (Math.random() < 0.4 ? 1 : 0) };
+    if (r < 0.68) return { kind: "cons", key: "soulshot", qty: 20 };
+    if (r < 0.8) return { kind: "cons", key: "arrow", qty: 20 };
+    if (r < 0.9) return { kind: "cons", key: "weaponScroll", qty: 1 };
+    if (r < 0.98) return { kind: "cons", key: "armorScroll", qty: 1 };
+    return { kind: "cons", key: "mapFragment", qty: 1 };
+  }
+
+  function spillTreasureCoins(m, lost, trickle = false) {
     const remainPool = m.coinPool - m.spilled;
-    if (remainPool <= 0) return;
-    let coins = Math.round(m.coinPool * (lost / m.maxHp) * (0.85 + Math.random() * 0.3));
-    coins = Math.min(remainPool, Math.max(60, coins));
+    const coins = remainPool > 0 ? Math.min(remainPool, trickle ? 15 + Math.floor(Math.random() * 21) : 30 + Math.floor(Math.random() * 51)) : 0;
+    const entries = [];
+    if (coins > 0) entries.push({ kind: "gold", key: "gold", qty: coins });
+    const item = Math.random() < (trickle ? 0.06 : 0.18) ? rollTreasureCartItem() : null;
+    if (item) {
+      // 지도 조각은 보유 한도를 넘지 않게
+      if (item.key === "mapFragment" && Math.floor(state.player?.consumables?.mapFragment || 0) >= TMAP_MAX_HOLD) item.key = "hpPotion";
+      entries.push(item);
+    }
+    if (!entries.length) return;
     m.spilled += coins;
     m.spillCount += 1;
-    const piles = coins >= 420 ? 3 : coins >= 160 ? 2 : 1;
-    const entries = [];
-    let left = coins;
-    for (let i = 0; i < piles; i++) {
-      const q = i === piles - 1 ? left : Math.round(coins / piles);
-      left -= q;
-      entries.push({ kind: "gold", key: "gold", qty: q });
-    }
     spawnGroundLoot(m.lat, m.lng, entries, { ttlMs: TREASURE_CART_COIN_TTL_MS, from: "보물 수레" });
     SFX.coin();
-    spawnBurst(m.lat, m.lng, "#facc15", 26);
-    floatText(m.lat, m.lng, `🪙 금화 ${coins.toLocaleString()}개 와르르!`, "#fde047");
-    if (m.spillCount === 1) showBanner("🪙 수레에서 금화가 쏟아졌습니다! F 키(🖐️ 줍기)로 주우면서 계속 쫓아가세요!", 3800, "ok");
+    if (!trickle) spawnBurst(m.lat, m.lng, "#facc15", 14);
+    floatText(m.lat, m.lng, `🪙${coins ? ` ${coins}` : ""}${item ? " 🎁" : ""}${trickle ? " 짤랑~" : " 와르르!"}`, "#fde047");
+    if (m.spillCount === 1) showBanner("🪙 수레에서 금화와 물건이 조금씩 떨어집니다! 계속 때리고 쫓아가며 F 키(🖐️ 줍기)로 주우세요!", 4200, "ok");
   }
 
   function tickTreasureCart(m, mk, now) {
@@ -4885,9 +4896,12 @@ export function initMyWorld() {
     }
     // 피해를 입은 만큼 금화를 흘림 (평타·스킬·소환 유닛 등 모든 피해 경로 감지) + 잠깐 휘청
     if (m.hp < m.lastHp) {
-      spillTreasureCoins(m, m.lastHp - m.hp);
+      if (now - (m.lastSpillAt || 0) >= 350) { // 소환 유닛·광역 스킬 연타에도 0.35초에 1번만 흘림
+        m.lastSpillAt = now;
+        spillTreasureCoins(m, m.lastHp - m.hp);
+      }
       m.lastHp = m.hp;
-      m.frozenUntil = Math.max(m.frozenUntil, now + 300);
+      m.frozenUntil = Math.max(m.frozenUntil, now + 250);
     }
     const plate = mk?.getElement()?.querySelector(".wm-name-plate");
     if (plate) {
@@ -4903,6 +4917,11 @@ export function initMyWorld() {
         advanceTreasureCart(m, ((kmh * 1000) / 3600) * 0.09);
         if (mk) mk.setLatLng([m.lat, m.lng]);
         if (now > m.animUntil) m.anim = "walk";
+        // 쫓기는 동안 덜컹거리며 금화가 조금씩 흘러내림
+        if (d < 70 && now - (m.lastTrickleAt || 0) >= 3500) {
+          m.lastTrickleAt = now;
+          spillTreasureCoins(m, 0, true);
+        }
       } else {
         if (now > m.animUntil) m.anim = "idle";
         if (now - m.lastTauntAt > 6000) {
@@ -5127,14 +5146,14 @@ export function initMyWorld() {
     const txt = btn.querySelector(".tmap-txt");
     if (!h) {
       btn.className = btn.className.replace(/\blv\d\b/g, "").trim();
-      if (txt) txt.textContent = `📜 지도 조각 ×${held}`;
+      if (txt) txt.textContent = `보물지도 조각 ×${held} · 펼치기`;
       return;
     }
     const now = Date.now();
     const d = distMeters(state.pos.lat, state.pos.lng, h.lat, h.lng);
     const band = getTreasureBand(d);
     btn.className = `${btn.className.replace(/\blv\d\b/g, "").trim()} lv${band.lv}`;
-    if (txt) txt.textContent = band.lv >= 6 ? "🌋 바로 여기! ⛏️ G" : band.txt;
+    if (txt) txt.textContent = band.lv >= 6 ? "🌋 바로 여기! ⛏️ 파기" : `보물지도 · ${band.txt}`;
     // 추세: 8m 이상 움직였을 때만 판정
     if (h.lastDist == null) h.lastDist = d;
     if (Math.abs(d - h.lastDist) >= 8 && now - tmapLastTrendAt > 1500) {
@@ -5311,11 +5330,25 @@ export function initMyWorld() {
     if (tm.hunt && getTreasureBand(distMeters(state.pos.lat, state.pos.lng, tm.hunt.lat, tm.hunt.lng)).lv >= 6) { digForTreasure(); return; }
     openTreasureMapModal();
   };
-  if ($("tmapCloseBtn")) $("tmapCloseBtn").onclick = () => $("tmapModal")?.classList.remove("open");
+  if ($("tmapCloseBtn")) $("tmapCloseBtn").onclick = () => {
+    $("tmapModal")?.classList.remove("open");
+    if (ensureTreasureMapState().hunt && !state.tmapCloseHintShown) {
+      state.tmapCloseHintShown = true;
+      showBanner("🗺️ 지도는 화면 오른쪽 아래 [🗺️ 보물지도] 버튼(또는 M 키 · 🎯 미션 > 🗺️ 보물찾기)으로 언제든 다시 펼칠 수 있어요!", 5000, "ok");
+    }
+  };
   window.addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    if (e.key === "m" || e.key === "M" || e.key === "ㅡ" || e.code === "KeyM") {
+      const tmS = ensureTreasureMapState();
+      if (!tmS.hunt && !(state.player?.consumables?.mapFragment > 0)) return;
+      e.preventDefault();
+      if ($("tmapModal")?.classList.contains("open")) $("tmapModal").classList.remove("open");
+      else openTreasureMapModal();
+      return;
+    }
     if (e.key === "g" || e.key === "G" || e.key === "ㅎ" || e.code === "KeyG") {
       if (!ensureTreasureMapState().hunt) return;
       e.preventDefault();
@@ -8472,12 +8505,12 @@ export function initMyWorld() {
           <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
             <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900골드)</button>
             <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900골드)</button>
-            <button class="m-mini" id="buyProtectBtn" title="인챈트 실패 시 장비 파괴를 막는 희귀 주문서 · 하루 1장 한정">✨ 보호서+1 (20,000골드 · 하루 1장)</button>
+            <button class="m-mini" id="buyProtectBtn" title="인챈트 실패 시 장비 파괴를 막고 강화만 +0으로 초기화하는 희귀 주문서 · 하루 1장 한정">✨ 보호서+1 (20,000골드 · 하루 1장)</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
-            <input type="checkbox" id="useProtectChk" ${(state.useProtectPref ?? true) ? "checked" : ""} /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 (보호 주문서 1장 소모 · 안전 구간은 소모 안 함)
+            <input type="checkbox" id="useProtectChk" ${(state.useProtectPref ?? true) ? "checked" : ""} /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 — <strong>강화는 +0으로 초기화</strong> (보호서 1장 소모 · 안전 구간 미소모)
           </label>
-          <div style="font-size:0.72rem;color:#fca5a5;margin-top:4px;">⚠️ 안전 인챈트: <strong>무기 +5 / 갑옷 +3</strong>까지 100% 성공 · 초과 시 실패하면 장비가 영구 파괴됩니다!</div>
+          <div style="font-size:0.72rem;color:#fca5a5;margin-top:4px;">⚠️ 안전 인챈트: <strong>무기 +5 / 갑옷 +3</strong>까지 100% 성공 · 초과 시 실패하면 장비 영구 파괴 (보호서 사용 시 장비 유지 · +0 초기화)</div>
         </div>
         <div id="enchantResultMsg" class="enchant-msg"></div>
         ${p.inventory.map((item) => {

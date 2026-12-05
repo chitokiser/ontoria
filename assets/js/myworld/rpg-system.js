@@ -528,12 +528,16 @@ export function attemptEnchant(player, itemUid, gpBalance, useProtect = false) {
     };
   }
 
+  // 보호 주문서 사용 시: 장비 파괴(증발)는 막되 강화 수치는 +0으로 초기화!
+  const prevLv = item.enchant || 0;
+  item.enchant = 0;
   return {
     ok: true,
     success: false,
     destroyed: false,
-    newLevel: item.enchant || 0,
+    resetToZero: true,
+    newLevel: 0,
     gpSpent: info.gpCost,
-    msg: `🛡️ 강화 실패! 보호 주문서로 [${meta.name} +${item.enchant || 0}]의 파괴를 막았습니다.`
+    msg: `🛡️ 강화 실패! 보호 주문서로 [${meta.name}]의 파괴는 막았으나 강화가 +${prevLv} → +0으로 초기화되었습니다.`
   };
 }
