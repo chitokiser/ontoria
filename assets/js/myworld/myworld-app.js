@@ -7395,9 +7395,9 @@ export function initMyWorld() {
         p.hp = dd.maxHp;
         p.mp = dd.maxMp;
         state.player = p;
-        startWorldAfterChar();
         saveLocal();
         syncProfileToSupabase();
+        startWorldAfterChar(true);
         return true;
       }
     });
@@ -11141,7 +11141,7 @@ export function initMyWorld() {
   // Boot Sequence (필수 GPS 위치 허용 게이트 통과 후 게임 시작)
   // ============================================================
   let gameStarted = false;
-  async function startWorldAfterChar() {
+  async function startWorldAfterChar(isFreshCharCreate = false) {
     if (gameStarted) return;
     gameStarted = true;
     ensurePlayerMarker();
@@ -11150,6 +11150,31 @@ export function initMyWorld() {
     // 최초 접속/게스트 유저라도 기존 영주의 영지·성 레벨·타워·시설을 먼저 불러온 뒤 렌더링!
     await syncPublicTerritoriesAndAlerts();
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+
+    // 👑 신규 캐릭터 생성 직후: 처음 접속한 GPS 영지에 주인이 없으면 즉시 그곳의 첫 영주(수도)로 자동 등극!
+    if (isFreshCharCreate) {
+      const myOwnedCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+      const startKey = state.gps.tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      const startTerr = state.territories[startKey];
+      if (myOwnedCnt === 0 && startTerr && startTerr.ownerId === null) {
+        let serverAlreadyOwned = false;
+        if (supabase) {
+          try {
+            const { data: chk } = await supabase
+              .from("myworld_territories")
+              .select("owner_id")
+              .eq("tile_key", startKey)
+              .maybeSingle();
+            if (chk && chk.owner_id) serverAlreadyOwned = true;
+          } catch (_) {}
+        }
+        if (!serverAlreadyOwned) {
+          await completeConquest(startKey);
+          showBanner(`👑 축하합니다! 미개척지 [${startKey}]의 첫 영주(수도)가 되었습니다! (기본 돈나무 5그루 · 금광 1개 자동 설치)`, 6500, "ok");
+        }
+      }
+    }
+
     renderAllStructures();
     updateHUD();
     updateBannerDefault();
