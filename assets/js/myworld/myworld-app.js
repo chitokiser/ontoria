@@ -1511,6 +1511,89 @@ export function initMyWorld() {
     }
   }
 
+  function broadcastRaidBossStrike(toLat, toLng, dmg) {
+    if (!siegeLiveChannel || !state.authenticated || !state.userId || !activeWorldBoss) return;
+    try {
+      siegeLiveChannel.send({
+        type: "broadcast",
+        event: "boss_fire",
+        payload: {
+          uid: state.userId,
+          fromLat: Number(activeWorldBoss.lat),
+          fromLng: Number(activeWorldBoss.lng),
+          toLat: Number(toLat),
+          toLng: Number(toLng),
+          dmg: Math.round(dmg || 0)
+        }
+      });
+    } catch (_) {}
+  }
+
+  function handleRemoteBossFire(payload) {
+    if (!payload || payload.uid === state.userId) return;
+    if (!Number.isFinite(payload.fromLat) || !Number.isFinite(payload.toLat)) return;
+    const center = map.getCenter();
+    if (distMeters(center.lat, center.lng, payload.toLat, payload.toLng) > 900) return;
+    setWorldBossAnim("attack", 650);
+    const a = map.latLngToContainerPoint([payload.fromLat, payload.fromLng]);
+    const b2 = map.latLngToContainerPoint([payload.toLat, payload.toLng]);
+    const proj = document.createElement("div");
+    proj.className = "cannon-proj";
+    proj.style.cssText = `left:${a.x}px;top:${a.y}px;background:radial-gradient(circle,#fef08a,#ef4444 65%,#7f1d1d);box-shadow:0 0 14px #ef4444;`;
+    map.getContainer().appendChild(proj);
+    requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b2.x}px`; proj.style.top = `${b2.y}px`; }));
+    setTimeout(() => {
+      proj.remove();
+      spawnBurst(payload.toLat, payload.toLng, "#ef4444", 95);
+      if (payload.dmg > 0) floatText(payload.toLat, payload.toLng, `🐉보스 -${Number(payload.dmg).toLocaleString()}`, "#fb7185");
+    }, 420);
+  }
+
+  let lastRaidBossSiegeAtkAt = 0;
+  function tickRaidBossAttackSiegeUnits() {
+    if (!activeWorldBoss || activeWorldBoss.status !== "active" || activeWorldBoss.lat == null || activeWorldBoss.lng == null) return;
+    const now = Date.now();
+    if (now - lastRaidBossSiegeAtkAt < 2600) return;
+    const startMs = activeWorldBoss.raid_starts_at ? new Date(activeWorldBoss.raid_starts_at).getTime() : 0;
+    if (startMs > now) return;
+
+    // 보스 반경 95m 이내에서 교전 중인 내 소환 공성 병기·경비대(생존 상태) 탐색
+    const targets = state.structures
+      .filter((s) =>
+        s.summoned && !s.isWreck && !s.isAiDefense
+        && (s.type === "CATAPULT" || s.type === "MOBILE_CANNON" || s.type === "GUARD")
+        && (s.ownerId === state.userId || state.territories[s.tileKey]?.ownerId === state.userId)
+        && Number.isFinite(s.lat) && Number.isFinite(s.lng)
+        && distMeters(s.lat, s.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 95
+      )
+      .sort((a, b) => distMeters(a.lat, a.lng, activeWorldBoss.lat, activeWorldBoss.lng) - distMeters(b.lat, b.lng, activeWorldBoss.lat, activeWorldBoss.lng));
+    if (targets.length === 0) return;
+
+    lastRaidBossSiegeAtkAt = now;
+    // 주 타겟 1기 + 35% 확률로 인접 공성 병기 1기 추가 광역 화염 포격
+    const hitList = targets.length > 1 && Math.random() < 0.35 ? targets.slice(0, 2) : targets.slice(0, 1);
+    const bossRawDmg = Math.round((activeWorldBoss.atk || 3200) * 0.35);
+    setWorldBossAnim("attack", 680);
+
+    hitList.forEach((u) => {
+      const uLat = u.lat, uLng = u.lng;
+      broadcastRaidBossStrike(uLat, uLng, Math.round(bossRawDmg * 0.85));
+      const a = map.latLngToContainerPoint([activeWorldBoss.lat, activeWorldBoss.lng]);
+      const b2 = map.latLngToContainerPoint([uLat, uLng]);
+      const proj = document.createElement("div");
+      proj.className = "cannon-proj";
+      proj.style.cssText = `left:${a.x}px;top:${a.y}px;background:radial-gradient(circle,#fef08a,#ef4444 65%,#7f1d1d);box-shadow:0 0 14px #ef4444;`;
+      map.getContainer().appendChild(proj);
+      requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b2.x}px`; proj.style.top = `${b2.y}px`; }));
+      SFX.cannon();
+      setTimeout(() => {
+        proj.remove();
+        spawnBurst(uLat, uLng, "#ef4444", 95);
+        if (!u.isWreck) hurtAllyGuard(u, bossRawDmg, "🐉보스");
+      }, 420);
+    });
+  }
+
   function tickRemoteSummonedUnits() {
     const now = Date.now();
     for (const [key, entry] of remoteSummonedUnits) {
@@ -1967,6 +2050,7 @@ export function initMyWorld() {
           .channel("myworld_siege_live", { config: { broadcast: { self: false } } })
           .on("broadcast", { event: "summoned_units" }, ({ payload }) => handleRemoteSummonedUnits(payload))
           .on("broadcast", { event: "unit_fire" }, ({ payload }) => handleRemoteUnitFire(payload))
+          .on("broadcast", { event: "boss_fire" }, ({ payload }) => handleRemoteBossFire(payload))
           .subscribe();
       }
       fetchGlobalMarketListings(false);
@@ -4005,6 +4089,7 @@ export function initMyWorld() {
         showBanner(`🔧 [${spec.name} Lv.${gs.level}]이(가) 1차 파손되었습니다! 완파 전에 클릭해서 수리하면 다시 사용할 수 있습니다.`, 5000);
         renderSingleStructure(guard);
         saveLocal();
+        scheduleBroadcastMySummonedUnits(true);
       }
       return;
     }
@@ -10566,10 +10651,21 @@ export function initMyWorld() {
     floatText(activeWorldBoss.lat, activeWorldBoss.lng, `${shot.usedSoulshot ? "⚡" : ""}${isCrit ? "CRIT! " : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
 
     setWorldBossAnim("hit", 320);
-    // 보스 반격 (35% 확률 광역 브레스)
+    // 보스 반격 (35% 확률 광역 브레스 — 플레이어 + 반경 75m 내 소환 공성 병기 동시 피격)
     if (Math.random() < 0.35) {
       setTimeout(() => setWorldBossAnim("attack", 700), 330);
       hurtPlayer(Math.round((activeWorldBoss.atk || 3200) * 0.45), `🐉 ${activeWorldBoss.boss_name}`, { category: "hit", lat: activeWorldBoss.lat, lng: activeWorldBoss.lng });
+      const nearSiege = state.structures.filter((s) =>
+        s.summoned && !s.isWreck && !s.isAiDefense
+        && (s.type === "CATAPULT" || s.type === "MOBILE_CANNON" || s.type === "GUARD")
+        && (s.ownerId === state.userId || state.territories[s.tileKey]?.ownerId === state.userId)
+        && distMeters(s.lat, s.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 75
+      ).slice(0, 2);
+      const breathDmg = Math.round((activeWorldBoss.atk || 3200) * 0.22);
+      nearSiege.forEach((u) => {
+        spawnBurst(u.lat, u.lng, "#f97316", 80);
+        hurtAllyGuard(u, breathDmg, "🔥브레스");
+      });
     }
 
     const { data, error } = await supabase.rpc("myworld_hit_world_boss", {
@@ -11884,6 +11980,7 @@ export function initMyWorld() {
       syncLiveMultiplayerPresence(false);
       broadcastMySummonedUnits(false);
       tickRemoteSummonedUnits();
+      tickRaidBossAttackSiegeUnits();
     }, 1500);
   }
 
