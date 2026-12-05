@@ -10543,6 +10543,17 @@ export function initMyWorld() {
   $("alertJumpBtn").onclick = () => {
     $("alertModal").classList.remove("open");
     if (!alertModalTileKey) return;
+    if (alertModalWarpOpts?.isStarterWelcome) {
+      const t = state.territories[alertModalTileKey];
+      if (t?.bounds) {
+        const cLat = t.castleLat ?? t.bounds.centerLat;
+        const cLng = t.castleLng ?? t.bounds.centerLng;
+        map.setView([cLat, cLng], 17, { animate: true });
+        spawnBurst(cLat, cLng, "#facc15", 140);
+        SFX.conquer();
+      }
+      return;
+    }
     if (alertModalWarpOpts?.isGuildWarp) {
       warpToGuildTerritory(alertModalTileKey, alertModalWarpOpts.lat ?? null, alertModalWarpOpts.lng ?? null, {
         isSiegeRally: Boolean(alertModalWarpOpts.isSiegeRally),
@@ -13056,6 +13067,7 @@ export function initMyWorld() {
 
     // 👑 신규 캐릭터 생성 직후: 서버 원자적 RPC(myworld_claim_starter_ai_tile)로
     //    주인이 없는(owner_id IS NULL) 가장 가까운 순수 AI T1 영지만 수도 점령! (타 유저 영지 절대 침범 불가)
+    let justClaimedStarter = false;
     if (isFreshCharCreate) {
       const myOwnedCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
       const startKey = state.gps.tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -13127,11 +13139,32 @@ export function initMyWorld() {
                   await syncStructureStateToDb(st);
                 }
                 saveLocal();
-                if (claimedKey !== startKey) {
-                  showBanner(`👑 접속 위치에 기존 영주가 있어 가장 가까운 빈 AI T1 영지 [${claimedKey}]를 자동으로 수도 점령했습니다! (기본 돈나무 5그루 · 금광 1개 설치)`, 7000, "ok");
-                } else {
-                  showBanner(`👑 축하합니다! 빈 AI T1 영지 [${claimedKey}]의 첫 영주(수도)가 되었습니다! (기본 돈나무 5그루 · 금광 1개 설치)`, 6500, "ok");
-                }
+                justClaimedStarter = true;
+                SFX.enchantOk();
+                launchEnchantFireworks(`👑 [${state.player?.charName || "영주"}] 첫 수도 영지 등극!!`);
+                spawnBurst(cLat, cLng, "#facc15", 130);
+                const movedNote = claimedKey !== startKey
+                  ? `<div style="margin:6px 0;padding:7px 9px;border-radius:8px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);font-size:11.5px;color:#bae6fd;">📍 접속 위치에 이미 다른 영주가 있어, 가장 가까운 빈 <strong>AI T1 영지(<code>${claimedKey}</code>)</strong>에 수도를 세워 드렸습니다!</div>`
+                  : `<div style="margin:6px 0;font-size:12px;color:#bae6fd;">📍 현재 위치 <strong><code>${claimedKey}</code></strong>의 첫 영주(수도)가 되었습니다!</div>`;
+                showTerritoryAlertModal(
+                  "👑 축하합니다! 내 영지(수도)가 생성되었습니다!",
+                  `<div style="line-height:1.6;">` +
+                  `<strong>${escHtmlMarket(state.player?.charName || "영주")}</strong>님, 마이월드에 오신 것을 환영합니다!` +
+                  `${movedNote}` +
+                  `<div style="margin:8px 0;padding:9px 10px;border-radius:10px;background:rgba(250,204,21,0.12);border:1px solid rgba(250,204,21,0.45);font-size:12px;">` +
+                  `<div style="font-weight:900;color:#fde047;margin-bottom:4px;">🎁 내 수도 성 주변에 기본 지급된 시설</div>` +
+                  `• <strong>🏰 내 수도 성 (Lv.1)</strong> — 성을 클릭하면 <strong>즉시 워프 · 영지 관리 · 업그레이드</strong> 가능<br>` +
+                  `• <strong>🌳 돈나무 5그루</strong> — 신규 돈나무가 심어질 때마다 자동 성장 (클릭해서 수확)<br>` +
+                  `• <strong>⛏️ 금광 1개</strong> — 광부가 자동으로 골드를 채굴해 성으로 납품` +
+                  `</div>` +
+                  `<div style="font-size:11.5px;color:#cbd5e1;">` +
+                  `💡 <strong>초보자 첫 걸음:</strong> 주변 몬스터를 눌러 사냥하고, 우측 <strong>🎯 미션</strong>과 좌상단 <strong>? 도우미</strong>에서 보상·공략을 확인하세요!` +
+                  `</div>` +
+                  `</div>`,
+                  claimedKey,
+                  { isStarterWelcome: true, btnLabel: "🏰 내 수도 성 확인하고 모험 시작!" }
+                );
+                showBanner(`👑 축하합니다! 내 수도 영지 [${claimedKey}]가 생성되었습니다! (돈나무 5그루 · 금광 1개 자동 설치)`, 8000, "ok");
               }
             }
           }
@@ -13142,7 +13175,7 @@ export function initMyWorld() {
     renderAllStructures();
     updateHUD();
     updateBannerDefault();
-    if (isInGpsLocalBuff()) {
+    if (!justClaimedStarter && isInGpsLocalBuff()) {
       showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
     }
     setTimeout(() => announceRetentionOnLogin(), 4200);
