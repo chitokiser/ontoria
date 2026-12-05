@@ -309,8 +309,13 @@ export function calcMineRates(mineStruct) {
   return { maxRes, remRes, miners, perMinerDailyGp, totalDailyGp, gpPerMin };
 }
 
+function isOwnedOrInMyTerritory(state, s, myOwnerId) {
+  if (!s || s.isAiDefense) return false;
+  return s.ownerId === myOwnerId || state.territories?.[s.tileKey]?.ownerId === myOwnerId;
+}
+
 export function hireMinerOnMine(state, structId, myOwnerId) {
-  const s = state.structures.find((x) => x.id === structId && x.type === "MINE" && x.ownerId === myOwnerId);
+  const s = state.structures.find((x) => x.id === structId && x.type === "MINE" && isOwnedOrInMyTerritory(state, x, myOwnerId));
   if (!s) return { ok: false, error: "내 금광을 찾을 수 없습니다." };
   const cur = s.miners || 1;
   if (cur >= MAX_MINERS_PER_MINE) return { ok: false, error: `광부는 금광당 최대 ${MAX_MINERS_PER_MINE}명까지 고용할 수 있습니다.` };
@@ -442,7 +447,7 @@ export function upgradeGuardById(state, structId, myOwnerId) {
 }
 
 export function deleteStructureById(state, structId, myOwnerId) {
-  const idx = state.structures.findIndex((x) => x.id === structId && x.ownerId === myOwnerId);
+  const idx = state.structures.findIndex((x) => x.id === structId && isOwnedOrInMyTerritory(state, x, myOwnerId));
   if (idx === -1) return { ok: false, error: "내 시설물만 삭제할 수 있습니다." };
   const [removed] = state.structures.splice(idx, 1);
   return { ok: true, removed };
@@ -653,7 +658,7 @@ export function getTreeHarvestValueGp(tree, globalTreeCount, globalTreePoolPerTr
 }
 
 export function harvestMoneyTreeById(state, structId, myOwnerId) {
-  const idx = state.structures.findIndex((x) => x.id === structId && x.type === "TREE" && x.ownerId === myOwnerId);
+  const idx = state.structures.findIndex((x) => x.id === structId && x.type === "TREE" && isOwnedOrInMyTerritory(state, x, myOwnerId));
   if (idx === -1) return { ok: false, error: "수확할 내 돈나무를 찾을 수 없습니다." };
   const s = state.structures[idx];
   const info = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);

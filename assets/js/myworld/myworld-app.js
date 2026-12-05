@@ -902,14 +902,17 @@ export function initMyWorld() {
         }
         if (structFailed) pubStructs = null;
         if (Array.isArray(pubStructs)) {
-          // 기존 DB 동기화 타 유저 시설 갱신
+          // 기존 DB 동기화 타 유저 시설 갱신 (내 영지 안의 이전 영주 시설은 즉시 내 소유로 귀속!)
           state.structures = state.structures.filter((s) => !s.fromDbRemote);
+          const tilesToClaim = new Set();
           pubStructs.forEach((row) => {
-            if (!state.structures.some((x) => x.id === row.id)) {
+            const inMyTerr = Boolean(state.territories[row.tile_key]?.ownerId === state.userId);
+            if (!state.structures.some((x) => x.id === row.id || x.dbId === row.id)) {
               state.structures.push({
                 id: row.id,
+                dbId: row.id,
                 tileKey: row.tile_key,
-                ownerId: row.owner_id,
+                ownerId: inMyTerr ? state.userId : row.owner_id,
                 type: row.struct_type,
                 lat: row.lat,
                 lng: row.lng,
@@ -920,10 +923,18 @@ export function initMyWorld() {
                 reserveMaxGp: row.reserve_max_gp,
                 reserveRemainGp: row.reserve_remain_gp,
                 miners: row.miners || 1,
-                fromDbRemote: true
+                fromDbRemote: !inMyTerr
               });
             }
+            if (inMyTerr && row.owner_id !== state.userId) {
+              tilesToClaim.add(row.tile_key);
+            }
           });
+          if (state.authenticated && supabase && tilesToClaim.size > 0) {
+            tilesToClaim.forEach((tk) => {
+              supabase.rpc("myworld_claim_territory_structures", { p_tile_key: tk }).catch(() => {});
+            });
+          }
           renderAllStructures();
         }
       }
@@ -3306,7 +3317,17 @@ export function initMyWorld() {
   }
 
   function onStructureClick(s) {
-    const isEnemyDefense = s.ownerId !== state.userId && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD");
+    // 내 영지 안에 있는 모든 시설(이전 영주가 심은 돈나무·금광·타워 포함)은 전부 내 소유!
+    const inMyTerr = Boolean(s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId && !s.isAiDefense);
+    if (inMyTerr && s.ownerId !== state.userId) {
+      s.ownerId = state.userId;
+      s.fromDbRemote = false;
+      if (state.authenticated && supabase) {
+        supabase.rpc("myworld_claim_territory_structures", { p_tile_key: s.tileKey }).catch(() => {});
+      }
+    }
+
+    const isEnemyDefense = s.ownerId !== state.userId && !inMyTerr && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD");
     if (isEnemyDefense) {
       const d = distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng);
       const atkRange = getPlayerAttackRangeM();
@@ -3320,7 +3341,7 @@ export function initMyWorld() {
       return;
     }
 
-    if (s.ownerId === state.userId) {
+    if (s.ownerId === state.userId || inMyTerr) {
       openStructureDetailModal(s);
       return;
     }
@@ -4398,6 +4419,13 @@ export function initMyWorld() {
         if (waterPaths.length && isPointInWater(waterPaths, c.lat, c.lng, 25)) continue;
         if (isInsideCastleSafeZone(c.lat, c.lng, CASTLE_SAFE_RADIUS_M)) continue;
         spawn = c;
+      }
+      // 캐슬 안전지대(100m) 안에서 강제 소환(또는 테스트) 시 안전지대 바로 바깥(114m)에 스폰!
+      if (!spawn && force) {
+        ang = Math.random() * Math.PI * 2;
+        const rawC = offsetLatLng(p0.lat, p0.lng, ang, 30);
+        const pushed = pushOutsideCastleSafeZone(rawC.lat, rawC.lng, tileKey, CASTLE_SAFE_RADIUS_M + 14);
+        spawn = { lat: pushed.lat, lng: pushed.lng };
       }
       if (!spawn) return;
       // 근처 도로 위에서 출발: 경로 첫 점(도로에 스냅된 점)이 너무 멀지 않으면 그 자리에서 등장
