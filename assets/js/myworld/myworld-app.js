@@ -2185,7 +2185,8 @@ export function initMyWorld() {
 
     // 2. 플레이어가 진입하지 않은 미점령 타일의 몬스터는 제거하여 DOM/CPU 리소스 절약
     state.monsters = state.monsters.filter((m) => {
-      const keep = m.tileKey === playerTileKey;
+      // 도주형 이벤트 몬스터(황금 고블린·보물 수레)는 타일 경계를 넘나들어도 유지
+      const keep = m.tileKey === playerTileKey || m.treasureCart || m.goldGoblin;
       if (!keep) {
         const mk = monsterMarkers.get(m.id);
         if (mk) map.removeLayer(mk);
@@ -3926,7 +3927,7 @@ export function initMyWorld() {
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
     const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
     if (img.getAttribute("src") !== url) img.src = url;
-    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}`;
+    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}`;
     img.style.transform = m.flip ? "scaleX(-1)" : "";
     hpFill.style.width = `${pct}%`;
   }
@@ -3944,8 +3945,8 @@ export function initMyWorld() {
       html: `
         <div class="wm-marker">
           <div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
-          <div class="wm-name-plate t${m.tpl.tier}${m.goldGoblin ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>
+          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
+          <div class="wm-name-plate t${m.tpl.tier}${(m.goldGoblin || m.treasureCart) ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>
         </div>
       `,
       iconSize: [m.tpl.size + 24, m.tpl.size + 26],
@@ -4088,7 +4089,9 @@ export function initMyWorld() {
             <button class="m-mini ${claimed ? "eq" : ""}" data-claim-gg="${q.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : `${pct}%`}</button>
           </div>`;
       }).join("")}
+      ${renderTreasureCartQuestHtml()}
     `;
+    bindTreasureCartQuestButtons(body);
     body.querySelectorAll("[data-claim-gg]").forEach((btn) => {
       btn.onclick = () => {
         const q = defs.find((x) => x.id === btn.dataset.claimGg);
@@ -4222,10 +4225,357 @@ export function initMyWorld() {
     floatText(m.lat, m.lng, `💰+${gold.toLocaleString()} 💎+${stones}`, "#fde047");
     showBanner(`💰 황금 고블린 포획! +${gold.toLocaleString()} 골드 · 💎마정석 +${stones} · ❤️물약 +30${bonusScroll ? " · ✨보호 주문서 +1" : ""} (누적 ${gg.caught}마리 · 🎯 미션 > 🌟 황금 고블린)`, 6500, "ok");
     addCombatLog({ category: "kill", icon: "💰", title: "황금 고블린 포획!", detail: `+${gold.toLocaleString()} 골드 · 💎+${stones}`, lat: m.lat, lng: m.lng });
+    // 🛒 동료가 금화 수레를 끌고 도망! (쿨다운 안이면 등장하지 않음)
+    if (Date.now() - lastTreasureCartAt >= TREASURE_CART_COOLDOWN_MS && Math.random() < TREASURE_CART_AFTER_GOBLIN_CHANCE) {
+      setTimeout(() => maybeSpawnTreasureCart(null, true, "황금 고블린의 동료가 금화 수레를 끌고"), 2600);
+    }
   }
   if (typeof window !== "undefined") {
     window.__spawnGoldGoblin = () => { if (state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost") maybeSpawnGoldGoblin(null, true); };
   }
+
+  // ============================================================
+  // 🛒 보물 고블린 수레 (적용자: Claude · v0.184)
+  //  - 황금 고블린의 동료가 금화 수레를 끌고 "실제 도로"를 따라 도망침 (OSRM 도보/차도 경로 → 실패 시 들판 도주)
+  //  - 출현: 일반 몬스터 처치 시 2.5% (6분 쿨다운) · 황금 고블린을 잡으면 30% 확률로 동료 수레가 등장
+  //  - 플레이어 70m 안: 시속 12km로 도주(도보로 따라잡을 수 있음) · 140m 밖: 멈춰서 놀림(쫓아오라고)
+  //  - 때릴 때마다 입힌 피해 비율만큼 금화가 바닥에 쏟아짐 → F 키(🖐️ 줍기)로 주워야 골드 획득 (3분 보관)
+  //  - 수레 파괴 = "수레째 털기": 골드 대박 + 금화 더미 + 💎마정석 1~2 (+4% ✨보호 주문서)
+  //  - 60초 안에 못 털면 골목으로 사라짐 (이미 흘린 금화는 그대로 남음)
+  //  - 스프라이트: Quaternius Tribal 고블린 + KayKit 수레·금화·보물상자 (CC0) Blender 렌더
+  // ============================================================
+  const TREASURE_CART_CHANCE = 0.025;
+  const TREASURE_CART_AFTER_GOBLIN_CHANCE = 0.3;
+  const TREASURE_CART_COOLDOWN_MS = 6 * 60 * 1000;
+  const TREASURE_CART_LIFE_MS = 60 * 1000;
+  const TREASURE_CART_COIN_TTL_MS = 3 * 60 * 1000;
+  const TREASURE_CART_TPL = {
+    tier: 1, name: "💰 보물 고블린 수레", hp: 3000, atk: 0, def: 0, exp: 900, gold: 0, gp: 0, size: 96,
+    path: "../assets/images/worldmap/monsters/q3d/treasure_cart/", pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 8 }, attack: { prefix: "idle_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  };
+  let lastTreasureCartAt = 0;
+  let treasureCartSpawning = false;
+
+  function ensureTreasureCartQuest() {
+    const ms = ensureMissionState();
+    if (!ms.treasureCart) ms.treasureCart = { looted: 0, escaped: 0, coins: 0, best: null, claimed: {} };
+    if (!ms.treasureCart.claimed) ms.treasureCart.claimed = {};
+    return ms.treasureCart;
+  }
+
+  function getTreasureCartQuestDefs() {
+    return [
+      { id: "tc_1", goal: 1, title: "첫 보물 수레 털기", rewardTxt: "+1,500 골드 · 📜×2 · 🛡️×2", gp: 1500, exp: 400, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "tc_5", goal: 5, title: "수레 강도", rewardTxt: "+5,000 골드 · 📜×4 · 🛡️×4", gp: 5000, exp: 1200, items: { weaponScroll: 4, armorScroll: 4 } },
+      { id: "tc_12", goal: 12, title: "고블린 상단의 악몽", rewardTxt: "+12,000 골드 · 📜×8 · 🛡️×8 · ✨보호서×1", gp: 12000, exp: 3000, items: { weaponScroll: 8, armorScroll: 8, protectScroll: 1 } }
+    ];
+  }
+
+  function renderTreasureCartQuestHtml() {
+    const tc = ensureTreasureCartQuest();
+    const live = state.monsters.find((x) => x.treasureCart && !x.dead);
+    return `
+      <div class="info-box" style="margin-top:12px;border-color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(120,53,15,0.18));">
+        <strong style="color:#fdba74;">🛒 보물 고블린 수레</strong><br>
+        <span style="color:#ffedd5;">황금 고블린의 동료가 <strong>금화 수레</strong>를 끌고 <strong>근처 실제 도로</strong>를 따라 도망칩니다.
+        <strong>때릴 때마다 금화가 바닥에 쏟아지니 F 키(🖐️ 줍기)로 주우세요.</strong> 끝까지 쫓아가 수레를 부수면 <strong>수레째 털기</strong> 대박!
+        멀리 떨어지면 수레가 멈춰서 놀리니, 걸어서(또는 말 타고) 쫓아가세요. 황금 고블린을 잡으면 동료 수레가 나타나기도 합니다.</span>
+        ${live ? `<div style="margin-top:6px;color:#fca5a5;font-weight:900;">⏱️ 지금 보물 수레 도주 중! 남은 시간 ${Math.max(0, Math.ceil((live.expiresAt - Date.now()) / 1000))}초</div>` : ""}
+      </div>
+      <div class="info-box" style="text-align:center;">
+        🛒 털어낸 수레 <strong style="color:#fdba74;">${tc.looted}</strong>대 · 놓친 수레 ${tc.escaped}대 · 주운 금화 ${Number(tc.coins || 0).toLocaleString()}${tc.best ? ` · 최고 대박 ${Number(tc.best).toLocaleString()} 골드` : ""}
+      </div>
+      ${getTreasureCartQuestDefs().map((q) => {
+        const done = tc.looted >= q.goal;
+        const claimed = Boolean(tc.claimed[q.id]);
+        const pct = Math.min(100, Math.round((tc.looted / q.goal) * 100));
+        return `
+          <div class="gear-row" style="${done && !claimed ? "border-color:#f59e0b;background:rgba(245,158,11,0.14);" : ""}">
+            <div style="flex:1;min-width:0;">
+              <strong>🛒 ${q.title} (${Math.min(tc.looted, q.goal)}/${q.goal})</strong><br>
+              <small style="color:#fdba74;">보상: ${q.rewardTxt}</small>
+              <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:4px;margin-top:4px;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#f59e0b,#b45309);border-radius:4px;"></div></div>
+            </div>
+            <button class="m-mini ${claimed ? "eq" : ""}" data-claim-tc="${q.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : `${pct}%`}</button>
+          </div>`;
+      }).join("")}
+    `;
+  }
+
+  function bindTreasureCartQuestButtons(body) {
+    const tc = ensureTreasureCartQuest();
+    const defs = getTreasureCartQuestDefs();
+    body.querySelectorAll("[data-claim-tc]").forEach((btn) => {
+      btn.onclick = () => {
+        const q = defs.find((x) => x.id === btn.dataset.claimTc);
+        if (!q || tc.looted < q.goal || tc.claimed[q.id]) return;
+        tc.claimed[q.id] = true;
+        grantMissionReward(q.gp, q.exp, q.items, q.title);
+        openMissionModal("goblin");
+      };
+    });
+  }
+
+  function offsetLatLng(lat, lng, angRad, distM) {
+    return {
+      lat: lat + (Math.sin(angRad) * distM) / 111320,
+      lng: lng + (Math.cos(angRad) * distM) / (111320 * Math.cos((lat * Math.PI) / 180))
+    };
+  }
+
+  // 실제 도로 경로 (OSRM 공개 서버: 도보 → 차도 순) · 실패 시 null
+  async function fetchRoadRoute(fromLat, fromLng, toLat, toLng) {
+    const q = `${fromLng.toFixed(6)},${fromLat.toFixed(6)};${toLng.toFixed(6)},${toLat.toFixed(6)}?overview=full&geometries=geojson`;
+    const urls = [
+      `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${q}`,
+      `https://router.project-osrm.org/route/v1/driving/${q}`
+    ];
+    for (const u of urls) {
+      try {
+        const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const to = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+        const r = await fetch(u, ctl ? { signal: ctl.signal } : undefined);
+        if (to) clearTimeout(to);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const c = j?.routes?.[0]?.geometry?.coordinates;
+        if (Array.isArray(c) && c.length >= 2) return c.map(([lng, lat]) => ({ lat, lng }));
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  // 플레이어 반대쪽 400~500m 지점까지의 도로 경로를 (재)계산
+  async function planTreasureCartRoute(m) {
+    if (m.routing) return;
+    m.routing = true;
+    try {
+      const away = Math.atan2(m.lat - state.pos.lat, (m.lng - state.pos.lng) * Math.cos((m.lat * Math.PI) / 180));
+      const tgt = offsetLatLng(m.lat, m.lng, away + (Math.random() - 0.5) * 1.0, 400 + Math.random() * 120);
+      const route = await fetchRoadRoute(m.lat, m.lng, tgt.lat, tgt.lng);
+      if (m.dead) return;
+      if (route && distMeters(m.lat, m.lng, route[0].lat, route[0].lng) < 60) {
+        route.unshift({ lat: m.lat, lng: m.lng });
+        m.path = route;
+        m.pathIdx = 0;
+        m.onRoad = true;
+      } else if (!m.path) {
+        m.onRoad = false;
+      }
+    } finally {
+      m.routing = false;
+    }
+  }
+
+  async function maybeSpawnTreasureCart(killed, force = false, reason = "") {
+    const now = Date.now();
+    if (!force) {
+      if (killed?.tpl?.isBoss || killed?.treasureCart || killed?.goldGoblin) return;
+      if (now - lastTreasureCartAt < TREASURE_CART_COOLDOWN_MS) return;
+      if (state.monsters.some((x) => (x.goldGoblin || x.treasureCart) && !x.dead)) return;
+      if (Math.random() >= TREASURE_CART_CHANCE) return;
+    } else if (state.monsters.some((x) => x.treasureCart && !x.dead)) {
+      return;
+    }
+    if (treasureCartSpawning || !state.player?.created) return;
+    treasureCartSpawning = true;
+    lastTreasureCartAt = now;
+    try {
+      const p0 = { lat: state.pos.lat, lng: state.pos.lng };
+      const tileKey = latLngToTile(p0.lat, p0.lng, TILE_ZOOM).key;
+      const waterPaths = getCachedWaterPaths(tileKey);
+      let spawn = null, ang = 0;
+      for (let i = 0; i < 14 && !spawn; i++) {
+        ang = Math.random() * Math.PI * 2;
+        const c = offsetLatLng(p0.lat, p0.lng, ang, 26 + Math.random() * 10);
+        if (waterPaths.length && isPointInWater(waterPaths, c.lat, c.lng, 25)) continue;
+        if (isInsideCastleSafeZone(c.lat, c.lng, CASTLE_SAFE_RADIUS_M)) continue;
+        spawn = c;
+      }
+      if (!spawn) return;
+      // 근처 도로 위에서 출발: 경로 첫 점(도로에 스냅된 점)이 너무 멀지 않으면 그 자리에서 등장
+      const far = offsetLatLng(spawn.lat, spawn.lng, ang + (Math.random() - 0.5) * 0.8, 420 + Math.random() * 100);
+      const route = await fetchRoadRoute(spawn.lat, spawn.lng, far.lat, far.lng);
+      let start = spawn, path = null;
+      if (route) {
+        const snapD = distMeters(p0.lat, p0.lng, route[0].lat, route[0].lng);
+        if (snapD >= 12 && snapD <= 90 && !isInsideCastleSafeZone(route[0].lat, route[0].lng, CASTLE_SAFE_RADIUS_M)) {
+          start = route[0];
+          path = route;
+        }
+      }
+      if (state.isDead) return;
+      const atk = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()).atk;
+      const hp = Math.max(6000, Math.round(atk * 9));
+      const tpl = { ...TREASURE_CART_TPL, hp };
+      const t = Date.now();
+      const m = {
+        id: `tc_${t}_${Math.random().toString(36).slice(2, 6)}`,
+        tileKey: latLngToTile(start.lat, start.lng, TILE_ZOOM).key, tplKey: "treasure_cart", tpl, treasureCart: true,
+        lat: start.lat, lng: start.lng, homeLat: start.lat, homeLng: start.lng,
+        speedMult: 1, hp, maxHp: hp, lastHp: hp, anim: "walk", animUntil: 0, frozenUntil: 0, lastAtkAt: 0,
+        aggro: false, siegeAggro: false, dead: false,
+        expiresAt: t + TREASURE_CART_LIFE_MS, lastTick: t, lastTauntAt: t,
+        path, pathIdx: 0, onRoad: Boolean(path), routing: false,
+        coinPool: 1800 + Math.floor(Math.random() * 900), spilled: 0, spillCount: 0
+      };
+      state.monsters.push(m);
+      createMonsterMarker(m);
+      SFX.coin();
+      spawnBurst(m.lat, m.lng, "#f59e0b", 70);
+      floatText(m.lat, m.lng, "끼햐햐! 금화는 내 거다~!", "#fdba74");
+      showBanner(`🛒💰 ${reason || "보물 고블린 수레 출현!!"} ${path ? "도로를 따라" : "들판으로"} 도망칩니다 — 때리면 금화가 쏟아지고, 부수면 수레째 털 수 있어요! (60초)`, 6000, "ok");
+      addCombatLog({ category: "kill", icon: "🛒", title: "보물 고블린 수레 출현!", detail: "60초 안에 쫓아가서 털어버리세요", lat: m.lat, lng: m.lng });
+    } finally {
+      treasureCartSpawning = false;
+    }
+  }
+
+  // 경로를 따라 stepM 만큼 전진 (경로 끝 근처에서 다음 경로 미리 요청)
+  function advanceTreasureCart(m, stepM) {
+    const prevLng = m.lng;
+    if (m.path && m.onRoad) {
+      let left = stepM;
+      while (left > 0 && m.pathIdx < m.path.length - 1) {
+        const b = m.path[m.pathIdx + 1];
+        const seg = distMeters(m.lat, m.lng, b.lat, b.lng);
+        if (seg <= left || seg < 0.05) {
+          m.lat = b.lat; m.lng = b.lng; m.pathIdx += 1; left -= seg;
+        } else {
+          const k = left / seg;
+          m.lat += (b.lat - m.lat) * k;
+          m.lng += (b.lng - m.lng) * k;
+          left = 0;
+        }
+      }
+      if (m.path.length - 1 - m.pathIdx <= 3 && !m.routing) planTreasureCartRoute(m);
+      if (m.pathIdx >= m.path.length - 1 && !m.routing) { m.path = null; m.onRoad = false; }
+    } else {
+      // 도로 데이터가 없을 때: 플레이어 반대 방향으로 완만하게 휘며 도주
+      const kx = 111320 * Math.cos((m.lat * Math.PI) / 180);
+      let ax = (m.lng - state.pos.lng) * kx, ay = (m.lat - state.pos.lat) * 111320;
+      const len = Math.hypot(ax, ay) || 1;
+      ax /= len; ay /= len;
+      const w = Math.sin(Date.now() / 1400) * 0.35;
+      const nLat = m.lat + ((ay + -ax * w) * stepM) / 111320;
+      const nLng = m.lng + ((ax + ay * w) * stepM) / kx;
+      const waterPaths = getCachedWaterPaths(m.tileKey);
+      if (!isInsideCastleSafeZone(nLat, nLng, CASTLE_SAFE_RADIUS_M) && !(waterPaths.length && isPointInWater(waterPaths, nLat, nLng, 15))) {
+        m.lat = nLat; m.lng = nLng;
+      }
+      if (!m.routing && !m.noRouteUntil) {
+        m.noRouteUntil = Date.now() + 8000;
+        planTreasureCartRoute(m);
+      } else if (m.noRouteUntil && Date.now() > m.noRouteUntil) {
+        m.noRouteUntil = 0;
+      }
+    }
+    if (Math.abs(m.lng - prevLng) > 1e-9) m.flip = m.lng < prevLng;
+    m.tileKey = latLngToTile(m.lat, m.lng, TILE_ZOOM).key;
+  }
+
+  function spillTreasureCoins(m, lost) {
+    const remainPool = m.coinPool - m.spilled;
+    if (remainPool <= 0) return;
+    let coins = Math.round(m.coinPool * (lost / m.maxHp) * (0.85 + Math.random() * 0.3));
+    coins = Math.min(remainPool, Math.max(60, coins));
+    m.spilled += coins;
+    m.spillCount += 1;
+    const piles = coins >= 420 ? 3 : coins >= 160 ? 2 : 1;
+    const entries = [];
+    let left = coins;
+    for (let i = 0; i < piles; i++) {
+      const q = i === piles - 1 ? left : Math.round(coins / piles);
+      left -= q;
+      entries.push({ kind: "gold", key: "gold", qty: q });
+    }
+    spawnGroundLoot(m.lat, m.lng, entries, { ttlMs: TREASURE_CART_COIN_TTL_MS, from: "보물 수레" });
+    SFX.coin();
+    spawnBurst(m.lat, m.lng, "#facc15", 26);
+    floatText(m.lat, m.lng, `🪙 금화 ${coins.toLocaleString()}개 와르르!`, "#fde047");
+    if (m.spillCount === 1) showBanner("🪙 수레에서 금화가 쏟아졌습니다! F 키(🖐️ 줍기)로 주우면서 계속 쫓아가세요!", 3800, "ok");
+  }
+
+  function tickTreasureCart(m, mk, now) {
+    m.lastTick = now;
+    const remain = m.expiresAt - now;
+    if (remain <= 0) {
+      m.dead = true;
+      state.monsters = state.monsters.filter((x) => x.id !== m.id);
+      monsterMarkers.delete(m.id);
+      if (mk) {
+        const el = mk.getElement();
+        if (el) el.classList.add("gold-goblin-poof");
+        setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 520);
+      }
+      spawnBurst(m.lat, m.lng, "#d6d3d1", 40);
+      const tc = ensureTreasureCartQuest();
+      tc.escaped += 1;
+      if (state.pendingTarget?.id === m.id) state.pendingTarget = null;
+      showBanner(`💨 보물 수레가 골목으로 사라졌습니다...${m.spilled ? " 흘린 금화는 아직 바닥에 있어요! (F 키)" : " 다음엔 꼭 털어보세요!"}`, 4200);
+      saveLocal();
+      return;
+    }
+    // 피해를 입은 만큼 금화를 흘림 (평타·스킬·소환 유닛 등 모든 피해 경로 감지) + 잠깐 휘청
+    if (m.hp < m.lastHp) {
+      spillTreasureCoins(m, m.lastHp - m.hp);
+      m.lastHp = m.hp;
+      m.frozenUntil = Math.max(m.frozenUntil, now + 450);
+    }
+    const plate = mk?.getElement()?.querySelector(".wm-name-plate");
+    if (plate) {
+      const txt = `🛒 보물 수레 ⏱${Math.ceil(remain / 1000)}s`;
+      if (plate.textContent !== txt) plate.textContent = txt;
+      plate.classList.toggle("hurry", remain < 10000);
+    }
+    const d = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+    if (now >= m.frozenUntil) {
+      const kmh = d < 70 ? 12 : d < 140 ? 6 : 0; // 도보(약 20km/h)로 따라잡을 수 있는 속도
+      if (kmh > 0) {
+        // 플레이어 이동과 같은 90ms 틱 기준 보폭 (틱이 느려지는 기기에서도 추격 난이도 동일)
+        advanceTreasureCart(m, ((kmh * 1000) / 3600) * 0.09);
+        if (mk) mk.setLatLng([m.lat, m.lng]);
+        if (now > m.animUntil) m.anim = "walk";
+      } else {
+        if (now > m.animUntil) m.anim = "idle";
+        if (now - m.lastTauntAt > 6000) {
+          m.lastTauntAt = now;
+          const lines = ["헤헤~ 못 잡지?", "느림보 인간!", "금화는 내 거야~", "여기야 여기!"];
+          floatText(m.lat, m.lng, lines[Math.floor(Math.random() * lines.length)], "#fdba74");
+        }
+      }
+    }
+    if (mk) updateMonsterMarkerInPlace(m, mk);
+  }
+
+  function onTreasureCartLooted(m) {
+    const jackpot = 3500 + Math.floor(Math.random() * 2501);
+    const instant = Math.round(jackpot * 0.6);
+    const pile = jackpot - instant;
+    const stones = 1 + (Math.random() < 0.35 ? 1 : 0); // 💎 마정석은 귀하게
+    const bonusScroll = Math.random() < 0.04 ? 1 : 0; // ✨ 보호 주문서는 희귀
+    creditGp(instant, "myworld_treasure_cart", "보물 수레 털기");
+    const drops = [];
+    const n = 4;
+    for (let i = 0; i < n; i++) drops.push({ kind: "gold", key: "gold", qty: i === n - 1 ? pile - Math.round(pile / n) * (n - 1) : Math.round(pile / n) });
+    drops.push({ kind: "cons", key: "magicStone", qty: stones });
+    drops.push({ kind: "cons", key: "hpPotion", qty: 5 });
+    if (bonusScroll) drops.push({ kind: "cons", key: "protectScroll", qty: 1 });
+    spawnGroundLoot(m.lat, m.lng, drops, { ttlMs: TREASURE_CART_COIN_TTL_MS, from: "보물 수레" });
+    const tc = ensureTreasureCartQuest();
+    tc.looted += 1;
+    tc.best = Math.max(tc.best || 0, jackpot + (m.spilled || 0));
+    updateMissionBadge();
+    SFX.enchantOk();
+    spawnBurst(m.lat, m.lng, "#facc15", 180);
+    launchEnchantFireworks(`🛒 보물 수레째 털었다!! +${instant.toLocaleString()} 골드 + 금화 더미 💰`);
+    floatText(m.lat, m.lng, `🛒💰 +${instant.toLocaleString()} · 🪙${pile.toLocaleString()} 바닥에!`, "#fde047");
+    showBanner(`🛒 보물 수레 털기 성공! +${instant.toLocaleString()} 골드 즉시 · 🪙금화 ${pile.toLocaleString()} · 💎마정석 ${stones} · ❤️물약 5${bonusScroll ? " · ✨보호 주문서 1" : ""}이 바닥에 쏟아졌습니다 — F 키로 주우세요! (🎯 미션 > 🌟 황금 고블린)`, 7000, "ok");
+    addCombatLog({ category: "kill", icon: "🛒", title: "보물 수레 털기 성공!", detail: `+${instant.toLocaleString()} 골드 · 바닥 금화 ${pile.toLocaleString()} · 💎+${stones}`, lat: m.lat, lng: m.lng });
+  }
+  if (typeof window !== "undefined") {
+    window.__spawnTreasureCart = () => { if (state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost") maybeSpawnTreasureCart(null, true); };  }
 
   // ============================================================
   // 🎁 바닥 드롭 아이템 (Ground Loot) — 적용자: Claude (v0.152)
@@ -4256,6 +4606,7 @@ export function initMyWorld() {
   var groundLootMarkers = new Map();
 
   function groundLootLabel(g) {
+    if (g.kind === "gold") return `금화 ×${Number(g.qty || 0).toLocaleString()}`;
     if (g.kind === "gear") {
       const meta = ITEM_CATALOG[g.itemId];
       return `${meta?.name || "장비"}${g.enchant ? ` +${g.enchant}` : ""}`;
@@ -4264,11 +4615,13 @@ export function initMyWorld() {
   }
 
   function groundLootIcon(g) {
+    if (g.kind === "gold") return `${LOOT_ITEM_ROOT}coin_pile.webp`;
     if (g.kind === "gear") return getItemIconUrl(g.itemId) || `${LOOT_ITEM_ROOT}loot_bag.webp`;
     return `${LOOT_ITEM_ROOT}${LOOT_CONS_META[g.key]?.icon || "loot_bag"}.webp`;
   }
 
   function groundLootGlow(g) {
+    if (g.kind === "gold") return "#facc15";
     if (g.kind === "gear") return GRADE_GLOW[ITEM_CATALOG[g.itemId]?.grade] || "#e5e7eb";
     return LOOT_CONS_META[g.key]?.glow || "#fde68a";
   }
@@ -4300,7 +4653,7 @@ export function initMyWorld() {
   function renderGroundLootMarker(g, fresh = false) {
     if (!groundLoot.some((x) => x.id === g.id) || groundLootMarkers.has(g.id)) return;
     const glow = groundLootGlow(g);
-    const qty = g.kind === "cons" && g.qty > 1 ? `<span class="gl-qty">${g.qty}</span>` : "";
+    const qty = (g.kind === "cons" || g.kind === "gold") && g.qty > 1 ? `<span class="gl-qty">${g.qty}</span>` : "";
     const enc = g.kind === "gear" && g.enchant ? `<span class="gl-qty">+${g.enchant}</span>` : "";
     const icon = L.divIcon({
       className: "",
@@ -4351,17 +4704,27 @@ export function initMyWorld() {
     if (!Array.isArray(p.inventory)) p.inventory = [];
     const got = [];
     let bagFull = false;
+    let goldSum = 0;
     near.forEach((g, i) => {
       if (g.kind === "gear") {
         if (p.inventory.length >= GROUND_LOOT_BAG_LIMIT) { bagFull = true; return; }
         p.inventory.push({ uid: g.uid || `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, itemId: g.itemId, enchant: g.enchant || 0 });
+      } else if (g.kind === "gold") {
+        goldSum += g.qty; // 금화 더미는 합산해서 한 번에 지급
       } else {
         p.consumables[g.key] = (p.consumables[g.key] || 0) + g.qty;
       }
-      got.push(groundLootLabel(g));
+      if (g.kind !== "gold") got.push(groundLootLabel(g));
       spawnLootPickupFx(g, i);
       removeGroundLoot(g.id);
     });
+    if (goldSum > 0) {
+      creditGp(goldSum, "myworld_treasure_cart", "보물 수레 금화 줍기");
+      const tcq = ensureTreasureCartQuest();
+      tcq.coins = (tcq.coins || 0) + goldSum;
+      SFX.coin();
+      got.unshift(`🪙금화 ${goldSum.toLocaleString()}골드`);
+    }
     if (got.length) {
       SFX.drop();
       floatText(state.pos.lat, state.pos.lng, `🖐️ ${got.slice(0, 3).join(" · ")}${got.length > 3 ? ` 외 ${got.length - 3}` : ""}`, "#fde68a");
@@ -4536,7 +4899,8 @@ export function initMyWorld() {
     }
 
     if (m.goldGoblin) onGoldGoblinCaught(m);
-    else maybeSpawnGoldGoblin(m);
+    else if (m.treasureCart) onTreasureCartLooted(m);
+    else { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); }
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
@@ -6219,6 +6583,7 @@ export function initMyWorld() {
       }
       const mk = monsterMarkers.get(m.id);
       if (m.goldGoblin) { tickGoldGoblin(m, mk, now); return; }
+      if (m.treasureCart) { tickTreasureCart(m, mk, now); return; }
       if (m.homeLat === undefined) { m.homeLat = m.lat; m.homeLng = m.lng; }
 
       // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
@@ -7551,6 +7916,8 @@ export function initMyWorld() {
       });
     }
     const terr = state.territories[t.key];
+    // 관리자 영지 생성 시 신규 유저 배려를 위해 항상 기본 T1으로 생성! (추후 영지 관리에서 T1~T12 수정 가능)
+    terr.tier = 1;
     state.pos.lat = terr.castleLat ?? terr.bounds.centerLat;
     state.pos.lng = terr.castleLng ?? terr.bounds.centerLng;
     state.pos.targetLat = null;
@@ -7561,9 +7928,24 @@ export function initMyWorld() {
     if (terr.ownerId !== state.userId) {
       await completeConquest(t.key);
     }
+    terr.tier = 1;
+    // 기존 고티어 몬스터 정리 후 T1 몬스터로 갱신
+    state.monsters = state.monsters.filter((m) => {
+      if (m.tileKey !== t.key) return true;
+      const mk = monsterMarkers.get(m.id);
+      if (mk) map.removeLayer(mk);
+      monsterMarkers.delete(m.id);
+      return false;
+    });
+    ensureTileMonsters(t.key);
+    renderTerritoryTile(t.key);
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
     updateBannerDefault();
-    showBanner(`👑 [ADMIN] 세계 좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)})에 내 영지 [${t.key}]를 즉시 생성했습니다!`, 5000);
+    saveLocal();
+    if (state.authenticated && supabase) {
+      try { await supabase.rpc("myworld_admin_update_territory_tier", { p_tile_key: t.key, p_tier: 1 }); } catch (_) {}
+    }
+    showBanner(`👑 [ADMIN] 세계 좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)})에 T1 영지 [${t.key}]를 생성했습니다! (영지 관리에서 티어 수정·삭제 가능)`, 5000, "ok");
   }
 
   function openTerritoryModal(tileKey) {
@@ -7606,7 +7988,94 @@ export function initMyWorld() {
           <button class="m-mini" id="saveCityNameBtn" type="button" style="min-height:40px;padding:0 12px;">🏙️ 저장</button>
         </div>
       ` : ""}
+      ${state.isAdmin ? `
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(250,204,21,0.35);align-items:center;">
+          <span style="font-size:11px;font-weight:800;color:#fde047;">👑 ADMIN</span>
+          <select id="adminTierSelect" style="min-height:34px;padding:4px 8px;border-radius:8px;background:#0f172a;color:#fef08a;border:1px solid rgba(250,204,21,0.55);font-weight:800;font-size:12px;">
+            ${Array.from({ length: 12 }, (_, idx) => {
+              const lv = idx + 1;
+              return `<option value="${lv}" ${(terr.tier || 1) === lv ? "selected" : ""}>T${lv} 등급</option>`;
+            }).join("")}
+          </select>
+          <button class="m-mini" id="adminSetTierBtn" type="button" style="min-height:34px;">⚙️ 티어 변경</button>
+          <button class="m-mini" id="adminDeleteTerrBtn" type="button" style="min-height:34px;background:rgba(239,68,68,0.22);border-color:#ef4444;color:#fca5a5;">🗑️ 영지 삭제</button>
+        </div>
+      ` : ""}
     `;
+    const adminSetTierBtn = $("adminSetTierBtn");
+    if (adminSetTierBtn && state.isAdmin) {
+      adminSetTierBtn.onclick = async () => {
+        const nextTier = Math.max(1, Math.min(12, Number($("adminTierSelect")?.value || 1)));
+        terr.tier = nextTier;
+        if (terr.ownerId === null) {
+          terr.ownerName = `AI T${nextTier} 수비군`;
+          const hpByTier = [120000, 190000, 280000, 390000, 520000, 680000, 880000, 1120000, 1420000, 1780000, 2200000, 2800000];
+          terr.castleMaxHp = hpByTier[nextTier - 1] || 120000;
+          terr.castleHp = terr.castleMaxHp;
+          state.structures = state.structures.filter((s) => !(s.tileKey === curKey && s.isAiDefense));
+          seedAiCastleDefenses(state, terr, [], 0);
+        }
+        // 해당 영지 몬스터를 새 티어에 맞게 즉시 리스폰
+        state.monsters = state.monsters.filter((m) => {
+          if (m.tileKey !== curKey) return true;
+          const mk = monsterMarkers.get(m.id);
+          if (mk) map.removeLayer(mk);
+          monsterMarkers.delete(m.id);
+          return false;
+        });
+        ensureTileMonsters(curKey);
+        renderTerritoryTile(curKey);
+        renderAllStructures();
+        updateBannerDefault();
+        saveLocal();
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_admin_update_territory_tier", { p_tile_key: curKey, p_tier: nextTier }); } catch (_) {}
+        }
+        SFX.enchantOk();
+        showBanner(`👑 [ADMIN] 영지 [${curKey}] 티어를 T${nextTier}로 변경했습니다!`, 4000, "ok");
+        openTerritoryModal(curKey);
+      };
+    }
+    const adminDeleteTerrBtn = $("adminDeleteTerrBtn");
+    if (adminDeleteTerrBtn && state.isAdmin) {
+      adminDeleteTerrBtn.onclick = async () => {
+        if (!confirm(`👑 [ADMIN] 영지 [${curKey}]를 정말 삭제(초기화)할까요?\n소유권과 내부 시설물이 모두 제거됩니다.`)) return;
+        if (state.authenticated && supabase) {
+          try { await supabase.rpc("myworld_admin_reset_territory", { p_tile_key: curKey }); } catch (_) {}
+        }
+        // 로컬 시설물·몬스터·지도 레이어 정리
+        state.structures = state.structures.filter((s) => {
+          if (s.tileKey !== curKey) return true;
+          const ent = structMarkers.get(s.id);
+          if (ent) {
+            map.removeLayer(ent.marker);
+            if (ent.extraMarker) map.removeLayer(ent.extraMarker);
+            structMarkers.delete(s.id);
+          }
+          return false;
+        });
+        state.monsters = state.monsters.filter((m) => {
+          if (m.tileKey !== curKey) return true;
+          const mk = monsterMarkers.get(m.id);
+          if (mk) map.removeLayer(mk);
+          monsterMarkers.delete(m.id);
+          return false;
+        });
+        const layer = tileLayers.get(curKey);
+        if (layer) {
+          map.removeLayer(layer.rect);
+          if (layer.castleMarker) map.removeLayer(layer.castleMarker);
+          tileLayers.delete(curKey);
+        }
+        delete state.territories[curKey];
+        $("terrModal").classList.remove("open");
+        updateHUD();
+        updateBannerDefault();
+        saveLocal();
+        SFX.click();
+        showBanner(`🗑️ [ADMIN] 영지 [${curKey}]가 삭제(초기화)되었습니다!`, 4500, "ok");
+      };
+    }
     const saveCityBtn = $("saveCityNameBtn");
     if (saveCityBtn) {
       saveCityBtn.onclick = async () => {
