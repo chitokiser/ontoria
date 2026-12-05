@@ -341,11 +341,7 @@ export function initRelayStadium(ctx) {
         <div class="relay-jack">💰 이월 상금<br><b>${Number(st.jackpot || 0).toLocaleString()}</b></div>
       </div>
       ${isOwner ? `<div class="info-box" style="display:flex;gap:8px;align-items:center;"><span style="flex:1;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
-      <div id="relayLiveWrap" style="${live ? "" : "display:none;"}">
-        <div class="relay-live-title">📺 제 ${cur % 10000}경기 생중계 <span id="relayLiveClock"></span></div>
-        <canvas id="relayCanvas" width="640" height="360"></canvas>
-        <div id="relayCommentary" class="relay-comm"></div>
-      </div>
+      <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — 지도에서 보기` : "지도에서 경기장 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
         · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>`}
@@ -365,7 +361,8 @@ export function initRelayStadium(ctx) {
       const { data: r } = await s.rpc("myworld_relay_set_active", { p_stadium: st.id, p_active: !st.active });
       if (r?.ok) { st.active = r.active; ctx.showBanner(`🏟️ 경기장 ${r.active ? "활성화 — 10분마다 경기가 열립니다" : "휴업"}`, 3500, "ok"); renderStadiumMarkers(); renderModal(); }
     };
-    startLiveAnim(st, cur);
+    const wb = $("relayWatchBtn");
+    if (wb) wb.onclick = () => watchOnMap(st);
   }
 
   async function placeBet(st, raceNo, team) {
@@ -533,6 +530,171 @@ export function initRelayStadium(ctx) {
     }, 1000);
     settleAndClaim(true);
   }
+
+  // ============================================================
+  // 🗺️ 지도 위 실제 경기 (v0.210): 경기장 둘레에 타원 트랙을 깔고 몬스터들이 지도 위를 직접 달림
+  //  - 트랙: 직선 80m × 2 + 반지름 26~38m 곡선 (4레인) · 결승선 · 바통 구역
+  //  - 출발 30초 전부터 출발선에 대기 → 경기 → 골인 후 8초간 시상
+  //  - 반칙·사건은 해당 몬스터 머리 위 말풍선 · 화면 상단 중계 HUD(순위·해설)
+  // ============================================================
+  const mapRaces = new Map(); // stadiumId -> { layers, runners[], waiters[], raceNo, shown, sim }
+  const M_PER_LAT = 111320;
+  function geoTrack(st, d, lane) {
+    const straight = 170, r = 52 + lane * 8;
+    const perim = 2 * straight + 2 * Math.PI * r;
+    let p = (((d / RACE_DIST) * perim) % perim + perim) % perim;
+    let x, y, dir;
+    const half = straight / 2;
+    if (p < straight) { x = -half + p; y = -r; dir = 1; }
+    else if (p < straight + Math.PI * r) { const a = (p - straight) / r; x = half + Math.sin(a) * r; y = -Math.cos(a) * r; dir = a < Math.PI / 2 ? 1 : -1; }
+    else if (p < 2 * straight + Math.PI * r) { x = half - (p - straight - Math.PI * r); y = r; dir = -1; }
+    else { const a = (p - 2 * straight - Math.PI * r) / r; x = -half - Math.sin(a) * r; y = Math.cos(a) * r; dir = a < Math.PI / 2 ? -1 : 1; }
+    const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
+    return { lat: st.lat + y / M_PER_LAT, lng: st.lng + x / kx, dir };
+  }
+  function runnerIcon(team, key, anim, f, flip, size = 56, badge = true) {
+    return L.divIcon({
+      className: "",
+      html: `<div class="relay-runner" style="--tc:${team.color}">${badge ? `<span class="rr-badge">${team.idx + 1}</span>` : ""}<img src="${spriteUrl(key, anim, f)}" style="width:${size}px;height:${size}px;${flip ? "transform:scaleX(-1);" : ""}" alt="" />${badge ? `<span class="rr-baton"></span>` : ""}</div>`,
+      iconSize: [size, size + 10],
+      iconAnchor: [size / 2, size]
+    });
+  }
+  function buildTrackLayers(st) {
+    const layers = [];
+    for (let lane = -0.5; lane <= 3.5; lane += 1) {
+      const pts = []; for (let d = 0; d <= 400; d += 5) { const g = geoTrack(st, d, lane); pts.push([g.lat, g.lng]); }
+      layers.push(L.polyline(pts, { color: lane === -0.5 || lane === 3.5 ? "#fff7ed" : "#ffffff", weight: lane === -0.5 || lane === 3.5 ? 3 : 1.5, opacity: 0.85, interactive: false }).addTo(map));
+    }
+    // 트랙 바닥(주황 띠)
+    const band = []; for (let d = 0; d <= 400; d += 5) { const g = geoTrack(st, d, 1.5); band.push([g.lat, g.lng]); }
+    layers.unshift(L.polyline(band, { color: "#c2410c", weight: 34, opacity: 0.55, interactive: false, lineCap: "round" }).addTo(map));
+    [0, 100, 200, 300].forEach((d, k) => {
+      const a = geoTrack(st, d, -0.6), b = geoTrack(st, d, 3.6);
+      layers.push(L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: k === 0 ? "#fde047" : "#ffffff", weight: k === 0 ? 5 : 3, opacity: 0.95, dashArray: k === 0 ? null : "4 4", interactive: false }).addTo(map));
+    });
+    const fl = geoTrack(st, 0, -1.8);
+    layers.push(L.marker([fl.lat, fl.lng], { interactive: false, icon: L.divIcon({ className: "", html: `<div class="relay-finish">🏁 FINISH</div>`, iconSize: [70, 18], iconAnchor: [35, 9] }) }).addTo(map));
+    return layers;
+  }
+  function clearMapRace(id) {
+    const mr = mapRaces.get(id);
+    if (!mr) return;
+    [...mr.layers, ...mr.runners, ...mr.waiters].forEach((l) => { try { map.removeLayer(l); } catch (_) {} });
+    mapRaces.delete(id);
+  }
+  function updateRelayHud(mr, st, t) {
+    const hud = $("relayHud");
+    if (!hud) return;
+    if (!mr) { hud.classList.remove("show"); return; }
+    const sim = mr.sim;
+    const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+    const fr = t < 0 ? null : sim.frames[fi];
+    const order = sim.teams.map((tm, i) => ({ i, d: fr ? fr[i][0] : 0 })).sort((a, b) => b.d - a.d);
+    const evs = sim.events.filter((e) => e.t <= t).slice(-2).reverse();
+    hud.classList.add("show");
+    hud.innerHTML = `<div class="rh-title">🏟️ 제 ${mr.raceNo % 10000}경기 ${t < 0 ? `출발 ${Math.ceil(-t)}초 전` : t > sim.duration ? "🏁 경기 종료" : `${t.toFixed(0)}초`}</div>
+      <div class="rh-rank">${order.map((o, k) => `<span style="color:${sim.teams[o.i].color}">${k + 1}위 ${sim.teams[o.i].emoji}${fr ? ` ${Math.round(o.d)}m` : ""}</span>`).join("")}</div>
+      ${evs.map((e) => `<div class="rh-ev rc-${e.kind}">${e.text}</div>`).join("")}`;
+  }
+  function tickMapRaces() {
+    if (!state.player?.created) return;
+    const ns = nowSec();
+    const cur = currentRaceNo(ns), nxt = cur + 1;
+    let view = null;
+    try { view = map.getZoom() >= 14 ? map.getBounds().pad(0.3) : null; } catch (_) {}
+    let hudRace = null, hudT = 0, hudDist = Infinity;
+    stadiums.forEach((st) => {
+      // 경기 중(시작~종료+8초) 또는 다음 경기 출발 30초 전
+      let raceNo = null;
+      const tCur = ns - raceStartSec(cur);
+      if (st.active && tCur >= 0 && tCur < 95) raceNo = cur;
+      else if (st.active && raceStartSec(nxt) - ns <= 30) raceNo = nxt;
+      const visible = view && view.contains([st.lat, st.lng]);
+      if (raceNo == null || !visible) { if (mapRaces.has(st.id) && (!visible || raceNo == null)) clearMapRace(st.id); return; }
+      let mr = mapRaces.get(st.id);
+      if (mr && mr.raceNo !== raceNo) { clearMapRace(st.id); mr = null; }
+      const sim = getSimFor(st.id, raceNo);
+      const t = ns - raceStartSec(raceNo);
+      if (t > sim.duration + 8) { clearMapRace(st.id); return; }
+      if (!mr) {
+        mr = { raceNo, sim, layers: buildTrackLayers(st), runners: [], waiters: [], shown: sim.events.filter((e) => e.t <= t).length, lastF: -1 };
+        sim.teams.forEach((team, i) => {
+          const g = geoTrack(st, 0, i);
+          mr.runners.push(L.marker([g.lat, g.lng], { icon: runnerIcon(team, team.runners[0].key, "idle", 0, false), zIndexOffset: 470, interactive: false }).addTo(map));
+          const w = geoTrack(st, 100, i);
+          mr.waiters.push(L.marker([w.lat, w.lng], { icon: runnerIcon(team, team.runners[1].key, "idle", 0, false, 34, false), zIndexOffset: 465, interactive: false }).addTo(map));
+        });
+        mapRaces.set(st.id, mr);
+      }
+      const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+      const fr = t < 0 ? null : sim.frames[fi];
+      const animF = Math.floor(Date.now() / 110);
+      sim.teams.forEach((team, i) => {
+        const [d, leg, stunned, done] = fr ? fr[i] : [0, 0, 0, 0];
+        const g = geoTrack(st, d, i);
+        const mk = mr.runners[i];
+        mk.setLatLng([g.lat, g.lng]);
+        const key = team.runners[Math.min(3, leg)].key;
+        const anim = !fr || done ? "idle" : stunned ? "hit" : "walk";
+        const el = mk.getElement();
+        const im = el?.querySelector("img");
+        if (im) {
+          const src = spriteUrl(key, anim, animF + i);
+          if (!im.src.endsWith(src.replace("../", ""))) im.src = src;
+          im.style.transform = g.dir < 0 ? "scaleX(-1)" : "";
+        }
+        el?.classList.toggle("rr-done", Boolean(done));
+        // 다음 주자 대기 위치
+        const w = mr.waiters[i];
+        if (leg < 3 && !done) {
+          const wg = geoTrack(st, (leg + 1) * 100 + 1, i);
+          w.setLatLng([wg.lat, wg.lng]);
+          const wim = w.getElement()?.querySelector("img");
+          const wsrc = spriteUrl(team.runners[leg + 1].key, "idle", animF + i);
+          if (wim && !wim.src.endsWith(wsrc.replace("../", ""))) wim.src = wsrc;
+          w.setOpacity(1);
+        } else w.setOpacity(0);
+      });
+      // 새 사건 → 그 몬스터 머리 위 말풍선
+      const evs = sim.events.filter((e) => e.t <= t);
+      if (evs.length > mr.shown) {
+        evs.slice(mr.shown).slice(-2).forEach((e) => {
+          if (e.kind === "pass") return;
+          const [d] = fr ? fr[e.team] : [0];
+          const g = geoTrack(st, d, e.team);
+          ctx.floatText?.(g.lat, g.lng, e.text.length > 34 ? `${e.text.slice(0, 33)}…` : e.text, e.kind === "ref" ? "#fca5a5" : e.kind === "win" ? "#fde047" : e.kind === "drama" ? "#fdba74" : "#ffffff");
+          if (e.kind === "win") { ctx.SFX.enchantOk(); }
+          else if (e.kind === "foul" || e.kind === "drama") ctx.SFX.slash?.();
+        });
+        mr.shown = evs.length;
+      }
+      const dd = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng);
+      const center = map.getCenter();
+      const dc = ctx.distMeters(center.lat, center.lng, st.lat, st.lng);
+      if (Math.min(dd, dc) < hudDist) { hudDist = Math.min(dd, dc); hudRace = { mr, st }; hudT = t; }
+    });
+    // 화면에 없는 경기장의 경기는 정리
+    for (const id of [...mapRaces.keys()]) if (!stadiums.some((s) => s.id === id)) clearMapRace(id);
+    updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
+  }
+  function getSimFor(id, raceNo) {
+    const mr = mapRaces.get(id);
+    if (mr && mr.raceNo === raceNo) return mr.sim;
+    return getSim(id, raceNo);
+  }
+  function watchOnMap(st) {
+    $("relayModal")?.classList.remove("open");
+    try { map.setView([st.lat, st.lng], 17); } catch (_) {}
+    const ns = nowSec();
+    const tCur = ns - raceStartSec(currentRaceNo(ns));
+    ctx.showBanner(tCur < 95 ? "📺 경기장 생중계! 몬스터들이 트랙을 달립니다" : `🏟️ 다음 경기는 ${fmtMS(raceStartSec(nextRaceNo(ns)) - ns)} 뒤 — 출발 30초 전부터 선수들이 트랙에 나옵니다`, 4500, "ok");
+  }
+  setInterval(() => { try { tickMapRaces(); } catch (e) { console.warn("relay map", e); } }, 120);
+  if ($("relayHud")) $("relayHud").onclick = () => {
+    const nearest = [...mapRaces.keys()][0];
+    if (nearest) openRelayModal(nearest);
+  };
 
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);
   if ($("relayCloseBtn")) $("relayCloseBtn").onclick = () => { $("relayModal")?.classList.remove("open"); cancelAnimationFrame(rafId); };
