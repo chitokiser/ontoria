@@ -2639,23 +2639,17 @@ export function initMyWorld() {
         const dx = capTile ? b.x - capTile.x : 0;
         const dy = capTile ? b.y - capTile.y : 0;
 
-        // 첫 영지 점령 후 인접 방향에 타 유저 영지 2곳 시드 (PvP 사냥/자원 인수 점령 체험용)
-        if (ownedCount > 0 && dx === 1 && dy === 0 && !Object.values(state.territories).some((t) => t.ownerId === "rival_arthur")) {
-          seedRivalTerritory(state, b, "rival_arthur", "로드 아서", 2);
-        } else if (ownedCount > 0 && dx === 0 && dy === -1 && !Object.values(state.territories).some((t) => t.ownerId === "rival_selena")) {
-          seedRivalTerritory(state, b, "rival_selena", "여제 셀레나", 3);
-        } else {
-          // 초보자(보유 영지 0개)에게 보이는 주변 미점령 AI 영지는 모두 1티어(T1)로 생성!
-          const tier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
-          const cachedTerrain = getCachedOrDefaultTerrain(b.key);
-          state.territories[b.key] = createTerritoryData(b, {
-            ownerId: null,
-            ownerName: `AI T${tier} 수비군`,
-            terrainType: cachedTerrain,
-            tier,
-            ownedCount: ownedCount === 0 ? 0 : ownedCount
-          });
-        }
+        // 미점령 타일은 가짜 NPC 영주(로드 아서/여제 셀레나)를 시드하지 않고 항상 순수 AI 영지로 생성!
+        // 초보자(보유 영지 0개)에게 보이는 주변 미점령 AI 영지는 모두 1티어(T1)로 생성!
+        const tier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
+        const cachedTerrain = getCachedOrDefaultTerrain(b.key);
+        state.territories[b.key] = createTerritoryData(b, {
+          ownerId: null,
+          ownerName: `AI T${tier} 수비군`,
+          terrainType: cachedTerrain,
+          tier,
+          ownedCount: ownedCount === 0 ? 0 : ownedCount
+        });
       }
 
       // Overpass API 수역 판별 + 실제 물 위 스폰 방지(성·타워·경비병·몬스터를 안전한 육지로 자동 보정)
@@ -13060,14 +13054,13 @@ export function initMyWorld() {
     await syncPublicTerritoriesAndAlerts();
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
 
-    // 👑 신규 캐릭터 생성 직후: 접속 위치가 비어있으면 그곳을, 기존 영주가 이미 있으면
-    //    주변(1칸 → 2칸 → ... 최대 6칸 나선 탐색)에서 가장 가까운 미점령 AI T1 영지를 찾아 자동으로 수도 점령!
+    // 👑 신규 캐릭터 생성 직후: 서버 원자적 RPC(myworld_claim_starter_ai_tile)로
+    //    주인이 없는(owner_id IS NULL) 가장 가까운 순수 AI T1 영지만 수도 점령! (타 유저 영지 절대 침범 불가)
     if (isFreshCharCreate) {
       const myOwnedCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
       const startKey = state.gps.tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
       const baseTile = parseTileKey(startKey);
-      if (myOwnedCnt === 0 && baseTile) {
-        // 나선형(링 0 → 6) 후보 타일 목록 생성 (가까운 순)
+      if (myOwnedCnt === 0 && baseTile && state.authenticated && supabase) {
         const candidates = [];
         const maxRing = 6;
         for (let r = 0; r <= maxRing; r++) {
@@ -13078,6 +13071,7 @@ export function initMyWorld() {
               const nx = baseTile.x + dx;
               const ny = baseTile.y + dy;
               const key = `${baseTile.z}:${nx}:${ny}`;
+              if (getCachedOrDefaultTerrain(key) === "OCEAN") continue;
               ring.push({ key, x: nx, y: ny, z: baseTile.z, dist2: dx * dx + dy * dy });
             }
           }
@@ -13085,52 +13079,38 @@ export function initMyWorld() {
           candidates.push(...ring);
         }
 
-        // 서버 DB에서 모든 후보 타일의 실제 소유자 일괄 조회 (오류 시 기존 영주 보호를 위해 자동 점령 중단!)
-        const ownedKeys = new Set();
-        Object.values(state.territories).forEach((t) => {
-          if (t && t.ownerId) ownedKeys.add(t.tileKey);
-        });
-        let dbCheckOk = !supabase;
-        if (supabase) {
-          try {
-            const { data: ownedRows, error: chkErr } = await supabase
-              .from("myworld_territories")
-              .select("tile_key, owner_id")
-              .in("tile_key", candidates.map((c) => c.key));
-            if (!chkErr && Array.isArray(ownedRows)) {
-              dbCheckOk = true;
-              ownedRows.forEach((row) => {
-                if (row.tile_key && row.owner_id) ownedKeys.add(row.tile_key);
-              });
-            }
-          } catch (_) {
-            dbCheckOk = false;
-          }
-        }
-
-        if (dbCheckOk) {
-          const chosen = candidates.find((c) => {
-            if (ownedKeys.has(c.key)) return false;
-            const tType = getCachedOrDefaultTerrain(c.key);
-            return tType !== "OCEAN";
-          }) || candidates.find((c) => !ownedKeys.has(c.key));
-
-          if (chosen) {
-            if (!state.territories[chosen.key]) {
-              const b = tileToBounds(chosen.x, chosen.y, chosen.z);
-              state.territories[chosen.key] = createTerritoryData(b, {
+        try {
+          const { data: claimData, error: claimErr } = await supabase.rpc("myworld_claim_starter_ai_tile", {
+            p_tile_keys: candidates.map((c) => c.key),
+            p_owner_name: state.player?.charName || "영주",
+            p_flag_preset: state.player?.flagPreset || "🚩"
+          });
+          if (!claimErr && claimData?.ok && claimData.tile_key) {
+            const claimedKey = claimData.tile_key;
+            const cp = parseTileKey(claimedKey);
+            if (cp && !state.territories[claimedKey]) {
+              const b = tileToBounds(cp.x, cp.y, cp.z);
+              state.territories[claimedKey] = createTerritoryData(b, {
                 ownerId: null,
                 ownerName: "AI T1 수비군",
-                terrainType: getCachedOrDefaultTerrain(chosen.key),
+                terrainType: getCachedOrDefaultTerrain(claimedKey),
                 tier: 1,
                 ownedCount: 0
               });
             }
-            // 기존 영주가 없는 타일만 최종 확인 후 점령
-            if (state.territories[chosen.key].ownerId === null) {
-              await completeConquest(chosen.key);
-              if (chosen.key !== startKey) {
-                const cap = state.territories[chosen.key];
+            if (state.territories[claimedKey]) {
+              // 서버 DB에서는 이미 owner_id IS NULL 검증 후 점령 완료 → 로컬 수도 반영 + 기본 돈나무 5그루·금광 1개 설치
+              const res = applyConquest(
+                state,
+                claimedKey,
+                state.userId,
+                state.player?.charName || "영주",
+                state.player?.flagPreset || "🚩",
+                state.player?.flagImage || null
+              );
+              if (res?.ok) {
+                renderTerritoryTile(claimedKey);
+                const cap = state.territories[claimedKey];
                 const cLat = cap?.castleLat ?? cap?.bounds?.centerLat ?? state.pos.lat;
                 const cLng = cap?.castleLng ?? cap?.bounds?.centerLng ?? state.pos.lng;
                 state.pos.lat = cLat - 0.00018;
@@ -13141,13 +13121,21 @@ export function initMyWorld() {
                 playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
                 ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
                 map.setView([state.pos.lat, state.pos.lng], 15);
-                showBanner(`👑 접속 위치에 기존 영주가 있어 가장 가까운 주변 AI T1 영지 [${chosen.key}]를 자동으로 수도 점령했습니다! (기본 돈나무 5그루 · 금광 1개 자동 설치)`, 7000, "ok");
-              } else {
-                showBanner(`👑 축하합니다! 미개척지 [${chosen.key}]의 첫 영주(수도)가 되었습니다! (기본 돈나무 5그루 · 금광 1개 자동 설치)`, 6500, "ok");
+                // 기본 시설(돈나무 5 + 금광 1) 서버 동기화 (중복 생성 없이 1회만)
+                const starterStructs = state.structures.filter((s) => s.tileKey === claimedKey && s.ownerId === state.userId && !s.isAiDefense);
+                for (const st of starterStructs) {
+                  await syncStructureStateToDb(st);
+                }
+                saveLocal();
+                if (claimedKey !== startKey) {
+                  showBanner(`👑 접속 위치에 기존 영주가 있어 가장 가까운 빈 AI T1 영지 [${claimedKey}]를 자동으로 수도 점령했습니다! (기본 돈나무 5그루 · 금광 1개 설치)`, 7000, "ok");
+                } else {
+                  showBanner(`👑 축하합니다! 빈 AI T1 영지 [${claimedKey}]의 첫 영주(수도)가 되었습니다! (기본 돈나무 5그루 · 금광 1개 설치)`, 6500, "ok");
+                }
               }
             }
           }
-        }
+        } catch (_) {}
       }
     }
 
