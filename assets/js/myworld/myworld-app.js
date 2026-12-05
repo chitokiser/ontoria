@@ -466,6 +466,7 @@ export function initMyWorld() {
     guildMembers: [],
     guildAllyIds: new Set(),
     guildAlerts: [],
+    guildParcels: [],
     guildAllList: []
   };
 
@@ -2043,6 +2044,9 @@ export function initMyWorld() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_guild_members" }, () => {
           syncMyGuildState(false);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_guild_parcels", filter: `recipient_id=eq.${state.userId}` }, (payload) => {
+          handleIncomingGuildParcel(payload.new);
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_war_declarations" }, (payload) => {
           if (payload.new) applyServerWarRow(payload.new);
@@ -11448,12 +11452,202 @@ export function initMyWorld() {
     const activeAlerts = (state.guildAlerts || []).filter(
       (a) => (now - new Date(a.created_at).getTime()) < 20 * 60 * 1000
     );
-    if (activeAlerts.length > 0) {
+    const pendingParcels = (state.guildParcels || []).filter(
+      (p) => p.recipient_id === state.userId && p.status === "pending"
+    );
+    const totalBadge = activeAlerts.length + pendingParcels.length;
+    if (totalBadge > 0) {
       badge.style.display = "inline-flex";
-      badge.textContent = String(activeAlerts.length);
+      badge.textContent = String(totalBadge);
     } else {
       badge.style.display = "none";
     }
+  }
+
+  // ============================================================
+  // 📦 길드원 간 골드·물품 택배 발송 / 수령 / 회수 (v0.204)
+  // ============================================================
+  const GUILD_PARCEL_CONS_LIST = [
+    { key: "hpPotion", label: "❤️ 빨간 물약" },
+    { key: "greenPotion", label: "🧪 초록 물약" },
+    { key: "soulshot", label: "⚡ 정령탄" },
+    { key: "arrow", label: "🏹 화살" },
+    { key: "magicStone", label: "💎 마정석" },
+    { key: "weaponScroll", label: "📜 무기 마법서" },
+    { key: "armorScroll", label: "🛡️ 갑옷 마법서" },
+    { key: "protectScroll", label: "✨ 보호 주문서" }
+  ];
+  const seenGuildParcelIds = new Set();
+
+  function formatGuildParcelSummary(p) {
+    if (!p) return "";
+    const parts = [];
+    const gold = Number(p.gold_amount || 0);
+    if (gold > 0) parts.push(`🪙 ${gold.toLocaleString()} 골드`);
+    if (p.item_kind === "cons" && p.item_key && Number(p.item_qty || 0) > 0) {
+      const meta = GUILD_PARCEL_CONS_LIST.find((c) => c.key === p.item_key);
+      const lbl = p.item_payload?.label || meta?.label || p.item_key;
+      parts.push(`${lbl} ×${Number(p.item_qty).toLocaleString()}`);
+    } else if (p.item_kind === "gear" && p.item_payload?.itemId) {
+      const cat = ITEM_CATALOG[p.item_payload.itemId];
+      const ic = p.item_payload.icon || cat?.icon || "⚔️";
+      const nm = p.item_payload.name || cat?.name || p.item_payload.itemId;
+      const ench = Number(p.item_payload.enchant || 0);
+      parts.push(`${ic} ${nm}${ench > 0 ? ` +${ench}` : ""}`);
+    }
+    return parts.join(" + ") || "물품 없음";
+  }
+
+  async function syncGuildParcels() {
+    if (!state.authenticated || !supabase || !state.userId) return;
+    try {
+      const { data } = await supabase
+        .from("myworld_guild_parcels")
+        .select("*")
+        .or(`recipient_id.eq.${state.userId},sender_id.eq.${state.userId}`)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      state.guildParcels = Array.isArray(data) ? data : [];
+      state.guildParcels.forEach((p) => seenGuildParcelIds.add(p.id));
+      updateGuildAlertBadge();
+    } catch (_) {}
+  }
+
+  function handleIncomingGuildParcel(row) {
+    if (!row || !row.id || row.recipient_id !== state.userId) return;
+    if (seenGuildParcelIds.has(row.id)) return;
+    seenGuildParcelIds.add(row.id);
+    state.guildParcels = [row, ...(state.guildParcels || []).filter((p) => p.id !== row.id)].slice(0, 20);
+    updateGuildAlertBadge();
+    SFX.coin();
+    showBanner(`📦 [길드 택배 도착!] [${row.sender_name || "길드원"}]님이 (${formatGuildParcelSummary(row)})을(를) 보냈습니다! 🤝 길드 창에서 수령하세요!`, 6500, "ok");
+    if ($("guildModal")?.classList.contains("open")) renderGuildModal();
+  }
+
+  async function sendGuildParcel({ recipientId, goldAmount, itemKind, itemKey, itemQty, gearUid, memo }) {
+    if (!state.authenticated || !supabase || !state.player) return notifyError("로그인 후 이용할 수 있습니다.");
+    if (!state.myGuild) return notifyError("길드(연맹)에 가입해야 택배를 보낼 수 있습니다.");
+    if (!recipientId) return notifyError("받을 길드원을 선택하세요.");
+    const gold = Math.max(0, Math.floor(Number(goldAmount) || 0));
+    const qty = Math.max(0, Math.floor(Number(itemQty) || 0));
+    if (gold <= 0 && itemKind === "none") return notifyError("보낼 골드 또는 물품을 1개 이상 선택하세요.");
+    if (gold > state.gpBalance) return notifyError(`골드가 부족합니다! (보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
+
+    let payload = null;
+    let sendKey = null;
+    let sendQty = 0;
+    let gearIdx = -1;
+    if (itemKind === "cons") {
+      if (!itemKey || qty <= 0) return notifyError("보낼 소모품과 수량(1개 이상)을 입력하세요.");
+      const owned = Number(state.player.consumables?.[itemKey] || 0);
+      if (qty > owned) return notifyError(`보유 수량이 부족합니다! (보유: ${owned.toLocaleString()}개)`);
+      const meta = GUILD_PARCEL_CONS_LIST.find((c) => c.key === itemKey);
+      sendKey = itemKey;
+      sendQty = qty;
+      payload = { label: meta?.label || itemKey };
+    } else if (itemKind === "gear") {
+      gearIdx = (state.player.inventory || []).findIndex((x) => x.uid === gearUid);
+      if (gearIdx === -1) return notifyError("선택한 장비를 가방에서 찾을 수 없습니다.");
+      const gItem = state.player.inventory[gearIdx];
+      if (isEquipped(state.player, gItem.uid)) return notifyError("장착 중인 장비는 먼저 해제한 뒤 발송할 수 있습니다.");
+      const cat = ITEM_CATALOG[gItem.itemId];
+      sendKey = gItem.itemId;
+      sendQty = 1;
+      payload = { itemId: gItem.itemId, enchant: Number(gItem.enchant || 0), name: cat?.name || gItem.itemId, icon: cat?.icon || "⚔️" };
+    }
+
+    const { data, error } = await supabase.rpc("myworld_send_guild_parcel", {
+      p_recipient_id: recipientId,
+      p_gold_amount: gold,
+      p_item_kind: itemKind,
+      p_item_key: sendKey,
+      p_item_qty: sendQty,
+      p_item_payload: payload,
+      p_memo: String(memo || "").trim().slice(0, 80)
+    });
+    if (error || !data?.ok) return notifyError(data?.error || error?.message || "택배 발송 실패");
+
+    // 서버 기록 성공 후 내 보유 자산 차감
+    if (gold > 0) {
+      state.gpBalance -= gold;
+      queueGpDelta(-gold, "myworld_guild_parcel_send", `길드 택배 발송 → ${data.parcel?.recipient_name || "길드원"}`);
+    }
+    if (itemKind === "cons" && sendKey) {
+      state.player.consumables[sendKey] = Math.max(0, Number(state.player.consumables[sendKey] || 0) - sendQty);
+    } else if (itemKind === "gear" && gearIdx >= 0) {
+      state.player.inventory.splice(gearIdx, 1);
+    }
+    SFX.coin();
+    showBanner(`📦 [${data.parcel?.recipient_name || "길드원"}]님께 택배(${formatGuildParcelSummary(data.parcel)})를 발송했습니다!`, 5000, "ok");
+    updateHUD();
+    saveLocal();
+    await syncGuildParcels();
+    renderGuildModal();
+  }
+
+  async function claimGuildParcel(parcelId) {
+    if (!state.authenticated || !supabase || !state.player) return;
+    const { data, error } = await supabase.rpc("myworld_claim_guild_parcel", { p_parcel_id: parcelId });
+    if (error || !data?.ok || !data.parcel) {
+      notifyError(data?.error || error?.message || "택배 수령 실패");
+      await syncGuildParcels();
+      renderGuildModal();
+      return;
+    }
+    const p = data.parcel;
+    const gold = Number(p.gold_amount || 0);
+    if (gold > 0) {
+      creditGp(gold, "myworld_guild_parcel_claim", `길드 택배 수령 ← ${p.sender_name || "길드원"}`);
+    }
+    if (p.item_kind === "cons" && p.item_key && Number(p.item_qty || 0) > 0) {
+      state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+    } else if (p.item_kind === "gear" && p.item_payload?.itemId) {
+      state.player.inventory = state.player.inventory || [];
+      state.player.inventory.push({
+        uid: `gp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        itemId: p.item_payload.itemId,
+        enchant: Number(p.item_payload.enchant || 0)
+      });
+    }
+    SFX.enchantOk();
+    showBanner(`🎁 [${p.sender_name || "길드원"}]님의 택배 수령 완료! (${formatGuildParcelSummary(p)})`, 5500, "ok");
+    updateHUD();
+    saveLocal();
+    await syncGuildParcels();
+    renderGuildModal();
+  }
+
+  async function cancelGuildParcel(parcelId) {
+    if (!state.authenticated || !supabase || !state.player) return;
+    const { data, error } = await supabase.rpc("myworld_cancel_guild_parcel", { p_parcel_id: parcelId });
+    if (error || !data?.ok || !data.parcel) {
+      notifyError(data?.error || error?.message || "택배 회수 실패");
+      await syncGuildParcels();
+      renderGuildModal();
+      return;
+    }
+    const p = data.parcel;
+    const gold = Number(p.gold_amount || 0);
+    if (gold > 0) {
+      creditGp(gold, "myworld_guild_parcel_cancel", "길드 택배 발송 회수");
+    }
+    if (p.item_kind === "cons" && p.item_key && Number(p.item_qty || 0) > 0) {
+      state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+    } else if (p.item_kind === "gear" && p.item_payload?.itemId) {
+      state.player.inventory = state.player.inventory || [];
+      state.player.inventory.push({
+        uid: `gpr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        itemId: p.item_payload.itemId,
+        enchant: Number(p.item_payload.enchant || 0)
+      });
+    }
+    SFX.coin();
+    showBanner(`↩️ 미수령 택배(${formatGuildParcelSummary(p)})를 회수했습니다.`, 4500, "info");
+    updateHUD();
+    saveLocal();
+    await syncGuildParcels();
+    renderGuildModal();
   }
 
   function handleIncomingGuildAlert(alertRow) {
@@ -11560,6 +11754,7 @@ export function initMyWorld() {
           );
         }
       });
+      await syncGuildParcels();
       updateGuildAlertBadge();
       if (refreshTiles) Object.keys(state.territories).forEach((k) => renderTerritoryTile(k));
     } catch (_) {}
@@ -11751,6 +11946,70 @@ export function initMyWorld() {
       </span>
     `).join("");
 
+    // 📦 길드 택배함 데이터 준비 (받은 미수령 택배 · 보낸 미수령 택배 · 발송 폼)
+    const recvParcels = (state.guildParcels || []).filter((p) => p.recipient_id === state.userId && p.status === "pending");
+    const sentParcels = (state.guildParcels || []).filter((p) => p.sender_id === state.userId && p.status === "pending");
+    const otherMembers = (state.guildMembers || []).filter((m) => m.user_id && m.user_id !== state.userId);
+    const ownedConsOpts = GUILD_PARCEL_CONS_LIST
+      .map((c) => ({ ...c, qty: Number(state.player?.consumables?.[c.key] || 0) }))
+      .filter((c) => c.qty > 0);
+    const unequippedGearOpts = (state.player?.inventory || [])
+      .filter((it) => !isEquipped(state.player, it.uid))
+      .map((it) => {
+        const cat = ITEM_CATALOG[it.itemId];
+        return { uid: it.uid, label: `${cat?.icon || "⚔️"} ${cat?.name || it.itemId}${it.enchant > 0 ? ` +${it.enchant}` : ""}` };
+      });
+
+    const recvParcelsHtml = recvParcels.length > 0
+      ? recvParcels.map((p) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(202,138,4,0.2);border:1px solid #facc15;margin-bottom:6px;">
+            <div style="font-size:11.5px;line-height:1.4;">
+              <div style="font-weight:900;color:#fde047;">📥 보낸이: ${escHtmlMarket(p.sender_name || "길드원")}</div>
+              <div style="color:#fff;font-weight:800;">${escHtmlMarket(formatGuildParcelSummary(p))}</div>
+              ${p.memo ? `<div style="font-size:10.5px;color:#cbd5e1;">💌 ${escHtmlMarket(p.memo)}</div>` : ""}
+            </div>
+            <button class="m-btn gold guild-claim-parcel-btn" data-pid="${p.id}" type="button" style="width:auto;min-width:74px;margin:0;padding:6px 10px;font-size:11px;">🎁 수령</button>
+          </div>
+        `).join("")
+      : `<div style="font-size:11px;color:#94a3b8;padding:4px 0;">도착한 미수령 길드 택배가 없습니다.</div>`;
+
+    const sentParcelsHtml = sentParcels.length > 0
+      ? `<div style="font-size:11px;font-weight:800;color:#94a3b8;margin:8px 0 4px;">📤 보낸 택배 (상대 미수령 · 회수 가능)</div>` + sentParcels.map((p) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:9px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.3);margin-bottom:5px;">
+            <div style="font-size:11px;">
+              <strong style="color:#7dd3fc;">→ ${escHtmlMarket(p.recipient_name || "길드원")}</strong> · ${escHtmlMarket(formatGuildParcelSummary(p))}
+            </div>
+            <button class="m-mini guild-cancel-parcel-btn" data-pid="${p.id}" type="button">↩️ 회수</button>
+          </div>
+        `).join("")
+      : "";
+
+    const parcelFormHtml = otherMembers.length > 0
+      ? `
+        <div style="padding:10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.4);margin-top:6px;">
+          <div style="font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:6px;">📮 길드원에게 골드·물품 택배 발송 (수수료 무료)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <select id="parcelRecipientSel" style="padding:7px 8px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);font-size:11.5px;">
+              ${otherMembers.map((m) => `<option value="${m.user_id}">${m.role === "leader" ? "👑 " : ""}${escHtmlMarket(m.char_name)}</option>`).join("")}
+            </select>
+            <input id="parcelGoldInput" type="number" min="0" max="${Math.floor(state.gpBalance)}" placeholder="🪙 보낼 골드 (보유 ${Math.floor(state.gpBalance).toLocaleString()})" style="padding:7px 8px;border-radius:8px;background:#0f172a;color:#fde047;border:1px solid rgba(250,204,21,0.4);font-size:11.5px;" />
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:6px;">
+            <select id="parcelItemSel" style="padding:7px 8px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);font-size:11.5px;">
+              <option value="none">물품 첨부 안 함 (골드만 발송)</option>
+              ${ownedConsOpts.map((c) => `<option value="cons:${c.key}">${c.label} (보유 ${c.qty.toLocaleString()}개)</option>`).join("")}
+              ${unequippedGearOpts.map((g) => `<option value="gear:${g.uid}">[장비] ${escHtmlMarket(g.label)}</option>`).join("")}
+            </select>
+            <input id="parcelQtyInput" type="number" min="1" value="1" placeholder="수량" disabled style="padding:7px 8px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);font-size:11.5px;" />
+          </div>
+          <div style="display:flex;gap:6px;">
+            <input id="parcelMemoInput" type="text" maxlength="80" placeholder="💌 메모 (선택 · 예: 공성 물약 지원!)" style="flex:1;padding:7px 8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);font-size:11.5px;" />
+            <button id="sendGuildParcelBtn" class="m-btn gold" type="button" style="width:auto;min-width:94px;margin:0;padding:7px 12px;font-size:11.5px;">📦 발송</button>
+          </div>
+        </div>
+      `
+      : `<div style="font-size:11px;color:#94a3b8;padding:4px 0;">택배를 보낼 다른 길드원이 아직 없습니다.</div>`;
+
     body.innerHTML = `
       <div class="info-box" style="border-color:rgba(16,185,129,0.65);background:linear-gradient(135deg,rgba(6,78,59,0.45),rgba(15,23,42,0.9));">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -11762,7 +12021,12 @@ export function initMyWorld() {
         </div>
       </div>
 
-      <div style="font-size:12px;font-weight:900;color:#fca5a5;margin:8px 0 5px;">🚨 선전포고 · 합동 방어 긴급 경보</div>
+      <div style="font-size:12px;font-weight:900;color:#fde047;margin:8px 0 5px;">📦 길드 택배함 ${recvParcels.length > 0 ? `<span style="color:#fb7185;">(미수령 ${recvParcels.length}건!)</span>` : ""}</div>
+      ${recvParcelsHtml}
+      ${parcelFormHtml}
+      ${sentParcelsHtml}
+
+      <div style="font-size:12px;font-weight:900;color:#fca5a5;margin:10px 0 5px;">🚨 선전포고 · 합동 방어 · 공성 소환 경보</div>
       ${alertsHtml}
 
       <div style="font-size:12px;font-weight:900;color:#6ee7b7;margin:10px 0 5px;">🏰 동맹 영지 무료 빠른 이동 (${allyTerrs.length}개)</div>
@@ -11771,6 +12035,49 @@ export function initMyWorld() {
       <div style="font-size:12px;font-weight:900;color:#fde047;margin:10px 0 5px;">👥 길드원 명단 (${state.guildMembers.length}명)</div>
       <div style="display:flex;flex-wrap:wrap;">${membersHtml}</div>
     `;
+
+    const parcelItemSel = $("parcelItemSel");
+    const parcelQtyInput = $("parcelQtyInput");
+    if (parcelItemSel && parcelQtyInput) {
+      parcelItemSel.onchange = () => {
+        const val = parcelItemSel.value || "none";
+        if (val.startsWith("cons:")) {
+          const cKey = val.slice(5);
+          const maxQ = Number(state.player?.consumables?.[cKey] || 1);
+          parcelQtyInput.disabled = false;
+          parcelQtyInput.max = String(maxQ);
+          parcelQtyInput.value = "1";
+        } else {
+          parcelQtyInput.disabled = true;
+          parcelQtyInput.value = "1";
+        }
+      };
+    }
+
+    $("sendGuildParcelBtn")?.addEventListener("click", async () => {
+      const recipientId = $("parcelRecipientSel")?.value || "";
+      const goldAmount = Number($("parcelGoldInput")?.value || 0);
+      const rawItem = $("parcelItemSel")?.value || "none";
+      const itemQty = Number($("parcelQtyInput")?.value || 1);
+      const memo = $("parcelMemoInput")?.value || "";
+      let itemKind = "none", itemKey = null, gearUid = null;
+      if (rawItem.startsWith("cons:")) {
+        itemKind = "cons";
+        itemKey = rawItem.slice(5);
+      } else if (rawItem.startsWith("gear:")) {
+        itemKind = "gear";
+        gearUid = rawItem.slice(5);
+      }
+      await sendGuildParcel({ recipientId, goldAmount, itemKind, itemKey, itemQty, gearUid, memo });
+    });
+
+    body.querySelectorAll(".guild-claim-parcel-btn").forEach((btn) => {
+      btn.addEventListener("click", () => claimGuildParcel(btn.dataset.pid));
+    });
+
+    body.querySelectorAll(".guild-cancel-parcel-btn").forEach((btn) => {
+      btn.addEventListener("click", () => cancelGuildParcel(btn.dataset.pid));
+    });
 
     $("leaveGuildBtn")?.addEventListener("click", async () => {
       if (!confirm("정말로 현재 길드(연맹)에서 탈퇴하시겠습니까?")) return;
