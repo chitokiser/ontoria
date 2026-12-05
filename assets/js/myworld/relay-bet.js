@@ -283,15 +283,17 @@ export function initRelayStadium(ctx) {
 
   function teamCardHtml(team, pools, totalPool, jackpot, mineBets, canBet) {
     const pool = Number(pools?.[team.idx]?.pool || 0);
-    const prize = Math.floor(totalPool * 0.9) + Number(jackpot || 0);
-    const odds = pool > 0 ? Math.max(1, prize / pool) : null;
+    // v0.217: 이월 상금을 시스템이 4팀에 균등 배팅(세금 없음) → 배당 = 상금 풀 ÷ (유저 판돈 + 시스템 몫)
+    const seed = Math.floor(Number(jackpot || 0) / 4);
+    const prize = Math.floor(totalPool * 0.9) + seed * 4;
+    const odds = pool + seed > 0 ? prize / (pool + seed) : null;
     const mine = mineBets.filter((b) => b.team === team.idx).reduce((a, b) => a + Number(b.amount), 0);
     const stars = Math.round(((team.strength - 50) / 50) * 4) + 1;
     return `
       <div class="relay-team" style="--tc:${team.color}">
         <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `배당 ×${odds.toFixed(2)}` : "배당 —"}</span></div>
         <div class="rt-runners">${team.runners.map((r, i) => `<div class="rt-r"><img src="${spriteUrl(r.key, "idle", 0)}" alt="" /><small>${i + 1}. ${r.name}</small></div>`).join("")}</div>
-        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 판돈 ${pool.toLocaleString()}${mine ? ` · <b style="color:#fde047">내 배팅 ${mine.toLocaleString()}</b>` : ""}</div>
+        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 판돈 ${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 배팅 ${mine.toLocaleString()}</b>` : ""}</div>
         ${canBet ? `<button class="m-mini relay-bet-btn" data-team="${team.idx}" type="button">${team.emoji} 이 팀에 배팅</button>` : ""}
       </div>`;
   }
@@ -345,14 +347,14 @@ export function initRelayStadium(ctx) {
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
         · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>`}
-        <br><small>총 판돈 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Number(st.jackpot || 0)).toLocaleString()}</small>
+        <br><small>총 판돈 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 ${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}씩 균등 배팅)</span>` : ""}</small>
       </div>
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
       ${canBet ? `<div class="relay-amount"><span>배팅 금액</span><input id="relayAmount" type="number" min="100" max="200000" step="100" value="1000" />
         ${[1000, 5000, 20000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">${v.toLocaleString()}</button>`).join("")}</div>` : ""}
       <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet)).join("")}</div>
       ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="판돈 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
-      <small style="color:#94a3b8;display:block;">※ 우승팀은 경기 번호로 미리 정해진 공정한 공식(서버 검증)으로 결정되고, 반칙은 연출입니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
+      <small style="color:#94a3b8;display:block;">※ 우승팀은 경기 번호로 미리 정해진 공정한 공식(서버 검증)으로 결정되고, 반칙은 연출입니다. 🏦 시스템 배팅은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
     body.querySelectorAll("[data-amt]").forEach((b) => { b.onclick = () => { const i = $("relayAmount"); if (i) i.value = b.dataset.amt; }; });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => { b.onclick = () => placeBet(st, nxt, Number(b.dataset.team)); });
     const tg = $("relayToggleBtn");
