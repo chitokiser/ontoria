@@ -7639,6 +7639,8 @@ export function initMyWorld() {
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
     $("incomeRateVal").textContent = `+${inc.gpPerMin} 골드/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
+    const msBadge = $("cntMagicStone");
+    if (msBadge) msBadge.textContent = state.player.consumables?.magicStone || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
     const gCnt = state.player.consumables?.greenPotion || 0;
     $("cntGreen").textContent = gRem > 0 ? `${gCnt}(${gRem}s)` : gCnt;
@@ -11886,6 +11888,12 @@ export function initMyWorld() {
       }
       return;
     }
+    // 💎 마정석 MP 충전 단축키: E (한글 자판 ㄷ 포함)
+    if (e.code === "KeyE") {
+      e.preventDefault();
+      if (!e.repeat) useMagicStoneForMp();
+      return;
+    }
     const n = /^Digit([1-5])$/.exec(e.code || "")?.[1] || /^Numpad([1-5])$/.exec(e.code || "")?.[1];
     if (!n) return;
     const btn = document.querySelectorAll(".skill-dock [data-skill]")[Number(n) - 1];
@@ -11908,6 +11916,31 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
   };
+
+  function useMagicStoneForMp() {
+    if (!state.player || state.isDead || state.player.hp <= 0) return;
+    const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    if (state.player.mp >= d.maxMp) {
+      showBanner("💙 MP가 이미 100% 가득 차 있습니다!", 2500);
+      return;
+    }
+    const curStones = Number(state.player.consumables?.magicStone || 0);
+    if (curStones < 1) {
+      notifyError("💎 마정석이 부족합니다! (몬스터 사냥으로 획득 · 1개로 MP 100% 충전)");
+      return;
+    }
+    const restored = Math.max(1, Math.round(d.maxMp - state.player.mp));
+    state.player.consumables.magicStone = curStones - 1;
+    state.player.mp = d.maxMp;
+    SFX.heal();
+    spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 85);
+    floatText(state.pos.lat, state.pos.lng, `💎 MP +${restored.toLocaleString()} (MAX)`, "#38bdf8");
+    showBanner(`💎 마정석 1개로 MP 100% 충전 완료! (남은 마정석: ${state.player.consumables.magicStone}개)`, 3200, "ok");
+    updateHUD();
+    saveLocal();
+  }
+  $("slotMpStone")?.addEventListener("click", () => useMagicStoneForMp());
+  $("hudMpRow")?.addEventListener("click", () => useMagicStoneForMp());
 
   $("slotGreen").onclick = () => {
     if (!state.player) return;
