@@ -9378,6 +9378,7 @@ export function initMyWorld() {
           <input type="text" id="cityNameInput" class="input-box" maxlength="18" value="${(terr.cityName || "").replace(/"/g, "&quot;")}" placeholder="이 영지의 도시 이름 입력 (예: 아발론, 서울성)" style="margin-bottom:0;flex:1;min-height:40px;padding:6px 10px;" />
           <button class="m-mini" id="saveCityNameBtn" type="button" style="min-height:40px;padding:0 12px;">🏙️ 저장</button>
         </div>
+        <button class="m-btn gold" id="lordWarpToOwnCastleBtn" type="button" style="margin-top:8px;">⚡ 내 성으로 즉시 워프 이동</button>
       ` : ""}
       ${state.isAdmin ? `
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(250,204,21,0.35);align-items:center;">
@@ -9394,6 +9395,36 @@ export function initMyWorld() {
         </div>
       ` : ""}
     `;
+    const lordWarpBtn = $("lordWarpToOwnCastleBtn");
+    if (lordWarpBtn && isMine) {
+      lordWarpBtn.onclick = () => {
+        if (dupSessionBlocked || state.isDead || (state.player && state.player.hp <= 0)) {
+          return notifyError("사망 상태에서는 워프할 수 없습니다. 먼저 부활하세요!");
+        }
+        const cLat = terr.castleLat ?? terr.bounds?.centerLat;
+        const cLng = terr.castleLng ?? terr.bounds?.centerLng;
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
+        const dstLat = cLat - 0.00018;
+        const dstLng = cLng;
+        state.pos.lat = dstLat;
+        state.pos.lng = dstLng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker.setLatLng([dstLat, dstLng]);
+        ensureSurroundingTerritories(dstLat, dstLng);
+        map.setView([dstLat, dstLng], Math.max(map.getZoom(), 16), { animate: true });
+        $("terrModal").classList.remove("open");
+        updateBannerDefault();
+        syncLiveMultiplayerPresence(true);
+        SFX.conquer();
+        spawnBurst(dstLat, dstLng, "#facc15", 105);
+        showBanner(`⚡ [내 성 워프] ${terr.cityName || (terr.isCapital ? "본진(수도)" : curKey)} 앞으로 즉시 이동했습니다!`, 4200, "ok");
+        saveLocal();
+      };
+    }
+
     const adminSetTierBtn = $("adminSetTierBtn");
     if (adminSetTierBtn && state.isAdmin) {
       adminSetTierBtn.onclick = async () => {
