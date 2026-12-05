@@ -1,8 +1,8 @@
 // ============================================================
-// 🏟️ 몬스터 이어달리기 배팅 경기장 (적용자: Claude · v0.208)
+// 🏟️ 몬스터 이어달리기 응원 경기장 (적용자: Claude · v0.208)
 //  - 영주가 💎마정석 500개로 자기 영지에 경기장 개최 → 활성화 시 10분마다 경기
 //  - 몬스터 4마리 × 4팀 이어달리기 (400m · 100m씩 4구간) · 반칙 난무(바나나·다리 걸기·지름길·도핑·깨물기…)
-//  - 배팅: 다음 경기 시작 1분 전까지 골드 · 파리뮤추얼(제로섬) 배당 · 영주 세금 10% · 적중자 없으면 상금 이월
+//  - 응원: 다음 경기 시작 1분 전까지 골드 · 파리뮤추얼(제로섬) 배당 · 영주 세금 10% · 적중자 없으면 상금 이월
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
@@ -483,12 +483,12 @@ export function initRelayStadium(ctx) {
         const items = data.items || [];
         const win = items.filter((x) => x.kind === "win").reduce((a, x) => a + Number(x.amount), 0);
         const tax = items.filter((x) => x.kind === "tax").reduce((a, x) => a + Number(x.amount), 0);
-        if (win > 0) ctx.creditGp(win, "myworld_relay_win", "이어달리기 배당 적중");
+        if (win > 0) ctx.creditGp(win, "myworld_relay_win", "이어달리기 응원 성공");
         if (tax > 0) ctx.creditGp(tax, "myworld_relay_tax", "경기장 영주 세금 10%");
         ctx.flushGpDeltaToDb(true);
         ctx.SFX.enchantOk();
-        if (win > 0) ctx.launchEnchantFireworks(`🏟️ 이어달리기 적중!! +${win.toLocaleString()} 골드`);
-        ctx.showBanner(`🏟️ ${win > 0 ? `배당 적중 +${win.toLocaleString()} 골드` : ""}${win > 0 && tax > 0 ? " · " : ""}${tax > 0 ? `영주 세금 +${tax.toLocaleString()} 골드` : ""}`, 6000, "ok");
+        if (win > 0) ctx.launchEnchantFireworks(`🏟️ 이어달리기 응원 성공!! +${win.toLocaleString()} 골드`);
+        ctx.showBanner(`🏟️ ${win > 0 ? `응원 성공 +${win.toLocaleString()} 골드` : ""}${win > 0 && tax > 0 ? " · " : ""}${tax > 0 ? `영주 세금 +${tax.toLocaleString()} 골드` : ""}`, 6000, "ok");
         ctx.updateHUD();
         ctx.saveLocal();
       }
@@ -497,7 +497,7 @@ export function initRelayStadium(ctx) {
 
   function teamCardHtml(team, pools, totalPool, jackpot, mineBets, canBet) {
     const pool = Number(pools?.[team.idx]?.pool || 0);
-    // v0.217: 이월 상금을 시스템이 4팀에 균등 배팅(세금 없음) → 배당 = 상금 풀 ÷ (유저 판돈 + 시스템 몫)
+    // v0.217: 이월 상금을 시스템이 4팀에 균등 응원(세금 없음) → 배당 = 상금 풀 ÷ (유저 응원금 + 시스템 몫)
     const seed = Math.floor(Number(jackpot || 0) / 4);
     const prize = Math.floor(totalPool * 0.9) + seed * 4;
     const odds = pool + seed > 0 ? prize / (pool + seed) : null;
@@ -505,10 +505,10 @@ export function initRelayStadium(ctx) {
     const stars = Math.round(((team.strength - 50) / 50) * 4) + 1;
     return `
       <div class="relay-team" style="--tc:${team.color}">
-        <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `배당 ×${odds.toFixed(2)}` : "배당 —"}</span></div>
+        <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `보상 ×${odds.toFixed(2)}` : "보상 —"}</span></div>
         <div class="rt-runners">${team.runners.map((r, i) => `<div class="rt-r"><img src="${spriteUrl(r.key, "idle", 0)}" alt="" /><small>${i + 1}. ${r.name}</small></div>`).join("")}</div>
-        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 판돈 ${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 배팅 ${mine.toLocaleString()}</b>` : ""}</div>
-        ${canBet ? `<button class="m-mini relay-bet-btn" data-team="${team.idx}" type="button">${team.emoji} 이 팀에 배팅</button>` : ""}
+        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원금 ${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 ${mine.toLocaleString()}</b>` : ""}</div>
+        ${canBet ? `<button class="m-mini relay-bet-btn" data-team="${team.idx}" type="button">${team.emoji} 이 팀 응원하기</button>` : ""}
       </div>`;
   }
 
@@ -526,10 +526,10 @@ export function initRelayStadium(ctx) {
       const stones = Math.floor(state.player?.consumables?.magicStone || 0);
       body.innerHTML = `
         <div class="info-box">🏟️ <strong>몬스터 이어달리기</strong> — 몬스터 4마리가 한 팀이 되어 400m를 이어 달립니다. 바나나·다리 걸기·지름길·도핑… <strong>반칙이 난무!</strong><br>
-        배팅 마감 뒤 1분은 <strong>📣 응원 타임</strong> — 응원할 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
-        경기 시작 1분 전까지 이길 팀에 골드를 걸면, 맞힌 사람들이 판돈(세금 10% 제외)을 건 금액 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
+        응원 마감 뒤 1분은 <strong>📣 함성 타임</strong> — 응원하는 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
+        경기 시작 1분 전까지 이길 팀을 골드로 응원하면, 맞힌 사람들이 응원금(세금 10% 제외)을 응원한 금액 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
         ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 ${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
-        ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 판돈의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
+        ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 응원금의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
           <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= 500 ? "" : "disabled"}>🏟️ 여기에 경기장 개최 (💎 ${stones}/500)</button>
           ${canHost ? "" : `<small style="color:#fca5a5;display:block;margin-top:4px;">내 영지 칸 안에 서 있어야 개최할 수 있습니다.</small>`}</div>`}`;
       body.querySelectorAll("[data-open-stadium]").forEach((b) => { b.onclick = () => openRelayModal(b.dataset.openStadium); });
@@ -562,15 +562,15 @@ export function initRelayStadium(ctx) {
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
-        · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 응원 타임! 오른쪽 아래 응원판을 연타</b>` : ""}`}
-        <br><small>총 판돈 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 ${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}씩 균등 배팅)</span>` : ""}</small>
+        · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
+        <br><small>총 응원금 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 ${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}씩 균등 응원)</span>` : ""}</small>
       </div>
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
-      ${canBet ? `<div class="relay-amount"><span>배팅 금액</span><input id="relayAmount" type="number" min="100" max="200000" step="100" value="1000" />
+      ${canBet ? `<div class="relay-amount"><span>응원 금액</span><input id="relayAmount" type="number" min="100" max="200000" step="100" value="1000" />
         ${[1000, 5000, 20000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">${v.toLocaleString()}</button>`).join("")}</div>` : ""}
       <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet)).join("")}</div>
-      ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="판돈 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
-      <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣응원 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(배팅 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 배팅은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
+      ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="응원금 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
+      <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣함성 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(응원 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 응원은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
     body.querySelectorAll("[data-amt]").forEach((b) => { b.onclick = () => { const i = $("relayAmount"); if (i) i.value = b.dataset.amt; }; });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => { b.onclick = () => placeBet(st, nxt, Number(b.dataset.team)); });
     const tg = $("relayToggleBtn");
@@ -587,22 +587,22 @@ export function initRelayStadium(ctx) {
 
   async function placeBet(st, raceNo, team) {
     const amt = Math.floor(Number($("relayAmount")?.value || 0));
-    if (!(amt >= 100 && amt <= 200000)) return ctx.notifyError("배팅 금액은 100 ~ 200,000 골드입니다.");
+    if (!(amt >= 100 && amt <= 200000)) return ctx.notifyError("응원 금액은 100 ~ 200,000 골드입니다.");
     if ((state.gpBalance || 0) < amt) return ctx.notifyError("골드가 부족합니다.");
-    if (raceStartSec(raceNo) - 60 - nowSec() <= 0) return ctx.notifyError("⏰ 배팅이 마감되었습니다.");
+    if (raceStartSec(raceNo) - 60 - nowSec() <= 0) return ctx.notifyError("⏰ 응원이 마감되었습니다.");
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
-    await ctx.flushGpDeltaToDb(true); // 서버 잔액을 최신으로 맞춘 뒤 배팅
+    await ctx.flushGpDeltaToDb(true); // 서버 잔액을 최신으로 맞춘 뒤 응원
     const { data, error } = await s.rpc("myworld_relay_bet", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt });
     if (error || !data?.ok) {
-      const map2 = { betting_closed: "배팅이 마감되었습니다.", gold: "서버 골드 잔액이 부족합니다.", limit: "경기당 최대 500,000 골드까지 걸 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 배팅을 받지 않는 경기입니다." };
-      return ctx.notifyError(`🏟️ 배팅 실패: ${map2[data?.error] || error?.message || data?.error || "서버 오류"}`);
+      const map2 = { betting_closed: "응원이 마감되었습니다.", gold: "서버 골드 잔액이 부족합니다.", limit: "경기당 최대 500,000 골드까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다." };
+      return ctx.notifyError(`🏟️ 응원 실패: ${map2[data?.error] || error?.message || data?.error || "서버 오류"}`);
     }
     ctx.state.gpBalance = Math.max(0, (state.gpBalance || 0) - amt);
-    ctx.queueGpDelta(-amt, "myworld_relay_bet", `이어달리기 #${raceNo % 10000} ${TEAM_EMOJI[team]} 배팅`);
+    ctx.queueGpDelta(-amt, "myworld_relay_bet", `이어달리기 #${raceNo % 10000} ${TEAM_EMOJI[team]} 응원`);
     ctx.flushGpDeltaToDb(true);
     ctx.SFX.coin();
-    ctx.showBanner(`🏟️ ${TEAM_EMOJI[team]} 팀에 ${amt.toLocaleString()} 골드 배팅 완료! 경기는 ${fmtMS(raceStartSec(raceNo) - nowSec())} 뒤 시작`, 4000, "ok");
+    ctx.showBanner(`🏟️ ${TEAM_EMOJI[team]} 팀에 ${amt.toLocaleString()} 골드 응원 완료! 경기는 ${fmtMS(raceStartSec(raceNo) - nowSec())} 뒤 시작`, 4000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     renderModal();
@@ -623,7 +623,7 @@ export function initRelayStadium(ctx) {
     state.player.consumables.magicStone -= 500;
     ctx.SFX.enchantOk();
     ctx.launchEnchantFireworks("🏟️ 몬스터 이어달리기 경기장 개최!");
-    ctx.showBanner("🏟️ 경기장이 문을 열었습니다! 10분마다 경기가 열리고, 판돈의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
+    ctx.showBanner("🏟️ 경기장이 문을 열었습니다! 10분마다 경기가 열리고, 응원금의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     await loadStadiums();
@@ -1071,9 +1071,9 @@ export function initRelayStadium(ctx) {
     if (!box) return;
     const ns = nowSec();
     const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
-    box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 배팅 마감!`}</div>
+    box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 응원 마감!`}</div>
       <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 응원 타임! 경기장에서 응원할 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 ${Number(st.jackpot).toLocaleString()}` : ""}</div>
-      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">🎫 배팅판</button><button type="button" data-ra="close">✕</button></div>`;
+      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원하기</button><button type="button" data-ra="close">✕</button></div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));
     box.querySelector('[data-ra="watch"]')?.addEventListener("click", () => { box.classList.remove("show"); try { map.setView([st.lat, st.lng], 17); } catch (_) {} });
@@ -1099,8 +1099,8 @@ export function initRelayStadium(ctx) {
   }, 1000);
 
   // ============================================================
-  // 📣 응원 타임 (v0.218): 배팅 마감(출발 60초 전) ~ 출발 5초 전
-  //  - 경기장 근처(400m) 또는 배팅판을 연 유저에게 응원판 표시
+  // 📣 함성 타임 (v0.218): 응원 마감(출발 60초 전) ~ 출발 5초 전
+  //  - 경기장 근처(400m) 또는 응원판을 연 유저에게 응원판 표시
   //  - 응원할 팀을 고르면(경기당 1팀 고정) 그 버튼을 연타/탭 → 게이지가 차오르고, 멈추면 식음
   //  - 최고 게이지를 서버에 기록 → 서버가 팀별로 합산해 그 팀 전력에 실제 버프(최대 +10% · 수치 비공개)
   // ============================================================
@@ -1114,7 +1114,7 @@ export function initRelayStadium(ctx) {
     return n.d < 400 ? n.x : null;
   }
   function cheerBetTeam(st, raceNo) {
-    // 이 경기에 내가 가장 많이 건 팀 (배팅판에서 받아 둔 정보)
+    // 이 경기에 내가 가장 많이 건 팀 (응원판에서 받아 둔 정보)
     if (!lastState?.mine?.length || lastState?.stadium?.id !== st.id) return null;
     const sum = [0, 0, 0, 0];
     lastState.mine.forEach((b) => { sum[b.team] += Number(b.amount) || 0; });
@@ -1126,11 +1126,11 @@ export function initRelayStadium(ctx) {
     if (!box) return;
     const teams = relayTeams(st.id, raceNo);
     const betT = cheerBetTeam(st, raceNo);
-    box.innerHTML = `<div class="rc-title">📣 응원 타임! <b id="rcLeft"></b></div>
-      <div class="rc-sub" id="rcSub">응원할 팀을 골라 마구 연타하세요!</div>
-      <div class="rc-teams">${teams.map((t) => `<button type="button" class="rc-team" data-ct="${t.idx}" style="--tc:${t.color}"><span>${t.emoji}</span><small>${escapeHtml(t.runners[0].name)}${betT === t.idx ? "<br><b>내 배팅</b>" : ""}</small></button>`).join("")}</div>
+    box.innerHTML = `<div class="rc-title">📣 함성 타임! <b id="rcLeft"></b></div>
+      <div class="rc-sub" id="rcSub">함성을 보낼 팀을 골라 마구 연타하세요!</div>
+      <div class="rc-teams">${teams.map((t) => `<button type="button" class="rc-team" data-ct="${t.idx}" style="--tc:${t.color}"><span>${t.emoji}</span><small>${escapeHtml(t.runners[0].name)}${betT === t.idx ? "<br><b>내 응원</b>" : ""}</small></button>`).join("")}</div>
       <div class="rc-gauge"><i id="rcFill"></i><s id="rcPeak"></s></div>
-      <div class="rc-foot" id="rcFoot">${betT != null ? `${TEAM_EMOJI[betT]} 내가 건 팀을 응원해 보세요!` : "버튼을 빠르게 누를수록 게이지가 올라가요"}</div>`;
+      <div class="rc-foot" id="rcFoot">${betT != null ? `${TEAM_EMOJI[betT]} 내가 응원한 팀에 함성을 보내 보세요!` : "버튼을 빠르게 누를수록 게이지가 올라가요"}</div>`;
     box.querySelectorAll(".rc-team").forEach((b) => {
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); cheerTap(Number(b.dataset.ct), b); });
       b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); cheerTap(Number(b.dataset.ct), b); } });
@@ -1145,7 +1145,7 @@ export function initRelayStadium(ctx) {
       $("relayCheer")?.querySelectorAll(".rc-team").forEach((b) => b.classList.toggle("picked", Number(b.dataset.ct) === team));
       $("relayCheer")?.querySelectorAll(".rc-team").forEach((b) => b.classList.toggle("off", Number(b.dataset.ct) !== team));
     } else if (team !== ch.team) {
-      const f = $("rcFoot"); if (f) f.textContent = `이번 경기는 ${TEAM_EMOJI[ch.team]} 팀만 응원할 수 있어요!`;
+      const f = $("rcFoot"); if (f) f.textContent = `이번 경기는 ${TEAM_EMOJI[ch.team]} 팀에만 함성을 보낼 수 있어요!`;
       ch.msgUntil = performance.now() + 1800;
       return;
     }
@@ -1204,14 +1204,14 @@ export function initRelayStadium(ctx) {
     if (pk) { pk.style.left = `${ch.peak}%`; pk.style.display = ch.peak > 0 ? "block" : "none"; }
     if (toStart > 5) {
       if (left) left.textContent = fmtMS(toStart - 5);
-      if (ch.team != null && foot && now > ch.msgUntil) foot.textContent = ch.serverOff ? "응원 서버 준비 중 — 응원은 화면에만 표시됩니다" : ch.g >= 90 ? "🔥🔥 경기장이 들썩인다! 최고 열기!" : ch.g >= 60 ? "🔥 열광! 조금만 더!!" : ch.g >= 30 ? "좋아요! 더 빠르게!" : `${TEAM_EMOJI[ch.team]} 계속 연타!`;
+      if (ch.team != null && foot && now > ch.msgUntil) foot.textContent = ch.serverOff ? "함성 서버 준비 중 — 함성은 화면에만 표시됩니다" : ch.g >= 90 ? "🔥🔥 경기장이 들썩인다! 최고 열기!" : ch.g >= 60 ? "🔥 열광! 조금만 더!!" : ch.g >= 30 ? "좋아요! 더 빠르게!" : `${TEAM_EMOJI[ch.team]} 계속 연타!`;
       cheerSend(toStart < 7);
     } else {
       box.querySelectorAll(".rc-team").forEach((b) => { b.disabled = true; });
-      if (toStart > 0) { cheerSend(true); if (left) left.textContent = ""; if (foot) foot.textContent = ch.peak > 0 ? `${TEAM_EMOJI[ch.team]} 팀 응원 완료!` : ""; if (sub) sub.textContent = "📣 응원 마감 — 응원 열기 집계 중…"; }
+      if (toStart > 0) { cheerSend(true); if (left) left.textContent = ""; if (foot) foot.textContent = ch.peak > 0 ? `${TEAM_EMOJI[ch.team]} 팀에 함성 완료!` : ""; if (sub) sub.textContent = "📣 함성 마감 — 함성 열기 집계 중…"; }
       else {
         if (left) left.textContent = "";
-        if (sub) sub.textContent = ch.peak > 0 ? `🏁 출발! ${TEAM_EMOJI[ch.team]} 팀에 응원이 전해졌습니다!` : "🏁 출발! 다음 경기엔 응원해 보세요";
+        if (sub) sub.textContent = ch.peak > 0 ? `🏁 출발! ${TEAM_EMOJI[ch.team]} 팀에 함성이 전해졌습니다!` : "🏁 출발! 다음 경기엔 함성을 보내 보세요";
         if (foot) foot.textContent = "";
       }
     }
