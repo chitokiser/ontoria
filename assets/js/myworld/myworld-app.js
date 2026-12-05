@@ -1991,9 +1991,11 @@ export function initMyWorld() {
         }
         $("charCreateModal")?.classList.remove("open");
       } else {
-        // 서버에 캐릭터가 없는 신규/초기화 계정: 다른 기기·게스트 로컬 캐시로 자동 생성 금지!
-        if (!sameLocalUser) {
+        // 서버에 캐릭터가 없는 신규/삭제·초기화 계정: 다른 기기·게스트 로컬 캐시로 자동 복구/생성 금지!
+        if (!sameLocalUser || cloudRow?.extra_state?.charDeleted === true) {
           state.player = null;
+          state.territories = {};
+          state.structures = [];
           try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
         } else if (state.player?.created) {
           await syncProfileToSupabase();
@@ -9201,11 +9203,11 @@ export function initMyWorld() {
           ${Object.values(VALKYRIE_CLASSES).map((c) => `<button class="m-mini ${p.charClass === c.id ? "eq" : ""}" data-chg-cls="${c.id}">${c.icon} ${c.name}</button>`).join("")}
         </div>
         <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;" />
-        <div class="info-box" style="border-color:rgba(239,68,68,0.4);">
-          <strong>🔄 게임 리셋 (OpenMMO 캐릭터 &amp; 로컬 영지 초기화)</strong><br>
-          새 캐릭터 생성부터 처음 다시 테스트하거나 초기화할 때 사용합니다.
+        <div class="info-box" style="border-color:rgba(239,68,68,0.55);background:rgba(127,29,29,0.2);">
+          <strong style="color:#fca5a5;">🗑️ 캐릭터 삭제 &amp; 보유 영지 전체 초기화</strong><br>
+          <small style="color:#fecaca;">캐릭터·골드·장비·길드 및 <strong>보유한 모든 영지·시설물이 서버 DB에서 초기화(AI T1 복원)</strong>되며, 즉시 새 캐릭터를 다시 생성할 수 있습니다.</small>
         </div>
-        <button class="m-btn" id="resetGameBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🔄 게임 전체 리셋 후 다시 시작</button>
+        <button class="m-btn" id="deleteMyCharBtn" type="button" style="background:rgba(220,38,38,0.28);border:1px solid #ef4444;color:#fecaca;font-weight:900;">🗑️ 캐릭터 삭제 후 새로 만들기 (영지 전체 초기화)</button>
       `;
 
       body.querySelectorAll("[data-flag-preset]").forEach((btn) => {
@@ -9300,10 +9302,37 @@ export function initMyWorld() {
         };
       });
 
-      $("resetGameBtn").onclick = () => {
-        if (!confirm("정말 마이월드 캐릭터와 로컬 영지 데이터를 모두 초기화하고 처음부터 시작할까요?")) return;
-        localStorage.removeItem(SAVE_KEY);
-        localStorage.removeItem("onetoria_myworld_terrain_cache_v1");
+      $("deleteMyCharBtn").onclick = async () => {
+        const myTerrCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+        if (!confirm(
+          `⚠️ 정말로 캐릭터 [${p.charName || "영주"}]을(를) 삭제하시겠습니까?\n\n` +
+          `• 보유 중인 영지 ${myTerrCnt}개와 모든 시설물이 AI T1 영지로 초기화됩니다.\n` +
+          `• 골드·장비·소모품·길드 소속이 모두 초기화되며 복구할 수 없습니다.`
+        )) return;
+        const typed = prompt("삭제를 최종 확정하려면 아래에 '삭제'라고 입력해 주세요:");
+        if (String(typed || "").trim() !== "삭제") {
+          showBanner("캐릭터 삭제가 취소되었습니다.", 3000);
+          return;
+        }
+        let resetTerrCount = myTerrCnt;
+        if (state.authenticated && supabase) {
+          const { data, error } = await supabase.rpc("myworld_reset_my_character");
+          if (error || !data?.ok) {
+            return notifyError(data?.error || error?.message || "서버 캐릭터 삭제 실패 — 잠시 후 다시 시도해 주세요.");
+          }
+          resetTerrCount = Number(data.reset_territories ?? myTerrCnt);
+        }
+        // beforeunload 자동 저장 차단 후 로컬 캐시 완전 삭제
+        dupSessionBlocked = true;
+        state.player = null;
+        state.territories = {};
+        state.structures = [];
+        try {
+          localStorage.removeItem(SAVE_KEY);
+          localStorage.removeItem(GP_JOURNAL_KEY);
+          localStorage.removeItem("onetoria_myworld_terrain_cache_v1");
+        } catch (_) {}
+        alert(`✅ 캐릭터 및 보유 영지(${resetTerrCount}개)가 모두 초기화되었습니다.\n확인 버튼을 누르면 새 캐릭터 생성 화면으로 이동합니다.`);
         location.reload();
       };
     }
