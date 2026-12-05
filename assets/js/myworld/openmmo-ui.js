@@ -136,7 +136,8 @@ const CONSUMABLES = [
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
   { key: "protectScroll", name: "보호 주문서", icon: "protect_scroll", desc: "인챈트 실패 시 장비 파괴를 막습니다." },
   { key: "soulshot", name: "정령탄", icon: "terraclash_token", desc: "공격 시 1개 소모 · 피해 ×1.5." },
-  { key: "arrow", name: "화살", icon: "iron_arrow", desc: "활 장착 시 1발씩 소모." }
+  { key: "arrow", name: "화살", icon: "iron_arrow", desc: "활 장착 시 1발씩 소모." },
+  { key: "mapFragment", name: "보물 지도 조각", icon: "map_fragment", desc: "펼치면 반경 1km 안 어딘가에 보물이 묻힙니다. (🗺️ 버튼)" }
 ];
 
 const GRADE = {
