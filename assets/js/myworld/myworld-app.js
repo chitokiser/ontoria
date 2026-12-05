@@ -5474,7 +5474,7 @@ export function initMyWorld() {
   const THIEF_RAID_MS = 10 * 60 * 1000;
   const COLLAPSE_LIFE_MS = 24 * 60 * 60 * 1000;
   const PLAGUE_SLOT_MS = 6 * 60 * 60 * 1000;
-  const PLAGUE_GOAL = 40;
+  const PLAGUE_GOAL = 24; // v0.226: 쥐 웨이브가 줄어든 만큼 정화 목표 40 → 24
   const PLAGUE_REGION_ZOOM = TILE_ZOOM - 2;
   let crisisBooted = false;
 
@@ -5764,7 +5764,7 @@ export function initMyWorld() {
   function plagueSlot(now = Date.now()) { return Math.floor(now / PLAGUE_SLOT_MS); }
   function isPlagueRegion(regionKey, slot = plagueSlot()) {
     if (state.__forcePlague === regionKey && slot === plagueSlot()) return true; // 관리자 테스트
-    return (hashStr(`${regionKey}|${slot}|plague`) % 100) < 25;
+    return (hashStr(`${regionKey}|${slot}|plague`) % 100) < 10; // v0.226: 25% → 10% (너무 자주 출몰)
   }
   function plagueId(regionKey, slot = plagueSlot()) { return `${regionKey}@${slot}`; }
   function plagueKills(regionKey) { return Number(ensureCrisisState().plague[plagueId(regionKey)] || 0); }
@@ -5801,14 +5801,21 @@ export function initMyWorld() {
     }
     if (state.isDead) return;
     if (isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대에서는 쥐떼가 몰려오지 않음
-    // 쥐떼 유지 (최대 7마리, 4초마다 1마리씩 몰려옴)
-    if (rats.length < 7 && now - (c.lastRatSpawnAt || 0) > 4000) {
+    // v0.226: 쥐떼는 "습격 웨이브"로 — 구역에 들어오고 20초 뒤 첫 웨이브, 이후 2분마다 4마리 (1.5초 간격으로 몰려옴)
+    //   (이전: 4초마다 1마리씩 최대 7마리 끝없이 → 너무 잦음) · 이번 웨이브를 다 처리해야 다음 웨이브
+    if (c.ratRegion !== plagueId(rk)) { c.ratRegion = plagueId(rk); c.ratWaveAt = now + 20000; c.ratQueue = 0; }
+    if (!c.ratQueue && rats.length === 0 && now >= (c.ratWaveAt || 0)) { c.ratQueue = 4; c.ratWaveAt = now + 120000; }
+    if (c.ratQueue > 0 && now - (c.lastRatSpawnAt || 0) > 1500) {
       c.lastRatSpawnAt = now;
+      c.ratQueue -= 1;
       const p = offsetLatLng(state.pos.lat, state.pos.lng, Math.random() * Math.PI * 2, 28 + Math.random() * 14);
       spawnCrisisMonster("rat", p.lat, p.lng, { plagueId: plagueId(rk), homeLat: state.pos.lat, homeLng: state.pos.lng });
     }
-    // 쥐의 집(배회 중심)을 플레이어 근처로 갱신 → 계속 따라옴
-    rats.forEach((m) => { m.homeLat = state.pos.lat; m.homeLng = state.pos.lng; });
+    // 쥐의 집(배회 중심)을 플레이어 근처로 갱신 → 따라오지만, 150m 넘게 떨어지면 흩어짐
+    rats.forEach((m) => {
+      if (distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng) > 150) { removeCrisisMonster(m, true); return; }
+      m.homeLat = state.pos.lat; m.homeLng = state.pos.lng;
+    });
   }
 
   function onRatKilled(m) {
