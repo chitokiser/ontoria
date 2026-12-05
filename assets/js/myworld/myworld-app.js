@@ -8061,19 +8061,33 @@ export function initMyWorld() {
           monsterMarkers.delete(m.id);
           return false;
         });
+        const oldBounds = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+        const oldTerrain = terr.terrainType || getCachedOrDefaultTerrain(curKey);
         const layer = tileLayers.get(curKey);
         if (layer) {
           map.removeLayer(layer.rect);
           if (layer.castleMarker) map.removeLayer(layer.castleMarker);
           tileLayers.delete(curKey);
         }
-        delete state.territories[curKey];
+        // 삭제 후 빈 땅이 되지 않고 누구나 점령·건설할 수 있는 깨끗한 T1 AI 영지로 즉시 재생성!
+        const freshAi = createTerritoryData(oldBounds, {
+          ownerId: null,
+          ownerName: "AI T1 수비군",
+          terrainType: oldTerrain,
+          tier: 1,
+          ownedCount: 0
+        });
+        state.territories[curKey] = freshAi;
+        seedAiCastleDefenses(state, freshAi, [], 0);
+        renderTerritoryTile(curKey);
+        renderAllStructures();
+        ensureTileMonsters(curKey);
         $("terrModal").classList.remove("open");
         updateHUD();
         updateBannerDefault();
         saveLocal();
         SFX.click();
-        showBanner(`🗑️ [ADMIN] 영지 [${curKey}]가 삭제(초기화)되었습니다!`, 4500, "ok");
+        showBanner(`🗑️ [ADMIN] 영지 [${curKey}] 소유권·시설을 삭제하고 깨끗한 T1 AI 영지로 초기화했습니다! (누구나 다시 점령 가능)`, 5000, "ok");
       };
     }
     const saveCityBtn = $("saveCityNameBtn");
