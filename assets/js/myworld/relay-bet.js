@@ -311,7 +311,7 @@ export function initRelayStadium(ctx) {
       body.innerHTML = `
         <div class="info-box">🏟️ <strong>몬스터 이어달리기</strong> — 몬스터 4마리가 한 팀이 되어 400m를 이어 달립니다. 바나나·다리 걸기·지름길·도핑… <strong>반칙이 난무!</strong><br>
         경기 시작 1분 전까지 이길 팀에 골드를 걸면, 맞힌 사람들이 판돈(세금 10% 제외)을 건 금액 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
-        ${stadiums.filter((x) => x.active).length ? `<div class="info-box"><strong>열린 경기장</strong>${stadiums.filter((x) => x.active).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 ${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">입장</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
+        ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 ${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
         ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 판돈의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
           <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= 500 ? "" : "disabled"}>🏟️ 여기에 경기장 개최 (💎 ${stones}/500)</button>
           ${canHost ? "" : `<small style="color:#fca5a5;display:block;margin-top:4px;">내 영지 칸 안에 서 있어야 개최할 수 있습니다.</small>`}</div>`}`;
@@ -545,7 +545,9 @@ export function initRelayStadium(ctx) {
   async function openRelayModal(stadiumId = null) {
     if (!state.authenticated) return ctx.notifyError("로그인 후 이용할 수 있습니다.");
     await loadStadiums();
-    openStadium = stadiumId || (nearestActive()?.id ?? null);
+    // 내 경기장이 있으면(휴업 중이어도) 내 경기장부터 — 휴업하면 관리 버튼에 못 들어가던 문제 수정 (v0.216)
+    const mineSt = stadiums.find((x) => x.owner_id === state.userId);
+    openStadium = stadiumId || (mineSt?.id ?? nearestActive()?.id ?? null);
     $("relayModal")?.classList.add("open");
     renderModal();
     clearInterval(modalTimer);
