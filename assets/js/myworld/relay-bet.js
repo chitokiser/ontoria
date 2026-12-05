@@ -341,7 +341,7 @@ export function initRelayStadium(ctx) {
         <div class="relay-jack">💰 이월 상금<br><b>${Number(st.jackpot || 0).toLocaleString()}</b></div>
       </div>
       ${isOwner ? `<div class="info-box" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:120px;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayMoveBtn" type="button" title="지금 서 있는 내 영지 자리로 경기장을 옮깁니다">📍 여기로 이전</button><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
-      <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — 지도에서 보기` : "지도에서 경기장 보기"}</button>
+      <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
         · ${canBet ? `배팅 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">배팅 마감</b>`}
@@ -716,12 +716,62 @@ export function initRelayStadium(ctx) {
   }
   function watchOnMap(st) {
     $("relayModal")?.classList.remove("open");
+    // 멀리 있으면 경기장 가운데 안전지대로 워프
+    if (ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250) { warpToStadium(st); return; }
     try { map.setView([st.lat, st.lng], 17); } catch (_) {}
     const ns = nowSec();
     const tCur = ns - raceStartSec(currentRaceNo(ns));
     ctx.showBanner(tCur < 95 ? "📺 경기장 생중계! 몬스터들이 트랙을 달립니다" : `🏟️ 다음 경기는 ${fmtMS(raceStartSec(nextRaceNo(ns)) - ns)} 뒤 — 출발 30초 전부터 선수들이 트랙에 나옵니다`, 4500, "ok");
   }
   setInterval(() => { try { tickMapRaces(); } catch (e) { console.warn("relay map", e); } }, 120);
+
+  // ============================================================
+  // 📢 경기 시작 알림 + 경기장 워프 (v0.213)
+  //  - 활성 경기장의 경기가 출발하면 접속 중인 모든 유저에게 알림 카드(15초) — 경기 시간표가 모두 같아서 서버 없이도 동시에 뜸
+  //  - [📺 경기 보러가기] → 경기장 가운데 잔디밭(안전지대)으로 워프 · 경기장 구역은 사냥 몬스터·PvP 금지
+  // ============================================================
+  const alerted = new Set();
+  function warpToStadium(st) {
+    if (state.isDead) return ctx.notifyError("사망 중에는 이동할 수 없습니다.");
+    // 트랙 안쪽 잔디밭(가로 ±60m · 세로 ±30m) 중 임의 지점
+    const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
+    const ox = (Math.random() - 0.5) * 90, oy = (Math.random() - 0.5) * 36;
+    const lat = st.lat + oy / M_PER_LAT, lng = st.lng + ox / kx;
+    $("relayAlert")?.classList.remove("show");
+    ctx.teleportPlayerTo(lat, lng, `🏟️ ${st.name}에 도착! 경기장 안은 안전지대(사냥 몬스터·PvP 없음)입니다. 몬스터들의 이어달리기를 즐기세요!`);
+    try { map.setView([st.lat, st.lng], 17); } catch (_) {}
+  }
+  function showRaceAlert(st, raceNo, kind) {
+    const box = $("relayAlert");
+    if (!box) return;
+    const ns = nowSec();
+    const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
+    box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 배팅 마감!`}</div>
+      <div class="ra-sub">${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 ${Number(st.jackpot).toLocaleString()}` : ""}</div>
+      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">🎫 배팅판</button><button type="button" data-ra="close">✕</button></div>`;
+    box.classList.add("show");
+    box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));
+    box.querySelector('[data-ra="watch"]')?.addEventListener("click", () => { box.classList.remove("show"); try { map.setView([st.lat, st.lng], 17); } catch (_) {} });
+    box.querySelector('[data-ra="bet"]')?.addEventListener("click", () => { box.classList.remove("show"); openRelayModal(st.id); });
+    box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show"));
+    clearTimeout(box._hideT);
+    box._hideT = setTimeout(() => box.classList.remove("show"), kind === "start" ? 20000 : 12000);
+    ctx.SFX.alarm?.();
+    void ns;
+  }
+  setInterval(() => {
+    if (!state.player?.created || !state.authenticated) return;
+    const active = stadiums.filter((s) => s.active);
+    if (!active.length) return;
+    const ns = nowSec();
+    const cur = currentRaceNo(ns);
+    const tCur = ns - raceStartSec(cur);
+    const toNext = raceStartSec(cur + 1) - ns;
+    // 가장 가까운 활성 경기장 하나만 알림
+    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    if (tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
+    else if (toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
+  }, 1000);
   if ($("relayHud")) $("relayHud").onclick = () => {
     const nearest = [...mapRaces.keys()][0];
     if (nearest) openRelayModal(nearest);
@@ -738,5 +788,5 @@ export function initRelayStadium(ctx) {
     window.__relayWinner = relayWinner;
     window.__relayOpen = openRelayModal;
   }
-  return { openRelayModal, loadStadiums, getStadiums: () => stadiums };
+  return { openRelayModal, loadStadiums, getStadiums: () => stadiums, warpToStadium };
 }

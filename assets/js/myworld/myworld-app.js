@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.212";
+import { initRelayStadium } from "./relay-bet.js?v=0.214";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -1702,6 +1702,12 @@ export function initMyWorld() {
     }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
+    // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장 안이면 PvP 불가
+    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
+      state.pendingTarget = null;
+      notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
+      return;
+    }
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
     const atkRange = getPlayerAttackRangeM();
     if (d > atkRange) {
@@ -1721,6 +1727,12 @@ export function initMyWorld() {
     }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
+    // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장 안이면 PvP 불가
+    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
+      state.pendingTarget = null;
+      notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
+      return;
+    }
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
     const atkRange = getPlayerAttackRangeM();
     // 일반 공격은 무기 사거리(칼 2m / 활 30m) 이내여야 타격 (떨어져 있으면 자동 추격!)
@@ -5535,7 +5547,10 @@ export function initMyWorld() {
     }
     if (now >= m.frozenUntil && !state.isDead) {
       const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
-      const chase = d <= cfg.aggro && distMeters(m.homeLat, m.homeLng, state.pos.lat, state.pos.lng) <= cfg.leash;
+      // 🏟️ 플레이어가 경기장(안전지대) 안에 있으면 이벤트 몬스터도 쫓아오지 않음 (역병 쥐는 경기장 밖에서 대기)
+      const inStadium = isInStadiumZone(state.pos.lat, state.pos.lng, 0);
+      if (inStadium && m.crisisKind === "rat") { m.homeLat = m.lat; m.homeLng = m.lng; }
+      const chase = !inStadium && d <= cfg.aggro && distMeters(m.homeLat, m.homeLng, state.pos.lat, state.pos.lng) <= cfg.leash;
       const tLat = chase ? state.pos.lat : m.homeLat;
       const tLng = chase ? state.pos.lng : m.homeLng;
       const gap = chase ? d : dHome;
@@ -5766,6 +5781,7 @@ export function initMyWorld() {
       return;
     }
     if (state.isDead) return;
+    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대에서는 쥐떼가 몰려오지 않음
     // 쥐떼 유지 (최대 7마리, 4초마다 1마리씩 몰려옴)
     if (rats.length < 7 && now - (c.lastRatSpawnAt || 0) > 4000) {
       c.lastRatSpawnAt = now;
@@ -5941,7 +5957,7 @@ export function initMyWorld() {
   try {
     relayApi = initRelayStadium({
       $, state, map, L, getSupabase: () => supabase, distMeters, latLngToTile, TILE_ZOOM,
-      creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText
+      creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText, teleportPlayerTo
     });
   } catch (e) { console.warn("relay init", e); }
   if ($("crisisBtn")) $("crisisBtn").onclick = () => openCrisisModal(false);

@@ -293,6 +293,17 @@
     #relayModal .relay-card { pointer-events: auto; max-width: 400px; width: calc(100vw - 24px); margin: 0 0 86px 12px; max-height: 64vh; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
     #relayModal .relay-card #relayBody { max-height: calc(64vh - 110px) !important; }
     #relayModal .relay-teams { grid-template-columns: 1fr; }
+    #relayAlert { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(30px); z-index: 1300; opacity: 0; pointer-events: none; transition: all 0.35s ease;
+      min-width: 280px; max-width: min(94vw, 460px); padding: 10px 14px; border-radius: 16px; text-align: center; color: #fff;
+      background: linear-gradient(135deg, rgba(161,98,7,0.97), rgba(66,32,6,0.97)); border: 2px solid #fde047; box-shadow: 0 0 26px rgba(250,204,21,0.7); }
+    #relayAlert.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); animation: raPulse 1.2s ease-in-out 3; }
+    @keyframes raPulse { 0%,100% { box-shadow: 0 0 14px rgba(250,204,21,0.5); } 50% { box-shadow: 0 0 34px rgba(250,204,21,1); } }
+    #relayAlert .ra-title { font-weight: 900; font-size: 16px; color: #fde047; }
+    #relayAlert .ra-sub { font-size: 12px; color: #fef3c7; margin: 2px 0 8px; }
+    #relayAlert .ra-btns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    #relayAlert button { padding: 7px 12px; border-radius: 999px; border: 1px solid #fde047; background: #facc15; color: #422006; font-weight: 900; font-size: 13px; cursor: pointer; }
+    #relayAlert button[data-ra="bet"] { background: transparent; color: #fde047; }
+    #relayAlert button[data-ra="close"] { background: transparent; color: #fef3c7; border-color: rgba(255,255,255,0.4); padding: 7px 10px; }
     #relayHud { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 1140; display: none; min-width: 260px; max-width: min(92vw, 520px);
       padding: 6px 12px; border-radius: 14px; background: rgba(15,23,42,0.88); border: 1px solid #ca8a04; color: #fff; font-size: 12px; cursor: pointer; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
     #relayHud.show { display: block; }
@@ -1187,7 +1198,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.213</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.214</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1563,6 +1574,7 @@
   <div id="walkHud"></div>
   <!-- 🏟️ 몬스터 이어달리기 배팅 경기장 (적용자: Claude · v0.208) -->
   <div id="relayHud" title="눌러서 배팅 패널 열기"></div>
+  <div id="relayAlert"></div>
   <div class="modal-bg" id="relayModal">
     <div class="modal-card relay-card">
       <h3>🏟️ 몬스터 이어달리기</h3>
@@ -1623,7 +1635,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.213";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.214";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
