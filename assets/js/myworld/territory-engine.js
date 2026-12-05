@@ -534,10 +534,27 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   return drops;
 }
 export const TREE_PURCHASE_COST_GP = 1000;
-export const TREE_GROWTH_PER_PURCHASE_GP = 50; // 신규 돈나무 1그루 식재 시 기존 모든 돈나무 +50 골드 성장
+export const TREE_GROWTH_PER_PURCHASE_GP = 50; // (구 상수 호환용 · 현재는 1000 ÷ 기존 전체 나무 수 균등 분배)
 export const TREE_MAX_GROWTH_GP = 10000; // 돈나무 수확 상한선 10,000 골드
 export const HARBOR_GROWTH_PER_BUILD_GP = 1500;
 const TREE_STAGE_GROWTH_GP = [0, 300, 700, 1200, 2000, 3000, 4200, 5500, 7000, 8500, 10000];
+
+/**
+ * 신규 돈나무 1그루(1,000 골드) 식재 시 기존 모든 나무에 (1,000 ÷ 기존 나무 수) 골드 균등 분배.
+ * 1,000그루 초과 시 소수점으로 정확히 누적(수확 시에만 소수점 이하 삭감).
+ */
+export function calcTreePoolRangeGp(fromOrder, toOrder) {
+  const from = Math.max(1, Math.floor(Number(fromOrder || 0)));
+  const to = Math.max(from, Math.floor(Number(toOrder || 0)));
+  if (to <= from) return 0;
+  const diff = to - from;
+  if (diff <= 5000) {
+    let sum = 0;
+    for (let k = from; k < to; k++) sum += TREE_PURCHASE_COST_GP / k;
+    return sum;
+  }
+  return TREE_PURCHASE_COST_GP * (Math.log(to) - Math.log(from) + 0.5 * (1 / from - 1 / to));
+}
 
 export const MAX_SHIPS_PER_HARBOR = 20;
 export const TRADE_SHIP_COST_GP = 3000;
@@ -617,19 +634,20 @@ export function getHarborEvolution(harborStartPoolGp, globalHarborPoolGp, claime
 }
 
 export function getTreeEvolution(treeOrOrder, globalTreeCount, globalTreePoolPerTree = null) {
-  let growthGp = 0;
+  let rawGrowthGp = 0;
   let afterCount = 0;
+  const plantOrder = typeof treeOrOrder === "object" ? (treeOrOrder?.plantOrder || 0) : (treeOrOrder || 0);
+  afterCount = Math.max(0, (globalTreeCount || 0) - plantOrder);
+  const orderGrowth = calcTreePoolRangeGp(plantOrder, globalTreeCount || 0);
   if (treeOrOrder && typeof treeOrOrder === "object" && treeOrOrder.startPoolPerTree != null && globalTreePoolPerTree !== null) {
     const startPool = Number(treeOrOrder.startPoolPerTree);
-    afterCount = Math.max(0, (globalTreeCount || 0) - (treeOrOrder.plantOrder || 0));
-    const poolGrowth = Math.max(0, Math.floor(Number(globalTreePoolPerTree || 0) - startPool));
-    const orderGrowth = afterCount * TREE_GROWTH_PER_PURCHASE_GP;
-    growthGp = Math.min(TREE_MAX_GROWTH_GP, Math.max(poolGrowth, orderGrowth));
+    const poolGrowth = Math.max(0, Number(globalTreePoolPerTree || 0) - startPool);
+    rawGrowthGp = Math.min(TREE_MAX_GROWTH_GP, Math.max(poolGrowth, orderGrowth));
   } else {
-    const plantOrder = typeof treeOrOrder === "object" ? (treeOrOrder?.plantOrder || 0) : (treeOrOrder || 0);
-    afterCount = Math.max(0, (globalTreeCount || 0) - plantOrder);
-    growthGp = Math.min(TREE_MAX_GROWTH_GP, afterCount * TREE_GROWTH_PER_PURCHASE_GP);
+    rawGrowthGp = Math.min(TREE_MAX_GROWTH_GP, orderGrowth);
   }
+  // 1,000그루 초과 시 소수점 누적 보존 (수확 시 getTreeHarvestValueGp에서 Math.floor로 소수점 이하 삭감)
+  const growthGp = Number(rawGrowthGp.toFixed(4));
   let stage = 1;
   for (let i = TREE_STAGE_GROWTH_GP.length - 1; i >= 0; i--) {
     if (growthGp >= TREE_STAGE_GROWTH_GP[i]) {
@@ -638,7 +656,7 @@ export function getTreeEvolution(treeOrOrder, globalTreeCount, globalTreePoolPer
     }
   }
   const valueMult = Number((growthGp / TREE_PURCHASE_COST_GP).toFixed(2));
-  const nextNeedGp = stage < 11 ? TREE_STAGE_GROWTH_GP[stage] - growthGp : 0;
+  const nextNeedGp = stage < 11 ? Math.max(0, Number((TREE_STAGE_GROWTH_GP[stage] - growthGp).toFixed(2))) : 0;
   return { stage, afterCount, growthGp, valueMult, nextNeedGp, img: ASSETS.treeStage(stage) };
 }
 
@@ -665,7 +683,7 @@ export function harvestMoneyTreeById(state, structId, myOwnerId) {
   const s = state.structures[idx];
   const info = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
   if (info.harvestGp <= 0) {
-    return { ok: false, error: "아직 누적된 성장 골드가 없습니다! (신규 돈나무가 1그루 심어질 때마다 기존 모든 돈나무가 +50 골드씩 최대 10,000 골드까지 성장합니다)" };
+    return { ok: false, error: `아직 수확 가능한 골드(1 골드 이상)가 누적되지 않았습니다! (현재 누적: ${info.growthGp.toFixed(2)} 골드 · 수확 시 소수점 이하 삭감)` };
   }
   state.structures.splice(idx, 1);
   return { ok: true, ...info, removed: s };
@@ -1039,8 +1057,10 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   let startPoolPerTree = null;
   let harborStartPoolGp = null;
   if (structType === "TREE") {
-    // 신규 돈나무 1그루 식재 시 기존 모든 살아있는 돈나무 +50 골드 성장 (최대 10,000 골드 수확 상한)
-    state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + TREE_GROWTH_PER_PURCHASE_GP;
+    // 신규 돈나무 1그루(1,000 골드) 식재 시 기존 모든 나무에 (1,000 ÷ 기존 전체 나무 수) 골드 균등 분배 (1,000그루 초과 시 소수점 누적)
+    const prevTreeCount = Math.max(1, Number(state.globalTreeCount || 0));
+    const addPerTree = TREE_PURCHASE_COST_GP / prevTreeCount;
+    state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + addPerTree;
     state.globalTreeCount = (state.globalTreeCount || 0) + 1;
     plantOrder = state.globalTreeCount;
     startPoolPerTree = Number(state.globalTreePoolPerTree || 0);

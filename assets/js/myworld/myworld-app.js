@@ -85,6 +85,7 @@ import {
   BOSS_RAID_DROP_GEAR,
   LORD_RAID_BOSS_SPECS,
   RARE_MERCHANT_STONE_PRICES,
+  calcTreePoolRangeGp,
   getTreeEvolution,
   getTreeHarvestValueGp,
   harvestMoneyTreeById,
@@ -101,7 +102,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js?v=0.205";
+} from "./territory-engine.js?v=0.207";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -730,14 +731,16 @@ export function initMyWorld() {
     const prev = Number(state.globalTreeCount || 0);
     if (sc > prev) {
       const delta = sc - prev;
+      const addedGp = calcTreePoolRangeGp(prev, sc);
       state.globalTreeCount = sc;
-      state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + delta * 50;
+      state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + addedGp;
       const myTreeCnt = state.structures.filter((x) => x.type === "TREE" && x.ownerId === state.userId).length;
       if (myTreeCnt > 0) {
         renderAllStructures();
         saveLocal();
         if (!silent && globalTreeSyncedOnce) {
-          showBanner(`🌳 다른 유저가 돈나무 ${delta}그루를 식재해 내 돈나무 ${myTreeCnt}그루가 각각 +${(delta * 50).toLocaleString()} 골드 성장했습니다!`, 4800, "ok");
+          const addedTxt = addedGp < 10 ? addedGp.toFixed(2) : addedGp.toLocaleString(undefined, { maximumFractionDigits: 2 });
+          showBanner(`🌳 다른 유저가 돈나무 ${delta}그루를 식재해 내 돈나무 ${myTreeCnt}그루가 각각 +${addedTxt} 골드 성장했습니다! (1,000÷전체 나무 수)`, 4800, "ok");
         }
       }
     }
@@ -3737,15 +3740,18 @@ export function initMyWorld() {
       `;
     } else if (s.type === "TREE") {
       const th = getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0);
+      const curPerNew = (1000 / Math.max(1, Number(state.globalTreeCount || 1)));
+      const perNewTxt = curPerNew < 10 ? curPerNew.toFixed(2) : curPerNew.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      const growthTxt = th.growthGp.toLocaleString(undefined, { maximumFractionDigits: 2 });
       infoHtml = `
-        <div>현재 단계: <strong style="color:#fde047;">🌳 Lv.${th.evo.stage} / 11</strong></div>
-        <div>기본 가치: <strong>${th.baseGp.toLocaleString()} 골드</strong> · 누적 성장: <strong style="color:#6ee7b7;">+${th.growthGp.toLocaleString()} 골드</strong> (후속 묘목 ${th.evo.afterCount}회 × 100 골드)</div>
-        <div style="margin-top:4px;font-size:13px;">수확 획득 골드: <strong style="color:#fde047;">💰 ${th.harvestGp.toLocaleString()} 골드</strong></div>
-        <div style="color:#fca5a5;margin-top:4px;"><small>※ 돈나무는 자동 수익이 없으며, 수확해야 골드를 획득하고 수확한 돈나무는 즉시 삭제됩니다.</small></div>
+        <div>현재 단계: <strong style="color:#fde047;">🌳 Lv.${th.evo.stage} / 11</strong> (월드 전체 ${Number(state.globalTreeCount || 0).toLocaleString()}그루)</div>
+        <div>누적 성장: <strong style="color:#6ee7b7;">+${growthTxt} 골드</strong> <small style="color:#94a3b8;">(후속 식재 ${th.evo.afterCount.toLocaleString()}회 · 신규 1그루당 현재 +${perNewTxt} 골드)</small></div>
+        <div style="margin-top:4px;font-size:13px;">수확 획득 골드: <strong style="color:#fde047;">💰 ${th.harvestGp.toLocaleString()} 골드</strong> <small style="color:#cbd5e1;">(수확 시 소수점 이하 삭감)</small></div>
+        <div style="color:#fca5a5;margin-top:4px;"><small>※ 신규 돈나무 1그루(1,000 골드) 식재 시 기존 모든 나무에 (1,000 ÷ 전체 나무 수) 골드가 소수점까지 누적되며, 수확 시 소수점 이하는 삭감되고 나무는 삭제됩니다.</small></div>
       `;
       actionsHtml += `
         <button class="m-btn gold" id="harvestTreeBtn" type="button" ${th.harvestGp <= 0 ? "disabled" : ""}>
-          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : "🌱 성장 대기 중 (신규 묘목 식재 시 +50 골드 · 최대 10,000 골드)"}
+          ${th.harvestGp > 0 ? `🌾 돈나무 수확하기 (+${th.harvestGp.toLocaleString()} 골드 · 수확 후 삭제)` : `🌱 성장 대기 중 (현재 ${growthTxt} 골드 · 1 골드 이상부터 수확 가능)`}
         </button>
       `;
     } else if (s.type === "CATHEDRAL") {
