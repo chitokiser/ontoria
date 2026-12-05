@@ -4256,13 +4256,14 @@ export function initMyWorld() {
     if (!terr) return;
     const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
-    const baseCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
-    // 수도 영지는 몬스터 생성량 2배 (초보자/유저 사냥 원활화)
-    const targetCount = terr.isCapital ? baseCount * 2 : baseCount;
-    if (existing.length >= targetCount) return;
-
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
     const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
+    const isT1Tile = (terr.tier || 1) === 1 || spawnTier === 1;
+    const baseCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
+    // 수도 영지는 2배 + T1 영지는 초보자 사냥 원활화를 위해 몬스터 3배 리스폰 (일반 T1: 12마리 · 수도 T1: 24마리)
+    const targetCount = (terr.isCapital ? baseCount * 2 : baseCount) * (isT1Tile ? 3 : 1);
+    if (existing.length >= targetCount) return;
+
     const rawPool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     // 레이드급 보스(isBoss: true — T10~T12 5종)는 일반 필드에 상시 스폰하지 않고 정시 월드 보스 레이드(12시·20시·22시)에만 출현!
     let pool = rawPool.filter((k) => !MONSTER_TEMPLATES[k]?.isBoss);
@@ -6260,6 +6261,14 @@ export function initMyWorld() {
     creditGp(netEarnedGp);
     state.player.gold = (state.player.gold || 0) + m.tpl.gold;
     state.player.totalKills = (state.player.totalKills || 0) + 1;
+    // T1 영지 몬스터는 기존 10초 리스폰의 1/2(5초)로 빠르게 리스폰!
+    const killTerr = state.territories[m.tileKey];
+    if (killTerr && ((killTerr.tier || 1) === 1 || (m.tpl?.tier || 1) === 1)) {
+      const respawnKey = m.tileKey;
+      setTimeout(() => {
+        if (!document.hidden && state.player?.created) ensureTileMonsters(respawnKey);
+      }, 5000);
+    }
     trackMissionProgress("kill", 1);
     trackMissionProgress("loot", 1);
     addCombatLog({
@@ -13184,6 +13193,13 @@ export function initMyWorld() {
     preloadCoreSprites();
     setInterval(gameTick, 90);
     setInterval(economyTick, 10000);
+    // T1 영지 몬스터 리스폰 속도 1/2 단축 (10초 → 5초)
+    setInterval(() => {
+      if (document.hidden || !state.player?.created) return;
+      const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      const t = state.territories[curKey];
+      if (t && (t.tier || 1) === 1) ensureTileMonsters(curKey);
+    }, 5000);
     setInterval(() => {
       syncLiveMultiplayerPresence(false);
       broadcastMySummonedUnits(false);
