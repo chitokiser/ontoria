@@ -3412,7 +3412,8 @@ export function initMyWorld() {
         updateHUD();
         saveLocal();
         if (state.authenticated && supabase) {
-          try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.id }); } catch (_) {}
+          // v0.179: 서버 행 id(dbId)로 삭제 — 로컬 id로 보내면 서버에서 지워지지 않아 남의 화면에 수확한 나무가 계속 남았음
+          try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.dbId || s.id }); } catch (_) {}
         }
       };
     }
@@ -3522,7 +3523,7 @@ export function initMyWorld() {
       saveLocal();
       showBanner(`🗑️ ${spec.icon} ${spec.name} 철거가 완료되었습니다.`);
       if (state.authenticated && supabase) {
-        try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.id }); } catch (_) {}
+        try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.dbId || s.id }); } catch (_) {}
       }
     };
   }
@@ -5155,8 +5156,11 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
 
-    if (state.authenticated && supabase && res?.struct) {
-      syncStructureStateToDb(res.struct);
+    // v0.179: 새 시설을 즉시 서버에 저장 — 예전 코드는 res.struct(존재하지 않는 필드)를 검사해서
+    //         새로 지은 돈나무·타워 등이 서버에 올라가지 않았고, 다음 접속 때 일괄 저장될 때까지 남에게 안 보였음
+    const builtStruct = res?.structure || res?.struct;
+    if (state.authenticated && supabase && builtStruct) {
+      syncStructureStateToDb(builtStruct).then(() => saveLocal()).catch(() => {});
     }
   }
 
