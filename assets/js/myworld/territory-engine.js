@@ -695,8 +695,20 @@ export function getNextAiTier(ownedTerritoryCount) {
  * - 내가 보유한 영지 내부 OR 내 영지와 8방향 인접한 영지
  * - 아직 보유 영지가 0개일 때는 현재 GPS 시작 영지 내부에서만 이동 가능
  */
-export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null, isAdmin = false, guildAllyIds = null) {
+export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey, playerTileKey = null, isAdmin = false, guildAllyIds = null, raidTileKey = null) {
   if (isAdmin) return true; // 관리자는 지구상 모든 영지에 무제한 접근 가능
+  if (raidTileKey) {
+    if (targetTileKey === raidTileKey) return true;
+    const rTile = parseTileKey(raidTileKey);
+    const tTile = parseTileKey(targetTileKey);
+    // 레이드 보스가 타일 경계 부근에 있어도 레이드 현장 및 인접 타일에서 자유 이동·전투 가능
+    if (rTile && tTile && isAdjacentTile(rTile, tTile) && playerTileKey) {
+      const pTile = parseTileKey(playerTileKey);
+      if (playerTileKey === raidTileKey || (pTile && isAdjacentTile(rTile, pTile))) {
+        return true;
+      }
+    }
+  }
   const targetOwnerId = territories[targetTileKey]?.ownerId;
   if (guildAllyIds && targetOwnerId && guildAllyIds.has(targetOwnerId)) {
     return true; // 🤝 길드(연맹) 동맹 영지는 어디서든 무료 자유 이동!

@@ -287,6 +287,37 @@
     #lootPickBtn kbd { font-size: 10px; background: rgba(255,255,255,0.15); border-radius: 4px; padding: 0 4px; border: 1px solid rgba(255,255,255,0.3); }
     #lootPickBtn .gl-count { background: #facc15; color: #422006; border-radius: 999px; padding: 0 6px; font-size: 11px; }
     @keyframes glPulse { 0%, 100% { box-shadow: 0 0 10px rgba(250,204,21,0.35); } 50% { box-shadow: 0 0 22px rgba(250,204,21,0.8); } }
+    /* 🗺️ 보물 지도 (적용자: Claude · v0.196) */
+    #tmapBtn { position: fixed; right: 16px; bottom: 196px; z-index: 1150; display: none; align-items: center; gap: 6px; padding: 5px 12px 5px 6px;
+      border-radius: 999px; border: 1px solid #f59e0b; background: linear-gradient(135deg, rgba(87,52,20,0.96), rgba(30,18,8,0.96)); color: #fde68a;
+      font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 0 12px rgba(245,158,11,0.4); }
+    #tmapBtn.show { display: inline-flex; }
+    #tmapBtn img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+    #tmapBtn.lv3 { border-color: #fb923c; } #tmapBtn.lv4 { border-color: #f97316; animation: tmapHot 0.9s ease-in-out infinite; }
+    #tmapBtn.lv5 { border-color: #ef4444; animation: tmapHot 0.5s ease-in-out infinite; } #tmapBtn.lv6 { border-color: #fde047; background: linear-gradient(135deg, #b91c1c, #7c2d12); animation: tmapHot 0.35s ease-in-out infinite; }
+    #tmapBtn.lv0, #tmapBtn.lv1 { border-color: #7dd3fc; box-shadow: 0 0 10px rgba(125,211,252,0.35); }
+    @keyframes tmapHot { 0%,100% { box-shadow: 0 0 8px rgba(249,115,22,0.5); transform: scale(1); } 50% { box-shadow: 0 0 22px rgba(239,68,68,0.95); transform: scale(1.06); } }
+    .tmap-card { max-width: 460px; }
+    .tmap-paper { position: relative; margin: 6px 0 10px; }
+    .tmap-paper img { width: 100%; display: block; }
+    .tmap-heat { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 92%; bottom: 14%; padding: 6px 14px; border-radius: 12px; font-weight: 900; font-size: 1.05rem;
+      background: rgba(255,248,230,0.82); color: #5b2a0e; border: 2px solid #7c4a1e; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+    .tmap-heat.lv0, .tmap-heat.lv1 { color: #0c4a6e; border-color: #38bdf8; }
+    .tmap-heat.lv4, .tmap-heat.lv5 { color: #b91c1c; border-color: #ef4444; animation: tmapHot 0.7s ease-in-out infinite; }
+    .tmap-heat.lv6 { color: #fff; background: #b91c1c; border-color: #fde047; animation: tmapHot 0.35s ease-in-out infinite; }
+    .tmap-gauge { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #38bdf8, #a3e635, #facc15, #f97316, #ef4444); position: relative; margin: 6px 0 4px; }
+    .tmap-gauge i { position: absolute; top: -4px; width: 6px; height: 18px; border-radius: 3px; background: #fff; box-shadow: 0 0 6px #000; transform: translateX(-50%); transition: left 0.6s; }
+    .tmap-dig { position: relative; width: 74px; height: 74px; pointer-events: none; }
+    .tmap-dig img { width: 74px; height: 74px; object-fit: contain; }
+    .tmap-dig.digging img { animation: tmapShake 0.22s linear infinite; }
+    .tmap-dig .tmap-dirt { position: absolute; left: 50%; top: 40%; width: 7px; height: 7px; border-radius: 50%; background: #5b3a1e; opacity: 0; }
+    .tmap-dig.digging .tmap-dirt { animation: tmapDirt 0.6s ease-out infinite; }
+    .tmap-dig .tmap-bar { position: absolute; left: 10px; right: 10px; bottom: -6px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
+    .tmap-dig .tmap-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #facc15, #f97316); }
+    .tmap-dig.done .tmap-bar { display: none; }
+    .tmap-dig.fade { transition: opacity 0.8s; opacity: 0; }
+    @keyframes tmapShake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-1px,1px); } 75% { transform: translate(1px,-1px); } }
+    @keyframes tmapDirt { 0% { opacity: 1; transform: translate(0,0); } 100% { opacity: 0; transform: translate(var(--dx,14px), -26px); } }
     /* 🐉 드래곤 탈것 (v0.151) */
     .dragon-mount { position: relative; width: 96px; height: 78px; margin-top: -18px; animation: dragonHover 1.6s ease-in-out infinite; }
     .dragon-mount .dragon-body { position: absolute; left: -6px; top: -4px; width: 108px; height: 108px; object-fit: contain;
@@ -1103,7 +1134,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.194</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.197</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1343,6 +1374,7 @@
         <button class="rpg-tab" data-mtab="weekly" type="button">📅 주간 도전</button>
         <button class="rpg-tab" data-mtab="ach" type="button">🏅 업적</button>
         <button class="rpg-tab" data-mtab="goblin" type="button">🌟 황금 고블린</button>
+        <button class="rpg-tab" data-mtab="treasure" type="button">🗺️ 보물찾기</button>
       </div>
       <div id="missionModalBody" style="max-height:58vh;overflow-y:auto;"></div>
       <button class="m-btn ghost" id="closeMissionBtn" type="button">닫기</button>
@@ -1471,6 +1503,16 @@
   </div>
 
   <div id="walkHud"></div>
+  <!-- 🗺️ 보물 지도 (적용자: Claude · v0.196) -->
+  <button id="tmapBtn" type="button" title="보물 지도 펼치기 (단축키 G: 땅 파기)"><img src="../assets/images/worldmap/treasure/map_fragment.webp" alt="" /><span class="tmap-txt">❄️ 얼음장</span></button>
+  <div class="modal-bg" id="tmapModal">
+    <div class="modal-card tmap-card">
+      <h3>🗺️ 보물 지도</h3>
+      <div class="tmap-paper"><img src="../assets/images/worldmap/treasure/treasure_map.webp" alt="보물 지도" /><div class="tmap-heat" id="tmapHeat"></div></div>
+      <div id="tmapBody"></div>
+      <button class="m-btn ghost" id="tmapCloseBtn" type="button">닫기</button>
+    </div>
+  </div>
   <button id="lootPickBtn" type="button" title="주변 20m 안의 바닥 아이템 모두 줍기 (단축키 F)">🖐️ 줍기 <kbd>F</kbd> <span class="gl-count">0</span></button>
 
   <!-- Rules & Interactive Help Chatbot Modal -->
@@ -1505,7 +1547,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.194";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.197";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

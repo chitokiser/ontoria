@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=11";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=12";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -1290,6 +1290,240 @@ export function initMyWorld() {
     });
   }
 
+  // ============================================================
+  // ⚔️ 실시간 멀티플레이어 소환 공성 병기·경비대 동기화 (Supabase Realtime Broadcast · Egress 0)
+  // 다른 유저가 레이드 보스/공성전에 소환한 투석기·이동식 대포·경비대 및 포격 장면 실시간 표시
+  // ============================================================
+  let siegeLiveChannel = null;
+  let siegeBroadcastDebounce = null;
+  const remoteSummonedUnits = new Map(); // key: `${uid}_${unitId}` -> { ...u, uid, ownerName, seenAt, fireUntil, marker }
+
+  function getActiveRaidTileKey() {
+    if (!activeWorldBoss || activeWorldBoss.status !== "active" || activeWorldBoss.lat == null || activeWorldBoss.lng == null) {
+      return null;
+    }
+    return latLngToTile(activeWorldBoss.lat, activeWorldBoss.lng, TILE_ZOOM).key;
+  }
+
+  function scheduleBroadcastMySummonedUnits(forceEmpty = false) {
+    if (siegeBroadcastDebounce) clearTimeout(siegeBroadcastDebounce);
+    siegeBroadcastDebounce = setTimeout(() => {
+      siegeBroadcastDebounce = null;
+      broadcastMySummonedUnits(forceEmpty);
+    }, 120);
+  }
+
+  function broadcastMySummonedUnits(forceEmpty = false) {
+    if (!siegeLiveChannel || !state.authenticated || !state.userId) return;
+    if (document.hidden && !forceEmpty) return;
+    const list = state.structures.filter((s) =>
+      s.summoned && !s.isWreck && !s.isAiDefense
+      && (s.ownerId === state.userId || state.territories[s.tileKey]?.ownerId === state.userId)
+      && Number.isFinite(s.lat) && Number.isFinite(s.lng)
+    );
+    if (list.length === 0 && !forceEmpty) return;
+    try {
+      siegeLiveChannel.send({
+        type: "broadcast",
+        event: "summoned_units",
+        payload: {
+          uid: state.userId,
+          ownerName: state.player?.charName || "영주",
+          ts: Date.now(),
+          units: list.slice(0, 24).map((u) => ({
+            id: u.id,
+            type: u.type,
+            level: u.level || 1,
+            lat: Number(u.lat),
+            lng: Number(u.lng),
+            hp: Math.round(u.hp || 100),
+            maxHp: Math.round(u.maxHp || 100),
+            dir: u.dir || "right",
+            raidBossId: u.raidBossId || null
+          }))
+        }
+      });
+    } catch (_) {}
+  }
+
+  function broadcastRaidUnitFire(unit, toLat, toLng, dmg) {
+    if (!siegeLiveChannel || !state.authenticated || !state.userId || !unit) return;
+    try {
+      siegeLiveChannel.send({
+        type: "broadcast",
+        event: "unit_fire",
+        payload: {
+          uid: state.userId,
+          ownerName: state.player?.charName || "영주",
+          unitId: unit.id,
+          type: unit.type,
+          level: unit.level || 1,
+          fromLat: Number(unit.lat),
+          fromLng: Number(unit.lng),
+          toLat: Number(toLat),
+          toLng: Number(toLng),
+          dmg: Math.round(dmg || 0),
+          dir: unit.dir || "right"
+        }
+      });
+    } catch (_) {}
+  }
+
+  function renderRemoteSummonedUnit(entry) {
+    if (!entry || !Number.isFinite(entry.lat) || !Number.isFinite(entry.lng)) return;
+    const now = Date.now();
+    const isSiegeEngine = entry.type === "MOBILE_CANNON" || entry.type === "CATAPULT";
+    const isFiring = now < (entry.fireUntil || 0);
+    const gAnim = isFiring ? "attack" : (entry.isMoving ? "walk" : "idle");
+    const gUrl = isSiegeEngine
+      ? getSiegeFrameUrl(entry.type, entry.dir || "right", gAnim, animTick, entry.fireUntil || 0, now)
+      : getGuardFrameUrl(entry.level || 1, gAnim, animTick, entry.type);
+    const hpPct = Math.max(0, Math.min(100, ((entry.hp || 100) / Math.max(1, entry.maxHp || 100)) * 100));
+    const siegeDirCls = isSiegeEngine ? `dir-${entry.dir || "right"} ${gAnim === "walk" ? "siege-roll" : ""} ${isFiring ? "siege-fire" : ""}` : "";
+    const spec = STRUCTURE_SPECS[entry.type] || { icon: "⚔️", name: "공성병기" };
+    const label = `${spec.icon} [${entry.ownerName || "유저"}] ${spec.name.split(" ")[0]} Lv.${entry.level || 1}`;
+    const imgCls = `struct-img ${isSiegeEngine ? `siege-img ${entry.type === "CATAPULT" ? "siege-catapult" : "siege-cannon"}` : "guard-img"} ${siegeDirCls} ally-aura`.trim();
+
+    if (entry.marker) {
+      entry.marker.setLatLng([entry.lat, entry.lng]);
+      const el = entry.marker.getElement();
+      const img = el?.querySelector("img.struct-img");
+      const hpEl = el?.querySelector(".wm-hp-fill");
+      const plate = el?.querySelector(".wm-name-plate");
+      if (img && hpEl && plate) {
+        if (img.getAttribute("src") !== gUrl) img.src = gUrl;
+        if (img.className !== imgCls) img.className = imgCls;
+        hpEl.style.width = `${hpPct}%`;
+        if (plate.textContent !== label) plate.textContent = label;
+        return;
+      }
+    }
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="wm-marker"><div class="wm-hp-bar"><div class="wm-hp-fill ally" style="width:${hpPct}%;"></div></div><div class="ally-ring"></div><img class="${imgCls}" src="${gUrl}" alt="${spec.name}" /><div class="wm-name-plate ally-guard">${label}</div></div>`,
+      iconSize: [58, 64],
+      iconAnchor: [29, 54]
+    });
+    if (entry.marker) {
+      entry.marker.setIcon(icon);
+    } else {
+      entry.marker = L.marker([entry.lat, entry.lng], { icon, interactive: false, zIndexOffset: 760 }).addTo(map);
+    }
+  }
+
+  function handleRemoteSummonedUnits(payload) {
+    if (!payload || !payload.uid || payload.uid === state.userId) return;
+    const now = Date.now();
+    const incomingIds = new Set();
+    const units = Array.isArray(payload.units) ? payload.units : [];
+    units.forEach((u) => {
+      if (!u || !u.id || !Number.isFinite(u.lat) || !Number.isFinite(u.lng)) return;
+      const key = `${payload.uid}_${u.id}`;
+      incomingIds.add(key);
+      const prev = remoteSummonedUnits.get(key);
+      const moved = prev ? distMeters(prev.lat, prev.lng, u.lat, u.lng) > 1.5 : false;
+      const entry = prev ? {
+        ...prev,
+        ...u,
+        ownerName: payload.ownerName || prev.ownerName || "유저",
+        seenAt: now,
+        isMoving: moved
+      } : {
+        ...u,
+        uid: payload.uid,
+        ownerName: payload.ownerName || "유저",
+        seenAt: now,
+        fireUntil: 0,
+        isMoving: false,
+        marker: null
+      };
+      remoteSummonedUnits.set(key, entry);
+      renderRemoteSummonedUnit(entry);
+    });
+    // 해당 유저가 복귀시킨 유닛 마커 즉시 제거
+    for (const [key, entry] of remoteSummonedUnits) {
+      if (entry.uid === payload.uid && !incomingIds.has(key)) {
+        if (entry.marker) map.removeLayer(entry.marker);
+        remoteSummonedUnits.delete(key);
+      }
+    }
+  }
+
+  function handleRemoteUnitFire(payload) {
+    if (!payload || !payload.uid || payload.uid === state.userId) return;
+    if (!Number.isFinite(payload.fromLat) || !Number.isFinite(payload.toLat)) return;
+    const now = Date.now();
+    const key = `${payload.uid}_${payload.unitId}`;
+    let entry = remoteSummonedUnits.get(key);
+    if (!entry) {
+      entry = {
+        id: payload.unitId,
+        uid: payload.uid,
+        ownerName: payload.ownerName || "유저",
+        type: payload.type || "CATAPULT",
+        level: payload.level || 1,
+        lat: payload.fromLat,
+        lng: payload.fromLng,
+        hp: 100,
+        maxHp: 100,
+        dir: payload.dir || getMoveDirection(payload.toLat - payload.fromLat, payload.toLng - payload.fromLng),
+        seenAt: now,
+        fireUntil: now + 460,
+        isMoving: false,
+        marker: null
+      };
+      remoteSummonedUnits.set(key, entry);
+    } else {
+      entry.lat = payload.fromLat;
+      entry.lng = payload.fromLng;
+      entry.dir = payload.dir || getMoveDirection(payload.toLat - payload.fromLat, payload.toLng - payload.fromLng);
+      entry.seenAt = now;
+      entry.fireUntil = now + 460;
+    }
+    renderRemoteSummonedUnit(entry);
+
+    // 현재 보고 있는 지도 중심에서 900m 이내일 때만 투사체·폭발 이펙트 표시
+    const center = map.getCenter();
+    if (distMeters(center.lat, center.lng, payload.toLat, payload.toLng) > 900) return;
+    const isSiegeEngine = payload.type === "CATAPULT" || payload.type === "MOBILE_CANNON";
+    const spec = STRUCTURE_SPECS[payload.type] || { icon: "⚔️", name: "공성병기" };
+    const landVfx = () => {
+      spawnBurst(payload.toLat, payload.toLng, payload.type === "CATAPULT" ? "#f97316" : "#fde047", isSiegeEngine ? 105 : 65);
+      if (payload.dmg > 0) {
+        floatText(payload.toLat, payload.toLng, `${spec.icon}${payload.ownerName || "아군"} -${Number(payload.dmg).toLocaleString()}`, "#fde047");
+      }
+      if (activeWorldBoss && activeWorldBoss.status === "active" && distMeters(payload.toLat, payload.toLng, activeWorldBoss.lat, activeWorldBoss.lng) <= 50) {
+        setWorldBossAnim("hit", 260);
+      }
+    };
+    if (isSiegeEngine) {
+      const a = map.latLngToContainerPoint([payload.fromLat, payload.fromLng]);
+      const b2 = map.latLngToContainerPoint([payload.toLat, payload.toLng]);
+      const proj = document.createElement("div");
+      proj.className = payload.type === "CATAPULT" ? "boulder-proj" : "cannon-proj";
+      proj.style.cssText = `left:${a.x}px;top:${a.y}px;`;
+      map.getContainer().appendChild(proj);
+      requestAnimationFrame(() => requestAnimationFrame(() => { proj.style.left = `${b2.x}px`; proj.style.top = `${b2.y}px`; }));
+      setTimeout(() => { proj.remove(); landVfx(); }, payload.type === "CATAPULT" ? 520 : 440);
+    } else {
+      spawnSlashArc(payload.toLat, payload.toLng);
+      landVfx();
+    }
+  }
+
+  function tickRemoteSummonedUnits() {
+    const now = Date.now();
+    for (const [key, entry] of remoteSummonedUnits) {
+      if (now - entry.seenAt > 12000) {
+        if (entry.marker) map.removeLayer(entry.marker);
+        remoteSummonedUnits.delete(key);
+      } else {
+        entry.isMoving = false;
+        renderRemoteSummonedUnit(entry);
+      }
+    }
+  }
+
   const MELEE_RANGE_M = 2; // 칼을 든 근접 캐릭터 사정거리 2m
 
   function getPlayerAttackRangeM() {
@@ -1726,6 +1960,15 @@ export function initMyWorld() {
           }
         })
         .subscribe();
+
+      // ⚔️ 실시간 공성 병기·경비대 소환 및 레이드 포격 공유 Broadcast 채널 (DB Egress 0)
+      if (!siegeLiveChannel) {
+        siegeLiveChannel = supabase
+          .channel("myworld_siege_live", { config: { broadcast: { self: false } } })
+          .on("broadcast", { event: "summoned_units" }, ({ payload }) => handleRemoteSummonedUnits(payload))
+          .on("broadcast", { event: "unit_fire" }, ({ payload }) => handleRemoteUnitFire(payload))
+          .subscribe();
+      }
       fetchGlobalMarketListings(false);
       syncWorldBossState(false);
       syncMyGuildState(false);
@@ -2165,6 +2408,14 @@ export function initMyWorld() {
     }
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     active.add(playerTileKey); // 플레이어가 서 있는 타일은 절대 언로드하지 않음!
+    const raidTileKey = getActiveRaidTileKey();
+    if (raidTileKey) {
+      active.add(raidTileKey);
+      if (activeWorldBoss && distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 900) {
+        const rt = parseTileKey(raidTileKey);
+        if (rt) getSurroundingTiles(rt.x, rt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
+      }
+    }
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
       // 처음 접속한 초보자도 시작 GPS 영지 + 주변 8방향 타일이 모두 보여 AI T1 영지를 골라 점령 가능!
@@ -2436,7 +2687,7 @@ export function initMyWorld() {
     const isMine = terr.ownerId === state.userId;
     const isGuildAlly = isGuildAllyOwner(terr.ownerId);
     const isRival = Boolean(terr.ownerId && !isMine && !isGuildAlly);
-    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds);
+    const movable = canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey());
     const isGpsTile = tileKey === state.gps.tileKey;
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
 
@@ -3984,7 +4235,7 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
+    if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey())) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -4268,16 +4519,16 @@ export function initMyWorld() {
   //  - 플레이어 70m 안: 시속 12km로 도주(도보로 따라잡을 수 있음) · 140m 밖: 멈춰서 놀림(쫓아오라고)
   //  - 때릴 때마다 입힌 피해 비율만큼 금화가 바닥에 쏟아짐 → F 키(🖐️ 줍기)로 주워야 골드 획득 (3분 보관)
   //  - 수레 파괴 = "수레째 털기": 골드 대박 + 금화 더미 + 💎마정석 1~2 (+4% ✨보호 주문서)
-  //  - 60초 안에 못 털면 골목으로 사라짐 (이미 흘린 금화는 그대로 남음)
+  //  - 90초 안에 못 털면 골목으로 사라짐 (v0.195: HP = 공격력×30·최소 20,000, 크기 70px) (이미 흘린 금화는 그대로 남음)
   //  - 스프라이트: Quaternius Tribal 고블린 + KayKit 수레·금화·보물상자 (CC0) Blender 렌더
   // ============================================================
   const TREASURE_CART_CHANCE = 0.025;
   const TREASURE_CART_AFTER_GOBLIN_CHANCE = 0.3;
   const TREASURE_CART_COOLDOWN_MS = 6 * 60 * 1000;
-  const TREASURE_CART_LIFE_MS = 60 * 1000;
+  const TREASURE_CART_LIFE_MS = 90 * 1000; // v0.195: HP 상향에 맞춰 60→90초
   const TREASURE_CART_COIN_TTL_MS = 3 * 60 * 1000;
   const TREASURE_CART_TPL = {
-    tier: 1, name: "💰 보물 고블린 수레", hp: 3000, atk: 0, def: 0, exp: 900, gold: 0, gp: 0, size: 96,
+    tier: 1, name: "💰 보물 고블린 수레", hp: 3000, atk: 0, def: 0, exp: 900, gold: 0, gp: 0, size: 70,
     path: "../assets/images/worldmap/monsters/q3d/treasure_cart/", pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 8 }, attack: { prefix: "idle_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   };
@@ -4434,7 +4685,8 @@ export function initMyWorld() {
       if (!start) return "주변에 등장할 자리가 없습니다 (물·성 안전지대)";
       const path = null;
       const atk = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()).atk;
-      const hp = Math.max(6000, Math.round(atk * 9));
+      // v0.195: 너무 빨리 털려서 재미없음 → 평타 약 30대 분량 (금화가 여러 번 나눠 쏟아짐)
+      const hp = Math.max(20000, Math.round(atk * 30));
       const tpl = { ...TREASURE_CART_TPL, hp };
       const t = Date.now();
       const m = {
@@ -4445,15 +4697,15 @@ export function initMyWorld() {
         aggro: false, siegeAggro: false, dead: false,
         expiresAt: t + TREASURE_CART_LIFE_MS, lastTick: t, lastTauntAt: t,
         path, pathIdx: 0, onRoad: Boolean(path), routing: false,
-        coinPool: 1800 + Math.floor(Math.random() * 900), spilled: 0, spillCount: 0
+        coinPool: 2400 + Math.floor(Math.random() * 1000), spilled: 0, spillCount: 0
       };
       state.monsters.push(m);
       createMonsterMarker(m);
       SFX.coin();
       spawnBurst(m.lat, m.lng, "#f59e0b", 70);
       floatText(m.lat, m.lng, "끼햐햐! 금화는 내 거다~!", "#fdba74");
-      showBanner(`🛒💰 ${reason || "보물 고블린 수레 출현!!"} 근처 도로로 도망칩니다 — 때리면 금화가 쏟아지고, 부수면 수레째 털 수 있어요! (60초)`, 6000, "ok");
-      addCombatLog({ category: "kill", icon: "🛒", title: "보물 고블린 수레 출현!", detail: "60초 안에 쫓아가서 털어버리세요", lat: m.lat, lng: m.lng });
+      showBanner(`🛒💰 ${reason || "보물 고블린 수레 출현!!"} 근처 도로로 도망칩니다 — 때리면 금화가 쏟아지고, 부수면 수레째 털 수 있어요! (90초)`, 6000, "ok");
+      addCombatLog({ category: "kill", icon: "🛒", title: "보물 고블린 수레 출현!", detail: "90초 안에 쫓아가서 털어버리세요", lat: m.lat, lng: m.lng });
       planTreasureCartRoute(m); // 실제 도로 경로를 받아 도로로 합류
       return `보물 수레 소환 완료 (내 위치에서 ${Math.round(distMeters(p0.lat, p0.lng, m.lat, m.lng))}m)`;
     } finally {
@@ -4550,7 +4802,7 @@ export function initMyWorld() {
     if (m.hp < m.lastHp) {
       spillTreasureCoins(m, m.lastHp - m.hp);
       m.lastHp = m.hp;
-      m.frozenUntil = Math.max(m.frozenUntil, now + 450);
+      m.frozenUntil = Math.max(m.frozenUntil, now + 300);
     }
     const plate = mk?.getElement()?.querySelector(".wm-name-plate");
     if (plate) {
@@ -4619,6 +4871,391 @@ export function initMyWorld() {
   }
 
   // ============================================================
+  // 🗺️ 보물 지도 조각 (적용자: Claude · v0.196)
+  //  - 사냥 중 3% 확률로 "보물 지도 조각" 드롭(바닥 → F 줍기) · 황금 고블린 25% · 보물 수레 40%
+  //  - 줍는 순간 보물 찾기 시작: 내 위치 반경 250m~1km 어딘가(가능하면 실제 걷는 길 위)에 보물 매장
+  //  - 지도는 거리만큼 "온도"로 반응: ❄️얼음장 → 🌬️차가워 → 🌤️미지근 → 🔥따뜻해 → 🔥🔥뜨거워! → 🌋바로 여기!
+  //    + 점점 뜨거워진다/식어간다 추세 · 가까울수록 빨라지는 탐지음 · 휴대폰 진동
+  //  - 22m 안에서 ⛏️ 땅 파기(G 키 · 버튼) → 2.8초 파고 보물상자 등장 · 엉뚱한 곳을 파면 허탕
+  //  - 보상: 골드 3,000~7,000(+멀리서 시작할수록 보너스) · 물약·마법서 · 💎45% 1개 · ✨3% · 8% 전설의 보물(골드 ×2.5)
+  //  - 진행 상태는 missionState.treasureMap(서버 extra_state)에 저장 → 다른 기기에서도 이어서 찾기
+  // ============================================================
+  const TMAP_DROP_CHANCE = 0.03;
+  const TMAP_MAX_HOLD = 5;
+  const TMAP_DIG_RADIUS_M = 22;
+  const TMAP_DIG_MS = 2800;
+  const TMAP_IMG = "../assets/images/worldmap/treasure/";
+  const TMAP_BANDS = [
+    { max: 22, lv: 6, txt: "🌋 바로 여기다!! 땅을 파라!" },
+    { max: 60, lv: 5, txt: "🔥🔥🔥 엄청 뜨거워!!" },
+    { max: 120, lv: 4, txt: "🔥🔥 뜨거워!" },
+    { max: 250, lv: 3, txt: "🔥 따뜻해" },
+    { max: 450, lv: 2, txt: "🌤️ 미지근해" },
+    { max: 750, lv: 1, txt: "🌬️ 차가워" },
+    { max: Infinity, lv: 0, txt: "❄️ 얼음장" }
+  ];
+  let tmapDigging = false;
+  let tmapLastDigAt = 0;
+  let tmapLastPingAt = 0;
+  let tmapLastTrendAt = 0;
+
+  function ensureTreasureMapState() {
+    const ms = ensureMissionState();
+    if (!ms.treasureMap) ms.treasureMap = { found: 0, failedDigs: 0, abandoned: 0, best: null, claimed: {}, hunt: null };
+    if (!ms.treasureMap.claimed) ms.treasureMap.claimed = {};
+    return ms.treasureMap;
+  }
+
+  function getTreasureBand(d) {
+    return TMAP_BANDS.find((b) => d <= b.max) || TMAP_BANDS[TMAP_BANDS.length - 1];
+  }
+
+  function getTreasureMapQuestDefs() {
+    return [
+      { id: "tm_1", goal: 1, title: "첫 보물 발굴", rewardTxt: "+2,000 골드 · 📜×2 · 🛡️×2", gp: 2000, exp: 500, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "tm_5", goal: 5, title: "보물 사냥꾼", rewardTxt: "+6,000 골드 · 📜×5 · 🛡️×5", gp: 6000, exp: 1500, items: { weaponScroll: 5, armorScroll: 5 } },
+      { id: "tm_15", goal: 15, title: "전설의 탐험가", rewardTxt: "+15,000 골드 · 📜×8 · 🛡️×8 · ✨보호서×1", gp: 15000, exp: 4000, items: { weaponScroll: 8, armorScroll: 8, protectScroll: 1 } }
+    ];
+  }
+
+  // 사냥 처치 시 지도 조각 드롭 (바닥에 떨어짐 → F 키로 줍기)
+  function maybeDropTreasureMap(m, chance = TMAP_DROP_CHANCE) {
+    if (!state.player?.created || m?.tpl?.isBoss) return;
+    const held = Math.floor(state.player.consumables?.mapFragment || 0);
+    const tm = ensureTreasureMapState();
+    if (held + (tm.hunt ? 1 : 0) >= TMAP_MAX_HOLD) return;
+    if (Math.random() >= chance) return;
+    spawnGroundLoot(m.lat, m.lng, [{ kind: "cons", key: "mapFragment", qty: 1 }], { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl?.name || "" });
+    floatText(m.lat, m.lng, "🗺️ 낡은 지도 조각이 떨어졌다!", "#fdba74");
+  }
+
+  // OSRM nearest: 보물 위치를 실제로 걸어갈 수 있는 길 위로 옮김 (실패 시 원래 좌표)
+  async function snapToWalkable(lat, lng) {
+    const q = `${lng.toFixed(6)},${lat.toFixed(6)}`;
+    const urls = [
+      `https://routing.openstreetmap.de/routed-foot/nearest/v1/foot/${q}`,
+      `https://router.project-osrm.org/nearest/v1/driving/${q}`
+    ];
+    for (const u of urls) {
+      try {
+        const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const to = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+        const r = await fetch(u, ctl ? { signal: ctl.signal } : undefined);
+        if (to) clearTimeout(to);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const loc = j?.waypoints?.[0]?.location;
+        if (Array.isArray(loc) && distMeters(lat, lng, loc[1], loc[0]) < 150) return { lat: loc[1], lng: loc[0], snapped: true };
+      } catch (_) {}
+    }
+    return { lat, lng, snapped: false };
+  }
+
+  function startTreasureHunt(fromPickup = true) {
+    const tm = ensureTreasureMapState();
+    if (tm.hunt) { openTreasureMapModal(); return false; }
+    const p = state.player;
+    if (!p?.consumables || (p.consumables.mapFragment || 0) < 1) { notifyError("🗺️ 보물 지도 조각이 없습니다. 사냥하다 보면 가끔 떨어집니다."); return false; }
+    const p0 = { lat: state.pos.lat, lng: state.pos.lng };
+    let pt = null;
+    for (let i = 0; i < 16 && !pt; i++) {
+      const c = offsetLatLng(p0.lat, p0.lng, Math.random() * Math.PI * 2, 250 + Math.random() * 720);
+      const depth = (() => { try { return getDepthAtPoint(c.lat, c.lng); } catch (_) { return "land"; } })();
+      if (depth === "deep" && i < 15) continue;
+      pt = c;
+    }
+    p.consumables.mapFragment = Math.max(0, (p.consumables.mapFragment || 0) - 1);
+    const hunt = { lat: pt.lat, lng: pt.lng, startLat: p0.lat, startLng: p0.lng, startDist: Math.round(distMeters(p0.lat, p0.lng, pt.lat, pt.lng)), startedAt: Date.now(), lastDist: null, lastLv: null, digs: 0 };
+    tm.hunt = hunt;
+    // 걸어갈 수 있는 길 위로 위치 보정 (비동기 · 보정 전에도 바로 찾기 시작 가능)
+    snapToWalkable(pt.lat, pt.lng).then((s) => {
+      if (tm.hunt === hunt && s.snapped && !hunt.testPlaced) { hunt.lat = s.lat; hunt.lng = s.lng; hunt.onPath = true; saveLocal(); }
+    });
+    SFX.enchantOk();
+    showBanner("🗺️ 낡은 보물 지도를 펼쳤다! \"반경 1km 안 어딘가\"에 보물이 묻혀 있다 — 걸어 다니며 지도의 온도를 느껴보세요!", 6500, "ok");
+    addCombatLog({ category: "kill", icon: "🗺️", title: "보물 찾기 시작", detail: "반경 1km 안 어딘가 · 가까워질수록 지도가 뜨거워집니다" });
+    updateTreasureMapUI(true);
+    saveLocal();
+    if (fromPickup) setTimeout(() => openTreasureMapModal(), 600);
+    return true;
+  }
+
+  function renderTreasureMapModalBody() {
+    const tm = ensureTreasureMapState();
+    const body = $("tmapBody");
+    const heat = $("tmapHeat");
+    if (!body) return;
+    const held = Math.floor(state.player?.consumables?.mapFragment || 0);
+    const h = tm.hunt;
+    if (!h) {
+      if (heat) { heat.className = "tmap-heat"; heat.textContent = held > 0 ? "📜 지도 조각을 펼쳐보세요" : "🗺️ 지도 조각 없음"; }
+      body.innerHTML = `
+        <div class="info-box">보유한 <strong>보물 지도 조각 ${held}장</strong> (최대 ${TMAP_MAX_HOLD}장)<br>
+        <small>사냥하다 보면 가끔 지도 조각이 떨어집니다 (황금 고블린·보물 수레는 더 자주!). 조각을 펼치면 <strong>반경 1km 안 어딘가</strong>에 보물이 묻힙니다.</small></div>
+        <button class="m-btn" id="tmapStartBtn" type="button" ${held > 0 ? "" : "disabled"}>📜 지도 조각 펼치기 (보물 찾기 시작)</button>`;
+      const sb = $("tmapStartBtn");
+      if (sb) sb.onclick = () => { if (startTreasureHunt(false)) renderTreasureMapModalBody(); };
+      return;
+    }
+    const d = distMeters(state.pos.lat, state.pos.lng, h.lat, h.lng);
+    const band = getTreasureBand(d);
+    if (heat) { heat.className = `tmap-heat lv${band.lv}`; heat.textContent = band.txt; }
+    const pct = Math.max(2, Math.min(98, Math.round((1 - Math.min(d, 1000) / 1000) * 100)));
+    const trend = h.trend === "hot" ? "🔺 점점 뜨거워진다!" : h.trend === "cold" ? "🔻 식어간다… 반대쪽인가?" : "🧭 걸어 다니며 온도 변화를 느껴보세요";
+    body.innerHTML = `
+      <div class="info-box" style="text-align:center;">
+        <div style="font-weight:900;color:#fde68a;">${trend}</div>
+        <div class="tmap-gauge"><i style="left:${pct}%"></i></div>
+        <small style="color:#cbd5e1;">❄️ 차가움 ←────→ 뜨거움 🔥 · 힌트: 처음 지도를 편 곳에서 반경 1km 안${h.onPath ? " · 걸어갈 수 있는 길 근처" : ""}</small>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="m-btn" id="tmapDigBtn" type="button" style="flex:2;${band.lv >= 6 ? "background:linear-gradient(135deg,#dc2626,#f97316);" : ""}">⛏️ 여기 땅 파기 (G)</button>
+        <button class="m-btn ghost" id="tmapGiveUpBtn" type="button" style="flex:1;">포기</button>
+      </div>
+      <small style="color:#94a3b8;display:block;margin-top:6px;">보유 지도 조각 ${held}장 · 판 횟수 ${h.digs || 0}번 · 엉뚱한 곳을 파면 허탕(4초 쉬기)</small>`;
+    const db = $("tmapDigBtn");
+    if (db) db.onclick = () => { $("tmapModal")?.classList.remove("open"); digForTreasure(); };
+    const gb = $("tmapGiveUpBtn");
+    if (gb) gb.onclick = () => {
+      if (!window.confirm("보물 찾기를 포기할까요? 사용한 지도 조각은 돌아오지 않습니다.")) return;
+      tm.hunt = null;
+      tm.abandoned = (tm.abandoned || 0) + 1;
+      saveLocal();
+      updateTreasureMapUI(true);
+      renderTreasureMapModalBody();
+    };
+  }
+
+  function openTreasureMapModal() {
+    renderTreasureMapModalBody();
+    $("tmapModal")?.classList.add("open");
+  }
+
+  // 주기 갱신: 버튼 온도 표시 · 추세 · 탐지음 · 진동
+  function updateTreasureMapUI(force = false) {
+    const btn = $("tmapBtn");
+    if (!btn || !state.player?.created) return;
+    const tm = ensureTreasureMapState();
+    const held = Math.floor(state.player.consumables?.mapFragment || 0);
+    const h = tm.hunt;
+    btn.classList.toggle("show", Boolean(h) || held > 0);
+    const txt = btn.querySelector(".tmap-txt");
+    if (!h) {
+      btn.className = btn.className.replace(/\blv\d\b/g, "").trim();
+      if (txt) txt.textContent = `📜 지도 조각 ×${held}`;
+      return;
+    }
+    const now = Date.now();
+    const d = distMeters(state.pos.lat, state.pos.lng, h.lat, h.lng);
+    const band = getTreasureBand(d);
+    btn.className = `${btn.className.replace(/\blv\d\b/g, "").trim()} lv${band.lv}`;
+    if (txt) txt.textContent = band.lv >= 6 ? "🌋 바로 여기! ⛏️ G" : band.txt;
+    // 추세: 8m 이상 움직였을 때만 판정
+    if (h.lastDist == null) h.lastDist = d;
+    if (Math.abs(d - h.lastDist) >= 8 && now - tmapLastTrendAt > 1500) {
+      h.trend = d < h.lastDist ? "hot" : "cold";
+      h.lastDist = d;
+      tmapLastTrendAt = now;
+    }
+    // 온도 단계가 바뀌면 캐릭터 머리 위에 외침 + 진동
+    if (h.lastLv !== band.lv) {
+      const up = h.lastLv != null && band.lv > h.lastLv;
+      if (h.lastLv != null) {
+        floatText(state.pos.lat, state.pos.lng, `🗺️ ${band.txt}`, up ? "#f97316" : "#7dd3fc");
+        if (up) { SFX.coin(); try { navigator.vibrate?.(band.lv >= 5 ? [80, 60, 80, 60, 160] : [60, 40, 60]); } catch (_) {} }
+        if (band.lv >= 6) showBanner("🌋 지도가 불타오른다! 바로 이 근처다 — ⛏️ 땅 파기(G 키 / 🗺️ 버튼)!", 5000, "ok");
+      }
+      h.lastLv = band.lv;
+      saveLocal();
+    }
+    // 탐지음: 따뜻해(3) 이상부터, 가까울수록 빠르게
+    if (band.lv >= 3 && !tmapDigging) {
+      const gap = band.lv >= 6 ? 380 : band.lv === 5 ? 700 : band.lv === 4 ? 1300 : 2400;
+      if (now - tmapLastPingAt > gap) {
+        tmapLastPingAt = now;
+        try { playTone(500 + band.lv * 110, 0.06, "sine", 0.06); } catch (_) {}
+      }
+    }
+    if (force && $("tmapModal")?.classList.contains("open")) renderTreasureMapModalBody();
+  }
+
+  function digForTreasure() {
+    const tm = ensureTreasureMapState();
+    const h = tm.hunt;
+    if (!h) { openTreasureMapModal(); return; }
+    if (tmapDigging) return;
+    if (state.isDead) { notifyError("사망 중에는 땅을 팔 수 없습니다."); return; }
+    const now = Date.now();
+    if (now - tmapLastDigAt < 4000) { showBanner("⛏️ 숨 좀 돌리고… 잠시 후 다시 파세요.", 1800); return; }
+    tmapDigging = true;
+    tmapLastDigAt = now;
+    h.digs = (h.digs || 0) + 1;
+    const digLat = state.pos.lat, digLng = state.pos.lng;
+    state.pos.targetLat = null; state.pos.targetLng = null; state.pendingTarget = null;
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="tmap-dig digging"><img src="${TMAP_IMG}chest_mound.png" alt="" />${[0, 1, 2, 3, 4].map((i) => `<span class="tmap-dirt" style="--dx:${[-22, -10, 4, 14, 24][i]}px;animation-delay:${i * 0.12}s"></span>`).join("")}<div class="tmap-bar"><b></b></div></div>`,
+      iconSize: [74, 74],
+      iconAnchor: [37, 52]
+    });
+    const mk = L.marker([digLat, digLng], { icon, zIndexOffset: 250, interactive: false }).addTo(map);
+    const el = mk.getElement()?.querySelector(".tmap-dig");
+    const bar = el?.querySelector(".tmap-bar b");
+    const t0 = Date.now();
+    SFX.mine?.();
+    const tick = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / TMAP_DIG_MS);
+      if (bar) bar.style.width = `${Math.round(k * 100)}%`;
+      state.pos.anim = "attack";
+      state.pos.animUntil = Date.now() + 300;
+      if (k >= 1) clearInterval(tick);
+    }, 120);
+    setTimeout(() => {
+      clearInterval(tick);
+      tmapDigging = false;
+      const d = distMeters(digLat, digLng, h.lat, h.lng);
+      if (tm.hunt !== h) { try { map.removeLayer(mk); } catch (_) {} return; }
+      if (d <= TMAP_DIG_RADIUS_M) {
+        onTreasureDugUp(h, mk, el);
+      } else {
+        tm.failedDigs = (tm.failedDigs || 0) + 1;
+        if (el) { el.classList.remove("digging"); el.classList.add("done"); }
+        const band = getTreasureBand(d);
+        SFX.error?.();
+        showBanner(`⛏️ 흙만 잔뜩… 여긴 아무것도 없다. 지도는 "${band.txt}"라고 말한다.`, 3500);
+        floatText(digLat, digLng, "💨 허탕!", "#d6d3d1");
+        setTimeout(() => { if (el) el.classList.add("fade"); }, 2200);
+        setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 3100);
+        saveLocal();
+      }
+    }, TMAP_DIG_MS);
+  }
+
+  function onTreasureDugUp(h, mk, el) {
+    const tm = ensureTreasureMapState();
+    tm.hunt = null;
+    try { const spot = mk.getLatLng(); h = { ...h, lat: spot.lat, lng: spot.lng }; } catch (_) {} // 보상은 판 자리에 쏟아짐
+    const img = el?.querySelector("img");
+    if (el) { el.classList.remove("digging"); el.classList.add("done"); }
+    let f = 0;
+    const anim = setInterval(() => {
+      if (img) img.src = `${TMAP_IMG}chest_${String(f).padStart(3, "0")}.png`;
+      f += 1;
+      if (f > 7) clearInterval(anim);
+    }, 150);
+    const legendary = Math.random() < 0.08;
+    const distBonus = Math.round(Math.min(1000, h.startDist || 500) * 2);
+    let gold = 3000 + Math.floor(Math.random() * 4001) + distBonus;
+    if (legendary) gold = Math.round(gold * 2.5);
+    const stones = Math.random() < 0.45 ? 1 : 0; // 💎 마정석은 귀하게
+    const scroll = Math.random() < 0.03 ? 1 : 0; // ✨ 보호 주문서는 희귀
+    setTimeout(() => {
+      creditGp(gold, "myworld_treasure_map", legendary ? "전설의 보물 발굴" : "보물 지도 발굴");
+      const drops = [
+        { kind: "cons", key: "hpPotion", qty: 5 + Math.floor(Math.random() * 6) },
+        { kind: "cons", key: "weaponScroll", qty: 1 + (Math.random() < 0.4 ? 1 : 0) },
+        { kind: "cons", key: "armorScroll", qty: 1 + (Math.random() < 0.4 ? 1 : 0) }
+      ];
+      if (stones) drops.push({ kind: "cons", key: "magicStone", qty: stones });
+      if (scroll) drops.push({ kind: "cons", key: "protectScroll", qty: 1 });
+      spawnGroundLoot(h.lat, h.lng, drops, { ttlMs: GROUND_LOOT_TTL_MS, from: "보물상자" });
+      tm.found = (tm.found || 0) + 1;
+      tm.best = Math.max(tm.best || 0, gold);
+      updateMissionBadge();
+      SFX.enchantOk();
+      spawnBurst(h.lat, h.lng, "#facc15", 170);
+      try { navigator.vibrate?.([120, 80, 220]); } catch (_) {}
+      launchEnchantFireworks(legendary ? `👑 전설의 보물 발견!!! +${gold.toLocaleString()} 골드 👑` : `🗺️ 보물상자 발굴! +${gold.toLocaleString()} 골드 💰`);
+      floatText(h.lat, h.lng, `💰+${gold.toLocaleString()}${stones ? " 💎+1" : ""}`, "#fde047");
+      showBanner(`🗺️ ${legendary ? "👑 전설의 보물!! " : ""}보물상자 발굴 성공! +${gold.toLocaleString()} 골드 (멀리서 찾아온 보너스 +${distBonus.toLocaleString()}) · 물약·마법서${stones ? "·💎마정석" : ""}${scroll ? "·✨보호 주문서" : ""}이 바닥에 — F 키로 주우세요! (🎯 미션 > 🗺️ 보물찾기)`, 7000, "ok");
+      addCombatLog({ category: "kill", icon: "🗺️", title: legendary ? "전설의 보물 발굴!" : "보물상자 발굴!", detail: `+${gold.toLocaleString()} 골드${stones ? " · 💎+1" : ""}`, lat: h.lat, lng: h.lng });
+      updateTreasureMapUI(true);
+      updateHUD();
+      saveLocal();
+    }, 900);
+    setTimeout(() => { if (el) el.classList.add("fade"); }, 7000);
+    setTimeout(() => { try { map.removeLayer(mk); } catch (_) {} }, 8000);
+  }
+
+  function renderTreasureMapQuestTab(body) {
+    const tm = ensureTreasureMapState();
+    const defs = getTreasureMapQuestDefs();
+    const held = Math.floor(state.player?.consumables?.mapFragment || 0);
+    body.innerHTML = `
+      <div class="info-box" style="border-color:#d97706;background:linear-gradient(135deg,rgba(217,119,6,0.18),rgba(68,40,12,0.25));">
+        <img src="${TMAP_IMG}map_fragment.webp" alt="" style="float:right;width:64px;height:64px;margin:-4px 0 0 8px;" />
+        <strong style="color:#fdba74;">🗺️ 보물 지도 조각</strong><br>
+        <span style="color:#ffedd5;">사냥하다 보면 가끔 <strong>낡은 지도 조각</strong>이 떨어집니다. 주우면 <strong>반경 1km 안 어딘가</strong>에 보물이 묻힙니다.
+        걸어 다니면 지도가 <strong>❄️차가워 → 🔥뜨거워!</strong> 하고 반응하고, 바로 그 자리에서 <strong>⛏️ 땅을 파면(G 키)</strong> 보물상자가 나옵니다. 도보 원정과 함께 즐기세요!</span>
+        <div style="clear:both;"></div>
+      </div>
+      <div class="info-box" style="text-align:center;">
+        🗺️ 발굴한 보물 <strong style="color:#fdba74;">${tm.found || 0}</strong>개 · 허탕 ${tm.failedDigs || 0}번 · 보유 조각 ${held}장${tm.best ? ` · 최고 대박 ${Number(tm.best).toLocaleString()} 골드` : ""}
+        ${tm.hunt ? `<div style="margin-top:6px;"><button class="m-mini" id="tmapOpenFromQuest" type="button">🔥 지금 찾는 중 — 지도 펼치기</button></div>` : ""}
+      </div>
+      ${defs.map((q) => {
+        const done = (tm.found || 0) >= q.goal;
+        const claimed = Boolean(tm.claimed[q.id]);
+        const pct = Math.min(100, Math.round(((tm.found || 0) / q.goal) * 100));
+        return `
+          <div class="gear-row" style="${done && !claimed ? "border-color:#d97706;background:rgba(217,119,6,0.14);" : ""}">
+            <div style="flex:1;min-width:0;">
+              <strong>🗺️ ${q.title} (${Math.min(tm.found || 0, q.goal)}/${q.goal})</strong><br>
+              <small style="color:#fdba74;">보상: ${q.rewardTxt}</small>
+              <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:4px;margin-top:4px;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#d97706,#92400e);border-radius:4px;"></div></div>
+            </div>
+            <button class="m-mini ${claimed ? "eq" : ""}" data-claim-tm="${q.id}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "완료" : done ? "🎁 수령" : `${pct}%`}</button>
+          </div>`;
+      }).join("")}
+    `;
+    const ob = $("tmapOpenFromQuest");
+    if (ob) ob.onclick = () => { $("missionModal")?.classList.remove("open"); openTreasureMapModal(); };
+    body.querySelectorAll("[data-claim-tm]").forEach((btn) => {
+      btn.onclick = () => {
+        const q = defs.find((x) => x.id === btn.dataset.claimTm);
+        if (!q || (tm.found || 0) < q.goal || tm.claimed[q.id]) return;
+        tm.claimed[q.id] = true;
+        grantMissionReward(q.gp, q.exp, q.items, q.title);
+        openMissionModal("treasure");
+      };
+    });
+  }
+
+  if ($("tmapBtn")) $("tmapBtn").onclick = () => {
+    const tm = ensureTreasureMapState();
+    if (tm.hunt && getTreasureBand(distMeters(state.pos.lat, state.pos.lng, tm.hunt.lat, tm.hunt.lng)).lv >= 6) { digForTreasure(); return; }
+    openTreasureMapModal();
+  };
+  if ($("tmapCloseBtn")) $("tmapCloseBtn").onclick = () => $("tmapModal")?.classList.remove("open");
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    if (e.key === "g" || e.key === "G" || e.key === "ㅎ" || e.code === "KeyG") {
+      if (!ensureTreasureMapState().hunt) return;
+      e.preventDefault();
+      digForTreasure();
+    }
+  });
+  setInterval(() => { try { updateTreasureMapUI(); } catch (_) {} }, 1000);
+  if (typeof window !== "undefined") {
+    window.__giveTreasureMap = (testDistM = 0) => {
+      if (!(state.isAdmin || location.hostname === "127.0.0.1" || location.hostname === "localhost")) return "⛔ 관리자 계정만";
+      if (!state.player.consumables) state.player.consumables = {};
+      state.player.consumables.mapFragment = (state.player.consumables.mapFragment || 0) + 1;
+      updateTreasureMapUI(true);
+      const ok = startTreasureHunt(true);
+      // 관리자 테스트: __giveTreasureMap(40) → 보물을 40m 앞에 묻음
+      const h = ensureTreasureMapState().hunt;
+      if (ok && h && Number(testDistM) > 0) {
+        const p = offsetLatLng(state.pos.lat, state.pos.lng, Math.random() * Math.PI * 2, Number(testDistM));
+        h.lat = p.lat; h.lng = p.lng; h.startDist = Math.round(Number(testDistM)); h.testPlaced = true;
+      }
+      return ok ? `보물 찾기 시작${h?.testPlaced ? ` (테스트: ${testDistM}m 앞)` : ""}` : "이미 찾는 중 (지도 열림)";
+    };
+  }
+
+  // ============================================================
   // 🎁 바닥 드롭 아이템 (Ground Loot) — 적용자: Claude (v0.152)
   //  - 몬스터 처치 시 물약·마정석·주문서·장비가 바닥에 흩어져 떨어짐 (골드·경험치는 즉시 지급)
   //  - 유저 사망 시 소지품 일부(물약·정령탄·화살 15%, 미장착 장비 1개)를 쓰러진 자리에 떨어뜨림 (10분 보관)
@@ -4640,7 +5277,8 @@ export function initMyWorld() {
     armorScroll:   { name: "갑옷 마법서", icon: "scroll_of_enchant_armor" },
     protectScroll: { name: "보호 주문서", icon: "protect_scroll", glow: "#facc15" },
     soulshot:      { name: "정령탄",      icon: "terraclash_token" },
-    arrow:         { name: "화살",        icon: "iron_arrow" }
+    arrow:         { name: "화살",        icon: "iron_arrow" },
+    mapFragment:   { name: "보물 지도 조각", icon: "map_fragment", glow: "#f59e0b" }
   };
   var GRADE_GLOW = { common: "#e5e7eb", rare: "#60a5fa", epic: "#c084fc", legend: "#fbbf24" };
   var groundLoot = [];
@@ -4772,6 +5410,11 @@ export function initMyWorld() {
       showBanner(`🖐️ 획득: ${got.join(", ")}`, 3200, "ok");
     }
     if (bagFull) notifyError(`🎒 가방이 가득 찼습니다 (${GROUND_LOOT_BAG_LIMIT}칸)! 장비를 정리한 뒤 다시 주우세요.`);
+    // 🗺️ 보물 지도 조각을 주우면 (진행 중인 보물 찾기가 없을 때) 바로 지도를 펼침
+    if (near.some((g) => g.kind === "cons" && g.key === "mapFragment")) {
+      if (!ensureTreasureMapState().hunt) setTimeout(() => startTreasureHunt(true), 700);
+      else { showBanner("🗺️ 보물 지도 조각을 챙겼습니다! 지금 찾는 보물을 캐면 다음 지도를 펼칠 수 있어요.", 4000, "ok"); updateTreasureMapUI(true); }
+    }
     updateLootPickButton();
     updateHUD();
     saveLocal();
@@ -4939,9 +5582,9 @@ export function initMyWorld() {
       dropParts.push(`🎁 아이템 ${groundDrops.length}종 드롭`);
     }
 
-    if (m.goldGoblin) onGoldGoblinCaught(m);
-    else if (m.treasureCart) onTreasureCartLooted(m);
-    else { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); }
+    if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.25); }
+    else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.4); }
+    else { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
@@ -5482,7 +6125,12 @@ export function initMyWorld() {
     }
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
-    if (!canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds)) {
+    const nearActiveRaid = Boolean(
+      activeWorldBoss && activeWorldBoss.status === "active"
+      && activeWorldBoss.lat != null && activeWorldBoss.lng != null
+      && distMeters(lat, lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 650
+    );
+    if (!nearActiveRaid && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -6422,6 +7070,7 @@ export function initMyWorld() {
                 const raidMult = s.type === "CATAPULT" ? 2.5 : s.type === "MOBILE_CANNON" ? 1.8 : 1.0;
                 const raidDmg = Math.max(1, Math.round(gs.dmg * raidMult));
                 const bLat = raidBoss.lat, bLng = raidBoss.lng;
+                broadcastRaidUnitFire(s, bLat, bLng, raidDmg);
                 const landHit = () => {
                   spawnBurst(bLat, bLng, s.type === "CATAPULT" ? "#f97316" : "#fde047", isSiegeEngine ? 110 : 70);
                   floatText(bLat, bLng, `${spec.icon}아군 -${raidDmg.toLocaleString()}`, "#67e8f9");
@@ -7289,6 +7938,11 @@ export function initMyWorld() {
     const body = $("missionModalBody");
     const ms = ensureMissionState();
 
+    if (tab === "treasure") {
+      renderTreasureMapQuestTab(body);
+      $("missionModal").classList.add("open");
+      return;
+    }
     if (tab === "goblin") {
       renderGoldGoblinQuestTab(body);
       $("missionModal").classList.add("open");
@@ -8812,6 +9466,7 @@ export function initMyWorld() {
     renderSingleStructure(unit);
     spawnBurst(targetLat, targetLng, isRangedSiege ? "#f97316" : "#38bdf8", 74);
     trackMissionProgress("army", 1);
+    scheduleBroadcastMySummonedUnits(false);
     return { ok: true, costGp: summonCost };
   }
 
@@ -8842,6 +9497,7 @@ export function initMyWorld() {
     }
     renderSingleStructure(unit);
     spawnBurst(unit.lat, unit.lng, "#34d399", 52);
+    scheduleBroadcastMySummonedUnits(true);
   }
 
   function openArmyModal() {
@@ -9821,8 +10477,10 @@ export function initMyWorld() {
     state.pos.targetLng = null;
     ensurePlayerMarker();
     playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
     map.setView([activeWorldBoss.lat, activeWorldBoss.lng], 17, { animate: true });
     $("bossRaidModal")?.classList.remove("open");
+    syncLiveMultiplayerPresence(true);
     SFX.conquer();
     spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 120);
     showBanner(`⚡ [${activeWorldBoss.boss_name}] 레이드 현장 도착! 옆의 🧙‍♂️ 희귀 상인 NPC도 확인하세요!`, 5500, "ok");
@@ -11222,7 +11880,11 @@ export function initMyWorld() {
     preloadCoreSprites();
     setInterval(gameTick, 90);
     setInterval(economyTick, 10000);
-    setInterval(() => syncLiveMultiplayerPresence(false), 1500);
+    setInterval(() => {
+      syncLiveMultiplayerPresence(false);
+      broadcastMySummonedUnits(false);
+      tickRemoteSummonedUnits();
+    }, 1500);
   }
 
   function requestMandatoryGpsAndBoot() {
