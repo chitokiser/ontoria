@@ -837,14 +837,18 @@ export function initMyWorld() {
 
       // 1.5. 타 유저가 설치한 실시간 시설(타워/가드/돈나무/금광/항구/성당) 동기화
       // v0.176: 내 주변 활성 영지 + 지금 화면에 보이는 영지(최대 49칸)의 다른 유저 시설까지 불러옴
-      const structTileSet = new Set(activeTileArr);
+      // v0.178: 관리자는 activeTileArr가 "불러온 모든 영지"라 수백 칸이 한 요청에 들어가 URL이 너무 길어져
+      //         요청이 실패 → 관리자(Henry5) 화면에 다른 유저 시설이 하나도 안 보였음. 관리자는 내 위치 칸 + 화면 칸만,
+      //         그리고 모든 경우 60칸씩 나눠서 조회.
+      const structTileSet = new Set(state.isAdmin ? [latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key] : activeTileArr);
+      const structBase = structTileSet.size;
       try {
         if (map.getZoom() >= 14) {
           const bb = map.getBounds();
           const a = latLngToTile(bb.getNorth(), bb.getWest(), TILE_ZOOM);
           const c = latLngToTile(bb.getSouth(), bb.getEast(), TILE_ZOOM);
-          for (let x = Math.min(a.x, c.x); x <= Math.max(a.x, c.x) && structTileSet.size < activeTileArr.length + 49; x++) {
-            for (let y = Math.min(a.y, c.y); y <= Math.max(a.y, c.y) && structTileSet.size < activeTileArr.length + 49; y++) {
+          for (let x = Math.min(a.x, c.x); x <= Math.max(a.x, c.x) && structTileSet.size < structBase + 49; x++) {
+            for (let y = Math.min(a.y, c.y); y <= Math.max(a.y, c.y) && structTileSet.size < structBase + 49; y++) {
               structTileSet.add(`${TILE_ZOOM}:${x}:${y}`);
             }
           }
@@ -852,16 +856,23 @@ export function initMyWorld() {
       } catch (_) {}
       const structTileArr = Array.from(structTileSet);
       if (structTileArr.length > 0) {
-        let structQuery = supabase
-          .from("myworld_structures")
-          .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
-          .in("tile_key", structTileArr)
-          .eq("is_deleted", false)
-          .limit(500);
-        if (state.authenticated && /^[0-9a-f-]{36}$/i.test(String(state.userId || ""))) {
-          structQuery = structQuery.neq("owner_id", state.userId);
+        let pubStructs = [];
+        let structFailed = false;
+        for (let i = 0; i < structTileArr.length; i += 60) {
+          let structQuery = supabase
+            .from("myworld_structures")
+            .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
+            .in("tile_key", structTileArr.slice(i, i + 60))
+            .eq("is_deleted", false)
+            .limit(600);
+          if (state.authenticated && /^[0-9a-f-]{36}$/i.test(String(state.userId || ""))) {
+            structQuery = structQuery.neq("owner_id", state.userId);
+          }
+          const { data: part, error: partErr } = await structQuery;
+          if (partErr || !Array.isArray(part)) { structFailed = true; break; }
+          pubStructs = pubStructs.concat(part);
         }
-        const { data: pubStructs } = await structQuery;
+        if (structFailed) pubStructs = null;
         if (Array.isArray(pubStructs)) {
           // 기존 DB 동기화 타 유저 시설 갱신
           state.structures = state.structures.filter((s) => !s.fromDbRemote);
