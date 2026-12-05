@@ -716,9 +716,37 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
+  let globalTreeSyncedOnce = false;
+  function applyServerGlobalTreeCount(serverCount, silent = false) {
+    const sc = Number(serverCount || 0);
+    if (!Number.isFinite(sc) || sc <= 0) return;
+    const prev = Number(state.globalTreeCount || 0);
+    if (sc > prev) {
+      const delta = sc - prev;
+      state.globalTreeCount = sc;
+      state.globalTreePoolPerTree = Number(state.globalTreePoolPerTree || 0) + delta * 50;
+      const myTreeCnt = state.structures.filter((x) => x.type === "TREE" && x.ownerId === state.userId).length;
+      if (myTreeCnt > 0) {
+        renderAllStructures();
+        saveLocal();
+        if (!silent && globalTreeSyncedOnce) {
+          showBanner(`🌳 다른 유저가 돈나무 ${delta}그루를 식재해 내 돈나무 ${myTreeCnt}그루가 각각 +${(delta * 50).toLocaleString()} 골드 성장했습니다!`, 4800, "ok");
+        }
+      }
+    }
+    globalTreeSyncedOnce = true;
+  }
+
   async function syncPublicTerritoriesAndAlerts() {
     if (!supabase) return;
     try {
+      // 0. 전 세계 누적 돈나무 수 동기화 (다른 유저가 돈나무를 심어도 내 돈나무가 +50 골드씩 실시간 성장! · ~40B 초경량)
+      try {
+        const { data: gtData } = await supabase.rpc("myworld_get_global_tree_count");
+        if (gtData?.ok && gtData.global_tree_count != null) {
+          applyServerGlobalTreeCount(gtData.global_tree_count, false);
+        }
+      } catch (_) {}
       // 1. 공개 영지 및 상대 영주 깃발·캐슬 레벨 동기화
       // ⚡ Supabase Egress 95%+ 절감 (v0.177):
       //    - 대용량 Base64 `flag_image`를 영지 행마다 반복 다운로드하지 않고 `ownerFlagCache`(유저당 1회·10분 캐시)로 대체!
@@ -1100,7 +1128,13 @@ export function initMyWorld() {
         p_max_hp: Math.max(100, Math.round(s.maxHp || cs?.maxHp || 1200)),
         p_struct_id: s.dbId || s.id || null
       });
-      if (data?.ok && data.id) s.dbId = data.id;
+      if (data?.ok) {
+        if (data.id) s.dbId = data.id;
+        if (s.type === "TREE") {
+          if (data.plant_order) s.plantOrder = Number(data.plant_order);
+          if (data.global_tree_count) applyServerGlobalTreeCount(data.global_tree_count, true);
+        }
+      }
     } catch (_) {}
   }
 

@@ -614,10 +614,12 @@ export function getHarborEvolution(harborStartPoolGp, globalHarborPoolGp, claime
 export function getTreeEvolution(treeOrOrder, globalTreeCount, globalTreePoolPerTree = null) {
   let growthGp = 0;
   let afterCount = 0;
-  if (treeOrOrder && typeof treeOrOrder === "object" && globalTreePoolPerTree !== null) {
-    const startPool = Number(treeOrOrder.startPoolPerTree ?? globalTreePoolPerTree ?? 0);
-    growthGp = Math.min(TREE_MAX_GROWTH_GP, Math.max(0, Math.floor(Number(globalTreePoolPerTree || 0) - startPool)));
+  if (treeOrOrder && typeof treeOrOrder === "object" && treeOrOrder.startPoolPerTree != null && globalTreePoolPerTree !== null) {
+    const startPool = Number(treeOrOrder.startPoolPerTree);
     afterCount = Math.max(0, (globalTreeCount || 0) - (treeOrOrder.plantOrder || 0));
+    const poolGrowth = Math.max(0, Math.floor(Number(globalTreePoolPerTree || 0) - startPool));
+    const orderGrowth = afterCount * TREE_GROWTH_PER_PURCHASE_GP;
+    growthGp = Math.min(TREE_MAX_GROWTH_GP, Math.max(poolGrowth, orderGrowth));
   } else {
     const plantOrder = typeof treeOrOrder === "object" ? (treeOrOrder?.plantOrder || 0) : (treeOrOrder || 0);
     afterCount = Math.max(0, (globalTreeCount || 0) - plantOrder);
