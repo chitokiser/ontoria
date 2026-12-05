@@ -2,6 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
+import { initRelayStadium } from "./relay-bet.js?v=0.208";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -5904,6 +5905,14 @@ export function initMyWorld() {
     updateCrisisUI();
   }
   setInterval(() => { try { crisisTick(); } catch (e) { console.warn("crisisTick", e); } }, 2000);
+
+  // 🏟️ 몬스터 이어달리기 배팅 경기장 (relay-bet.js · v0.208)
+  try {
+    initRelayStadium({
+      $, state, map, L, getSupabase: () => supabase, distMeters, latLngToTile, TILE_ZOOM,
+      creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks
+    });
+  } catch (e) { console.warn("relay init", e); }
   if ($("crisisBtn")) $("crisisBtn").onclick = () => openCrisisModal(false);
   if ($("crisisCloseBtn")) $("crisisCloseBtn").onclick = () => $("crisisModal")?.classList.remove("open");
   if (typeof window !== "undefined") {
