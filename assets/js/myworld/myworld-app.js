@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.224";
+import { initRelayStadium } from "./relay-bet.js?v=0.225";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -987,6 +987,18 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
+  // v0.225: 실시간 시설 변경 → 영지 전체 동기화는 15초에 최대 1번 (마지막 변경 후 반영 보장)
+  let terrSyncLastAt = 0, terrSyncTimer = null;
+  function scheduleTerritorySync() {
+    if (terrSyncTimer) return;
+    const wait = Math.max(0, 15000 - (Date.now() - terrSyncLastAt));
+    terrSyncTimer = setTimeout(() => {
+      terrSyncTimer = null;
+      terrSyncLastAt = Date.now();
+      syncPublicTerritoriesAndAlerts();
+    }, wait);
+  }
+
   function mergeOtherPlayersList(rows) {
     const prevMap = new Map(state.otherPlayers.map((p) => [p.user_id, p]));
     state.otherPlayers = rows.map((row) => {
@@ -1178,16 +1190,21 @@ export function initMyWorld() {
   let lastPresenceLat = null;
   let lastPresenceLng = null;
   let lastPresenceHp = null;
+  let lastPvpPollAt = 0, lastOthersFetchAt = 0; // v0.225
 
   async function syncLiveMultiplayerPresence(force = false, forceHp = false) {
     if (dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
     if (document.hidden && !force && !forceHp) return; // 백그라운드 탭 트래픽(Egress) 절감
     const now = Date.now();
-    const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 1;
+    // v0.225 Egress 절감: GPS 흔들림(1m)마다 보내던 것을 4m 이상 이동 시로 · 최소 간격 3초(교전 즉시 동기화는 1초)
+    //   · 혼자 정지 중이면 20초 · 주변 유저 조회는 유저가 있으면 3초, 없으면 15초 · PvP 로그는 실시간으로 받고 15초마다 보조 확인
+    const moved = lastPresenceLat === null || distMeters(state.pos.lat, state.pos.lng, lastPresenceLat, lastPresenceLng) > 4;
     const hpChanged = lastPresenceHp === null || Math.abs(Math.round(state.player.hp) - lastPresenceHp) > 2;
     const hasOthers = state.otherPlayers.length > 0;
-    // 주변에 다른 유저가 없고 정지 상태이면 10초 주기로 절약, 이동/교전/타유저 근접 시 1.5초 실시간 동기화
-    if (!force && !forceHp && !moved && !hpChanged && !hasOthers && now - lastPresencePushAt < 10000) return;
+    const sincePush = now - lastPresencePushAt;
+    if (forceHp || force) { if (sincePush < 1000) return; }
+    else if (moved || hpChanged || hasOthers) { if (sincePush < 3000) return; }
+    else if (sincePush < 20000) return;
 
     lastPresencePushAt = now;
     lastPresenceLat = state.pos.lat;
@@ -1207,7 +1224,9 @@ export function initMyWorld() {
         p_force_hp: Boolean(forceHp)
       });
 
-      // 미처리 실시간 PvP 피격 로그 확인 (실제 타 유저 공격만 정확히 적용 — 유령 대미지 완전 제거!)
+      // 미처리 실시간 PvP 피격 로그 확인 (실시간 구독이 주 경로 · 여기서는 15초마다 놓친 것만 보조 확인)
+      if (now - lastPvpPollAt >= 15000) {
+      lastPvpPollAt = now;
       const { data: pvpLogs } = await supabase
         .from("myworld_combat_logs")
         .select("id, target_user_id, attacker_name, event_type, damage, attacker_lat, attacker_lng, created_at")
@@ -1218,8 +1237,11 @@ export function initMyWorld() {
       if (Array.isArray(pvpLogs)) {
         pvpLogs.forEach((row) => handleIncomingPvpCombatLog(row));
       }
+      }
 
-      // 최근 90초 이내 활동 중인 다른 실제 유저 조회
+      // 최근 90초 이내 활동 중인 다른 실제 유저 조회 (주변에 유저가 있으면 3초, 없으면 15초마다)
+      if (now - lastOthersFetchAt < (hasOthers ? 3000 : 15000)) return;
+      lastOthersFetchAt = now;
       const cutoff = new Date(Date.now() - 90000).toISOString();
       const othersQuery = (cols) => supabase
         .from("myworld_players")
@@ -2040,11 +2062,11 @@ export function initMyWorld() {
           syncPublicTerritoriesAndAlerts();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "myworld_structures" }, () => {
-          syncPublicTerritoriesAndAlerts();
+          // v0.225 Egress 절감: 시설 변경마다 전 영지를 다시 받지 않고 15초에 최대 1번으로 묶음
+          scheduleTerritorySync();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "myworld_players" }, (payload) => {
-          handleRealtimePlayerRow(payload.new);
-        })
+        // v0.225 Egress 절감: myworld_players 실시간 구독 제거 — 위치 저장(1.5초마다)마다 깃발 이미지·인벤토리까지 든
+        //   전체 행이 모든 접속자에게 전송되어 전송량 대부분을 차지했음. 주변 유저는 위치 동기화 조회로 충분히 갱신됨.
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "myworld_combat_logs", filter: `target_user_id=eq.${state.userId}` }, (payload) => {
           handleIncomingPvpCombatLog(payload.new);
         })

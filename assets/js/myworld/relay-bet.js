@@ -423,12 +423,15 @@ export function initRelayStadium(ctx) {
     const key = `${stadiumId}:${raceNo}`;
     let e = reveals.get(key);
     if (!e) {
-      e = { reveal: null, final: false, busy: false, nextTry: 0 };
+      e = { reveal: null, final: false, busy: false, nextTry: 0, tries: 0 };
       reveals.set(key, e);
       if (reveals.size > 40) reveals.delete(reveals.keys().next().value);
     }
     const t = nowSec() - raceStartSec(raceNo);
-    if (!e.final && !e.busy && t >= -4 && t < 120 && Date.now() >= e.nextTry) {
+    if (!e.final && !e.busy && t >= -4 && t < 100 && Date.now() >= e.nextTry) {
+      // v0.225: 재시도는 최대 6번 · 1.5→3→6→12초로 점점 늦게 (서버 호출 폭주 방지)
+      if (e.tries >= 6) { e.final = true; return e; }
+      e.tries += 1;
       const s = sb();
       if (!s) { if (t > 3) e.final = true; return e; }
       e.busy = true;
@@ -436,8 +439,8 @@ export function initRelayStadium(ctx) {
         e.busy = false;
         if (data?.ok) { e.reveal = { buffs: data.buffs || [0, 0, 0, 0], r: data.r, winner: data.winner }; e.final = true; }
         else if (error && /myworld_relay_reveal|schema cache|does not exist/i.test(String(error.message || ""))) e.final = true; // 서버 SQL 적용 전 → 예전 공식
-        else e.nextTry = Date.now() + 1500;
-      }, () => { e.busy = false; e.nextTry = Date.now() + 2000; });
+        else e.nextTry = Date.now() + Math.min(12000, 1500 * 2 ** (e.tries - 1));
+      }, () => { e.busy = false; e.nextTry = Date.now() + Math.min(12000, 1500 * 2 ** (e.tries - 1)); });
     }
     return e;
   }
