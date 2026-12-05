@@ -340,7 +340,7 @@ export function initRelayStadium(ctx) {
         <div><strong>🏟️ ${escapeHtml(st.name)}</strong><br><small>영주 ${escapeHtml(st.owner_name)} · 세금 10% · ${st.active ? "🟢 10분마다 경기" : "⚫ 휴업 중"}</small></div>
         <div class="relay-jack">💰 이월 상금<br><b>${Number(st.jackpot || 0).toLocaleString()}</b></div>
       </div>
-      ${isOwner ? `<div class="info-box" style="display:flex;gap:8px;align-items:center;"><span style="flex:1;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
+      ${isOwner ? `<div class="info-box" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:120px;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayMoveBtn" type="button" title="지금 서 있는 내 영지 자리로 경기장을 옮깁니다">📍 여기로 이전</button><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — 지도에서 보기` : "지도에서 경기장 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
@@ -361,6 +361,8 @@ export function initRelayStadium(ctx) {
       const { data: r } = await s.rpc("myworld_relay_set_active", { p_stadium: st.id, p_active: !st.active });
       if (r?.ok) { st.active = r.active; ctx.showBanner(`🏟️ 경기장 ${r.active ? "활성화 — 10분마다 경기가 열립니다" : "휴업"}`, 3500, "ok"); renderStadiumMarkers(); renderModal(); }
     };
+    const mvb = $("relayMoveBtn");
+    if (mvb) mvb.onclick = () => moveStadium(st);
     const wb = $("relayWatchBtn");
     if (wb) wb.onclick = () => watchOnMap(st);
   }
@@ -408,6 +410,35 @@ export function initRelayStadium(ctx) {
     ctx.saveLocal();
     await loadStadiums();
     openRelayModal(data.stadium.id);
+  }
+
+  // 경기장 이전 (주인 · 내 영지 칸 · 경기 중/출발 1분 전 불가 · 10분에 1번)
+  async function moveStadium(st) {
+    const key = ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key;
+    const terr = state.territories[key];
+    if (!terr || terr.ownerId !== state.userId) return ctx.notifyError("📍 내 영지 칸 안에 서 있어야 경기장을 옮길 수 있습니다.");
+    const ns = nowSec();
+    const tCur = ns - raceStartSec(currentRaceNo(ns));
+    const toNext = raceStartSec(nextRaceNo(ns)) - ns;
+    if (st.active && (tCur < 95 || toNext < 60)) return ctx.notifyError("🏟️ 경기 중이거나 곧 출발이라 지금은 옮길 수 없습니다. 경기가 끝난 뒤 다시 시도하세요.");
+    const d = Math.round(ctx.distMeters(st.lat, st.lng, state.pos.lat, state.pos.lng));
+    if (d < 15) return ctx.notifyError("이미 이 자리에 있습니다.");
+    if (!window.confirm(`🏟️ 경기장을 지금 내 위치(${d.toLocaleString()}m 이동)로 옮길까요? 이전은 무료 · 10분에 한 번 가능합니다.`)) return;
+    const s = sb();
+    if (!s) return ctx.notifyError("로그인이 필요합니다.");
+    const { data, error } = await s.rpc("myworld_relay_move", { p_stadium: st.id, p_tile_key: key, p_lat: state.pos.lat, p_lng: state.pos.lng });
+    if (error || !data?.ok) {
+      const m = { not_lord: "이 영지의 영주가 아닙니다(서버 기준).", not_owner: "내 경기장이 아닙니다.", racing: "경기 중에는 옮길 수 없습니다.", cooldown: "10분에 한 번만 옮길 수 있습니다." };
+      return ctx.notifyError(`🏟️ 이전 실패: ${m[data?.error] || (String(error?.message || "").includes("myworld_relay_move") ? "서버 준비 중(관리자 SQL 실행 필요)" : error?.message) || "서버 오류"}`);
+    }
+    clearMapRace(st.id);
+    st.lat = state.pos.lat; st.lng = state.pos.lng; st.tile_key = key;
+    const mk = stadiumMarkers.get(st.id);
+    if (mk) mk.setLatLng([st.lat, st.lng]);
+    ctx.SFX.build?.();
+    ctx.showBanner(`🏟️ 경기장을 옮겼습니다! (${d.toLocaleString()}m) 다음 경기부터 새 자리에서 열립니다.`, 4500, "ok");
+    await loadStadiums();
+    renderModal();
   }
 
   // ---------- 생중계 캔버스 ----------
@@ -707,5 +738,5 @@ export function initRelayStadium(ctx) {
     window.__relayWinner = relayWinner;
     window.__relayOpen = openRelayModal;
   }
-  return { openRelayModal, loadStadiums };
+  return { openRelayModal, loadStadiums, getStadiums: () => stadiums };
 }
