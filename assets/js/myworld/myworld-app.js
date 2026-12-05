@@ -2576,6 +2576,12 @@ export function initMyWorld() {
       return;
     }
 
+    // 👑 관리자: 캐릭터를 이동하지 않고도 AI 캐슬을 클릭하면 즉시 영지 관리(T1~T12 티어 수정·삭제·즉시 생성) 모달 오픈! (활성 공성 중에는 정상 공격)
+    if (state.isAdmin && terr.ownerId === null && getTerritoryWarStatus(terr).state !== "active") {
+      openTerritoryModal(tileKey);
+      return;
+    }
+
     if (isGuildAllyOwner(terr.ownerId)) {
       showBanner(`🤝 [${terr.ownerName}]님의 동맹 영지입니다! 무료 이동 및 선전포고 시 방어 지원군(🪖)을 소환할 수 있습니다!`, 4500, "ok");
       return;
