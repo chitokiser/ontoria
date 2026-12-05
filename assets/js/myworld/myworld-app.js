@@ -1503,7 +1503,9 @@ export function initMyWorld() {
   }
 
   function hydratePlayerFromCloudRow(row) {
-    const base = createCharacter(row.char_name || "발키리", row.char_class || "valkyrie_knight", row.gender || "female");
+    // v0.182: 존재하지 않는 createCharacter()를 호출해 새 기기에서 서버 캐릭터를 불러올 때마다 오류
+    //         → (예전엔 오류를 조용히 삼켜) 캐릭터 생성 화면이 뜨던 "PC↔모바일 캐릭터 실종"의 진짜 원인
+    const base = createNewCharacter(row.char_name || "발키리", row.char_class || "valkyrie_knight", row.gender || "female");
     const extra = (row.extra_state && typeof row.extra_state === "object") ? row.extra_state : {};
     const hasCloudInv = Array.isArray(row.inventory) && row.inventory.length > 0;
     const hasCloudEquip = row.equipment && typeof row.equipment === "object" && Object.keys(row.equipment).length > 0;
