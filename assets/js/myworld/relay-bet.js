@@ -574,6 +574,7 @@ export function initRelayStadium(ctx) {
     const data = await fetchState(st.id, nxt);
     lastState = data;
     if (lastState) lastState._race = nxt;
+    if (data?.mine?.length) wantSettleCard(st, nxt); // 📺 내가 응원한 경기는 정산 중계 받기
     if (data?.stadium) Object.assign(st, data.stadium);
     const teams = relayTeams(st.id, nxt);
     const pools = data?.pools || [];
@@ -631,6 +632,7 @@ export function initRelayStadium(ctx) {
       return ctx.notifyError(`🏟️ 응원 실패: ${missing ? "마정석 응원 서버 준비 중입니다." : (map2[data?.error] || error?.message || data?.error || "서버 오류")}`);
     }
     state.player.consumables.magicStone = Math.max(0, Number(state.player.consumables.magicStone || 0) - amt);
+    myBetRaces.add(`${st.id}:${raceNo}`); wantSettleCard(st, raceNo); // 📺 이 경기 정산 중계 받기
     ctx.syncProfile?.();
     ctx.SFX.coin();
     ctx.showBanner(`🏟️ ${TEAM_EMOJI[team]} 팀에 💎 마정석 ${amt.toLocaleString()}개 응원 완료! 경기는 ${fmtMS(raceStartSec(raceNo) - nowSec())} 뒤 시작`, 4000, "ok");
@@ -937,10 +939,106 @@ export function initRelayStadium(ctx) {
     const rk = (i) => sim.ranking.findIndex((x) => x.i === i);
     const order = sim.teams.map((tm, i) => ({ i, d: fr ? fr[i][0] : 0, done: fr ? fr[i][3] : 0 })).sort((a, b) => (a.done && b.done ? rk(a.i) - rk(b.i) : b.d - a.d));
     const evs = sim.events.filter((e) => e.t <= t).slice(-2).reverse();
+    const cast = castLine(mr, sim, t, fr, order);
     hud.classList.add("show");
     hud.innerHTML = `<div class="rh-title">🏟️ 제 ${mr.raceNo % 10000}경기 ${t < 0 ? `출발 ${Math.ceil(-t)}초 전` : t > sim.duration ? "🏁 경기 종료" : `${t.toFixed(0)}초`}</div>
       <div class="rh-rank">${order.map((o, k) => `<span style="color:${sim.teams[o.i].color}">${k + 1}위 ${sim.teams[o.i].emoji}${fr ? ` ${Math.round(o.d)}m` : ""}</span>`).join("")}</div>
+      ${cast ? `<div class="rh-cast">🎙️ ${cast}</div>` : ""}
       ${evs.map((e) => `<div class="rh-ev rc-${e.kind}">${e.text}</div>`).join("")}`;
+  }
+  // 🎙️ 캐스터 해설 (v0.229): 지금 무슨 단계인지 한 줄로
+  function castLine(mr, sim, t, fr, order) {
+    const T = (i) => `${sim.teams[i].emoji} ${escapeHtml(sim.teams[i].name)}`;
+    if (t < -5) return `응원 마감! 지금은 <b>📣 함성 타임</b> — 응원하는 팀을 연타해 힘을 보태세요 (${Math.ceil(-t - 5)}초)`;
+    if (t < 0) return `선수들 출발선에 섰습니다… <b>${Math.ceil(-t)}</b>!`;
+    const winEv = sim.events.find((e) => e.kind === "win");
+    if (winEv && t >= winEv.t) {
+      if (t >= 90) return `정산 중입니다… 결과 카드에서 상금이 어떻게 나뉘는지 알려 드릴게요`;
+      return `${T(winEv.team)} <b>우승!</b> 출발 90초 뒤 정산 결과를 발표합니다 (${Math.max(0, Math.ceil(90 - t))}초)`;
+    }
+    if (!fr) return "";
+    const a = order[0], b = order[1];
+    const leg = Math.min(4, fr[a.i][1] + 1);
+    const runner = sim.teams[a.i].runners[Math.min(3, fr[a.i][1])]?.name || "";
+    const gap = Math.round(a.d - b.d);
+    if (a.d >= 300) return `<b>마지막 100m!</b> ${T(a.i)} ${runner} 선두, ${sim.teams[b.i].emoji}이(가) ${gap}m 뒤에서 맹추격!`;
+    if (t < 4) return `출발했습니다! 1번 주자들이 일제히 뛰어나갑니다`;
+    return `선두는 ${T(a.i)} — ${leg}번 주자 ${runner}, 2위 ${sim.teams[b.i].emoji}와 <b>${gap}m</b> 차이`;
+  }
+
+  // ============================================================
+  // 📺 정산 중계 카드 (v0.229): 경기 결과 → 세금 → 시스템 응원 → 상금 → 나누기 → 이월 → 내 결과
+  //  - 대상: 지도에서 보고 있던 경기 + 내가 응원한 경기 · 출발 90초 뒤 정산 호출 → 서버 결과(myworld_relay_result)로 표시
+  // ============================================================
+  const myBetRaces = new Set(); // "stadiumId:raceNo"
+  const settleCards = new Map(); // key -> { tries, shown }
+  function wantSettleCard(st, raceNo) {
+    const key = `${st.id}:${raceNo}`;
+    if (!settleCards.has(key)) settleCards.set(key, { tries: 0, shown: false, busy: false, next: 0, st, raceNo });
+    if (settleCards.size > 20) settleCards.delete(settleCards.keys().next().value);
+  }
+  async function pumpSettleCards() {
+    const ns = nowSec();
+    for (const [key, c] of settleCards) {
+      if (c.shown || c.busy || c.tries >= 8 || Date.now() < c.next) continue;
+      if (ns < raceStartSec(c.raceNo) + 91) continue;
+      if (ns > raceStartSec(c.raceNo) + 600) { c.shown = true; continue; }
+      const s = sb();
+      if (!s) continue;
+      c.busy = true; c.tries += 1;
+      try {
+        let { data, error } = await s.rpc("myworld_relay_result", { p_stadium: c.st.id, p_race: c.raceNo });
+        if (error && /myworld_relay_result|schema cache|does not exist/i.test(String(error.message || ""))) { c.shown = true; continue; } // 서버 SQL 전
+        if (data && !data.ok && data.error === "not_settled") {
+          try { await s.rpc("myworld_relay_settle", { p_stadium: c.st.id, p_race: c.raceNo }); } catch (_) {}
+          ({ data } = await s.rpc("myworld_relay_result", { p_stadium: c.st.id, p_race: c.raceNo }));
+        }
+        if (data?.ok) { c.shown = true; showSettleCard(c.st, c.raceNo, data); settleAndClaim(true); }
+        else c.next = Date.now() + 3000;
+      } catch (_) { c.next = Date.now() + 3000; } finally { c.busy = false; }
+    }
+  }
+  setInterval(() => { pumpSettleCards(); }, 1500);
+  function showSettleCard(st, raceNo, r) {
+    const box = $("relaySettle");
+    if (!box) return;
+    const teams = relayTeams(st.id, raceNo);
+    const W = Number(r.winner);
+    const wt = teams[W];
+    const n = (x) => Number(x || 0).toLocaleString();
+    const pools = [0, 1, 2, 3].map((i) => Number(r.pools?.[i] || 0));
+    const pool = Number(r.pool || 0), tax = Number(r.tax || 0), seed = Number(r.seed || 0), prize = Number(r.prize || 0);
+    const winPool = pools[W], paid = Number(r.paid || 0), carry = Number(r.carry || 0), winners = Number(r.winners || 0);
+    const mult = winPool + seed > 0 ? prize / (winPool + seed) : 0;
+    const mine = (r.mine || []).filter((b) => Number(b.amount) > 0);
+    const myWin = Number(r.my_win || 0);
+    const steps = [];
+    steps.push(`<li><b>① 응원 모으기</b> — 이번 경기 응원 💎${n(pool)}<br><small>${teams.map((t) => `${t.emoji}${n(pools[t.idx])}`).join(" · ")}</small></li>`);
+    steps.push(`<li><b>② 영주 세금 10%</b> — 💎${n(tax)}${r.lord_name ? ` → ${escapeHtml(r.lord_name)} 영주` : ""}<br><small>유저 응원에만 붙고, 시스템 응원에는 세금이 없어요</small></li>`);
+    steps.push(`<li><b>③ 시스템 응원</b> — 이월 상금 💎${n(r.jackpot_in)}을 4팀에 💎${n(seed)}씩 똑같이 응원<br><small>배율을 받쳐 주는 돈이라 시스템은 따지도 잃지도 않아요</small></li>`);
+    steps.push(`<li><b>④ 우승 상금</b> — 응원 💎${n(pool - tax)} + 시스템 💎${n(seed * 4)} = <b>💎${n(prize)}</b></li>`);
+    if (winPool > 0) {
+      steps.push(`<li><b>⑤ ${wt.emoji} 팀끼리 나누기</b> — 💎${n(prize)} ÷ (유저 💎${n(winPool)} + 시스템 💎${n(seed)}) = <b>💎1당 ×${mult.toFixed(2)}</b><br><small>맞힌 ${winners}명에게 💎${n(paid)} 지급 · 시스템 몫은 다음 경기로</small></li>`);
+    } else {
+      steps.push(`<li><b>⑤ ${wt.emoji} 팀에 응원한 사람이 없어요</b><br><small>우승 상금 💎${n(prize)} 전부 다음 경기로 이월!</small></li>`);
+    }
+    steps.push(`<li><b>⑥ 다음 경기 이월 상금</b> — <b style="color:#fde047">💎${n(carry)}</b></li>`);
+    let me = "";
+    if (mine.length) {
+      const hit = mine.filter((b) => Number(b.team) === W);
+      const miss = mine.filter((b) => Number(b.team) !== W);
+      me = `<div class="rs-me ${myWin > 0 ? "win" : "lose"}">👤 내 결과: ${hit.map((b) => `${teams[b.team].emoji} 💎${n(b.amount)}`).join(" ")}${hit.length && miss.length ? " · " : ""}${miss.map((b) => `<s>${teams[b.team].emoji} 💎${n(b.amount)}</s>`).join(" ")}
+        → ${myWin > 0 ? `<b>💎${n(myWin)} 받음!</b> (자동 지급)` : "아쉽게 놓쳤어요 😢"}</div>`;
+    }
+    box.innerHTML = `<button type="button" class="rs-x" aria-label="닫기">✕</button>
+      <div class="rs-title">📺 제 ${raceNo % 10000}경기 정산 중계</div>
+      <div class="rs-win" style="--tc:${wt.color}">🏆 우승 ${wt.emoji} ${escapeHtml(wt.name)}</div>
+      ${pool + seed * 4 > 0 ? `<ol class="rs-steps">${steps.join("")}</ol>` : `<div class="rs-empty">이번 경기는 응원이 없었어요. 다음 경기에 응원해 보세요!</div>`}
+      ${me}`;
+    box.querySelector(".rs-x").onclick = () => box.classList.remove("show");
+    box.classList.remove("show"); void box.offsetWidth; box.classList.add("show");
+    clearTimeout(box._t);
+    box._t = setTimeout(() => box.classList.remove("show"), 45000);
   }
   function tickMapRaces() {
     if (!state.player?.created) return;
@@ -1029,6 +1127,7 @@ export function initRelayStadium(ctx) {
     // 화면에 없는 경기장의 경기는 정리
     for (const id of [...mapRaces.keys()]) if (!stadiums.some((s) => s.id === id)) clearMapRace(id);
     updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
+    if (hudRace && hudT >= 30) wantSettleCard(hudRace.st, hudRace.mr.raceNo);
     raceAudio(hudRace?.mr || null, hudT, hudDist);
     document.body.classList.toggle("relay-live", Boolean(hudRace && hudT >= 0 && hudT < hudRace.mr.sim.duration + 6));
   }

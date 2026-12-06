@@ -336,6 +336,25 @@
     .relay-runner .rr-badge { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); width: 16px; height: 16px; border-radius: 50%; background: var(--tc); color: #fff; font: 900 10px/16px sans-serif; text-align: center; border: 1px solid #fff; }
     .relay-runner .rr-baton { position: absolute; right: 2px; top: 46%; width: 9px; height: 4px; border-radius: 2px; background: #facc15; border: 1px solid #78350f; }
     .relay-runner.rr-done .rr-baton { display: none; }
+    /* 📺 이어달리기 정산 중계 (v0.229) */
+    #relayHud .rh-cast { margin-top: 4px; padding: 3px 8px; border-radius: 8px; background: rgba(30,58,138,0.55); color: #e0f2fe; font-size: 12px; font-weight: 700; line-height: 1.35; }
+    #relayHud .rh-cast b { color: #fde047; }
+    #relaySettle { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 1310; width: min(420px, calc(100vw - 20px)); max-height: calc(100vh - 200px); overflow: auto; display: none;
+      padding: 12px 14px 12px; border-radius: 16px; background: linear-gradient(170deg, rgba(15,23,42,0.97), rgba(30,27,75,0.97)); border: 2px solid #facc15; color: #f1f5f9; box-shadow: 0 14px 40px rgba(0,0,0,0.6); font-size: 13px; }
+    #relaySettle.show { display: block; animation: rsIn 0.4s ease-out; }
+    @keyframes rsIn { from { transform: translate(-50%, -16px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+    #relaySettle .rs-x { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: #94a3b8; font-size: 16px; cursor: pointer; }
+    #relaySettle .rs-title { font-weight: 900; color: #fde047; font-size: 15px; margin-bottom: 6px; }
+    #relaySettle .rs-win { padding: 6px 10px; border-radius: 10px; background: var(--tc); color: #fff; font-weight: 900; font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); margin-bottom: 8px; }
+    #relaySettle .rs-steps { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    #relaySettle .rs-steps li { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,0.06); border-left: 3px solid #38bdf8; line-height: 1.4; }
+    #relaySettle .rs-steps li small { color: #94a3b8; }
+    #relaySettle .rs-steps li b { color: #fde68a; }
+    #relaySettle .rs-me { margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-weight: 800; }
+    #relaySettle .rs-me.win { background: rgba(22,163,74,0.35); border: 1px solid #4ade80; }
+    #relaySettle .rs-me.lose { background: rgba(127,29,29,0.35); border: 1px solid #f87171; }
+    #relaySettle .rs-me s { opacity: 0.6; }
+    #relaySettle .rs-empty { padding: 8px; color: #cbd5e1; text-align: center; }
     /* 🏟️ 경기장 v0.220 */
     .relay-far .relay-board, .relay-far .relay-light, .relay-far .relay-flag, .relay-far .relay-logo, .relay-far .relay-lane-no { display: none; }
     path.relay-crowd { animation: rcWave 2.4s linear infinite; }
@@ -1634,6 +1653,7 @@
   <!-- 🏟️ 몬스터 이어달리기 응원 경기장 (적용자: Claude · v0.208) -->
   <div id="relayHud" title="눌러서 응원하기 열기"></div>
   <div id="relayAlert"></div>
+  <div id="relaySettle" role="dialog" aria-live="polite"></div>
   <div id="ammoQuickBuy" aria-live="polite"></div>
   <div id="relayCheer" aria-live="polite"></div>
   <div class="modal-bg" id="relayModal">
