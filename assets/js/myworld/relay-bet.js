@@ -542,7 +542,8 @@ export function initRelayStadium(ctx) {
     const mine = mineBets.filter((b) => b.team === team.idx).reduce((a, b) => a + Number(b.amount), 0);
     const stars = Math.round(((team.strength - 50) / 50) * 4) + 1;
     return `
-      <div class="relay-team" style="--tc:${team.color}">
+      <div class="relay-team" data-tcard="${team.idx}" style="--tc:${team.color}">
+        <div class="rt-live" data-tlive="${team.idx}"></div>
         <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `보상 ×${odds.toFixed(2)}` : "보상 —"}</span></div>
         <div class="rt-runners">${team.runners.map((r, i) => `<div class="rt-r"><img src="${spriteUrl(r.key, "idle", 0)}" alt="" /><small>${i + 1}. ${r.name}</small></div>`).join("")}</div>
         <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원 💎${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 💎${mine.toLocaleString()}</b>` : ""}</div>
@@ -583,12 +584,16 @@ export function initRelayStadium(ctx) {
     // v0.229 버그 수정: 경기 중(출발~결승·정산, 95초)에는 응원 금지 — 끝난 뒤 다음 경기 응원이 열림
     const raceRunning = ns - curStart < RACE_RUN_LOCK;
     const canBet = st.active && betCloseIn > 0 && !raceRunning;
-    const data = await fetchState(st.id, nxt);
+    // v0.232: 경기 진행 중(출발~95초)에는 "지금 달리는 경기" 선수단·응원·실시간 순위를 보여 줌
+    //   (예전엔 출발하자마자 다음 경기 선수단으로 바뀌어, 지금 우승팀과 화면 팀이 달라 헷갈렸음)
+    const showLive = st.active && raceRunning;
+    const showRace = showLive ? cur : nxt;
+    const data = await fetchState(st.id, showRace);
     lastState = data;
-    if (lastState) lastState._race = nxt;
-    if (data?.mine?.length) wantSettleCard(st, nxt); // 📺 내가 응원한 경기는 정산 중계 받기
+    if (lastState) lastState._race = showRace;
+    if (data?.mine?.length) wantSettleCard(st, showRace); // 📺 내가 응원한 경기는 정산 중계 받기
     if (data?.stadium) Object.assign(st, data.stadium);
-    const teams = relayTeams(st.id, nxt);
+    const teams = relayTeams(st.id, showRace);
     const pools = data?.pools || [];
     const totalPool = pools.reduce((a, p) => a + Number(p.pool || 0), 0);
     const mine = data?.mine || [];
@@ -601,11 +606,16 @@ export function initRelayStadium(ctx) {
       </div>
       ${isOwner ? `<div class="info-box" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:120px;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayMoveBtn" type="button" title="지금 서 있는 내 영지 자리로 경기장을 옮깁니다">📍 여기로 이전</button><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
-      <div class="info-box relay-next">
+      ${showLive ? `<div class="info-box relay-next relay-live-box">
+        <strong>🔴 LIVE 제 ${cur % 10000}경기</strong> · <b id="relayLiveClock"></b>
+        <div id="relayLiveRank" class="relay-live-rank"></div>
+        <small>이 경기 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}</small>
+        <br><small style="color:#fdba74;">⏭️ 다음 경기 #${nxt % 10000} 선수단과 응원은 결승·정산 후 <b id="relayNextOpen">${fmtMS(curStart + RACE_RUN_LOCK - ns)}</b> 뒤 공개</small>
+      </div>` : `<div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
         · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : st.active && raceRunning && betCloseIn > 0 ? `<b style="color:#fdba74;">🏁 제 ${cur % 10000}경기 진행 중 — 결승 후 ${fmtMS(curStart + RACE_RUN_LOCK - ns)} 뒤 응원 시작</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
         <br><small>총 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 💎${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}개씩 균등 응원)</span>` : ""}</small>
-      </div>
+      </div>`}
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
       ${canBet ? `<div class="relay-amount"><span>응원 💎</span><input id="relayAmount" type="number" min="1" max="1000" step="1" value="50" />
         ${[50, 200, 1000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">💎${v}</button>`).join("")}<small style="color:#67e8f9;">보유 💎${Math.floor(state.player?.consumables?.magicStone || 0).toLocaleString()}</small></div>` : ""}
@@ -624,6 +634,34 @@ export function initRelayStadium(ctx) {
     if (mvb) mvb.onclick = () => moveStadium(st);
     const wb = $("relayWatchBtn");
     if (wb) wb.onclick = () => watchOnMap(st);
+    if (showLive) updateLivePanel(st);
+  }
+  // 🔴 LIVE 패널 갱신 (1초마다): 지금 경기의 실시간 순위·거리 · 골인/우승 표시 (지도 애니메이션과 같은 시뮬레이션)
+  function updateLivePanel(st) {
+    const box = $("relayLiveRank");
+    if (!box || !st) return;
+    const ns = nowSec();
+    const cur = currentRaceNo(ns);
+    const t = ns - raceStartSec(cur);
+    const sim = getSim(st.id, cur);
+    const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+    const fr = sim.frames[fi];
+    const winEv = sim.events.find((e) => e.kind === "win" && e.t <= t);
+    const rk = (i) => sim.ranking.findIndex((x) => x.i === i);
+    const order = sim.teams.map((tm, i) => ({ i, d: fr[i][0], done: fr[i][3] })).sort((a, b) => (a.done && b.done ? rk(a.i) - rk(b.i) : b.d - a.d));
+    const clk = $("relayLiveClock");
+    if (clk) clk.textContent = winEv ? "🏁 경기 종료" : `${Math.max(0, t).toFixed(0)}초`;
+    const no = $("relayNextOpen");
+    if (no) no.textContent = fmtMS(raceStartSec(cur) + RACE_RUN_LOCK - ns);
+    box.innerHTML = winEv
+      ? `<div class="rl-win" style="--tc:${sim.teams[winEv.team].color}">🏆 ${sim.teams[winEv.team].emoji} ${escapeHtml(sim.teams[winEv.team].name)} 우승!</div><small>정산 결과는 출발 90초 뒤 📺 정산 중계 카드로 알려 드려요</small>`
+      : order.map((o, k) => `<span style="color:${sim.teams[o.i].color}">${k + 1}위 ${sim.teams[o.i].emoji} ${Math.round(o.d)}m</span>`).join(" · ");
+    order.forEach((o, k) => {
+      const el = document.querySelector(`#relayBody [data-tlive="${o.i}"]`);
+      if (el) el.textContent = winEv ? (o.i === winEv.team ? "🏆 우승" : `${k + 1}위`) : `${k + 1}위 · ${Math.round(o.d)}m`;
+      const card = document.querySelector(`#relayBody [data-tcard="${o.i}"]`);
+      if (card) { card.classList.toggle("rt-winner", Boolean(winEv && o.i === winEv.team)); card.classList.toggle("rt-lost", Boolean(winEv && o.i !== winEv.team)); }
+    });
   }
 
   async function placeBet(st, raceNo, team) {
@@ -821,6 +859,7 @@ export function initRelayStadium(ctx) {
       const nxt = nextRaceNo(ns);
       const phase = `${nxt}:${ns - raceStartSec(nxt - 1) < RACE_RUN_LOCK ? "live" : raceStartSec(nxt) - 60 - ns > 0 ? "bet" : "closed"}`;
       if (phase !== lastPhase) { lastPhase = phase; renderModal(); return; }
+      if (phase.endsWith(":live")) updateLivePanel(stadiums.find((x) => x.id === openStadium));
       const si = $("relayStartIn"); if (si) si.textContent = fmtMS(raceStartSec(nxt) - ns);
       const ci = $("relayCloseIn"); if (ci) ci.textContent = fmtMS(raceStartSec(nxt) - 60 - ns);
     }, 1000);

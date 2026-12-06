@@ -395,6 +395,17 @@
     .relay-comm .rc-ref { color: #fca5a5; font-weight: 800; } .relay-comm .rc-drama { color: #fdba74; font-weight: 800; } .relay-comm .rc-win { color: #fde047; font-weight: 900; } .relay-comm .rc-pass { color: #94a3b8; }
     .relay-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
     @media (max-width: 560px) { .relay-teams { grid-template-columns: 1fr; } }
+    /* 🔴 LIVE 응원판 (v0.232) */
+    .relay-live-box { border: 2px solid #ef4444 !important; background: rgba(127,29,29,0.35) !important; }
+    .relay-live-box strong { color: #fca5a5; }
+    .relay-live-rank { margin: 4px 0; font-weight: 800; font-size: 13px; }
+    .relay-live-rank .rl-win { display: inline-block; padding: 4px 10px; border-radius: 9px; background: var(--tc); color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.5); margin-bottom: 2px; }
+    .relay-team { position: relative; }
+    .relay-team .rt-live:empty { display: none; }
+    .relay-team .rt-live { position: absolute; right: 6px; top: -9px; padding: 1px 7px; border-radius: 999px; background: #0f172a; border: 1px solid var(--tc); color: #fff; font-size: 11px; font-weight: 900; }
+    .relay-team.rt-winner { box-shadow: 0 0 16px var(--tc); }
+    .relay-team.rt-winner .rt-live { background: #facc15; color: #111; border-color: #fff; }
+    .relay-team.rt-lost { opacity: 0.55; }
     .relay-team { border: 2px solid var(--tc); border-radius: 12px; padding: 8px; background: rgba(15,23,42,0.75); }
     .relay-team .rt-head { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
     .relay-team .rt-odds { color: #fde047; font-weight: 900; white-space: nowrap; }
@@ -1276,7 +1287,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.231</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.232</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1716,7 +1727,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.231";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.232";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
