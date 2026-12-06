@@ -424,12 +424,24 @@ export function initRelayStadium(ctx) {
     const key = `${stadiumId}:${raceNo}`;
     let e = reveals.get(key);
     if (!e) {
-      e = { reveal: null, final: false, busy: false, nextTry: 0, tries: 0 };
+      e = { reveal: null, final: false, busy: false, nextTry: 0, tries: 0, confirmed: false };
       reveals.set(key, e);
       if (reveals.size > 40) reveals.delete(reveals.keys().next().value);
     }
     const t = nowSec() - raceStartSec(raceNo);
-    if (!e.final && !e.busy && t >= -4 && t < 100 && Date.now() >= e.nextTry) {
+    // v0.231: 결과 공개는 출발 2초 전부터 (함성 마감 -4초 뒤 2초 여유 — 마지막 함성 저장이 끝난 뒤 계산)
+    //  + 출발 3초 뒤 한 번 더 확인해 서버 결과가 바뀌었으면 애니메이션을 서버 결과로 맞춤
+    if (e.final && e.reveal && !e.confirmed && !e.busy && t >= 3 && t < 100) {
+      const s0 = sb();
+      if (s0) {
+        e.busy = true;
+        s0.rpc("myworld_relay_reveal", { p_stadium: stadiumId, p_race: raceNo }).then(({ data }) => {
+          e.busy = false; e.confirmed = true;
+          if (data?.ok && data.winner != null && Number(data.winner) !== Number(e.reveal.winner)) e.reveal = { buffs: data.buffs || [0, 0, 0, 0], r: data.r, winner: data.winner };
+        }, () => { e.busy = false; e.confirmed = true; });
+      }
+    }
+    if (!e.final && !e.busy && t >= -2 && t < 100 && Date.now() >= e.nextTry) {
       // v0.225: 재시도는 최대 6번 · 1.5→3→6→12초로 점점 늦게 (서버 호출 폭주 방지)
       if (e.tries >= 6) { e.final = true; return e; }
       e.tries += 1;
