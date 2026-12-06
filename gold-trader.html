@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070d1c" />
+  <meta name="description" content="실시간 국제 금 시세(XAU/USD)를 보며 최대 1:100 레버리지로 연습하는 ONETORIA 금 모의투자." />
+  <title>금 모의투자 | ONETORIA</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="./assets/css/style.css" />
+  <link rel="stylesheet" href="./assets/css/gold-trader.css" />
+</head>
+<body class="gold-trader-page">
+  <div class="bg-ambient"></div>
+  <div class="bg-grid"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="./index.html" class="nav-brand">
+        <img src="./logo/onetori-mascot.jpg" alt="ONETORIA" class="nav-logo-img" />
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">ONETORIA</span>
+          <span class="nav-brand-sub">PAPER TRADING</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="./games.html" class="btn btn-cyan-outline btn-sm">게임 허브</a>
+        <a href="./index.html" class="btn btn-ghost btn-sm">메인</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="terminal">
+    <section class="terminal-heading">
+      <div>
+        <p class="eyebrow">METATRADER-STYLE · DEMO ACCOUNT</p>
+        <h1>금 모의투자 <span>XAU/USD</span></h1>
+      </div>
+      <div class="quote-status" id="quoteStatus" role="status" aria-live="polite">
+        <span class="status-dot"></span><span id="quoteStatusText">시세 연결 중</span>
+      </div>
+    </section>
+
+    <section class="quote-strip" aria-label="금 시세 요약">
+      <div class="quote-main">
+        <span class="quote-label">GOLD · USD / TROY OUNCE</span>
+        <strong class="quote-price" id="quotePrice">—</strong>
+        <span class="quote-updated" id="quoteUpdated">실시간 시세를 불러오는 중…</span>
+      </div>
+      <div class="quote-meta">
+        <div><small>1개월 선물 고가</small><strong id="sessionHigh">—</strong></div>
+        <div><small>1개월 선물 저가</small><strong id="sessionLow">—</strong></div>
+        <button type="button" class="refresh-button" id="refreshQuote" aria-label="시세 새로고침">↻ 새로고침</button>
+      </div>
+    </section>
+
+    <section class="account-strip" aria-label="모의 계좌">
+      <div><small>USD 포인트 잔액</small><strong id="balanceValue">0P · $0.00</strong></div>
+      <div><small>평가 손익</small><strong id="floatingPnl">$0.00</strong></div>
+      <div><small>순자산</small><strong id="equityValue">$0.00</strong></div>
+      <div><small>사용 증거금</small><strong id="marginValue">$0.00</strong></div>
+      <div><small>주문 가능</small><strong id="freeMarginValue">$0.00</strong></div>
+      <button type="button" class="reset-button" id="resetAccount">계좌 초기화</button>
+    </section>
+
+    <section class="panel funding-panel" aria-labelledby="fundingTitle">
+      <div class="funding-copy">
+        <div class="panel-heading"><div><h2 id="fundingTitle">마정석 → USD 포인트 충전</h2><span class="panel-subtitle">충전 후 USD 포인트로 모의 주문할 수 있습니다</span></div></div>
+        <p>💎 <strong>마정석 1개 = USD 포인트 1P = $0.01</strong> · 100개 충전 시 100P ($1.00)</p>
+        <div class="funding-status" id="fundingStatus" role="status" aria-live="polite">로그인 및 잔액 확인 중…</div>
+      </div>
+      <div class="funding-controls">
+        <label class="sr-only" for="stoneAmount">충전할 마정석 수량</label>
+        <div class="funding-amount"><input id="stoneAmount" type="number" min="1" step="1" value="100" inputmode="numeric" /><span>마정석</span></div>
+        <div class="funding-preview"><strong id="fundingPreview">100P · $1.00</strong><small>충전 후 USD 포인트</small></div>
+        <button type="button" class="funding-button" id="fundingButton" disabled>USD 포인트 충전</button>
+      </div>
+    </section>
+
+    <div class="terminal-grid">
+      <section class="panel chart-panel" aria-labelledby="chartTitle">
+        <div class="panel-heading">
+          <div><h2 id="chartTitle">금 선물 일봉 · GC=F</h2><span class="panel-subtitle">Yahoo Finance · 최근 1개월 실 OHLC</span></div>
+          <div class="timeframes" role="group" aria-label="차트 표시 구간">
+            <button type="button" data-days="1">1일</button>
+            <button type="button" data-days="7">1주</button>
+            <button type="button" data-days="30" class="active">1개월</button>
+            <button type="button" class="chart-refresh" id="refreshCandles" aria-label="캔들 데이터 새로고침">↻</button>
+          </div>
+        </div>
+        <div class="chart-price-line"><span id="chartPrice">캔들 데이터 불러오는 중…</span><span>USD / oz</span></div>
+        <div class="chart-wrap"><canvas id="priceChart" aria-label="최근 한 달 금 선물 일봉 캔들 차트"></canvas><div class="chart-empty" id="chartEmpty">실제 일봉 데이터를 불러오는 중…</div></div>
+        <p class="chart-footnote">캔들은 COMEX 금 선물 GC=F의 일봉이며 XAU/USD 현물과 가격이 다를 수 있습니다. 상단 현재가는 Gold-API XAU 현물입니다.</p>
+      </section>
+
+      <section class="panel order-panel" aria-labelledby="orderTitle">
+        <div class="panel-heading"><div><h2 id="orderTitle">새 주문</h2><span class="panel-subtitle">실제 주문이 전송되지 않습니다</span></div><span class="leverage-badge">최대 1:100</span></div>
+        <label class="field-label" for="quantity">거래 수량 <span>(트로이온스)</span></label>
+        <div class="quantity-control">
+          <button type="button" data-qty-step="-0.01" aria-label="수량 감소">−</button>
+          <input id="quantity" type="number" min="0.01" max="100" step="0.01" value="0.10" inputmode="decimal" />
+          <button type="button" data-qty-step="0.01" aria-label="수량 증가">+</button>
+        </div>
+        <label class="field-label" for="leverage">레버리지</label>
+        <select id="leverage">
+          <option value="1">1 : 1</option>
+          <option value="5">1 : 5</option>
+          <option value="10">1 : 10</option>
+          <option value="20">1 : 20</option>
+          <option value="50">1 : 50</option>
+          <option value="100" selected>1 : 100</option>
+        </select>
+        <div class="order-estimate">
+          <div><span>주문 금액</span><strong id="notionalEstimate">—</strong></div>
+          <div><span>필요 증거금</span><strong id="marginEstimate">—</strong></div>
+          <div><span>1 USD 변동 시 손익</span><strong id="sensitivityEstimate">—</strong></div>
+        </div>
+        <div class="order-buttons">
+          <button type="button" class="order-button buy-button" id="buyButton" disabled><span>매수</span><small>가격 상승 시 이익</small></button>
+          <button type="button" class="order-button sell-button" id="sellButton" disabled><span>매도</span><small>가격 하락 시 이익</small></button>
+        </div>
+        <p class="order-warning">레버리지는 손익 변동도 확대합니다. 가격이 반대로 움직이면 예치한 모의 잔고를 빠르게 잃을 수 있습니다.</p>
+        <div class="trade-message" id="tradeMessage" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section class="panel positions-panel" aria-labelledby="positionsTitle">
+      <div class="panel-heading"><div><h2 id="positionsTitle">열린 포지션</h2><span class="panel-subtitle">모의 계좌에 저장된 주문</span></div><span class="position-count" id="positionCount">0건</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>방향</th><th>수량 (oz)</th><th>진입 가격</th><th>현재 가격</th><th>레버리지</th><th>손익 (USD)</th><th>증거금</th><th></th></tr></thead>
+          <tbody id="positionsBody"><tr class="empty-row"><td colspan="8">열린 포지션이 없습니다. 시세 연결 후 모의 주문을 해보세요.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="terminal-footer">
+      <p class="market-hours"><strong>국제 금(XAU/USD) 일반 거래시간 · 한국시간</strong> 미국 서머타임: 월요일 07:00 개장 ~ 토요일 06:00 폐장 · 미국 표준시간: 월요일 08:00 개장 ~ 토요일 07:00 폐장. 일일 점검 휴장(화~금): 서머타임 06:00~07:00 / 표준시간 07:00~08:00. 거래소·브로커 및 공휴일에 따라 달라질 수 있으며, 모의 주문은 시간 제한 없이 가능합니다.</p>
+      <p>현재 현물 시세: <a href="https://gold-api.com/" target="_blank" rel="noopener noreferrer">Gold-API.com</a> · XAU/USD · 30초 간격으로 갱신. 일봉: <a href="https://finance.yahoo.com/quote/GC%3DF/" target="_blank" rel="noopener noreferrer">Yahoo Finance GC=F</a> COMEX 금 선물.</p>
+      <p>모의 주문은 USD 포인트 잔액을 사용합니다 (1P=$0.01). 실제 주문이 아니며 스프레드·수수료·체결 지연은 반영하지 않습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
+    </footer>
+  </main>
+  <script src="./assets/js/gold-trader.js?v=2" defer></script>
+</body>
+</html>

@@ -8,6 +8,11 @@
   status = 200
 
 [[redirects]]
+  from = "/gold-trader"
+  to = "/gold-trader.html"
+  status = 200
+
+[[redirects]]
   from = "/mypage"
   to = "/mypage.html"
   status = 200

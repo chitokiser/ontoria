@@ -473,6 +473,22 @@ export function initMyWorld() {
     guildAllList: []
   };
 
+  if (typeof BroadcastChannel === "function") {
+    const goldDemoChannel = new BroadcastChannel("onetoria_gold_demo_magicstone");
+    goldDemoChannel.addEventListener("message", (event) => {
+      const message = event.data;
+      if (message?.type !== "magicstone-debited" || !state.authenticated ||
+          message.userId !== state.userId || !state.player ||
+          !Number.isSafeInteger(message.stoneBalance) || message.stoneBalance < 0) return;
+      state.player.consumables = { ...(state.player.consumables || {}), magicStone: message.stoneBalance };
+      if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = null;
+      saveLocal();
+      updateHUD();
+      renderRpgModalBody();
+    });
+  }
+
   function isGuildAllyOwner(ownerId) {
     return Boolean(ownerId && ownerId !== state.userId && state.guildAllyIds && state.guildAllyIds.has(ownerId));
   }
