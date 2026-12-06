@@ -507,19 +507,21 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
     const baseToken = BONUS_GOLD_TOKEN_BY_TIER[t] || 20;
     drops.bonusGpToken = Math.round(baseToken * (0.8 + Math.random() * 0.45));
   }
-  // 3) 💎 마정석 드롭 (사냥 전용): T1 1개(30%) → T12 최대 6개(85%)
-  if (Math.random() < Math.min(0.85, 0.26 + t * 0.048)) {
-    drops.magicStones = Math.max(1, Math.round(0.6 + t * 0.42));
+  // 3) 💎 마정석 드롭 (오직 필드 T3 이상 몬스터 사냥 전용): 티어 비례 5% / 10% / 15%
+  if (t >= 3) {
+    const stoneProb = t >= 9 ? 0.15 : t >= 6 ? 0.10 : 0.05;
+    if (Math.random() < stoneProb) drops.magicStones = 1;
   }
-  // 4) 📜 무기·갑옷 마법서 드롭: 티어 비례 확률 및 수량 증가
-  const scrollProb = Math.min(0.55, 0.16 + t * 0.028);
-  const scrollQty = t >= 10 ? 3 : t >= 6 ? 2 : 1;
-  if (Math.random() < scrollProb) drops.weaponScrolls = scrollQty;
-  if (Math.random() < scrollProb) drops.armorScrolls = scrollQty;
-  // 5) ✨ 인챈트 보호 주문서 = 희귀 자원 (docs/MYWORLD_DEV_GUIDE.md "희귀 자원 정책"):
-  //    T5부터 드롭, T5 1% → T12 약 6%, 항상 1장 (적용자: Claude · 2026-12-04, 기존 T3~ 최대 45%·2장에서 하향)
-  if (t >= 5 && Math.random() < Math.min(0.06, 0.01 + (t - 5) * 0.007)) {
-    drops.protectScrolls = 1;
+  // 4) 📜 무기·갑옷 마법서 드롭 (상점 판매 불가 · 오직 필드 T5 이상 몬스터 사냥 전용): 티어 비례 5% / 10% / 15%
+  if (t >= 5) {
+    const scrollProb = t >= 10 ? 0.15 : t >= 7 ? 0.10 : 0.05;
+    if (Math.random() < scrollProb) drops.weaponScrolls = 1;
+    if (Math.random() < scrollProb) drops.armorScrolls = 1;
+  }
+  // 5) ✨ 인챈트 보호 주문서 (상점 판매 불가 · 오직 필드 T8 이상 몬스터 사냥 전용): 티어 비례 5% / 10% / 15%
+  if (t >= 8) {
+    const protectProb = t >= 11 ? 0.15 : t >= 9 ? 0.10 : 0.05;
+    if (Math.random() < protectProb) drops.protectScrolls = 1;
   }
   // 6) 장비 드롭: T10~T12 보스는 희귀 16종 장비 별도 확률(6% / 9% / 14%), 일반 티어별 단계적 장비 풀
   const bossRareChance = t >= 12 ? 0.14 : t >= 11 ? 0.09 : 0.06;

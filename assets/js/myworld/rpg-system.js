@@ -171,6 +171,7 @@ export function skillMpCost(sk, maxMp) {
 
 // ❤️ 빨간 물약: 레벨·최대 HP와 무관하게 고정량 회복 (v0.166)
 export const HP_POTION_HEAL = 2500;
+export const MP_POTION_HEAL = 200;
 
 /**
  * OpenMMO 스타일 레벨별 필요 경험치
@@ -255,6 +256,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
     inventory: [starterWeapon, starterArmor],
     consumables: {
       hpPotion: 10,        // ❤️ 빨간 물약 (기본 시작 10개 · 상점 구매/사냥 드롭으로 조달)
+      mpPotion: 5,         // 💙 파란 물약 (1회 200 MP 보충 · 상점 판매)
       greenPotion: 3,      // 🧪 초록 물약 (60초간 이동속도 1.8배)
       magicStone: 0,       // 💎 마정석 (몬스터 사냥 전용 획득 · 사망 부활 10개 / 공성 병기 제작 필수)
       weaponScroll: 8,     // 📜 무기 마법서 (무기 업그레이드)

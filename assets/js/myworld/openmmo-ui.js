@@ -130,8 +130,9 @@ export function getItemIconUrl(itemId) {
 // 가방에 함께 보여줄 소모품
 const CONSUMABLES = [
   { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
+  { key: "mpPotion", name: "파란 물약", icon: "healing_potion", desc: "MP 200을 즉시 보충합니다. (상점 판매)" },
   { key: "greenPotion", name: "신속의 초록 물약", icon: "green_potion", desc: "60초 동안 이동 속도 ×1.8." },
-  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "MP 100% 충전(1개) · 사망 시 제자리 부활(10개) · 공성병기 제작." },
+  { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "T3↑ 필드 사냥 전용 · 사망 시 10개 제자리 부활 · 공성병기·길드 창설(500개)." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
   { key: "armorScroll", name: "갑옷 마법서", icon: "scroll_of_enchant_armor", desc: "방어구·장신구 인챈트에 사용합니다." },
   { key: "protectScroll", name: "보호 주문서", icon: "protect_scroll", desc: "인챈트 실패 시 장비 파괴를 막습니다. (단, 강화 수치는 +0으로 초기화)" },

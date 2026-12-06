@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.228";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -35,6 +35,7 @@ import {
   getClassSkills,
   skillMpCost,
   HP_POTION_HEAL,
+  MP_POTION_HEAL,
   expForLevel,
   createNewCharacter,
   calcDerivedStats,
@@ -51,7 +52,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=skill2";
+} from "./rpg-system.js?v=skill3";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -8328,8 +8329,8 @@ export function initMyWorld() {
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
     $("incomeRateVal").textContent = `+${inc.gpPerMin} 골드/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
     $("cntPotion").textContent = state.player.consumables?.hpPotion || 0;
-    const msBadge = $("cntMagicStone");
-    if (msBadge) msBadge.textContent = state.player.consumables?.magicStone || 0;
+    const mpBadge = $("cntMpPotion");
+    if (mpBadge) mpBadge.textContent = state.player.consumables?.mpPotion || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
     const gCnt = state.player.consumables?.greenPotion || 0;
     $("cntGreen").textContent = gRem > 0 ? `${gCnt}(${gRem}s)` : gCnt;
@@ -9012,6 +9013,19 @@ export function initMyWorld() {
           </div>
         </div>
         <div class="gear-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="../assets/images/openmmo/items/healing_potion.webp" style="width:28px;height:28px;object-fit:contain;filter:hue-rotate(210deg) saturate(1.45);" alt="MP 보충 파란 물약" />
+            <div>
+              <strong>💙 MP 보충 파란 물약 — 보유: ${(p.consumables?.mpPotion || 0).toLocaleString()}개</strong><br>
+              <small>사용 시 MP ${MP_POTION_HEAL.toLocaleString()} 즉시 보충 (개당 50 골드 · 단축키 E 또는 MP 바 클릭)</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="m-mini" data-buy-mp="10">10개(500골드)</button>
+            <button class="m-mini" data-buy-mp="50">50개(2,500골드)</button>
+          </div>
+        </div>
+        <div class="gear-row">
           <div><strong>🧪 신속의 초록 물약 (+3개)</strong><br><small>60초 동안 이동 속도 ×1.8 상승 (36 km/h)</small></div>
           <button class="m-mini" id="buyGreenPotBtn">800 골드</button>
         </div>
@@ -9086,6 +9100,19 @@ export function initMyWorld() {
           p.consumables.hpPotion = (p.consumables.hpPotion || 0) + qty;
           renderRpgModalBody(); updateHUD(); saveLocal();
           notifySpend(`❤️ HP 회복 빨간 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.hpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
+        };
+      });
+      body.querySelectorAll("[data-buy-mp]").forEach((btn) => {
+        btn.onclick = () => {
+          const qty = Number(btn.dataset.buyMp);
+          const cost = qty * 50; // MP 보충 파란 물약 개당 50 골드 (1회 200 MP 회복)
+          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
+          state.gpBalance -= cost;
+          queueGpDelta(-cost);
+          const tax = payLordTaxIfLandless(cost, "shop_tax");
+          p.consumables.mpPotion = (p.consumables.mpPotion || 0) + qty;
+          renderRpgModalBody(); updateHUD(); saveLocal();
+          notifySpend(`💙 MP 보충 파란 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.mpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
         };
       });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
@@ -9193,11 +9220,10 @@ export function initMyWorld() {
       body.innerHTML = `
         <div class="info-box">
           <div>📜 무기 마법서: <strong style="color:#f97316;">${p.consumables.weaponScroll || 0}장</strong> · 🛡️ 갑옷 마법서: <strong style="color:#38bdf8;">${p.consumables.armorScroll || 0}장</strong></div>
-          <div>💎 마정석(공성병기·부활 전용 / <strong>몬스터 사냥으로만 획득</strong>): <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
-          <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
-            <button class="m-mini" id="buyWScrollBtn">📜 무기서+3 (900골드)</button>
-            <button class="m-mini" id="buyAScrollBtn">🛡️ 갑옷서+3 (900골드)</button>
-            <button class="m-mini" id="buyProtectBtn" title="인챈트 실패 시 장비 파괴를 막고 강화만 +0으로 초기화하는 희귀 주문서 · 하루 1장 한정">✨ 보호서+1 (20,000골드 · 하루 1장)</button>
+          <div>💎 마정석: <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
+          <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);font-size:0.73rem;color:#bae6fd;line-height:1.45;">
+            ⚔️ <strong>필드 사냥 전용 희귀 드롭 (상점 판매 불가 · 유저 거래소 거래 가능):</strong><br>
+            • 💎 마정석: <strong>T3 이상</strong> (5% / 10% / 15%) · 📜 무기/갑옷 마법서: <strong>T5 이상</strong> (5% / 10% / 15%) · ✨ 보호 주문서: <strong>T8 이상</strong> (5% / 10% / 15%)
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" ${(state.useProtectPref ?? true) ? "checked" : ""} /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 — <strong>강화는 +0으로 초기화</strong> (보호서 1장 소모 · 안전 구간 미소모)
@@ -9221,36 +9247,6 @@ export function initMyWorld() {
           `;
         }).join("")}
       `;
-
-      $("buyWScrollBtn").onclick = () => {
-        if (state.gpBalance < 900) return showBanner("골드가 부족합니다 (900 골드 필요)");
-        state.gpBalance -= 900;
-        queueGpDelta(-900);
-        payLordTaxIfLandless(900, "shop_tax");
-        p.consumables.weaponScroll = (p.consumables.weaponScroll || 0) + 3;
-        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
-      };
-      $("buyAScrollBtn").onclick = () => {
-        if (state.gpBalance < 900) return showBanner("골드가 부족합니다 (900 골드 필요)");
-        state.gpBalance -= 900;
-        queueGpDelta(-900);
-        payLordTaxIfLandless(900, "shop_tax");
-        p.consumables.armorScroll = (p.consumables.armorScroll || 0) + 3;
-        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
-      };
-      $("buyProtectBtn").onclick = () => {
-        // ✨ 보호 주문서 = 희귀 자원 (docs/MYWORLD_DEV_GUIDE.md "희귀 자원 정책"): 20,000 골드 · 하루 1장 한정
-        const PROTECT_PRICE = 20000;
-        const today = getTodayDateKey();
-        if (p.protectBuyDay === today) return showBanner("✨ 보호 주문서는 하루 1장만 구매할 수 있습니다. 내일 다시 오세요!");
-        if (state.gpBalance < PROTECT_PRICE) return showBanner(`골드가 부족합니다 (${PROTECT_PRICE.toLocaleString()} 골드 필요)`);
-        state.gpBalance -= PROTECT_PRICE;
-        queueGpDelta(-PROTECT_PRICE);
-        payLordTaxIfLandless(PROTECT_PRICE, "shop_tax");
-        p.protectBuyDay = today;
-        p.consumables.protectScroll = (p.consumables.protectScroll || 0) + 1;
-        SFX.coin(); renderRpgModalBody(); updateHUD(); saveLocal();
-      };
 
       // v0.173: 보호 주문서 체크 상태를 기억 (예전에는 강화할 때마다 화면이 다시 그려지며 체크가 풀려서
       //         두 번째 강화부터 보호 없이 진행 → 보호서가 있어도 장비가 증발하던 문제)
@@ -11010,6 +11006,7 @@ export function initMyWorld() {
         { key: "weaponScroll", icon: "📜", name: "무기 마법서", unitSuggest: 300 },
         { key: "armorScroll", icon: "🛡️", name: "갑옷 마법서", unitSuggest: 300 },
         { key: "hpPotion", icon: "❤️", name: "빨간 물약", unitSuggest: 40 },
+        { key: "mpPotion", icon: "💙", name: "파란 물약", unitSuggest: 40 },
         { key: "greenPotion", icon: "🧪", name: "초록 물약", unitSuggest: 250 },
         { key: "soulshot", icon: "⚡", name: "정령탄", unitSuggest: 10 },
         { key: "arrow", icon: "🏹", name: "화살", unitSuggest: 10 }
@@ -12371,6 +12368,7 @@ export function initMyWorld() {
   // ============================================================
   const GUILD_PARCEL_CONS_LIST = [
     { key: "hpPotion", label: "❤️ 빨간 물약" },
+    { key: "mpPotion", label: "💙 파란 물약" },
     { key: "greenPotion", label: "🧪 초록 물약" },
     { key: "soulshot", label: "⚡ 정령탄" },
     { key: "arrow", label: "🏹 화살" },
@@ -12745,7 +12743,10 @@ export function initMyWorld() {
           3. <strong>10분 선전포고 긴급 경보 공유:</strong> 누가 길드원 성에 선전포고하면 전 길드원에게 실시간 경보 + 1클릭 출동!
         </div>
         <div style="padding:10px;border-radius:10px;background:rgba(6,78,59,0.28);border:1px solid rgba(16,185,129,0.45);margin-bottom:12px;">
-          <div style="font-size:12px;font-weight:900;color:#a7f3d0;margin-bottom:6px;">🏰 새 길드(연맹) 무료 창설</div>
+          <div style="font-size:12px;font-weight:900;color:#a7f3d0;margin-bottom:4px;">🏰 새 길드(연맹) 창설</div>
+          <div style="font-size:11px;color:#fde68a;margin-bottom:6px;line-height:1.45;">
+            ⚠️ 창설 조건: <strong>Lv.10 이상</strong> (현재 Lv.${state.player?.level || 1}) · <strong>점령 영지 5개 이상</strong> (현재 ${Object.values(state.territories).filter((t) => t.ownerId === state.userId).length}개) · <strong>💎 마정석 500개</strong> (보유 ${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)
+          </div>
           <div style="display:flex;gap:6px;margin-bottom:6px;">
             <input id="guildNameInput" class="input-box" style="margin:0;flex:2;" maxlength="16" placeholder="길드 이름 (2~16자)" />
             <input id="guildTagInput" class="input-box" style="margin:0;flex:1;" maxlength="4" placeholder="약칭 (1~4자)" />
@@ -12759,7 +12760,7 @@ export function initMyWorld() {
               <option value="🦅">🦅</option>
               <option value="🔥">🔥</option>
             </select>
-            <button id="createGuildBtn" class="m-btn gold" type="button" style="margin:0;flex:1;">✨ 길드 창설하기</button>
+            <button id="createGuildBtn" class="m-btn gold" type="button" style="margin:0;flex:1;">✨ 길드 창설 (💎500)</button>
           </div>
         </div>
         <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px;">📜 모집 중인 길드 목록 (${(state.guildAllList || []).length}개)</div>
@@ -12767,6 +12768,13 @@ export function initMyWorld() {
       `;
 
       $("createGuildBtn")?.addEventListener("click", async () => {
+        const myLv = Number(state.player?.level || 1);
+        const myTerrCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+        const myStones = Number(state.player?.consumables?.magicStone || 0);
+        if (myLv < 10) return notifyError(`길드 창설은 레벨 10 이상만 가능합니다! (현재 Lv.${myLv})`);
+        if (myTerrCnt < 5) return notifyError(`길드 창설은 점령 영지 5개 이상 보유해야 가능합니다! (현재 ${myTerrCnt}개)`);
+        if (myStones < 500) return notifyError(`길드 창설에는 💎 마정석 500개가 필요합니다! (현재 보유: ${myStones.toLocaleString()}개)`);
+
         const name = ($("guildNameInput")?.value || "").trim();
         const tag = ($("guildTagInput")?.value || "").trim();
         const emblem = $("guildEmblemSelect")?.value || "🛡️";
@@ -12779,8 +12787,12 @@ export function initMyWorld() {
           p_leader_name: state.player?.charName || "영주"
         });
         if (error || !data?.ok) return notifyError(data?.error || error?.message || "길드 창설 실패");
+        state.player.consumables.magicStone = Math.max(0, myStones - 500);
+        updateHUD();
+        saveLocal();
+        syncProfileToSupabase();
         SFX.conquer();
-        showBanner(`🤝 [${tag.toUpperCase()}] ${name} 길드가 창설되었습니다!`, 5000, "ok");
+        showBanner(`🤝 [${tag.toUpperCase()}] ${name} 길드가 창설되었습니다! (💎 마정석 -500개)`, 5000, "ok");
         await syncMyGuildState(true);
         renderGuildModal();
       });
@@ -13097,10 +13109,10 @@ export function initMyWorld() {
       }
       return;
     }
-    // 💎 마정석 MP 충전 단축키: E (한글 자판 ㄷ 포함)
+    // 💙 파란 물약 MP 보충 단축키: E (한글 자판 ㄷ 포함)
     if (e.code === "KeyE") {
       e.preventDefault();
-      if (!e.repeat) useMagicStoneForMp();
+      if (!e.repeat) useMpPotion();
       return;
     }
     const n = /^Digit([1-5])$/.exec(e.code || "")?.[1] || /^Numpad([1-5])$/.exec(e.code || "")?.[1];
@@ -13126,30 +13138,29 @@ export function initMyWorld() {
     saveLocal();
   };
 
-  function useMagicStoneForMp() {
+  function useMpPotion() {
     if (!state.player || state.isDead || state.player.hp <= 0) return;
     const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     if (state.player.mp >= d.maxMp) {
-      showBanner("💙 MP가 이미 100% 가득 차 있습니다!", 2500);
+      showBanner("💙 MP가 이미 가득 차 있습니다!", 2500);
       return;
     }
-    const curStones = Number(state.player.consumables?.magicStone || 0);
-    if (curStones < 1) {
-      notifyError("💎 마정석이 부족합니다! (몬스터 사냥으로 획득 · 1개로 MP 100% 충전)");
+    const curMpPot = Number(state.player.consumables?.mpPotion || 0);
+    if (curMpPot < 1) {
+      notifyError("💙 파란 물약이 부족합니다! ⚔️ 캐릭터 → 장비/매각 상점에서 구매하세요 (개당 50 골드 · +200 MP)");
       return;
     }
-    const restored = Math.max(1, Math.round(d.maxMp - state.player.mp));
-    state.player.consumables.magicStone = curStones - 1;
-    state.player.mp = d.maxMp;
+    const restored = Math.min(MP_POTION_HEAL, Math.max(0, Math.round(d.maxMp - state.player.mp)));
+    state.player.consumables.mpPotion = curMpPot - 1;
+    state.player.mp = Math.min(d.maxMp, state.player.mp + MP_POTION_HEAL);
     SFX.heal();
-    spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 85);
-    floatText(state.pos.lat, state.pos.lng, `💎 MP +${restored.toLocaleString()} (MAX)`, "#38bdf8");
-    showBanner(`💎 마정석 1개로 MP 100% 충전 완료! (남은 마정석: ${state.player.consumables.magicStone}개)`, 3200, "ok");
+    spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 75);
+    floatText(state.pos.lat, state.pos.lng, `+${restored.toLocaleString()} MP`, "#38bdf8");
     updateHUD();
     saveLocal();
   }
-  $("slotMpStone")?.addEventListener("click", () => useMagicStoneForMp());
-  $("hudMpRow")?.addEventListener("click", () => useMagicStoneForMp());
+  $("slotMpStone")?.addEventListener("click", () => useMpPotion());
+  $("hudMpRow")?.addEventListener("click", () => useMpPotion());
 
   $("slotGreen").onclick = () => {
     if (!state.player) return;
