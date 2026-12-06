@@ -346,6 +346,7 @@ const RA = (() => {
 
 // ---------- 시간표 ----------
 export const RACE_PERIOD = 600;
+export const RACE_RUN_LOCK = 95; // 경기 진행·정산 구간(초): 이 동안 다음 경기 응원 금지
 export function raceStartSec(raceNo) { return raceNo * RACE_PERIOD; }
 export function nextRaceNo(nowSec) { return Math.floor(nowSec / RACE_PERIOD) + 1; }
 export function currentRaceNo(nowSec) { return Math.floor(nowSec / RACE_PERIOD); }
@@ -567,7 +568,9 @@ export function initRelayStadium(ctx) {
     const curStart = raceStartSec(cur);
     const live = st.active && ns - curStart < 95; // 경기 중계 구간
     const betCloseIn = raceStartSec(nxt) - 60 - ns;
-    const canBet = st.active && betCloseIn > 0;
+    // v0.229 버그 수정: 경기 중(출발~결승·정산, 95초)에는 응원 금지 — 끝난 뒤 다음 경기 응원이 열림
+    const raceRunning = ns - curStart < RACE_RUN_LOCK;
+    const canBet = st.active && betCloseIn > 0 && !raceRunning;
     const data = await fetchState(st.id, nxt);
     lastState = data;
     if (lastState) lastState._race = nxt;
@@ -587,7 +590,7 @@ export function initRelayStadium(ctx) {
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
-        · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
+        · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : st.active && raceRunning && betCloseIn > 0 ? `<b style="color:#fdba74;">🏁 제 ${cur % 10000}경기 진행 중 — 결승 후 ${fmtMS(curStart + RACE_RUN_LOCK - ns)} 뒤 응원 시작</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
         <br><small>총 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 💎${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}개씩 균등 응원)</span>` : ""}</small>
       </div>
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
@@ -617,13 +620,14 @@ export function initRelayStadium(ctx) {
     const have = Math.floor(Number(state.player?.consumables?.magicStone || 0));
     if (have < amt) return ctx.notifyError(`💎 마정석이 부족합니다. (필요 ${amt}개 / 보유 ${have}개)`);
     if (raceStartSec(raceNo) - 60 - nowSec() <= 0) return ctx.notifyError("⏰ 응원이 마감되었습니다.");
+    if (nowSec() - raceStartSec(raceNo - 1) < RACE_RUN_LOCK) return ctx.notifyError("🏁 경기가 진행 중입니다. 결승 후 다음 경기 응원이 열립니다.");
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
     try { await ctx.syncProfile?.(); } catch (_) {} // 서버 마정석 보유량을 최신으로 맞춘 뒤 응원
     const { data, error } = await s.rpc("myworld_relay_bet_stone", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt });
     if (error || !data?.ok) {
       const missing = error && /myworld_relay_bet_stone|schema cache|does not exist/i.test(String(error.message || ""));
-      const map2 = { betting_closed: "응원이 마감되었습니다.", stone: "서버에 저장된 💎 마정석이 부족합니다. 잠시 후 다시 시도해 주세요.", limit: "경기당 최대 💎 3,000개까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다.", bad_amount: "응원은 💎 1 ~ 1,000개입니다." };
+      const map2 = { betting_closed: "응원이 마감되었습니다.", stone: "서버에 저장된 💎 마정석이 부족합니다. 잠시 후 다시 시도해 주세요.", limit: "경기당 최대 💎 3,000개까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다.", race_running: "경기가 진행 중입니다. 결승 후 다음 경기 응원이 열립니다.", bad_amount: "응원은 💎 1 ~ 1,000개입니다." };
       return ctx.notifyError(`🏟️ 응원 실패: ${missing ? "마정석 응원 서버 준비 중입니다." : (map2[data?.error] || error?.message || data?.error || "서버 오류")}`);
     }
     state.player.consumables.magicStone = Math.max(0, Number(state.player.consumables.magicStone || 0) - amt);
@@ -801,7 +805,7 @@ export function initRelayStadium(ctx) {
       if (!$("relayModal")?.classList.contains("open")) { clearInterval(modalTimer); cancelAnimationFrame(rafId); return; }
       const ns = nowSec();
       const nxt = nextRaceNo(ns);
-      const phase = `${nxt}:${ns - raceStartSec(nxt - 1) < 95 ? "live" : raceStartSec(nxt) - 60 - ns > 0 ? "bet" : "closed"}`;
+      const phase = `${nxt}:${ns - raceStartSec(nxt - 1) < RACE_RUN_LOCK ? "live" : raceStartSec(nxt) - 60 - ns > 0 ? "bet" : "closed"}`;
       if (phase !== lastPhase) { lastPhase = phase; renderModal(); return; }
       const si = $("relayStartIn"); if (si) si.textContent = fmtMS(raceStartSec(nxt) - ns);
       const ci = $("relayCloseIn"); if (ci) ci.textContent = fmtMS(raceStartSec(nxt) - 60 - ns);
