@@ -2,7 +2,7 @@
 // 🏟️ 몬스터 이어달리기 응원 경기장 (적용자: Claude · v0.208)
 //  - 영주가 💎마정석 500개로 자기 영지에 경기장 개최 → 활성화 시 10분마다 경기
 //  - 몬스터 4마리 × 4팀 이어달리기 (400m · 100m씩 4구간) · 반칙 난무(바나나·다리 걸기·지름길·도핑·깨물기…)
-//  - 응원: 다음 경기 시작 1분 전까지 골드 · 파리뮤추얼(제로섬) 배당 · 영주 세금 10% · 적중자 없으면 상금 이월
+//  - 응원: 다음 경기 시작 1분 전까지 💎 마정석(v0.227~, 이전엔 골드) · 파리뮤추얼(제로섬) 배당 · 영주 세금 10% · 적중자 없으면 상금 이월
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
@@ -399,7 +399,7 @@ export function initRelayStadium(ctx) {
     stadiums.forEach((st) => {
       keep.add(st.id);
       const html = `<div class="wm-marker relay-stadium${st.active ? " on" : ""}"><img class="struct-img" src="../assets/images/worldmap/relay/stadium.png" style="width:66px;height:66px;" alt="경기장" />
-        <div class="wm-name-plate ${st.owner_id === state.userId ? "player" : "boss"}">🏟️ ${st.active ? "이어달리기 경기 중" : "경기장 휴업"}${st.jackpot > 0 ? ` · 💰${Number(st.jackpot).toLocaleString()}` : ""}</div></div>`;
+        <div class="wm-name-plate ${st.owner_id === state.userId ? "player" : "boss"}">🏟️ ${st.active ? "이어달리기 경기 중" : "경기장 휴업"}${st.jackpot > 0 ? ` · 💰💎${Number(st.jackpot).toLocaleString()}` : ""}</div></div>`;
       const icon = L.divIcon({ className: "", html, iconSize: [80, 84], iconAnchor: [40, 70] });
       let mk = stadiumMarkers.get(st.id);
       if (!mk) {
@@ -467,7 +467,7 @@ export function initRelayStadium(ctx) {
     } catch (_) { return null; }
   }
 
-  // 미정산 경기 정산 + 배당·세금 수령 → 골드 지급
+  // 미정산 경기 정산 + 배당·세금 수령 → 💎 마정석 지급 (v0.227 · currency 'gold' 기록은 골드로: 전환 전 경기·환불)
   async function settleAndClaim(force = false) {
     const s = sb();
     if (!s || (!force && Date.now() - lastClaimAt < 45000)) return;
@@ -487,14 +487,33 @@ export function initRelayStadium(ctx) {
       const { data } = await s.rpc("myworld_relay_claim");
       if (data?.ok && Number(data.total) > 0) {
         const items = data.items || [];
-        const win = items.filter((x) => x.kind === "win").reduce((a, x) => a + Number(x.amount), 0);
-        const tax = items.filter((x) => x.kind === "tax").reduce((a, x) => a + Number(x.amount), 0);
-        if (win > 0) ctx.creditGp(win, "myworld_relay_win", "이어달리기 응원 성공");
-        if (tax > 0) ctx.creditGp(tax, "myworld_relay_tax", "경기장 영주 세금 10%");
-        ctx.flushGpDeltaToDb(true);
+        const isStone = (x) => x.currency === "stone";
+        const sum = (f) => items.filter(f).reduce((a, x) => a + Number(x.amount || 0), 0);
+        const winS = sum((x) => x.kind === "win" && isStone(x)), taxS = sum((x) => x.kind === "tax" && isStone(x));
+        const winG = sum((x) => x.kind === "win" && !isStone(x)), taxG = sum((x) => x.kind === "tax" && !isStone(x)), refG = sum((x) => x.kind === "refund" && !isStone(x));
+        const refS = sum((x) => x.kind === "refund" && isStone(x));
+        // 💎 마정석
+        const stones = winS + taxS + refS;
+        if (stones > 0 && state.player) {
+          if (!state.player.consumables) state.player.consumables = {};
+          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + stones;
+          ctx.syncProfile?.();
+        }
+        // 골드 (마정석 전환 전 경기 정산분 · 전환 때 환불)
+        if (winG > 0) ctx.creditGp(winG, "myworld_relay_win", "이어달리기 응원 성공");
+        if (taxG > 0) ctx.creditGp(taxG, "myworld_relay_tax", "경기장 영주 세금 10%");
+        if (refG > 0) ctx.creditGp(refG, "myworld_relay_refund", "이어달리기 응원 환불(마정석 전환)");
+        if (winG + taxG + refG > 0) ctx.flushGpDeltaToDb(true);
         ctx.SFX.enchantOk();
-        if (win > 0) ctx.launchEnchantFireworks(`🏟️ 이어달리기 응원 성공!! +${win.toLocaleString()} 골드`);
-        ctx.showBanner(`🏟️ ${win > 0 ? `응원 성공 +${win.toLocaleString()} 골드` : ""}${win > 0 && tax > 0 ? " · " : ""}${tax > 0 ? `영주 세금 +${tax.toLocaleString()} 골드` : ""}`, 6000, "ok");
+        const parts = [];
+        if (winS > 0) parts.push(`응원 성공 +💎${winS.toLocaleString()}`);
+        if (taxS > 0) parts.push(`영주 세금 +💎${taxS.toLocaleString()}`);
+        if (refS > 0) parts.push(`응원 환불 +💎${refS.toLocaleString()}`);
+        if (winG > 0) parts.push(`응원 성공 +${winG.toLocaleString()} 골드`);
+        if (taxG > 0) parts.push(`영주 세금 +${taxG.toLocaleString()} 골드`);
+        if (refG > 0) parts.push(`골드 응원 환불 +${refG.toLocaleString()} 골드`);
+        if (winS > 0 || winG > 0) ctx.launchEnchantFireworks(`🏟️ 이어달리기 응원 성공!! ${winS > 0 ? `+💎${winS.toLocaleString()}` : `+${winG.toLocaleString()} 골드`}`);
+        if (parts.length) ctx.showBanner(`🏟️ ${parts.join(" · ")}`, 6000, "ok");
         ctx.updateHUD();
         ctx.saveLocal();
       }
@@ -513,7 +532,7 @@ export function initRelayStadium(ctx) {
       <div class="relay-team" style="--tc:${team.color}">
         <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `보상 ×${odds.toFixed(2)}` : "보상 —"}</span></div>
         <div class="rt-runners">${team.runners.map((r, i) => `<div class="rt-r"><img src="${spriteUrl(r.key, "idle", 0)}" alt="" /><small>${i + 1}. ${r.name}</small></div>`).join("")}</div>
-        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원금 ${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 ${mine.toLocaleString()}</b>` : ""}</div>
+        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원 💎${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 💎${mine.toLocaleString()}</b>` : ""}</div>
         ${canBet ? `<button class="m-mini relay-bet-btn" data-team="${team.idx}" type="button">${team.emoji} 이 팀 응원하기</button>` : ""}
       </div>`;
   }
@@ -533,9 +552,9 @@ export function initRelayStadium(ctx) {
       body.innerHTML = `
         <div class="info-box">🏟️ <strong>몬스터 이어달리기</strong> — 몬스터 4마리가 한 팀이 되어 400m를 이어 달립니다. 바나나·다리 걸기·지름길·도핑… <strong>반칙이 난무!</strong><br>
         응원 마감 뒤 1분은 <strong>📣 함성 타임</strong> — 응원하는 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
-        경기 시작 1분 전까지 이길 팀을 골드로 응원하면, 맞힌 사람들이 응원금(세금 10% 제외)을 응원한 금액 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
-        ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 ${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
-        ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 응원금의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
+        경기 시작 1분 전까지 이길 팀을 <strong>💎 마정석</strong>으로 응원하면, 맞힌 사람들이 응원 마정석(세금 10% 제외)을 응원한 개수 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
+        ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 💎${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
+        ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 응원 마정석의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
           <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= 500 ? "" : "disabled"}>🏟️ 여기에 경기장 개최 (💎 ${stones}/500)</button>
           ${canHost ? "" : `<small style="color:#fca5a5;display:block;margin-top:4px;">내 영지 칸 안에 서 있어야 개최할 수 있습니다.</small>`}</div>`}`;
       body.querySelectorAll("[data-open-stadium]").forEach((b) => { b.onclick = () => openRelayModal(b.dataset.openStadium); });
@@ -562,21 +581,21 @@ export function initRelayStadium(ctx) {
     body.innerHTML = `
       <div class="relay-top">
         <div><strong>🏟️ ${escapeHtml(st.name)}</strong><br><small>영주 ${escapeHtml(st.owner_name)} · 세금 10% · ${st.active ? "🟢 10분마다 경기" : "⚫ 휴업 중"}</small></div>
-        <div class="relay-jack">💰 이월 상금<br><b>${Number(st.jackpot || 0).toLocaleString()}</b></div>
+        <div class="relay-jack">💰 이월 상금<br><b>💎${Number(st.jackpot || 0).toLocaleString()}</b></div>
       </div>
       ${isOwner ? `<div class="info-box" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:120px;">👑 내 경기장 · 정산 ${st.races_settled || 0}경기</span><button class="m-mini" id="relayMoveBtn" type="button" title="지금 서 있는 내 영지 자리로 경기장을 옮깁니다">📍 여기로 이전</button><button class="m-mini" id="relayToggleBtn" type="button">${st.active ? "⏸️ 휴업" : "▶️ 활성화"}</button></div>` : ""}
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       <div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
         · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
-        <br><small>총 응원금 ${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 ${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 ${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}씩 균등 응원)</span>` : ""}</small>
+        <br><small>총 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 💎${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}개씩 균등 응원)</span>` : ""}</small>
       </div>
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
-      ${canBet ? `<div class="relay-amount"><span>응원 금액</span><input id="relayAmount" type="number" min="100" max="200000" step="100" value="1000" />
-        ${[1000, 5000, 20000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">${v.toLocaleString()}</button>`).join("")}</div>` : ""}
+      ${canBet ? `<div class="relay-amount"><span>응원 💎</span><input id="relayAmount" type="number" min="1" max="1000" step="1" value="50" />
+        ${[50, 200, 1000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">💎${v}</button>`).join("")}<small style="color:#67e8f9;">보유 💎${Math.floor(state.player?.consumables?.magicStone || 0).toLocaleString()}</small></div>` : ""}
       <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet)).join("")}</div>
-      ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="응원금 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
-      <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣함성 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(응원 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 응원은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 1회 100~200,000 골드 · 경기당 1인 최대 500,000 골드.</small>`;
+      ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="응원 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
+      <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣함성 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(응원 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 응원은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 💎 마정석 1회 1~1,000개 · 경기당 1인 최대 3,000개.</small>`;
     body.querySelectorAll("[data-amt]").forEach((b) => { b.onclick = () => { const i = $("relayAmount"); if (i) i.value = b.dataset.amt; }; });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => { b.onclick = () => placeBet(st, nxt, Number(b.dataset.team)); });
     const tg = $("relayToggleBtn");
@@ -592,23 +611,25 @@ export function initRelayStadium(ctx) {
   }
 
   async function placeBet(st, raceNo, team) {
+    // v0.227: 💎 마정석 응원 (서버에 저장된 보유량으로 확인 → 응원 후 바로 차감·저장)
     const amt = Math.floor(Number($("relayAmount")?.value || 0));
-    if (!(amt >= 100 && amt <= 200000)) return ctx.notifyError("응원 금액은 100 ~ 200,000 골드입니다.");
-    if ((state.gpBalance || 0) < amt) return ctx.notifyError("골드가 부족합니다.");
+    if (!(amt >= 1 && amt <= 1000)) return ctx.notifyError("응원은 💎 마정석 1 ~ 1,000개입니다.");
+    const have = Math.floor(Number(state.player?.consumables?.magicStone || 0));
+    if (have < amt) return ctx.notifyError(`💎 마정석이 부족합니다. (필요 ${amt}개 / 보유 ${have}개)`);
     if (raceStartSec(raceNo) - 60 - nowSec() <= 0) return ctx.notifyError("⏰ 응원이 마감되었습니다.");
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
-    await ctx.flushGpDeltaToDb(true); // 서버 잔액을 최신으로 맞춘 뒤 응원
-    const { data, error } = await s.rpc("myworld_relay_bet", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt });
+    try { await ctx.syncProfile?.(); } catch (_) {} // 서버 마정석 보유량을 최신으로 맞춘 뒤 응원
+    const { data, error } = await s.rpc("myworld_relay_bet_stone", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt });
     if (error || !data?.ok) {
-      const map2 = { betting_closed: "응원이 마감되었습니다.", gold: "서버 골드 잔액이 부족합니다.", limit: "경기당 최대 500,000 골드까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다." };
-      return ctx.notifyError(`🏟️ 응원 실패: ${map2[data?.error] || error?.message || data?.error || "서버 오류"}`);
+      const missing = error && /myworld_relay_bet_stone|schema cache|does not exist/i.test(String(error.message || ""));
+      const map2 = { betting_closed: "응원이 마감되었습니다.", stone: "서버에 저장된 💎 마정석이 부족합니다. 잠시 후 다시 시도해 주세요.", limit: "경기당 최대 💎 3,000개까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다.", bad_amount: "응원은 💎 1 ~ 1,000개입니다." };
+      return ctx.notifyError(`🏟️ 응원 실패: ${missing ? "마정석 응원 서버 준비 중입니다." : (map2[data?.error] || error?.message || data?.error || "서버 오류")}`);
     }
-    ctx.state.gpBalance = Math.max(0, (state.gpBalance || 0) - amt);
-    ctx.queueGpDelta(-amt, "myworld_relay_bet", `이어달리기 #${raceNo % 10000} ${TEAM_EMOJI[team]} 응원`);
-    ctx.flushGpDeltaToDb(true);
+    state.player.consumables.magicStone = Math.max(0, Number(state.player.consumables.magicStone || 0) - amt);
+    ctx.syncProfile?.();
     ctx.SFX.coin();
-    ctx.showBanner(`🏟️ ${TEAM_EMOJI[team]} 팀에 ${amt.toLocaleString()} 골드 응원 완료! 경기는 ${fmtMS(raceStartSec(raceNo) - nowSec())} 뒤 시작`, 4000, "ok");
+    ctx.showBanner(`🏟️ ${TEAM_EMOJI[team]} 팀에 💎 마정석 ${amt.toLocaleString()}개 응원 완료! 경기는 ${fmtMS(raceStartSec(raceNo) - nowSec())} 뒤 시작`, 4000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     renderModal();
@@ -629,7 +650,7 @@ export function initRelayStadium(ctx) {
     state.player.consumables.magicStone -= 500;
     ctx.SFX.enchantOk();
     ctx.launchEnchantFireworks("🏟️ 몬스터 이어달리기 경기장 개최!");
-    ctx.showBanner("🏟️ 경기장이 문을 열었습니다! 10분마다 경기가 열리고, 응원금의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
+    ctx.showBanner("🏟️ 경기장이 문을 열었습니다! 10분마다 경기가 열리고, 응원 💎 마정석의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     await loadStadiums();
@@ -1080,7 +1101,7 @@ export function initRelayStadium(ctx) {
     const ns = nowSec();
     const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
     box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 응원 마감!`}</div>
-      <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 응원 타임! 경기장에서 응원할 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 ${Number(st.jackpot).toLocaleString()}` : ""}</div>
+      <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 함성 타임! 경기장에서 응원하는 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 💎${Number(st.jackpot).toLocaleString()}` : ""}</div>
       <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원하기</button><button type="button" data-ra="close">✕</button></div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));

@@ -264,24 +264,24 @@ export const LORD_RAID_BOSS_SPECS = [
   { key: "barkan",        code: "E", icon: "💀", name: "바르칸 군주",    condLabel: "영지 내 ⛪ 성당 1개 소유", cooldownDays: 5, stoneCost: 800, entryFeeGold: 16000, maxHp: 6000000 }
 ];
 
-// 희귀 아이템 판매 상인 NPC (💎 마정석 전용 가격표 — 골드 구매 불가)
+// 희귀 아이템 판매 상인 NPC (💎 마정석 전용 가격표 — 골드 구매 불가) · v0.227: 운영자 요청으로 전 품목 ×10
 export const RARE_MERCHANT_STONE_PRICES = {
-  wool_cape:       40,
-  cross_belt:      60,
-  ruby_ring:       70,
-  rune_earring:    80,
-  plate_gauntlets: 90,
-  valkyrie_boots:  140,
-  shadow_cloak:    150,
-  earth_amulet:    160,
-  flame_lance:     180,
-  elven_longbow:   190,
-  valhalla_crown:  210,
-  imperial_signet: 320,
-  mirror_shield:   340,
-  aegis_armor:     380,
-  dragon_slayer:   450,
-  valhalla_bow:    460
+  wool_cape:       400,
+  cross_belt:      600,
+  ruby_ring:       700,
+  rune_earring:    800,
+  plate_gauntlets: 900,
+  valkyrie_boots:  1400,
+  shadow_cloak:    1500,
+  earth_amulet:    1600,
+  flame_lance:     1800,
+  elven_longbow:   1900,
+  valhalla_crown:  2100,
+  imperial_signet: 3200,
+  mirror_shield:   3400,
+  aegis_armor:     3800,
+  dragon_slayer:   4500,
+  valhalla_bow:    4600
 };
 
 // 돈나무 성장 정책:

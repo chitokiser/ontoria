@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.225";
+import { initRelayStadium } from "./relay-bet.js?v=0.228";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=13";
 import {
@@ -103,7 +103,7 @@ import {
   buildStructureOnTile,
   calcIncomePerMinute,
   seedRivalTerritory
-} from "./territory-engine.js?v=0.207";
+} from "./territory-engine.js?v=0.228";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -1695,7 +1695,8 @@ export function initMyWorld() {
     if (isBow && !isMagic) {
       const arrows = p.consumables.arrow || 0;
       if (arrows <= 0) {
-        notifyError("🏹 화살이 부족합니다! RPG 모달 → 장비/매각 탭에서 화살을 구매해 주세요!");
+        if (Date.now() - (state.__arrowWarnAt || 0) > 4000) { state.__arrowWarnAt = Date.now(); notifyError("🏹 화살이 떨어졌습니다! 오른쪽 🛒 화살 바로 구매 버튼을 눌러 주세요"); }
+        updateAmmoQuickBuy(true);
         return { ok: false, mult: 1.0, usedBow: true, usedSoulshot: false };
       }
       p.consumables.arrow = arrows - 1;
@@ -1713,7 +1714,54 @@ export function initMyWorld() {
       spawnSoulshotBurst(targetLat, targetLng);
     }
 
+    if ((isBow && !isMagic && (p.consumables.arrow || 0) <= 0) || (usedSoulshot && (p.consumables.soulshot || 0) <= 0)) updateAmmoQuickBuy(true);
     return { ok: true, mult, usedBow: isBow && !isMagic, usedSoulshot };
+  }
+
+  // ============================================================
+  // 🛒 화살·정령탄 바로 구매 (v0.227) — 떨어지면 오른쪽에 구매 버튼 (상점과 같은 가격: 개당 10 골드 + 영지 없는 유저는 영주 수수료)
+  // ============================================================
+  const AMMO_SPEC = {
+    arrow: { icon: "🏹", name: "화살", unit: "발", price: 10 },
+    soulshot: { icon: "⚡", name: "정령탄", unit: "개", price: 10 }
+  };
+  function buyAmmo(kind, qty) {
+    const p = state.player;
+    const sp = AMMO_SPEC[kind];
+    if (!p || !sp) return false;
+    if (!p.consumables) p.consumables = {};
+    const cost = qty * sp.price;
+    if (state.gpBalance < cost) { notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`); return false; }
+    state.gpBalance -= cost;
+    queueGpDelta(-cost);
+    const tax = payLordTaxIfLandless(cost, "shop_tax");
+    p.consumables[kind] = (p.consumables[kind] || 0) + qty;
+    if (kind === "soulshot") p.soulshotEnabled = true;
+    updateHUD(); saveLocal();
+    notifySpend(`${sp.icon} ${sp.name} +${qty.toLocaleString()}${sp.unit} 구매 완료 (보유 ${p.consumables[kind].toLocaleString()}${sp.unit})${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
+    return true;
+  }
+  function updateAmmoQuickBuy(flash = false) {
+    const box = $("ammoQuickBuy");
+    const p = state.player;
+    if (!box || !p) return;
+    const c = p.consumables || {};
+    const w = getEquippedWeaponMeta(p);
+    const needArrow = Boolean(w && w.weaponKind === "bow") && !p.dragonMounted && (c.arrow || 0) <= 0;
+    const needSs = p.soulshotEnabled !== false && (c.soulshot || 0) <= 0;
+    const want = `${needArrow ? "a" : ""}${needSs ? "s" : ""}`;
+    if (box.dataset.want !== want) {
+      box.dataset.want = want;
+      box.innerHTML = [
+        needArrow ? `<button type="button" class="ammo-qb" data-qb="arrow" data-qty="100"><b>🏹</b><span>화살 바로 구매<br><small>100발 · 1,000골드</small></span></button>` : "",
+        needSs ? `<button type="button" class="ammo-qb" data-qb="soulshot" data-qty="100"><b>⚡</b><span>정령탄 바로 구매<br><small>100개 · 1,000골드</small></span></button>` : ""
+      ].join("");
+      box.querySelectorAll("[data-qb]").forEach((b) => {
+        b.onclick = (e) => { e.stopPropagation(); if (buyAmmo(b.dataset.qb, Number(b.dataset.qty) || 100)) { SFX.coin?.(); updateAmmoQuickBuy(); } };
+      });
+    }
+    box.style.display = want ? "flex" : "none";
+    if (flash && want) { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); }
   }
 
   function onOtherPlayerClick(op) {
@@ -5983,11 +6031,15 @@ export function initMyWorld() {
   try {
     relayApi = initRelayStadium({
       $, state, map, L, getSupabase: () => supabase, distMeters, latLngToTile, TILE_ZOOM,
-      creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText, teleportPlayerTo
+      creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText, teleportPlayerTo,
+      syncProfile: () => syncProfileToSupabase() // v0.227: 💎 마정석 응원 전 서버 보유량 맞춤
     });
   } catch (e) { console.warn("relay init", e); }
   if ($("crisisBtn")) $("crisisBtn").onclick = () => openCrisisModal(false);
   if ($("crisisCloseBtn")) $("crisisCloseBtn").onclick = () => $("crisisModal")?.classList.remove("open");
+  if (typeof window !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+    window.__mwState = () => state; // 로컬 테스트 전용 (배포 사이트에서는 없음)
+  }
   if (typeof window !== "undefined") {
     // 관리자/로컬 테스트: __crisisTest("thief"|"collapse"|"plague"|"offline", 시간)
     window.__crisisTest = (kind = "thief", hours = 10) => {
@@ -8260,6 +8312,7 @@ export function initMyWorld() {
     $("hudName").textContent = `${state.player.charName} · LV.${state.player.level}`;
     $("hudGold").textContent = `🪙 ${(state.player.gold || 0).toLocaleString()}`;
     $("hudStone").textContent = `💎 ${state.player.consumables?.magicStone || 0}`;
+    try { updateAmmoQuickBuy(); } catch (_) {}
 
     const hpPct = state.player.hp > 0 ? Math.max(3, Math.min(100, (state.player.hp / d.maxHp) * 100)) : 0;
     $("hpBar").style.width = `${hpPct}%`;
@@ -9036,31 +9089,10 @@ export function initMyWorld() {
         };
       });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
-        btn.onclick = () => {
-          const qty = Number(btn.dataset.buySs);
-          const cost = qty * 10; // 정탄 개당 10 골드
-          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드)`);
-          state.gpBalance -= cost;
-          queueGpDelta(-cost);
-          const tax = payLordTaxIfLandless(cost, "shop_tax");
-          p.consumables.soulshot = (p.consumables.soulshot || 0) + qty;
-          p.soulshotEnabled = true;
-          renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`⚡ 정탄 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.soulshot).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
-        };
+        btn.onclick = () => { if (buyAmmo("soulshot", Number(btn.dataset.buySs))) renderRpgModalBody(); }; // 정탄 개당 10 골드 (v0.227 공용 함수)
       });
       body.querySelectorAll("[data-buy-arrow]").forEach((btn) => {
-        btn.onclick = () => {
-          const qty = Number(btn.dataset.buyArrow);
-          const cost = qty * 10; // 화살 발당 10 골드
-          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드)`);
-          state.gpBalance -= cost;
-          queueGpDelta(-cost);
-          const tax = payLordTaxIfLandless(cost, "shop_tax");
-          p.consumables.arrow = (p.consumables.arrow || 0) + qty;
-          renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`🏹 화살 +${qty.toLocaleString()}발 구매 완료 (보유 ${(p.consumables.arrow).toLocaleString()}발)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
-        };
+        btn.onclick = () => { if (buyAmmo("arrow", Number(btn.dataset.buyArrow))) renderRpgModalBody(); }; // 화살 발당 10 골드
       });
 
       $("buyGreenPotBtn").onclick = () => {
