@@ -2963,9 +2963,10 @@ export function initMyWorld() {
         : (terr.flagPreset || (terr.ownerId === "rival_arthur" ? "🦁" : "👑"));
       flagBadge = `<div class="lord-flag" style="background:linear-gradient(135deg,#7c3aed,#db2777);">${rFlag} ${terr.ownerName}</div>`;
     }
+    const isProtectedOtherCapital = Boolean(terr.ownerId && !isMine && terr.isCapital);
     const castleLabelText = terr.cityName
-      ? `${terr.isCapital ? "👑 " : "🏙️ "}${terr.cityName} · Lv.${terr.castleLevel || 1}`
-      : badgeText;
+      ? `${terr.isCapital ? "👑 " : "🏙️ "}${terr.cityName} · Lv.${terr.castleLevel || 1}${isProtectedOtherCapital ? " 🛡️불가침" : ""}`
+      : `${badgeText}${isProtectedOtherCapital ? " · 🛡️불가침 수도" : ""}`;
     const castleLvImg = Math.max(1, Math.min(MAX_CASTLE_LEVEL, terr.castleLevel || 1));
     const castleHtml = `
       <div class="wm-marker castle-marker">
@@ -3040,6 +3041,11 @@ export function initMyWorld() {
 
     if (isGuildAllyOwner(terr.ownerId)) {
       showBanner(`🤝 [${terr.ownerName}]님의 동맹 영지입니다! 무료 이동 및 선전포고 시 방어 지원군(🪖)을 소환할 수 있습니다!`, 4500, "ok");
+      return;
+    }
+
+    if (terr.ownerId && terr.isCapital) {
+      notifyError(`🛡️ [${terr.ownerName || "영주"}]님의 최초 수도(본진)는 영구 불가침 구역으로 공격·점령할 수 없습니다!`);
       return;
     }
 
@@ -3182,6 +3188,10 @@ export function initMyWorld() {
     if (!terr || terr.ownerId === state.userId) return;
     if (isGuildAllyOwner(terr.ownerId)) {
       notifyError("🤝 같은 길드(연맹) 동맹의 영지에는 선전 포고할 수 없습니다!");
+      return;
+    }
+    if (terr.ownerId && terr.isCapital) {
+      notifyError(`🛡️ [${terr.ownerName || "영주"}]님의 최초 수도(본진)는 영구 불가침 구역으로 선전 포고할 수 없습니다!`);
       return;
     }
 
@@ -3388,6 +3398,10 @@ export function initMyWorld() {
     if (!terr || terr.ownerId === state.userId) return;
     if (isGuildAllyOwner(terr.ownerId)) {
       notifyError("🤝 같은 길드(연맹) 동맹의 성은 공격할 수 없습니다!");
+      return;
+    }
+    if (terr.ownerId && terr.isCapital) {
+      notifyError(`🛡️ [${terr.ownerName || "영주"}]님의 최초 수도(본진)는 영구 불가침 구역으로 공격·점령할 수 없습니다!`);
       return;
     }
 
@@ -7262,7 +7276,7 @@ export function initMyWorld() {
       });
 
     Object.values(state.territories).forEach((t) => {
-      if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId)) return;
+      if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId) || (t.ownerId && t.isCapital)) return;
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
       if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
