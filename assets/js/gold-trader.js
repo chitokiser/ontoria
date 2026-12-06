@@ -6,9 +6,22 @@
   const POLL_INTERVAL = 30000;
   const MAX_QUOTE_AGE = 5 * 60 * 1000;
   const STORAGE_KEY = "onetoria.gold-paper-account.v1";
-  const ACCOUNT_SCHEMA = 2;
+  const ACCOUNT_SCHEMA = 3;
   const STARTING_BALANCE_CENTS = 0;
   const PENDING_DEPOSIT_KEY = "onetoria.gold-paper-pending-deposit.v1";
+  const MARGIN_CALL_LEVEL = 100;
+  const STOP_OUT_LEVEL = 50;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const MAX_HISTORY_ITEMS = 100;
+  const ORDER_TYPES = new Set(["buy-limit", "sell-limit", "buy-stop", "sell-stop"]);
+  const DEFAULT_BROKER_SETTINGS = {
+    spreadPerOunce: 0.30,
+    commissionPerOunce: 0,
+    longSwapAnnualPercent: 0,
+    shortSwapAnnualPercent: 0
+  };
+  const CANDLE_INTERVAL_LABELS = { "5m": "5분", "15m": "15분", "30m": "30분", "1h": "1시간", "4h": "4시간", "1d": "1일" };
+  const DEFAULT_RANGE_DAYS = { "5m": 1, "15m": 1, "30m": 7, "1h": 7, "4h": 30, "1d": 30 };
   const $ = (id) => document.getElementById(id);
   const money = (value) => `$${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const priceFormat = (value) => Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,6 +29,9 @@
   let quoteTimer = null;
   let fetching = false;
   let chartDays = 30;
+  let candleInterval = "1d";
+  let candleRequestId = 0;
+  let marginCallNotified = false;
   let candles = [];
   let supabase = null;
   let user = null;
@@ -23,10 +39,39 @@
   let fundingReady = false;
   let pendingDeposit = null;
 
+  function normalizePrice(value) {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  function normalizeBrokerSettings(settings) {
+    const normalize = (key, minimum, maximum) => {
+      const value = Number(settings?.[key]);
+      return Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : DEFAULT_BROKER_SETTINGS[key];
+    };
+    return {
+      spreadPerOunce: normalize("spreadPerOunce", 0, 100),
+      commissionPerOunce: normalize("commissionPerOunce", 0, 100),
+      longSwapAnnualPercent: normalize("longSwapAnnualPercent", -100, 100),
+      shortSwapAnnualPercent: normalize("shortSwapAnnualPercent", -100, 100)
+    };
+  }
+
+  function createEmptyAccount() {
+    return {
+      schemaVersion: ACCOUNT_SCHEMA,
+      balanceCents: STARTING_BALANCE_CENTS,
+      appliedDepositIds: [],
+      positions: [],
+      pendingOrders: [],
+      history: [],
+      brokerSettings: { ...DEFAULT_BROKER_SETTINGS }
+    };
+  }
+
   function readAccount() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved?.schemaVersion === ACCOUNT_SCHEMA && Number.isSafeInteger(saved.balanceCents) &&
+      if ((saved?.schemaVersion === 2 || saved?.schemaVersion === ACCOUNT_SCHEMA) && Number.isSafeInteger(saved.balanceCents) &&
           saved.balanceCents >= 0 && Array.isArray(saved.positions)) {
         return {
           schemaVersion: ACCOUNT_SCHEMA,
@@ -43,14 +88,51 @@
             quantity: position.quantity,
             entry: position.entry,
             leverage: position.leverage,
-            openedAt: Number.isFinite(position.openedAt) ? position.openedAt : Date.now()
-          }))
+            openedAt: Number.isFinite(position.openedAt) ? position.openedAt : Date.now(),
+            stopLoss: normalizePrice(position.stopLoss),
+            takeProfit: normalizePrice(position.takeProfit),
+            financingAt: Number.isFinite(position.financingAt) ? position.financingAt : Date.now(),
+            openCommissionCents: Number.isSafeInteger(position.openCommissionCents) ? Math.max(0, position.openCommissionCents) : 0,
+            swapCents: Number.isSafeInteger(position.swapCents) ? position.swapCents : 0
+          })),
+          pendingOrders: Array.isArray(saved.pendingOrders) ? saved.pendingOrders.filter((order) =>
+            order && ORDER_TYPES.has(order.type) &&
+            order.side === (order.type.startsWith("buy-") ? "buy" : "sell") &&
+            Number.isFinite(order.quantity) && order.quantity > 0 && Number.isFinite(order.triggerPrice) && order.triggerPrice > 0 &&
+            Number.isFinite(order.leverage) && order.leverage >= 1 && order.leverage <= 100
+          ).map((order) => ({
+            id: String(order.id),
+            side: order.side,
+            type: order.type,
+            quantity: order.quantity,
+            triggerPrice: order.triggerPrice,
+            leverage: order.leverage,
+            stopLoss: normalizePrice(order.stopLoss),
+            takeProfit: normalizePrice(order.takeProfit),
+            createdAt: Number.isFinite(order.createdAt) ? order.createdAt : Date.now()
+          })) : [],
+          history: Array.isArray(saved.history) ? saved.history.filter((item) =>
+            item && (item.side === "buy" || item.side === "sell") &&
+            Number.isFinite(item.quantity) && item.quantity > 0 && Number.isFinite(item.closedAt)
+          ).slice(0, MAX_HISTORY_ITEMS).map((item) => ({
+            id: String(item.id),
+            side: item.side,
+            quantity: item.quantity,
+            entry: normalizePrice(item.entry),
+            exit: normalizePrice(item.exit),
+            realizedPnlCents: Number.isSafeInteger(item.realizedPnlCents) ? item.realizedPnlCents : 0,
+            feesCents: Number.isSafeInteger(item.feesCents) ? Math.max(0, item.feesCents) : 0,
+            swapCents: Number.isSafeInteger(item.swapCents) ? item.swapCents : 0,
+            closedAt: item.closedAt,
+            reason: typeof item.reason === "string" ? item.reason : "closed"
+          })) : [],
+          brokerSettings: normalizeBrokerSettings(saved.brokerSettings)
         };
       }
     } catch (error) {
       console.warn("모의 계좌를 불러오지 못했습니다.", error);
     }
-    return { schemaVersion: ACCOUNT_SCHEMA, balanceCents: STARTING_BALANCE_CENTS, appliedDepositIds: [], positions: [] };
+    return createEmptyAccount();
   }
 
   let account = readAccount();
@@ -72,17 +154,55 @@
     element.classList.toggle("message-error", Boolean(isError));
   }
 
+  function getBid() {
+    return quote ? Math.max(0.01, quote.price - account.brokerSettings.spreadPerOunce / 2) : 0;
+  }
+
+  function getAsk() {
+    return quote ? quote.price + account.brokerSettings.spreadPerOunce / 2 : 0;
+  }
+
+  function getPositionExitPrice(position) {
+    return position.side === "buy" ? getBid() : getAsk();
+  }
+
+  function getCommissionCents(quantity) {
+    return Math.round(account.brokerSettings.commissionPerOunce * quantity * 100);
+  }
+
+  function copyAccount() {
+    return JSON.parse(JSON.stringify(account));
+  }
+
+  function addHistory(item) {
+    account.history.unshift(item);
+    account.history = account.history.slice(0, MAX_HISTORY_ITEMS);
+  }
+
   function getMetrics() {
     const floating = quote ? account.positions.reduce((total, position) => total + getPnl(position), 0) : 0;
-    const margin = account.positions.reduce((total, position) => total + (position.entry * position.quantity / position.leverage), 0);
+    const margin = account.positions.reduce((total, position) =>
+      total + getPositionExitPrice(position) * position.quantity / position.leverage, 0);
+    const reservedMargin = account.pendingOrders.reduce((total, order) =>
+      total + order.triggerPrice * order.quantity / order.leverage + getCommissionCents(order.quantity) / 100, 0);
     const equity = account.balanceCents / 100 + floating;
-    return { floating, margin, equity, freeMargin: equity - margin };
+    const usedMargin = margin + reservedMargin;
+    return {
+      floating,
+      margin,
+      reservedMargin,
+      usedMargin,
+      equity,
+      marginLevel: margin > 0 ? equity / margin * 100 : null,
+      freeMargin: equity - usedMargin
+    };
   }
 
   function getPnl(position) {
     if (!quote) return 0;
     const direction = position.side === "buy" ? 1 : -1;
-    return (quote.price - position.entry) * position.quantity * direction;
+    return (getPositionExitPrice(position) - position.entry) * position.quantity * direction -
+      getCommissionCents(position.quantity) / 100;
   }
 
   function updateQuoteStatus(text, className) {
@@ -108,7 +228,12 @@
       quote = { price, updatedAt };
       updateQuoteDisplay();
       updateQuoteStatus(isQuoteFresh() ? "시세 연결됨" : "시세 지연", isQuoteFresh() ? "connected" : "error");
-      if (isQuoteFresh()) runStopOut();
+      if (isQuoteFresh()) {
+        if (!applyOvernightFinancing()) return;
+        processPendingOrders();
+        processPositionStops();
+        runMarginRisk();
+      }
       render();
     } catch (error) {
       updateQuoteStatus("시세 연결 오류", "error");
@@ -138,16 +263,30 @@
     $("balanceValue").textContent = `${account.balanceCents.toLocaleString("en-US")}P · ${money(account.balanceCents / 100)}`;
     $("floatingPnl").textContent = money(metrics.floating);
     $("equityValue").textContent = money(metrics.equity);
-    $("marginValue").textContent = money(metrics.margin);
+    $("marginValue").textContent = money(metrics.usedMargin);
     $("freeMarginValue").textContent = money(metrics.freeMargin);
+    $("marginLevelValue").textContent = metrics.marginLevel === null ? "—" : `${metrics.marginLevel.toFixed(1)}%`;
+    const marginWarning = metrics.marginLevel !== null && metrics.marginLevel <= MARGIN_CALL_LEVEL;
+    $("marginLevelValue").classList.toggle("negative", marginWarning);
+    $("marginStatus").textContent = metrics.marginLevel === null
+      ? `마진콜 ${MARGIN_CALL_LEVEL}% · Stop Out ${STOP_OUT_LEVEL}%`
+      : metrics.marginLevel <= STOP_OUT_LEVEL
+        ? `Stop Out 기준 ${STOP_OUT_LEVEL}% 도달`
+        : marginWarning
+          ? `마진콜 ${MARGIN_CALL_LEVEL}% 이하 · 추가 충전 또는 포지션 축소 필요`
+          : "정상";
+    $("marginStatus").classList.toggle("risk-warning", marginWarning);
     $("floatingPnl").classList.toggle("positive", metrics.floating >= 0);
     $("floatingPnl").classList.toggle("negative", metrics.floating < 0);
     $("equityValue").classList.toggle("negative", metrics.equity < 0);
     renderPositions();
+    renderPendingOrders();
+    renderHistory();
     updateOrderEstimate();
     updateFundingEstimate();
     drawChart();
-    const canTrade = Boolean(isQuoteFresh() && metrics.freeMargin > 0);
+    const canTrade = Boolean(isQuoteFresh() && metrics.freeMargin > 0 &&
+      (metrics.marginLevel === null || metrics.marginLevel > MARGIN_CALL_LEVEL));
     $("buyButton").disabled = !canTrade;
     $("sellButton").disabled = !canTrade;
   }
@@ -160,7 +299,7 @@
       const row = body.insertRow();
       row.className = "empty-row";
       const cell = row.insertCell();
-      cell.colSpan = 8;
+      cell.colSpan = 9;
       cell.textContent = "열린 포지션이 없습니다. 시세 연결 후 모의 주문을 해보세요.";
       return;
     }
@@ -174,24 +313,128 @@
       const values = [
         position.quantity.toFixed(2),
         priceFormat(position.entry),
-        quote ? priceFormat(quote.price) : "—",
+        quote ? priceFormat(getPositionExitPrice(position)) : "—",
         `1:${position.leverage}`,
         money(getPnl(position)),
-        money(position.entry * position.quantity / position.leverage)
+        money((quote ? getPositionExitPrice(position) : position.entry) * position.quantity / position.leverage)
       ];
-      for (const value of values) {
+      for (const value of values.slice(0, 4)) {
         const cell = row.insertCell();
         cell.textContent = value;
       }
-      const pnlCell = row.cells[5];
+      const protectionCell = row.insertCell();
+      const protectionInputs = document.createElement("div");
+      protectionInputs.className = "protection-inputs";
+      for (const [field, label] of [["stopLoss", "SL"], ["takeProfit", "TP"]]) {
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0.01";
+        input.step = "0.01";
+        input.placeholder = label;
+        input.value = position[field] ?? "";
+        input.dataset.positionId = position.id;
+        input.dataset.protection = field;
+        input.setAttribute("aria-label", `${label} 가격 ${position.side === "buy" ? "매수" : "매도"} ${position.quantity.toFixed(2)} oz`);
+        protectionInputs.append(input);
+      }
+      protectionCell.append(protectionInputs);
+      for (const value of values.slice(4)) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+      }
+      const pnlCell = row.cells[6];
       pnlCell.classList.add(getPnl(position) >= 0 ? "positive" : "negative");
       const actionCell = row.insertCell();
       const closeButton = document.createElement("button");
       closeButton.type = "button";
       closeButton.className = "close-position";
-      closeButton.dataset.positionId = position.id;
+      closeButton.dataset.closePositionId = position.id;
       closeButton.textContent = "청산";
       actionCell.append(closeButton);
+    }
+  }
+
+  function renderPendingOrders() {
+    const body = $("pendingOrdersBody");
+    $("pendingOrderCount").textContent = `${account.pendingOrders.length}건`;
+    body.replaceChildren();
+    if (!account.pendingOrders.length) {
+      const row = body.insertRow();
+      row.className = "empty-row";
+      const cell = row.insertCell();
+      cell.colSpan = 7;
+      cell.textContent = "예약 주문이 없습니다.";
+      return;
+    }
+    for (const order of account.pendingOrders) {
+      const row = body.insertRow();
+      const typeCell = row.insertCell();
+      const orderTypeLabels = {
+        "buy-limit": "매수 지정가",
+        "buy-stop": "매수 스탑",
+        "sell-limit": "매도 지정가",
+        "sell-stop": "매도 스탑"
+      };
+      typeCell.textContent = orderTypeLabels[order.type] || order.type;
+      const values = [
+        order.quantity.toFixed(2),
+        priceFormat(order.triggerPrice),
+        `1:${order.leverage}`,
+        `${order.stopLoss ? priceFormat(order.stopLoss) : "—"} / ${order.takeProfit ? priceFormat(order.takeProfit) : "—"}`,
+        new Date(order.createdAt).toLocaleString("ko-KR")
+      ];
+      for (const value of values) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+      }
+      const actionCell = row.insertCell();
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "button";
+      cancelButton.className = "close-position";
+      cancelButton.dataset.cancelOrderId = order.id;
+      cancelButton.textContent = "취소";
+      actionCell.append(cancelButton);
+    }
+  }
+
+  function renderHistory() {
+    const body = $("historyBody");
+    $("historyCount").textContent = `${account.history.length}건`;
+    body.replaceChildren();
+    if (!account.history.length) {
+      const row = body.insertRow();
+      row.className = "empty-row";
+      const cell = row.insertCell();
+      cell.colSpan = 9;
+      cell.textContent = "거래 내역이 없습니다.";
+      return;
+    }
+    const reasonLabels = {
+      manual: "수동 청산",
+      stop_loss: "손절",
+      take_profit: "익절",
+      stop_out: "강제 청산",
+      pending_cancelled: "예약 취소",
+      pending_rejected: "예약 거부"
+    };
+    for (const item of account.history) {
+      const row = body.insertRow();
+      const values = [
+        new Date(item.closedAt).toLocaleString("ko-KR"),
+        item.side === "buy" ? "매수" : "매도",
+        item.quantity.toFixed(2),
+        item.entry ? priceFormat(item.entry) : "—",
+        item.exit ? priceFormat(item.exit) : "—",
+        money(item.feesCents / 100),
+        money(item.swapCents / 100),
+        money(item.realizedPnlCents / 100),
+        reasonLabels[item.reason] || item.reason
+      ];
+      for (const value of values) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+      }
+      row.cells[7].classList.add(item.realizedPnlCents >= 0 ? "positive" : "negative");
     }
   }
 
@@ -201,12 +444,96 @@
     if (!Number.isFinite(quantity) || quantity <= 0 || !quote) {
       $("notionalEstimate").textContent = "—";
       $("marginEstimate").textContent = "—";
+      $("costEstimate").textContent = "—";
       $("sensitivityEstimate").textContent = "—";
       return;
     }
-    $("notionalEstimate").textContent = money(quote.price * quantity);
-    $("marginEstimate").textContent = money(quote.price * quantity / leverage);
+    const notional = quote.price * quantity;
+    $("notionalEstimate").textContent = money(notional);
+    $("marginEstimate").textContent = money(notional / leverage);
+    $("costEstimate").textContent = money(
+      account.brokerSettings.spreadPerOunce * quantity +
+      2 * account.brokerSettings.commissionPerOunce * quantity
+    );
     $("sensitivityEstimate").textContent = money(quantity);
+  }
+
+  function renderBrokerSettings() {
+    $("spreadSetting").value = account.brokerSettings.spreadPerOunce.toFixed(2);
+    $("commissionSetting").value = account.brokerSettings.commissionPerOunce.toFixed(2);
+    $("longSwapSetting").value = account.brokerSettings.longSwapAnnualPercent.toFixed(2);
+    $("shortSwapSetting").value = account.brokerSettings.shortSwapAnnualPercent.toFixed(2);
+  }
+
+  function saveBrokerSettings() {
+    const values = {
+      spreadPerOunce: Number($("spreadSetting").value),
+      commissionPerOunce: Number($("commissionSetting").value),
+      longSwapAnnualPercent: Number($("longSwapSetting").value),
+      shortSwapAnnualPercent: Number($("shortSwapSetting").value)
+    };
+    const valid = Number.isFinite(values.spreadPerOunce) && values.spreadPerOunce >= 0 && values.spreadPerOunce <= 100 &&
+      Number.isFinite(values.commissionPerOunce) && values.commissionPerOunce >= 0 && values.commissionPerOunce <= 100 &&
+      Number.isFinite(values.longSwapAnnualPercent) && Math.abs(values.longSwapAnnualPercent) <= 100 &&
+      Number.isFinite(values.shortSwapAnnualPercent) && Math.abs(values.shortSwapAnnualPercent) <= 100;
+    if (!valid) {
+      $("brokerSettingsStatus").textContent = "입력 범위를 확인해 주세요.";
+      return;
+    }
+
+    if (!applyOvernightFinancing()) return;
+    const previous = copyAccount();
+    account.brokerSettings = values;
+    for (const position of account.positions) position.financingAt = Date.now();
+    if (!saveAccount()) {
+      account = previous;
+      renderBrokerSettings();
+      return;
+    }
+    $("brokerSettingsStatus").textContent = "거래 조건을 저장했습니다.";
+    runMarginRisk();
+    render();
+  }
+
+  function updateOrderTypeUi() {
+    $("pendingPriceField").hidden = $("orderType").value === "market";
+  }
+
+  function readOptionalPrice(target) {
+    const field = typeof target === "string" ? $(target) : target;
+    const value = field.value.trim();
+    if (!value) return null;
+    const price = Number(value);
+    return Number.isFinite(price) && price > 0 ? price : NaN;
+  }
+
+  function protectionError(side, stopLoss, takeProfit, bid, ask) {
+    if (Number.isNaN(stopLoss) || Number.isNaN(takeProfit)) return "손절가와 익절가는 0보다 큰 가격으로 입력해 주세요.";
+    if (stopLoss !== null && (side === "buy" ? stopLoss >= bid : stopLoss <= ask)) {
+      return "매수 손절가는 현재 매수호가보다 낮게, 매도 손절가는 현재 매도호가보다 높게 입력해 주세요.";
+    }
+    if (takeProfit !== null && (side === "buy" ? takeProfit <= ask : takeProfit >= bid)) {
+      return "매수 익절가는 현재 매도호가보다 높게, 매도 익절가는 현재 매수호가보다 낮게 입력해 주세요.";
+    }
+    return "";
+  }
+
+  function savePositionProtection(input) {
+    const position = account.positions.find((item) => item.id === input.dataset.positionId);
+    if (!position || !isQuoteFresh()) return;
+    const stopLoss = readOptionalPrice(input.closest("tr").querySelector('[data-protection="stopLoss"]'));
+    const takeProfit = readOptionalPrice(input.closest("tr").querySelector('[data-protection="takeProfit"]'));
+    const error = protectionError(position.side, stopLoss, takeProfit, getBid(), getAsk());
+    if (error) {
+      showMessage(error, true);
+      renderPositions();
+      return;
+    }
+    const previous = copyAccount();
+    position.stopLoss = stopLoss;
+    position.takeProfit = takeProfit;
+    if (!saveAccount()) account = previous;
+    render();
   }
 
   function setFundingStatus(message, href) {
@@ -218,6 +545,10 @@
       link.textContent = " 마이월드 로그인";
       status.append(link);
     }
+  }
+
+  function setStoneBalanceDisplay(value) {
+    $("stoneBalanceValue").textContent = value;
   }
 
   function updateFundingEstimate() {
@@ -235,6 +566,7 @@
       const clientModule = await import("./supabase-init.js");
       supabase = clientModule.supabase;
       if (!clientModule.isConfigured || !supabase) {
+        setStoneBalanceDisplay("사용 불가");
         setFundingStatus("계정 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.");
         return;
       }
@@ -243,6 +575,7 @@
       if (sessionError) throw sessionError;
       user = sessionData?.session?.user || null;
       if (!user) {
+        setStoneBalanceDisplay("로그인 필요");
         setFundingStatus("마정석 충전은 로그인 후 이용할 수 있습니다.", "./myworld.html");
         return;
       }
@@ -250,6 +583,7 @@
       const { data, error } = await supabase.rpc("myworld_gold_demo_status");
       if (error) {
         if (error.code === "PGRST202" || error.code === "42883") {
+          setStoneBalanceDisplay("기능 설치 필요");
           setFundingStatus("마정석 충전 기능을 아직 설치하지 않았습니다. Supabase에 myworld_gold_demo.sql을 적용해 주세요.");
         } else {
           throw error;
@@ -257,6 +591,7 @@
         return;
       }
       if (!data?.ok) {
+        setStoneBalanceDisplay(data?.error === "profile_missing" ? "캐릭터 필요" : "조회 실패");
         setFundingStatus(data?.error === "profile_missing"
           ? "마이월드 캐릭터를 먼저 생성해 주세요."
           : data?.error === "login"
@@ -285,6 +620,7 @@
     } catch (error) {
       fundingReady = false;
       console.error("마정석 충전 초기화 실패", error);
+      setStoneBalanceDisplay("조회 실패");
       setFundingStatus(`계정 연결 실패: ${error.message || "다시 시도해 주세요."}`);
     } finally {
       updateFundingEstimate();
@@ -292,6 +628,7 @@
   }
 
   function renderFundingStatus() {
+    setStoneBalanceDisplay(`${stoneBalance.toLocaleString("en-US")}개`);
     if (pendingDeposit?.userId === user?.id) {
       $("stoneAmount").value = String(pendingDeposit.stones);
       setFundingStatus(`마정석 ${pendingDeposit.stones.toLocaleString("en-US")}개 충전 요청이 확인 대기 중입니다. 같은 요청으로 재시도합니다.`);
@@ -402,8 +739,13 @@
       showMessage("유효한 실시간 시세를 받은 뒤 주문할 수 있습니다.", true);
       return;
     }
-    if (account.balanceCents < 1 || getMetrics().freeMargin <= 0) {
+    const metrics = getMetrics();
+    if (account.balanceCents < 1 || metrics.freeMargin <= 0) {
       showMessage("먼저 마정석을 USD 포인트로 충전한 뒤 모의 주문할 수 있습니다.", true);
+      return;
+    }
+    if (metrics.marginLevel !== null && metrics.marginLevel <= MARGIN_CALL_LEVEL) {
+      showMessage("마진콜 상태에서는 새 주문이 제한됩니다. USD 포인트를 충전하거나 포지션을 줄여 주세요.", true);
       return;
     }
     const quantity = Number($("quantity").value);
@@ -413,79 +755,339 @@
       showMessage("수량은 0.01~100 oz 범위에서 0.01 단위로 입력해 주세요.", true);
       return;
     }
-    const requiredMargin = quote.price * quantity / leverage;
-    if (requiredMargin > getMetrics().freeMargin) {
+    const type = $("orderType").value;
+    const pending = type !== "market";
+    if (pending && (type.startsWith("buy-") ? "buy" : "sell") !== side) {
+      showMessage("선택한 예약 주문의 매수·매도 방향과 버튼이 다릅니다.", true);
+      return;
+    }
+    const triggerPrice = pending ? Number($("triggerPrice").value) : null;
+    if (pending && (!Number.isFinite(triggerPrice) || triggerPrice <= 0)) {
+      showMessage("예약 가격은 0보다 큰 값으로 입력해 주세요.", true);
+      return;
+    }
+    const bid = getBid();
+    const ask = getAsk();
+    if ((type === "buy-limit" && triggerPrice >= ask) ||
+        (type === "buy-stop" && triggerPrice <= ask) ||
+        (type === "sell-limit" && triggerPrice <= bid) ||
+        (type === "sell-stop" && triggerPrice >= bid)) {
+      showMessage("예약 유형에 맞는 가격을 현재 시세와 비교해 입력해 주세요.", true);
+      return;
+    }
+    const stopLoss = readOptionalPrice("stopLossPrice");
+    const takeProfit = readOptionalPrice("takeProfitPrice");
+    const reference = pending ? triggerPrice : side === "buy" ? ask : bid;
+    const protectionMessage = protectionError(side, stopLoss, takeProfit, pending ? reference : bid, pending ? reference : ask);
+    if (protectionMessage) {
+      showMessage(protectionMessage, true);
+      return;
+    }
+    const entryEstimate = pending ? triggerPrice : side === "buy" ? ask : bid;
+    const requiredMargin = entryEstimate * quantity / leverage;
+    const openingCommission = getCommissionCents(quantity) / 100;
+    if (requiredMargin + openingCommission > metrics.freeMargin) {
       showMessage("주문 가능 증거금이 부족합니다. 수량을 줄이거나 포지션을 청산해 주세요.", true);
       return;
     }
-    account.positions.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, side, quantity, entry: quote.price, leverage, openedAt: Date.now() });
+
+    const previous = copyAccount();
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    if (pending) {
+      account.pendingOrders.push({
+        id, side, type, quantity, triggerPrice, leverage, stopLoss, takeProfit, createdAt: Date.now()
+      });
+    } else {
+      createPosition(side, quantity, leverage, stopLoss, takeProfit, entryEstimate, type);
+    }
     if (!saveAccount()) {
-      account.positions.pop();
+      account = previous;
       render();
       return;
     }
     render();
-    showMessage(`${side === "buy" ? "매수" : "매도"} ${quantity.toFixed(2)} oz 모의 주문 완료 · ${priceFormat(quote.price)} USD`, false);
+    if (pending) {
+      showMessage(`${type} 예약 주문 등록 · ${quantity.toFixed(2)} oz · ${priceFormat(triggerPrice)} USD`, false);
+      return;
+    }
+    runMarginRisk();
+    render();
+    showMessage(`${side === "buy" ? "매수" : "매도"} ${quantity.toFixed(2)} oz 모의 체결 · ${priceFormat(entryEstimate)} USD`, false);
   }
 
-  function closePosition(id) {
+  function createPosition(side, quantity, leverage, stopLoss, takeProfit, entry, orderType) {
+    const openCommissionCents = getCommissionCents(quantity);
+    account.balanceCents = Math.max(0, account.balanceCents - openCommissionCents);
+    account.positions.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      side,
+      quantity,
+      entry,
+      leverage,
+      stopLoss,
+      takeProfit,
+      openedAt: Date.now(),
+      financingAt: Date.now(),
+      openCommissionCents,
+      swapCents: 0,
+      orderType
+    });
+  }
+
+  function settlePosition(position, exitPrice, reason) {
+    const direction = position.side === "buy" ? 1 : -1;
+    const grossPnlCents = Math.round((exitPrice - position.entry) * position.quantity * direction * 100);
+    const closeCommissionCents = getCommissionCents(position.quantity);
+    const balanceAdjustmentCents = grossPnlCents - closeCommissionCents;
+    const realizedPnlCents = balanceAdjustmentCents - (position.openCommissionCents || 0);
+    account.balanceCents = Math.max(0, account.balanceCents + balanceAdjustmentCents);
+    addHistory({
+      id: `${position.id}-${Date.now()}`,
+      side: position.side,
+      quantity: position.quantity,
+      entry: position.entry,
+      exit: exitPrice,
+      realizedPnlCents,
+      feesCents: (position.openCommissionCents || 0) + closeCommissionCents,
+      swapCents: position.swapCents || 0,
+      closedAt: Date.now(),
+      reason
+    });
+    return realizedPnlCents;
+  }
+
+  function closePosition(id, reason = "manual") {
     const index = account.positions.findIndex((position) => position.id === id);
     if (index < 0) return;
     if (!isQuoteFresh()) {
       showMessage("유효한 실시간 시세가 없어서 청산할 수 없습니다. 시세를 새로고침해 주세요.", true);
       return;
     }
+    const previous = copyAccount();
     const [position] = account.positions.splice(index, 1);
-    const previousBalanceCents = account.balanceCents;
-    const pnl = getPnl(position);
-    account.balanceCents = Math.max(0, account.balanceCents + Math.round(pnl * 100));
+    const exitPrice = getPositionExitPrice(position);
+    const realizedPnlCents = settlePosition(position, exitPrice, reason);
     if (!saveAccount()) {
-      account.balanceCents = previousBalanceCents;
-      account.positions.splice(index, 0, position);
+      account = previous;
       render();
       return;
     }
     render();
-    showMessage(`포지션 청산 완료 · 실현 손익 ${money(pnl)}`, false);
+    runMarginRisk();
+    render();
+    showMessage(`포지션 청산 완료 · 수수료 반영 실현 손익 ${money(realizedPnlCents / 100)}`, false);
   }
 
-  function runStopOut() {
-    let metrics = getMetrics();
-    if (!account.positions.length || metrics.margin <= 0 || metrics.equity / metrics.margin > 0.5) return;
-    const previousState = { ...account, positions: [...account.positions] };
-    const worstFirst = [...account.positions].sort((a, b) => getPnl(a) - getPnl(b));
-    const closedIds = [];
-    for (const position of worstFirst) {
-      if (metrics.margin <= 0 || metrics.equity / metrics.margin > 0.5) break;
+  function applyOvernightFinancing() {
+    const previous = copyAccount();
+    const now = Date.now();
+    const hasDueFinancing = account.positions.some((position) => {
+      const lastFinancingAt = Number.isFinite(position.financingAt) ? position.financingAt : position.openedAt;
+      return Math.floor((now - lastFinancingAt) / DAY_MS) >= 1;
+    });
+    if (hasDueFinancing && !isQuoteFresh()) {
+      showMessage("오버나이트 정산을 위해 유효한 시세를 먼저 갱신해 주세요.", true);
+      return false;
+    }
+    let totalSwapCents = 0;
+    let financingChanged = false;
+    for (const position of account.positions) {
+      const lastFinancingAt = Number.isFinite(position.financingAt) ? position.financingAt : position.openedAt;
+      const days = Math.floor((now - lastFinancingAt) / DAY_MS);
+      if (days < 1) continue;
+      const annualPercent = position.side === "buy"
+        ? account.brokerSettings.longSwapAnnualPercent
+        : account.brokerSettings.shortSwapAnnualPercent;
+      const dailySwapCents = Math.round(
+        getPositionExitPrice(position) * position.quantity * annualPercent / 100 * days / 365 * 100
+      );
+      position.financingAt = lastFinancingAt + days * DAY_MS;
+      position.swapCents = (position.swapCents || 0) + dailySwapCents;
+      account.balanceCents = Math.max(0, account.balanceCents + dailySwapCents);
+      totalSwapCents += dailySwapCents;
+      financingChanged = true;
+    }
+    if (financingChanged && !saveAccount()) {
+      account = previous;
+      return false;
+    }
+    if (totalSwapCents !== 0) showMessage(`오버나이트 스왑 ${money(totalSwapCents / 100)} 적용`, totalSwapCents < 0);
+    return true;
+  }
+
+  function processPendingOrders() {
+    for (const order of [...account.pendingOrders]) {
+      const bid = getBid();
+      const ask = getAsk();
+      const triggered = order.type === "buy-limit" ? ask <= order.triggerPrice
+        : order.type === "buy-stop" ? ask >= order.triggerPrice
+          : order.type === "sell-limit" ? bid >= order.triggerPrice
+            : bid <= order.triggerPrice;
+      if (!triggered) continue;
+      const previous = copyAccount();
+      const orderIndex = account.pendingOrders.findIndex((item) => item.id === order.id);
+      if (orderIndex < 0) continue;
+      account.pendingOrders.splice(orderIndex, 1);
+      const entry = order.side === "buy" ? ask : bid;
+      const requiredMargin = entry * order.quantity / order.leverage;
+      const openingCommission = getCommissionCents(order.quantity);
+      const metrics = getMetrics();
+      if ((metrics.marginLevel !== null && metrics.marginLevel <= MARGIN_CALL_LEVEL) ||
+          requiredMargin + openingCommission / 100 > metrics.freeMargin) {
+        addHistory({
+          id: `${order.id}-${Date.now()}`,
+          side: order.side,
+          quantity: order.quantity,
+          entry: null,
+          exit: null,
+          realizedPnlCents: 0,
+          feesCents: 0,
+          swapCents: 0,
+          closedAt: Date.now(),
+          reason: "pending_rejected"
+        });
+        if (!saveAccount()) {
+          account = previous;
+          showMessage("예약 주문 처리 결과를 저장하지 못했습니다.", true);
+          return;
+        }
+        showMessage("예약 주문이 마진콜 또는 증거금 부족으로 거부되었습니다.", true);
+        render();
+        continue;
+      }
+      createPosition(order.side, order.quantity, order.leverage, order.stopLoss, order.takeProfit, entry, order.type);
+      if (!saveAccount()) {
+        account = previous;
+        showMessage("예약 주문 체결 결과를 저장하지 못했습니다.", true);
+        return;
+      }
+      showMessage(`예약 주문 체결 · ${order.side === "buy" ? "매수" : "매도"} ${order.quantity.toFixed(2)} oz`, false);
+      render();
+    }
+  }
+
+  function cancelPendingOrder(id) {
+    const index = account.pendingOrders.findIndex((order) => order.id === id);
+    if (index < 0) return;
+    const previous = copyAccount();
+    const [order] = account.pendingOrders.splice(index, 1);
+    addHistory({
+      id: `${order.id}-${Date.now()}`,
+      side: order.side,
+      quantity: order.quantity,
+      entry: null,
+      exit: null,
+      realizedPnlCents: 0,
+      feesCents: 0,
+      swapCents: 0,
+      closedAt: Date.now(),
+      reason: "pending_cancelled"
+    });
+    if (!saveAccount()) {
+      account = previous;
+      render();
+      showMessage("예약 주문 취소 결과를 저장하지 못했습니다.", true);
+      return;
+    }
+    render();
+    showMessage("예약 주문을 취소했습니다.", false);
+  }
+
+  function processPositionStops() {
+    const triggered = account.positions.filter((position) => {
+      const price = getPositionExitPrice(position);
+      return (position.stopLoss !== null && (position.side === "buy" ? price <= position.stopLoss : price >= position.stopLoss)) ||
+        (position.takeProfit !== null && (position.side === "buy" ? price >= position.takeProfit : price <= position.takeProfit));
+    });
+    if (!triggered.length) return;
+    const previous = copyAccount();
+    for (const position of triggered) {
       const index = account.positions.findIndex((item) => item.id === position.id);
       if (index < 0) continue;
       const [closed] = account.positions.splice(index, 1);
-      account.balanceCents = Math.max(0, account.balanceCents + Math.round(getPnl(closed) * 100));
-      closedIds.push(closed.id);
-      metrics = getMetrics();
+      const price = getPositionExitPrice(closed);
+      const reason = closed.stopLoss !== null &&
+        (closed.side === "buy" ? price <= closed.stopLoss : price >= closed.stopLoss)
+        ? "stop_loss"
+        : "take_profit";
+      settlePosition(closed, price, reason);
     }
-    if (closedIds.length) {
-      if (!saveAccount()) {
-        account = previousState;
-        renderPositions();
+    if (!saveAccount()) {
+      account = previous;
+      render();
+      showMessage("손절·익절 처리 결과를 저장하지 못했습니다.", true);
+      return;
+    }
+    render();
+    showMessage(`${triggered.length}개 포지션의 손절·익절 조건이 실행되었습니다.`, false);
+  }
+
+  function runMarginRisk() {
+    let metrics = getMetrics();
+    if (!account.positions.length || metrics.margin <= 0) {
+      marginCallNotified = false;
+      return;
+    }
+    if (metrics.marginLevel <= STOP_OUT_LEVEL) {
+      const previous = copyAccount();
+      const worstFirst = [...account.positions].sort((a, b) => getPnl(a) - getPnl(b));
+      const closedIds = [];
+      for (const position of worstFirst) {
+        if (metrics.margin <= 0 || metrics.marginLevel > STOP_OUT_LEVEL) break;
+        const index = account.positions.findIndex((item) => item.id === position.id);
+        if (index < 0) continue;
+        const [closed] = account.positions.splice(index, 1);
+        settlePosition(closed, getPositionExitPrice(closed), "stop_out");
+        closedIds.push(closed.id);
+        metrics = getMetrics();
+      }
+      if (closedIds.length && !saveAccount()) {
+        account = previous;
+        render();
+        showMessage("강제 청산 내역을 저장하지 못했습니다. 시세를 갱신해 다시 확인해 주세요.", true);
         return;
       }
-      showMessage(`증거금 비율 50% 이하: 위험 관리 규칙에 따라 ${closedIds.length}개 포지션을 자동 청산했습니다.`, true);
+      marginCallNotified = false;
+      if (closedIds.length) showMessage(`마진콜 후 Stop Out ${STOP_OUT_LEVEL}% 기준 도달: 손실이 큰 ${closedIds.length}개 포지션을 자동 청산했습니다.`, true);
+      return;
+    }
+    if (metrics.marginLevel <= MARGIN_CALL_LEVEL) {
+      if (!marginCallNotified) {
+        showMessage(`마진콜: 증거금 비율이 ${MARGIN_CALL_LEVEL}% 이하입니다. 추가 충전 또는 포지션 축소가 필요합니다.`, true);
+      }
+      marginCallNotified = true;
+    } else {
+      marginCallNotified = false;
     }
   }
 
+  function updateChartHeading() {
+    const intervalLabel = CANDLE_INTERVAL_LABELS[candleInterval];
+    $("chartTitle").textContent = `금 선물 ${intervalLabel}봉 · GC=F`;
+    $("chartSubtitle").textContent = candleInterval === "4h"
+      ? "Yahoo Finance · 최근 1개월 OHLC · 1시간봉 집계"
+      : `Yahoo Finance · 최근 1개월 ${intervalLabel} OHLC`;
+    $("priceChart").setAttribute("aria-label", `최근 한 달 금 선물 ${intervalLabel} 캔들 차트`);
+  }
+
   async function loadCandles() {
+    const requestId = ++candleRequestId;
+    const interval = candleInterval;
+    const intervalLabel = CANDLE_INTERVAL_LABELS[interval];
     const refresh = $("refreshCandles");
     refresh.disabled = true;
     $("chartEmpty").classList.remove("hidden");
-    $("chartEmpty").textContent = "실제 일봉 데이터를 불러오는 중…";
+    $("chartEmpty").textContent = `실제 ${intervalLabel}봉 데이터를 불러오는 중…`;
     try {
-      const response = await fetch(CANDLES_API_URL, { signal: AbortSignal.timeout(10000) });
+      const response = await fetch(`${CANDLES_API_URL}?interval=${encodeURIComponent(interval)}`, {
+        signal: AbortSignal.timeout(15000)
+      });
       if (!response.ok) throw new Error(`캔들 API 응답 오류 (${response.status})`);
       const data = await response.json();
-      if (data.symbol !== "GC=F" || data.interval !== "1d" || !Array.isArray(data.candles)) {
-        throw new Error("일봉 데이터 형식이 올바르지 않습니다.");
+      if (data.symbol !== "GC=F" || data.interval !== interval || !Array.isArray(data.candles)) {
+        throw new Error("캔들 데이터 형식이 올바르지 않습니다.");
       }
+      if (requestId !== candleRequestId) return;
       candles = data.candles.filter((candle) =>
         candle && Number.isFinite(candle.time) &&
         [candle.open, candle.high, candle.low, candle.close].every((value) => Number.isFinite(value) && value > 0) &&
@@ -494,21 +1096,54 @@
         candle.high >= candle.low
       ).sort((a, b) => a.time - b.time);
       if (candles.length < 2) throw new Error("표시할 과거 캔들이 충분하지 않습니다.");
-      $("chartPrice").textContent = `GC=F 최근 종가 ${priceFormat(candles[candles.length - 1].close)} · ${new Date(candles[candles.length - 1].time).toLocaleDateString("ko-KR", { timeZone: "America/New_York" })}`;
+      const lastCandle = candles[candles.length - 1];
+      const timestampOptions = interval === "1d"
+        ? { year: "numeric", month: "2-digit", day: "2-digit" }
+        : { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false };
+      const lastUpdated = new Date(lastCandle.time).toLocaleString("ko-KR", {
+        timeZone: "Asia/Seoul",
+        ...timestampOptions
+      });
+      $("chartPrice").textContent = `GC=F 최근 ${intervalLabel} 종가 ${priceFormat(lastCandle.close)} · ${lastUpdated} KST`;
       $("sessionHigh").textContent = priceFormat(Math.max(...candles.map((candle) => candle.high)));
       $("sessionLow").textContent = priceFormat(Math.min(...candles.map((candle) => candle.low)));
       drawChart();
     } catch (error) {
+      if (requestId !== candleRequestId) return;
       candles = [];
       $("chartPrice").textContent = "캔들 데이터 조회 실패";
       $("chartEmpty").textContent = error.name === "TimeoutError"
-        ? "일봉 API 응답 시간 초과. 새로고침해 주세요."
+        ? `${intervalLabel}봉 데이터 응답 시간 초과. 새로고침해 주세요.`
         : error.message;
       $("chartEmpty").classList.remove("hidden");
       console.error("금 선물 캔들 조회 실패", error);
     } finally {
-      refresh.disabled = false;
+      if (requestId === candleRequestId) refresh.disabled = false;
     }
+  }
+
+  function compressCandlesForDisplay(data, maxCount) {
+    if (data.length <= maxCount) return data;
+    const step = Math.ceil(data.length / maxCount);
+    const compressed = [];
+    for (let index = 0; index < data.length; index += step) {
+      const group = data.slice(index, index + step);
+      compressed.push({
+        time: group[0].time,
+        open: group[0].open,
+        high: Math.max(...group.map((candle) => candle.high)),
+        low: Math.min(...group.map((candle) => candle.low)),
+        close: group[group.length - 1].close
+      });
+    }
+    return compressed;
+  }
+
+  function formatChartTime(time) {
+    const options = chartDays === 1 && candleInterval !== "1d"
+      ? { hour: "2-digit", minute: "2-digit", hour12: false }
+      : { month: "2-digit", day: "2-digit" };
+    return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", ...options });
   }
 
   function drawChart() {
@@ -520,7 +1155,9 @@
     canvas.height = Math.round(rect.height * ratio);
     const context = canvas.getContext("2d");
     context.scale(ratio, ratio);
-    const visibleCandles = chartDays === 30 ? candles : candles.slice(-chartDays);
+    const latestTime = candles[candles.length - 1]?.time || 0;
+    const rangeStart = latestTime - chartDays * 24 * 60 * 60 * 1000;
+    const visibleCandles = candles.filter((candle) => candle.time >= rangeStart);
     const empty = $("chartEmpty");
     empty.classList.toggle("hidden", visibleCandles.length > 0);
     if (!visibleCandles.length) return;
@@ -534,7 +1171,8 @@
     const chartHigh = high + spread * 0.08;
     const plotWidth = width - padding.left - padding.right;
     const plotHeight = height - padding.top - padding.bottom;
-    const x = (index) => padding.left + (index + 0.5) * plotWidth / visibleCandles.length;
+    const displayCandles = compressCandlesForDisplay(visibleCandles, Math.max(50, Math.floor(plotWidth / 2)));
+    const x = (index) => padding.left + (index + 0.5) * plotWidth / displayCandles.length;
     const y = (price) => padding.top + (chartHigh - price) * plotHeight / (chartHigh - chartLow);
     context.font = "11px 'JetBrains Mono', monospace";
     context.textAlign = "right";
@@ -549,8 +1187,8 @@
       context.fillStyle = "#8190a6";
       context.fillText(priceFormat(label), width - 5, lineY + 4);
     }
-    const candleWidth = Math.max(2, Math.min(14, plotWidth / visibleCandles.length * 0.62));
-    visibleCandles.forEach((candle, index) => {
+    const candleWidth = Math.max(1, Math.min(14, plotWidth / displayCandles.length * 0.62));
+    displayCandles.forEach((candle, index) => {
       const centerX = x(index);
       const rising = candle.close >= candle.open;
       const color = rising ? "#34d399" : "#fb7185";
@@ -567,19 +1205,21 @@
       context.strokeRect(centerX - candleWidth / 2, top, candleWidth, bodyHeight);
     });
 
-    const labelCount = Math.min(5, visibleCandles.length);
+    const labelCount = Math.min(5, displayCandles.length);
     context.textAlign = "center";
     context.fillStyle = "#8190a6";
     for (let i = 0; i < labelCount; i++) {
-      const index = labelCount === 1 ? 0 : Math.round(i * (visibleCandles.length - 1) / (labelCount - 1));
-      const candle = visibleCandles[index];
-      context.fillText(new Date(candle.time).toLocaleDateString("ko-KR", { timeZone: "America/New_York", month: "2-digit", day: "2-digit" }), x(index), height - 7);
+      const index = labelCount === 1 ? 0 : Math.round(i * (displayCandles.length - 1) / (labelCount - 1));
+      const candle = displayCandles[index];
+      context.fillText(formatChartTime(candle.time), x(index), height - 7);
     }
   }
 
   $("buyButton").addEventListener("click", () => placeOrder("buy"));
   $("sellButton").addEventListener("click", () => placeOrder("sell"));
   $("fundingButton").addEventListener("click", chargeUsdPoints);
+  $("saveBrokerSettings").addEventListener("click", saveBrokerSettings);
+  $("orderType").addEventListener("change", updateOrderTypeUi);
   $("stoneAmount").addEventListener("input", updateFundingEstimate);
   $("refreshQuote").addEventListener("click", loadQuote);
   $("refreshCandles").addEventListener("click", loadCandles);
@@ -599,25 +1239,48 @@
       drawChart();
     });
   });
+  document.querySelectorAll("[data-interval]").forEach((button) => {
+    button.addEventListener("click", () => {
+      candleInterval = button.dataset.interval;
+      chartDays = DEFAULT_RANGE_DAYS[candleInterval];
+      document.querySelectorAll("[data-interval]").forEach((item) => item.classList.toggle("active", item === button));
+      document.querySelectorAll("[data-days]").forEach((item) => item.classList.toggle("active", Number(item.dataset.days) === chartDays));
+      updateChartHeading();
+      loadCandles();
+    });
+  });
   $("positionsBody").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-position-id]");
-    if (button) closePosition(button.dataset.positionId);
+    const button = event.target.closest("[data-close-position-id]");
+    if (button) closePosition(button.dataset.closePositionId);
+  });
+  $("positionsBody").addEventListener("change", (event) => {
+    const input = event.target.closest("[data-protection]");
+    if (input) savePositionProtection(input);
+  });
+  $("pendingOrdersBody").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-cancel-order-id]");
+    if (button) cancelPendingOrder(button.dataset.cancelOrderId);
   });
   $("resetAccount").addEventListener("click", () => {
-    if (!window.confirm("모의 계좌를 초기화할까요? 보유 USD 포인트와 열린 포지션이 삭제되며, 사용한 마정석은 반환되지 않습니다.")) return;
+    if (!window.confirm("모의 계좌를 초기화할까요? USD 포인트, 포지션, 예약 주문과 거래 내역이 삭제됩니다. 사용한 마정석은 반환되지 않습니다.")) return;
     const previousAccount = account;
-    account = { schemaVersion: ACCOUNT_SCHEMA, balanceCents: STARTING_BALANCE_CENTS, appliedDepositIds: [], positions: [] };
+    account = createEmptyAccount();
+    account.appliedDepositIds = [...previousAccount.appliedDepositIds];
     if (!saveAccount()) {
       account = previousAccount;
       render();
       return;
     }
+    marginCallNotified = false;
+    renderBrokerSettings();
     render();
     showMessage("모의 계좌를 초기화했습니다.", false);
   });
   window.addEventListener("resize", drawChart);
   new ResizeObserver(drawChart).observe($("priceChart"));
 
+  renderBrokerSettings();
+  updateOrderTypeUi();
   render();
   saveAccount();
   initializeFunding();

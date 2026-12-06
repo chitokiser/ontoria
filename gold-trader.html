@@ -8,7 +8,7 @@
   <title>금 모의투자 | ONETORIA</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="stylesheet" href="./assets/css/style.css" />
-  <link rel="stylesheet" href="./assets/css/gold-trader.css" />
+  <link rel="stylesheet" href="./assets/css/gold-trader.css?v=2" />
 </head>
 <body class="gold-trader-page">
   <div class="bg-ambient"></div>
@@ -60,6 +60,7 @@
       <div><small>순자산</small><strong id="equityValue">$0.00</strong></div>
       <div><small>사용 증거금</small><strong id="marginValue">$0.00</strong></div>
       <div><small>주문 가능</small><strong id="freeMarginValue">$0.00</strong></div>
+      <div><small>증거금 비율</small><strong id="marginLevelValue">—</strong><small id="marginStatus">마진콜 100% · Stop Out 50%</small></div>
       <button type="button" class="reset-button" id="resetAccount">계좌 초기화</button>
     </section>
 
@@ -67,6 +68,7 @@
       <div class="funding-copy">
         <div class="panel-heading"><div><h2 id="fundingTitle">마정석 → USD 포인트 충전</h2><span class="panel-subtitle">충전 후 USD 포인트로 모의 주문할 수 있습니다</span></div></div>
         <p>💎 <strong>마정석 1개 = USD 포인트 1P = $0.01</strong> · 100개 충전 시 100P ($1.00)</p>
+        <div class="funding-balance" aria-live="polite"><span>내 마정석 보유량</span><strong id="stoneBalanceValue">확인 중…</strong></div>
         <div class="funding-status" id="fundingStatus" role="status" aria-live="polite">로그인 및 잔액 확인 중…</div>
       </div>
       <div class="funding-controls">
@@ -77,20 +79,51 @@
       </div>
     </section>
 
+    <section class="panel broker-settings-panel">
+      <details id="brokerSettings">
+        <summary>일반 모의 브로커 거래 조건 설정</summary>
+        <div class="broker-settings-grid">
+          <label>스프레드 (USD/oz)<input id="spreadSetting" type="number" min="0" max="100" step="0.01" /></label>
+          <label>수수료 (USD/oz · 편도)<input id="commissionSetting" type="number" min="0" max="100" step="0.01" /></label>
+          <label>롱 오버나이트 스왑 (%/년)<input id="longSwapSetting" type="number" min="-100" max="100" step="0.01" /></label>
+          <label>숏 오버나이트 스왑 (%/년)<input id="shortSwapSetting" type="number" min="-100" max="100" step="0.01" /></label>
+          <div class="broker-risk-levels"><strong>마진콜 100% · 강제청산 50%</strong><small>증거금 비율 기준은 일반 모의 브로커 기본값입니다.</small></div>
+        </div>
+        <div class="broker-settings-actions"><button type="button" id="saveBrokerSettings">거래 조건 적용</button><span id="brokerSettingsStatus" role="status" aria-live="polite"></span></div>
+        <p class="broker-settings-note">스프레드는 매수·매도 호가 차이로 적용됩니다. 스왑은 연 환산율을 24시간마다 단순 계산하는 모의 추정치이며 실제 브로커 금리·주말 가산과 다를 수 있습니다.</p>
+      </details>
+    </section>
+
     <div class="terminal-grid">
       <section class="panel chart-panel" aria-labelledby="chartTitle">
-        <div class="panel-heading">
-          <div><h2 id="chartTitle">금 선물 일봉 · GC=F</h2><span class="panel-subtitle">Yahoo Finance · 최근 1개월 실 OHLC</span></div>
-          <div class="timeframes" role="group" aria-label="차트 표시 구간">
-            <button type="button" data-days="1">1일</button>
-            <button type="button" data-days="7">1주</button>
-            <button type="button" data-days="30" class="active">1개월</button>
-            <button type="button" class="chart-refresh" id="refreshCandles" aria-label="캔들 데이터 새로고침">↻</button>
+        <div class="panel-heading chart-heading">
+          <div><h2 id="chartTitle">금 선물 1일봉 · GC=F</h2><span class="panel-subtitle" id="chartSubtitle">Yahoo Finance · 최근 1개월 실 OHLC</span></div>
+          <div class="chart-controls">
+            <div class="chart-control-group">
+              <span class="chart-control-label">봉 간격</span>
+              <div class="timeframes" role="group" aria-label="캔들 봉 간격">
+                <button type="button" data-interval="5m">5분</button>
+                <button type="button" data-interval="15m">15분</button>
+                <button type="button" data-interval="30m">30분</button>
+                <button type="button" data-interval="1h">1시간</button>
+                <button type="button" data-interval="4h">4시간</button>
+                <button type="button" data-interval="1d" class="active">1일</button>
+              </div>
+            </div>
+            <div class="chart-control-group">
+              <span class="chart-control-label">조회 기간</span>
+              <div class="timeframes" role="group" aria-label="캔들 조회 기간">
+                <button type="button" data-days="1">1일</button>
+                <button type="button" data-days="7">1주</button>
+                <button type="button" data-days="30" class="active">1개월</button>
+                <button type="button" class="chart-refresh" id="refreshCandles" aria-label="캔들 데이터 새로고침">↻</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="chart-price-line"><span id="chartPrice">캔들 데이터 불러오는 중…</span><span>USD / oz</span></div>
-        <div class="chart-wrap"><canvas id="priceChart" aria-label="최근 한 달 금 선물 일봉 캔들 차트"></canvas><div class="chart-empty" id="chartEmpty">실제 일봉 데이터를 불러오는 중…</div></div>
-        <p class="chart-footnote">캔들은 COMEX 금 선물 GC=F의 일봉이며 XAU/USD 현물과 가격이 다를 수 있습니다. 상단 현재가는 Gold-API XAU 현물입니다.</p>
+        <div class="chart-wrap"><canvas id="priceChart" aria-label="금 선물 캔들 차트"></canvas><div class="chart-empty" id="chartEmpty">실제 일봉 데이터를 불러오는 중…</div></div>
+        <p class="chart-footnote">캔들은 COMEX 금 선물 GC=F이며 XAU/USD 현물과 가격이 다를 수 있습니다. 4시간봉은 Yahoo Finance 1시간봉을 UTC 기준으로 집계합니다. 긴 조회 기간은 화면 표시를 위해 인접 봉을 묶어 그릴 수 있습니다.</p>
       </section>
 
       <section class="panel order-panel" aria-labelledby="orderTitle">
@@ -110,9 +143,28 @@
           <option value="50">1 : 50</option>
           <option value="100" selected>1 : 100</option>
         </select>
+        <label class="field-label" for="orderType">주문 유형</label>
+        <select id="orderType">
+          <option value="market">시장가</option>
+          <option value="buy-limit">매수 지정가</option>
+          <option value="buy-stop">매수 스탑</option>
+          <option value="sell-limit">매도 지정가</option>
+          <option value="sell-stop">매도 스탑</option>
+        </select>
+        <div class="field-grid" id="pendingPriceField" hidden>
+          <label class="field-label" for="triggerPrice">예약 가격 (USD/oz)</label>
+          <input id="triggerPrice" type="number" min="0.01" step="0.01" inputmode="decimal" />
+        </div>
+        <div class="field-grid">
+          <label class="field-label" for="stopLossPrice">손절가 (선택)</label>
+          <input id="stopLossPrice" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="미설정" />
+          <label class="field-label" for="takeProfitPrice">익절가 (선택)</label>
+          <input id="takeProfitPrice" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="미설정" />
+        </div>
         <div class="order-estimate">
           <div><span>주문 금액</span><strong id="notionalEstimate">—</strong></div>
           <div><span>필요 증거금</span><strong id="marginEstimate">—</strong></div>
+          <div><span>예상 왕복 비용</span><strong id="costEstimate">—</strong></div>
           <div><span>1 USD 변동 시 손익</span><strong id="sensitivityEstimate">—</strong></div>
         </div>
         <div class="order-buttons">
@@ -128,18 +180,34 @@
       <div class="panel-heading"><div><h2 id="positionsTitle">열린 포지션</h2><span class="panel-subtitle">모의 계좌에 저장된 주문</span></div><span class="position-count" id="positionCount">0건</span></div>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>방향</th><th>수량 (oz)</th><th>진입 가격</th><th>현재 가격</th><th>레버리지</th><th>손익 (USD)</th><th>증거금</th><th></th></tr></thead>
-          <tbody id="positionsBody"><tr class="empty-row"><td colspan="8">열린 포지션이 없습니다. 시세 연결 후 모의 주문을 해보세요.</td></tr></tbody>
+          <thead><tr><th>방향</th><th>수량 (oz)</th><th>진입가</th><th>청산호가</th><th>레버리지</th><th>손절 / 익절</th><th>손익 (USD)</th><th>증거금</th><th></th></tr></thead>
+          <tbody id="positionsBody"><tr class="empty-row"><td colspan="9">열린 포지션이 없습니다. 시세 연결 후 모의 주문을 해보세요.</td></tr></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="panel positions-panel" aria-labelledby="pendingOrdersTitle">
+      <div class="panel-heading"><div><h2 id="pendingOrdersTitle">예약 주문</h2><span class="panel-subtitle">가격 조건에 도달하면 모의 체결됩니다.</span></div><span class="position-count" id="pendingOrderCount">0건</span></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>유형</th><th>수량 (oz)</th><th>예약가</th><th>레버리지</th><th>손절 / 익절</th><th>등록 시각</th><th></th></tr></thead>
+        <tbody id="pendingOrdersBody"><tr class="empty-row"><td colspan="7">예약 주문이 없습니다.</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel positions-panel" aria-labelledby="historyTitle">
+      <div class="panel-heading"><div><h2 id="historyTitle">거래 내역</h2><span class="panel-subtitle">최근 종료·취소한 모의 주문 (최대 100건)</span></div><span class="position-count" id="historyCount">0건</span></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>종료 시각</th><th>방향</th><th>수량 (oz)</th><th>진입가</th><th>종료가</th><th>수수료</th><th>스왑</th><th>실현 손익</th><th>사유</th></tr></thead>
+        <tbody id="historyBody"><tr class="empty-row"><td colspan="9">거래 내역이 없습니다.</td></tr></tbody>
+      </table></div>
     </section>
 
     <footer class="terminal-footer">
       <p class="market-hours"><strong>국제 금(XAU/USD) 일반 거래시간 · 한국시간</strong> 미국 서머타임: 월요일 07:00 개장 ~ 토요일 06:00 폐장 · 미국 표준시간: 월요일 08:00 개장 ~ 토요일 07:00 폐장. 일일 점검 휴장(화~금): 서머타임 06:00~07:00 / 표준시간 07:00~08:00. 거래소·브로커 및 공휴일에 따라 달라질 수 있으며, 모의 주문은 시간 제한 없이 가능합니다.</p>
       <p>현재 현물 시세: <a href="https://gold-api.com/" target="_blank" rel="noopener noreferrer">Gold-API.com</a> · XAU/USD · 30초 간격으로 갱신. 일봉: <a href="https://finance.yahoo.com/quote/GC%3DF/" target="_blank" rel="noopener noreferrer">Yahoo Finance GC=F</a> COMEX 금 선물.</p>
-      <p>모의 주문은 USD 포인트 잔액을 사용합니다 (1P=$0.01). 실제 주문이 아니며 스프레드·수수료·체결 지연은 반영하지 않습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
+      <p>실제 주문이 전송되지 않습니다. 스프레드·수수료·스왑은 사용자가 입력한 일반 모의 값이며 실제 브로커 체결·슬리피지와 다를 수 있습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
     </footer>
   </main>
-  <script src="./assets/js/gold-trader.js?v=2" defer></script>
+  <script src="./assets/js/gold-trader.js?v=3" defer></script>
 </body>
 </html>
