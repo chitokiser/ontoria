@@ -923,27 +923,55 @@ export function initColosseumNightclub(ctx) {
     SFX?.alarm?.();
   }
 
+  let latestOpenClub = null;
+  function updateLiveWarpPill(openClub) {
+    latestOpenClub = openClub || null;
+    const pill = $("nightclubLivePill");
+    if (!pill) return;
+    if (!openClub) {
+      pill.classList.remove("show");
+      return;
+    }
+    pill.innerHTML = `<span>🎵 ${esc(openClub.name || "콜로세움 클럽")} OPEN · 💎${Number(openClub.prize_pool || 0).toLocaleString()}</span><span class="ncp-go">⚡ 클럽 워프</span>`;
+    pill.classList.add("show");
+  }
+  $("nightclubLivePill")?.addEventListener("click", () => {
+    if (!state.player?.created) return;
+    if (latestOpenClub) {
+      warpToGlobalClub?.(latestOpenClub);
+      openNightclubModal({
+        tileKey: latestOpenClub.tile_key,
+        lat: Number(latestOpenClub.lat),
+        lng: Number(latestOpenClub.lng),
+        type: "NIGHTCLUB",
+        ownerId: latestOpenClub.owner_id
+      });
+    } else {
+      openGlobalDirectory();
+    }
+  });
+
   async function pollGlobalOpenNightclubs() {
-    if (!state.player?.created || !state.authenticated || document.hidden) return;
+    if (document.hidden) return;
     const sb = getSupabase?.();
     if (!sb) return;
     try {
       const { data } = await sb.rpc("myworld_nightclubs_global_list");
       const clubs = data?.clubs || [];
-      const dayKey = new Date().toISOString().slice(0, 10);
-      for (const cl of clubs) {
-        if (!cl || !Number.isFinite(Number(cl.lat)) || !Number.isFinite(Number(cl.lng))) continue;
-        if (!isNightclubOpenNow(Boolean(cl.force_open))) continue;
-        const alertKey = `${cl.id}:${dayKey}:${cl.force_open ? "f" : "n"}`;
-        if (clubGlobalAlerted.has(alertKey)) continue;
-        clubGlobalAlerted.add(alertKey);
-        showNightclubGlobalAlert(cl);
-        break;
+      const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
+      updateLiveWarpPill(openClub);
+      if (openClub && state.player?.created) {
+        const dayKey = new Date().toISOString().slice(0, 10);
+        const alertKey = `${openClub.id}:${dayKey}:${openClub.force_open ? "f" : "n"}`;
+        if (!clubGlobalAlerted.has(alertKey)) {
+          clubGlobalAlerted.add(alertKey);
+          showNightclubGlobalAlert(openClub);
+        }
       }
     } catch (_) {}
   }
-  setTimeout(pollGlobalOpenNightclubs, 9000);
-  setInterval(pollGlobalOpenNightclubs, 25000);
+  setTimeout(pollGlobalOpenNightclubs, 2500);
+  setInterval(pollGlobalOpenNightclubs, 15000);
 
   // ---------- 🌍 글로벌 나이트클럽 목록 & 외부 유저 1클릭 워프 디렉토리 (v0.268) ----------
   async function openGlobalDirectory() {
