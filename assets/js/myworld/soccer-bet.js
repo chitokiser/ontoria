@@ -965,18 +965,19 @@ export function initSoccerLeague(ctx, bridge) {
           c.beginPath(); c.arc(px, py + 4, (1 - p.kickP) * 30 + 9, 0, Math.PI * 2); c.stroke();
         }
 
-        // 발밑 그림자 & 팀 글로우 링 (볼 소유자는 황금 링!)
+        // 발밑 접지 그림자 & FIFA 스타일 평면 발밑 링 (볼 소유자는 펄스 황금 링!)
         c.beginPath();
-        c.ellipse(px, py + 14, 15, 5.8, 0, 0, Math.PI * 2);
+        c.ellipse(px, py + 15, 11.5, 4.2, 0, 0, Math.PI * 2);
         c.fillStyle = "rgba(0,0,0,0.48)";
         c.fill();
         c.beginPath();
-        c.ellipse(px, py + 13, 16, 6.5, 0, 0, Math.PI * 2);
+        const ringPulse = p.isCarrier ? (1 + Math.sin(t * 10) * 0.1) : 1;
+        c.ellipse(px, py + 14.5, 12.5 * ringPulse, 4.8 * ringPulse, 0, 0, Math.PI * 2);
         c.strokeStyle = p.isCarrier ? "#fde047" : club.color;
-        c.lineWidth = p.isCarrier ? 3.0 : 2.1;
+        c.lineWidth = p.isCarrier ? 2.6 : 1.8;
         c.stroke();
 
-        // 캐릭터 스프라이트 (GK 다이빙 회전 / 킥 런지 · 46x46 선명 렌더)
+        // 캐릭터 스프라이트 (발밑 링 위에 생동감 있게 서 있는 자세 · 46x46)
         if (img && img.complete && img.naturalWidth > 0) {
           c.save();
           c.translate(px, py - bob);
@@ -986,7 +987,7 @@ export function initSoccerLeague(ctx, bridge) {
           c.scale(sc, sc);
           c.shadowColor = "rgba(0,0,0,0.45)";
           c.shadowBlur = 4;
-          c.drawImage(img, -23, -31, 46, 46);
+          c.drawImage(img, -23, -32, 46, 46);
           c.restore();
         } else {
           c.beginPath();
@@ -1527,7 +1528,7 @@ export function initSoccerLeague(ctx, bridge) {
               icon: L.divIcon({
                 className: "",
                 html: `<div class="soccer-map-p" style="--sc:${club.color};--sbg:${club.bg}"><span class="smp-ring"></span><img class="smp-img" src="${club.sprite}" alt="" /><em class="smp-num${pIdx === 0 ? " gk" : ""}">${numTxt}</em></div>`,
-                iconSize: [42, 42], iconAnchor: [21, 34]
+                iconSize: [46, 48], iconAnchor: [23, 44]
               })
             }).addTo(map);
             players.push(m);
