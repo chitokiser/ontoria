@@ -345,22 +345,23 @@ export function isAllyCombatUnit(type) {
 export function getGuardStats(guardStruct) {
   const lv = Math.max(1, Math.min(MAX_GUARD_LEVEL, Number(guardStruct?.level || 1)));
   const t = guardStruct?.type || "GUARD";
+  // v0.289: 공성장비·경비병 체력(방어력) 10배 상향
   if (t === "GUARD_AXE") {
-    return { level: lv, dmg: 225 + (lv - 1) * 95, maxHp: 1750 + (lv - 1) * 650, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2600 + lv * 1800, visualTier: 2 };
+    return { level: lv, dmg: 225 + (lv - 1) * 95, maxHp: 17500 + (lv - 1) * 6500, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2600 + lv * 1800, visualTier: 2 };
   }
   if (t === "GUARD_PALADIN") {
-    return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 2600 + (lv - 1) * 900, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 3200 + lv * 2000, visualTier: 3 };
+    return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 26000 + (lv - 1) * 9000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 3200 + lv * 2000, visualTier: 3 };
   }
   if (t === "MOBILE_CANNON") {
-    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 1800 + (lv - 1) * 600, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 4000 + lv * 2500, visualTier: 0 };
+    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 18000 + (lv - 1) * 6000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 4000 + lv * 2500, visualTier: 0 };
   }
   if (t === "CATAPULT") {
-    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 2200 + (lv - 1) * 700, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 5000 + lv * 3000, visualTier: 0 };
+    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 22000 + (lv - 1) * 7000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 5000 + lv * 3000, visualTier: 0 };
   }
   return {
     level: lv,
     dmg: 145 + (lv - 1) * 75,
-    maxHp: 1400 + (lv - 1) * 550,
+    maxHp: 14000 + (lv - 1) * 5500,
     upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2000 + lv * 1500,
     visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
   };
@@ -386,19 +387,20 @@ export function getCombatStructureStats(s) {
   if (isAllyCombatUnit(type)) {
     base = getGuardStats(s);
   } else if (type === "CANNON") {
+    // v0.289: 타워 체력(방어력) 10배 상향
     base = {
       level: lv,
       dmg: Math.round((spec.dmg || 220) * (1 + (lv - 1) * 0.28)),
-      maxHp: 16000 + (lv - 1) * 5500,
+      maxHp: 160000 + (lv - 1) * 55000,
       upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2800 + lv * 2000,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };
   } else {
-    // ARCHER tower
+    // ARCHER tower (v0.289: 체력 10배 상향)
     base = {
       level: lv,
       dmg: Math.round((spec.dmg || 110) * (1 + (lv - 1) * 0.28)),
-      maxHp: 12000 + (lv - 1) * 4200,
+      maxHp: 120000 + (lv - 1) * 42000,
       upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 2000 + lv * 1500,
       visualTier: lv >= 7 ? 3 : lv >= 4 ? 2 : 1
     };

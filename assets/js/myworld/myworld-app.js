@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.288";
 import { initWeatherFx } from "./weather-fx.js?v=0.283";
-import { initColosseumNightclub } from "./nightclub.js?v=0.282";
+import { initColosseumNightclub } from "./nightclub.js?v=0.289";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -110,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.288";
+} from "./territory-engine.js?v=0.289";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -181,10 +181,15 @@ const SFX = {
     playTone(940, 0.07, "sawtooth", 0.09, 0.015, 290);
   },
   arrow:     () => { playTone(320, 0.08, "triangle", 0.11, 0, 740); playTone(980, 0.09, "sine", 0.06, 0.04, 420); },
+  // ⚡ 정령탄 터지는 시원하고 짜릿한 폭발음 (서브펀치 + 크리스탈 파열 노이즈 + 상승 스파크 차임)
   soulshot:  () => {
-    playTone(880, 0.12, "sawtooth", 0.11, 0.0, 2200);
-    playTone(1760, 0.16, "triangle", 0.13, 0.03, 920);
-    playTone(2640, 0.14, "sine", 0.09, 0.06, 1320);
+    playTone(185,  0.14, "sine",     0.26, 0.00, 48);
+    playNoiseBurst(0.14, 3800, 0.9,  0.24, 0.00, "highpass");
+    playNoiseBurst(0.18, 1600, 1.2,  0.20, 0.01, "bandpass");
+    playTone(620,  0.11, "sawtooth", 0.14, 0.00, 2400);
+    playTone(1568, 0.18, "triangle", 0.16, 0.02, 2637);
+    playTone(2349, 0.20, "sine",     0.13, 0.045, 3520);
+    playTone(3136, 0.16, "sine",     0.10, 0.075, 4186);
   },
   // 초강력 묵직·시원한 치명타!
   crit:      () => {
@@ -696,7 +701,7 @@ export function initMyWorld() {
       }
       if (Array.isArray(raw.structures)) {
         raw.structures.forEach((s) => {
-          if (s.type === "ARCHER" || s.type === "CANNON") {
+          if (isUpgradeableCombatStructure(s.type)) {
             const st = getCombatStructureStats(s);
             if ((s.maxHp || 0) < st.maxHp) {
               const ratio = s.maxHp > 0 && s.hp !== undefined ? Math.min(1, s.hp / s.maxHp) : 1;
@@ -942,6 +947,17 @@ export function initMyWorld() {
           pubStructs.forEach((row) => {
             const inMyTerr = Boolean(state.territories[row.tile_key]?.ownerId === state.userId);
             if (!state.structures.some((x) => x.id === row.id || x.dbId === row.id)) {
+              const rLv = row.level || 1;
+              let rHp = row.hp || 1200;
+              let rMaxHp = row.max_hp || 1200;
+              if (isUpgradeableCombatStructure(row.struct_type)) {
+                const st = getCombatStructureStats({ type: row.struct_type, level: rLv });
+                if (rMaxHp < st.maxHp) {
+                  const ratio = rMaxHp > 0 ? Math.min(1, rHp / rMaxHp) : 1;
+                  rMaxHp = st.maxHp;
+                  rHp = Math.round(st.maxHp * ratio);
+                }
+              }
               state.structures.push({
                 id: row.id,
                 dbId: row.id,
@@ -950,9 +966,9 @@ export function initMyWorld() {
                 type: row.struct_type,
                 lat: row.lat,
                 lng: row.lng,
-                level: row.level || 1,
-                hp: row.hp || 1200,
-                maxHp: row.max_hp || 1200,
+                level: rLv,
+                hp: rHp,
+                maxHp: rMaxHp,
                 plantOrder: row.plant_order,
                 reserveMaxGp: row.reserve_max_gp,
                 reserveRemainGp: row.reserve_remain_gp,
@@ -13684,9 +13700,18 @@ export function initMyWorld() {
 
   function warpToGuildTerritory(tileKey, fallbackLat = null, fallbackLng = null, opts = {}) {
     const isSiegeRally = Boolean(opts?.isSiegeRally);
+    const isSiegeAlert = Boolean(opts?.isSiegeAlert || isSiegeRally);
     let lat = Number.isFinite(fallbackLat) ? fallbackLat : null;
     let lng = Number.isFinite(fallbackLng) ? fallbackLng : null;
     const terr = tileKey ? state.territories[tileKey] : null;
+    if (isSiegeAlert) {
+      const wsState = terr ? getTerritoryWarStatus(terr).state : "unknown";
+      const createdMs = opts?.createdAt ? new Date(opts.createdAt).getTime() : 0;
+      const expiredByAge = createdMs > 0 && (Date.now() - createdMs >= 40 * 60 * 1000);
+      if ((terr && wsState === "none") || expiredByAge) {
+        return notifyError("이미 종료된 공성전입니다. 무료 이동을 사용할 수 없습니다.");
+      }
+    }
     if (terr) {
       lat = terr.castleLat ?? terr.bounds?.centerLat ?? lat;
       lng = terr.castleLng ?? terr.bounds?.centerLng ?? lng;
@@ -13767,7 +13792,7 @@ export function initMyWorld() {
         <div style="padding:10px;border-radius:10px;background:rgba(6,78,59,0.28);border:1px solid rgba(16,185,129,0.45);margin-bottom:12px;">
           <div style="font-size:12px;font-weight:900;color:#a7f3d0;margin-bottom:4px;">🏰 새 길드(연맹) 창설</div>
           <div style="font-size:11px;color:#fde68a;margin-bottom:6px;line-height:1.45;">
-            ⚠️ 창설 조건: <strong>Lv.10 이상</strong> (현재 Lv.${state.player?.level || 1}) · <strong>점령 영지 5개 이상</strong> (현재 ${Object.values(state.territories).filter((t) => t.ownerId === state.userId).length}개) · <strong>💎 마정석 500개</strong> (보유 ${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)
+            ⚠️ 창설 조건: <strong>Lv.10 이상</strong> (현재 Lv.${state.player?.level || 1}) · <strong>💎 마정석 50,000개</strong> (보유 ${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)
           </div>
           <div style="display:flex;gap:6px;margin-bottom:6px;">
             <input id="guildNameInput" class="input-box" style="margin:0;flex:2;" maxlength="16" placeholder="길드 이름 (2~16자)" />
@@ -13782,7 +13807,7 @@ export function initMyWorld() {
               <option value="🦅">🦅</option>
               <option value="🔥">🔥</option>
             </select>
-            <button id="createGuildBtn" class="m-btn gold" type="button" style="margin:0;flex:1;">✨ 길드 창설 (💎500)</button>
+            <button id="createGuildBtn" class="m-btn gold" type="button" style="margin:0;flex:1;">✨ 길드 창설 (💎50,000)</button>
           </div>
         </div>
         <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px;">📜 모집 중인 길드 목록 (${(state.guildAllList || []).length}개)</div>
@@ -13791,11 +13816,9 @@ export function initMyWorld() {
 
       $("createGuildBtn")?.addEventListener("click", async () => {
         const myLv = Number(state.player?.level || 1);
-        const myTerrCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
         const myStones = Number(state.player?.consumables?.magicStone || 0);
         if (myLv < 10) return notifyError(`길드 창설은 레벨 10 이상만 가능합니다! (현재 Lv.${myLv})`);
-        if (myTerrCnt < 5) return notifyError(`길드 창설은 점령 영지 5개 이상 보유해야 가능합니다! (현재 ${myTerrCnt}개)`);
-        if (myStones < 500) return notifyError(`길드 창설에는 💎 마정석 500개가 필요합니다! (현재 보유: ${myStones.toLocaleString()}개)`);
+        if (myStones < 50000) return notifyError(`길드 창설에는 💎 마정석 50,000개가 필요합니다! (현재 보유: ${myStones.toLocaleString()}개)`);
 
         const name = ($("guildNameInput")?.value || "").trim();
         const tag = ($("guildTagInput")?.value || "").trim();
@@ -13809,12 +13832,12 @@ export function initMyWorld() {
           p_leader_name: state.player?.charName || "영주"
         });
         if (error || !data?.ok) return notifyError(data?.error || error?.message || "길드 창설 실패");
-        state.player.consumables.magicStone = Math.max(0, myStones - 500);
+        state.player.consumables.magicStone = Math.max(0, myStones - 50000);
         updateHUD();
         saveLocal();
         syncProfileToSupabase();
         SFX.conquer();
-        showBanner(`🤝 [${tag.toUpperCase()}] ${name} 길드가 창설되었습니다! (💎 마정석 -500개)`, 5000, "ok");
+        showBanner(`🤝 [${tag.toUpperCase()}] ${name} 길드가 창설되었습니다! (💎 마정석 -50,000개)`, 5000, "ok");
         await syncMyGuildState(true);
         renderGuildModal();
       });
@@ -13845,15 +13868,21 @@ export function initMyWorld() {
     const alertsHtml = recentAlerts.length > 0
       ? recentAlerts.map((a) => {
           const minsAgo = Math.max(0, Math.floor((now - new Date(a.created_at).getTime()) / 60000));
-          const isHot = minsAgo < 20;
+          const tInfo = a.tile_key ? state.territories[a.tile_key] : null;
+          const wsState = tInfo ? getTerritoryWarStatus(tInfo).state : "unknown";
+          const isActiveSiege = (tInfo ? wsState !== "none" : false) || (!tInfo && minsAgo < 40);
+          const isHot = isActiveSiege && minsAgo < 20;
           const isRally = String(a.message || "").includes("길드 공성 소환");
+          const actionHtml = isActiveSiege
+            ? `<button class="m-btn gold guild-warp-alert-btn" data-tk="${a.tile_key}" data-lat="${a.lat}" data-lng="${a.lng}" data-rally="${isRally ? "1" : "0"}" data-created="${a.created_at || ""}" data-label="${(a.defender_name || a.tile_key || "").replace(/"/g, "&quot;")}" type="button" style="width:auto;min-width:86px;margin:0;padding:6px 10px;font-size:11px;">${isRally ? "⚡ 수락·워프" : "🛡️ 방어 출동"}</button>`
+            : `<span style="font-size:10.5px;color:#64748b;font-weight:700;white-space:nowrap;padding:4px 8px;border-radius:8px;background:rgba(30,41,59,0.65);">종료됨</span>`;
           return `
             <div style="padding:8px 10px;border-radius:10px;background:${isHot ? (isRally ? "rgba(180,83,9,0.28)" : "rgba(185,28,28,0.28)") : "rgba(15,23,42,0.75)"};border:1px solid ${isHot ? (isRally ? "#facc15" : "#f87171") : "rgba(148,163,184,0.25)"};margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="font-size:11px;line-height:1.4;">
                 <div style="font-weight:900;color:${isHot ? (isRally ? "#fde047" : "#fca5a5") : "#cbd5e1"};">${isRally ? "⚔️ 공성 소환" : (isHot ? "🚨 긴급" : "📜 기록")} · ${minsAgo}분 전</div>
                 <div style="color:#e2e8f0;">${a.message || `${a.attacker_name} → ${a.defender_name} 성 공격`}</div>
               </div>
-              <button class="m-btn gold guild-warp-alert-btn" data-tk="${a.tile_key}" data-lat="${a.lat}" data-lng="${a.lng}" data-rally="${isRally ? "1" : "0"}" data-label="${(a.defender_name || a.tile_key || "").replace(/"/g, "&quot;")}" type="button" style="width:auto;min-width:86px;margin:0;padding:6px 10px;font-size:11px;">${isRally ? "⚡ 수락·워프" : "🛡️ 방어 출동"}</button>
+              ${actionHtml}
             </div>
           `;
         }).join("")
@@ -14028,6 +14057,8 @@ export function initMyWorld() {
       btn.addEventListener("click", () => {
         warpToGuildTerritory(btn.dataset.tk, Number(btn.dataset.lat), Number(btn.dataset.lng), {
           isSiegeRally: btn.dataset.rally === "1",
+          isSiegeAlert: true,
+          createdAt: btn.dataset.created || "",
           label: btn.dataset.label || ""
         });
       });

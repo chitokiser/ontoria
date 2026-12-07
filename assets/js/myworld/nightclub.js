@@ -1033,9 +1033,12 @@ export function initColosseumNightclub(ctx) {
       ownerId: club.owner_id
     };
     const isOpen = isNightclubOpenNow(Boolean(club.force_open) || adminForceOpen);
-    if (!isOpen || !sb) {
-      warpToGlobalClub?.(club, false);
-      openNightclubModal(clubStruct);
+    if (!isOpen) {
+      notifyError?.("🌙 나이트클럽 영업 시간(매일 22:00 ~ 06:00)이 아닙니다! 오픈 전에는 클럽 앞으로도 워프할 수 없습니다.");
+      return;
+    }
+    if (!sb) {
+      notifyError?.("⚠️ 로그인 후 나이트클럽에 워프·입장할 수 있습니다.");
       return;
     }
     try {
@@ -1078,8 +1081,11 @@ export function initColosseumNightclub(ctx) {
       showBanner(`🪩 클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 마정석 차감 · 남은 💎${state.player.consumables.magicStone.toLocaleString()})`, 4500, "ok");
       if (!djPlaying) playDjTrack(0);
     } catch (_) {
-      warpToGlobalClub?.(club, false);
-      openNightclubModal(clubStruct);
+      if (!isNightclubOpenNow(Boolean(club.force_open) || adminForceOpen)) {
+        notifyError?.("🌙 나이트클럽 오픈 전에는 워프할 수 없습니다.");
+        return;
+      }
+      notifyError?.("⚠️ 클럽 입장 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     }
   }
 
@@ -1229,7 +1235,10 @@ export function initColosseumNightclub(ctx) {
                 <span style="font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:900;background:${openNow ? "rgba(34,197,94,0.22)" : "rgba(100,116,139,0.25)"};color:${openNow ? "#86efac" : "#cbd5e1"};">${openNow ? "🟢 OPEN" : "🌙 22~06시"}</span><br>
                 <small>💰 자금풀 <b style="color:#fde047;">💎${Number(cl.prize_pool || 0).toLocaleString()}</b> · 누적 입장 ${Number(cl.total_entries || 0).toLocaleString()}명</small>
               </div>
-              <button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 입장 워프 (💎${NIGHTCLUB_ENTRY_STONES})</button>
+              ${openNow
+                ? `<button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 입장 워프 (💎${NIGHTCLUB_ENTRY_STONES})</button>`
+                : `<button class="m-mini" type="button" disabled style="opacity:0.5;cursor:not-allowed;border-color:rgba(148,163,184,0.35);color:#94a3b8;">🌙 오픈 전 (22시)</button>`
+              }
             </div>
           `;
         }).join("")}
