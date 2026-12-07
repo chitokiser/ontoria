@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
 import { initWeatherFx } from "./weather-fx.js?v=0.261";
-import { initColosseumNightclub } from "./nightclub.js?v=0.261";
+import { initColosseumNightclub } from "./nightclub.js?v=0.262";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6279,6 +6279,7 @@ export function initMyWorld() {
         state.pendingTarget = null;
         ensurePlayerMarker();
         playerMarker?.setLatLng?.([lat, lng]);
+        syncLiveMultiplayerPresence?.(true);
         try { map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
       },
       refreshLighting: () => weatherFx?.refresh?.()

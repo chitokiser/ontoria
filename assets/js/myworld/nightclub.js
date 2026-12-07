@@ -585,6 +585,7 @@ export function initColosseumNightclub(ctx) {
           <button class="m-mini${lightMode === "laser" ? " eq" : ""}" data-nc-light="laser" type="button">⚡ 레이저</button>
           <button class="m-mini${lightMode === "psychic" ? " eq" : ""}" data-nc-light="psychic" type="button">🌀 사이킥</button>
           <button class="m-mini${lightMode === "jupiter" ? " eq" : ""}" data-nc-light="jupiter" type="button">✨ 쥬피터</button>
+          ${me ? `<button class="m-mini" id="ncCenterStageBtn" type="button" style="border-color:#38bdf8;color:#7dd3fc;">🕺 무대 중앙</button>` : ""}
           ${state.isAdmin && adminForceOpen ? `<button class="m-mini" id="ncAdminCloseTestBtn" type="button" style="margin-left:auto;border-color:#f43f5e;color:#fda4af;">테스트 종료</button>` : ""}
         </div>
 
@@ -677,6 +678,16 @@ export function initColosseumNightclub(ctx) {
     if (forceBtn) forceBtn.onclick = () => { adminForceOpen = true; refreshLighting?.(); refreshAndRender(); };
     const closeTestBtn = $("ncAdminCloseTestBtn");
     if (closeTestBtn) closeTestBtn.onclick = () => { adminForceOpen = false; stopDjAudio(); refreshLighting?.(); refreshAndRender(); };
+    const centerBtn = $("ncCenterStageBtn");
+    if (centerBtn) {
+      centerBtn.onclick = () => {
+        if (!activeStruct) return;
+        const flLat = activeStruct.lat - (104 / 111320) * 0.14;
+        const flLng = activeStruct.lng;
+        movePlayerToClubFloor?.(flLat, flLng);
+        spawnBurst?.(flLat, flLng, "#38bdf8", 90);
+      };
+    }
 
     body.querySelectorAll("[data-nc-light]").forEach((b) => {
       b.onclick = () => {
