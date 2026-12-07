@@ -350,7 +350,11 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
   const sb = player._skillBuff && player._skillBuff.until > Date.now() ? player._skillBuff : null;
   const buffAtk = sb?.atk || 1;
   const buffDef = sb?.def || 1;
-  const finalAtk = Math.round(baseAtk * atkMult * buffAtk);
+  // ⛪ 성당의 축복 (5분간 공격력·방어력 1.2배 · v0.234)
+  const cathLeftMs = Math.max(0, Number(player.cathedralBlessingUntil || 0) - Date.now());
+  const cathedralBlessActive = cathLeftMs > 0;
+  const cathMult = cathedralBlessActive ? 1.2 : 1;
+  const finalAtk = Math.round(baseAtk * atkMult * buffAtk * cathMult);
 
   return {
     baseAtk: Math.round(baseAtk),
@@ -358,7 +362,7 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
     levelAtk,
     levelDmgMult,
     eqAtk,
-    def: Math.round(def * wm * buffDef),
+    def: Math.round(def * wm * buffDef * cathMult),
     baseDef: Math.round(def),
     atkMult,
     walkMult: wm,
@@ -367,7 +371,9 @@ export function calcDerivedStats(player, isGpsLocalBuff = false, walkMult = 1) {
     critChance,
     spellPower,
     isGpsLocalBuff,
-    skillBuff: sb
+    skillBuff: sb,
+    cathedralBlessActive,
+    cathedralBlessLeftMs: cathLeftMs
   };
 }
 

@@ -52,7 +52,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=skill3";
+} from "./rpg-system.js?v=0.234";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -103,8 +103,12 @@ import {
   applyConquest,
   buildStructureOnTile,
   calcIncomePerMinute,
-  seedRivalTerritory
-} from "./territory-engine.js?v=0.228";
+  seedRivalTerritory,
+  CATHEDRAL_DONATE_GOLD,
+  CATHEDRAL_TAX_RATE,
+  CATHEDRAL_BLESS_DURATION_MS,
+  CATHEDRAL_BLESS_MULT
+} from "./territory-engine.js?v=0.234";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -3643,8 +3647,8 @@ export function initMyWorld() {
     } else if (s.type === "CATHEDRAL") {
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.cathedral}" style="width:62px;height:62px;filter:drop-shadow(0 0 10px rgba(250,204,21,0.7));" alt="성당" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛪ 성당 (바르칸 소환)</div>
+          <img class="struct-img" src="${ASSETS.cathedral}" style="width:62px;height:62px;filter:drop-shadow(0 0 12px rgba(250,204,21,0.85));" alt="성당" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛪ 성당 (축복 · 바르칸)</div>
         </div>
       `;
       size = [68, 76];
@@ -3819,13 +3823,122 @@ export function initMyWorld() {
       return;
     }
 
-    if (s.ownerId === state.userId || inMyTerr) {
+    if (s.ownerId === state.userId || inMyTerr || s.type === "CATHEDRAL") {
       openStructureDetailModal(s);
       return;
     }
 
     const spec = STRUCTURE_SPECS[s.type];
     showBanner(`${spec.icon} ${spec.name} (타 유저 시설)`);
+  }
+
+  // ⛪ 성당 축복 신성한 빛기둥·황금 후광·입자 애니메이션 (v0.234)
+  function spawnCathedralBlessingVfx(lat, lng) {
+    try {
+      const pt = map.latLngToContainerPoint([lat, lng]);
+      const host = document.body;
+      // 1) 하늘에서 내려오는 신성한 황금 빛기둥
+      const beam = document.createElement("div");
+      beam.className = "vfx-cathedral-beam";
+      beam.style.left = `${pt.x}px`;
+      beam.style.top = `${pt.y}px`;
+      host.appendChild(beam);
+      setTimeout(() => beam.remove(), 1450);
+
+      // 2) 2연속 황금 축복 후광 파동
+      for (let i = 0; i < 2; i++) {
+        const halo = document.createElement("div");
+        halo.className = "vfx-cathedral-halo";
+        halo.style.left = `${pt.x}px`;
+        halo.style.top = `${pt.y}px`;
+        halo.style.animationDelay = `${i * 0.22}s`;
+        host.appendChild(halo);
+        setTimeout(() => halo.remove(), 1400 + i * 220);
+      }
+
+      // 3) 상승하는 성스러운 황금 십자가·별빛 파티클 14개
+      const icons = ["✦", "✧", "✨", "✟", "⭐"];
+      for (let i = 0; i < 14; i++) {
+        const sp = document.createElement("div");
+        sp.className = "vfx-cathedral-spark";
+        sp.textContent = icons[i % icons.length];
+        const dx = (Math.random() - 0.5) * 96;
+        const dy = -48 - Math.random() * 88;
+        sp.style.left = `${pt.x + (Math.random() - 0.5) * 44}px`;
+        sp.style.top = `${pt.y + (Math.random() - 0.5) * 20}px`;
+        sp.style.setProperty("--dx", `${dx.toFixed(0)}px`);
+        sp.style.setProperty("--dy", `${dy.toFixed(0)}px`);
+        sp.style.animationDelay = `${(i * 0.055).toFixed(2)}s`;
+        host.appendChild(sp);
+        setTimeout(() => sp.remove(), 1550);
+      }
+    } catch (_) {}
+    spawnBurst(lat, lng, "#fde047", 120);
+    floatText(lat, lng, "⛪ 성당의 축복! 5분간 공/방 ×1.2 ✨", "#fef08a");
+  }
+
+  let cathedralTaxClaiming = false;
+  async function claimCathedralTaxRevenue() {
+    if (!state.authenticated || !supabase || !state.player?.created || cathedralTaxClaiming) return;
+    cathedralTaxClaiming = true;
+    try {
+      const { data, error } = await supabase.rpc("myworld_claim_cathedral_tax");
+      if (!error && data?.ok && Number(data.total_tax || 0) > 0) {
+        const tax = Number(data.total_tax);
+        const cnt = Number(data.count || 1);
+        creditGp(tax);
+        SFX.coin();
+        showBanner(`⛪ 성당 기부 영지 세금(10%) +${tax.toLocaleString()} 골드 수령! (${cnt}건)`, 5000, "ok");
+        updateHUD();
+        saveLocal();
+      }
+    } catch (_) {
+    } finally {
+      cathedralTaxClaiming = false;
+    }
+  }
+
+  async function donateAtCathedral(s) {
+    if (!state.player?.created) return;
+    if (state.gpBalance < CATHEDRAL_DONATE_GOLD) {
+      notifyError(`골드가 부족합니다! (기부금: ${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
+      return;
+    }
+    const taxGold = Math.floor(CATHEDRAL_DONATE_GOLD * CATHEDRAL_TAX_RATE);
+    state.gpBalance -= CATHEDRAL_DONATE_GOLD;
+    queueGpDelta(-CATHEDRAL_DONATE_GOLD, "myworld_cathedral_donate", "성당 축복 기부 (5분 공/방 ×1.2)");
+    state.player.cathedralBlessingUntil = Date.now() + CATHEDRAL_BLESS_DURATION_MS;
+
+    $("structDetailModal")?.classList.remove("open");
+    SFX.enchantOk();
+    spawnCathedralBlessingVfx(state.pos.lat, state.pos.lng);
+    updatePlayerMarkerInPlace();
+    updateHUD();
+    saveLocal();
+
+    const terr = state.territories[s.tileKey];
+    const ownerId = terr?.ownerId || s.ownerId;
+    const ownerName = terr?.ownerName || "영주";
+    showBanner(`⛪ 성당에 ${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드 기부 완료! 5분간 공격력·방어력 ×${CATHEDRAL_BLESS_MULT} 축복 발동 (영지 세금 ${taxGold.toLocaleString()} 골드 → ${ownerName})`, 5500, "ok");
+
+    if (state.authenticated && supabase && ownerId && /^[0-9a-f-]{36}$/i.test(String(ownerId))) {
+      try {
+        await supabase.rpc("myworld_cathedral_donate", {
+          p_tile_key: s.tileKey,
+          p_owner_id: ownerId,
+          p_amount: CATHEDRAL_DONATE_GOLD,
+          p_donor_name: state.player.charName || ""
+        });
+        if (ownerId === state.userId) {
+          await claimCathedralTaxRevenue();
+        }
+      } catch (_) {}
+    } else if (ownerId === state.userId) {
+      // 오프라인/로컬 테스트 시에도 내 성당이면 세금 10% 즉시 귀속
+      creditGp(taxGold);
+      updateHUD();
+      saveLocal();
+    }
   }
 
   function openStructureDetailModal(s) {
@@ -3866,20 +3979,26 @@ export function initMyWorld() {
         </button>
       `;
     } else if (s.type === "CATHEDRAL") {
-      infoEl.innerHTML = `
-        <strong>⛪ 대성당 (영지 최고급 성소)</strong><br>
-        • 소유 효과: <strong>5일에 1회 💀 바르칸 군주 레이드 소환 가능</strong><br>
-        • 소환 비용: 💎 마정석 800개 · 유저당 레이드 입장료 <strong>16,000 골드</strong> 수익!
+      const terr = state.territories[s.tileKey];
+      const isMineCath = s.ownerId === state.userId || terr?.ownerId === state.userId;
+      const blessLeftSec = Math.max(0, Math.ceil((Number(state.player?.cathedralBlessingUntil || 0) - Date.now()) / 1000));
+      const blessTimerTxt = blessLeftSec > 0
+        ? `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.55);color:#fef08a;font-weight:800;">✨ 성당의 축복 적용 중! 남은 시간 ${Math.floor(blessLeftSec / 60)}분 ${String(blessLeftSec % 60).padStart(2, "0")}초 (공격력·방어력 ×1.2)</div>`
+        : "";
+      const taxGold = Math.floor(CATHEDRAL_DONATE_GOLD * CATHEDRAL_TAX_RATE);
+      infoHtml = `
+        <div><strong>⛪ 대성당 (${escapeHtml(terr?.ownerName || "영주")} 영지 성소)</strong></div>
+        <div style="margin-top:4px;">• <strong>🙏 성당 축복 기부:</strong> <strong style="color:#fde047;">${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드</strong> 기부 시 <strong>5분간 공격력 · 방어력 ×1.2 증가</strong> + 황금 축복 오라 발동!</div>
+        <div>• <strong>🏛️ 영지 세금(10%):</strong> 기부 수익의 10%(<strong style="color:#6ee7b7;">${taxGold.toLocaleString()} 골드</strong>)를 성당 영주가 획득합니다.</div>
+        ${isMineCath ? `<div>• <strong>💀 바르칸 군주 소환:</strong> 5일에 1회 소환 가능 (💎800 · 입장료 16,000 골드)</div>` : ""}
+        ${blessTimerTxt}
       `;
-      actionsEl.innerHTML = `
-        <button class="m-btn gold" id="openRaidFromCathedralBtn" type="button">💀 바르칸 군주 레이드 소환 열기</button>
+      actionsHtml += `
+        <button class="m-btn gold" id="donateCathedralBtn" type="button" ${state.gpBalance < CATHEDRAL_DONATE_GOLD ? "disabled" : ""}>
+          🙏 ${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드 기부 · 5분 축복 받기 (공/방 ×1.2)
+        </button>
+        ${isMineCath ? `<button class="m-btn" id="openRaidFromCathedralBtn" type="button" style="background:rgba(139,92,246,0.22);border:1px solid #a78bfa;color:#ddd6fe;">💀 바르칸 군주 레이드 소환 열기</button>` : ""}
       `;
-      setTimeout(() => {
-        $("openRaidFromCathedralBtn")?.addEventListener("click", () => {
-          $("structDetailModal")?.classList.remove("open");
-          openBossRaidModal();
-        });
-      }, 0);
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const terr = state.territories[s.tileKey];
@@ -3937,11 +4056,26 @@ export function initMyWorld() {
       infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} 골드/분</strong></div>`;
     }
 
-    actionsHtml += `<button class="m-btn" id="deleteStructBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🗑️ 시설물 삭제 (철거)</button>`;
+    const isOwnerStruct = s.ownerId === state.userId || Boolean(s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId);
+    if (isOwnerStruct) {
+      actionsHtml += `<button class="m-btn" id="deleteStructBtn" type="button" style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fca5a5;">🗑️ 시설물 삭제 (철거)</button>`;
+    }
 
     $("structDetailInfo").innerHTML = infoHtml;
     $("structDetailActions").innerHTML = actionsHtml;
     $("structDetailModal").classList.add("open");
+
+    const donateCathedralBtn = $("donateCathedralBtn");
+    if (donateCathedralBtn) {
+      donateCathedralBtn.onclick = () => donateAtCathedral(s);
+    }
+    const openRaidFromCathedralBtn = $("openRaidFromCathedralBtn");
+    if (openRaidFromCathedralBtn) {
+      openRaidFromCathedralBtn.onclick = () => {
+        $("structDetailModal")?.classList.remove("open");
+        openBossRaidModal();
+      };
+    }
 
     const harvestTreeBtn = $("harvestTreeBtn");
     if (harvestTreeBtn) {
@@ -6703,13 +6837,14 @@ export function initMyWorld() {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
       const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
       const mCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
+      const hasBless = Boolean(state.player?.cathedralBlessingUntil && state.player.cathedralBlessingUntil > Date.now());
       return L.divIcon({
         className: "",
         html: `
-          <div class="wm-marker" style="pointer-events:none;">
+          <div class="wm-marker${hasBless ? " blessed-aura" : ""}" style="pointer-events:none;">
             ${crownHtml}
             <img class="${mCls}" src="${mUrl}" alt="기마 발키리" />
-            <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
+            <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
           </div>
         `,
         iconSize: [72, 68],
@@ -6717,13 +6852,14 @@ export function initMyWorld() {
       });
     }
 
+    const hasBless = Boolean(state.player?.cathedralBlessingUntil && state.player.cathedralBlessingUntil > Date.now());
     return L.divIcon({
       className: "",
       html: `
-        <div class="wm-marker" style="pointer-events:none;">
+        <div class="wm-marker${hasBless ? " blessed-aura" : ""}" style="pointer-events:none;">
           ${crownHtml}
           <img class="wm-sprite-img" src="${url}" style="${/^(blob|data):/.test(url) ? "width:58px;height:58px;margin-top:-14px;" : "width:42px;height:42px;"}${flipStyle}${buffGlow}" alt="발키리" />
-          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}</div>
+          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
         </div>
       `,
       iconSize: [72, 62],
@@ -6795,6 +6931,7 @@ export function initMyWorld() {
       wm.classList.toggle("in-water", wade);
       wm.classList.toggle("in-water-ride", wade && mode === "mounted");
       wm.classList.toggle("in-water-deep", wade && state.pos.depth === "deep");
+      wm.classList.toggle("blessed-aura", Boolean(state.player?.cathedralBlessingUntil && state.player.cathedralBlessingUntil > Date.now()));
     }
     if (mode === "boat") {
       const bUrl = getBoatFrameUrl(state.pos.dir, animTick);
@@ -7008,8 +7145,10 @@ export function initMyWorld() {
     state.placementMode = { type: structType };
     document.body.classList.add("placing-mode");
     $("terrModal").classList.remove("open");
-    const stoneTag = needStones > 0 ? ` + 💎마정석 ${needStones}개` : "";
-    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${spec.costGp.toLocaleString()} 골드${stoneTag}] 내 영지 안 원하는 위치를 클릭하세요!`;
+    const costLabel = spec.costGp > 0
+      ? `${spec.costGp.toLocaleString()} 골드${needStones > 0 ? ` + 💎마정석 ${needStones.toLocaleString()}개` : ""}`
+      : `💎마정석 ${needStones.toLocaleString()}개`;
+    $("placeBarTxt").textContent = `📍 [${spec.icon} ${spec.name} · ${costLabel}] 내 영지 안 원하는 위치를 클릭하세요!`;
     $("placeBar").classList.add("open");
   }
 
@@ -8273,7 +8412,10 @@ export function initMyWorld() {
     flushGpDeltaToDb(false);
     const isHidden = Boolean(document.hidden);
     if (!isHidden) {
-      if (economyTickCount % 3 === 0) syncPublicTerritoriesAndAlerts(); // 30초 주기 (변경 시 Realtime 즉시 반영)
+      if (economyTickCount % 3 === 0) {
+        syncPublicTerritoriesAndAlerts(); // 30초 주기 (변경 시 Realtime 즉시 반영)
+        claimCathedralTaxRevenue(); // ⛪ 성당 기부 10% 영지 세금 자동 수령
+      }
       if (economyTickCount % 3 === 1) {
         syncWorldBossState(true);
         syncActiveWarDeclarations();
@@ -8355,6 +8497,16 @@ export function initMyWorld() {
 
     $("hudAtk").textContent = `⚔️${d.atk}${d.atkMult > 1 ? ` (${d.atkMult.toFixed(1).replace(/\.0$/, "")}x)` : ""} 🛡️${d.def}${d.walkMult > 1 ? ` (${d.walkMult.toFixed(1).replace(/\.0$/, "")}x)` : ""}`;
     $("hudTerrCount").textContent = `🏰 영지 ${ownedCount}개`;
+    const blessBadge = $("hudBlessBadge");
+    if (blessBadge) {
+      if (d.cathedralBlessActive) {
+        const sec = Math.max(1, Math.ceil((d.cathedralBlessLeftMs || 0) / 1000));
+        blessBadge.textContent = `⛪ 축복 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} · 공/방×1.2`;
+        blessBadge.style.display = "inline-flex";
+      } else {
+        blessBadge.style.display = "none";
+      }
+    }
 
     $("myGpVal").textContent = Math.floor(state.gpBalance).toLocaleString();
     $("incomeRateVal").textContent = `+${inc.gpPerMin} 골드/분 · 🌳${inc.treeCount} ⛏️${inc.mineCount} ⚓${inc.harborCount}`;
@@ -9795,7 +9947,7 @@ export function initMyWorld() {
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
               <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost}` : ""}`}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`)}</button>
           </div>
         `;
       }).join("");
