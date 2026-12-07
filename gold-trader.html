@@ -8,7 +8,7 @@
   <title>금 모의투자 | ONETORIA</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="stylesheet" href="./assets/css/style.css" />
-  <link rel="stylesheet" href="./assets/css/gold-trader.css?v=3" />
+  <link rel="stylesheet" href="./assets/css/gold-trader.css?v=4" />
 </head>
 <body class="gold-trader-page">
   <div class="bg-ambient"></div>
@@ -102,7 +102,7 @@
     <div class="terminal-grid">
       <section class="panel chart-panel" aria-labelledby="chartTitle">
         <div class="panel-heading chart-heading">
-          <div><h2 id="chartTitle">금 선물 1일봉 · GC=F</h2><span class="panel-subtitle" id="chartSubtitle">Yahoo Finance · 최근 1개월 실 OHLC</span></div>
+          <div><h2 id="chartTitle">금 선물 1일봉 · GC=F</h2><span class="panel-subtitle" id="chartSubtitle">Yahoo Finance · 지표 계산용 3개월 OHLC · 화면 최근 1개월</span></div>
           <div class="chart-controls">
             <div class="chart-control-group">
               <span class="chart-control-label">봉 간격</span>
@@ -126,9 +126,22 @@
             </div>
           </div>
         </div>
+        <div class="indicator-controls" role="group" aria-label="기술 지표 표시">
+          <label><input id="showBollinger" type="checkbox" checked /> 볼린저 밴드 (20, 2σ)</label>
+          <label><input id="showRsi" type="checkbox" checked /> RSI (14)</label>
+          <label><input id="showMacd" type="checkbox" checked /> MACD (12, 26, 9)</label>
+        </div>
         <div class="chart-price-line"><span id="chartPrice">캔들 데이터 불러오는 중…</span><span>USD / oz</span></div>
         <div class="chart-wrap"><canvas id="priceChart" aria-label="금 선물 캔들 차트"></canvas><div class="chart-empty" id="chartEmpty">실제 일봉 데이터를 불러오는 중…</div></div>
-        <p class="chart-footnote">캔들은 COMEX 금 선물 GC=F이며 XAU/USD 현물과 가격이 다를 수 있습니다. 4시간봉은 Yahoo Finance 1시간봉을 UTC 기준으로 집계합니다. 긴 조회 기간은 화면 표시를 위해 인접 봉을 묶어 그릴 수 있습니다.</p>
+        <section class="indicator-panel" id="rsiPanel" aria-labelledby="rsiTitle">
+          <div class="indicator-panel-heading"><strong id="rsiTitle">RSI (14)</strong><span id="rsiValue">—</span><small>70 초과 과매수 · 30 미만 과매도 참고</small></div>
+          <canvas id="rsiChart" aria-label="RSI 14 보조 지표 차트"></canvas>
+        </section>
+        <section class="indicator-panel" id="macdPanel" aria-labelledby="macdTitle">
+          <div class="indicator-panel-heading"><strong id="macdTitle">MACD (12, 26, 9)</strong><span id="macdValue">—</span><small>막대 Histogram · 청록 MACD · 노랑 Signal</small></div>
+          <canvas id="macdChart" aria-label="MACD 12 26 9 보조 지표 차트"></canvas>
+        </section>
+        <p class="chart-footnote">지표는 Yahoo Finance GC=F 종가로 계산합니다: 볼린저 밴드 SMA 20·±2σ, Wilder RSI 14, EMA MACD 12/26/9. 일봉은 지표 계산을 위해 3개월 데이터를 가져오며 화면 기본 표시는 최근 1개월입니다. 4시간봉은 1시간봉을 UTC 기준으로 집계합니다. 실제 XAU/USD 현물과 금 선물 가격은 다를 수 있습니다.</p>
       </section>
 
       <section class="panel order-panel" aria-labelledby="orderTitle">
@@ -213,6 +226,6 @@
       <p>실제 주문이 전송되지 않습니다. 스프레드·수수료·스왑은 사용자가 입력한 일반 모의 값이며 실제 브로커 체결·슬리피지와 다를 수 있습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
     </footer>
   </main>
-  <script src="./assets/js/gold-trader.js?v=4" defer></script>
+  <script src="./assets/js/gold-trader.js?v=5" defer></script>
 </body>
 </html>

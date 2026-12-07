@@ -4,7 +4,7 @@ const INTERVALS = {
   "30m": { upstream: "30m", cacheSeconds: 120 },
   "1h": { upstream: "60m", cacheSeconds: 180 },
   "4h": { upstream: "60m", cacheSeconds: 300 },
-  "1d": { upstream: "1d", cacheSeconds: 1800 }
+  "1d": { upstream: "1d", range: "3mo", cacheSeconds: 1800 }
 };
 
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
@@ -70,7 +70,7 @@ export default async (request) => {
 
   try {
     const upstreamUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF");
-    upstreamUrl.searchParams.set("range", "1mo");
+    upstreamUrl.searchParams.set("range", intervalConfig.range || "1mo");
     upstreamUrl.searchParams.set("interval", intervalConfig.upstream);
     const response = await fetch(upstreamUrl, {
       headers: { "User-Agent": "ONETORIA-Paper-Trading/1.0" },
@@ -95,6 +95,7 @@ export default async (request) => {
       instrument: "COMEX Gold Futures",
       interval,
       sourceInterval: intervalConfig.upstream,
+      sourceRange: intervalConfig.range || "1mo",
       source: "Yahoo Finance",
       candles
     }, intervalConfig.cacheSeconds);

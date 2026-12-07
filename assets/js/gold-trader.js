@@ -1075,6 +1075,8 @@
     $("chartTitle").textContent = `금 선물 ${intervalLabel}봉 · GC=F`;
     $("chartSubtitle").textContent = candleInterval === "4h"
       ? "Yahoo Finance · 최근 1개월 OHLC · 1시간봉 집계"
+      : candleInterval === "1d"
+        ? "Yahoo Finance · 지표 계산용 3개월 OHLC · 화면 최근 1개월"
       : `Yahoo Finance · 최근 1개월 ${intervalLabel} OHLC`;
     $("priceChart").setAttribute("aria-label", `최근 한 달 금 선물 ${intervalLabel} 캔들 차트`);
   }
@@ -1097,15 +1099,17 @@
         throw new Error("캔들 데이터 형식이 올바르지 않습니다.");
       }
       if (requestId !== candleRequestId) return;
-      candles = data.candles.filter((candle) =>
+      const sourceCandles = data.candles.filter((candle) =>
         candle && Number.isFinite(candle.time) &&
         [candle.open, candle.high, candle.low, candle.close].every((value) => Number.isFinite(value) && value > 0) &&
         candle.high >= Math.max(candle.open, candle.close) &&
         candle.low <= Math.min(candle.open, candle.close) &&
         candle.high >= candle.low
       ).sort((a, b) => a.time - b.time);
-      if (candles.length < 2) throw new Error("표시할 과거 캔들이 충분하지 않습니다.");
+      if (sourceCandles.length < 2) throw new Error("표시할 과거 캔들이 충분하지 않습니다.");
+      candles = calculateIndicators(sourceCandles);
       const lastCandle = candles[candles.length - 1];
+      const monthCandles = candles.filter((candle) => candle.time >= lastCandle.time - 30 * DAY_MS);
       const timestampOptions = interval === "1d"
         ? { year: "numeric", month: "2-digit", day: "2-digit" }
         : { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false };
@@ -1114,8 +1118,8 @@
         ...timestampOptions
       });
       $("chartPrice").textContent = `GC=F 최근 ${intervalLabel} 종가 ${priceFormat(lastCandle.close)} · ${lastUpdated} KST`;
-      $("sessionHigh").textContent = priceFormat(Math.max(...candles.map((candle) => candle.high)));
-      $("sessionLow").textContent = priceFormat(Math.min(...candles.map((candle) => candle.low)));
+      $("sessionHigh").textContent = priceFormat(Math.max(...monthCandles.map((candle) => candle.high)));
+      $("sessionLow").textContent = priceFormat(Math.min(...monthCandles.map((candle) => candle.low)));
       drawChart();
     } catch (error) {
       if (requestId !== candleRequestId) return;
@@ -1125,10 +1129,97 @@
         ? `${intervalLabel}봉 데이터 응답 시간 초과. 새로고침해 주세요.`
         : error.message;
       $("chartEmpty").classList.remove("hidden");
+      drawChart();
       console.error("금 선물 캔들 조회 실패", error);
     } finally {
       if (requestId === candleRequestId) refresh.disabled = false;
     }
+  }
+
+  function calculateEma(values, period) {
+    const result = Array(values.length).fill(null);
+    const firstIndex = values.findIndex((value) => Number.isFinite(value));
+    const seedEnd = firstIndex + period - 1;
+    if (firstIndex < 0 || seedEnd >= values.length) return result;
+    const seed = values.slice(firstIndex, seedEnd + 1);
+    if (!seed.every(Number.isFinite)) return result;
+    let previous = seed.reduce((total, value) => total + value, 0) / period;
+    result[seedEnd] = previous;
+    const smoothing = 2 / (period + 1);
+    for (let index = seedEnd + 1; index < values.length; index++) {
+      if (!Number.isFinite(values[index])) continue;
+      previous = values[index] * smoothing + previous * (1 - smoothing);
+      result[index] = previous;
+    }
+    return result;
+  }
+
+  function calculateIndicators(data) {
+    const period = 20;
+    const closes = data.map((candle) => candle.close);
+    const middle = Array(data.length).fill(null);
+    const upper = Array(data.length).fill(null);
+    const lower = Array(data.length).fill(null);
+    let sum = 0;
+    let sumSquares = 0;
+    for (let index = 0; index < closes.length; index++) {
+      sum += closes[index];
+      sumSquares += closes[index] * closes[index];
+      if (index >= period) {
+        sum -= closes[index - period];
+        sumSquares -= closes[index - period] * closes[index - period];
+      }
+      if (index < period - 1) continue;
+      const average = sum / period;
+      const deviation = Math.sqrt(Math.max(0, sumSquares / period - average * average));
+      middle[index] = average;
+      upper[index] = average + 2 * deviation;
+      lower[index] = average - 2 * deviation;
+    }
+
+    const rsi = Array(data.length).fill(null);
+    if (data.length > 14) {
+      let averageGain = 0;
+      let averageLoss = 0;
+      for (let index = 1; index <= 14; index++) {
+        const change = closes[index] - closes[index - 1];
+        averageGain += Math.max(change, 0);
+        averageLoss += Math.max(-change, 0);
+      }
+      averageGain /= 14;
+      averageLoss /= 14;
+      const rsiValue = () => averageLoss === 0
+        ? averageGain === 0 ? 50 : 100
+        : 100 - 100 / (1 + averageGain / averageLoss);
+      rsi[14] = rsiValue();
+      for (let index = 15; index < data.length; index++) {
+        const change = closes[index] - closes[index - 1];
+        averageGain = (averageGain * 13 + Math.max(change, 0)) / 14;
+        averageLoss = (averageLoss * 13 + Math.max(-change, 0)) / 14;
+        rsi[index] = rsiValue();
+      }
+    }
+
+    const fastEma = calculateEma(closes, 12);
+    const slowEma = calculateEma(closes, 26);
+    const macd = closes.map((_, index) =>
+      Number.isFinite(fastEma[index]) && Number.isFinite(slowEma[index])
+        ? fastEma[index] - slowEma[index]
+        : null
+    );
+    const signal = calculateEma(macd, 9);
+    return data.map((candle, index) => ({
+      ...candle,
+      bbMiddle: middle[index],
+      bbUpper: upper[index],
+      bbLower: lower[index],
+      rsi: rsi[index],
+      macd: macd[index],
+      macdSignal: signal[index],
+      macdHistogram: Number.isFinite(macd[index]) && Number.isFinite(signal[index])
+        ? macd[index] - signal[index]
+        : null
+    }));
   }
 
   function compressCandlesForDisplay(data, maxCount) {
@@ -1142,7 +1233,14 @@
         open: group[0].open,
         high: Math.max(...group.map((candle) => candle.high)),
         low: Math.min(...group.map((candle) => candle.low)),
-        close: group[group.length - 1].close
+        close: group[group.length - 1].close,
+        bbMiddle: group[group.length - 1].bbMiddle,
+        bbUpper: group[group.length - 1].bbUpper,
+        bbLower: group[group.length - 1].bbLower,
+        rsi: group[group.length - 1].rsi,
+        macd: group[group.length - 1].macd,
+        macdSignal: group[group.length - 1].macdSignal,
+        macdHistogram: group[group.length - 1].macdHistogram
       });
     }
     return compressed;
@@ -1153,6 +1251,141 @@
       ? { hour: "2-digit", minute: "2-digit", hour12: false }
       : { month: "2-digit", day: "2-digit" };
     return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", ...options });
+  }
+
+  function prepareChartCanvas(id) {
+    const canvas = $(id);
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * ratio);
+    canvas.height = Math.round(rect.height * ratio);
+    const context = canvas.getContext("2d");
+    context.scale(ratio, ratio);
+    return { context, width: rect.width, height: rect.height };
+  }
+
+  function drawIndicatorSeries(context, data, key, x, y, color, lineWidth, dash = []) {
+    let started = false;
+    context.beginPath();
+    data.forEach((candle, index) => {
+      if (!Number.isFinite(candle[key])) {
+        started = false;
+        return;
+      }
+      if (started) context.lineTo(x(index), y(candle[key]));
+      else {
+        context.moveTo(x(index), y(candle[key]));
+        started = true;
+      }
+    });
+    context.strokeStyle = color;
+    context.lineWidth = lineWidth;
+    context.setLineDash(dash);
+    context.stroke();
+    context.setLineDash([]);
+  }
+
+  function drawBollingerBands(context, data, x, y) {
+    if (!$("showBollinger").checked) return;
+    const first = data.findIndex((candle) =>
+      Number.isFinite(candle.bbUpper) && Number.isFinite(candle.bbLower)
+    );
+    if (first < 0) return;
+    context.beginPath();
+    for (let index = first; index < data.length; index++) {
+      const method = index === first ? "moveTo" : "lineTo";
+      context[method](x(index), y(data[index].bbUpper));
+    }
+    for (let index = data.length - 1; index >= first; index--) {
+      context.lineTo(x(index), y(data[index].bbLower));
+    }
+    context.closePath();
+    context.fillStyle = "rgba(167,139,250,.10)";
+    context.fill();
+    drawIndicatorSeries(context, data, "bbUpper", x, y, "#a78bfa", 1.2);
+    drawIndicatorSeries(context, data, "bbMiddle", x, y, "rgba(196,181,253,.8)", 1, [4, 3]);
+    drawIndicatorSeries(context, data, "bbLower", x, y, "#a78bfa", 1.2);
+  }
+
+  function drawRsiChart(data) {
+    const panel = $("rsiPanel");
+    panel.hidden = !$("showRsi").checked;
+    const latestRsi = data[data.length - 1]?.rsi;
+    $("rsiValue").textContent = Number.isFinite(latestRsi) ? `현재 ${latestRsi.toFixed(1)}` : "데이터 부족 (14봉 필요)";
+    if (panel.hidden) return;
+    const chart = prepareChartCanvas("rsiChart");
+    if (!chart) return;
+    const { context, width, height } = chart;
+    const padding = { top: 8, right: 12, bottom: 8, left: 38 };
+    const plotWidth = width - padding.left - padding.right;
+    const plotHeight = height - padding.top - padding.bottom;
+    const x = (index) => padding.left + (index + 0.5) * plotWidth / Math.max(data.length, 1);
+    const y = (value) => padding.top + (100 - value) * plotHeight / 100;
+    context.font = "10px 'JetBrains Mono', monospace";
+    context.textAlign = "right";
+    for (const level of [0, 30, 50, 70, 100]) {
+      const lineY = y(level);
+      context.beginPath();
+      context.moveTo(padding.left, lineY);
+      context.lineTo(width - padding.right, lineY);
+      context.strokeStyle = level === 30 || level === 70 ? "rgba(251,191,36,.42)" : "rgba(148,163,184,.14)";
+      context.setLineDash(level === 30 || level === 70 ? [4, 3] : []);
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = "#8190a6";
+      context.fillText(String(level), padding.left - 5, lineY + 3);
+    }
+    drawIndicatorSeries(context, data, "rsi", x, y, "#38bdf8", 1.6);
+  }
+
+  function drawMacdChart(data) {
+    const panel = $("macdPanel");
+    panel.hidden = !$("showMacd").checked;
+    const latest = data[data.length - 1];
+    $("macdValue").textContent = Number.isFinite(latest?.macd) && Number.isFinite(latest?.macdSignal)
+      ? `MACD ${latest.macd.toFixed(2)} · Signal ${latest.macdSignal.toFixed(2)}`
+      : "데이터 부족 (34봉 필요)";
+    if (panel.hidden) return;
+    const chart = prepareChartCanvas("macdChart");
+    if (!chart) return;
+    const { context, width, height } = chart;
+    const padding = { top: 8, right: 12, bottom: 8, left: 48 };
+    const plotWidth = width - padding.left - padding.right;
+    const plotHeight = height - padding.top - padding.bottom;
+    const values = data.flatMap((candle) => [candle.macd, candle.macdSignal, candle.macdHistogram])
+      .filter(Number.isFinite);
+    const maxAbs = Math.max(0.01, ...values.map((value) => Math.abs(value))) * 1.12;
+    const x = (index) => padding.left + (index + 0.5) * plotWidth / Math.max(data.length, 1);
+    const y = (value) => padding.top + (maxAbs - value) * plotHeight / (2 * maxAbs);
+    context.font = "10px 'JetBrains Mono', monospace";
+    context.textAlign = "right";
+    for (const fraction of [-1, 0, 1]) {
+      const value = maxAbs * fraction;
+      const lineY = y(value);
+      context.beginPath();
+      context.moveTo(padding.left, lineY);
+      context.lineTo(width - padding.right, lineY);
+      context.strokeStyle = fraction === 0 ? "rgba(148,163,184,.36)" : "rgba(148,163,184,.14)";
+      context.stroke();
+      context.fillStyle = "#8190a6";
+      context.fillText(value.toFixed(2), padding.left - 5, lineY + 3);
+    }
+    const barWidth = Math.max(1, plotWidth / Math.max(data.length, 1) * 0.55);
+    data.forEach((candle, index) => {
+      if (!Number.isFinite(candle.macdHistogram)) return;
+      const zero = y(0);
+      const valueY = y(candle.macdHistogram);
+      context.fillStyle = candle.macdHistogram >= 0 ? "rgba(52,211,153,.65)" : "rgba(251,113,133,.65)";
+      context.fillRect(x(index) - barWidth / 2, Math.min(zero, valueY), barWidth, Math.max(1, Math.abs(zero - valueY)));
+    });
+    drawIndicatorSeries(context, data, "macd", x, y, "#38bdf8", 1.5);
+    drawIndicatorSeries(context, data, "macdSignal", x, y, "#fbbf24", 1.2);
+  }
+
+  function drawIndicatorPanels(data) {
+    drawRsiChart(data);
+    drawMacdChart(data);
   }
 
   function drawChart() {
@@ -1169,12 +1402,21 @@
     const visibleCandles = candles.filter((candle) => candle.time >= rangeStart);
     const empty = $("chartEmpty");
     empty.classList.toggle("hidden", visibleCandles.length > 0);
-    if (!visibleCandles.length) return;
+    if (!visibleCandles.length) {
+      drawIndicatorPanels([]);
+      return;
+    }
     const width = rect.width;
     const height = rect.height;
     const padding = { top: 16, right: 68, bottom: 24, left: 8 };
-    const low = Math.min(...visibleCandles.map((candle) => candle.low));
-    const high = Math.max(...visibleCandles.map((candle) => candle.high));
+    const includeBollinger = $("showBollinger").checked;
+    const chartValues = visibleCandles.flatMap((candle) =>
+      includeBollinger
+        ? [candle.low, candle.high, candle.bbLower, candle.bbUpper].filter(Number.isFinite)
+        : [candle.low, candle.high]
+    );
+    const low = Math.min(...chartValues);
+    const high = Math.max(...chartValues);
     const spread = Math.max(high - low, high * 0.00015);
     const chartLow = low - spread * 0.08;
     const chartHigh = high + spread * 0.08;
@@ -1196,6 +1438,7 @@
       context.fillStyle = "#8190a6";
       context.fillText(priceFormat(label), width - 5, lineY + 4);
     }
+    drawBollingerBands(context, displayCandles, x, y);
     const candleWidth = Math.max(1, Math.min(14, plotWidth / displayCandles.length * 0.62));
     displayCandles.forEach((candle, index) => {
       const centerX = x(index);
@@ -1222,6 +1465,7 @@
       const candle = displayCandles[index];
       context.fillText(formatChartTime(candle.time), x(index), height - 7);
     }
+    drawIndicatorPanels(displayCandles);
   }
 
   $("buyButton").addEventListener("click", () => placeOrder("buy"));
@@ -1240,6 +1484,9 @@
   });
   $("refreshQuote").addEventListener("click", loadQuote);
   $("refreshCandles").addEventListener("click", loadCandles);
+  $("showBollinger").addEventListener("change", drawChart);
+  $("showRsi").addEventListener("change", drawChart);
+  $("showMacd").addEventListener("change", drawChart);
   $("quantity").addEventListener("input", updateOrderEstimate);
   $("leverage").addEventListener("change", updateOrderEstimate);
   document.querySelectorAll("[data-qty-step]").forEach((button) => {
@@ -1298,6 +1545,7 @@
 
   renderBrokerSettings();
   updateOrderTypeUi();
+  updateChartHeading();
   render();
   saveAccount();
   initializeFunding();
