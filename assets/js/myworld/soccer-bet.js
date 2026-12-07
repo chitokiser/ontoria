@@ -1183,11 +1183,31 @@ export function initSoccerLeague(ctx, bridge) {
     const isDemo = Boolean(isAdminUser && demoState && demoState.stadiumId === st.id && !isLive);
     const showCanvas = isLive || isDemo;
 
+    const relayJackpot = Number(st.jackpot || 0);
+    const combinedJackpot = relayJackpot + jackpot;
+    const soccerHistRows = hist.map((h) => {
+      const hc = CLUB_MAP[h.home_team], ac = CLUB_MAP[h.away_team];
+      const resBadge = h.outcome === 0
+        ? `<span class="ht-home">🏠 홈 승</span>`
+        : h.outcome === 1
+          ? `<span class="ht-draw">🤝 무승부</span>`
+          : `<span class="ht-away">✈️ 원정 승</span>`;
+      const winCnt = Number(h.winners_count || 0);
+      const poolAmt = Number(h.total_pool || 0);
+      return `<tr>
+        <td>#${Number(h.match_no) % 10000}</td>
+        <td>${hc?.emoji || ""}${esc(hc?.short || h.home_team)} vs ${ac?.emoji || ""}${esc(ac?.short || h.away_team)}</td>
+        <td><b>${h.home_goals} : ${h.away_goals}</b></td>
+        <td>${resBadge}</td>
+        <td>💎${poolAmt.toLocaleString()}<br><small>${winCnt > 0 ? `<span class="ht-ok">${winCnt}명 적중</span>` : `<span class="ht-carry">이월</span>`}</small></td>
+      </tr>`;
+    }).join("");
+
     body.innerHTML = `
       ${tabBarHtml}
       <div class="relay-top">
         <div><strong>⚽ 마이월드 사커리그</strong><br><small>${esc(st.name)} · 매 1시간 정각 킥오프 · 전반 1분 / 휴식 15초 / 후반 1분 · 영주 세금 10%</small></div>
-        <div class="relay-jack">💰 사커 이월<br><b>💎${jackpot.toLocaleString()}</b></div>
+        <div class="relay-jack">💰 통합 이월 풀<br><b>💎${combinedJackpot.toLocaleString()}</b><small style="display:block;font-size:10px;color:#fde68a;margin-top:1px;">🏃${relayJackpot.toLocaleString()} + ⚽${jackpot.toLocaleString()}</small></div>
       </div>
 
       <div class="soccer-matchup-box">
@@ -1241,10 +1261,7 @@ export function initSoccerLeague(ctx, bridge) {
         </table>
       </div>
 
-      ${hist.length ? `<div class="info-box"><strong>최근 경기 결과</strong><div class="relay-hist">${hist.map((h) => {
-        const hc = CLUB_MAP[h.home_team], ac = CLUB_MAP[h.away_team];
-        return `<span>#${h.match_no % 10000} ${hc?.emoji || ""}${h.home_goals}:${h.away_goals}${ac?.emoji || ""}</span>`;
-      }).join("")}</div></div>` : ""}
+      ${hist.length ? `<div class="info-box"><strong>📊 최근 사커리그 경기 결과</strong><table class="hist-table"><thead><tr><th>라운드</th><th>매치업</th><th>스코어</th><th>결과</th><th>풀 / 적중</th></tr></thead><tbody>${soccerHistRows}</tbody></table></div>` : `<div class="info-box" style="text-align:center;font-size:11.5px;color:#94a3b8;">아직 종료된 사커리그 경기 기록이 없습니다. 매시 정각 킥오프 후 표에 기록됩니다!</div>`}
     `;
 
     const demoStartBtn = $("soccerDemoStartBtn");
