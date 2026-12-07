@@ -613,7 +613,8 @@ export function initSoccerLeague(ctx, bridge) {
       return `<tr${isPlay ? ' class="sc-playing"' : ""}><td>${idx + 1}</td><td>${t.emoji} ${esc(t.name)}</td><td>${t.wins}승 ${t.draws}무 ${t.losses}패</td><td>${gd >= 0 ? `+${gd}` : gd}</td><td><b>${pts}</b></td></tr>`;
     }).join("");
 
-    const isDemo = Boolean(demoState && demoState.stadiumId === st.id && !isLive);
+    const isAdminUser = Boolean(state.isAdmin);
+    const isDemo = Boolean(isAdminUser && demoState && demoState.stadiumId === st.id && !isLive);
     const showCanvas = isLive || isDemo;
 
     body.innerHTML = `
@@ -651,11 +652,11 @@ export function initSoccerLeague(ctx, bridge) {
         </div>` : ""}
         <canvas id="soccerCanvas" width="560" height="250"></canvas>
         <div id="soccerComm" class="relay-comm"></div>
-      ` : `
+      ` : isAdminUser ? `
         <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <button class="m-btn gold" id="soccerDemoStartBtn" type="button" style="flex:1;margin:0;">🎬 축구 애니메이션 미리보기 (시범 경기)</button>
+          <button class="m-btn gold" id="soccerDemoStartBtn" type="button" style="flex:1;margin:0;">🎬 [관리자] 축구 애니메이션 미리보기 (시범 경기)</button>
         </div>
-      `}
+      ` : ""}
       ${!isLive ? `
         <div class="info-box" style="font-size:12px;">
           ${canBet
