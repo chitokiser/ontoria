@@ -308,11 +308,43 @@ export function initWeatherFx({ state, showBanner }) {
     else applyVisuals();
   }, 5 * 60 * 1000);
 
+  const ADMIN_PRESETS = {
+    day:   { kind: "clear", label: "맑음(낮)", iconDay: "☀️", iconNight: "🌙", phase: "day",   temp: 24 },
+    dawn:  { kind: "clear", label: "새벽",     iconDay: "🌅", iconNight: "🌅", phase: "dawn",  temp: 18 },
+    dusk:  { kind: "clear", label: "노을",     iconDay: "🌇", iconNight: "🌇", phase: "dusk",  temp: 21 },
+    night: { kind: "clear", label: "밤하늘",   iconDay: "🌙", iconNight: "🌙", phase: "night", temp: 15 },
+    rain:  { kind: "rain",  label: "비",       iconDay: "🌧️", iconNight: "🌧️", phase: "day",   temp: 18 },
+    snow:  { kind: "snow",  label: "눈",       iconDay: "❄️", iconNight: "❄️", phase: "night", temp: -2 },
+    fog:   { kind: "fog",   label: "안개",     iconDay: "🌫️", iconNight: "🌫️", phase: "dawn",  temp: 12 },
+    storm: { kind: "storm", label: "뇌우",     iconDay: "⛈️", iconNight: "⛈️", phase: "night", temp: 17 }
+  };
+
+  function setAdminPreset(key) {
+    if (!state?.isAdmin) return;
+    if (!key || key === "reset") {
+      adminPreviewIdx = -1;
+      enabled = true;
+      localStorage.setItem(PREF_KEY, "on");
+      showBanner?.("🌦️ 실제 지역 날씨·밤낮으로 복귀했습니다.", 2800, "ok");
+      fetchWeatherAt(state?.pos?.lat, state?.pos?.lng, true);
+      return;
+    }
+    const p = ADMIN_PRESETS[key];
+    if (!p) return;
+    enabled = true;
+    localStorage.setItem(PREF_KEY, "on");
+    adminPreviewIdx = 1;
+    weather = { ...weather, ...p };
+    applyVisuals();
+    showBanner?.(`🌦️ [관리자 날씨 테스트] ${p.label} 적용됨`, 3000, "ok");
+  }
+
   applyVisuals();
   return {
     updatePosition: (lat, lng) => {
       if (adminPreviewIdx >= 0) return;
       fetchWeatherAt(lat, lng, false);
-    }
+    },
+    setAdminPreset
   };
 }

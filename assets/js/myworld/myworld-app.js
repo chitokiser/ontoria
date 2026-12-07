@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.244";
-import { initWeatherFx } from "./weather-fx.js?v=0.245";
+import { initWeatherFx } from "./weather-fx.js?v=0.246";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -10079,6 +10079,20 @@ export function initMyWorld() {
                 <button class="m-btn" id="adminGrantRareGearBtn" type="button" style="flex:1;margin-top:0;background:rgba(168,85,247,0.25);border:1px solid #c084fc;color:#f3e8ff;">👑 희귀 16종 장비 전체 지급</button>
                 <button class="m-btn" id="adminOpenRareNpcBtn" type="button" style="flex:1;margin-top:0;background:rgba(219,39,119,0.22);border:1px solid #f472b6;color:#fce7f3;">🧙‍♂️ 희귀 상인 상점 열기</button>
               </div>
+              <div style="margin-bottom:8px;padding:7px 8px;border-radius:10px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);">
+                <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:5px;">🌦️ [ADMIN] 밤낮 · 날씨 즉시 테스트</div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                  <button class="m-mini" data-admin-weather="day" type="button">☀️ 낮</button>
+                  <button class="m-mini" data-admin-weather="dawn" type="button">🌅 새벽</button>
+                  <button class="m-mini" data-admin-weather="dusk" type="button">🌇 노을</button>
+                  <button class="m-mini" data-admin-weather="night" type="button">🌙 밤</button>
+                  <button class="m-mini" data-admin-weather="rain" type="button">🌧️ 비</button>
+                  <button class="m-mini" data-admin-weather="snow" type="button">❄️ 눈</button>
+                  <button class="m-mini" data-admin-weather="fog" type="button">🌫️ 안개</button>
+                  <button class="m-mini" data-admin-weather="storm" type="button">⛈️ 뇌우</button>
+                  <button class="m-mini" data-admin-weather="reset" type="button" style="border-color:#4ade80;color:#86efac;">🔄 실제 날씨</button>
+                </div>
+              </div>
               ${allOwned.map((t) => {
                 const tMeta = TERRAIN_META[t.terrainType || "LAND"];
                 return `
@@ -10412,6 +10426,13 @@ export function initMyWorld() {
       };
     }
 
+    $("empireList").querySelectorAll("[data-admin-weather]").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.adminWeather;
+        $("empireModal")?.classList.remove("open");
+        weatherFx?.setAdminPreset?.(key);
+      };
+    });
     $("empireList").querySelectorAll("[data-jump]").forEach((btn) => {
       btn.onclick = () => {
         const t = state.territories[btn.dataset.jump];
