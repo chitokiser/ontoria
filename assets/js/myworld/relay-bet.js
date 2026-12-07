@@ -533,22 +533,138 @@ export function initRelayStadium(ctx) {
     } catch (_) {}
   }
 
-  function teamCardHtml(team, pools, totalPool, jackpot, mineBets, canBet) {
+  // ---------- 실시간 배당률 계산 · 변동 감지 · 5배↑ 고배당 글로벌 알림 (v0.233) ----------
+  const prevOddsMap = new Map(); // `${stId}:${raceNo}:${teamIdx}` -> number
+  const highOddsAlerted = new Set(); // `${stId}:${raceNo}:${phase}` (중복 알림 방지)
+
+  function computeRelayOdds(pools, jackpot) {
+    const totalPool = (pools || []).reduce((a, p) => a + Number(p?.pool || 0), 0);
+    const seed = Math.floor(Number(jackpot || 0) / 4);
+    const prize = Math.floor(totalPool * 0.9) + seed * 4;
+    const byTeam = [0, 1, 2, 3].map((i) => {
+      const pool = Number(pools?.[i]?.pool || 0);
+      const odds = pool + seed > 0 ? prize / (pool + seed) : null;
+      return { pool, seed, odds };
+    });
+    return { totalPool, seed, prize, byTeam };
+  }
+
+  function showHighOddsGlobalAlert(st, raceNo, highTeams, isLocked, betCloseIn) {
+    const box = $("relayAlert");
+    if (!box || !highTeams.length) return;
+    const summary = highTeams.map((h) => `${h.team.emoji} ${escapeHtml(h.team.name)} <b>×${h.odds.toFixed(2)}</b>`).join(" · ");
+    const timeTxt = isLocked
+      ? "🔒 확정 배당률 발표! 지금 바로 생중계를 확인하세요"
+      : `⏰ 응원 마감까지 ${fmtMS(betCloseIn)} · 지금 바로 고배당 팀에 응원하세요!`;
+    box.classList.add("high-odds");
+    box.innerHTML = `<div class="ra-title">🔥 [5배↑ 고배당 찬스!] ${escapeHtml(st.name)} 제 ${raceNo % 10000}경기</div>
+      <div class="ra-sub">${summary}<br><span style="color:#fde68a;">${timeTxt}</span></div>
+      <div class="ra-btns">
+        <button type="button" data-ra="bet" style="background:#f59e0b;color:#111;font-weight:900;">📣 바로 응원하러 가기</button>
+        <button type="button" data-ra="warp">📺 경기장 워프</button>
+        <button type="button" data-ra="close">✕</button>
+      </div>`;
+    box.classList.add("show");
+    box.querySelector('[data-ra="bet"]')?.addEventListener("click", () => { box.classList.remove("show", "high-odds"); openRelayModal(st.id); });
+    box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => { box.classList.remove("high-odds"); warpToStadium(st); });
+    box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
+    clearTimeout(box._hideT);
+    box._hideT = setTimeout(() => box.classList.remove("show", "high-odds"), 18000);
+    ctx.SFX.alarm?.();
+  }
+
+  function checkHighOddsAndAlert(st, raceNo, pools, jackpot, isLocked, betCloseIn = 0) {
+    if (!st || !st.active) return;
+    const { totalPool, byTeam } = computeRelayOdds(pools, jackpot);
+    if (totalPool <= 0 && Number(jackpot || 0) <= 0) return;
+    const teams = relayTeams(st.id, raceNo);
+    const highTeams = teams
+      .map((team, idx) => ({ team, odds: byTeam[idx]?.odds }))
+      .filter((x) => x.odds != null && x.odds >= 5.0);
+    if (!highTeams.length) return;
+    const key = `${st.id}:${raceNo}:${isLocked ? "locked" : "pre"}:${highTeams.map((x) => x.team.idx).join(",")}`;
+    if (highOddsAlerted.has(key)) return;
+    highOddsAlerted.add(key);
+    if (highOddsAlerted.size > 60) highOddsAlerted.delete(highOddsAlerted.keys().next().value);
+    showHighOddsGlobalAlert(st, raceNo, highTeams, isLocked, betCloseIn);
+  }
+
+  function teamCardHtml(team, pools, totalPool, jackpot, mineBets, canBet, isLocked = false, stId = "", raceNo = 0) {
     const pool = Number(pools?.[team.idx]?.pool || 0);
-    // v0.217: 이월 상금을 시스템이 4팀에 균등 응원(세금 없음) → 배당 = 상금 풀 ÷ (유저 응원금 + 시스템 몫)
     const seed = Math.floor(Number(jackpot || 0) / 4);
     const prize = Math.floor(totalPool * 0.9) + seed * 4;
     const odds = pool + seed > 0 ? prize / (pool + seed) : null;
     const mine = mineBets.filter((b) => b.team === team.idx).reduce((a, b) => a + Number(b.amount), 0);
     const stars = Math.round(((team.strength - 50) / 50) * 4) + 1;
+    const isHigh = odds != null && odds >= 5.0;
+    const pKey = `${stId}:${raceNo}:${team.idx}`;
+    const prevO = prevOddsMap.get(pKey);
+    let deltaHtml = "";
+    if (odds != null && prevO != null && Math.abs(odds - prevO) >= 0.01) {
+      const up = odds > prevO;
+      deltaHtml = ` <span class="rt-odds-delta ${up ? "up" : "dn"}">${up ? "▲" : "▼"}${Math.abs(odds - prevO).toFixed(2)}</span>`;
+    }
+    if (odds != null && stId) prevOddsMap.set(pKey, odds);
+    const oddsLabel = odds
+      ? `${isLocked ? "🔒확정 " : "실시간 "}×${odds.toFixed(2)}${isHigh ? " 🔥" : ""}${deltaHtml}`
+      : (isLocked ? "🔒확정 —" : "배당 대기");
     return `
-      <div class="relay-team" data-tcard="${team.idx}" style="--tc:${team.color}">
+      <div class="relay-team${isHigh ? " rt-high" : ""}" data-tcard="${team.idx}" style="--tc:${team.color}">
         <div class="rt-live" data-tlive="${team.idx}"></div>
-        <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds">${odds ? `보상 ×${odds.toFixed(2)}` : "보상 —"}</span></div>
+        <div class="rt-head"><strong>${team.emoji} ${team.name}</strong><span class="rt-odds${isHigh ? " high-odds" : ""}" data-todds="${team.idx}">${oddsLabel}</span></div>
         <div class="rt-runners">${team.runners.map((r, i) => `<div class="rt-r"><img src="${spriteUrl(r.key, "idle", 0)}" alt="" /><small>${i + 1}. ${r.name}</small></div>`).join("")}</div>
-        <div class="rt-meta">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원 💎${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 💎${mine.toLocaleString()}</b>` : ""}</div>
-        ${canBet ? `<button class="m-mini relay-bet-btn" data-team="${team.idx}" type="button">${team.emoji} 이 팀 응원하기</button>` : ""}
+        <div class="rt-meta" data-tmeta="${team.idx}">전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원 💎${pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${mine ? ` · <b style="color:#fde047">내 응원 💎${mine.toLocaleString()}</b>` : ""}</div>
+        ${canBet ? `
+          <div class="rt-cheer-bar">
+            <button class="m-mini relay-bet-btn" data-team="${team.idx}" data-amt="50" type="button">💎50</button>
+            <button class="m-mini relay-bet-btn" data-team="${team.idx}" data-amt="200" type="button">💎200</button>
+            <button class="m-mini relay-bet-btn" data-team="${team.idx}" data-amt="1000" type="button">💎1,000</button>
+            <input class="rt-custom-amt" data-tamt="${team.idx}" type="number" min="1" max="1000" placeholder="직접" />
+            <button class="m-mini relay-bet-btn rt-custom-go" data-team="${team.idx}" data-amt="custom" type="button">응원</button>
+          </div>` : ""}
       </div>`;
+  }
+
+  // 경기 시작 전/마감 구간에서 모달을 깜빡이지 않고 실시간 배당률·풀만 부드럽게 갱신
+  function updateModalOddsInPlace(st, raceNo, data, isLocked, betCloseIn) {
+    if (!data || !st) return;
+    const pools = data.pools || [];
+    const mine = data.mine || [];
+    const { totalPool, seed, prize, byTeam } = computeRelayOdds(pools, st.jackpot);
+    const teams = relayTeams(st.id, raceNo);
+    const poolSummary = $("relayPoolSummary");
+    if (poolSummary) {
+      poolSummary.innerHTML = `총 응원 💎${totalPool.toLocaleString()} · 참가 ${data.bettors || 0}명 · 우승 상금 풀 💎${prize.toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 💎${Number(st.jackpot).toLocaleString()} 균등)</span>` : ""}`;
+    }
+    teams.forEach((team) => {
+      const info = byTeam[team.idx];
+      const odds = info.odds;
+      const isHigh = odds != null && odds >= 5.0;
+      const pKey = `${st.id}:${raceNo}:${team.idx}`;
+      const prevO = prevOddsMap.get(pKey);
+      let deltaHtml = "";
+      if (odds != null && prevO != null && Math.abs(odds - prevO) >= 0.01) {
+        const up = odds > prevO;
+        deltaHtml = ` <span class="rt-odds-delta ${up ? "up" : "dn"}">${up ? "▲" : "▼"}${Math.abs(odds - prevO).toFixed(2)}</span>`;
+      }
+      if (odds != null) prevOddsMap.set(pKey, odds);
+      const oddsEl = document.querySelector(`#relayBody [data-todds="${team.idx}"]`);
+      if (oddsEl) {
+        oddsEl.classList.toggle("high-odds", isHigh);
+        oddsEl.innerHTML = odds
+          ? `${isLocked ? "🔒확정 " : "실시간 "}×${odds.toFixed(2)}${isHigh ? " 🔥" : ""}${deltaHtml}`
+          : (isLocked ? "🔒확정 —" : "배당 대기");
+      }
+      const cardEl = document.querySelector(`#relayBody [data-tcard="${team.idx}"]`);
+      if (cardEl) cardEl.classList.toggle("rt-high", isHigh);
+      const metaEl = document.querySelector(`#relayBody [data-tmeta="${team.idx}"]`);
+      if (metaEl) {
+        const stars = Math.round(((team.strength - 50) / 50) * 4) + 1;
+        const myAmt = mine.filter((b) => b.team === team.idx).reduce((a, b) => a + Number(b.amount), 0);
+        metaEl.innerHTML = `전력 ${"★".repeat(stars)}${"☆".repeat(5 - stars)} · 응원 💎${info.pool.toLocaleString()}${seed ? ` <span style="color:#93c5fd">+🏦${seed.toLocaleString()}</span>` : ""}${myAmt ? ` · <b style="color:#fde047">내 응원 💎${myAmt.toLocaleString()}</b>` : ""}`;
+      }
+    });
+    checkHighOddsAndAlert(st, raceNo, pools, st.jackpot, isLocked, betCloseIn);
   }
 
   function fmtMS(sec) { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; }
@@ -595,10 +711,15 @@ export function initRelayStadium(ctx) {
     if (data?.stadium) Object.assign(st, data.stadium);
     const teams = relayTeams(st.id, showRace);
     const pools = data?.pools || [];
-    const totalPool = pools.reduce((a, p) => a + Number(p.pool || 0), 0);
+    const { totalPool, seed, prize, byTeam } = computeRelayOdds(pools, st.jackpot);
+    const isOddsLocked = showLive || !canBet;
     const mine = data?.mine || [];
     const hist = data?.history || [];
     const isOwner = st.owner_id === state.userId;
+    const confirmedOddsLine = teams.map((t, idx) => {
+      const o = byTeam[idx]?.odds;
+      return `<span style="color:${t.color};font-weight:900;">${t.emoji} ${o ? `×${o.toFixed(2)}${o >= 5 ? "🔥" : ""}` : "—"}</span>`;
+    }).join(" · ");
     body.innerHTML = `
       <div class="relay-top">
         <div><strong>🏟️ ${escapeHtml(st.name)}</strong><br><small>영주 ${escapeHtml(st.owner_name)} · 세금 10% · ${st.active ? "🟢 10분마다 경기" : "⚫ 휴업 중"}</small></div>
@@ -608,22 +729,30 @@ export function initRelayStadium(ctx) {
       <button class="m-btn ${live ? "gold" : "ghost"}" id="relayWatchBtn" type="button">📺 ${live ? `지금 제 ${cur % 10000}경기 생중계 중 — ` : ""}${ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 250 ? "경기장으로 워프" : "지도에서 보기"}</button>
       ${showLive ? `<div class="info-box relay-next relay-live-box">
         <strong>🔴 LIVE 제 ${cur % 10000}경기</strong> · <b id="relayLiveClock"></b>
+        <div class="relay-confirmed-odds">🔒 <b>확정 배당률:</b> ${confirmedOddsLine}</div>
         <div id="relayLiveRank" class="relay-live-rank"></div>
-        <small>이 경기 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}</small>
+        <small id="relayPoolSummary">이 경기 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${prize.toLocaleString()}</small>
         <br><small style="color:#fdba74;">⏭️ 다음 경기 #${nxt % 10000} 선수단과 응원은 결승·정산 후 <b id="relayNextOpen">${fmtMS(curStart + RACE_RUN_LOCK - ns)}</b> 뒤 공개</small>
       </div>` : `<div class="info-box relay-next">
         <strong>다음 경기 #${nxt % 10000}</strong> · 시작까지 <b id="relayStartIn">${fmtMS(raceStartSec(nxt) - ns)}</b>
-        · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : st.active && raceRunning && betCloseIn > 0 ? `<b style="color:#fdba74;">🏁 제 ${cur % 10000}경기 진행 중 — 결승 후 ${fmtMS(curStart + RACE_RUN_LOCK - ns)} 뒤 응원 시작</b>` : `<b style="color:#fca5a5;">응원 마감</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임! 오른쪽 아래 함성판을 연타</b>` : ""}`}
-        <br><small>총 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${(Math.floor(totalPool * 0.9) + Math.floor(Number(st.jackpot || 0) / 4) * 4).toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 상금 💎${Number(st.jackpot).toLocaleString()}을 시스템이 4팀에 ${Math.floor(Number(st.jackpot) / 4).toLocaleString()}개씩 균등 응원)</span>` : ""}</small>
+        · ${canBet ? `응원 마감까지 <b id="relayCloseIn" style="color:#fde047;">${fmtMS(betCloseIn)}</b>` : st.active && raceRunning && betCloseIn > 0 ? `<b style="color:#fdba74;">🏁 제 ${cur % 10000}경기 진행 중 — 결승 후 ${fmtMS(curStart + RACE_RUN_LOCK - ns)} 뒤 응원 시작</b>` : `<b style="color:#fca5a5;">응원 마감 · 🔒배당 확정</b>${st.active && raceStartSec(nxt) - ns > 5 ? ` · <b style="color:#fdba74;">📣 함성 타임!</b>` : ""}`}
+        ${!canBet ? `<div class="relay-confirmed-odds">🔒 <b>확정 배당률:</b> ${confirmedOddsLine}</div>` : `<div style="font-size:11px;color:#67e8f9;margin-top:3px;">📊 실시간 배당 변동 중 (4초 자동 갱신) · 보유 <b>💎${Math.floor(state.player?.consumables?.magicStone || 0).toLocaleString()}</b> · 각 팀 아래 버튼으로 바로 응원!</div>`}
+        <small id="relayPoolSummary">총 응원 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${prize.toLocaleString()}${Number(st.jackpot) >= 4 ? ` <span style="color:#93c5fd">(🏦 이월 💎${Number(st.jackpot).toLocaleString()} 균등)</span>` : ""}</small>
       </div>`}
       ${data ? "" : `<div class="info-box" style="color:#fca5a5;">⚠️ 서버 경기 정보를 불러오지 못했습니다 (경기장 서버 준비 중일 수 있어요).</div>`}
-      ${canBet ? `<div class="relay-amount"><span>응원 💎</span><input id="relayAmount" type="number" min="1" max="1000" step="1" value="50" />
-        ${[50, 200, 1000].map((v) => `<button class="m-mini" data-amt="${v}" type="button">💎${v}</button>`).join("")}<small style="color:#67e8f9;">보유 💎${Math.floor(state.player?.consumables?.magicStone || 0).toLocaleString()}</small></div>` : ""}
-      <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet)).join("")}</div>
+      <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet, isOddsLocked, st.id, showRace)).join("")}</div>
       ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="응원 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
       <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣함성 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(응원 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 응원은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 💎 마정석 1회 1~1,000개 · 경기당 1인 최대 3,000개.</small>`;
-    body.querySelectorAll("[data-amt]").forEach((b) => { b.onclick = () => { const i = $("relayAmount"); if (i) i.value = b.dataset.amt; }; });
-    body.querySelectorAll(".relay-bet-btn").forEach((b) => { b.onclick = () => placeBet(st, nxt, Number(b.dataset.team)); });
+    body.querySelectorAll(".relay-bet-btn").forEach((b) => {
+      b.onclick = () => {
+        const tIdx = Number(b.dataset.team);
+        const rawAmt = b.dataset.amt === "custom"
+          ? Number(body.querySelector(`[data-tamt="${tIdx}"]`)?.value || 0)
+          : Number(b.dataset.amt || 0);
+        placeBet(st, nxt, tIdx, rawAmt);
+      };
+    });
+    checkHighOddsAndAlert(st, showRace, pools, st.jackpot, isOddsLocked, betCloseIn);
     const tg = $("relayToggleBtn");
     if (tg) tg.onclick = async () => {
       const s = sb(); if (!s) return;
@@ -664,9 +793,9 @@ export function initRelayStadium(ctx) {
     });
   }
 
-  async function placeBet(st, raceNo, team) {
-    // v0.227: 💎 마정석 응원 (서버에 저장된 보유량으로 확인 → 응원 후 바로 차감·저장)
-    const amt = Math.floor(Number($("relayAmount")?.value || 0));
+  async function placeBet(st, raceNo, team, explicitAmt = null) {
+    // v0.233: 각 팀 섹션 내 직관적 응원 버튼(💎50 / 💎200 / 💎1,000 / 직접 입력)에서 바로 금액 전달
+    const amt = Math.floor(Number(explicitAmt != null ? explicitAmt : ($("relayAmount")?.value || 0)));
     if (!(amt >= 1 && amt <= 1000)) return ctx.notifyError("응원은 💎 마정석 1 ~ 1,000개입니다.");
     const have = Math.floor(Number(state.player?.consumables?.magicStone || 0));
     if (have < amt) return ctx.notifyError(`💎 마정석이 부족합니다. (필요 ${amt}개 / 보유 ${have}개)`);
@@ -853,15 +982,33 @@ export function initRelayStadium(ctx) {
     renderModal();
     clearInterval(modalTimer);
     let lastPhase = "";
+    let oddsTick = 0;
+    let oddsFetching = false;
     modalTimer = setInterval(() => {
       if (!$("relayModal")?.classList.contains("open")) { clearInterval(modalTimer); cancelAnimationFrame(rafId); return; }
       const ns = nowSec();
       const nxt = nextRaceNo(ns);
       const phase = `${nxt}:${ns - raceStartSec(nxt - 1) < RACE_RUN_LOCK ? "live" : raceStartSec(nxt) - 60 - ns > 0 ? "bet" : "closed"}`;
-      if (phase !== lastPhase) { lastPhase = phase; renderModal(); return; }
+      if (phase !== lastPhase) { lastPhase = phase; oddsTick = 0; renderModal(); return; }
       if (phase.endsWith(":live")) updateLivePanel(stadiums.find((x) => x.id === openStadium));
       const si = $("relayStartIn"); if (si) si.textContent = fmtMS(raceStartSec(nxt) - ns);
       const ci = $("relayCloseIn"); if (ci) ci.textContent = fmtMS(raceStartSec(nxt) - 60 - ns);
+      // v0.233: 경기 시작 전 4초마다 실시간 배당률 자동 갱신 (모달 깜빡임 없이 숫자만 반영)
+      oddsTick += 1;
+      if (!phase.endsWith(":live") && !document.hidden && !oddsFetching && oddsTick % 4 === 0) {
+        const st = stadiums.find((x) => x.id === openStadium);
+        if (st && st.active) {
+          oddsFetching = true;
+          fetchState(st.id, nxt).then((fresh) => {
+            oddsFetching = false;
+            if (!fresh || !$("relayModal")?.classList.contains("open") || openStadium !== st.id) return;
+            const ns2 = nowSec();
+            const closeIn2 = raceStartSec(nxt) - 60 - ns2;
+            const locked2 = !(closeIn2 > 0 && ns2 - raceStartSec(currentRaceNo(ns2)) >= RACE_RUN_LOCK);
+            updateModalOddsInPlace(st, nxt, fresh, locked2, closeIn2);
+          }, () => { oddsFetching = false; });
+        }
+      }
     }, 1000);
     settleAndClaim(true);
   }
@@ -1254,9 +1401,12 @@ export function initRelayStadium(ctx) {
     if (!box) return;
     const ns = nowSec();
     const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
+    box.classList.remove("high-odds");
+    box.dataset.alertRace = `${st.id}:${raceNo}:${kind}`;
     box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 응원 마감!`}</div>
       <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 함성 타임! 경기장에서 응원하는 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 💎${Number(st.jackpot).toLocaleString()}` : ""}</div>
-      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원하기</button><button type="button" data-ra="close">✕</button></div>`;
+      <div class="ra-odds" id="raConfirmedOdds" style="display:none;"></div>
+      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원판 열기</button><button type="button" data-ra="close">✕</button></div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));
     box.querySelector('[data-ra="watch"]')?.addEventListener("click", () => { box.classList.remove("show"); try { map.setView([st.lat, st.lng], 17); } catch (_) {} });
@@ -1265,6 +1415,38 @@ export function initRelayStadium(ctx) {
     clearTimeout(box._hideT);
     box._hideT = setTimeout(() => box.classList.remove("show"), kind === "start" ? 20000 : 12000);
     ctx.SFX.alarm?.();
+    // v0.233: 경기 출발 시 확정 배당률 즉시 발표 (+ 5배 이상 고배당 강조)
+    if (kind === "start" || kind === "close") {
+      const expectKey = `${st.id}:${raceNo}:${kind}`;
+      fetchState(st.id, raceNo).then((data) => {
+        if (!data) return;
+        const pools = data.pools || [];
+        const jackpot = Number(data.stadium?.jackpot ?? st.jackpot) || 0;
+        const { byTeam } = computeRelayOdds(pools, jackpot);
+        const teams = relayTeams(st.id, raceNo);
+        const hasAny = byTeam.some((x) => x.odds != null);
+        if (!hasAny) return;
+        const hasHigh = byTeam.some((x) => x.odds != null && x.odds >= HIGH_ODDS_THRESHOLD);
+        const oddsHtml = teams.map((t, i) => {
+          const o = byTeam[i]?.odds;
+          return `<span style="color:${t.color};font-weight:900;">${t.emoji} ${o ? `×${o.toFixed(2)}${o >= HIGH_ODDS_THRESHOLD ? "🔥" : ""}` : "—"}</span>`;
+        }).join(" · ");
+        const oddsTxt = teams.map((t, i) => {
+          const o = byTeam[i]?.odds;
+          return `${t.emoji}${o ? `×${o.toFixed(2)}${o >= HIGH_ODDS_THRESHOLD ? "🔥" : ""}` : "—"}`;
+        }).join(" ");
+        const slot = $("raConfirmedOdds");
+        if (slot && box.dataset.alertRace === expectKey) {
+          slot.style.display = "block";
+          slot.innerHTML = `${hasHigh ? "🔥 <b>고배당!</b> " : ""}🔒 <b>확정 배당률:</b> ${oddsHtml}`;
+          if (hasHigh) box.classList.add("high-odds");
+        }
+        if (kind === "start") {
+          ctx.showBanner(`🏁 제 ${raceNo % 10000}경기 출발! 🔒 확정 배당률: ${oddsTxt}`, 6000, hasHigh ? "warn" : "ok");
+        }
+        if (hasHigh) highOddsAlerted.add(`${st.id}:${raceNo}:${kind === "start" ? "lock" : "pre"}`);
+      }, () => {});
+    }
     void ns;
   }
   setInterval(() => {
@@ -1280,6 +1462,27 @@ export function initRelayStadium(ctx) {
     if (tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
     else if (toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
   }, 1000);
+
+  // v0.233: 응원판을 안 열고 있어도 5배 이상 고배당 발생 시 글로벌 알림 + 바로가기 링크 띄우기 (20초 간격)
+  setInterval(() => {
+    if (!state.player?.created || !state.authenticated || document.hidden) return;
+    if ($("relayModal")?.classList.contains("open")) return;
+    const active = stadiums.filter((s) => s.active);
+    if (!active.length) return;
+    const ns = nowSec();
+    const cur = currentRaceNo(ns);
+    const nxt = nextRaceNo(ns);
+    if (ns - raceStartSec(cur) < RACE_RUN_LOCK) return;
+    const betCloseIn = raceStartSec(nxt) - 60 - ns;
+    if (betCloseIn <= 5) return;
+    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    if (highOddsAlerted.has(`${st.id}:${nxt}:pre`)) return;
+    fetchState(st.id, nxt).then((data) => {
+      if (!data) return;
+      const jackpot = Number(data.stadium?.jackpot ?? st.jackpot) || 0;
+      checkHighOddsAndAlert(st, nxt, data.pools || [], jackpot, false, betCloseIn);
+    }, () => {});
+  }, 20000);
 
   // ============================================================
   // 📣 함성 타임 (v0.218): 응원 마감(출발 60초 전) ~ 출발 5초 전
