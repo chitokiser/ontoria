@@ -3,8 +3,8 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
-import { initWeatherFx } from "./weather-fx.js?v=0.259";
-import { initColosseumNightclub } from "./nightclub.js?v=0.259";
+import { initWeatherFx } from "./weather-fx.js?v=0.261";
+import { initColosseumNightclub } from "./nightclub.js?v=0.261";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6252,11 +6252,13 @@ export function initMyWorld() {
     return { lat: h.st.lat + (dy * k * 1.02) / 111320, lng: h.st.lng + (dx * k * 1.02) / h.kx, pushed: true };
   }
 
-  // 🪩 콜로세움 나이트클럽 (nightclub.js · v0.258)
+  // 🪩 콜로세움 나이트클럽 (nightclub.js · v0.261 · 게임 화면 직접 연출)
   let nightclubApi = null;
   try {
     nightclubApi = initColosseumNightclub({
       state,
+      map,
+      L,
       getSupabase: () => supabase,
       showBanner,
       notifyError,
@@ -6265,11 +6267,25 @@ export function initMyWorld() {
       saveLocal,
       queueGpDelta,
       syncProfileToSupabase,
-      launchEnchantFireworks
+      launchEnchantFireworks,
+      spawnBurst,
+      spawnSlashArc,
+      floatText,
+      movePlayerToClubFloor: (lat, lng) => {
+        state.pos.lat = lat;
+        state.pos.lng = lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([lat, lng]);
+        try { map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
+      },
+      refreshLighting: () => weatherFx?.refresh?.()
     });
   } catch (e) { console.warn("nightclub init failed", e); }
 
-  // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.245 · 서버 부하 0)
+  // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.261 · 서버 부하 0)
   let weatherFx = null;
   try {
     weatherFx = initWeatherFx({
@@ -6278,7 +6294,11 @@ export function initMyWorld() {
       showBanner,
       getStadiums: () => relayApi?.getStadiums?.() || [],
       getStreetlights: () => (state.structures || []).filter((s) => s && s.type === "STREETLIGHT" && Number.isFinite(s.lat) && Number.isFinite(s.lng)),
-      getNightclubs: () => (state.structures || []).filter((s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      getNightclubs: () => (state.structures || []).filter((s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng)),
+      getNightclubLighting: () => ({
+        mode: nightclubApi?.getLightMode?.() || "all",
+        open: Boolean(nightclubApi?.isOpenNow?.())
+      })
     });
     setTimeout(() => {
       if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {

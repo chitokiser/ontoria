@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights, getNightclubs }) {
+export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights, getNightclubs, getNightclubLighting }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -341,71 +341,8 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
-    // 3) 은은한 조명 글로우 + 가로등 불빛 + 나이트클럽 정밀 매칭 레이저/사이킥/쥬피터 + 경기장 4코너 서치라이트
+    // 3) 은은한 조명 글로우 + 가로등 불빛 + 경기장 4코너 서치라이트 (source-over)
     ctx2d.globalCompositeOperation = "source-over";
-    // 콜로세움 나이트클럽 아트워크 좌표 정밀 매칭 조명 쇼 (DJ 트러스 레이저 · 중앙 플로어 사이킥 · 림 6대 쥬피터)
-    if (visibleClubs.length) {
-      const nt = performance.now() / 1000;
-      const beat = Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
-      ctx2d.save();
-      ctx2d.globalCompositeOperation = "lighter";
-      for (const nc of visibleClubs) {
-        const fx = nc.x0 + nc.bw * 0.50;
-        const fy = nc.y0 + nc.bh * 0.57;
-        // 1) 중앙 다이아몬드 댄스플로어 사이킥 네온 펄스
-        const psyR = nc.bw * (0.20 + beat * 0.05);
-        const psyG = ctx2d.createRadialGradient(fx, fy, 2, fx, fy, psyR);
-        psyG.addColorStop(0, `rgba(232, 121, 249, ${0.26 + beat * 0.18})`);
-        psyG.addColorStop(0.55, `rgba(34, 211, 238, ${0.14 + beat * 0.10})`);
-        psyG.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx2d.fillStyle = psyG;
-        ctx2d.beginPath(); ctx2d.arc(fx, fy, psyR, 0, Math.PI * 2); ctx2d.fill();
-
-        // 2) 우상단 DJ 트러스에서 중앙 플로어로 쏘는 스위핑 레이저 6줄
-        const cols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
-        for (let b = 0; b < 6; b++) {
-          const sx = nc.x0 + nc.bw * (0.55 + b * 0.028);
-          const sy = nc.y0 + nc.bh * (0.24 + b * 0.015);
-          const tx = fx + Math.sin(nt * (2.1 + b * 0.25) + b) * nc.bw * 0.22;
-          const ty = fy + Math.cos(nt * (1.7 + b * 0.2) + b) * nc.bh * 0.18;
-          ctx2d.strokeStyle = cols[b];
-          ctx2d.globalAlpha = 0.28 + beat * 0.38;
-          ctx2d.lineWidth = Math.max(1.5, nc.bw * 0.006);
-          ctx2d.beginPath(); ctx2d.moveTo(sx, sy); ctx2d.lineTo(tx, ty); ctx2d.stroke();
-        }
-
-        // 3) 콜로세움 외벽 6개 쥬피터 스포트라이트 빔 (아트워크 실제 조명탑 위치 매칭!)
-        const jupiters = [[0.46, 0.16], [0.58, 0.14], [0.76, 0.24], [0.18, 0.37], [0.43, 0.74], [0.57, 0.74]];
-        jupiters.forEach(([ux, uy], ji) => {
-          const jx = nc.x0 + nc.bw * ux, jy = nc.y0 + nc.bh * uy;
-          const tx = fx + Math.sin(nt * 1.3 + ji * 1.1) * nc.bw * 0.12;
-          const ty = fy + Math.cos(nt * 1.1 + ji * 1.4) * nc.bh * 0.10;
-          const ang = Math.atan2(ty - jy, tx - jx);
-          const dist = Math.hypot(tx - jx, ty - jy);
-          const sp = 0.14;
-          const jg = ctx2d.createLinearGradient(jx, jy, tx, ty);
-          jg.addColorStop(0, `rgba(255, 251, 235, ${0.28 + beat * 0.20})`);
-          jg.addColorStop(0.6, "rgba(254, 240, 138, 0.08)");
-          jg.addColorStop(1, "rgba(254, 240, 138, 0)");
-          ctx2d.fillStyle = jg;
-          ctx2d.globalAlpha = 1;
-          ctx2d.beginPath();
-          ctx2d.moveTo(jx, jy);
-          ctx2d.lineTo(jx + Math.cos(ang - sp) * dist, jy + Math.sin(ang - sp) * dist);
-          ctx2d.lineTo(jx + Math.cos(ang + sp) * dist, jy + Math.sin(ang + sp) * dist);
-          ctx2d.closePath();
-          ctx2d.fill();
-          // 램프 헤드 반짝임
-          const br = Math.max(4, nc.bw * 0.025);
-          const bg = ctx2d.createRadialGradient(jx, jy, 0.5, jx, jy, br);
-          bg.addColorStop(0, "rgba(255,255,255,0.92)");
-          bg.addColorStop(1, "rgba(254,240,138,0)");
-          ctx2d.fillStyle = bg;
-          ctx2d.beginPath(); ctx2d.arc(jx, jy, br, 0, Math.PI * 2); ctx2d.fill();
-        });
-      }
-      ctx2d.restore();
-    }
     // 가로등 따뜻한 황금 불빛 헤일로
     for (const lp of visibleLamps) {
       const gHalo = ctx2d.createRadialGradient(lp.lx, lp.ly, 1, lp.lx, lp.ly, lp.r10 * 0.95);
@@ -543,7 +480,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     // 비 / 뇌우 사운드 동기화
     WeatherAudio.sync();
 
-    const needsCanvas = phase === "night" || weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
+    const clubLit = typeof getNightclubLighting === "function" ? getNightclubLighting() : { open: false, mode: "all" };
+    const hasClubs = typeof getNightclubs === "function" && (getNightclubs() || []).length > 0;
+    const needsCanvas = phase === "night" || weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm" || (hasClubs && clubLit?.open);
     cv.style.display = needsCanvas ? "block" : "none";
     if (needsCanvas) {
       buildParticles(weather.kind);
@@ -553,6 +492,86 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
+  }
+
+  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 렌더러 (낮 강제오픈 테스트 & 밤 영업 모두 작동, v0.261)
+  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all") {
+    const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
+    if (!map || !clubs.length) return;
+    const rect = map.getContainer().getBoundingClientRect();
+    const nt = performance.now() / 1000;
+    const beat = Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
+    ctx2d.save();
+    ctx2d.globalCompositeOperation = "lighter";
+    for (const cl of clubs) {
+      if (!cl || !Number.isFinite(cl.lat) || !Number.isFinite(cl.lng)) continue;
+      try {
+        const dLat = 104 / 111320;
+        const dLng = 185 / Math.max(1000, 111320 * Math.cos((cl.lat * Math.PI) / 180));
+        const nw = map.latLngToContainerPoint([cl.lat + dLat, cl.lng - dLng]);
+        const se = map.latLngToContainerPoint([cl.lat - dLat, cl.lng + dLng]);
+        const x0 = rect.left + nw.x, y0 = rect.top + nw.y;
+        const bw = Math.max(40, se.x - nw.x), bh = Math.max(24, se.y - nw.y);
+        if (x0 + bw < 0 || x0 > W || y0 + bh < 0 || y0 > H) continue;
+        const fx = x0 + bw * 0.50, fy = y0 + bh * 0.57;
+
+        // 1) 사이킥 (중앙 다이아몬드 플로어 + 좌측 BAR 네온)
+        if (lightMode === "all" || lightMode === "psychic") {
+          const psyR = bw * (0.21 + beat * 0.06);
+          const psyG = ctx2d.createRadialGradient(fx, fy, 2, fx, fy, psyR);
+          psyG.addColorStop(0, `rgba(232, 121, 249, ${0.28 + beat * 0.22})`);
+          psyG.addColorStop(0.55, `rgba(34, 211, 238, ${0.15 + beat * 0.12})`);
+          psyG.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx2d.fillStyle = psyG;
+          ctx2d.beginPath(); ctx2d.arc(fx, fy, psyR, 0, Math.PI * 2); ctx2d.fill();
+        }
+        // 2) 레이저 (우상단 DJ 트러스 6줄 스위핑 네온 빔)
+        if (lightMode === "all" || lightMode === "laser") {
+          const cols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
+          for (let b = 0; b < 6; b++) {
+            const sx = x0 + bw * (0.55 + b * 0.028);
+            const sy = y0 + bh * (0.24 + b * 0.015);
+            const tx = fx + Math.sin(nt * (2.1 + b * 0.25) + b) * bw * 0.22;
+            const ty = fy + Math.cos(nt * (1.7 + b * 0.2) + b) * bh * 0.18;
+            ctx2d.strokeStyle = cols[b];
+            ctx2d.globalAlpha = 0.30 + beat * 0.42;
+            ctx2d.lineWidth = Math.max(1.8, bw * 0.007);
+            ctx2d.beginPath(); ctx2d.moveTo(sx, sy); ctx2d.lineTo(tx, ty); ctx2d.stroke();
+          }
+          ctx2d.globalAlpha = 1;
+        }
+        // 3) 쥬피터 (콜로세움 외벽 6개 조명탑 정밀 매칭 스포트라이트)
+        if (lightMode === "all" || lightMode === "jupiter") {
+          const jupiters = [[0.46, 0.16], [0.58, 0.14], [0.76, 0.24], [0.18, 0.37], [0.43, 0.74], [0.57, 0.74]];
+          jupiters.forEach(([ux, uy], ji) => {
+            const jx = x0 + bw * ux, jy = y0 + bh * uy;
+            const tx = fx + Math.sin(nt * 1.3 + ji * 1.1) * bw * 0.12;
+            const ty = fy + Math.cos(nt * 1.1 + ji * 1.4) * bh * 0.10;
+            const ang = Math.atan2(ty - jy, tx - jx);
+            const dist = Math.hypot(tx - jx, ty - jy);
+            const sp = 0.14;
+            const jg = ctx2d.createLinearGradient(jx, jy, tx, ty);
+            jg.addColorStop(0, `rgba(255, 251, 235, ${0.30 + beat * 0.22})`);
+            jg.addColorStop(0.6, "rgba(254, 240, 138, 0.08)");
+            jg.addColorStop(1, "rgba(254, 240, 138, 0)");
+            ctx2d.fillStyle = jg;
+            ctx2d.beginPath();
+            ctx2d.moveTo(jx, jy);
+            ctx2d.lineTo(jx + Math.cos(ang - sp) * dist, jy + Math.sin(ang - sp) * dist);
+            ctx2d.lineTo(jx + Math.cos(ang + sp) * dist, jy + Math.sin(ang + sp) * dist);
+            ctx2d.closePath();
+            ctx2d.fill();
+            const br = Math.max(4, bw * 0.025);
+            const bg = ctx2d.createRadialGradient(jx, jy, 0.5, jx, jy, br);
+            bg.addColorStop(0, "rgba(255,255,255,0.92)");
+            bg.addColorStop(1, "rgba(254,240,138,0)");
+            ctx2d.fillStyle = bg;
+            ctx2d.beginPath(); ctx2d.arc(jx, jy, br, 0, Math.PI * 2); ctx2d.fill();
+          });
+        }
+      } catch (_) {}
+    }
+    ctx2d.restore();
   }
 
   function updatePill() {
@@ -584,7 +603,10 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
   function loop() {
     const isNight = weather.phase === "night";
     const hasParticles = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
-    if (!enabled || (!isNight && !hasParticles)) {
+    const clubLit = typeof getNightclubLighting === "function" ? getNightclubLighting() : { open: false, mode: "all" };
+    const hasClubs = typeof getNightclubs === "function" && (getNightclubs() || []).length > 0;
+    const showClubShow = hasClubs && (isNight || clubLit?.open);
+    if (!enabled || (!isNight && !hasParticles && !showClubShow)) {
       rafId = 0;
       return;
     }
@@ -595,9 +617,13 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     const W = cv.width, H = cv.height;
     c.clearRect(0, 0, W, H);
 
-    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트
+    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등
     if (isNight) {
       drawNightLighting(c, W, H);
+    }
+    // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 쇼
+    if (showClubShow) {
+      drawMapNightclubShow(c, W, H, clubLit?.mode || "all");
     }
 
     if (weather.kind === "rain" || weather.kind === "storm") {
@@ -807,6 +833,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       if (adminPreviewIdx >= 0) return;
       fetchWeatherAt(lat, lng, false);
     },
-    setAdminPreset
+    setAdminPreset,
+    refresh: applyVisuals
   };
 }

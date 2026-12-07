@@ -33,17 +33,19 @@ export function isNightclubOpenNow(forceOpen = false) {
 }
 
 export function initColosseumNightclub(ctx) {
-  const { state, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal, queueGpDelta, syncProfileToSupabase, launchEnchantFireworks } = ctx;
+  const {
+    state, map, L, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal,
+    queueGpDelta, syncProfileToSupabase, launchEnchantFireworks,
+    spawnBurst, spawnSlashArc, floatText, movePlayerToClubFloor, refreshLighting
+  } = ctx;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   let activeTileKey = null;
   let activeStruct = null;
   let clubData = null;
-  let canvasRaf = 0;
   let lightMode = "all"; // all | laser | psychic | jupiter
   let adminForceOpen = false;
-  let duelAnim = null; // { startAt, res }
   let djPlaying = false;
   let djTrackIdx = 0;
   let djVolume = 0.55;
@@ -53,6 +55,32 @@ export function initColosseumNightclub(ctx) {
   let audioCtx = null;
   let analyser = null;
   let freqData = null;
+  let mapDjMarker = null;
+
+  function syncMapDjMarker() {
+    if (!map || !L) return;
+    if (mapDjMarker) {
+      try { map.removeLayer(mapDjMarker); } catch (_) {}
+      mapDjMarker = null;
+    }
+    if (!activeStruct || !isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open)) return;
+    const dLat = 104 / 111320;
+    const dLng = 185 / Math.max(1000, 111320 * Math.cos((activeStruct.lat * Math.PI) / 180));
+    const dj = DJ_MONSTERS[djTrackIdx % DJ_MONSTERS.length];
+    // 아트워크 우상단 DJ 부스 실제 위치 (x=0.61, y=0.37)
+    const djLat = activeStruct.lat + dLat * 0.24;
+    const djLng = activeStruct.lng + dLng * 0.22;
+    mapDjMarker = L.marker([djLat, djLng], {
+      interactive: false,
+      zIndexOffset: 445,
+      icon: L.divIcon({
+        className: "",
+        html: `<div class="nc-map-dj"><img src="${dj.img}" alt="${dj.name}" /><span>🎧 ${dj.name}</span></div>`,
+        iconSize: [74, 56],
+        iconAnchor: [37, 46]
+      })
+    }).addTo(map);
+  }
 
   const ARENA_BG_URL = "../assets/images/worldmap/shops/colosseum_club_arena.jpg";
   const spriteCache = new Map();
@@ -486,6 +514,10 @@ export function initColosseumNightclub(ctx) {
     const modal = $("nightclubModal");
     if (!modal) return;
     modal.classList.add("open");
+    // 게임 화면(지도)을 콜로세움 나이트클럽 중심으로 바로 포커스!
+    if (map && Number.isFinite(struct.lat) && Number.isFinite(struct.lng)) {
+      try { map.setView([struct.lat, struct.lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
+    }
     await refreshAndRender();
   }
 
@@ -548,8 +580,6 @@ export function initColosseumNightclub(ctx) {
           ${state.isAdmin ? `<button class="m-btn gold" id="ncAdminForceOpenBtn" type="button" style="margin-top:8px;">👑 [ADMIN] 지금 즉시 24시간 강제 오픈 테스트</button>` : ""}
         </div>
       ` : `
-        <canvas id="ncCanvas" width="640" height="360" style="width:100%;height:auto;border-radius:12px;border:1.5px solid rgba(232,121,249,0.55);display:block;margin-bottom:6px;background:#020617;"></canvas>
-
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="m-mini${lightMode === "all" ? " eq" : ""}" data-nc-light="all" type="button">🌈 풀쇼</button>
           <button class="m-mini${lightMode === "laser" ? " eq" : ""}" data-nc-light="laser" type="button">⚡ 레이저</button>
@@ -644,14 +674,15 @@ export function initColosseumNightclub(ctx) {
 
     // 이벤트 바인딩
     const forceBtn = $("ncAdminForceOpenBtn");
-    if (forceBtn) forceBtn.onclick = () => { adminForceOpen = true; refreshAndRender(); };
+    if (forceBtn) forceBtn.onclick = () => { adminForceOpen = true; refreshLighting?.(); refreshAndRender(); };
     const closeTestBtn = $("ncAdminCloseTestBtn");
-    if (closeTestBtn) closeTestBtn.onclick = () => { adminForceOpen = false; stopDjAudio(); refreshAndRender(); };
+    if (closeTestBtn) closeTestBtn.onclick = () => { adminForceOpen = false; stopDjAudio(); refreshLighting?.(); refreshAndRender(); };
 
     body.querySelectorAll("[data-nc-light]").forEach((b) => {
       b.onclick = () => {
         lightMode = b.dataset.ncLight;
         body.querySelectorAll("[data-nc-light]").forEach((x) => x.classList.toggle("eq", x === b));
+        refreshLighting?.();
       };
     });
 
@@ -702,12 +733,19 @@ export function initColosseumNightclub(ctx) {
         }
         state.player.consumables.magicStone = Math.max(0, curStones - NIGHTCLUB_ENTRY_STONES);
         SFX?.coin?.();
+        // 입장 완료 시 내 캐릭터를 게임 화면 콜로세움 중앙 다이아몬드 댄스플로어로 직접 이동!
+        if (activeStruct) {
+          const floorLat = activeStruct.lat - (104 / 111320) * 0.14;
+          const floorLng = activeStruct.lng;
+          movePlayerToClubFloor?.(floorLat, floorLng);
+          spawnBurst?.(floorLat, floorLng, "#e879f9", 110);
+        }
         showBanner(`🪩 콜로세움 나이트클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 차감 · 자금풀 💎${Number(r.new_pool || 0).toLocaleString()})`, 4500, "ok");
         updateHUD?.();
         saveLocal?.();
         syncProfileToSupabase?.();
+        await refreshAndRender();
         if (!djPlaying) playDjTrack(0);
-        refreshAndRender();
       };
     }
 
@@ -741,7 +779,14 @@ export function initColosseumNightclub(ctx) {
       if (error || !r?.ok) {
         return notifyError(`결투 실패: ${r?.error || error?.message || "오류"}`);
       }
-      duelAnim = { startAt: performance.now(), res: r };
+      // 게임 화면 콜로세움 중앙 플로어 위에서 직접 PvP 클래시 이펙트 폭발!
+      if (activeStruct) {
+        const flLat = activeStruct.lat - (104 / 111320) * 0.14;
+        const flLng = activeStruct.lng;
+        spawnSlashArc?.(flLat, flLng);
+        spawnBurst?.(flLat, flLng, r.won ? "#fde047" : "#f43f5e", 130);
+        floatText?.(flLat, flLng, r.won ? `🏆 ${r.win_streak}연승! +💎${Number(r.reward_stones || 0).toLocaleString()}` : `💥 패배 (${r.defender_name} 승)`, r.won ? "#fde047" : "#fca5a5");
+      }
       if (r.won) {
         const gain = Number(r.reward_stones || 0);
         if (gain > 0) {
@@ -758,7 +803,7 @@ export function initColosseumNightclub(ctx) {
       }
       updateHUD?.();
       saveLocal?.();
-      setTimeout(() => refreshAndRender(), 2600);
+      refreshAndRender();
     };
 
     const bouncerBtn = $("ncDuelBouncerBtn");
@@ -810,21 +855,22 @@ export function initColosseumNightclub(ctx) {
     if (!me) {
       stopDjAudio();
     }
-    if (isOpen) {
-      startClubCanvas();
-      if (me) updateDjNowPlayingUi();
+    syncMapDjMarker();
+    refreshLighting?.();
+    if (isOpen && me) {
+      updateDjNowPlayingUi();
     }
   }
 
   $("closeNightclubBtn")?.addEventListener("click", () => {
     $("nightclubModal")?.classList.remove("open");
-    cancelAnimationFrame(canvasRaf);
     stopDjAudio();
   });
 
   return {
     openNightclubModal,
-    isOpenNow: () => isNightclubOpenNow(adminForceOpen),
-    stop: () => { cancelAnimationFrame(canvasRaf); stopDjAudio(); }
+    isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open),
+    getLightMode: () => lightMode,
+    stop: () => { stopDjAudio(); }
   };
 }

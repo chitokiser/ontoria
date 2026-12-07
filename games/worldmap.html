@@ -1470,6 +1470,15 @@
     .nc-map-icon { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; border: 2.5px solid #e879f9; box-shadow: 0 0 18px rgba(232,121,249,0.85), 0 0 32px rgba(34,211,238,0.55); animation: ncPulse 1.8s ease-in-out infinite alternate; }
     .nc-map-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .nc-arena-overlay { cursor: pointer; -webkit-mask-image: radial-gradient(ellipse 47% 46% at 50% 51%, #000 80%, transparent 100%); mask-image: radial-gradient(ellipse 47% 46% at 50% 51%, #000 80%, transparent 100%); filter: drop-shadow(0 0 22px rgba(232,121,249,0.6)); }
+    /* 🪩 나이트클럽 패널: 게임 화면(지도 콜로세움)을 가리지 않는 좌측 하단 플로팅 HUD (v0.261) */
+    #nightclubModal.modal-bg { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; align-items: flex-end; justify-content: flex-start; padding: 0; }
+    #nightclubModal .nc-side-card { pointer-events: auto; max-width: 348px; width: calc(100vw - 24px); margin: 0 0 84px 12px; max-height: 62vh; overflow: hidden; padding: 10px 12px; border-radius: 16px; border: 1.5px solid #e879f9; background: linear-gradient(180deg, rgba(15,23,42,0.92), rgba(30,27,75,0.92)); box-shadow: 0 8px 32px rgba(0,0,0,0.65), 0 0 22px rgba(232,121,249,0.35); }
+    #nightclubModal .nc-side-card h3 { font-size: 0.92rem; margin: 0 0 6px; color: #f5d0fe; display: flex; align-items: center; justify-content: space-between; }
+    #nightclubModal #nightclubModalBody { max-height: calc(62vh - 54px); overflow-y: auto; }
+    .nc-map-dj { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+    .nc-map-dj img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 0 10px #e879f9) drop-shadow(0 3px 3px rgba(0,0,0,0.8)); animation: ncDjBounce 0.48s ease-in-out infinite alternate; }
+    .nc-map-dj span { margin-top: -4px; padding: 1px 6px; border-radius: 999px; background: rgba(15,23,42,0.9); border: 1px solid #e879f9; color: #fde047; font: 900 9px/13px sans-serif; white-space: nowrap; }
+    @keyframes ncDjBounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-5px) scale(1.06); } }
     @keyframes ncPulse { from { box-shadow: 0 0 14px rgba(232,121,249,0.75), 0 0 24px rgba(34,211,238,0.45); } to { box-shadow: 0 0 24px rgba(244,63,94,0.95), 0 0 40px rgba(250,204,21,0.75); } }
   </style>
   <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=4" />
@@ -1484,7 +1493,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.260</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.261</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1747,12 +1756,14 @@
     </div>
   </div>
 
-  <!-- Colosseum Nightclub Modal (v0.258) -->
+  <!-- Colosseum Nightclub Floating Side HUD (v0.261 · 지도 콜로세움을 가리지 않음) -->
   <div class="modal-bg" id="nightclubModal">
-    <div class="modal-card" style="border-color:#e879f9;max-width:560px;background:linear-gradient(180deg,rgba(15,23,42,0.98),rgba(30,27,75,0.98));">
-      <h3>🪩 콜로세움 나이트클럽 (22:00 ~ 06:00)</h3>
-      <div id="nightclubModalBody" style="max-height:72vh;overflow-y:auto;"></div>
-      <button class="m-btn ghost" id="closeNightclubBtn" type="button" style="margin-top:8px;">닫기</button>
+    <div class="modal-card nc-side-card">
+      <h3>
+        <span>🪩 콜로세움 나이트클럽</span>
+        <button class="m-mini" id="closeNightclubBtn" type="button" style="padding:2px 8px;min-height:24px;">✕</button>
+      </h3>
+      <div id="nightclubModalBody"></div>
     </div>
   </div>
 
@@ -1935,7 +1946,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.260";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.261";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
