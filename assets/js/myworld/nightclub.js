@@ -36,7 +36,7 @@ export function initColosseumNightclub(ctx) {
   const {
     state, map, L, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal,
     queueGpDelta, syncProfileToSupabase, launchEnchantFireworks,
-    spawnBurst, spawnSlashArc, floatText, movePlayerToClubFloor, refreshLighting
+    spawnBurst, spawnSlashArc, floatText, movePlayerToClubFloor, warpToGlobalClub, refreshLighting
   } = ctx;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -675,9 +675,25 @@ export function initColosseumNightclub(ctx) {
 
     // 이벤트 바인딩
     const forceBtn = $("ncAdminForceOpenBtn");
-    if (forceBtn) forceBtn.onclick = () => { adminForceOpen = true; refreshLighting?.(); refreshAndRender(); };
+    if (forceBtn) {
+      forceBtn.onclick = async () => {
+        adminForceOpen = true;
+        try { await sb.rpc("myworld_nightclub_set_open", { p_tile_key: activeTileKey, p_open: true }); } catch (_) {}
+        refreshLighting?.();
+        await refreshAndRender();
+        if (clubData?.club) showNightclubGlobalAlert(clubData.club);
+      };
+    }
     const closeTestBtn = $("ncAdminCloseTestBtn");
-    if (closeTestBtn) closeTestBtn.onclick = () => { adminForceOpen = false; stopDjAudio(); refreshLighting?.(); refreshAndRender(); };
+    if (closeTestBtn) {
+      closeTestBtn.onclick = async () => {
+        adminForceOpen = false;
+        try { await sb.rpc("myworld_nightclub_set_open", { p_tile_key: activeTileKey, p_open: false }); } catch (_) {}
+        stopDjAudio();
+        refreshLighting?.();
+        refreshAndRender();
+      };
+    }
     const centerBtn = $("ncCenterStageBtn");
     if (centerBtn) {
       centerBtn.onclick = () => {
@@ -873,6 +889,63 @@ export function initColosseumNightclub(ctx) {
     }
   }
 
+  // ---------- 🌍 글로벌 나이트클럽 오픈 알림 + 1클릭 글로벌 워프 링크 (v0.263) ----------
+  const clubGlobalAlerted = new Set();
+  function showNightclubGlobalAlert(club) {
+    const box = $("relayAlert");
+    if (!box || !club) return;
+    box.classList.add("high-odds");
+    box.innerHTML = `
+      <div class="ra-title">🪩 [글로벌 나이트클럽 오픈!] ${esc(club.name || "콜로세움 나이트클럽")}</div>
+      <div class="ra-sub">
+        💰 PvP 자금풀 <b>💎${Number(club.prize_pool || 0).toLocaleString()}</b> · 입장료 💎${NIGHTCLUB_ENTRY_STONES} · 동일 스탯 PvP · 몬스터 DJ 라이브!<br>
+        <span style="color:#f5d0fe;">전 세계 어디서나 아래 버튼으로 바로 입장할 수 있습니다!</span>
+      </div>
+      <div class="ra-btns">
+        <button type="button" data-ra="nc-go" style="background:linear-gradient(135deg,#e879f9,#38bdf8);color:#0f172a;font-weight:900;border-color:#f5d0fe;">🪩 클럽 바로 가기 (글로벌 이동)</button>
+        <button type="button" data-ra="close">✕</button>
+      </div>
+    `;
+    box.classList.add("show");
+    box.querySelector('[data-ra="nc-go"]')?.addEventListener("click", () => {
+      box.classList.remove("show", "high-odds");
+      warpToGlobalClub?.(club);
+      openNightclubModal({
+        tileKey: club.tile_key,
+        lat: Number(club.lat),
+        lng: Number(club.lng),
+        type: "NIGHTCLUB",
+        ownerId: club.owner_id
+      });
+    });
+    box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
+    clearTimeout(box._hideT);
+    box._hideT = setTimeout(() => box.classList.remove("show", "high-odds"), 22000);
+    SFX?.alarm?.();
+  }
+
+  async function pollGlobalOpenNightclubs() {
+    if (!state.player?.created || !state.authenticated || document.hidden) return;
+    const sb = getSupabase?.();
+    if (!sb) return;
+    try {
+      const { data } = await sb.rpc("myworld_nightclubs_global_list");
+      const clubs = data?.clubs || [];
+      const dayKey = new Date().toISOString().slice(0, 10);
+      for (const cl of clubs) {
+        if (!cl || !Number.isFinite(Number(cl.lat)) || !Number.isFinite(Number(cl.lng))) continue;
+        if (!isNightclubOpenNow(Boolean(cl.force_open))) continue;
+        const alertKey = `${cl.id}:${dayKey}:${cl.force_open ? "f" : "n"}`;
+        if (clubGlobalAlerted.has(alertKey)) continue;
+        clubGlobalAlerted.add(alertKey);
+        showNightclubGlobalAlert(cl);
+        break;
+      }
+    } catch (_) {}
+  }
+  setTimeout(pollGlobalOpenNightclubs, 9000);
+  setInterval(pollGlobalOpenNightclubs, 25000);
+
   $("closeNightclubBtn")?.addEventListener("click", () => {
     $("nightclubModal")?.classList.remove("open");
     stopDjAudio();
@@ -880,6 +953,7 @@ export function initColosseumNightclub(ctx) {
 
   return {
     openNightclubModal,
+    showNightclubGlobalAlert,
     isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open),
     getLightMode: () => lightMode,
     stop: () => { stopDjAudio(); }
