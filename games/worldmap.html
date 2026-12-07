@@ -424,32 +424,75 @@
     .relay-team .rt-odds-delta { font-size: 10px; font-weight: 800; margin-left: 3px; }
     .relay-team .rt-odds-delta.up { color: #4ade80; }
     .relay-team .rt-odds-delta.dn { color: #f87171; }
-    .relay-team .rt-cheer-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(148,163,184,0.3); }
-    .relay-team .rt-cheer-bar .relay-bet-btn { width: auto; flex: 1 1 auto; min-width: 56px; padding: 5px 6px; font-size: 11px; font-weight: 800; border-radius: 8px; }
-    .relay-team .rt-cheer-bar .rt-custom-amt { width: 58px; flex: 0 0 58px; padding: 4px 6px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 11px; text-align: right; }
+    .relay-team .rt-cheer-bar, .soccer-pick-card .rt-cheer-bar {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 54px 48px; gap: 4px; align-items: center;
+      margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(148,163,184,0.16);
+    }
+    .relay-team .rt-cheer-bar .relay-bet-btn, .soccer-pick-card .rt-cheer-bar .soccer-bet-btn {
+      width: 100%; min-width: 0; padding: 6px 2px; font-size: 11px; font-weight: 800; border-radius: 8px;
+      letter-spacing: -0.3px; white-space: nowrap; transition: transform 0.1s, filter 0.15s;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .relay-team .rt-cheer-bar .relay-bet-btn:hover, .soccer-pick-card .rt-cheer-bar .soccer-bet-btn:hover { filter: brightness(1.12); }
+    .relay-team .rt-cheer-bar .relay-bet-btn:active, .soccer-pick-card .rt-cheer-bar .soccer-bet-btn:active { transform: scale(0.95); }
+    .relay-team .rt-cheer-bar .rt-custom-amt, .soccer-pick-card .rt-cheer-bar .rt-custom-amt {
+      width: 100%; min-width: 0; height: 28px; padding: 0 5px; border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.38); background: rgba(2,6,23,0.92); color: #f8fafc;
+      font-size: 11px; font-weight: 700; text-align: right; outline: none; box-sizing: border-box;
+    }
+    .relay-team .rt-cheer-bar .rt-custom-amt:focus, .soccer-pick-card .rt-cheer-bar .rt-custom-amt:focus {
+      border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.25);
+    }
     .relay-confirmed-odds { margin: 5px 0; padding: 5px 8px; border-radius: 9px; background: rgba(15,23,42,0.78); border: 1px solid rgba(250,204,21,0.45); font-size: 12px; color: #f8fafc; line-height: 1.45; }
-    /* ⚽ 마이월드 사커리그 공용 스타디움 탭 & 경기장 UI (v0.235) */
-    .stadium-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .stadium-tabs .st-tab { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid #475569; background: rgba(15,23,42,0.8); color: #cbd5e1; font-weight: 800; font-size: 13px; cursor: pointer; }
-    .stadium-tabs .st-tab.on { background: linear-gradient(135deg, #0284c7, #1d4ed8); border-color: #38bdf8; color: #fff; box-shadow: 0 0 12px rgba(56,189,248,0.45); }
-    .soccer-matchup-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border-radius: 12px; background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(20,83,45,0.55)); border: 1px solid rgba(74,222,128,0.45); margin-bottom: 8px; text-align: center; }
+    /* ⚽ 마이월드 사커리그 공용 스타디움 탭 & 세련된 배당판 UI (v0.241) */
+    .stadium-tabs { display: flex; gap: 6px; margin-bottom: 10px; background: rgba(2,6,23,0.65); padding: 4px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.2); }
+    .stadium-tabs .st-tab { flex: 1; padding: 7px 10px; border-radius: 9px; border: 0; background: transparent; color: #94a3b8; font-weight: 800; font-size: 12.5px; cursor: pointer; transition: all 0.18s; }
+    .stadium-tabs .st-tab.on { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; box-shadow: 0 2px 12px rgba(37,99,235,0.45); }
+    .soccer-matchup-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border-radius: 14px; background: linear-gradient(135deg, rgba(15,23,42,0.95), rgba(20,83,45,0.5)); border: 1px solid rgba(74,222,128,0.4); margin-bottom: 8px; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
     .soccer-matchup-box .sm-team { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
     .soccer-matchup-box .sm-team img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.65)); }
-    .soccer-matchup-box .sm-badge { font-size: 10px; font-weight: 900; color: #fff; padding: 1px 7px; border-radius: 999px; }
-    .soccer-matchup-box .sm-team small { color: #94a3b8; font-size: 11px; }
-    .soccer-matchup-box .sm-center { min-width: 94px; }
-    .soccer-matchup-box .sm-tag { font-size: 11px; font-weight: 800; color: #fde047; }
-    .soccer-matchup-box .sm-score { font-size: 26px; font-weight: 900; color: #fff; letter-spacing: 2px; line-height: 1.15; }
+    .soccer-matchup-box .sm-badge { font-size: 9.5px; font-weight: 900; color: #fff; padding: 1px 7px; border-radius: 999px; letter-spacing: 0.4px; }
+    .soccer-matchup-box .sm-team small { color: #94a3b8; font-size: 10.5px; }
+    .soccer-matchup-box .sm-center { min-width: 92px; }
+    .soccer-matchup-box .sm-tag { font-size: 10.5px; font-weight: 800; color: #fde047; }
+    .soccer-matchup-box .sm-score { font-size: 25px; font-weight: 900; color: #fff; letter-spacing: 2px; line-height: 1.15; }
     .soccer-matchup-box .sm-clock { font-size: 11px; color: #86efac; font-weight: 700; }
+    .soccer-summary-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .soccer-summary-bar .ss-cell { background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22); border-radius: 10px; padding: 6px 8px; text-align: center; }
+    .soccer-summary-bar .ss-cell small { display: block; font-size: 10px; color: #94a3b8; margin-bottom: 1px; }
+    .soccer-summary-bar .ss-cell b { font-size: 12.5px; color: #f8fafc; font-variant-numeric: tabular-nums; }
     #soccerCanvas { width: 100%; height: auto; border-radius: 12px; border: 2px solid #4ade80; background: #15803d; display: block; margin-bottom: 6px; }
     .soccer-picks { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-    .soccer-pick-card { border: 2px solid var(--sc); border-radius: 12px; padding: 8px 10px; background: rgba(15,23,42,0.82); }
-    .soccer-pick-card.sp-high { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.45); }
-    .soccer-pick-card .sp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
-    .soccer-pick-card .sp-odds { color: #fde047; font-weight: 900; }
-    .soccer-pick-card .sp-odds.high { background: linear-gradient(135deg, #dc2626, #ea580c); color: #fef08a; padding: 1px 7px; border-radius: 999px; font-size: 12px; }
-    .soccer-pick-card .sp-meta { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
-    .soccer-pick-card .soccer-bet-btn { background: var(--sc); color: #fff; border-color: var(--sc); }
+    .soccer-pick-card {
+      position: relative; border: 1px solid rgba(148,163,184,0.25); border-left: 4px solid var(--sc);
+      border-radius: 12px; padding: 10px 11px;
+      background: linear-gradient(145deg, rgba(15,23,42,0.92), rgba(30,41,59,0.72));
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+    }
+    .soccer-pick-card.sp-high {
+      border-color: rgba(250,204,21,0.75); border-left: 4px solid #f59e0b;
+      background: linear-gradient(145deg, rgba(69,26,3,0.55), rgba(15,23,42,0.94));
+      box-shadow: 0 0 18px rgba(245,158,11,0.32);
+    }
+    .soccer-pick-card .sp-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .soccer-pick-card .sp-title { font-size: 13.5px; font-weight: 900; color: #f8fafc; display: flex; align-items: center; gap: 5px; }
+    .soccer-pick-card .sp-odds {
+      font-size: 13.5px; font-weight: 900; color: #fde047; font-variant-numeric: tabular-nums;
+      background: rgba(250,204,21,0.12); border: 1px solid rgba(250,204,21,0.35);
+      padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .soccer-pick-card .sp-odds.high {
+      background: linear-gradient(135deg, #dc2626, #ea580c); border-color: #fde047; color: #fef08a;
+      box-shadow: 0 0 12px rgba(234,88,12,0.65); animation: spHighPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes spHighPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    .odds-share-bar { height: 5px; border-radius: 999px; background: rgba(15,23,42,0.9); overflow: hidden; margin: 7px 0 6px; border: 1px solid rgba(148,163,184,0.15); }
+    .odds-share-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--sc), #fde047); transition: width 0.35s ease; }
+    .odds-stat-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 10.5px; }
+    .odds-stat-pills span { background: rgba(15,23,42,0.75); border: 1px solid rgba(148,163,184,0.2); color: #cbd5e1; padding: 1px 6px; border-radius: 6px; }
+    .odds-stat-pills .osp-me { background: rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.55); color: #fef08a; font-weight: 800; }
+    .soccer-pick-card .soccer-bet-btn { background: linear-gradient(135deg, var(--sc), rgba(15,23,42,0.35)); background-color: var(--sc); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+    .soccer-pick-card .soccer-bet-btn[data-amt="custom"] { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111; border-color: #fde047; font-weight: 900; }
     .soccer-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
     .soccer-table th, .soccer-table td { padding: 4px 5px; border-bottom: 1px solid rgba(148,163,184,0.18); text-align: center; }
     .soccer-table td:nth-child(2) { text-align: left; }
@@ -1386,7 +1429,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.240</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.241</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1827,7 +1870,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.240";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.241";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

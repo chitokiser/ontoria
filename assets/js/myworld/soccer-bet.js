@@ -1029,13 +1029,20 @@ export function initSoccerLeague(ctx, bridge) {
       const myAmt = mine.filter((m) => m.pick === o.pick).reduce((a, b) => a + Number(b.amount || 0), 0);
       const liveOdds = pAmt > 0 && prize > 0 ? (prize / pAmt) : null;
       const isHigh = (liveOdds ?? o.fair) >= 5.0;
+      const sharePct = totalPool > 0 ? Math.max(3, Math.round((pAmt / totalPool) * 100)) : Math.round(o.prob * 100);
       return `
         <div class="soccer-pick-card${isHigh ? " sp-high" : ""}" style="--sc:${o.color}">
           <div class="sp-head">
-            <b>${o.title}</b>
-            <span class="sp-odds${isHigh ? " high" : ""}">${liveOdds ? `실시간 ×${liveOdds.toFixed(2)}` : `기준 ×${o.fair.toFixed(2)}`}${isHigh ? " 🔥" : ""}</span>
+            <span class="sp-title">${o.title}</span>
+            <span class="sp-odds${isHigh ? " high" : ""}">${liveOdds ? `×${liveOdds.toFixed(2)}` : `기준 ×${o.fair.toFixed(2)}`}${isHigh ? " 🔥" : ""}</span>
           </div>
-          <div class="sp-meta">승률 ${Math.round(o.prob * 100)}% · 기준 ×${o.fair.toFixed(2)} · 풀 💎${pAmt.toLocaleString()}${myAmt ? ` · <b style="color:#fde047;">내 응원 💎${myAmt.toLocaleString()}</b>` : ""}</div>
+          <div class="odds-share-bar"><i style="width:${sharePct}%"></i></div>
+          <div class="odds-stat-pills">
+            <span>승률 ${Math.round(o.prob * 100)}%</span>
+            <span>기준 ×${o.fair.toFixed(2)}</span>
+            <span>풀 💎${pAmt.toLocaleString()} (${totalPool > 0 ? `${Math.round((pAmt / totalPool) * 100)}%` : "0%"})</span>
+            ${myAmt ? `<span class="osp-me">내 응원 💎${myAmt.toLocaleString()}</span>` : ""}
+          </div>
           ${canBet ? `<div class="rt-cheer-bar">
             <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="50" type="button">💎50</button>
             <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="200" type="button">💎200</button>
@@ -1098,11 +1105,10 @@ export function initSoccerLeague(ctx, bridge) {
         </div>
       ` : ""}
       ${!isLive ? `
-        <div class="info-box" style="font-size:12px;">
-          ${canBet
-            ? `⏰ 응원 마감까지 <b id="soccerCloseIn" style="color:#fde047;">${fmtMS(closeIn)}</b> · 보유 <b>💎${stones.toLocaleString()}</b> · 성적이 좋은 팀이 홈팀일수록 승률이 높아 배당률이 낮아집니다!`
-            : `<b style="color:#fca5a5;">🔒 응원 마감! 곧 정각 킥오프됩니다.</b>`}
-          <br><small>총 응원 풀 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${prize.toLocaleString()} (영주 세금 10% · 마정석 제로섬)</small>
+        <div class="soccer-summary-bar">
+          <div class="ss-cell"><small>${canBet ? "⏰ 응원 마감" : "🔒 상태"}</small><b id="soccerCloseIn" style="color:${canBet ? "#fde047" : "#fca5a5"};">${canBet ? fmtMS(closeIn) : "마감"}</b></div>
+          <div class="ss-cell"><small>💎 총 풀 (${data?.bettors || 0}명)</small><b>💎${totalPool.toLocaleString()}</b></div>
+          <div class="ss-cell"><small>🏆 우승 상금 · 보유💎${stones.toLocaleString()}</small><b style="color:#6ee7b7;">💎${prize.toLocaleString()}</b></div>
         </div>
       ` : ""}
 
@@ -1170,9 +1176,80 @@ export function initSoccerLeague(ctx, bridge) {
       };
     });
 
+    if (canBet) checkSoccerHighOdds(st, nxt, pools, jackpot, info, closeIn);
     if (isLive) startSoccerCanvas(st, cur, info);
     else if (isDemo) startSoccerCanvas(st, demoState.matchNo, demoState.info, demoState.startAtSec, demoState.speed || 1);
   }
+
+  // ---------- 사커 5배↑ 고배당 글로벌 알림 + 바로가기 링크 (v0.241) ----------
+  const soccerHighAlerted = new Set();
+  function showSoccerHighOddsAlert(st, matchNo, highPicks, closeIn) {
+    const box = $("relayAlert");
+    if (!box || !highPicks.length) return;
+    const summary = highPicks.map((h) => `${h.label} <b>×${h.odds.toFixed(2)} 🔥</b>`).join(" · ");
+    box.classList.add("high-odds");
+    box.innerHTML = `<div class="ra-title">🔥 [사커 5배↑ 고배당 찬스!] ${esc(st.name)}</div>
+      <div class="ra-sub">⚽ ${summary}<br><span style="color:#fde68a;">⏰ 응원 마감까지 ${fmtMS(closeIn)} · 지금 바로 고배당에 응원하세요!</span></div>
+      <div class="ra-btns">
+        <button type="button" data-ra="soccer-bet" style="background:#f59e0b;color:#111;font-weight:900;">⚽ 사커 바로 응원하기</button>
+        <button type="button" data-ra="warp">📺 경기장 워프</button>
+        <button type="button" data-ra="close">✕</button>
+      </div>`;
+    box.classList.add("show");
+    box.querySelector('[data-ra="soccer-bet"]')?.addEventListener("click", () => {
+      box.classList.remove("show", "high-odds");
+      bridge.openSoccerTab?.(st.id);
+    });
+    box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => {
+      box.classList.remove("high-odds");
+      bridge.warpToStadium?.(st);
+    });
+    box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
+    clearTimeout(box._hideT);
+    box._hideT = setTimeout(() => box.classList.remove("show", "high-odds"), 18000);
+    ctx.SFX.alarm?.();
+  }
+
+  function checkSoccerHighOdds(st, matchNo, pools, jackpot, info, closeIn) {
+    if (!st?.active || closeIn <= 0) return;
+    const totalPool = (pools || []).reduce((a, p) => a + Number(p?.pool || 0), 0);
+    const prize = Math.floor(totalPool * 0.9) + Number(jackpot || 0);
+    if (totalPool <= 0 || prize <= 0) return;
+    const labels = [`🏠 ${info.home.short} 승`, "🤝 무승부", `✈️ ${info.away.short} 승`];
+    const highPicks = [0, 1, 2]
+      .map((idx) => {
+        const pAmt = Number(pools[idx]?.pool || 0);
+        const odds = pAmt > 0 ? (prize / pAmt) : null;
+        return { idx, label: labels[idx], odds };
+      })
+      .filter((x) => x.odds != null && x.odds >= 5.0);
+    if (!highPicks.length) return;
+    const key = `${st.id}:${matchNo}:${highPicks.map((x) => x.idx).join(",")}`;
+    if (soccerHighAlerted.has(key)) return;
+    soccerHighAlerted.add(key);
+    showSoccerHighOddsAlert(st, matchNo, highPicks, closeIn);
+  }
+
+  // 20초 주기 백그라운드 사커 5배↑ 고배당 감시 (모달을 닫고 사냥 중이어도 글로벌 알림 + 바로가기 링크 표시)
+  setInterval(() => {
+    if (!state.player?.created || !state.authenticated || document.hidden) return;
+    const active = bridge.getStadiums().filter((s) => s.active);
+    if (!active.length) return;
+    const ns = nowSec();
+    const cur = soccerMatchNo(ns);
+    if (ns - soccerStartSec(cur) < MATCH_TOTAL_SEC) return;
+    const nxt = soccerNextMatchNo(ns);
+    const closeIn = soccerStartSec(nxt) - BET_CLOSE_BEFORE - ns;
+    if (closeIn <= 5) return;
+    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    fetchSoccerState(st.id, nxt).then((data) => {
+      if (!data) return;
+      const teamsMap = Object.fromEntries((data.teams || []).map((t) => [t.team_id, t]));
+      const info = computeSoccerMatch(st.id, nxt, teamsMap, data.fixture);
+      const jackpot = Number(data.stadium?.soccer_jackpot ?? st.soccer_jackpot ?? 0);
+      checkSoccerHighOdds(st, nxt, data.pools || [], jackpot, info, closeIn);
+    }, () => {});
+  }, 20000);
 
   // ---------- 월드맵 경기장 중앙 잔디 위 라이브 5v5 애니메이션 ----------
   const mapSoccer = new Map(); // stadiumId -> { matchNo, players[], ball, hud }

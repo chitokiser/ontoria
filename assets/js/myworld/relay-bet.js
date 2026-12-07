@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.240";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.241";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -993,8 +993,9 @@ export function initRelayStadium(ctx) {
 
   function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-  async function openRelayModal(stadiumId = null) {
+  async function openRelayModal(stadiumId = null, forceTab = null) {
     if (!state.authenticated) return ctx.notifyError("로그인 후 이용할 수 있습니다.");
+    if (forceTab === "relay" || forceTab === "soccer") activeTab = forceTab;
     await loadStadiums();
     // 내 경기장이 있으면(휴업 중이어도) 내 경기장부터 — 휴업하면 관리 버튼에 못 들어가던 문제 수정 (v0.216)
     const mineSt = stadiums.find((x) => x.owner_id === state.userId);
@@ -1695,7 +1696,9 @@ export function initRelayStadium(ctx) {
   soccerApi = initSoccerLeague(ctx, {
     getStadiums: () => stadiums,
     rerenderModal: () => renderModal(),
-    evictFromStadium: evictPlayerFromStadium
+    evictFromStadium: evictPlayerFromStadium,
+    openSoccerTab: (stId) => openRelayModal(stId, "soccer"),
+    warpToStadium
   });
 
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);
