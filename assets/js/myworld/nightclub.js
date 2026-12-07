@@ -945,6 +945,68 @@ export function initColosseumNightclub(ctx) {
   setTimeout(pollGlobalOpenNightclubs, 9000);
   setInterval(pollGlobalOpenNightclubs, 25000);
 
+  // ---------- 🌍 글로벌 나이트클럽 목록 & 외부 유저 1클릭 워프 디렉토리 (v0.268) ----------
+  async function openGlobalDirectory() {
+    const modal = $("nightclubModal");
+    const body = $("nightclubModalBody");
+    if (!modal || !body) return;
+    modal.classList.add("open");
+    const sb = getSupabase?.();
+    if (!sb) {
+      body.innerHTML = `<div class="info-box">⚠️ 로그인 후 글로벌 나이트클럽 목록을 볼 수 있습니다.</div>`;
+      return;
+    }
+    body.innerHTML = `<div class="info-box" style="text-align:center;">🪩 글로벌 콜로세움 나이트클럽 목록 불러오는 중...</div>`;
+    try {
+      const { data } = await sb.rpc("myworld_nightclubs_global_list");
+      const clubs = data?.clubs || [];
+      if (!clubs.length) {
+        body.innerHTML = `<div class="info-box" style="text-align:center;">아직 개설된 콜로세움 나이트클럽이 없습니다.<br><small>내 영지 관리 창에서 💎500,000 마정석으로 개설할 수 있습니다.</small></div>`;
+        return;
+      }
+      body.innerHTML = `
+        <div class="info-box" style="margin-bottom:8px;border-color:rgba(232,121,249,0.5);">
+          <strong>🌍 전 세계 콜로세움 나이트클럽 (${clubs.length}곳)</strong>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">외부 유저도 어느 지역에서나 <b>🪩 바로 워프</b>로 즉시 이동·입장(💎50)할 수 있습니다!</div>
+        </div>
+        ${clubs.map((cl) => {
+          const openNow = isNightclubOpenNow(Boolean(cl.force_open));
+          return `
+            <div class="gear-row" style="margin-bottom:6px;border-color:${openNow ? "rgba(74,222,128,0.55)" : "rgba(148,163,184,0.3)"};">
+              <div>
+                <strong>🪩 ${esc(cl.name || "콜로세움 나이트클럽")}</strong>
+                <span style="font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:900;background:${openNow ? "rgba(34,197,94,0.22)" : "rgba(100,116,139,0.25)"};color:${openNow ? "#86efac" : "#cbd5e1"};">${openNow ? "🟢 OPEN" : "🌙 22~06시"}</span><br>
+                <small>💰 자금풀 <b style="color:#fde047;">💎${Number(cl.prize_pool || 0).toLocaleString()}</b> · 누적 입장 ${Number(cl.total_entries || 0).toLocaleString()}명</small>
+              </div>
+              <button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 바로 워프</button>
+            </div>
+          `;
+        }).join("")}
+      `;
+      body.querySelectorAll("[data-nc-warp-id]").forEach((btn) => {
+        btn.onclick = () => {
+          const cl = clubs.find((x) => String(x.id) === String(btn.dataset.ncWarpId));
+          if (!cl) return;
+          warpToGlobalClub?.(cl);
+          openNightclubModal({
+            tileKey: cl.tile_key,
+            lat: Number(cl.lat),
+            lng: Number(cl.lng),
+            type: "NIGHTCLUB",
+            ownerId: cl.owner_id
+          });
+        };
+      });
+    } catch (_) {
+      body.innerHTML = `<div class="info-box">⚠️ 나이트클럽 목록을 불러오지 못했습니다.</div>`;
+    }
+  }
+
+  $("openNightclubListBtn")?.addEventListener("click", () => {
+    if (!state.player?.created) return;
+    openGlobalDirectory();
+  });
+
   $("closeNightclubBtn")?.addEventListener("click", () => {
     $("nightclubModal")?.classList.remove("open");
     stopDjAudio();
