@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.277";
+import { initColosseumNightclub } from "./nightclub.js?v=0.279";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -1837,7 +1837,7 @@ export function initMyWorld() {
   }
 
   async function attackOtherPlayer(op, skillMult = 1.0) {
-    if (!op) return;
+    if (!op || state.isDead) return;
     if (Number(op.hp ?? 1) <= 0) {
       state.pendingTarget = null;
       notifyError(`💀 [${op.char_name}]님은 이미 전사한 상태입니다. 부활 후 다시 공격할 수 있습니다.`);
@@ -1876,10 +1876,7 @@ export function initMyWorld() {
       return;
     }
 
-    if (state.player) {
-      state.player.totalPvpKills = (state.player.totalPvpKills || 0) + 1;
-    }
-    const ammo = consumeAttackAmmoAndSoulshot(tLat, tLng, skillMult !== 1.0);
+    const ammo = inSameClub ? { ok: true, mult: 1.0 } : consumeAttackAmmoAndSoulshot(tLat, tLng, skillMult !== 1.0);
     if (!ammo.ok) return;
 
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
@@ -1891,9 +1888,9 @@ export function initMyWorld() {
       const tgtDrk = nightclubApi?.getGuestDrinks?.(op.user_id) || 0;
       const clubAtk = 1000 * (1 + myDrk * 0.15);
       const clubDef = Math.max(100, 1000 * (1 - tgtDrk * 0.10));
+      isCrit = Math.random() < (0.14 + myDrk * 0.02);
       const baseDmg = Math.max(180, (clubAtk - clubDef * 0.42) * skillMult * (isCrit ? 1.55 : 1.0) * (0.90 + Math.random() * 0.20));
       const tgtMaxHp = Math.max(1000, Number(op.max_hp || 5000));
-      isCrit = Math.random() < (0.14 + myDrk * 0.02);
       dmg = Math.min(4800, Math.max(150, Math.round(baseDmg * (tgtMaxHp / 5000))));
     } else {
       dmg = Math.round(derived.atk * skillMult * dragonFireMult(tLat, tLng) * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
@@ -1928,6 +1925,9 @@ export function initMyWorld() {
           op.hp = data.targetHp;
           renderOtherPlayers();
           if (data.killed) {
+            if (state.player) {
+              state.player.totalPvpKills = (state.player.totalPvpKills || 0) + 1;
+            }
             if (inSameClub) {
               nightclubApi?.recordLiveKill?.(meClub.tileKey, op.user_id, op.char_name);
             } else {
@@ -4063,6 +4063,8 @@ export function initMyWorld() {
       creditGp(taxGold);
       updateHUD();
       saveLocal();
+      syncProfileToSupabase();
+      syncLiveMultiplayerPresence(true, true);
     }
   }
 
@@ -4472,6 +4474,8 @@ export function initMyWorld() {
       } catch (e) { console.warn("death fx", e); }
       updateHUD();
       saveLocal();
+      syncProfileToSupabase();
+      syncLiveMultiplayerPresence(true, true);
     }
   }
 

@@ -1139,7 +1139,8 @@ export function initColosseumNightclub(ctx) {
         }
         const dayKey = new Date().toISOString().slice(0, 10);
         const alertKey = `${openClub.id}:${dayKey}:${openClub.force_open ? "f" : "n"}`;
-        if (!clubGlobalAlerted.has(alertKey)) {
+        const alreadyIn = Boolean(clubData?.me && activeTileKey === openClub.tile_key);
+        if (!alreadyIn && !clubGlobalAlerted.has(alertKey)) {
           clubGlobalAlerted.add(alertKey);
           showNightclubGlobalAlert(openClub);
         }
@@ -1219,7 +1220,8 @@ export function initColosseumNightclub(ctx) {
 
   $("closeNightclubBtn")?.addEventListener("click", () => {
     $("nightclubModal")?.classList.remove("open");
-    stopDjAudio();
+    // 클럽 입장 중이 아닐 때만 닫기 시 음악 정지 (입장 중에는 ⏸ 일시정지 또는 🚪 퇴장 사용)
+    if (!clubData?.me) stopDjAudio();
   });
 
   async function recordLiveKill(tileKey, victimId, victimName) {
