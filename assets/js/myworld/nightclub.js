@@ -1035,6 +1035,19 @@ export function initColosseumNightclub(ctx) {
     openGlobalDirectory();
   });
 
+  // 클럽 음악은 입장 완료 + 클럽 내부에 있는 참여자에게만 재생 (밖으로 나가면 즉시 정지, v0.271)
+  setInterval(() => {
+    if (!djPlaying) return;
+    if (!clubData?.me || !activeStruct) { stopDjAudio(); return; }
+    const lat = state?.pos?.lat, lng = state?.pos?.lng;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const kx = 111320 * Math.cos((activeStruct.lat * Math.PI) / 180);
+    const dx = (lng - activeStruct.lng) * kx, dy = (lat - activeStruct.lat) * 111320;
+    if ((dx / 215) ** 2 + (dy / 135) ** 2 > 1) {
+      stopDjAudio();
+    }
+  }, 1500);
+
   $("closeNightclubBtn")?.addEventListener("click", () => {
     $("nightclubModal")?.classList.remove("open");
     stopDjAudio();

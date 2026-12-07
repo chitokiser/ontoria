@@ -637,6 +637,7 @@ export function initSoccerLeague(ctx, bridge) {
   let demoState = null; // { stadiumId, startAtSec, matchNo, speed, info } — 시범 경기 미리보기 (v0.237)
   const settledMatches = new Set();
   const soccerAlerted = new Set();
+  const participatedMatches = new Set(); // 사커 경기 사운드 참여자(응원자) 전용 가드 (v0.271)
 
   async function fetchSoccerState(stadiumId, matchNo) {
     const s = sb();
@@ -644,6 +645,9 @@ export function initSoccerLeague(ctx, bridge) {
     try {
       const { data, error } = await s.rpc("myworld_soccer_state", { p_stadium: stadiumId, p_match: matchNo });
       if (error || !data?.ok) return null;
+      if (Array.isArray(data.mine) && data.mine.length > 0) {
+        participatedMatches.add(`${stadiumId}:${matchNo}`);
+      }
       return data;
     } catch (_) {
       return null;
@@ -703,6 +707,7 @@ export function initSoccerLeague(ctx, bridge) {
     if (error || !data?.ok) {
       return ctx.notifyError(`⚽ 응원 실패: ${data?.error || error?.message || "서버 오류"}`);
     }
+    participatedMatches.add(`${st.id}:${matchNo}`);
     state.player.consumables.magicStone = Math.max(0, stones - amt);
     ctx.syncProfile?.();
     ctx.SFX.coin();
@@ -1174,16 +1179,22 @@ export function initSoccerLeague(ctx, bridge) {
           ).join("");
         }
         const last = evs[evs.length - 1];
-        if (last?.kind === "goal") SoccerAudio.goal();
-        else if (last?.kind === "whistle") SoccerAudio.whistle("kickoff");
-        else if (last?.kind === "ht") SoccerAudio.whistle("ht");
-        else if (last?.kind === "ft") SoccerAudio.whistle("ft");
-        else if (last?.kind === "play") SoccerAudio.save();
+        const canHearSoccer = (customStartSec != null) || participatedMatches.has(`${st.id}:${matchNo}`);
+        if (canHearSoccer) {
+          if (last?.kind === "goal") SoccerAudio.goal();
+          else if (last?.kind === "whistle") SoccerAudio.whistle("kickoff");
+          else if (last?.kind === "ht") SoccerAudio.whistle("ht");
+          else if (last?.kind === "ft") SoccerAudio.whistle("ft");
+          else if (last?.kind === "play") SoccerAudio.save();
+        }
       }
       if (snap.playKind && snap.playKind !== draw._lastPlay) {
         draw._lastPlay = snap.playKind;
-        if (snap.playKind === "pass") SoccerAudio.kick(false);
-        else if (snap.playKind === "goal_shot" || snap.playKind === "save_shot") SoccerAudio.kick(true);
+        const canHearSoccer = (customStartSec != null) || participatedMatches.has(`${st.id}:${matchNo}`);
+        if (canHearSoccer) {
+          if (snap.playKind === "pass") SoccerAudio.kick(false);
+          else if (snap.playKind === "goal_shot" || snap.playKind === "save_shot") SoccerAudio.kick(true);
+        }
       }
       canvasRaf = requestAnimationFrame(draw);
     };
@@ -1624,8 +1635,9 @@ export function initSoccerLeague(ctx, bridge) {
           ms.leftTag.setIcon(L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${lc.color}"><span>${lr}</span><b>${lc.emoji} ${esc(lc.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] }));
           ms.rightTag.setIcon(L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${rc.color}"><span>${rr}</span><b>${rc.emoji} ${esc(rc.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] }));
         }
-        // 지도 직접 관람 시 축구 사운드 재생 (캔버스가 열려있지 않을 때 중복 방지)
-        if (!$("soccerCanvas") && (useDemo || ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 650)) {
+        // 지도 직접 관람 시 축구 사운드는 해당 경기 참여자(응원자) 또는 관리자 시범 경기에서만 재생 (v0.271)
+        const canHearMapSoccer = Boolean(useDemo) || participatedMatches.has(`${st.id}:${matchKey}`);
+        if (canHearMapSoccer && !$("soccerCanvas") && (useDemo || ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 650)) {
           const evs = ms.sim.events.filter((e) => e.t <= t);
           if (ms.lastEvCnt >= 0 && evs.length > ms.lastEvCnt) {
             const last = evs[evs.length - 1];

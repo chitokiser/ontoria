@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.254";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.271";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -487,6 +487,7 @@ export function initRelayStadium(ctx) {
       const { data, error } = await s.rpc("myworld_relay_state", { p_stadium: stadiumId, p_race: raceNo });
       if (error || !data?.ok) return null;
       if (data.server_now) serverOffset = Number(data.server_now) - Date.now() / 1000;
+      if (Array.isArray(data.mine) && data.mine.length > 0) myBetRaces.add(`${stadiumId}:${raceNo}`);
       return data;
     } catch (_) { return null; }
   }
@@ -1006,8 +1007,10 @@ export function initRelayStadium(ctx) {
           shownEv = evs.length - 1;
           comm.innerHTML = evs.slice(-6).reverse().map((e) => `<div class="rc-${e.kind}">${e.t.toFixed(1)}s ${e.text}</div>`).join("");
           const last = evs[evs.length - 1];
-          if (last && (last.kind === "foul" || last.kind === "drama")) ctx.SFX.slash?.();
-          if (last && last.kind === "win") ctx.SFX.enchantOk();
+          if (myBetRaces.has(`${st.id}:${raceNo}`)) {
+            if (last && (last.kind === "foul" || last.kind === "drama")) ctx.SFX.slash?.();
+            if (last && last.kind === "win") ctx.SFX.enchantOk();
+          }
         }
       }
       const clock = $("relayLiveClock");
@@ -1460,12 +1463,12 @@ export function initRelayStadium(ctx) {
     for (const id of [...stadiumFields.keys()]) if (!stadiums.some((s) => s.id === id && s.active)) clearStadiumField(id);
     updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
     if (hudRace && hudT >= 30) wantSettleCard(hudRace.st, hudRace.mr.raceNo);
-    raceAudio(hudRace?.mr || null, hudT, hudDist);
+    raceAudio(hudRace?.mr || null, hudT, hudDist, hudRace?.st?.id || null);
     document.body.classList.toggle("relay-live", Boolean(hudRace && hudT >= 0 && hudT < hudRace.mr.sim.duration + 6));
   }
-  // 🎺 화면 중심/내 위치에서 가장 가까운 경기 하나만 소리 (멀수록 작게)
-  function raceAudio(mr, t, dist) {
-    if (!mr) { RA.crowd(0, 1.5); return; }
+  // 🎺 경기장 사운드는 해당 경기에 응원(참여)한 유저에게만 재생 (v0.271)
+  function raceAudio(mr, t, dist, stId = null) {
+    if (!mr || !stId || !myBetRaces.has(`${stId}:${mr.raceNo}`)) { RA.crowd(0, 1.5); return; }
     const vol = Math.max(0.3, Math.min(1, 1 - (dist - 150) / 900));
     const sim = mr.sim;
     const cue = (k, fn) => { mr.cues = mr.cues || new Set(); if (!mr.cues.has(k)) { mr.cues.add(k); fn(); } };
