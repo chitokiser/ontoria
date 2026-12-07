@@ -1188,11 +1188,16 @@ export function initColosseumNightclub(ctx) {
 
   function evictOnDefeat(tileKey) {
     stopDjAudio();
-    if (clubData && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)) {
+    const tk = tileKey || activeTileKey || clubData?.club?.tile_key;
+    if (clubData && (!tk || activeTileKey === tk || clubData?.club?.tile_key === tk)) {
       clubData.me = null;
       if ($("nightclubModal")?.classList.contains("open")) {
         refreshAndRender();
       }
+    }
+    const sb = getSupabase?.();
+    if (sb && tk) {
+      sb.rpc("myworld_nightclub_evict_self", { p_tile_key: tk }).then(null, () => {});
     }
   }
 

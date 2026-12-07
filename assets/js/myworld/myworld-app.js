@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.272";
+import { initColosseumNightclub } from "./nightclub.js?v=0.273";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -7397,6 +7397,16 @@ export function initMyWorld() {
     const nearNightclub = (state.structures || []).some(
       (s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng) && distMeters(lat, lng, s.lat, s.lng) <= 230
     );
+    // 🎟️ 나이트클럽 무대 내부 진입은 입장 완료(💎50) 유저만 허용! (전사·퇴장 후 무단 도보 진입 차단, v0.273)
+    const dstClub = getNightclubAt(lat, lng, -6);
+    if (dstClub && !nightclubApi?.isEntered?.(dstClub.tileKey)) {
+      state.pos.targetLat = null;
+      state.pos.targetLng = null;
+      state.pendingTarget = null;
+      notifyError("🎟️ 클럽에 입장(💎50 마정석)해야 무대 안으로 들어갈 수 있습니다!");
+      nightclubApi?.openNightclubModal?.(dstClub);
+      return;
+    }
     if (!nearActiveRaid && !nearNightclub && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
