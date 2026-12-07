@@ -6167,13 +6167,13 @@ export function initMyWorld() {
   }
   setInterval(() => { try { crisisTick(); } catch (e) { console.warn("crisisTick", e); } }, 2000);
 
-  // 🏟️ 경기장 주변 구역 (v0.212): 트랙(가로 ±161m · 세로 ±76m 타원) + 여유 거리 → 사냥 몬스터 스폰·출입 금지
+  // 🏟️ 경기장 주변 안전지대 (v0.243): 트랙·관중석 + 바깥 관람 구역(±196m×±118m)까지 포함 → 관람객은 경비병·타워·몬스터·PvP 절대 피격 금지!
   var relayApi = null; // var: 다른 함수가 초기화 전에 불러도 오류가 나지 않도록
   function stadiumZoneHit(lat, lng, marginM) {
-    const STADIUM_HALF_X = 161, STADIUM_HALF_Y = 76;
+    const STADIUM_HALF_X = 215, STADIUM_HALF_Y = 140;
     const list = relayApi?.getStadiums?.() || [];
     for (const st of list) {
-      if (Math.abs(st.lat - lat) > 0.004 || Math.abs(st.lng - lng) > 0.004) continue;
+      if (Math.abs(st.lat - lat) > 0.005 || Math.abs(st.lng - lng) > 0.005) continue;
       const kx = 111320 * Math.cos((st.lat * Math.PI) / 180);
       const dx = (lng - st.lng) * kx, dy = (lat - st.lat) * 111320;
       const ax = STADIUM_HALF_X + marginM, ay = STADIUM_HALF_Y + marginM;
