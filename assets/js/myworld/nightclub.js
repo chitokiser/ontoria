@@ -586,7 +586,7 @@ export function initColosseumNightclub(ctx) {
           <button class="m-mini${lightMode === "psychic" ? " eq" : ""}" data-nc-light="psychic" type="button">🌀 사이킥</button>
           <button class="m-mini${lightMode === "jupiter" ? " eq" : ""}" data-nc-light="jupiter" type="button">✨ 쥬피터</button>
           ${me ? `<button class="m-mini" id="ncCenterStageBtn" type="button" style="border-color:#38bdf8;color:#7dd3fc;">🕺 무대 중앙</button>` : ""}
-          ${state.isAdmin && adminForceOpen ? `<button class="m-mini" id="ncAdminCloseTestBtn" type="button" style="margin-left:auto;border-color:#f43f5e;color:#fda4af;">테스트 종료</button>` : ""}
+          ${state.isAdmin && (adminForceOpen || club.force_open) ? `<button class="m-mini" id="ncAdminCloseTestBtn" type="button" style="margin-left:auto;border-color:#f43f5e;color:#fda4af;">테스트 종료</button>` : ""}
         </div>
 
         ${!me ? `
@@ -681,6 +681,7 @@ export function initColosseumNightclub(ctx) {
         try { await sb.rpc("myworld_nightclub_set_open", { p_tile_key: activeTileKey, p_open: true }); } catch (_) {}
         refreshLighting?.();
         await refreshAndRender();
+        showBanner("👑 [ADMIN] 글로벌 테스트 오픈 활성화! 전 세계 다른 유저들도 알림 링크로 입장·이동·PvP 테스트가 가능합니다.", 5500, "ok");
         if (clubData?.club) showNightclubGlobalAlert(clubData.club);
       };
     }

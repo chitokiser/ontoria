@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
 import { initWeatherFx } from "./weather-fx.js?v=0.261";
-import { initColosseumNightclub } from "./nightclub.js?v=0.263";
+import { initColosseumNightclub } from "./nightclub.js?v=0.264";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -7264,7 +7264,10 @@ export function initMyWorld() {
       && activeWorldBoss.lat != null && activeWorldBoss.lng != null
       && distMeters(lat, lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 650
     );
-    if (!nearActiveRaid && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const nearNightclub = (state.structures || []).some(
+      (s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng) && distMeters(lat, lng, s.lat, s.lng) <= 230
+    );
+    if (!nearActiveRaid && !nearNightclub && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
