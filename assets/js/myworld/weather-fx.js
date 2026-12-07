@@ -48,7 +48,7 @@ export function initWeatherFx({ state, showBanner }) {
   if (!tintEl || !cv) return { updatePosition: () => {} };
 
   let enabled = localStorage.getItem(PREF_KEY) !== "off";
-  let weather = { kind: "clear", label: "맑음", iconDay: "☀️", iconNight: "🌙", temp: null, phase: computeTimePhase(null, null, null), sunrise: null, sunset: null, isDay: null };
+  let weather = { kind: "clear", label: "맑음", iconDay: "☀️", iconNight: "🌙", temp: null, phase: computeTimePhase(null, null, null), sunrise: null, sunset: null, isDay: null, city: "", timezone: "" };
   let lastGridKey = "";
   let lastFetchAt = 0;
   let fetching = false;
@@ -57,6 +57,21 @@ export function initWeatherFx({ state, showBanner }) {
   let flashAlpha = 0;
   let nextFlashAt = 0;
   let adminPreviewIdx = -1;
+  let entryNotified = false;
+
+  function formatLocalClock(tz) {
+    try {
+      return new Intl.DateTimeFormat("ko-KR", {
+        timeZone: tz || undefined,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).format(new Date());
+    } catch (_) {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+  }
 
   const isMobile = () => window.innerWidth <= 640;
 
@@ -127,8 +142,10 @@ export function initWeatherFx({ state, showBanner }) {
 
   function updatePill() {
     if (!pill) return;
+    const cityTxt = weather.city ? `📍 ${weather.city} · ` : "";
+    const clockTxt = formatLocalClock(weather.timezone);
     if (!enabled) {
-      pill.textContent = "🌦️ 날씨 OFF";
+      pill.textContent = `${cityTxt}${clockTxt} · 🌦️ OFF`;
       pill.title = "클릭하여 실시간 지역 날씨·밤낮 효과 켜기";
       pill.classList.add("off");
       return;
@@ -142,11 +159,10 @@ export function initWeatherFx({ state, showBanner }) {
           ? "🌅"
           : weather.iconDay;
     const tempTxt = Number.isFinite(weather.temp) ? ` ${Math.round(weather.temp)}°C` : "";
-    const phaseTxt = weather.phase === "night" ? " · 밤" : weather.phase === "dusk" ? " · 노을" : weather.phase === "dawn" ? " · 새벽" : "";
-    pill.textContent = `${icon}${tempTxt} ${weather.label}${phaseTxt}`;
+    pill.textContent = `${cityTxt}${clockTxt} · ${icon}${tempTxt} ${weather.label}`;
     pill.title = state?.isAdmin
       ? "클릭: 날씨 효과 ON/OFF · Shift+클릭: [관리자] 날씨/밤낮 미리보기 전환"
-      : "현재 지역 실시간 날씨 · 클릭하면 날씨 효과를 켜거나 끌 수 있습니다";
+      : "현재 접속 지역 도시 · 현지 시각 · 실시간 날씨 (클릭: 효과 ON/OFF)";
   }
 
   const c = cv.getContext("2d");
@@ -222,11 +238,12 @@ export function initWeatherFx({ state, showBanner }) {
     if (!force) {
       try {
         const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-        if (raw && raw.gridKey === gridKey && now - raw.at < CACHE_TTL_MS) {
+        if (raw && raw.gridKey === gridKey && now - raw.at < CACHE_TTL_MS && raw.weather?.city) {
           lastGridKey = gridKey;
           lastFetchAt = raw.at;
           weather = { ...raw.weather, phase: computeTimePhase(raw.weather.sunrise, raw.weather.sunset, raw.weather.isDay) };
           applyVisuals();
+          announceEntryOnce();
           return;
         }
       } catch (_) {}
@@ -234,22 +251,30 @@ export function initWeatherFx({ state, showBanner }) {
 
     fetching = true;
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${gLat}&longitude=${gLng}&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("weather_http");
-      const json = await res.json();
+      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${gLat}&longitude=${gLng}&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+      const gUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${gLat}&longitude=${gLng}&localityLanguage=ko`;
+      const [wRes, gRes] = await Promise.all([
+        fetch(wUrl).catch(() => null),
+        fetch(gUrl).catch(() => null)
+      ]);
+      const json = wRes && wRes.ok ? await wRes.json().catch(() => ({})) : {};
+      const geo = gRes && gRes.ok ? await gRes.json().catch(() => ({})) : {};
       const cur = json?.current || {};
       const daily = json?.daily || {};
       const meta = classifyWmo(cur.weather_code);
       const sunrise = Array.isArray(daily.sunrise) ? daily.sunrise[0] : null;
       const sunset = Array.isArray(daily.sunset) ? daily.sunset[0] : null;
       const isDay = cur.is_day;
+      const city = String(geo.city || geo.locality || geo.principalSubdivision || "").trim();
+      const timezone = String(json?.timezone || "").trim();
       weather = {
         ...meta,
         temp: Number.isFinite(Number(cur.temperature_2m)) ? Number(cur.temperature_2m) : null,
         sunrise,
         sunset,
         isDay,
+        city,
+        timezone,
         phase: computeTimePhase(sunrise, sunset, isDay)
       };
       lastGridKey = gridKey;
@@ -258,6 +283,7 @@ export function initWeatherFx({ state, showBanner }) {
         localStorage.setItem(CACHE_KEY, JSON.stringify({ gridKey, at: now, weather }));
       } catch (_) {}
       applyVisuals();
+      announceEntryOnce();
     } catch (_) {
       // API 장애 시에도 로컬 시각 기반 낮/노을/밤은 정상 작동
       weather.phase = computeTimePhase(null, null, null);
@@ -265,6 +291,16 @@ export function initWeatherFx({ state, showBanner }) {
     } finally {
       fetching = false;
     }
+  }
+
+  function announceEntryOnce() {
+    if (entryNotified || !state?.player?.created) return;
+    entryNotified = true;
+    const icon = weather.phase === "night" ? weather.iconNight : weather.iconDay;
+    const cityPart = weather.city ? `📍 ${weather.city} · ` : "";
+    const clockPart = formatLocalClock(weather.timezone);
+    const tempPart = Number.isFinite(weather.temp) ? ` ${Math.round(weather.temp)}°C` : "";
+    showBanner?.(`🌍 ${cityPart}현지 시각 ${clockPart} · ${icon}${tempPart} ${weather.label}`, 4800, "ok");
   }
 
   // 클릭: ON/OFF 토글 · 관리자 Shift+클릭: 맑음/노을/밤/비/눈/뇌우 미리보기
@@ -300,7 +336,10 @@ export function initWeatherFx({ state, showBanner }) {
     };
   }
 
-  // 5분마다 낮/노을/밤 전환 자동 체크 + 30분 경과 시 날씨 갱신
+  // 15초마다 현지 시각(HH:MM) 갱신 · 5분마다 날씨/밤낮 갱신
+  setInterval(() => {
+    if (!document.hidden) updatePill();
+  }, 15000);
   setInterval(() => {
     if (!enabled || document.hidden || adminPreviewIdx >= 0) return;
     const lat = state?.pos?.lat, lng = state?.pos?.lng;
