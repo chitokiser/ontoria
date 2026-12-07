@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights }) {
+export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights, getNightclubs }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -307,8 +307,67 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
-    // 3) 은은한 조명 글로우 + 가로등 불빛 + 경기장 4코너 서치라이트 빛줄기 (source-over)
+    // 🪩 콜로세움 나이트클럽 야간 95m 밝은 시야 컷아웃 + 레이저·사이킥·쥬피터 쇼 (v0.258)
+    const visibleClubs = [];
+    const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
+    if (map && clubs.length) {
+      for (const cl of clubs) {
+        if (!cl || !Number.isFinite(cl.lat) || !Number.isFinite(cl.lng)) continue;
+        try {
+          const cPt = map.latLngToContainerPoint([cl.lat, cl.lng]);
+          const cx = rect.left + cPt.x;
+          const cy = rect.top + cPt.y;
+          const nPt = map.latLngToContainerPoint([cl.lat + 95 / 111320, cl.lng]);
+          const r95 = Math.max(32, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
+          if (cx + r95 * 1.6 < 0 || cx - r95 * 1.6 > W || cy + r95 * 1.6 < 0 || cy - r95 * 1.6 > H) continue;
+          visibleClubs.push({ cx, cy, r95 });
+
+          const cGrad = ctx2d.createRadialGradient(cx, cy, r95 * 0.65, cx, cy, r95 * 1.25);
+          cGrad.addColorStop(0, "rgba(0,0,0,1)");
+          cGrad.addColorStop(0.6, "rgba(0,0,0,0.86)");
+          cGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx2d.fillStyle = cGrad;
+          ctx2d.beginPath();
+          ctx2d.arc(cx, cy, r95 * 1.28, 0, Math.PI * 2);
+          ctx2d.fill();
+        } catch (_) {}
+      }
+    }
+
+    // 3) 은은한 조명 글로우 + 가로등 불빛 + 나이트클럽 레이저/사이킥/쥬피터 + 경기장 4코너 서치라이트 (source-over)
     ctx2d.globalCompositeOperation = "source-over";
+    // 콜로세움 나이트클럽 화려한 레이저 · 사이킥 · 쥬피터 조명
+    if (visibleClubs.length) {
+      const nt = performance.now() / 1000;
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = "lighter";
+      for (const nc of visibleClubs) {
+        // 사이킥 네온 펄스
+        const psyG = ctx2d.createRadialGradient(nc.cx, nc.cy, 4, nc.cx, nc.cy, nc.r95 * 0.95);
+        psyG.addColorStop(0, "rgba(232, 121, 249, 0.24)");
+        psyG.addColorStop(0.55, "rgba(34, 211, 238, 0.14)");
+        psyG.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx2d.fillStyle = psyG;
+        ctx2d.beginPath();
+        ctx2d.arc(nc.cx, nc.cy, nc.r95 * 0.95, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        // 회전 레이저 6줄 + 쥬피터 백금 빔 2줄
+        const cols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
+        for (let b = 0; b < 6; b++) {
+          const ang = nt * (1.2 + (b % 2) * 0.5) + (b * Math.PI) / 3;
+          const len = nc.r95 * 1.15;
+          ctx2d.strokeStyle = cols[b];
+          ctx2d.globalAlpha = 0.35 + 0.2 * Math.sin(nt * 6 + b);
+          ctx2d.lineWidth = b === 5 ? 3.5 : 2;
+          ctx2d.beginPath();
+          ctx2d.moveTo(nc.cx, nc.cy);
+          ctx2d.lineTo(nc.cx + Math.cos(ang) * len, nc.cy + Math.sin(ang) * len);
+          ctx2d.stroke();
+        }
+      }
+      ctx2d.restore();
+    }
     // 가로등 따뜻한 황금 불빛 헤일로
     for (const lp of visibleLamps) {
       const gHalo = ctx2d.createRadialGradient(lp.lx, lp.ly, 1, lp.lx, lp.ly, lp.r10 * 0.95);

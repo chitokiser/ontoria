@@ -53,6 +53,7 @@ export const ASSETS = {
   },
   castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
   cathedral: `${IMG_ROOT}worldmap/shops/cathedral.png`,
+  nightclub: `${IMG_ROOT}worldmap/shops/colosseum_nightclub.jpg`,
   rareMerchant: `${IMG_ROOT}worldmap/shops/rare_merchant.png`,
   goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
   shop: `${IMG_ROOT}shops/shop2.png`,
@@ -253,7 +254,8 @@ export const STRUCTURE_SPECS = {
   MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 9000,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
   CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
   CATHEDRAL:     { type: "CATHEDRAL",     name: "성당",            icon: "⛪", maxPerTile: 1,  costGp: 0, magicStoneCost: 50000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 50,000개] 유저가 5,000 골드 기부 시 5분간 공격력·방어력 ×1.2 축복 (수익 10%=500골드 영주 세금) · 5일 1회 💀 바르칸 군주 소환" },
-  STREETLIGHT:   { type: "STREETLIGHT",   name: "가로등",          icon: "🏮", maxPerTile: 30, costGp: 0, magicStoneCost: 50,    lightRadiusM: 10, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 최대 30개 · 💎마정석 50개] 내 영지에 가로등을 설치하면 밤에 반경 10m를 환하게 밝혀줍니다" }
+  STREETLIGHT:   { type: "STREETLIGHT",   name: "가로등",          icon: "🏮", maxPerTile: 30, costGp: 0, magicStoneCost: 50,    lightRadiusM: 10, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 최대 30개 · 💎마정석 50개] 내 영지에 가로등을 설치하면 밤에 반경 10m를 환하게 밝혀줍니다" },
+  NIGHTCLUB:     { type: "NIGHTCLUB",     name: "콜로세움 나이트클럽", icon: "🪩", maxPerTile: 1, costGp: 0, magicStoneCost: 500000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 500,000개] 밤 22:00~새벽 06:00 영업 · 레이저·사이킥·쥬피터 조명 · 입장료 💎50 · 동일 스탯 PvP(승리당 풀 5%×연승) · 칵테일(1,000골드: 공↑/방↓) · 몬스터 DJ 영주 플레이리스트" }
 };
 
 // ⛪ 성당 기부 축복 상수 (v0.234)

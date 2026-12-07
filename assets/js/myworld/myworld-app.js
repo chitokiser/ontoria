@@ -3,7 +3,8 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
-import { initWeatherFx } from "./weather-fx.js?v=0.257";
+import { initWeatherFx } from "./weather-fx.js?v=0.258";
+import { initColosseumNightclub } from "./nightclub.js?v=0.258";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -109,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.257";
+} from "./territory-engine.js?v=0.258";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -3667,6 +3668,14 @@ export function initMyWorld() {
         </div>
       `;
       size = [28, 38];
+    } else if (s.type === "NIGHTCLUB") {
+      html = `
+        <div class="wm-marker">
+          <div class="nc-map-icon"><img src="${ASSETS.nightclub}" alt="콜로세움 나이트클럽" /></div>
+          <div class="wm-name-plate player" style="border-color:#e879f9;color:#f5d0fe;">🪩 콜로세움 나이트클럽 (22~06시)</div>
+        </div>
+      `;
+      size = [76, 84];
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const tShips = s.tradeShips || 0;
@@ -3835,6 +3844,11 @@ export function initMyWorld() {
         return;
       }
       damageEnemyDefense(s, 1.0);
+      return;
+    }
+
+    if (s.type === "NIGHTCLUB") {
+      nightclubApi?.openNightclubModal?.(s);
       return;
     }
 
@@ -6214,6 +6228,23 @@ export function initMyWorld() {
     return { lat: h.st.lat + (dy * k * 1.02) / 111320, lng: h.st.lng + (dx * k * 1.02) / h.kx, pushed: true };
   }
 
+  // 🪩 콜로세움 나이트클럽 (nightclub.js · v0.258)
+  let nightclubApi = null;
+  try {
+    nightclubApi = initColosseumNightclub({
+      state,
+      getSupabase: () => supabase,
+      showBanner,
+      notifyError,
+      SFX,
+      updateHUD,
+      saveLocal,
+      queueGpDelta,
+      syncProfileToSupabase,
+      launchEnchantFireworks
+    });
+  } catch (e) { console.warn("nightclub init failed", e); }
+
   // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.245 · 서버 부하 0)
   let weatherFx = null;
   try {
@@ -6222,7 +6253,8 @@ export function initMyWorld() {
       map,
       showBanner,
       getStadiums: () => relayApi?.getStadiums?.() || [],
-      getStreetlights: () => (state.structures || []).filter((s) => s && s.type === "STREETLIGHT" && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      getStreetlights: () => (state.structures || []).filter((s) => s && s.type === "STREETLIGHT" && Number.isFinite(s.lat) && Number.isFinite(s.lng)),
+      getNightclubs: () => (state.structures || []).filter((s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng))
     });
     setTimeout(() => {
       if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
@@ -7287,6 +7319,14 @@ export function initMyWorld() {
     const builtStruct = res?.structure || res?.struct;
     if (state.authenticated && supabase && builtStruct) {
       syncStructureStateToDb(builtStruct).then(() => saveLocal()).catch(() => {});
+      if (type === "NIGHTCLUB") {
+        supabase.rpc("myworld_nightclub_create", {
+          p_tile_key: clickedTile.key,
+          p_lat: Number(lat),
+          p_lng: Number(lng),
+          p_name: `${terr?.cityName || "콜로세움"} 나이트클럽`
+        }).then(null, () => {});
+      }
     }
   }
 
@@ -9761,7 +9801,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -10111,6 +10151,16 @@ export function initMyWorld() {
               </div>
               <button class="m-btn" id="adminRestoreAiAtMapCenterBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#bae6fd;">♻️ 지도 중앙에 T1 AI 영지 복원 · 생성 (삭제된 육지 복구)</button>
               <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
+              <div style="margin-bottom:6px;padding:7px 8px;border-radius:10px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.45);">
+                <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:5px;">💎 [ADMIN] 마정석 대량 생성 (1회 최대 1,000,000개)</div>
+                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                  <input type="number" id="adminStoneAmtInput" class="input-box" min="1" max="1000000" value="500000" style="margin:0;flex:1;min-width:110px;min-height:34px;padding:4px 8px;font-size:13px;" />
+                  <button class="m-mini" data-admin-stone-preset="100000" type="button">+10만</button>
+                  <button class="m-mini" data-admin-stone-preset="500000" type="button">+50만</button>
+                  <button class="m-mini" data-admin-stone-preset="1000000" type="button">+100만</button>
+                  <button class="m-mini" id="adminGrantCustomStoneBtn" type="button" style="background:rgba(56,189,248,0.28);border-color:#38bdf8;color:#e0f2fe;font-weight:900;">💎 생성</button>
+                </div>
+              </div>
               <div style="display:flex;gap:6px;margin-bottom:8px;">
                 <button class="m-btn" id="adminGrantRareGearBtn" type="button" style="flex:1;margin-top:0;background:rgba(168,85,247,0.25);border:1px solid #c084fc;color:#f3e8ff;">👑 희귀 16종 장비 전체 지급</button>
                 <button class="m-btn" id="adminOpenRareNpcBtn" type="button" style="flex:1;margin-top:0;background:rgba(219,39,119,0.22);border:1px solid #f472b6;color:#fce7f3;">🧙‍♂️ 희귀 상인 상점 열기</button>
@@ -10174,6 +10224,31 @@ export function initMyWorld() {
         updateHUD();
         saveLocal();
         await flushGpDeltaToDb(true);
+        await syncProfileToSupabase();
+      };
+    }
+
+    const adminStoneBtn = $("adminGrantCustomStoneBtn");
+    if (adminStoneBtn && state.isAdmin) {
+      $("empireList").querySelectorAll("[data-admin-stone-preset]").forEach((b) => {
+        b.onclick = () => {
+          const inp = $("adminStoneAmtInput");
+          if (inp) inp.value = b.dataset.adminStonePreset;
+        };
+      });
+      adminStoneBtn.onclick = async () => {
+        const raw = Math.floor(Number($("adminStoneAmtInput")?.value || 0));
+        if (!Number.isFinite(raw) || raw < 1 || raw > 1000000) {
+          return notifyError("마정석은 1 ~ 1,000,000개 사이로 입력하세요.");
+        }
+        if (state.player) {
+          if (!state.player.consumables) state.player.consumables = {};
+          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + raw;
+        }
+        SFX.enchantOk();
+        showBanner(`💎 [ADMIN] 마정석 +${raw.toLocaleString()}개 생성 완료! (총 보유: 💎${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)`, 4500, "ok");
+        updateHUD();
+        saveLocal();
         await syncProfileToSupabase();
       };
     }
