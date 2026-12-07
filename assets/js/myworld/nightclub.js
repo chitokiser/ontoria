@@ -792,11 +792,18 @@ export function initColosseumNightclub(ctx) {
     }
     const exitClubBtn = $("ncExitClubBtn");
     if (exitClubBtn) {
-      exitClubBtn.onclick = () => {
+      exitClubBtn.onclick = async () => {
+        exitClubBtn.disabled = true;
         stopDjAudio();
+        try {
+          if (sb && activeTileKey) {
+            await sb.rpc("myworld_nightclub_leave", { p_tile_key: activeTileKey });
+          }
+        } catch (_) {}
         if (clubData) clubData.me = null;
         if (activeStruct) exitPlayerFromClub?.(activeStruct);
         $("nightclubModal")?.classList.remove("open");
+        updateLiveWarpPill(latestOpenClub);
         showBanner("🚪 콜로세움 나이트클럽에서 퇴장했습니다. 다시 입장하려면 💎50 마정석이 필요합니다.", 4000);
       };
     }
@@ -854,6 +861,7 @@ export function initColosseumNightclub(ctx) {
           enterBtn.disabled = false;
           return notifyError(`입장 실패: ${r?.error || error?.message || "오류"}`);
         }
+        if (!state.player.consumables) state.player.consumables = {};
         state.player.consumables.magicStone = Math.max(0, curStones - NIGHTCLUB_ENTRY_STONES);
         SFX?.coin?.();
         // 입장 완료 시 내 캐릭터를 게임 화면 콜로세움 중앙 다이아몬드 댄스플로어로 직접 이동!
@@ -863,11 +871,12 @@ export function initColosseumNightclub(ctx) {
           movePlayerToClubFloor?.(floorLat, floorLng);
           spawnBurst?.(floorLat, floorLng, "#e879f9", 110);
         }
-        showBanner(`🪩 콜로세움 나이트클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 차감 · 자금풀 💎${Number(r.new_pool || 0).toLocaleString()})`, 4500, "ok");
+        showBanner(`🪩 콜로세움 나이트클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 차감 · 남은 💎${state.player.consumables.magicStone.toLocaleString()})`, 4500, "ok");
         updateHUD?.();
         saveLocal?.();
         syncProfileToSupabase?.();
         await refreshAndRender();
+        updateLiveWarpPill(latestOpenClub);
         if (!djPlaying) playDjTrack(0);
       };
     }
@@ -1010,9 +1019,14 @@ export function initColosseumNightclub(ctx) {
       if (stData?.ok && stData.me) {
         // 이미 입장권 보유 중 → 추가 결제 없이 바로 무대 가운데로 워프!
         clubData = stData;
+        activeTileKey = club.tile_key;
+        activeStruct = clubStruct;
         warpToGlobalClub?.(club, true);
         await openNightclubModal(clubStruct);
+        updateLiveWarpPill(latestOpenClub);
         if (!djPlaying) playDjTrack(djTrackIdx);
+        const remLives = Math.max(0, 5 - Number(stData.me.session_losses || 0));
+        showBanner(`🎟️ 기존 입장권으로 무대 중앙에 합류했습니다! (남은 기회 ❤️ ${remLives}/5 · 추가 차감 없음)`, 3600, "ok");
         return;
       }
       const curStones = Math.floor(state.player?.consumables?.magicStone || 0);
@@ -1027,6 +1041,7 @@ export function initColosseumNightclub(ctx) {
       if (error || !r?.ok) {
         return notifyError(`클럽 입장 실패: ${r?.error || error?.message || "오류"}`);
       }
+      if (!state.player.consumables) state.player.consumables = {};
       state.player.consumables.magicStone = Math.max(0, curStones - NIGHTCLUB_ENTRY_STONES);
       SFX?.coin?.();
       updateHUD?.();
@@ -1034,6 +1049,9 @@ export function initColosseumNightclub(ctx) {
       syncProfileToSupabase?.();
       warpToGlobalClub?.(club, true);
       await openNightclubModal(clubStruct);
+      updateLiveWarpPill(latestOpenClub);
+      if (!djPlaying) playDjTrack(0);
+      showBanner(`🪩 클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 마정석 차감 · 남은 💎${state.player.consumables.magicStone.toLocaleString()})`, 4500, "ok");
       if (!djPlaying) playDjTrack(0);
     } catch (_) {
       warpToGlobalClub?.(club, false);
@@ -1072,11 +1090,13 @@ export function initColosseumNightclub(ctx) {
     latestOpenClub = openClub || null;
     const pill = $("nightclubLivePill");
     if (!pill) return;
-    if (!openClub) {
+    // 이미 해당 클럽에 입장 완료된 상태면 상단 워프 배너를 숨김! (v0.277)
+    const alreadyEntered = Boolean(openClub && clubData?.me && activeTileKey === openClub.tile_key);
+    if (!openClub || alreadyEntered) {
       pill.classList.remove("show");
       return;
     }
-    pill.innerHTML = `<span>🎵 ${esc(openClub.name || "콜로세움 클럽")} OPEN · 💎${Number(openClub.prize_pool || 0).toLocaleString()}</span><span class="ncp-go">⚡ 클럽 워프</span>`;
+    pill.innerHTML = `<span>🎵 ${esc(openClub.name || "콜로세움 클럽")} OPEN · 🏆 상금풀 💎${Number(openClub.prize_pool || 0).toLocaleString()} · 입장 💎${NIGHTCLUB_ENTRY_STONES}</span><span class="ncp-go">⚡ 클럽 워프</span>`;
     pill.classList.add("show");
   }
   $("nightclubLivePill")?.addEventListener("click", () => {
@@ -1112,6 +1132,7 @@ export function initColosseumNightclub(ctx) {
               clubData = stData;
               if (!mapClubProps.length) syncMapDjMarker();
               refreshLighting?.();
+              updateLiveWarpPill(openClub);
               if (stData.me && !djPlaying) playDjTrack(djTrackIdx);
             }
           } catch (_) {}
@@ -1243,6 +1264,7 @@ export function initColosseumNightclub(ctx) {
           clubData.me = null;
         }
         onForceEvictCb?.();
+        updateLiveWarpPill(latestOpenClub);
         showBanner("💥 콜로세움 PvP 5패 달성! 클럽 바깥으로 자동 퇴장되었습니다. 재입장하려면 💎50 마정석이 필요합니다.", 6500);
       } else {
         if (clubData?.me) {

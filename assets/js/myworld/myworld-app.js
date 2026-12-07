@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.276";
+import { initColosseumNightclub } from "./nightclub.js?v=0.277";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -1319,13 +1319,20 @@ export function initMyWorld() {
           </div>
           <div class="wm-name-plate boss">🐉 ${opChamp ? opChamp.title + " " : ""}${op.char_name} LV.${op.level || 1}</div>
         </div>` : "";
-      const html = dragonHtml || `
+      const opInClubDance = !opDragon && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
+      const html = dragonHtml || (opInClubDance ? `
+        <div class="wm-marker nc-club-dance${opChamp ? ` champ champ-r${opChamp.rank}` : ""}">
+          <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
+          <img class="wm-sprite-img" src="/assets/images/worldmap/characters/valkyrie/club_dancer.png" style="width:52px;height:52px;object-fit:contain;${op.flip ? "transform:scaleX(-1);" : ""}filter:drop-shadow(0 0 8px rgba(232,121,249,0.9));" alt="${op.char_name}" />
+          <div class="wm-name-plate boss" style="border-color:#e879f9;color:#f5d0fe;">💃 ${opChamp ? opChamp.title + " " : ""}${op.char_name} LV.${op.level || 1}</div>
+        </div>
+      ` : `
         <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
           <img class="${imgCls}" src="${imgUrl}" style="${riderUrl ? "" : `width:${sz}px;height:${sz}px;`}${imgExtra}${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
           <div class="wm-name-plate boss">${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : "⚔️ "}${op.char_name} LV.${op.level || 1}</div>
         </div>
-      `;
+      `);
       const icon = opDragon
         ? L.divIcon({ className: "", html, iconSize: [104, 92], iconAnchor: [52, 72] })
         : L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
@@ -4387,7 +4394,8 @@ export function initMyWorld() {
   function hurtPlayer(rawDmg, sourceLabel, meta = null) {
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
-    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대: 어떤 공격도 받지 않음 (v0.224)
+    const isNightclubPvpHit = meta?.category === "pvp" && isInNightclubZone(state.pos.lat, state.pos.lng, 12);
+    if (!isNightclubPvpHit && isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대 (콜로세움 클럽 PvP는 정상 피해 적용! v0.277)
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const dmg = meta?.rawDirect ? Math.max(1, Math.round(rawDmg)) : Math.max(15, Math.round(rawDmg - derived.def * 0.3));
@@ -4423,6 +4431,18 @@ export function initMyWorld() {
       state.pendingTarget = null;
       state.monsters.forEach((m) => { m.aggro = false; m.siegeAggro = false; });
       state.structures.forEach((s) => { s.aggro = false; });
+      // 🪩 콜로세움 나이트클럽 내부 PvP 패배: 5패 누적 시 자동 퇴장 카운트 (v0.277)
+      const clubHere = getNightclubAt(state.pos.lat, state.pos.lng, 12);
+      if (clubHere) {
+        nightclubApi?.evictOnDefeat?.(clubHere.tileKey, () => {
+          const outLat = clubHere.lat - (104 / 111320) * 1.32;
+          const outLng = clubHere.lng;
+          state.pos.lat = outLat;
+          state.pos.lng = outLng;
+          try { if (playerMarker) playerMarker.setLatLng([outLat, outLng]); } catch (_) {}
+          syncLiveMultiplayerPresence(true);
+        });
+      }
       // 레벨에 비례한 경험치 하락 적용 → 사망 모달을 가장 먼저 표시 (효과음·연출 오류가 나도 부활 버튼은 반드시 뜸)
       let pen = { ratioPct: 0, loss: 0 };
       try { pen = applyDeathPenalty(state.player) || pen; } catch (_) {}
@@ -7070,34 +7090,19 @@ export function initMyWorld() {
     const isMoving = state.pos.targetLat !== null;
     const crownHtml = buildAlignmentCrownHtml();
 
-    // 💃 콜로세움 나이트클럽 내부 여성 캐릭터: 무장·장비 해제 → 파티 댄스복 차림으로 리듬 댄스! (v0.272)
+    // 💃 콜로세움 나이트클럽 내부 여성 캐릭터: 무장·장비 해제 → 파티 댄스복 발키리 스프라이트로 리듬 댄스! (v0.277)
     if (!state.isDead && isInNightclubZone(state.pos.lat, state.pos.lng, 8) && (state.player?.gender || "female") === "female") {
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker nc-club-dance" style="pointer-events:none;">
             ${crownHtml}
-            <svg width="36" height="50" viewBox="0 0 36 50" style="filter:drop-shadow(0 0 10px rgba(232,121,249,0.9)) drop-shadow(0 3px 3px rgba(0,0,0,0.7));${flipStyle}">
-              <ellipse cx="18" cy="46" rx="10" ry="3.2" fill="rgba(0,0,0,0.48)"/>
-              <!-- 긴 웨이브 헤어 -->
-              <path d="M11 12 C9 20, 10 26, 13 28 L23 28 C26 26, 27 20, 25 12 Z" fill="#f59e0b"/>
-              <!-- 머리 -->
-              <circle cx="18" cy="11" r="5.6" fill="#fde68a" stroke="#f59e0b" stroke-width="0.9"/>
-              <!-- 춤추는 팔 -->
-              <path d="M13 20 Q7 14 9 9" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-              <path d="M23 20 Q29 14 27 9" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-              <!-- 무장 해제 파티 댄스웨어 (네온 마젠타 슬립 드레스) -->
-              <path d="M14 18 L22 18 L24 31 L12 31 Z" fill="url(#clubDressG)" stroke="#f5d0fe" stroke-width="0.9"/>
-              <defs><linearGradient id="clubDressG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs>
-              <!-- 다리 -->
-              <line x1="15.5" y1="31" x2="14" y2="44" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/>
-              <line x1="20.5" y1="31" x2="22" y2="44" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round"/>
-            </svg>
+            <img class="wm-sprite-img" src="/assets/images/worldmap/characters/valkyrie/club_dancer.png" style="width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(232,121,249,0.92)) drop-shadow(0 3px 3px rgba(0,0,0,0.7));${flipStyle}" alt="클럽 댄서" />
             <div class="wm-name-plate player" style="border-color:#e879f9;color:#f5d0fe;">💃 ${state.player?.charName || "발키리"} (클럽 댄스)</div>
           </div>
         `,
-        iconSize: [74, 66],
-        iconAnchor: [37, 52]
+        iconSize: [78, 72],
+        iconAnchor: [39, 56]
       });
     }
 
