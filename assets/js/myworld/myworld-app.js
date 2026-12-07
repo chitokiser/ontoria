@@ -2534,6 +2534,10 @@ export function initMyWorld() {
   function setDragonMounted(on) {
     const p = state.player;
     if (!p) return;
+    if (on && isInNightclubZone(state.pos.lat, state.pos.lng, 8)) {
+      notifyError("🪩 나이트클럽 안에서는 드래곤에 탑승할 수 없습니다!");
+      return;
+    }
     p.dragonMounted = Boolean(on);
     if (p.dragonMounted) {
       p.mounted = false;
@@ -3615,6 +3619,16 @@ export function initMyWorld() {
     const isMine = s.ownerId === state.userId;
     const existing = structMarkers.get(s.id);
 
+    // 🪩 콜로세움 나이트클럽 바닥 아래에 겹치는 돈나무·기타 시설은 지도에서 숨김 (v0.265)
+    if (s.type !== "NIGHTCLUB" && isInNightclubZone(s.lat, s.lng, 4)) {
+      if (existing) {
+        try { map.removeLayer(existing.marker); } catch (_) {}
+        if (existing.extraMarker) try { map.removeLayer(existing.extraMarker); } catch (_) {}
+        structMarkers.delete(s.id);
+      }
+      return;
+    }
+
     let html = "";
     let size = [44, 52];
 
@@ -3781,6 +3795,16 @@ export function initMyWorld() {
         L.DomEvent.stopPropagation(ev);
         onStructureClick(s);
       });
+      // 이미 클럽 바닥 안에 렌더되어 있던 돈나무·기타 시설 마커 즉시 숨김 (v0.265)
+      for (const [sid, entry] of [...structMarkers.entries()]) {
+        const other = (state.structures || []).find((x) => x.id === sid);
+        if (!other || other.type === "NIGHTCLUB") continue;
+        if (isInNightclubZone(other.lat, other.lng, 4)) {
+          try { map.removeLayer(entry.marker); } catch (_) {}
+          if (entry.extraMarker) try { map.removeLayer(entry.extraMarker); } catch (_) {}
+          structMarkers.delete(sid);
+        }
+      }
     } else if (s.type === "MINE") {
       const mIcon = L.divIcon({
         className: "",
@@ -6241,6 +6265,35 @@ export function initMyWorld() {
     }
     return null;
   }
+  function isInNightclubZone(lat, lng, marginM = 8) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    const CLUB_HALF_X = 185 + marginM, CLUB_HALF_Y = 104 + marginM;
+    const structs = state?.structures || [];
+    for (const nc of structs) {
+      if (!nc || nc.type !== "NIGHTCLUB" || !Number.isFinite(nc.lat) || !Number.isFinite(nc.lng)) continue;
+      if (Math.abs(nc.lat - lat) > 0.004 || Math.abs(nc.lng - lng) > 0.004) continue;
+      const kx = 111320 * Math.cos((nc.lat * Math.PI) / 180);
+      const dx = (lng - nc.lng) * kx, dy = (lat - nc.lat) * 111320;
+      if ((dx / CLUB_HALF_X) ** 2 + (dy / CLUB_HALF_Y) ** 2 <= 1) return true;
+    }
+    return false;
+  }
+  function dismountInNightclubIfNeeded(silent = false) {
+    const p = state?.player;
+    if (!p || (!p.mounted && !p.dragonMounted)) return false;
+    if (!isInNightclubZone(state.pos?.lat, state.pos?.lng, 8)) return false;
+    p.mounted = false;
+    p.dragonMounted = false;
+    state.horseDistAccM = 0;
+    state.dragonDistAccM = 0;
+    lastPlayerVisualMode = null;
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    updateHUD();
+    saveLocal();
+    syncProfileToSupabase().then(() => syncLiveMultiplayerPresence(true)).catch(() => {});
+    if (!silent) showBanner("🪩 나이트클럽 안에서는 말·드래곤 탑승이 금지되어 자동 하차했습니다!", 3500);
+    return true;
+  }
   function isInStadiumZone(lat, lng, marginM = 20) { return Boolean(stadiumZoneHit(lat, lng, marginM + 20)); }
   function pushOutsideStadiumZone(lat, lng, extraM = 10) {
     const h = stadiumZoneHit(lat, lng, 40 + extraM);
@@ -6277,6 +6330,7 @@ export function initMyWorld() {
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         state.pendingTarget = null;
+        dismountInNightclubIfNeeded(false);
         ensurePlayerMarker();
         playerMarker?.setLatLng?.([lat, lng]);
         syncLiveMultiplayerPresence?.(true);
@@ -6292,6 +6346,7 @@ export function initMyWorld() {
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         state.pendingTarget = null;
+        dismountInNightclubIfNeeded(false);
         ensurePlayerMarker();
         playerMarker?.setLatLng?.([entLat, cLng]);
         ensureSurroundingTerritories(cLat, cLng);
@@ -7325,6 +7380,10 @@ export function initMyWorld() {
       showBanner("⛔ 내가 점령한 영지 내부에만 시설을 배치할 수 있습니다!");
       return;
     }
+    if (type !== "NIGHTCLUB" && isInNightclubZone(lat, lng, 4)) {
+      notifyError("🪩 콜로세움 나이트클럽 내부에는 다른 시설을 배치할 수 없습니다!");
+      return;
+    }
 
     const res = buildStructureOnTile(state, clickedTile.key, type, lat, lng, state.userId);
     if (!res.ok) {
@@ -7689,6 +7748,11 @@ export function initMyWorld() {
     if (dupSessionBlocked || !state.player?.created) return;
     const now = Date.now();
     animTick += 1;
+
+    // 0.1. 나이트클럽 내부 진입 시 말·드래곤 자동 하차 (v0.265)
+    if (!state.isDead && (state.player.mounted || state.player.dragonMounted)) {
+      dismountInNightclubIfNeeded(false);
+    }
 
     // 0.2. 공성전 대형 캐슬 HP HUD & 성 위 개전/공성 타이머 1초 실시간 갱신
     if (animTick % 10 === 0) {
@@ -9944,6 +10008,7 @@ export function initMyWorld() {
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         state.pendingTarget = null;
+        dismountInNightclubIfNeeded(false);
         ensurePlayerMarker();
         playerMarker.setLatLng([dstLat, dstLng]);
         ensureSurroundingTerritories(dstLat, dstLng);
@@ -13655,6 +13720,9 @@ export function initMyWorld() {
     }
     if (!state.player.mounted && isWalkModeOn()) {
       return notifyError("🚶 도보 원정 모드에서는 말을 탈 수 없습니다! (모드를 끄면 탑승 가능)");
+    }
+    if (!state.player.mounted && isInNightclubZone(state.pos.lat, state.pos.lng, 8)) {
+      return notifyError("🪩 나이트클럽 안에서는 말을 탈 수 없습니다!");
     }
     if (!state.player.mounted) {
       if (state.gpBalance < 1) {
