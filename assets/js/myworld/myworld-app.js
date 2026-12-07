@@ -1319,8 +1319,14 @@ export function initMyWorld() {
           </div>
           <div class="wm-name-plate boss">🐉 ${opChamp ? opChamp.title + " " : ""}${op.char_name} LV.${op.level || 1}</div>
         </div>` : "";
-      const opInClubDance = !opDragon && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
-      const html = dragonHtml || (opInClubDance ? `
+      const opDead = Number(op.hp ?? 1) <= 0;
+      const opInClubDance = !opDead && !opDragon && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
+      const html = opDead ? `
+        <div class="wm-marker" style="opacity:0.58;pointer-events:none;">
+          <img class="wm-sprite-img" src="${footUrl || imgUrl}" style="width:42px;height:42px;transform:rotate(90deg);filter:grayscale(0.85) drop-shadow(0 0 6px #94a3b8);" alt="${op.char_name}" />
+          <div class="wm-name-plate" style="border-color:#64748b;color:#cbd5e1;">💀 ${op.char_name} (전사)</div>
+        </div>
+      ` : (dragonHtml || (opInClubDance ? `
         <div class="wm-marker nc-club-dance${opChamp ? ` champ champ-r${opChamp.rank}` : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
           <img class="wm-sprite-img" src="/assets/images/worldmap/characters/valkyrie/club_dancer.png" style="width:52px;height:52px;object-fit:contain;${op.flip ? "transform:scaleX(-1);" : ""}filter:drop-shadow(0 0 8px rgba(232,121,249,0.9));" alt="${op.char_name}" />
@@ -1332,7 +1338,7 @@ export function initMyWorld() {
           <img class="${imgCls}" src="${imgUrl}" style="${riderUrl ? "" : `width:${sz}px;height:${sz}px;`}${imgExtra}${flipStyle}${opChamp ? "" : "filter:drop-shadow(0 0 8px #f43f5e);"}" alt="${op.char_name}" />
           <div class="wm-name-plate boss">${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : "⚔️ "}${op.char_name} LV.${op.level || 1}</div>
         </div>
-      `);
+      `));
       const icon = opDragon
         ? L.divIcon({ className: "", html, iconSize: [104, 92], iconAnchor: [52, 72] })
         : L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
@@ -1832,6 +1838,11 @@ export function initMyWorld() {
 
   async function attackOtherPlayer(op, skillMult = 1.0) {
     if (!op) return;
+    if (Number(op.hp ?? 1) <= 0) {
+      state.pendingTarget = null;
+      notifyError(`💀 [${op.char_name}]님은 이미 전사한 상태입니다. 부활 후 다시 공격할 수 있습니다.`);
+      return;
+    }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
     const meClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
@@ -1928,6 +1939,11 @@ export function initMyWorld() {
               updateHUD();
             }
           }
+        } else if (data?.reason === "already_dead") {
+          op.hp = 0;
+          state.pendingTarget = null;
+          renderOtherPlayers();
+          notifyError(`💀 [${op.char_name}]님은 이미 전사한 상태입니다.`);
         } else if (data?.reason === "too_far") {
           // 상대 실제 좌표가 멀어졌다면 최신 좌표 동기화 후 추격
           syncLiveMultiplayerPresence(true);
