@@ -452,7 +452,7 @@
             if (mode === "out") {
               const FLOW_LEVEL = 10; // 모든 보상 설명은 Lv.10 기준
               const denom = Math.max(100, 1100 - FLOW_LEVEL * 10);
-              const p = Math.floor(v / denom);
+              const p = Math.floor(Math.floor(v / denom) * 0.97); // GP→P 수수료 3% 적용
               const usdt = Math.trunc((p / denom) * 0.95 * 1e4) / 1e4; // P / (1100 - Lv×10) × 0.95 (수수료 5%)
               orb1.className = "coin-orb gp"; orb1.textContent = "GP";
               orb3.className = "coin-orb usdt"; orb3.textContent = "USDT";
@@ -671,7 +671,7 @@
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🔄 GP → P 교환</div>
               <strong class="font-mono text-cyan" style="font-size:1.02rem;">1,000,000 GP ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">항상 5,000 GP 유지 의무 · Lv.10 기준 100만 GP = 1,000 P</div>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">항상 5,000 GP 유지 · 수수료 3% · Lv.10 기준 100만 GP = 970 P</div>
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🪙 P → GP 전환</div>

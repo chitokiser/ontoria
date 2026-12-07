@@ -5,10 +5,12 @@ import { supabase, isConfigured } from "./supabase-init.js";
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
 const MIN_GP_RESERVE = 5000;
+const GP_TO_P_FEE_BPS = 300; // GP -> P 교환 수수료 3%
 const P_WITHDRAW_FEE_BPS = 500;
 const MIN_P_WITHDRAW = 5000;
 const MIN_WITHDRAW_LEVEL = 1; // P → USDT 출금 가능 최소 레벨 (Lv.1부터 · 최소 5,000 P)
 const levelDenom = (lv) => Math.max(100, 1100 - Math.max(1, Number(lv || 1)) * 10);
+const gpToNetP = (gp, lv = 1) => Math.floor(Math.floor(Math.max(0, Number(gp) || 0) / levelDenom(lv)) * (10000 - GP_TO_P_FEE_BPS) / 10000);
 const pToNetUsdt = (p, lv = 1) => Math.trunc((Number(p) || 0) / levelDenom(lv) * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
 const LEVEL_POLICIES = [
   { level: 1,  label: "Lv.1",  dao: false },
@@ -181,7 +183,7 @@ function initCalculator() {
 
   rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
     const denom = levelDenom(p.level);
-    const pPer1M = Math.floor(1000000 / denom);
+    const pPer1M = gpToNetP(1000000, p.level);
     const usdtPer1k = pToNetUsdt(1000, p.level).toFixed(4);
     const reqExp = p.level <= 10 ? requiredExpForNext(p.level).toLocaleString() : `2^${p.level}×10k`;
     return `
@@ -219,7 +221,7 @@ function updateCalculator() {
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
   const denom = levelDenom(policy.level);
   const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
-  const pEarned = Math.floor(exchangeableGp / denom);
+  const pEarned = gpToNetP(exchangeableGp, policy.level);
   const usdt = pToNetUsdt(pEarned, policy.level);
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
