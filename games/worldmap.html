@@ -1418,18 +1418,44 @@
       border: 1px solid #fef08a; color: #fefce8; box-shadow: 0 0 10px rgba(250,204,21,0.55);
       align-items: center; gap: 4px; width: fit-content;
     }
+    /* 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (v0.245 · 서버 부하 0) */
+    .weather-tint {
+      position: fixed; inset: 0; pointer-events: none; z-index: 410;
+      transition: background 1.4s ease, opacity 1.4s ease;
+    }
+    .weather-tint.wt-day { background: transparent; }
+    .weather-tint.wt-dawn { background: linear-gradient(180deg, rgba(129,140,248,0.14) 0%, rgba(251,146,60,0.12) 100%); }
+    .weather-tint.wt-dusk { background: linear-gradient(180deg, rgba(88,28,135,0.22) 0%, rgba(234,88,12,0.18) 100%); }
+    .weather-tint.wt-night { background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0.28) 0%, rgba(2,6,23,0.52) 100%); }
+    .weather-tint.wk-cloudy { box-shadow: inset 0 0 90px rgba(100,116,139,0.22); }
+    .weather-tint.wk-fog { background: rgba(203,213,225,0.26) !important; backdrop-filter: blur(0.6px); }
+    .weather-tint.wk-rain, .weather-tint.wk-storm { box-shadow: inset 0 0 120px rgba(15,23,42,0.45); }
+    .weather-tint.wk-snow { box-shadow: inset 0 0 90px rgba(224,242,254,0.28); }
+    #weatherCanvas {
+      position: fixed; inset: 0; pointer-events: none; z-index: 412; display: none;
+    }
+    .hud-weather-pill {
+      margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(15,23,42,0.78); border: 1px solid rgba(148,163,184,0.35); color: #e2e8f0;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px; width: fit-content;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .hud-weather-pill:hover { border-color: #38bdf8; background: rgba(30,41,59,0.92); }
+    .hud-weather-pill.off { opacity: 0.6; color: #94a3b8; }
   </style>
   <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=4" />
 </head>
 <body>
   <div id="realMap"></div>
+  <div id="weatherTintOverlay" class="weather-tint"></div>
+  <canvas id="weatherCanvas"></canvas>
 
   <!-- Top-Left Valkyrie Status HUD -->
   <div class="hud-tl">
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.244</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.245</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1457,6 +1483,7 @@
       <span id="hudTerrCount">🏰 영지 0개</span>
     </div>
     <div id="hudBlessBadge" style="display:none;"></div>
+    <button id="hudWeatherPill" type="button" class="hud-weather-pill">☀️ 날씨 확인 중</button>
   </div>
 
   <!-- Top-Center Live Territory & Buff Banner -->
@@ -1870,7 +1897,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.244";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.245";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

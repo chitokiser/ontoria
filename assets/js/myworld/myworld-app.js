@@ -3,6 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.244";
+import { initWeatherFx } from "./weather-fx.js?v=0.245";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6192,6 +6193,22 @@ export function initMyWorld() {
     const k = 1 / Math.sqrt(Math.max(e, 1e-9)); // 타원 경계까지 늘리는 배율
     return { lat: h.st.lat + (dy * k * 1.02) / 111320, lng: h.st.lng + (dx * k * 1.02) / h.kx, pushed: true };
   }
+
+  // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.245 · 서버 부하 0)
+  let weatherFx = null;
+  try {
+    weatherFx = initWeatherFx({ state, showBanner });
+    setTimeout(() => {
+      if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+        weatherFx?.updatePosition(state.pos.lat, state.pos.lng);
+      }
+    }, 2000);
+    setInterval(() => {
+      if (!document.hidden && Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+        weatherFx?.updatePosition(state.pos.lat, state.pos.lng);
+      }
+    }, 30000);
+  } catch (e) { console.warn("weather-fx init failed", e); }
 
   // 🏟️ 몬스터 이어달리기 배팅 경기장 (relay-bet.js · v0.208)
   try {

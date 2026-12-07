@@ -1,0 +1,318 @@
+// ============================================================
+// 🌦️ 마이월드 실시간 지역 날씨 & 낮/노을/밤 효과 엔진 (v0.245)
+//  - 서버 부하 0 (Supabase/Netlify 미사용 · Open-Meteo 무료 공개 API 브라우저 직접 조회)
+//  - 좌표 0.1°(~11km) 단위 30분 localStorage 캐시 · API 장애 시 로컬 시각 기반 낮/밤 폴백
+//  - 모바일 36 / PC 72 입자 경량 Canvas · 백그라운드 탭 자동 일시정지 · 1클릭 ON/OFF
+// ============================================================
+
+const CACHE_KEY = "onetoria_myworld_weather_v1";
+const PREF_KEY = "onetoria_myworld_weather_fx";
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30분 캐시
+
+function classifyWmo(code) {
+  const c = Number(code);
+  if (c === 0) return { kind: "clear", label: "맑음", iconDay: "☀️", iconNight: "🌙" };
+  if (c >= 1 && c <= 2) return { kind: "partly", label: "구름 조금", iconDay: "⛅", iconNight: "☁️" };
+  if (c === 3) return { kind: "cloudy", label: "흐림", iconDay: "☁️", iconNight: "☁️" };
+  if (c === 45 || c === 48) return { kind: "fog", label: "안개", iconDay: "🌫️", iconNight: "🌫️" };
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return { kind: "rain", label: c >= 63 || c >= 81 ? "강한 비" : "비", iconDay: "🌧️", iconNight: "🌧️" };
+  if ((c >= 71 && c <= 77) || (c >= 85 && c <= 86)) return { kind: "snow", label: "눈", iconDay: "❄️", iconNight: "❄️" };
+  if (c >= 95 && c <= 99) return { kind: "storm", label: "뇌우", iconDay: "⛈️", iconNight: "⛈️" };
+  return { kind: "clear", label: "맑음", iconDay: "☀️", iconNight: "🌙" };
+}
+
+function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
+  const now = new Date();
+  if (sunriseIso && sunsetIso) {
+    const sr = new Date(sunriseIso).getTime();
+    const ss = new Date(sunsetIso).getTime();
+    const t = now.getTime();
+    if (Number.isFinite(sr) && Number.isFinite(ss)) {
+      if (Math.abs(t - sr) <= 40 * 60 * 1000) return "dawn";
+      if (Math.abs(t - ss) <= 45 * 60 * 1000) return "dusk";
+      return (t > sr && t < ss) ? "day" : "night";
+    }
+  }
+  if (isDayFlag === 0) return "night";
+  const h = now.getHours() + now.getMinutes() / 60;
+  if (h >= 5.5 && h < 7.0) return "dawn";
+  if (h >= 7.0 && h < 17.5) return "day";
+  if (h >= 17.5 && h < 19.2) return "dusk";
+  return "night";
+}
+
+export function initWeatherFx({ state, showBanner }) {
+  const tintEl = document.getElementById("weatherTintOverlay");
+  const cv = document.getElementById("weatherCanvas");
+  const pill = document.getElementById("hudWeatherPill");
+  if (!tintEl || !cv) return { updatePosition: () => {} };
+
+  let enabled = localStorage.getItem(PREF_KEY) !== "off";
+  let weather = { kind: "clear", label: "맑음", iconDay: "☀️", iconNight: "🌙", temp: null, phase: computeTimePhase(null, null, null), sunrise: null, sunset: null, isDay: null };
+  let lastGridKey = "";
+  let lastFetchAt = 0;
+  let fetching = false;
+  let rafId = 0;
+  let particles = [];
+  let flashAlpha = 0;
+  let nextFlashAt = 0;
+  let adminPreviewIdx = -1;
+
+  const isMobile = () => window.innerWidth <= 640;
+
+  function resizeCanvas() {
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+
+  function buildParticles(kind) {
+    particles = [];
+    if (!enabled) return;
+    const base = isMobile() ? 36 : 72;
+    if (kind === "rain" || kind === "storm") {
+      const cnt = kind === "storm" ? Math.round(base * 1.25) : base;
+      for (let i = 0; i < cnt; i++) {
+        particles.push({
+          x: Math.random() * cv.width,
+          y: Math.random() * cv.height,
+          len: 10 + Math.random() * 12,
+          vx: -2.2 - Math.random() * 1.4,
+          vy: 11 + Math.random() * 6,
+          a: 0.28 + Math.random() * 0.35
+        });
+      }
+    } else if (kind === "snow") {
+      const cnt = Math.round(base * 0.9);
+      for (let i = 0; i < cnt; i++) {
+        particles.push({
+          x: Math.random() * cv.width,
+          y: Math.random() * cv.height,
+          r: 1.6 + Math.random() * 2.8,
+          vy: 0.75 + Math.random() * 1.35,
+          sway: Math.random() * Math.PI * 2,
+          swaySpd: 0.015 + Math.random() * 0.02,
+          a: 0.45 + Math.random() * 0.45
+        });
+      }
+    }
+  }
+
+  function applyVisuals() {
+    if (!enabled) {
+      tintEl.className = "weather-tint";
+      cv.style.display = "none";
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      updatePill();
+      return;
+    }
+
+    const phase = adminPreviewIdx >= 0 ? weather.phase : computeTimePhase(weather.sunrise, weather.sunset, weather.isDay);
+    weather.phase = phase;
+    tintEl.className = `weather-tint wt-${phase} wk-${weather.kind}`;
+    updatePill();
+
+    const needsCanvas = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
+    cv.style.display = needsCanvas ? "block" : "none";
+    if (needsCanvas) {
+      buildParticles(weather.kind);
+      if (!rafId) loop();
+    } else {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function updatePill() {
+    if (!pill) return;
+    if (!enabled) {
+      pill.textContent = "🌦️ 날씨 OFF";
+      pill.title = "클릭하여 실시간 지역 날씨·밤낮 효과 켜기";
+      pill.classList.add("off");
+      return;
+    }
+    pill.classList.remove("off");
+    const icon = weather.phase === "night"
+      ? weather.iconNight
+      : weather.phase === "dusk" && weather.kind === "clear"
+        ? "🌇"
+        : weather.phase === "dawn" && weather.kind === "clear"
+          ? "🌅"
+          : weather.iconDay;
+    const tempTxt = Number.isFinite(weather.temp) ? ` ${Math.round(weather.temp)}°C` : "";
+    const phaseTxt = weather.phase === "night" ? " · 밤" : weather.phase === "dusk" ? " · 노을" : weather.phase === "dawn" ? " · 새벽" : "";
+    pill.textContent = `${icon}${tempTxt} ${weather.label}${phaseTxt}`;
+    pill.title = state?.isAdmin
+      ? "클릭: 날씨 효과 ON/OFF · Shift+클릭: [관리자] 날씨/밤낮 미리보기 전환"
+      : "현재 지역 실시간 날씨 · 클릭하면 날씨 효과를 켜거나 끌 수 있습니다";
+  }
+
+  const c = cv.getContext("2d");
+  function loop() {
+    if (!enabled || (weather.kind !== "rain" && weather.kind !== "snow" && weather.kind !== "storm")) {
+      rafId = 0;
+      return;
+    }
+    if (document.hidden) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const W = cv.width, H = cv.height;
+    c.clearRect(0, 0, W, H);
+
+    if (weather.kind === "rain" || weather.kind === "storm") {
+      c.lineCap = "round";
+      c.lineWidth = 1.25;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y > H + 15 || p.x < -15) {
+          p.x = Math.random() * (W + 80);
+          p.y = -15 - Math.random() * 40;
+        }
+        c.strokeStyle = `rgba(186, 230, 253, ${p.a})`;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x + p.vx * 1.15, p.y + p.len);
+        c.stroke();
+      }
+      if (weather.kind === "storm") {
+        const now = performance.now();
+        if (now > nextFlashAt) {
+          flashAlpha = 0.55;
+          nextFlashAt = now + 7000 + Math.random() * 8000;
+        }
+        if (flashAlpha > 0.01) {
+          c.fillStyle = `rgba(224, 242, 254, ${flashAlpha})`;
+          c.fillRect(0, 0, W, H);
+          flashAlpha *= 0.86;
+        }
+      }
+    } else if (weather.kind === "snow") {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.sway += p.swaySpd;
+        p.x += Math.sin(p.sway) * 0.75;
+        p.y += p.vy;
+        if (p.y > H + 10) {
+          p.x = Math.random() * W;
+          p.y = -10;
+        }
+        c.fillStyle = `rgba(248, 250, 252, ${p.a})`;
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  async function fetchWeatherAt(lat, lng, force = false) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || fetching) return;
+    const gLat = Math.round(lat * 10) / 10;
+    const gLng = Math.round(lng * 10) / 10;
+    const gridKey = `${gLat.toFixed(1)},${gLng.toFixed(1)}`;
+    const now = Date.now();
+    if (!force && gridKey === lastGridKey && now - lastFetchAt < CACHE_TTL_MS) return;
+
+    // 1) localStorage 30분 캐시 확인
+    if (!force) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (raw && raw.gridKey === gridKey && now - raw.at < CACHE_TTL_MS) {
+          lastGridKey = gridKey;
+          lastFetchAt = raw.at;
+          weather = { ...raw.weather, phase: computeTimePhase(raw.weather.sunrise, raw.weather.sunset, raw.weather.isDay) };
+          applyVisuals();
+          return;
+        }
+      } catch (_) {}
+    }
+
+    fetching = true;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${gLat}&longitude=${gLng}&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("weather_http");
+      const json = await res.json();
+      const cur = json?.current || {};
+      const daily = json?.daily || {};
+      const meta = classifyWmo(cur.weather_code);
+      const sunrise = Array.isArray(daily.sunrise) ? daily.sunrise[0] : null;
+      const sunset = Array.isArray(daily.sunset) ? daily.sunset[0] : null;
+      const isDay = cur.is_day;
+      weather = {
+        ...meta,
+        temp: Number.isFinite(Number(cur.temperature_2m)) ? Number(cur.temperature_2m) : null,
+        sunrise,
+        sunset,
+        isDay,
+        phase: computeTimePhase(sunrise, sunset, isDay)
+      };
+      lastGridKey = gridKey;
+      lastFetchAt = now;
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ gridKey, at: now, weather }));
+      } catch (_) {}
+      applyVisuals();
+    } catch (_) {
+      // API 장애 시에도 로컬 시각 기반 낮/노을/밤은 정상 작동
+      weather.phase = computeTimePhase(null, null, null);
+      applyVisuals();
+    } finally {
+      fetching = false;
+    }
+  }
+
+  // 클릭: ON/OFF 토글 · 관리자 Shift+클릭: 맑음/노을/밤/비/눈/뇌우 미리보기
+  if (pill) {
+    pill.onclick = (e) => {
+      e.stopPropagation();
+      if (e.shiftKey && state?.isAdmin) {
+        const presets = [
+          { kind: "clear", label: "맑음(낮)", iconDay: "☀️", iconNight: "🌙", phase: "day", temp: 24 },
+          { kind: "clear", label: "노을", iconDay: "🌇", iconNight: "🌇", phase: "dusk", temp: 21 },
+          { kind: "clear", label: "밤하늘", iconDay: "🌙", iconNight: "🌙", phase: "night", temp: 16 },
+          { kind: "rain", label: "비", iconDay: "🌧️", iconNight: "🌧️", phase: "day", temp: 18 },
+          { kind: "snow", label: "눈", iconDay: "❄️", iconNight: "❄️", phase: "night", temp: -2 },
+          { kind: "storm", label: "뇌우", iconDay: "⛈️", iconNight: "⛈️", phase: "night", temp: 17 }
+        ];
+        enabled = true;
+        adminPreviewIdx = (adminPreviewIdx + 1) % (presets.length + 1);
+        if (adminPreviewIdx === presets.length) {
+          adminPreviewIdx = -1;
+          showBanner?.("🌦️ 실제 지역 날씨로 복귀했습니다.", 2500, "ok");
+          fetchWeatherAt(state?.pos?.lat, state?.pos?.lng, true);
+        } else {
+          weather = { ...weather, ...presets[adminPreviewIdx] };
+          showBanner?.(`🌦️ [관리자 날씨 미리보기] ${weather.label}`, 2500, "ok");
+          applyVisuals();
+        }
+        return;
+      }
+      enabled = !enabled;
+      localStorage.setItem(PREF_KEY, enabled ? "on" : "off");
+      applyVisuals();
+      showBanner?.(enabled ? `🌦️ 실시간 지역 날씨·밤낮 효과 켜짐 (${weather.label})` : "🌦️ 날씨 효과가 꺼졌습니다.", 2500, "ok");
+    };
+  }
+
+  // 5분마다 낮/노을/밤 전환 자동 체크 + 30분 경과 시 날씨 갱신
+  setInterval(() => {
+    if (!enabled || document.hidden || adminPreviewIdx >= 0) return;
+    const lat = state?.pos?.lat, lng = state?.pos?.lng;
+    if (Number.isFinite(lat) && Number.isFinite(lng)) fetchWeatherAt(lat, lng, false);
+    else applyVisuals();
+  }, 5 * 60 * 1000);
+
+  applyVisuals();
+  return {
+    updatePosition: (lat, lng) => {
+      if (adminPreviewIdx >= 0) return;
+      fetchWeatherAt(lat, lng, false);
+    }
+  };
+}
