@@ -4418,8 +4418,8 @@ export function initMyWorld() {
   function hurtPlayer(rawDmg, sourceLabel, meta = null) {
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
-    const isNightclubPvpHit = meta?.category === "pvp" && isInNightclubZone(state.pos.lat, state.pos.lng, 12);
-    if (!isNightclubPvpHit && isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대 (콜로세움 클럽 PvP는 정상 피해 적용! v0.277)
+    const isNightclubPvpHit = (meta?.category === "pvp" || meta?.isClubMonster) && isInNightclubZone(state.pos.lat, state.pos.lng, 12);
+    if (!isNightclubPvpHit && isInStadiumZone(state.pos.lat, state.pos.lng, 0)) return; // 🏟️ 경기장 안전지대 (콜로세움 클럽 PvP·클럽 몬스터는 정상 피해 적용! v0.283)
     state.inCombatUntil = Date.now() + 6500;
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const dmg = meta?.rawDirect ? Math.max(1, Math.round(rawDmg)) : Math.max(15, Math.round(rawDmg - derived.def * 0.3));
@@ -6390,6 +6390,136 @@ export function initMyWorld() {
     return { lat: h.st.lat + (dy * k * 1.02) / 111320, lng: h.st.lng + (dx * k * 1.02) / h.kx, pushed: true };
   }
 
+  // 🪩 콜로세움 나이트클럽 내부 댄스플로어 경계 + BAR·무대·스피커 충돌 회피 보정 (v0.283)
+  function clampToNightclubDanceFloor(club, lat, lng) {
+    if (!club) return { lat, lng };
+    const dLat = 104 / 111320;
+    const kx = Math.max(1000, 111320 * Math.cos((club.lat * Math.PI) / 180));
+    const dLng = 185 / kx;
+    const fLat = club.lat - dLat * 0.14;
+    const fLng = club.lng;
+    const toGeo = (ux, uy) => [club.lat + (0.5 - uy) * 2 * dLat, club.lng + (ux - 0.5) * 2 * dLng];
+
+    // 1) 좌측 BAR·발키리 바텐더, 우상단 DJ 무대, 좌·우 대형 스피커 겹침 차단 구역
+    const obstacles = [
+      { pt: toGeo(0.39, 0.45), rx: 28, ry: 20 }, // BAR 카운터 & 바텐더
+      { pt: toGeo(0.61, 0.36), rx: 34, ry: 22 }, // 우상단 DJ 무대 & DJ 부스
+      { pt: toGeo(0.51, 0.31), rx: 18, ry: 15 }, // 좌측 대형 스피커
+      { pt: toGeo(0.69, 0.47), rx: 18, ry: 15 }  // 우측 대형 스피커
+    ];
+    let outLat = lat, outLng = lng;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const ob of obstacles) {
+        let odx = (outLng - ob.pt[1]) * kx;
+        let ody = (outLat - ob.pt[0]) * 111320;
+        const oe = (odx / ob.rx) ** 2 + (ody / ob.ry) ** 2;
+        if (oe < 1) {
+          if (Math.abs(odx) + Math.abs(ody) < 0.5) {
+            odx = (fLng - ob.pt[1]) * kx;
+            ody = (fLat - ob.pt[0]) * 111320;
+          }
+          const scale = 1.04 / Math.sqrt(Math.max((odx / ob.rx) ** 2 + (ody / ob.ry) ** 2, 1e-6));
+          outLat = ob.pt[0] + (ody * scale) / 111320;
+          outLng = ob.pt[1] + (odx * scale) / kx;
+        }
+      }
+      // 2) 콜로세움 원형 댄스플로어 외곽(계단·외벽) 클램핑
+      const dx = (outLng - fLng) * kx;
+      const dy = (outLat - fLat) * 111320;
+      const RX = 80, RY = 45;
+      const e = (dx / RX) ** 2 + (dy / RY) ** 2;
+      if (e > 1) {
+        const k = 0.96 / Math.sqrt(e);
+        outLat = fLat + (dy * k) / 111320;
+        outLng = fLng + (dx * k) / kx;
+      }
+    }
+    return { lat: outLat, lng: outLng };
+  }
+
+  // 🪩 콜로세움 나이트클럽 내부 사냥용 파티 몬스터 (해골 병사 · 홉고블린 무사 · 광부 · 고블린 · 자동 무한 리스폰! v0.283)
+  const CLUB_MONSTER_POOL = [
+    { key: "skeleton",     label: "🪩 클럽 해골 병사" },
+    { key: "hobgoblin",    label: "🪩 클럽 홉고블린 무사" },
+    { key: "zombie_miner", label: "🪩 클럽 광부" },
+    { key: "goblin",       label: "🪩 클럽 고블린" }
+  ];
+  const CLUB_MONSTER_MAX = 6;
+  let lastClubMonsterCheckAt = 0;
+
+  function clearNightclubMonsters() {
+    const toRemove = state.monsters.filter((m) => m.isClubMonster);
+    if (!toRemove.length) return;
+    toRemove.forEach((m) => {
+      const mk = monsterMarkers.get(m.id);
+      if (mk) { try { map.removeLayer(mk); } catch (_) {} monsterMarkers.delete(m.id); }
+    });
+    state.monsters = state.monsters.filter((m) => !m.isClubMonster);
+  }
+
+  function ensureNightclubMonsters(club) {
+    if (!club || !state.player?.created) return;
+    if (!nightclubApi?.isEntered?.(club.tileKey)) return;
+    const alive = state.monsters.filter((m) => m.isClubMonster && !m.dead && m.clubTileKey === club.tileKey);
+    const need = CLUB_MONSTER_MAX - alive.length;
+    if (need <= 0) return;
+
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    const dLat = 104 / 111320;
+    const kx = Math.max(1000, 111320 * Math.cos((club.lat * Math.PI) / 180));
+    const fLat = club.lat - dLat * 0.14;
+    const fLng = club.lng;
+
+    for (let i = 0; i < need; i++) {
+      const pick = CLUB_MONSTER_POOL[(alive.length + i + Math.floor(Math.random() * CLUB_MONSTER_POOL.length)) % CLUB_MONSTER_POOL.length];
+      const baseTpl = MONSTER_TEMPLATES[pick.key] || MONSTER_TEMPLATES.skeleton || MONSTER_TEMPLATES.goblin;
+      if (!baseTpl) continue;
+      const clubHp = Math.max(2600, Math.min(20000, Math.round(derived.maxHp * 0.52)));
+      const clubAtk = Math.max(70, Math.min(450, Math.round(derived.maxHp * 0.025)));
+      const tpl = {
+        ...baseTpl,
+        name: pick.label,
+        hp: clubHp,
+        atk: clubAtk,
+        def: 60,
+        gold: 40,
+        gp: 25,
+        exp: 180,
+        isBoss: false
+      };
+      // 댄스플로어 하단·중앙 구역에 무작위 배치 후 BAR·무대·스피커 회피 보정
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 16 + Math.random() * 44;
+      const rawLat = fLat + (Math.sin(ang) * rad * 0.55) / 111320;
+      const rawLng = fLng + (Math.cos(ang) * rad) / kx;
+      const pt = clampToNightclubDanceFloor(club, rawLat, rawLng);
+      const m = {
+        id: `cm_${club.tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        tileKey: club.tileKey,
+        clubTileKey: club.tileKey,
+        isClubMonster: true,
+        tplKey: pick.key,
+        tpl,
+        lat: pt.lat,
+        lng: pt.lng,
+        homeLat: pt.lat,
+        homeLng: pt.lng,
+        speedMult: 0.78 + Math.random() * 0.18,
+        hp: clubHp,
+        maxHp: clubHp,
+        anim: "idle",
+        animUntil: 0,
+        frozenUntil: 0,
+        lastAtkAt: 0,
+        aggro: false,
+        siegeAggro: false,
+        dead: false
+      };
+      state.monsters.push(m);
+      createMonsterMarker(m);
+    }
+  }
+
   // 🪩 콜로세움 나이트클럽 (nightclub.js · v0.261 · 게임 화면 직접 연출)
   let nightclubApi = null;
   try {
@@ -6425,10 +6555,13 @@ export function initMyWorld() {
         playerMarker?.setLatLng?.([lat, lng]);
         if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
         syncLiveMultiplayerPresence?.(true);
+        const enteredClub = getNightclubAt(lat, lng, 20);
+        if (enteredClub) setTimeout(() => ensureNightclubMonsters(enteredClub), 300);
         try { map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
       },
       exitPlayerFromClub: (club) => {
         if (!club) return;
+        clearNightclubMonsters();
         const outLat = Number(club.lat) - (104 / 111320) * 1.32;
         const outLng = Number(club.lng);
         state.pos.lat = outLat;
@@ -6444,6 +6577,7 @@ export function initMyWorld() {
       },
       isPlayerInsideAnyClub: () => isInNightclubZone(state.pos.lat, state.pos.lng, 20),
       warpPlayerToCapital: (msg = "🌙 나이트클럽 영업이 종료되어 내 영지 수도로 자동 워프되었습니다!") => {
+        clearNightclubMonsters();
         const safePt = findSafeRevivePoint();
         state.pos.lat = safePt.lat;
         state.pos.lng = safePt.lng;
@@ -6613,9 +6747,11 @@ export function initMyWorld() {
     const now = Date.now();
     const n = entries.length;
     entries.forEach((e, i) => {
-      // 떨어진 자리 주변 2~6m에 원형으로 흩뿌림
+      // 떨어진 자리 주변 원형으로 흩뿌림 (opts.spreadMinM / spreadMaxM 지원)
+      const sMin = Number.isFinite(opts.spreadMinM) ? opts.spreadMinM : 2;
+      const sMax = Number.isFinite(opts.spreadMaxM) ? opts.spreadMaxM : 6;
       const ang = (i / n) * Math.PI * 2 + Math.random() * 0.8;
-      const r = 2 + Math.random() * 4;
+      const r = sMin + Math.random() * Math.max(1, sMax - sMin);
       const dLat = (r * Math.cos(ang)) / 111320;
       const dLng = (r * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const g = {
@@ -6893,6 +7029,25 @@ export function initMyWorld() {
     if (groundDrops.length) {
       spawnGroundLoot(m.lat, m.lng, groundDrops, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name });
       dropParts.push(`🎁 아이템 ${groundDrops.length}종 드롭`);
+    }
+    // 🪙 콜로세움 나이트클럽 파티 몬스터 처치 시: 바닥에 골드 쫙 깔기(10더미 분산 드랍) + 3.5초 후 자동 무한 리스폰! (v0.283)
+    if (m.isClubMonster) {
+      const goldShower = [];
+      for (let gi = 0; gi < 10; gi++) {
+        goldShower.push({ kind: "gold", key: "gold", qty: 25 + Math.floor(Math.random() * 45) });
+      }
+      spawnGroundLoot(m.lat, m.lng, goldShower, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name, spreadMinM: 4, spreadMaxM: 16 });
+      spawnBurst(m.lat, m.lng, "#facc15", 95);
+      SFX.coin?.();
+      dropParts.push("🪙 바닥 골드 10더미!");
+      const cTk = m.clubTileKey;
+      setTimeout(() => {
+        if (document.hidden || !state.player?.created) return;
+        const cNow = getNightclubAt(state.pos.lat, state.pos.lng, 20);
+        if (cNow && cNow.tileKey === cTk && nightclubApi?.isEntered?.(cTk)) {
+          ensureNightclubMonsters(cNow);
+        }
+      }, 3500);
     }
 
     if (m.crisisKind) { onCrisisMonsterKilled(m); if (m.crisisKind !== "rat") maybeDropTreasureMap(m, 0.06); }
@@ -7463,21 +7618,12 @@ export function initMyWorld() {
       && activeWorldBoss.lat != null && activeWorldBoss.lng != null
       && distMeters(lat, lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 650
     );
-    // 🪩 입장 중인 나이트클럽 내부 원형 무대(±82m×±46m) 경계 고정: 퇴장 전까지 계단·외벽 밖 이탈 차단 (v0.276)
+    // 🪩 입장 중인 나이트클럽 내부 원형 무대 + BAR·무대·스피커 충돌 회피 경계 고정 (v0.283)
     const curClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
     if (curClub && nightclubApi?.isEntered?.(curClub.tileKey)) {
-      const fLat = curClub.lat - (104 / 111320) * 0.14;
-      const fLng = curClub.lng;
-      const kx = 111320 * Math.cos((fLat * Math.PI) / 180);
-      const dx = (lng - fLng) * kx;
-      const dy = (lat - fLat) * 111320;
-      const RX = 82, RY = 46;
-      const e = (dx / RX) ** 2 + (dy / RY) ** 2;
-      if (e > 1) {
-        const k = 0.96 / Math.sqrt(e);
-        lat = fLat + (dy * k) / 111320;
-        lng = fLng + (dx * k) / kx;
-      }
+      const clamped = clampToNightclubDanceFloor(curClub, lat, lng);
+      lat = clamped.lat;
+      lng = clamped.lng;
       state.pos.targetLat = lat;
       state.pos.targetLng = lng;
       state.pos.flip = lng < state.pos.lng;
@@ -7967,6 +8113,15 @@ export function initMyWorld() {
       });
     }
 
+    // 🪩 입장 중인 나이트클럽 내부 몬스터 상시 보충 (4초마다 확인 → 무한 리스폰 보장! v0.283)
+    if (now - lastClubMonsterCheckAt > 4000) {
+      lastClubMonsterCheckAt = now;
+      const clubNow = getNightclubAt(state.pos.lat, state.pos.lng, 20);
+      if (clubNow && nightclubApi?.isEntered?.(clubNow.tileKey)) {
+        ensureNightclubMonsters(clubNow);
+      }
+    }
+
     // 사망 상태(HP <= 0) 강제 동기화: 절대 서서 걸어다니지 않고 바닥에 누운 상태 유지!
     if (state.player.hp <= 0 || state.isDead) {
       if (!state.isDead) {
@@ -8112,8 +8267,16 @@ export function initMyWorld() {
         }
         const blockedDeep = state.pos.targetLat === null;
         if (!blockedDeep) {
-          state.pos.lat += dLatStep;
-          state.pos.lng += dLngStep;
+          let nLat = state.pos.lat + dLatStep;
+          let nLng = state.pos.lng + dLngStep;
+          const stepClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
+          if (stepClub && nightclubApi?.isEntered?.(stepClub.tileKey)) {
+            const safeStep = clampToNightclubDanceFloor(stepClub, nLat, nLng);
+            nLat = safeStep.lat;
+            nLng = safeStep.lng;
+          }
+          state.pos.lat = nLat;
+          state.pos.lng = nLng;
           state.pos.depth = nextDepth;
           state.pos.depthLat = state.pos.lat;
           state.pos.depthLng = state.pos.lng;
@@ -8732,6 +8895,41 @@ export function initMyWorld() {
       // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
       const homeClamp = pushOutsideCastleSafeZone(m.homeLat, m.homeLng, m.tileKey, CASTLE_SAFE_RADIUS_M + 12);
       if (homeClamp.pushed) { m.homeLat = homeClamp.lat; m.homeLng = homeClamp.lng; }
+      // 🪩 클럽 파티 몬스터 전용 루프 (BAR·무대·스피커 회피 + 댄스플로어 내 자유 교전! v0.283)
+      if (m.isClubMonster) {
+        const clubObj = (state.structures || []).find((s) => s && s.type === "NIGHTCLUB" && s.tileKey === m.clubTileKey) || getNightclubAt(m.lat, m.lng, 25);
+        if (clubObj) {
+          const clp = clampToNightclubDanceFloor(clubObj, m.lat, m.lng);
+          m.lat = clp.lat; m.lng = clp.lng;
+          if (mk) mk.setLatLng([m.lat, m.lng]);
+        }
+        if (now >= m.frozenUntil && !state.isDead && clubObj) {
+          const dp = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
+          if (m.aggro && dp <= 65 && isInNightclubZone(state.pos.lat, state.pos.lng, 12)) {
+            if (dp > MELEE_RANGE_M) {
+              const spd = MONSTER_STEP_M * (m.speedMult || 0.85);
+              const ratio = Math.min(1, spd / Math.max(1, dp));
+              const nextPt = clampToNightclubDanceFloor(clubObj, m.lat + (state.pos.lat - m.lat) * ratio, m.lng + (state.pos.lng - m.lng) * ratio);
+              m.flip = state.pos.lng < m.lng;
+              m.lat = nextPt.lat; m.lng = nextPt.lng;
+              if (mk) mk.setLatLng([m.lat, m.lng]);
+              if (now > m.animUntil) m.anim = "walk";
+            } else if (now - m.lastAtkAt >= 1800) {
+              m.lastAtkAt = now;
+              m.anim = "attack";
+              m.animUntil = now + 450;
+              spawnSlashArc(state.pos.lat, state.pos.lng);
+              hurtPlayer(m.tpl.atk, m.tpl.name, { category: "hit", isClubMonster: true, lat: m.lat, lng: m.lng });
+            }
+          } else {
+            m.aggro = false;
+            if (now > m.animUntil) m.anim = "idle";
+          }
+        }
+        updateMonsterMarkerInPlace(m, mk);
+        return;
+      }
+
       const curClamp = pushOutsideCastleSafeZone(m.lat, m.lng, m.tileKey, CASTLE_SAFE_RADIUS_M + 6);
       if (curClamp.pushed) {
         m.lat = curClamp.lat;
