@@ -4470,7 +4470,7 @@ export function initMyWorld() {
         floatText(state.pos.lat, state.pos.lng, "💀 꺄악!! 전투 불능!", "#ef4444");
         lastPlayerVisualMode = "dead";
         if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-        dropPlayerLootOnDeath();
+        if (!clubHere) dropPlayerLootOnDeath();
       } catch (e) { console.warn("death fx", e); }
       updateHUD();
       saveLocal();
@@ -6722,6 +6722,8 @@ export function initMyWorld() {
   function dropPlayerLootOnDeath() {
     const p = state.player;
     if (!p) return;
+    // 🪩 콜로세움 나이트클럽 내부 사망 시 아이템 드랍 절대 금지! (v0.280)
+    if (isInNightclubZone(state.pos.lat, state.pos.lng, 20)) return;
     const drops = [];
     ["hpPotion", "soulshot", "arrow"].forEach((k) => {
       const have = Math.floor(p.consumables?.[k] || 0);
