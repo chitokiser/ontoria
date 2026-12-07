@@ -1,9 +1,11 @@
 (() => {
   "use strict";
 
-  const PRICE_API_URL = "/.netlify/functions/gold-price";
+  const PRICE_API_URL = "https://biquote.io/api/XAUUSD";
+  const QUOTE_HUB_URL = "https://biquote.io/hubs/tick";
   const CANDLES_API_URL = "/.netlify/functions/gold-candles";
-  const POLL_INTERVAL = 30000;
+  const FALLBACK_POLL_INTERVAL = 30000;
+  const QUOTE_HEALTH_INTERVAL = 5000;
   const MAX_QUOTE_AGE = 5 * 60 * 1000;
   const STORAGE_KEY = "onetoria.gold-paper-account.v1";
   const ACCOUNT_SCHEMA = 3;
@@ -26,7 +28,14 @@
   const money = (value) => `$${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const priceFormat = (value) => Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let quote = null;
-  let quoteTimer = null;
+  let quoteConnection = null;
+  let connectionStarting = false;
+  let reconnectTimer = null;
+  let fallbackTimer = null;
+  let quoteHealthTimer = null;
+  let reconnectAttempts = 0;
+  let lastQuoteFreshState = null;
+  let renderFrame = 0;
   let fetching = false;
   let chartDays = 30;
   let candleInterval = "1d";
@@ -155,11 +164,19 @@
   }
 
   function getBid() {
-    return quote ? Math.max(0.01, quote.price - account.brokerSettings.spreadPerOunce / 2) : 0;
+    if (!quote) return 0;
+    const additionalSpread = getEffectiveSpread() - (quote.ask - quote.bid);
+    return Math.max(0.01, quote.bid - additionalSpread / 2);
   }
 
   function getAsk() {
-    return quote ? quote.price + account.brokerSettings.spreadPerOunce / 2 : 0;
+    if (!quote) return 0;
+    const additionalSpread = getEffectiveSpread() - (quote.ask - quote.bid);
+    return quote.ask + additionalSpread / 2;
+  }
+
+  function getEffectiveSpread() {
+    return quote ? Math.max(account.brokerSettings.spreadPerOunce, quote.ask - quote.bid) : 0;
   }
 
   function getPositionExitPrice(position) {
@@ -212,50 +229,198 @@
     $("quoteStatusText").textContent = text;
   }
 
+  function updateQuoteConnectionStatus() {
+    if (quote?.marketState === "closed") {
+      updateQuoteStatus("시장 휴장 · 주문 중지", null);
+      return;
+    }
+    if (!isQuoteFresh()) {
+      updateQuoteStatus(quote ? "시세 지연 · 주문 중지" : "시세 연결 중", quote ? "error" : null);
+      return;
+    }
+    const streaming = quoteConnection?.state === window.signalR?.HubConnectionState?.Connected;
+    updateQuoteStatus(
+      streaming ? "Biquote 실시간 틱 연결됨" : "Biquote 시세 연결됨 · 틱 스트림 재연결 중",
+      "connected"
+    );
+  }
+
+  function scheduleRender() {
+    if (renderFrame) return;
+    renderFrame = window.requestAnimationFrame(() => {
+      renderFrame = 0;
+      render();
+    });
+  }
+
+  function acceptQuote(data) {
+    const bid = Number(data?.bid);
+    const ask = Number(data?.ask);
+    const updatedAt = Date.parse(data?.timestamp);
+    if (data?.symbol !== "XAUUSD" || !Number.isFinite(bid) || bid <= 0 ||
+        !Number.isFinite(ask) || ask < bid || ask - bid > 100 ||
+        !Number.isFinite(updatedAt)) {
+      throw new Error("Biquote 시세 응답 형식이 올바르지 않습니다.");
+    }
+    if (quote && updatedAt < quote.updatedAt) return false;
+
+    quote = {
+      price: (bid + ask) / 2,
+      bid,
+      ask,
+      updatedAt,
+      marketState: String(data.marketState || "open").toLowerCase(),
+      stale: data.stale === true,
+      source: data.source || "Biquote"
+    };
+    updateQuoteDisplay();
+    lastQuoteFreshState = isQuoteFresh();
+    updateQuoteConnectionStatus();
+    if (isQuoteFresh()) {
+      if (!applyOvernightFinancing()) return true;
+      processPendingOrders();
+      processPositionStops();
+      runMarginRisk();
+    }
+    scheduleRender();
+    return true;
+  }
+
   async function loadQuote() {
     if (fetching) return;
     fetching = true;
     $("refreshQuote").disabled = true;
     try {
+      if (quoteConnection?.state === window.signalR?.HubConnectionState?.Connected) {
+        const tick = await quoteConnection.invoke("GetLatestTick", "XAUUSD");
+        acceptQuote(tick);
+        return;
+      }
       const response = await fetch(PRICE_API_URL, { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error(`시세 API 응답 오류 (${response.status})`);
-      const data = await response.json();
-      const price = Number(data.price);
-      const updatedAt = Date.parse(data.updatedAt);
-      if (data.symbol !== "XAU" || data.currency !== "USD" || !Number.isFinite(price) || price <= 0 || !Number.isFinite(updatedAt)) {
-        throw new Error("시세 API 응답 형식이 올바르지 않습니다.");
-      }
-      quote = { price, updatedAt };
-      updateQuoteDisplay();
-      updateQuoteStatus(isQuoteFresh() ? "시세 연결됨" : "시세 지연", isQuoteFresh() ? "connected" : "error");
-      if (isQuoteFresh()) {
-        if (!applyOvernightFinancing()) return;
-        processPendingOrders();
-        processPositionStops();
-        runMarginRisk();
-      }
-      render();
+      if (!response.ok) throw new Error(`Biquote 시세 API 응답 오류 (${response.status})`);
+      acceptQuote(await response.json());
     } catch (error) {
-      updateQuoteStatus("시세 연결 오류", "error");
+      updateQuoteConnectionStatus();
       $("quoteUpdated").textContent = error.name === "TimeoutError" ? "시세 응답 시간 초과. 다시 시도해 주세요." : error.message;
-      $("buyButton").disabled = true;
-      $("sellButton").disabled = true;
-      console.error("금 시세 조회 실패", error);
+      console.error("Biquote 시세 조회 실패", error);
     } finally {
       fetching = false;
       $("refreshQuote").disabled = false;
+      scheduleRender();
     }
+  }
+
+  function startRestFallback() {
+    if (fallbackTimer || document.hidden) return;
+    fallbackTimer = window.setInterval(() => {
+      if (document.hidden) return;
+      if (quoteConnection?.state === window.signalR?.HubConnectionState?.Connected) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = null;
+        return;
+      }
+      loadQuote();
+    }, FALLBACK_POLL_INTERVAL);
+  }
+
+  function stopRestFallback() {
+    if (!fallbackTimer) return;
+    window.clearInterval(fallbackTimer);
+    fallbackTimer = null;
+  }
+
+  function scheduleQuoteReconnect() {
+    if (reconnectTimer || document.hidden) return;
+    const delay = Math.min(1000 * (2 ** Math.min(reconnectAttempts, 5)), 30000);
+    reconnectAttempts += 1;
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      connectQuoteStream();
+    }, delay);
+  }
+
+  async function subscribeQuoteStream() {
+    await quoteConnection.invoke("Subscribe", ["XAUUSD"]);
+    acceptQuote(await quoteConnection.invoke("GetLatestTick", "XAUUSD"));
+    reconnectAttempts = 0;
+    stopRestFallback();
+    updateQuoteConnectionStatus();
+  }
+
+  async function connectQuoteStream() {
+    if (document.hidden || connectionStarting) return;
+    if (!window.signalR) {
+      updateQuoteConnectionStatus();
+      startRestFallback();
+      return;
+    }
+    const states = window.signalR.HubConnectionState;
+    if (quoteConnection && quoteConnection.state !== states.Disconnected) return;
+
+    connectionStarting = true;
+    try {
+      if (!quoteConnection) {
+        quoteConnection = new window.signalR.HubConnectionBuilder()
+          .withUrl(QUOTE_HUB_URL, { withCredentials: false })
+          .withAutomaticReconnect([0, 2000, 10000, 30000])
+          .build();
+        quoteConnection.on("ReceiveTick", (tick) => {
+          try {
+            acceptQuote(tick);
+          } catch (error) {
+            console.error("Biquote 틱 데이터 처리 실패", error);
+          }
+        });
+        quoteConnection.onreconnecting(() => {
+          updateQuoteConnectionStatus();
+          startRestFallback();
+        });
+        quoteConnection.onreconnected(async () => {
+          try {
+            await subscribeQuoteStream();
+          } catch (error) {
+            console.error("Biquote 틱 재구독 실패", error);
+            startRestFallback();
+            quoteConnection.stop().catch((stopError) => console.error("Biquote 연결 종료 실패", stopError));
+          }
+        });
+        quoteConnection.onclose(() => {
+          updateQuoteConnectionStatus();
+          startRestFallback();
+          scheduleQuoteReconnect();
+        });
+      }
+      await quoteConnection.start();
+      await subscribeQuoteStream();
+    } catch (error) {
+      console.error("Biquote 틱 스트림 연결 실패", error);
+      updateQuoteConnectionStatus();
+      startRestFallback();
+      scheduleQuoteReconnect();
+    } finally {
+      connectionStarting = false;
+      scheduleRender();
+    }
+  }
+
+  function checkQuoteFreshness() {
+    const fresh = isQuoteFresh();
+    if (fresh === lastQuoteFreshState) return;
+    lastQuoteFreshState = fresh;
+    updateQuoteConnectionStatus();
+    scheduleRender();
   }
 
   function isQuoteFresh() {
     const age = quote ? Date.now() - quote.updatedAt : Infinity;
-    return age <= MAX_QUOTE_AGE && age >= -MAX_QUOTE_AGE;
+    return Boolean(quote && !quote.stale && quote.marketState !== "closed" &&
+      age <= MAX_QUOTE_AGE && age >= -MAX_QUOTE_AGE);
   }
 
   function updateQuoteDisplay() {
     if (!quote) return;
     $("quotePrice").textContent = priceFormat(quote.price);
-    $("quoteUpdated").textContent = `API 갱신: ${new Date(quote.updatedAt).toLocaleString("ko-KR")}`;
+    $("quoteUpdated").textContent = `${quote.source} · 매수 ${priceFormat(quote.bid)} / 매도 ${priceFormat(quote.ask)} · ${new Date(quote.updatedAt).toLocaleString("ko-KR")}`;
   }
 
   function render() {
@@ -452,7 +617,7 @@
     $("notionalEstimate").textContent = money(notional);
     $("marginEstimate").textContent = money(notional / leverage);
     $("costEstimate").textContent = money(
-      account.brokerSettings.spreadPerOunce * quantity +
+      getEffectiveSpread() * quantity +
       2 * account.brokerSettings.commissionPerOunce * quantity
     );
     $("sensitivityEstimate").textContent = money(quantity);
@@ -1551,11 +1716,27 @@
   initializeFunding();
   loadCandles();
   loadQuote();
-  quoteTimer = window.setInterval(() => {
-    if (!document.hidden) loadQuote();
-  }, POLL_INTERVAL);
+  connectQuoteStream();
+  quoteHealthTimer = window.setInterval(checkQuoteFreshness, QUOTE_HEALTH_INTERVAL);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) loadQuote();
+    if (document.hidden) {
+      stopRestFallback();
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (quoteConnection && quoteConnection.state !== window.signalR?.HubConnectionState?.Disconnected) {
+        quoteConnection.stop().catch((error) => console.error("Biquote 연결 종료 실패", error));
+      }
+      return;
+    }
+    loadQuote();
+    connectQuoteStream();
   });
-  window.addEventListener("pagehide", () => window.clearInterval(quoteTimer), { once: true });
+  window.addEventListener("pagehide", () => {
+    stopRestFallback();
+    if (quoteHealthTimer) window.clearInterval(quoteHealthTimer);
+    if (reconnectTimer) window.clearTimeout(reconnectTimer);
+    if (quoteConnection) quoteConnection.stop().catch((error) => console.error("Biquote 연결 종료 실패", error));
+  }, { once: true });
 })();

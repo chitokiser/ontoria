@@ -88,14 +88,14 @@
       <details id="brokerSettings">
         <summary>일반 모의 브로커 거래 조건 설정</summary>
         <div class="broker-settings-grid">
-          <label>스프레드 (USD/oz)<input id="spreadSetting" type="number" min="0" max="100" step="0.01" /></label>
+          <label>최소 스프레드 (USD/oz)<input id="spreadSetting" type="number" min="0" max="100" step="0.01" /></label>
           <label>수수료 (USD/oz · 편도)<input id="commissionSetting" type="number" min="0" max="100" step="0.01" /></label>
           <label>롱 오버나이트 스왑 (%/년)<input id="longSwapSetting" type="number" min="-100" max="100" step="0.01" /></label>
           <label>숏 오버나이트 스왑 (%/년)<input id="shortSwapSetting" type="number" min="-100" max="100" step="0.01" /></label>
           <div class="broker-risk-levels"><strong>마진콜 100% · 강제청산 50%</strong><small>증거금 비율 기준은 일반 모의 브로커 기본값입니다.</small></div>
         </div>
         <div class="broker-settings-actions"><button type="button" id="saveBrokerSettings">거래 조건 적용</button><span id="brokerSettingsStatus" role="status" aria-live="polite"></span></div>
-        <p class="broker-settings-note">스프레드는 매수·매도 호가 차이로 적용됩니다. 스왑은 연 환산율을 24시간마다 단순 계산하는 모의 추정치이며 실제 브로커 금리·주말 가산과 다를 수 있습니다.</p>
+        <p class="broker-settings-note">시세 제공자의 실시간 매수·매도 호가를 반영하며, 입력한 최소 스프레드가 더 크면 그 값으로 모의 적용합니다. 스왑은 연 환산율을 24시간마다 단순 계산하는 모의 추정치이며 실제 브로커 금리·주말 가산과 다를 수 있습니다.</p>
       </details>
     </section>
 
@@ -222,10 +222,11 @@
 
     <footer class="terminal-footer">
       <p class="market-hours"><strong>국제 금(XAU/USD) 일반 거래시간 · 한국시간</strong> 미국 서머타임: 월요일 07:00 개장 ~ 토요일 06:00 폐장 · 미국 표준시간: 월요일 08:00 개장 ~ 토요일 07:00 폐장. 일일 점검 휴장(화~금): 서머타임 06:00~07:00 / 표준시간 07:00~08:00. 거래소·브로커 및 공휴일에 따라 달라질 수 있으며, 모의 주문은 시간 제한 없이 가능합니다.</p>
-      <p>현재 현물 시세: <a href="https://gold-api.com/" target="_blank" rel="noopener noreferrer">Gold-API.com</a> · XAU/USD · 30초 간격으로 갱신. 일봉: <a href="https://finance.yahoo.com/quote/GC%3DF/" target="_blank" rel="noopener noreferrer">Yahoo Finance GC=F</a> COMEX 금 선물.</p>
+      <p>실시간 현물 호가: <a href="https://biquote.io/commodities/xauusd" target="_blank" rel="noopener noreferrer">Biquote XAU/USD</a> · ScoreCM.com MT5 피드 · SignalR 틱 스트림(연결 불가 시 30초 REST 보조 갱신). 지연·휴장·제공자 장애 시 주문이 제한될 수 있습니다. 차트: <a href="https://finance.yahoo.com/quote/GC%3DF/" target="_blank" rel="noopener noreferrer">Yahoo Finance GC=F</a> COMEX 금 선물로, XAU/USD 호가와 차이가 날 수 있습니다.</p>
       <p>실제 주문이 전송되지 않습니다. 스프레드·수수료·스왑은 사용자가 입력한 일반 모의 값이며 실제 브로커 체결·슬리피지와 다를 수 있습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
     </footer>
   </main>
-  <script src="./assets/js/gold-trader.js?v=5" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js" defer></script>
+  <script src="./assets/js/gold-trader.js?v=7" defer></script>
 </body>
 </html>
