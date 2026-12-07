@@ -498,6 +498,91 @@ export function initSoccerLeague(ctx, bridge) {
   }
   SOCCER_CLUBS.forEach((c) => getSpriteImg(c.sprite));
 
+  // ---------- Web Audio 축구 사운드 엔진 (심판 호루라기 · 킥 · 세이브 · 골 함성, v0.247) ----------
+  const SoccerAudio = (() => {
+    let ac = null;
+    const isOn = () => localStorage.getItem("onetoria_myworld_sound") !== "off" && !document.hidden;
+    const ctxAudio = () => {
+      if (!isOn()) return null;
+      try {
+        if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state === "suspended") ac.resume().catch(() => {});
+        return ac;
+      } catch (_) { return null; }
+    };
+    function whistleTone(a, t0, dur, vol = 0.14) {
+      const o1 = a.createOscillator(), o2 = a.createOscillator(), lfo = a.createOscillator();
+      const lfoG = a.createGain(), g = a.createGain();
+      o1.type = "sine"; o2.type = "triangle"; lfo.type = "sine";
+      o1.frequency.setValueAtTime(2820, t0);
+      o2.frequency.setValueAtTime(3090, t0);
+      lfo.frequency.setValueAtTime(32, t0);
+      lfoG.gain.setValueAtTime(95, t0);
+      lfo.connect(lfoG); lfoG.connect(o1.frequency); lfoG.connect(o2.frequency);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+      g.gain.setValueAtTime(vol * 0.9, t0 + Math.max(0.03, dur - 0.04));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o1.connect(g); o2.connect(g); g.connect(a.destination);
+      o1.start(t0); o2.start(t0); lfo.start(t0);
+      o1.stop(t0 + dur + 0.02); o2.stop(t0 + dur + 0.02); lfo.stop(t0 + dur + 0.02);
+    }
+    function crowdRoar(a, t0, dur, vol = 0.22) {
+      const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.6;
+      const src = a.createBufferSource(); src.buffer = buf;
+      const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(750, t0); bp.Q.value = 0.8;
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(bp); bp.connect(g); g.connect(a.destination);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+    }
+    return {
+      whistle(kind = "kickoff") {
+        const a = ctxAudio(); if (!a) return;
+        const t = a.currentTime + 0.01;
+        if (kind === "ft") { whistleTone(a, t, 0.14); whistleTone(a, t + 0.20, 0.14); whistleTone(a, t + 0.42, 0.48, 0.17); }
+        else if (kind === "ht") { whistleTone(a, t, 0.16); whistleTone(a, t + 0.24, 0.36); }
+        else { whistleTone(a, t, 0.34, 0.16); }
+      },
+      kick(power = false) {
+        const a = ctxAudio(); if (!a) return;
+        const t = a.currentTime + 0.005;
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(power ? 175 : 135, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + (power ? 0.13 : 0.08));
+        g.gain.setValueAtTime(power ? 0.26 : 0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (power ? 0.14 : 0.09));
+        o.connect(g); g.connect(a.destination);
+        o.start(t); o.stop(t + 0.16);
+      },
+      save() {
+        const a = ctxAudio(); if (!a) return;
+        const t = a.currentTime + 0.01;
+        crowdRoar(a, t, 0.65, 0.14);
+      },
+      goal() {
+        const a = ctxAudio(); if (!a) return;
+        const t = a.currentTime + 0.01;
+        crowdRoar(a, t, 2.2, 0.26);
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const o = a.createOscillator(), g = a.createGain();
+          o.type = "triangle";
+          o.frequency.setValueAtTime(freq, t + idx * 0.07);
+          g.gain.setValueAtTime(0.001, t + idx * 0.07);
+          g.gain.linearRampToValueAtTime(0.11, t + idx * 0.07 + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.07 + 0.55);
+          o.connect(g); g.connect(a.destination);
+          o.start(t + idx * 0.07); o.stop(t + idx * 0.07 + 0.6);
+        });
+      }
+    };
+  })();
+
   let cachedState = null;
   let canvasRaf = 0;
   let lastClaimAt = 0;
@@ -939,6 +1024,31 @@ export function initSoccerLeague(ctx, bridge) {
       c.font = "900 10px sans-serif";
       c.fillText(snap.clockStr.replace("전반 ", "1H ").replace("후반 ", "2H ").replace("하프타임 ", "HT "), 218, 56);
 
+      // 11-B) 왼쪽 / 오른쪽 진영 HOME · AWAY 팀명 배지 (후반전 진영 자동 교체, v0.247)
+      const leftClub = snap.isH2 ? matchInfo.away : matchInfo.home;
+      const rightClub = snap.isH2 ? matchInfo.home : matchInfo.away;
+      const leftRole = snap.isH2 ? "✈️ AWAY" : "🏠 HOME";
+      const rightRole = snap.isH2 ? "🏠 HOME" : "✈️ AWAY";
+      c.save();
+      c.font = "900 10px sans-serif";
+      c.textBaseline = "middle";
+      // 왼쪽 진영 배지
+      c.fillStyle = "rgba(15,23,42,0.82)";
+      c.strokeStyle = leftClub.color;
+      c.lineWidth = 1.6;
+      c.beginPath(); c.roundRect(padX + 6, padY + ph - 24, 134, 19, 6); c.fill(); c.stroke();
+      c.fillStyle = "#fef08a";
+      c.textAlign = "left";
+      c.fillText(`${leftRole} · ${leftClub.emoji}${leftClub.short}`, padX + 12, padY + ph - 14.5);
+      // 오른쪽 진영 배지
+      c.fillStyle = "rgba(15,23,42,0.82)";
+      c.strokeStyle = rightClub.color;
+      c.beginPath(); c.roundRect(W - padX - 140, padY + ph - 24, 134, 19, 6); c.fill(); c.stroke();
+      c.fillStyle = "#fef08a";
+      c.textAlign = "right";
+      c.fillText(`${rightClub.emoji}${rightClub.short} · ${rightRole}`, W - padX - 12, padY + ph - 14.5);
+      c.restore();
+
       // 12) 골 / 하프타임 TV 중계 배너
       if (snap.goalBanner) {
         const gClub = snap.goalBanner.side === 0 ? matchInfo.home : matchInfo.away;
@@ -985,7 +1095,16 @@ export function initSoccerLeague(ctx, bridge) {
           ).join("");
         }
         const last = evs[evs.length - 1];
-        if (last?.kind === "goal") ctx.SFX.enchantOk?.();
+        if (last?.kind === "goal") SoccerAudio.goal();
+        else if (last?.kind === "whistle") SoccerAudio.whistle("kickoff");
+        else if (last?.kind === "ht") SoccerAudio.whistle("ht");
+        else if (last?.kind === "ft") SoccerAudio.whistle("ft");
+        else if (last?.kind === "play") SoccerAudio.save();
+      }
+      if (snap.playKind && snap.playKind !== draw._lastPlay) {
+        draw._lastPlay = snap.playKind;
+        if (snap.playKind === "pass") SoccerAudio.kick(false);
+        else if (snap.playKind === "goal_shot" || snap.playKind === "save_shot") SoccerAudio.kick(true);
       }
       canvasRaf = requestAnimationFrame(draw);
     };
@@ -1263,6 +1382,8 @@ export function initSoccerLeague(ctx, bridge) {
     ms.players.forEach((m) => map.removeLayer(m));
     if (ms.ball) map.removeLayer(ms.ball);
     if (ms.scoreMarker) map.removeLayer(ms.scoreMarker);
+    if (ms.leftTag) map.removeLayer(ms.leftTag);
+    if (ms.rightTag) map.removeLayer(ms.rightTag);
     mapSoccer.delete(id);
   }
   function tickMapSoccer() {
@@ -1307,9 +1428,17 @@ export function initSoccerLeague(ctx, bridge) {
           }).addTo(map);
           const scoreMarker = L.marker(geoOff(st, 0, -34), {
             interactive: false, zIndexOffset: 460,
-            icon: L.divIcon({ className: "", html: `<div class="soccer-map-score">⚽ 0 : 0</div>`, iconSize: [160, 22], iconAnchor: [80, 11] })
+            icon: L.divIcon({ className: "", html: `<div class="soccer-map-score">⚽ 0 : 0</div>`, iconSize: [190, 22], iconAnchor: [95, 11] })
           }).addTo(map);
-          ms = { matchNo: matchKey, info, sim, players, ball, scoreMarker };
+          const leftTag = L.marker(geoOff(st, -77, 0), {
+            interactive: false, zIndexOffset: 462,
+            icon: L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${info.home.color}"><span>🏠 HOME</span><b>${info.home.emoji} ${esc(info.home.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] })
+          }).addTo(map);
+          const rightTag = L.marker(geoOff(st, 77, 0), {
+            interactive: false, zIndexOffset: 462,
+            icon: L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${info.away.color}"><span>✈️ AWAY</span><b>${info.away.emoji} ${esc(info.away.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] })
+          }).addTo(map);
+          ms = { matchNo: matchKey, info, sim, players, ball, scoreMarker, leftTag, rightTag, lastHalf: false, lastEvCnt: -1, lastPlay: "" };
           mapSoccer.set(st.id, ms);
         }
         const snap = ms.sim.sample(t);
@@ -1319,6 +1448,34 @@ export function initSoccerLeague(ctx, bridge) {
         ms.ball.setLatLng(geoOff(st, snap.bx * 56, snap.by * 25));
         const scEl = ms.scoreMarker.getElement()?.querySelector(".soccer-map-score");
         if (scEl) scEl.textContent = `${useDemo ? "🎬 " : "⚽ "}${ms.info.home.emoji}${snap.curH} : ${snap.curA}${ms.info.away.emoji} · ${snap.clockStr}`;
+        // 후반전 진영 교체 시 왼쪽/오른쪽 HOME·AWAY 배지 자동 교체
+        if (ms.lastHalf !== snap.isH2) {
+          ms.lastHalf = snap.isH2;
+          const lc = snap.isH2 ? ms.info.away : ms.info.home;
+          const rc = snap.isH2 ? ms.info.home : ms.info.away;
+          const lr = snap.isH2 ? "✈️ AWAY" : "🏠 HOME";
+          const rr = snap.isH2 ? "🏠 HOME" : "✈️ AWAY";
+          ms.leftTag.setIcon(L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${lc.color}"><span>${lr}</span><b>${lc.emoji} ${esc(lc.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] }));
+          ms.rightTag.setIcon(L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${rc.color}"><span>${rr}</span><b>${rc.emoji} ${esc(rc.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] }));
+        }
+        // 지도 직접 관람 시 축구 사운드 재생 (캔버스가 열려있지 않을 때 중복 방지)
+        if (!$("soccerCanvas") && ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 550) {
+          const evs = ms.sim.events.filter((e) => e.t <= t);
+          if (ms.lastEvCnt >= 0 && evs.length > ms.lastEvCnt) {
+            const last = evs[evs.length - 1];
+            if (last?.kind === "goal") SoccerAudio.goal();
+            else if (last?.kind === "whistle") SoccerAudio.whistle("kickoff");
+            else if (last?.kind === "ht") SoccerAudio.whistle("ht");
+            else if (last?.kind === "ft") SoccerAudio.whistle("ft");
+            else if (last?.kind === "play") SoccerAudio.save();
+          }
+          ms.lastEvCnt = evs.length;
+          if (snap.playKind && snap.playKind !== ms.lastPlay) {
+            ms.lastPlay = snap.playKind;
+            if (snap.playKind === "pass") SoccerAudio.kick(false);
+            else if (snap.playKind === "goal_shot" || snap.playKind === "save_shot") SoccerAudio.kick(true);
+          }
+        }
       }
     }
     for (const id of [...mapSoccer.keys()]) {
