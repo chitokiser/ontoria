@@ -6474,17 +6474,17 @@ export function initMyWorld() {
       const pick = CLUB_MONSTER_POOL[(alive.length + i + Math.floor(Math.random() * CLUB_MONSTER_POOL.length)) % CLUB_MONSTER_POOL.length];
       const baseTpl = MONSTER_TEMPLATES[pick.key] || MONSTER_TEMPLATES.skeleton || MONSTER_TEMPLATES.goblin;
       if (!baseTpl) continue;
-      const clubHp = Math.max(2600, Math.min(20000, Math.round(derived.maxHp * 0.52)));
-      const clubAtk = Math.max(70, Math.min(450, Math.round(derived.maxHp * 0.025)));
+      const clubHp = Math.max(12000, Math.round(Math.max(derived.atk * 7.5, derived.maxHp * 1.15)));
+      const clubAtk = Math.max(180, Math.min(1200, Math.round(derived.maxHp * 0.048)));
       const tpl = {
         ...baseTpl,
         name: pick.label,
         hp: clubHp,
         atk: clubAtk,
-        def: 60,
-        gold: 40,
-        gp: 25,
-        exp: 180,
+        def: 120,
+        gold: 5,
+        gp: 5,
+        exp: 220,
         isBoss: false
       };
       // 댄스플로어 하단·중앙 구역에 무작위 배치 후 BAR·무대·스피커 회피 보정
@@ -6754,10 +6754,17 @@ export function initMyWorld() {
       const r = sMin + Math.random() * Math.max(1, sMax - sMin);
       const dLat = (r * Math.cos(ang)) / 111320;
       const dLng = (r * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
+      let gLat = lat + dLat;
+      let gLng = lng + dLng;
+      if (opts.clampClub) {
+        const clamped = clampToNightclubDanceFloor(opts.clampClub, gLat, gLng);
+        gLat = clamped.lat;
+        gLng = clamped.lng;
+      }
       const g = {
         id: `gl_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
         kind: e.kind, key: e.key, qty: Math.max(1, Math.round(e.qty || 1)), itemId: e.itemId, enchant: e.enchant || 0, uid: e.uid || null,
-        lat: lat + dLat, lng: lng + dLng,
+        lat: gLat, lng: gLng,
         expiresAt: now + (opts.ttlMs || GROUND_LOOT_TTL_MS),
         note: opts.note || "", from: opts.from || ""
       };
@@ -7030,16 +7037,18 @@ export function initMyWorld() {
       spawnGroundLoot(m.lat, m.lng, groundDrops, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name });
       dropParts.push(`🎁 아이템 ${groundDrops.length}종 드롭`);
     }
-    // 🪙 콜로세움 나이트클럽 파티 몬스터 처치 시: 바닥에 골드 쫙 깔기(10더미 분산 드랍) + 3.5초 후 자동 무한 리스폰! (v0.283)
+    // 🪙 콜로세움 나이트클럽 파티 몬스터 처치 시: 댄스플로어 안쪽에만 골드 1~5개씩 소량 분산 드랍 + 3.5초 후 자동 무한 리스폰! (v0.284)
     if (m.isClubMonster) {
+      const clubObj = (state.structures || []).find((s) => s && s.type === "NIGHTCLUB" && s.tileKey === m.clubTileKey) || getNightclubAt(m.lat, m.lng, 25);
+      const pileCount = 3 + Math.floor(Math.random() * 3); // 3~5더미
       const goldShower = [];
-      for (let gi = 0; gi < 10; gi++) {
-        goldShower.push({ kind: "gold", key: "gold", qty: 25 + Math.floor(Math.random() * 45) });
+      for (let gi = 0; gi < pileCount; gi++) {
+        goldShower.push({ kind: "gold", key: "gold", qty: 1 + Math.floor(Math.random() * 5) }); // 1~5골드씩
       }
-      spawnGroundLoot(m.lat, m.lng, goldShower, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name, spreadMinM: 4, spreadMaxM: 16 });
-      spawnBurst(m.lat, m.lng, "#facc15", 95);
+      spawnGroundLoot(m.lat, m.lng, goldShower, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name, spreadMinM: 2, spreadMaxM: 7, clampClub: clubObj });
+      spawnBurst(m.lat, m.lng, "#facc15", 85);
       SFX.coin?.();
-      dropParts.push("🪙 바닥 골드 10더미!");
+      dropParts.push(`🪙 골드 ${pileCount}더미(1~5G)`);
       const cTk = m.clubTileKey;
       setTimeout(() => {
         if (document.hidden || !state.player?.created) return;
@@ -8905,20 +8914,23 @@ export function initMyWorld() {
         }
         if (now >= m.frozenUntil && !state.isDead && clubObj) {
           const dp = distMeters(m.lat, m.lng, state.pos.lat, state.pos.lng);
-          if (m.aggro && dp <= 65 && isInNightclubZone(state.pos.lat, state.pos.lng, 12)) {
+          const inClubNow = isInNightclubZone(state.pos.lat, state.pos.lng, 12);
+          if (inClubNow && dp <= 22) m.aggro = true;
+          if (m.aggro && dp <= 65 && inClubNow) {
             if (dp > MELEE_RANGE_M) {
-              const spd = MONSTER_STEP_M * (m.speedMult || 0.85);
+              const spd = MONSTER_STEP_M * (m.speedMult || 0.92);
               const ratio = Math.min(1, spd / Math.max(1, dp));
               const nextPt = clampToNightclubDanceFloor(clubObj, m.lat + (state.pos.lat - m.lat) * ratio, m.lng + (state.pos.lng - m.lng) * ratio);
               m.flip = state.pos.lng < m.lng;
               m.lat = nextPt.lat; m.lng = nextPt.lng;
               if (mk) mk.setLatLng([m.lat, m.lng]);
               if (now > m.animUntil) m.anim = "walk";
-            } else if (now - m.lastAtkAt >= 1800) {
+            } else if (now - m.lastAtkAt >= 1350) {
               m.lastAtkAt = now;
               m.anim = "attack";
               m.animUntil = now + 450;
               spawnSlashArc(state.pos.lat, state.pos.lng);
+              try { fxLunge(mk?.getElement(), m.lat, m.lng, state.pos.lat, state.pos.lng, "#e879f9"); } catch (_) {}
               hurtPlayer(m.tpl.atk, m.tpl.name, { category: "hit", isClubMonster: true, lat: m.lat, lng: m.lng });
             }
           } else {
