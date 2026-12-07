@@ -7273,6 +7273,9 @@ export function initMyWorld() {
       }
       return;
     }
+    // v0.251: 지도 클릭 이동(후퇴/이탈) 시 기존 전투 추격(pendingTarget) 및 루팅 예약 즉시 해제
+    state.pendingTarget = null;
+    state.pendingLootPick = null;
     moveValkyrieTo(e.latlng.lat, e.latlng.lng);
   });
 
@@ -7283,6 +7286,8 @@ export function initMyWorld() {
     state.pos.lng = lng;
     state.pos.targetLat = null;
     state.pos.targetLng = null;
+    state.pendingTarget = null;
+    state.pendingLootPick = null;
     map.setView([lat, lng], Math.max(map.getZoom(), 15));
     ensurePlayerMarker();
     playerMarker.setLatLng([lat, lng]);
@@ -11842,6 +11847,8 @@ export function initMyWorld() {
     const weapon = getEquippedWeaponMeta(state.player);
     const atkRange = skillMult !== 1.0 ? 65 : (weapon?.weaponKind === "bow" ? 42 : 28);
     if (d > atkRange) {
+      state.pendingTarget = null;
+      state.pendingLootPick = null;
       moveValkyrieTo(activeWorldBoss.lat, activeWorldBoss.lng);
       showBanner(`🏃 월드 보스에게 접근 중... (${Math.round(d)}m)`);
       return;
