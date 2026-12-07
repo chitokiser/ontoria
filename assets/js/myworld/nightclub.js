@@ -36,7 +36,7 @@ export function initColosseumNightclub(ctx) {
   const {
     state, map, L, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal,
     queueGpDelta, syncProfileToSupabase, launchEnchantFireworks,
-    spawnBurst, spawnSlashArc, floatText, movePlayerToClubFloor, warpToGlobalClub, refreshLighting
+    spawnBurst, spawnSlashArc, floatText, attackLiveGuest, movePlayerToClubFloor, warpToGlobalClub, refreshLighting
   } = ctx;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -632,19 +632,19 @@ export function initColosseumNightclub(ctx) {
           </div>
 
           <div class="info-box" style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong>⚔️ 콜로세움 PvP 대결 (승리 시 자금풀 5% × 연승!)</strong>
-              <button class="m-mini" id="ncDuelBouncerBtn" type="button" style="background:rgba(168,85,247,0.28);border-color:#c084fc;color:#f3e8ff;">🕶️ 바운서와 대결</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong>⚔️ 실전 콜로세움 PvP (직접 공격 · 스킬 1~5 가능!)</strong>
             </div>
+            <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">무대 위 상대를 <b>직접 클릭</b>하거나 <b>1~5번 스킬</b>로 실전 전투! 처치 시 자금풀 <b>5% × 연승</b> 상금 즉시 지급!</div>
             ${guests.filter((g) => g.user_id !== state.userId).length ? guests.filter((g) => g.user_id !== state.userId).map((g) => `
               <div class="gear-row" style="margin-bottom:4px;">
                 <div>
                   <strong>${esc(g.char_name)}</strong> <small style="color:#fde047;">🔥${g.win_streak}연승</small> <small style="color:#fb7185;">🍸${g.drinks}잔</small><br>
                   <small>${g.total_wins}승 ${g.total_losses}패</small>
                 </div>
-                <button class="m-mini" data-nc-duel="${g.user_id}" type="button" style="background:rgba(244,63,94,0.25);border-color:#f43f5e;color:#fecdd3;">⚔️ 결투</button>
+                <button class="m-mini" data-nc-live-atk="${g.user_id}" type="button" style="background:rgba(244,63,94,0.28);border-color:#f43f5e;color:#fecdd3;font-weight:900;">⚔️ 타겟 공격</button>
               </div>
-            `).join("") : `<div style="font-size:11.5px;color:#94a3b8;">현재 다른 입장객이 없습니다. 우측 <b>🕶️ 바운서와 대결</b>로 바로 상금 풀에 도전할 수 있습니다!</div>`}
+            `).join("") : `<div style="font-size:11.5px;color:#94a3b8;">현재 다른 입장객이 없습니다. 다른 유저가 입장하면 무대 위에서 직접 스킬 PvP를 펼칠 수 있습니다!</div>`}
           </div>
         `}
       `}
@@ -834,10 +834,8 @@ export function initColosseumNightclub(ctx) {
       refreshAndRender();
     };
 
-    const bouncerBtn = $("ncDuelBouncerBtn");
-    if (bouncerBtn) bouncerBtn.onclick = () => runDuel(null);
-    body.querySelectorAll("[data-nc-duel]").forEach((btn) => {
-      btn.onclick = () => runDuel(btn.dataset.ncDuel);
+    body.querySelectorAll("[data-nc-live-atk]").forEach((btn) => {
+      btn.onclick = () => attackLiveGuest?.(btn.dataset.ncLiveAtk);
     });
 
     const upBtn = $("ncUploadTrackBtn");
@@ -952,9 +950,41 @@ export function initColosseumNightclub(ctx) {
     stopDjAudio();
   });
 
+  async function recordLiveKill(tileKey, victimId, victimName) {
+    const sb = getSupabase?.();
+    if (!sb || !tileKey) return;
+    try {
+      const { data: r } = await sb.rpc("myworld_nightclub_record_kill", {
+        p_tile_key: tileKey,
+        p_victim_id: victimId,
+        p_victim_name: victimName || "상대"
+      });
+      if (r?.ok) {
+        const gain = Number(r.reward_stones || 0);
+        if (gain > 0) {
+          if (!state.player.consumables) state.player.consumables = {};
+          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + gain;
+          syncProfileToSupabase?.();
+        }
+        SFX?.enchantOk?.();
+        launchEnchantFireworks?.(`🪩 콜로세움 ${r.win_streak}연승!! +💎${gain.toLocaleString()} 마정석!!`);
+        showBanner(`🏆 콜로세움 실전 PvP 승리! [${victimName}] 처치 · ${r.win_streak}연승 (풀 ${r.reward_pct}% = +💎${gain.toLocaleString()})`, 6000, "ok");
+        updateHUD?.();
+        saveLocal?.();
+        if (activeTileKey === tileKey && $("nightclubModal")?.classList.contains("open")) {
+          refreshAndRender();
+        }
+      }
+    } catch (_) {}
+  }
+
   return {
     openNightclubModal,
     showNightclubGlobalAlert,
+    recordLiveKill,
+    isEntered: (tileKey) => Boolean(clubData?.me && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)),
+    getMyDrinks: () => Number(clubData?.me?.drinks || 0),
+    getGuestDrinks: (uid) => Number((clubData?.guests || []).find((g) => g.user_id === uid)?.drinks || 0),
     isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open),
     getLightMode: () => lightMode,
     stop: () => { stopDjAudio(); }

@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
 import { initWeatherFx } from "./weather-fx.js?v=0.261";
-import { initColosseumNightclub } from "./nightclub.js?v=0.264";
+import { initColosseumNightclub } from "./nightclub.js?v=0.266";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -1789,24 +1789,35 @@ export function initMyWorld() {
 
   function onOtherPlayerClick(op) {
     if (dupSessionBlocked || state.isDead || (state.player && state.player.hp <= 0)) return;
-    if (isGuildAllyOwner(op?.user_id)) {
-      showBanner(`🤝 [${op.char_name}]님은 같은 길드(연맹) 동맹입니다! 함께 공성·방어전을 펼쳐보세요!`, 3600, "ok");
-      return;
-    }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
-    // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장 안이면 PvP 불가
-    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
-      state.pendingTarget = null;
-      notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
-      return;
+    const meClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
+    const tgtClub = getNightclubAt(tLat, tLng, 12);
+    const inSameClub = Boolean(meClub && tgtClub && meClub.tileKey === tgtClub.tileKey);
+    if (inSameClub) {
+      if (!nightclubApi?.isEntered?.(meClub.tileKey)) {
+        state.pendingTarget = null;
+        notifyError("🪩 클럽에 입장(💎50)한 유저만 클럽 안에서 PvP를 할 수 있습니다!");
+        return;
+      }
+    } else {
+      if (isGuildAllyOwner(op?.user_id)) {
+        showBanner(`🤝 [${op.char_name}]님은 같은 길드(연맹) 동맹입니다! 함께 공성·방어전을 펼쳐보세요!`, 3600, "ok");
+        return;
+      }
+      // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장/클럽 경계 밖이면 PvP 불가
+      if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
+        state.pendingTarget = null;
+        notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
+        return;
+      }
     }
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
     const atkRange = getPlayerAttackRangeM();
     if (d > atkRange) {
       state.pendingTarget = { kind: "pvp", id: op.user_id };
       moveValkyrieTo(tLat, tLng);
-      showBanner(`⚔️ [${op.char_name}]님을 향해 PvP 공격(${atkRange}m) 돌격합니다!`);
+      showBanner(`⚔️ [${op.char_name}]님을 향해 ${inSameClub ? "🪩 콜로세움 " : ""}PvP 공격(${atkRange}m) 돌격합니다!`);
       return;
     }
     attackOtherPlayer(op, 1.0);
@@ -1814,17 +1825,28 @@ export function initMyWorld() {
 
   async function attackOtherPlayer(op, skillMult = 1.0) {
     if (!op) return;
-    if (isGuildAllyOwner(op.user_id)) {
-      notifyError("🤝 같은 길드(연맹) 동맹은 공격할 수 없습니다!");
-      return;
-    }
     const tLat = op.displayLat ?? op.last_lat;
     const tLng = op.displayLng ?? op.last_lng;
-    // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장 안이면 PvP 불가
-    if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
-      state.pendingTarget = null;
-      notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
-      return;
+    const meClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
+    const tgtClub = getNightclubAt(tLat, tLng, 12);
+    const inSameClub = Boolean(meClub && tgtClub && meClub.tileKey === tgtClub.tileKey);
+    if (inSameClub) {
+      if (!nightclubApi?.isEntered?.(meClub.tileKey)) {
+        state.pendingTarget = null;
+        notifyError("🪩 클럽에 입장(💎50)한 유저만 클럽 안에서 PvP를 할 수 있습니다!");
+        return;
+      }
+    } else {
+      if (isGuildAllyOwner(op.user_id)) {
+        notifyError("🤝 같은 길드(연맹) 동맹은 공격할 수 없습니다!");
+        return;
+      }
+      // 🏟️ 이어달리기 경기장 안은 안전지대: 공격하는 쪽·맞는 쪽 어느 한쪽이라도 경기장 안이면 PvP 불가
+      if (isInStadiumZone(state.pos.lat, state.pos.lng, 0) || isInStadiumZone(tLat, tLng, 0)) {
+        state.pendingTarget = null;
+        notifyError("🏟️ 경기장 안은 안전지대입니다. 여기서는 다른 영주를 공격할 수 없어요!");
+        return;
+      }
     }
     const d = distMeters(state.pos.lat, state.pos.lng, tLat, tLng);
     const atkRange = getPlayerAttackRangeM();
@@ -1843,19 +1865,30 @@ export function initMyWorld() {
     if (!ammo.ok) return;
 
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
-    const isCrit = Math.random() < derived.critChance;
-    const dmg = Math.round(derived.atk * skillMult * dragonFireMult(tLat, tLng) * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    let isCrit = Math.random() < derived.critChance;
+    let dmg = 0;
+    if (inSameClub) {
+      // 🪩 콜로세움 나이트클럽 실전 PvP: 기본 공/방 1,000 전원 동일 + 🍸 술 버프 + 실제 직업 스킬 배율(skillMult) 적용!
+      const myDrk = nightclubApi?.getMyDrinks?.() || 0;
+      const tgtDrk = nightclubApi?.getGuestDrinks?.(op.user_id) || 0;
+      const clubAtk = 1000 * (1 + myDrk * 0.15);
+      const clubDef = Math.max(100, 1000 * (1 - tgtDrk * 0.10));
+      isCrit = Math.random() < (0.14 + myDrk * 0.02);
+      dmg = Math.max(120, Math.round((clubAtk - clubDef * 0.42) * skillMult * (isCrit ? 1.55 : 1.0) * (0.90 + Math.random() * 0.20)));
+    } else {
+      dmg = Math.round(derived.atk * skillMult * dragonFireMult(tLat, tLng) * ammo.mult * (isCrit ? 1.6 : 1.0) * (0.92 + Math.random() * 0.16));
+    }
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 450;
     state.pos.flip = tLng < state.pos.lng;
     SFX[isCrit ? "crit" : "slash"]();
     spawnSlashArc(tLat, tLng);
-    floatText(tLat, tLng, `PvP ${isCrit ? "CRIT " : ""}-${dmg}`, "#f43f5e");
+    floatText(tLat, tLng, `${inSameClub ? "🪩 " : "PvP "}${isCrit ? "CRIT " : ""}-${dmg}`, inSameClub ? "#e879f9" : "#f43f5e");
     addCombatLog({
       category: "pvp",
-      icon: "⚔️",
-      title: `[${op.char_name}] PvP 공격`,
+      icon: inSameClub ? "🪩" : "⚔️",
+      title: `[${op.char_name}] ${inSameClub ? "콜로세움 " : ""}PvP 공격`,
       detail: `${isCrit ? "치명타 " : ""}-${dmg.toLocaleString()} 피해`,
       lat: tLat,
       lng: tLng
@@ -1875,12 +1908,16 @@ export function initMyWorld() {
           op.hp = data.targetHp;
           renderOtherPlayers();
           if (data.killed) {
-            onBountyPvpKill(op);
-            creditGp(150);
-            gainExp(state.player, 350);
-            SFX.conquer();
-            showBanner(`🏆 PvP 승리! [${op.char_name}]님을 처치했습니다! (+150 골드 · +350 EXP)`, 5000);
-            updateHUD();
+            if (inSameClub) {
+              nightclubApi?.recordLiveKill?.(meClub.tileKey, op.user_id, op.char_name);
+            } else {
+              onBountyPvpKill(op);
+              creditGp(150);
+              gainExp(state.player, 350);
+              SFX.conquer();
+              showBanner(`🏆 PvP 승리! [${op.char_name}]님을 처치했습니다! (+150 골드 · +350 EXP)`, 5000);
+              updateHUD();
+            }
           }
         } else if (data?.reason === "too_far") {
           // 상대 실제 좌표가 멀어졌다면 최신 좌표 동기화 후 추격
@@ -6265,8 +6302,8 @@ export function initMyWorld() {
     }
     return null;
   }
-  function isInNightclubZone(lat, lng, marginM = 8) {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  function getNightclubAt(lat, lng, marginM = 8) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
     const CLUB_HALF_X = 185 + marginM, CLUB_HALF_Y = 104 + marginM;
     const structs = state?.structures || [];
     for (const nc of structs) {
@@ -6274,10 +6311,11 @@ export function initMyWorld() {
       if (Math.abs(nc.lat - lat) > 0.004 || Math.abs(nc.lng - lng) > 0.004) continue;
       const kx = 111320 * Math.cos((nc.lat * Math.PI) / 180);
       const dx = (lng - nc.lng) * kx, dy = (lat - nc.lat) * 111320;
-      if ((dx / CLUB_HALF_X) ** 2 + (dy / CLUB_HALF_Y) ** 2 <= 1) return true;
+      if ((dx / CLUB_HALF_X) ** 2 + (dy / CLUB_HALF_Y) ** 2 <= 1) return nc;
     }
-    return false;
+    return null;
   }
+  function isInNightclubZone(lat, lng, marginM = 8) { return Boolean(getNightclubAt(lat, lng, marginM)); }
   function dismountInNightclubIfNeeded(silent = false) {
     const p = state?.player;
     if (!p || (!p.mounted && !p.dragonMounted)) return false;
@@ -6324,6 +6362,11 @@ export function initMyWorld() {
       spawnBurst,
       spawnSlashArc,
       floatText,
+      attackLiveGuest: (userId) => {
+        const op = (state.otherPlayers || []).find((x) => x.user_id === userId);
+        if (!op) return notifyError("상대 유저가 현재 무대 화면에 없습니다. 잠시 후 다시 시도하거나 지도에서 직접 클릭하세요!");
+        onOtherPlayerClick(op);
+      },
       movePlayerToClubFloor: (lat, lng) => {
         state.pos.lat = lat;
         state.pos.lng = lng;
