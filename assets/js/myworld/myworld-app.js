@@ -6423,13 +6423,13 @@ export function initMyWorld() {
           outLng = ob.pt[1] + (odx * scale) / kx;
         }
       }
-      // 2) 콜로세움 원형 댄스플로어 외곽(계단·외벽) 클램핑
+      // 2) 콜로세움 중앙 다이아몬드 댄스플로어 실제 내부 경계(±50m × ±21m) 정밀 클램핑 — 계단·관중석·외벽 완전 차단! (v0.286)
       const dx = (outLng - fLng) * kx;
       const dy = (outLat - fLat) * 111320;
-      const RX = 80, RY = 45;
+      const RX = 50, RY = 21;
       const e = (dx / RX) ** 2 + (dy / RY) ** 2;
       if (e > 1) {
-        const k = 0.96 / Math.sqrt(e);
+        const k = 0.95 / Math.sqrt(e);
         outLat = fLat + (dy * k) / 111320;
         outLng = fLng + (dx * k) / kx;
       }
@@ -6455,8 +6455,8 @@ export function initMyWorld() {
     const kx = Math.max(1000, 111320 * Math.cos((club.lat * Math.PI) / 180));
     const fLat = club.lat - dLat * 0.14;
     const fLng = club.lng;
-    const startPt = clampToNightclubDanceFloor(club, fLat - 0.00006, fLng - 66 / kx);
-    const endPt = clampToNightclubDanceFloor(club, fLat - 0.00006, fLng + 66 / kx);
+    const startPt = clampToNightclubDanceFloor(club, fLat, fLng - 44 / kx);
+    const endPt = clampToNightclubDanceFloor(club, fLat, fLng + 44 / kx);
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const hp = Math.max(45000, Math.round(derived.atk * 45));
     const tpl = { ...TREASURE_CART_TPL, name: "🪩 클럽 황금 보물마차", hp, gold: 5, gp: 20, exp: 350 };
@@ -6547,10 +6547,10 @@ export function initMyWorld() {
         exp: 220,
         isBoss: false
       };
-      // 댄스플로어 하단·중앙 구역에 무작위 배치 후 BAR·무대·스피커 회피 보정
+      // 중앙 다이아몬드 댄스플로어 내부에 무작위 배치 후 BAR·무대·스피커 회피 보정
       const ang = Math.random() * Math.PI * 2;
-      const rad = 16 + Math.random() * 44;
-      const rawLat = fLat + (Math.sin(ang) * rad * 0.55) / 111320;
+      const rad = 6 + Math.random() * 26;
+      const rawLat = fLat + (Math.sin(ang) * rad * 0.42) / 111320;
       const rawLng = fLng + (Math.cos(ang) * rad) / kx;
       const pt = clampToNightclubDanceFloor(club, rawLat, rawLng);
       const m = {
@@ -7105,7 +7105,7 @@ export function initMyWorld() {
       for (let gi = 0; gi < pileCount; gi++) {
         goldShower.push({ kind: "gold", key: "gold", qty: 1 + Math.floor(Math.random() * 5) }); // 1~5골드씩
       }
-      spawnGroundLoot(m.lat, m.lng, goldShower, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name, spreadMinM: 2, spreadMaxM: 7, clampClub: clubObj });
+      spawnGroundLoot(m.lat, m.lng, goldShower, { ttlMs: GROUND_LOOT_TTL_MS, from: m.tpl.name, spreadMinM: 1.5, spreadMaxM: 5, clampClub: clubObj });
       spawnBurst(m.lat, m.lng, "#facc15", 85);
       SFX.coin?.();
       dropParts.push(`🪙 골드 ${pileCount}더미(1~5G)`);
