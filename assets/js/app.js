@@ -5,11 +5,11 @@ import { supabase, isConfigured } from "./supabase-init.js";
    1. Constants & Fallback Seed Data (from ONETORIA Spec)
    ============================================================ */
 const MIN_GP_RESERVE = 5000;
-const GP_TO_P_DIVISOR = 2000;
-const P_TO_USDT_DIVISOR = 1000;
 const P_WITHDRAW_FEE_BPS = 500;
-const MIN_WITHDRAW_LEVEL = 2; // P → USDT 출금 가능 최소 레벨 // 출금 수수료 5% → 1,000 P = 0.95 USDT
-const pToNetUsdt = (p) => Math.trunc((Number(p) || 0) / P_TO_USDT_DIVISOR * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
+const MIN_P_WITHDRAW = 5000;
+const MIN_WITHDRAW_LEVEL = 1; // P → USDT 출금 가능 최소 레벨 (Lv.1부터 · 최소 5,000 P)
+const levelDenom = (lv) => Math.max(100, 1100 - Math.max(1, Number(lv || 1)) * 10);
+const pToNetUsdt = (p, lv = 1) => Math.trunc((Number(p) || 0) / levelDenom(lv) * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
 const LEVEL_POLICIES = [
   { level: 1,  label: "Lv.1",  dao: false },
   { level: 2,  label: "Lv.2",  dao: false },
@@ -180,16 +180,17 @@ function initCalculator() {
   `).join("");
 
   rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
-    const ratio = (p.level / GP_TO_P_DIVISOR).toFixed(4).replace(/0+$/, "");
-    const pPer100k = Math.floor((100000 * p.level) / GP_TO_P_DIVISOR);
+    const denom = levelDenom(p.level);
+    const pPer1M = Math.floor(1000000 / denom);
+    const usdtPer1k = pToNetUsdt(1000, p.level).toFixed(4);
     const reqExp = p.level <= 10 ? requiredExpForNext(p.level).toLocaleString() : `2^${p.level}×10k`;
     return `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
       <td class="font-display">Lv.${p.level}</td>
       <td class="font-mono">${reqExp}</td>
-      <td class="font-mono">${ratio}</td>
-      <td class="font-mono text-emerald">${pPer100k.toLocaleString()} P</td>
-      <td><span class="bonus-pill">${p.dao ? "DAO 참여" : "준비중"}</span></td>
+      <td class="font-mono">÷${denom.toLocaleString()}</td>
+      <td class="font-mono text-emerald">${pPer1M.toLocaleString()} P (1천P→${usdtPer1k})</td>
+      <td><span class="bonus-pill">${p.dao ? "DAO 참여" : "일반"}</span></td>
     </tr>
   `;
   }).join("");
@@ -216,30 +217,30 @@ function initCalculator() {
 function updateCalculator() {
   const gpBalance = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
   const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
+  const denom = levelDenom(policy.level);
   const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
-  const pEarned = Math.floor((exchangeableGp * policy.level) / GP_TO_P_DIVISOR);
-  const usdt = pToNetUsdt(pEarned);
-  const ratio = (policy.level / GP_TO_P_DIVISOR).toFixed(4).replace(/0+$/, "");
+  const pEarned = Math.floor(exchangeableGp / denom);
+  const usdt = pToNetUsdt(pEarned, policy.level);
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =
     `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : "(Lv.5부터 DAO 참여)"}`;
   document.getElementById("calcUsdtOutput").textContent = `${pEarned.toLocaleString()} P (${usdt.toFixed(4)} USDT)`;
   document.getElementById("calcRateOutput").textContent = `${exchangeableGp.toLocaleString()} GP`;
-  document.getElementById("calcBonusOutput").textContent = `${ratio} (×${policy.level}배)`;
+  document.getElementById("calcBonusOutput").textContent = `÷ ${denom.toLocaleString()} (1100-Lv×10)`;
   document.getElementById("calcExtraUsdt").textContent = nextExp;
 
   const noticeEl = document.getElementById("calcMinNotice");
   if (noticeEl) {
     if (gpBalance <= MIN_GP_RESERVE) {
       noticeEl.style.color = "#fda4af";
-      noticeEl.innerHTML = `⚠️ 최소 <strong>5,000 GP</strong>는 반드시 남겨야 합니다. 5,000 GP를 초과한 잔액부터 P로 교환 가능합니다.`;
-    } else if (policy.level < MIN_WITHDRAW_LEVEL) {
+      noticeEl.innerHTML = `⚠️ 최소 <strong>5,000 GP</strong>는 반드시 남겨놓아야 합니다. 5,000 GP를 초과한 잔액부터 P로 교환 가능합니다.`;
+    } else if (pEarned < MIN_P_WITHDRAW) {
       noticeEl.style.color = "var(--gold-light)";
-      noticeEl.innerHTML = `🔒 Lv.${policy.level}은 GP → P 교환까지 가능하며, <strong>P → USDT 출금은 Lv.${MIN_WITHDRAW_LEVEL} 이상</strong>부터 가능합니다. (교환 예상 ${pEarned.toLocaleString()} P)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (USDT 출금은 Lv.${MIN_WITHDRAW_LEVEL}부터 <strong>최소 ${MIN_P_WITHDRAW.toLocaleString()} P</strong> 이상 신청 가능)`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (1,000 P = 0.95 USDT · 출금 수수료 5% 반영)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (Lv.${policy.level} 공식 ÷${denom} · 출금 수수료 5% 반영)`;
     }
   }
 
