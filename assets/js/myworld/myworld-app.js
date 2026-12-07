@@ -6446,6 +6446,66 @@ export function initMyWorld() {
   ];
   const CLUB_MONSTER_MAX = 6;
   let lastClubMonsterCheckAt = 0;
+  let lastClubCarriageSlot = Math.floor(Date.now() / (30 * 60 * 1000));
+
+  function spawnClubGoldenCarriage(club) {
+    if (!club || !state.player?.created || state.isDead) return false;
+    if (state.monsters.some((x) => x.isClubCarriage && !x.dead)) return false;
+    const dLat = 104 / 111320;
+    const kx = Math.max(1000, 111320 * Math.cos((club.lat * Math.PI) / 180));
+    const fLat = club.lat - dLat * 0.14;
+    const fLng = club.lng;
+    const startPt = clampToNightclubDanceFloor(club, fLat - 0.00006, fLng - 66 / kx);
+    const endPt = clampToNightclubDanceFloor(club, fLat - 0.00006, fLng + 66 / kx);
+    const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    const hp = Math.max(45000, Math.round(derived.atk * 45));
+    const tpl = { ...TREASURE_CART_TPL, name: "🪩 클럽 황금 보물마차", hp, gold: 5, gp: 20, exp: 350 };
+    const t = Date.now();
+    const m = {
+      id: `club_tc_${t}_${Math.random().toString(36).slice(2, 6)}`,
+      tileKey: club.tileKey,
+      clubTileKey: club.tileKey,
+      isClubMonster: true,
+      isClubCarriage: true,
+      treasureCart: true,
+      tplKey: "treasure_cart",
+      tpl,
+      lat: startPt.lat,
+      lng: startPt.lng,
+      homeLat: startPt.lat,
+      homeLng: startPt.lng,
+      paradeEndLat: endPt.lat,
+      paradeEndLng: endPt.lng,
+      speedMult: 0.72,
+      hp,
+      maxHp: hp,
+      lastHp: hp,
+      anim: "walk",
+      animUntil: 0,
+      frozenUntil: 0,
+      lastAtkAt: 0,
+      aggro: false,
+      siegeAggro: false,
+      dead: false,
+      expiresAt: t + 32000,
+      lastSpillAt: 0,
+      spilled: 0
+    };
+    state.monsters.push(m);
+    createMonsterMarker(m);
+    SFX.alarm?.();
+    spawnBurst(startPt.lat, startPt.lng, "#facc15", 110);
+    showBanner("🪩🛒 [30분 클럽 특별 이벤트] 황금 보물마차가 콜로세움 무대를 가로지릅니다! 공격할 때마다 금화가 쏟아집니다!", 6500, "ok");
+    return true;
+  }
+  if (typeof window !== "undefined") {
+    window.__spawnClubCarriage = () => {
+      if (!state.isAdmin) return "⛔ 관리자 전용";
+      const c = getNightclubAt(state.pos.lat, state.pos.lng, 25);
+      if (!c) return "클럽 안에서 실행하세요";
+      return spawnClubGoldenCarriage(c) ? "클럽 황금마차 등장!" : "이미 마차가 지나가는 중";
+    };
+  }
 
   function clearNightclubMonsters() {
     const toRemove = state.monsters.filter((m) => m.isClubMonster);
@@ -7061,8 +7121,17 @@ export function initMyWorld() {
 
     if (m.crisisKind) { onCrisisMonsterKilled(m); if (m.crisisKind !== "rat") maybeDropTreasureMap(m, 0.06); }
     else if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.25); }
+    else if (m.isClubCarriage) {
+      const clubObj = (state.structures || []).find((s) => s && s.type === "NIGHTCLUB" && s.tileKey === m.clubTileKey) || getNightclubAt(m.lat, m.lng, 25);
+      const bonusDrops = [];
+      for (let i = 0; i < 6; i++) bonusDrops.push({ kind: "gold", key: "gold", qty: 1 + Math.floor(Math.random() * 5) });
+      bonusDrops.push({ kind: "cons", key: "magicStone", qty: 1 + (Math.random() < 0.4 ? 1 : 0) });
+      spawnGroundLoot(m.lat, m.lng, bonusDrops, { ttlMs: GROUND_LOOT_TTL_MS, from: "클럽 황금마차", spreadMinM: 2, spreadMaxM: 7, clampClub: clubObj });
+      SFX.enchantOk();
+      launchEnchantFireworks("🪩🛒 클럽 황금 보물마차 격파!! 무대 바닥에 보물이 쏟아졌습니다!! ✨");
+    }
     else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.4); }
-    else { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
+    else if (!m.isClubMonster) { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
@@ -8122,12 +8191,17 @@ export function initMyWorld() {
       });
     }
 
-    // 🪩 입장 중인 나이트클럽 내부 몬스터 상시 보충 (4초마다 확인 → 무한 리스폰 보장! v0.283)
+    // 🪩 입장 중인 나이트클럽 내부 몬스터 상시 보충 (4초마다 확인) + 30분마다 황금마차 퍼레이드! (v0.285)
     if (now - lastClubMonsterCheckAt > 4000) {
       lastClubMonsterCheckAt = now;
       const clubNow = getNightclubAt(state.pos.lat, state.pos.lng, 20);
       if (clubNow && nightclubApi?.isEntered?.(clubNow.tileKey)) {
         ensureNightclubMonsters(clubNow);
+        const curSlot = Math.floor(now / (30 * 60 * 1000));
+        if (curSlot !== lastClubCarriageSlot) {
+          lastClubCarriageSlot = curSlot;
+          spawnClubGoldenCarriage(clubNow);
+        }
       }
     }
 
@@ -8904,9 +8978,40 @@ export function initMyWorld() {
       // 캐슬 중심 반경 100m 이내 침범 금지 강제 보정
       const homeClamp = pushOutsideCastleSafeZone(m.homeLat, m.homeLng, m.tileKey, CASTLE_SAFE_RADIUS_M + 12);
       if (homeClamp.pushed) { m.homeLat = homeClamp.lat; m.homeLng = homeClamp.lng; }
-      // 🪩 클럽 파티 몬스터 전용 루프 (BAR·무대·스피커 회피 + 댄스플로어 내 자유 교전! v0.283)
+      // 🪩 클럽 파티 몬스터 & 30분 황금마차 전용 루프 (v0.285)
       if (m.isClubMonster) {
         const clubObj = (state.structures || []).find((s) => s && s.type === "NIGHTCLUB" && s.tileKey === m.clubTileKey) || getNightclubAt(m.lat, m.lng, 25);
+        // 🛒 30분 클럽 황금 보물마차: 무대 좌→우로 행진하며 피격 시 금화 1~5골드 흩뿌리기!
+        if (m.isClubCarriage) {
+          if (now >= (m.expiresAt || 0) || !clubObj) {
+            m.dead = true;
+            if (mk) { try { map.removeLayer(mk); } catch (_) {} monsterMarkers.delete(m.id); }
+            state.monsters = state.monsters.filter((x) => x.id !== m.id);
+            showBanner("🪩🛒 클럽 황금 보물마차가 무대를 지나 퇴장했습니다! (30분 뒤 재등장)", 3800);
+            return;
+          }
+          // 피격 시 바닥에 1~5골드 흩뿌리기 (0.9초 쿨타임)
+          if (m.hp < (m.lastHp ?? m.hp) && now - (m.lastSpillAt || 0) > 900) {
+            m.lastSpillAt = now;
+            spawnGroundLoot(m.lat, m.lng, [{ kind: "gold", key: "gold", qty: 1 + Math.floor(Math.random() * 5) }], { ttlMs: GROUND_LOOT_TTL_MS, from: "클럽 황금마차", spreadMinM: 2, spreadMaxM: 6, clampClub: clubObj });
+            SFX.coin?.();
+          }
+          m.lastHp = m.hp;
+          const distEnd = distMeters(m.lat, m.lng, m.paradeEndLat, m.paradeEndLng);
+          if (distEnd <= 3) {
+            m.expiresAt = 0;
+          } else {
+            const spd = MONSTER_STEP_M * 0.72;
+            const ratio = Math.min(1, spd / Math.max(1, distEnd));
+            const nextPt = clampToNightclubDanceFloor(clubObj, m.lat + (m.paradeEndLat - m.lat) * ratio, m.lng + (m.paradeEndLng - m.lng) * ratio);
+            m.flip = false;
+            m.lat = nextPt.lat; m.lng = nextPt.lng;
+            m.anim = "walk";
+            if (mk) mk.setLatLng([m.lat, m.lng]);
+          }
+          updateMonsterMarkerInPlace(m, mk);
+          return;
+        }
         if (clubObj) {
           const clp = clampToNightclubDanceFloor(clubObj, m.lat, m.lng);
           m.lat = clp.lat; m.lng = clp.lng;
