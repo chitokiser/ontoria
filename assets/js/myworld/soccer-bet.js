@@ -1131,7 +1131,9 @@ export function initSoccerLeague(ctx, bridge) {
     const pools = data?.pools || [{ pick: 0, pool: 0 }, { pick: 1, pool: 0 }, { pick: 2, pool: 0 }];
     const totalPool = pools.reduce((a, p) => a + Number(p.pool || 0), 0);
     const jackpot = Number(data?.stadium?.soccer_jackpot ?? st.soccer_jackpot ?? 0);
-    const prize = Math.floor(totalPool * 0.9) + jackpot;
+    // 이어달리기와 동일한 제로섬 + 시스템 자금풀 균등 시드(3분할) 공식 (v0.250)
+    const seed = Math.floor(jackpot / 3);
+    const prize = Math.floor(totalPool * 0.9) + seed * 3;
     const mine = data?.mine || [];
     const hist = data?.history || [];
     const stones = Math.floor(state.player?.consumables?.magicStone || 0);
@@ -1146,20 +1148,20 @@ export function initSoccerLeague(ctx, bridge) {
     ].map((o) => {
       const pAmt = Number(pools[o.pick]?.pool || 0);
       const myAmt = mine.filter((m) => m.pick === o.pick).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const liveOdds = pAmt > 0 && prize > 0 ? (prize / pAmt) : null;
+      const liveOdds = (pAmt + seed) > 0 && prize > 0 ? (prize / (pAmt + seed)) : null;
       const isHigh = (liveOdds ?? o.fair) >= 5.0;
-      const sharePct = totalPool > 0 ? Math.max(3, Math.round((pAmt / totalPool) * 100)) : Math.round(o.prob * 100);
+      const sharePct = (totalPool + seed * 3) > 0 ? Math.max(3, Math.round(((pAmt + seed) / (totalPool + seed * 3)) * 100)) : Math.round(o.prob * 100);
       return `
         <div class="soccer-pick-card${isHigh ? " sp-high" : ""}" style="--sc:${o.color}">
           <div class="sp-head">
             <span class="sp-title">${o.title}</span>
-            <span class="sp-odds${isHigh ? " high" : ""}">${liveOdds ? `×${liveOdds.toFixed(2)}` : `기준 ×${o.fair.toFixed(2)}`}${isHigh ? " 🔥" : ""}</span>
+            <span class="sp-odds${isHigh ? " high" : ""}">${liveOdds ? `×${liveOdds.toFixed(2)}` : `배당 대기`}${isHigh ? " 🔥" : ""}</span>
           </div>
           <div class="odds-share-bar"><i style="width:${sharePct}%"></i></div>
           <div class="odds-stat-pills">
             <span>승률 ${Math.round(o.prob * 100)}%</span>
-            <span>기준 ×${o.fair.toFixed(2)}</span>
-            <span>풀 💎${pAmt.toLocaleString()} (${totalPool > 0 ? `${Math.round((pAmt / totalPool) * 100)}%` : "0%"})</span>
+            <span>유저 💎${pAmt.toLocaleString()}</span>
+            ${seed > 0 ? `<span style="color:#93c5fd;">+🏦${seed.toLocaleString()}</span>` : ""}
             ${myAmt ? `<span class="osp-me">내 응원 💎${myAmt.toLocaleString()}</span>` : ""}
           </div>
           ${canBet ? `<div class="rt-cheer-bar">
@@ -1349,13 +1351,14 @@ export function initSoccerLeague(ctx, bridge) {
   function checkSoccerHighOdds(st, matchNo, pools, jackpot, info, closeIn) {
     if (!st?.active || closeIn <= 0) return;
     const totalPool = (pools || []).reduce((a, p) => a + Number(p?.pool || 0), 0);
-    const prize = Math.floor(totalPool * 0.9) + Number(jackpot || 0);
-    if (totalPool <= 0 || prize <= 0) return;
+    const seed = Math.floor(Number(jackpot || 0) / 3);
+    const prize = Math.floor(totalPool * 0.9) + seed * 3;
+    if ((totalPool <= 0 && seed <= 0) || prize <= 0) return;
     const labels = [`🏠 ${info.home.short} 승`, "🤝 무승부", `✈️ ${info.away.short} 승`];
     const highPicks = [0, 1, 2]
       .map((idx) => {
         const pAmt = Number(pools[idx]?.pool || 0);
-        const odds = pAmt > 0 ? (prize / pAmt) : null;
+        const odds = (pAmt + seed) > 0 ? (prize / (pAmt + seed)) : null;
         return { idx, label: labels[idx], odds };
       })
       .filter((x) => x.odds != null && x.odds >= 5.0);
