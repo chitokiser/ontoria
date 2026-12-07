@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.273";
+import { initColosseumNightclub } from "./nightclub.js?v=0.274";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6378,20 +6378,16 @@ export function initMyWorld() {
         syncLiveMultiplayerPresence?.(true);
         try { map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
       },
-      warpToGlobalClub: (club) => {
+      warpToGlobalClub: (club, toCenter = false) => {
         if (!club || !Number.isFinite(Number(club.lat)) || !Number.isFinite(Number(club.lng))) return;
         const cLat = Number(club.lat);
         const cLng = Number(club.lng);
-        const entLat = cLat - (104 / 111320) * 0.92;
-        state.pos.lat = entLat;
+        const dstLat = toCenter ? (cLat - (104 / 111320) * 0.14) : (cLat - (104 / 111320) * 0.92);
+        state.pos.lat = dstLat;
         state.pos.lng = cLng;
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         state.pendingTarget = null;
-        dismountInNightclubIfNeeded(false);
-        ensurePlayerMarker();
-        playerMarker?.setLatLng?.([entLat, cLng]);
-        ensureSurroundingTerritories(cLat, cLng);
         // 아직 로컬 구조물에 로드되지 않은 원거리 클럽이면 즉시 경기장 사이즈 콜로세움 오버레이 생성
         const exists = (state.structures || []).some((s) => s.type === "NIGHTCLUB" && s.tileKey === club.tile_key);
         if (!exists) {
@@ -6407,10 +6403,15 @@ export function initMyWorld() {
           state.structures.push(remoteClub);
           renderSingleStructure(remoteClub);
         }
+        dismountInNightclubIfNeeded(true);
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([dstLat, cLng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(cLat, cLng);
         syncLiveMultiplayerPresence?.(true);
         try { map.setView([cLat, cLng], 17, { animate: true }); } catch (_) {}
-        spawnBurst(entLat, cLng, "#e879f9", 110);
-        showBanner(`🪩 [${club.name || "콜로세움 나이트클럽"}] 앞으로 글로벌 워프했습니다!`, 4500, "ok");
+        spawnBurst(dstLat, cLng, "#e879f9", 120);
+        showBanner(toCenter ? `🪩 [${club.name || "콜로세움 나이트클럽"}] 무대 가운데로 입장 워프했습니다!` : `🪩 [${club.name || "콜로세움 나이트클럽"}] 앞으로 글로벌 워프했습니다!`, 4500, "ok");
       },
       refreshLighting: () => weatherFx?.refresh?.()
     });

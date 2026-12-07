@@ -977,6 +977,59 @@ export function initColosseumNightclub(ctx) {
 
   // ---------- 🌍 글로벌 나이트클럽 오픈 알림 + 1클릭 글로벌 워프 링크 (v0.263) ----------
   const clubGlobalAlerted = new Set();
+  // 🎟️ 1클릭 클럽 워프: 마정석 💎50 결제 후 즉시 콜로세움 무대 가운데로 직행! (v0.274)
+  async function warpAndEnterClub(club) {
+    if (!club) return;
+    const sb = getSupabase?.();
+    const clubStruct = {
+      tileKey: club.tile_key,
+      lat: Number(club.lat),
+      lng: Number(club.lng),
+      type: "NIGHTCLUB",
+      ownerId: club.owner_id
+    };
+    const isOpen = isNightclubOpenNow(Boolean(club.force_open) || adminForceOpen);
+    if (!isOpen || !sb) {
+      warpToGlobalClub?.(club, false);
+      openNightclubModal(clubStruct);
+      return;
+    }
+    try {
+      const { data: stData } = await sb.rpc("myworld_nightclub_state", { p_tile_key: club.tile_key });
+      if (stData?.ok && stData.me) {
+        // 이미 입장권 보유 중 → 추가 결제 없이 바로 무대 가운데로 워프!
+        clubData = stData;
+        warpToGlobalClub?.(club, true);
+        await openNightclubModal(clubStruct);
+        if (!djPlaying) playDjTrack(djTrackIdx);
+        return;
+      }
+      const curStones = Math.floor(state.player?.consumables?.magicStone || 0);
+      if (curStones < NIGHTCLUB_ENTRY_STONES) {
+        return notifyError(`💎 마정석이 부족합니다! (클럽 워프 입장료 💎${NIGHTCLUB_ENTRY_STONES}개 / 보유 💎${curStones}개)`);
+      }
+      const { data: r, error } = await sb.rpc("myworld_nightclub_enter", {
+        p_tile_key: club.tile_key,
+        p_char_name: state.player?.charName || state.player?.name || "전사",
+        p_char_class: state.player?.charClass || "valkyrie_knight"
+      });
+      if (error || !r?.ok) {
+        return notifyError(`클럽 입장 실패: ${r?.error || error?.message || "오류"}`);
+      }
+      state.player.consumables.magicStone = Math.max(0, curStones - NIGHTCLUB_ENTRY_STONES);
+      SFX?.coin?.();
+      updateHUD?.();
+      saveLocal?.();
+      syncProfileToSupabase?.();
+      warpToGlobalClub?.(club, true);
+      await openNightclubModal(clubStruct);
+      if (!djPlaying) playDjTrack(0);
+    } catch (_) {
+      warpToGlobalClub?.(club, false);
+      openNightclubModal(clubStruct);
+    }
+  }
+
   function showNightclubGlobalAlert(club) {
     const box = $("relayAlert");
     if (!box || !club) return;
@@ -988,21 +1041,14 @@ export function initColosseumNightclub(ctx) {
         <span style="color:#f5d0fe;">전 세계 어디서나 아래 버튼으로 바로 입장할 수 있습니다!</span>
       </div>
       <div class="ra-btns">
-        <button type="button" data-ra="nc-go" style="background:linear-gradient(135deg,#e879f9,#38bdf8);color:#0f172a;font-weight:900;border-color:#f5d0fe;">🪩 클럽 바로 가기 (글로벌 이동)</button>
+        <button type="button" data-ra="nc-go" style="background:linear-gradient(135deg,#e879f9,#38bdf8);color:#0f172a;font-weight:900;border-color:#f5d0fe;">🪩 클럽 바로 입장 워프 (💎${NIGHTCLUB_ENTRY_STONES})</button>
         <button type="button" data-ra="close">✕</button>
       </div>
     `;
     box.classList.add("show");
     box.querySelector('[data-ra="nc-go"]')?.addEventListener("click", () => {
       box.classList.remove("show", "high-odds");
-      warpToGlobalClub?.(club);
-      openNightclubModal({
-        tileKey: club.tile_key,
-        lat: Number(club.lat),
-        lng: Number(club.lng),
-        type: "NIGHTCLUB",
-        ownerId: club.owner_id
-      });
+      warpAndEnterClub(club);
     });
     box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
     clearTimeout(box._hideT);
@@ -1025,14 +1071,7 @@ export function initColosseumNightclub(ctx) {
   $("nightclubLivePill")?.addEventListener("click", () => {
     if (!state.player?.created) return;
     if (latestOpenClub) {
-      warpToGlobalClub?.(latestOpenClub);
-      openNightclubModal({
-        tileKey: latestOpenClub.tile_key,
-        lat: Number(latestOpenClub.lat),
-        lng: Number(latestOpenClub.lng),
-        type: "NIGHTCLUB",
-        ownerId: latestOpenClub.owner_id
-      });
+      warpAndEnterClub(latestOpenClub);
     } else {
       openGlobalDirectory();
     }
@@ -1111,7 +1150,7 @@ export function initColosseumNightclub(ctx) {
                 <span style="font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:900;background:${openNow ? "rgba(34,197,94,0.22)" : "rgba(100,116,139,0.25)"};color:${openNow ? "#86efac" : "#cbd5e1"};">${openNow ? "🟢 OPEN" : "🌙 22~06시"}</span><br>
                 <small>💰 자금풀 <b style="color:#fde047;">💎${Number(cl.prize_pool || 0).toLocaleString()}</b> · 누적 입장 ${Number(cl.total_entries || 0).toLocaleString()}명</small>
               </div>
-              <button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 바로 워프</button>
+              <button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 입장 워프 (💎${NIGHTCLUB_ENTRY_STONES})</button>
             </div>
           `;
         }).join("")}
@@ -1120,14 +1159,7 @@ export function initColosseumNightclub(ctx) {
         btn.onclick = () => {
           const cl = clubs.find((x) => String(x.id) === String(btn.dataset.ncWarpId));
           if (!cl) return;
-          warpToGlobalClub?.(cl);
-          openNightclubModal({
-            tileKey: cl.tile_key,
-            lat: Number(cl.lat),
-            lng: Number(cl.lng),
-            type: "NIGHTCLUB",
-            ownerId: cl.owner_id
-          });
+          warpAndEnterClub(cl);
         };
       });
     } catch (_) {
