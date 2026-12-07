@@ -307,64 +307,102 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
-    // 🪩 콜로세움 나이트클럽 야간 95m 밝은 시야 컷아웃 + 레이저·사이킥·쥬피터 쇼 (v0.258)
+    // 🪩 콜로세움 나이트클럽 경기장 사이즈(±185m × ±104m) 밝은 시야 컷아웃 + 정밀 매칭 조명 (v0.259)
     const visibleClubs = [];
     const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
     if (map && clubs.length) {
       for (const cl of clubs) {
         if (!cl || !Number.isFinite(cl.lat) || !Number.isFinite(cl.lng)) continue;
         try {
-          const cPt = map.latLngToContainerPoint([cl.lat, cl.lng]);
-          const cx = rect.left + cPt.x;
-          const cy = rect.top + cPt.y;
-          const nPt = map.latLngToContainerPoint([cl.lat + 95 / 111320, cl.lng]);
-          const r95 = Math.max(32, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
-          if (cx + r95 * 1.6 < 0 || cx - r95 * 1.6 > W || cy + r95 * 1.6 < 0 || cy - r95 * 1.6 > H) continue;
-          visibleClubs.push({ cx, cy, r95 });
+          const dLat = 104 / 111320;
+          const dLng = 185 / Math.max(1000, 111320 * Math.cos((cl.lat * Math.PI) / 180));
+          const nw = map.latLngToContainerPoint([cl.lat + dLat, cl.lng - dLng]);
+          const se = map.latLngToContainerPoint([cl.lat - dLat, cl.lng + dLng]);
+          const x0 = rect.left + nw.x, y0 = rect.top + nw.y;
+          const bw = Math.max(40, se.x - nw.x), bh = Math.max(24, se.y - nw.y);
+          const cx = x0 + bw * 0.5, cy = y0 + bh * 0.5;
+          const rx = bw * 0.53, ry = bh * 0.54;
+          if (cx + rx * 1.4 < 0 || cx - rx * 1.4 > W || cy + ry * 1.4 < 0 || cy - ry * 1.4 > H) continue;
+          visibleClubs.push({ x0, y0, bw, bh, cx, cy, rx, ry });
 
-          const cGrad = ctx2d.createRadialGradient(cx, cy, r95 * 0.65, cx, cy, r95 * 1.25);
+          ctx2d.save();
+          ctx2d.translate(cx, cy);
+          ctx2d.scale(1, ry / rx);
+          const cGrad = ctx2d.createRadialGradient(0, 0, rx * 0.78, 0, 0, rx * 1.22);
           cGrad.addColorStop(0, "rgba(0,0,0,1)");
-          cGrad.addColorStop(0.6, "rgba(0,0,0,0.86)");
+          cGrad.addColorStop(0.62, "rgba(0,0,0,0.86)");
           cGrad.addColorStop(1, "rgba(0,0,0,0)");
           ctx2d.fillStyle = cGrad;
           ctx2d.beginPath();
-          ctx2d.arc(cx, cy, r95 * 1.28, 0, Math.PI * 2);
+          ctx2d.arc(0, 0, rx * 1.24, 0, Math.PI * 2);
           ctx2d.fill();
+          ctx2d.restore();
         } catch (_) {}
       }
     }
 
-    // 3) 은은한 조명 글로우 + 가로등 불빛 + 나이트클럽 레이저/사이킥/쥬피터 + 경기장 4코너 서치라이트 (source-over)
+    // 3) 은은한 조명 글로우 + 가로등 불빛 + 나이트클럽 정밀 매칭 레이저/사이킥/쥬피터 + 경기장 4코너 서치라이트
     ctx2d.globalCompositeOperation = "source-over";
-    // 콜로세움 나이트클럽 화려한 레이저 · 사이킥 · 쥬피터 조명
+    // 콜로세움 나이트클럽 아트워크 좌표 정밀 매칭 조명 쇼 (DJ 트러스 레이저 · 중앙 플로어 사이킥 · 림 6대 쥬피터)
     if (visibleClubs.length) {
       const nt = performance.now() / 1000;
+      const beat = Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
       ctx2d.save();
       ctx2d.globalCompositeOperation = "lighter";
       for (const nc of visibleClubs) {
-        // 사이킥 네온 펄스
-        const psyG = ctx2d.createRadialGradient(nc.cx, nc.cy, 4, nc.cx, nc.cy, nc.r95 * 0.95);
-        psyG.addColorStop(0, "rgba(232, 121, 249, 0.24)");
-        psyG.addColorStop(0.55, "rgba(34, 211, 238, 0.14)");
+        const fx = nc.x0 + nc.bw * 0.50;
+        const fy = nc.y0 + nc.bh * 0.57;
+        // 1) 중앙 다이아몬드 댄스플로어 사이킥 네온 펄스
+        const psyR = nc.bw * (0.20 + beat * 0.05);
+        const psyG = ctx2d.createRadialGradient(fx, fy, 2, fx, fy, psyR);
+        psyG.addColorStop(0, `rgba(232, 121, 249, ${0.26 + beat * 0.18})`);
+        psyG.addColorStop(0.55, `rgba(34, 211, 238, ${0.14 + beat * 0.10})`);
         psyG.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx2d.fillStyle = psyG;
-        ctx2d.beginPath();
-        ctx2d.arc(nc.cx, nc.cy, nc.r95 * 0.95, 0, Math.PI * 2);
-        ctx2d.fill();
+        ctx2d.beginPath(); ctx2d.arc(fx, fy, psyR, 0, Math.PI * 2); ctx2d.fill();
 
-        // 회전 레이저 6줄 + 쥬피터 백금 빔 2줄
+        // 2) 우상단 DJ 트러스에서 중앙 플로어로 쏘는 스위핑 레이저 6줄
         const cols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
         for (let b = 0; b < 6; b++) {
-          const ang = nt * (1.2 + (b % 2) * 0.5) + (b * Math.PI) / 3;
-          const len = nc.r95 * 1.15;
+          const sx = nc.x0 + nc.bw * (0.55 + b * 0.028);
+          const sy = nc.y0 + nc.bh * (0.24 + b * 0.015);
+          const tx = fx + Math.sin(nt * (2.1 + b * 0.25) + b) * nc.bw * 0.22;
+          const ty = fy + Math.cos(nt * (1.7 + b * 0.2) + b) * nc.bh * 0.18;
           ctx2d.strokeStyle = cols[b];
-          ctx2d.globalAlpha = 0.35 + 0.2 * Math.sin(nt * 6 + b);
-          ctx2d.lineWidth = b === 5 ? 3.5 : 2;
-          ctx2d.beginPath();
-          ctx2d.moveTo(nc.cx, nc.cy);
-          ctx2d.lineTo(nc.cx + Math.cos(ang) * len, nc.cy + Math.sin(ang) * len);
-          ctx2d.stroke();
+          ctx2d.globalAlpha = 0.28 + beat * 0.38;
+          ctx2d.lineWidth = Math.max(1.5, nc.bw * 0.006);
+          ctx2d.beginPath(); ctx2d.moveTo(sx, sy); ctx2d.lineTo(tx, ty); ctx2d.stroke();
         }
+
+        // 3) 콜로세움 외벽 6개 쥬피터 스포트라이트 빔 (아트워크 실제 조명탑 위치 매칭!)
+        const jupiters = [[0.46, 0.16], [0.58, 0.14], [0.76, 0.24], [0.18, 0.37], [0.43, 0.74], [0.57, 0.74]];
+        jupiters.forEach(([ux, uy], ji) => {
+          const jx = nc.x0 + nc.bw * ux, jy = nc.y0 + nc.bh * uy;
+          const tx = fx + Math.sin(nt * 1.3 + ji * 1.1) * nc.bw * 0.12;
+          const ty = fy + Math.cos(nt * 1.1 + ji * 1.4) * nc.bh * 0.10;
+          const ang = Math.atan2(ty - jy, tx - jx);
+          const dist = Math.hypot(tx - jx, ty - jy);
+          const sp = 0.14;
+          const jg = ctx2d.createLinearGradient(jx, jy, tx, ty);
+          jg.addColorStop(0, `rgba(255, 251, 235, ${0.28 + beat * 0.20})`);
+          jg.addColorStop(0.6, "rgba(254, 240, 138, 0.08)");
+          jg.addColorStop(1, "rgba(254, 240, 138, 0)");
+          ctx2d.fillStyle = jg;
+          ctx2d.globalAlpha = 1;
+          ctx2d.beginPath();
+          ctx2d.moveTo(jx, jy);
+          ctx2d.lineTo(jx + Math.cos(ang - sp) * dist, jy + Math.sin(ang - sp) * dist);
+          ctx2d.lineTo(jx + Math.cos(ang + sp) * dist, jy + Math.sin(ang + sp) * dist);
+          ctx2d.closePath();
+          ctx2d.fill();
+          // 램프 헤드 반짝임
+          const br = Math.max(4, nc.bw * 0.025);
+          const bg = ctx2d.createRadialGradient(jx, jy, 0.5, jx, jy, br);
+          bg.addColorStop(0, "rgba(255,255,255,0.92)");
+          bg.addColorStop(1, "rgba(254,240,138,0)");
+          ctx2d.fillStyle = bg;
+          ctx2d.beginPath(); ctx2d.arc(jx, jy, br, 0, Math.PI * 2); ctx2d.fill();
+        });
       }
       ctx2d.restore();
     }

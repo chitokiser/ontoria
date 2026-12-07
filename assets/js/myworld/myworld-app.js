@@ -3,8 +3,8 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
-import { initWeatherFx } from "./weather-fx.js?v=0.258";
-import { initColosseumNightclub } from "./nightclub.js?v=0.258";
+import { initWeatherFx } from "./weather-fx.js?v=0.259";
+import { initColosseumNightclub } from "./nightclub.js?v=0.259";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -110,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.258";
+} from "./territory-engine.js?v=0.259";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -3671,11 +3671,10 @@ export function initMyWorld() {
     } else if (s.type === "NIGHTCLUB") {
       html = `
         <div class="wm-marker">
-          <div class="nc-map-icon"><img src="${ASSETS.nightclub}" alt="콜로세움 나이트클럽" /></div>
-          <div class="wm-name-plate player" style="border-color:#e879f9;color:#f5d0fe;">🪩 콜로세움 나이트클럽 (22~06시)</div>
+          <div class="wm-name-plate player" style="border-color:#e879f9;background:linear-gradient(135deg,rgba(88,28,135,0.92),rgba(15,23,42,0.92));color:#f5d0fe;padding:3px 10px;font-size:11px;box-shadow:0 0 14px rgba(232,121,249,0.75);">🪩 콜로세움 나이트클럽 · 입장 💎50 (22~06시)</div>
         </div>
       `;
-      size = [76, 84];
+      size = [210, 28];
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const tShips = s.tradeShips || 0;
@@ -3752,23 +3751,37 @@ export function initMyWorld() {
 
     const icon = L.divIcon({ className: "", html, iconSize: size, iconAnchor: [size[0] / 2, size[1] - 8] });
 
+    const markerPos = s.type === "NIGHTCLUB" ? [s.lat + (104 / 111320) * 0.96, s.lng] : [s.lat, s.lng];
     if (existing) {
       existing.marker.setIcon(icon);
-      existing.marker.setLatLng([s.lat, s.lng]);
+      existing.marker.setLatLng(markerPos);
       return;
     }
 
-    const marker = L.marker([s.lat, s.lng], { icon, zIndexOffset: 420 }).addTo(map);
+    const marker = L.marker(markerPos, { icon, zIndexOffset: s.type === "NIGHTCLUB" ? 455 : 420 }).addTo(map);
     marker.on("click", (ev) => {
       L.DomEvent.stopPropagation(ev);
       onStructureClick(s);
     });
 
-    // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor
+    // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor, Stadium-sized Arena for Nightclub
     let extraMarker = null;
     let minerState = null;
     let shipState = null;
-    if (s.type === "MINE") {
+    if (s.type === "NIGHTCLUB") {
+      // 경기장 사이즈(±185m × ±104m · 370m×208m 16:9) 콜로세움 나이트클럽 항시 설치!
+      const dLat = 104 / 111320;
+      const dLng = 185 / (111320 * Math.cos((s.lat * Math.PI) / 180));
+      extraMarker = L.imageOverlay(
+        ASSETS.nightclub,
+        [[s.lat - dLat, s.lng - dLng], [s.lat + dLat, s.lng + dLng]],
+        { interactive: true, className: "nc-arena-overlay", zIndex: 315 }
+      ).addTo(map);
+      extraMarker.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        onStructureClick(s);
+      });
+    } else if (s.type === "MINE") {
       const mIcon = L.divIcon({
         className: "",
         html: `<div class="wm-marker"><img class="miner-img" src="${getMinerFrameUrl("mine", 0)}" alt="광부" /></div>`,

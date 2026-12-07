@@ -54,6 +54,7 @@ export function initColosseumNightclub(ctx) {
   let analyser = null;
   let freqData = null;
 
+  const ARENA_BG_URL = "../assets/images/worldmap/shops/colosseum_club_arena.jpg";
   const spriteCache = new Map();
   function getImg(url) {
     if (spriteCache.has(url)) return spriteCache.get(url);
@@ -62,6 +63,7 @@ export function initColosseumNightclub(ctx) {
     spriteCache.set(url, im);
     return im;
   }
+  getImg(ARENA_BG_URL);
   DJ_MONSTERS.forEach((d) => getImg(d.img));
 
   function ensureAudioCtx() {
@@ -143,6 +145,12 @@ export function initColosseumNightclub(ctx) {
   }
 
   function playDjTrack(idx = djTrackIdx) {
+    // 입장객(💎50 입장 완료) 전용 음악 재생 가드 (v0.259)
+    if (!clubData?.me) {
+      stopDjAudio();
+      notifyError?.("🔒 클럽에 입장(💎50)한 유저만 몬스터 DJ 음악을 감상할 수 있습니다!");
+      return;
+    }
     const list = getPlaylist();
     if (!list.length) return;
     djTrackIdx = ((idx % list.length) + list.length) % list.length;
@@ -260,16 +268,17 @@ export function initColosseumNightclub(ctx) {
     return { blob, ext: "wav", mime: "audio/wav", durationSec: Math.round(maxSec), compressed: true };
   }
 
-  // ---------- 60fps 웅장한 콜로세움 나이트클럽 조명·DJ·PvP 캔버스 ----------
+  // ---------- 60fps 웅장한 콜로세움 나이트클럽 아트워크 + 정밀 매칭 조명·DJ·PvP 캔버스 (v0.259) ----------
   function startClubCanvas() {
     cancelAnimationFrame(canvasRaf);
     const cv = $("ncCanvas");
     if (!cv) return;
-    const W = 640, H = 290;
+    const W = 640, H = 360;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * dpr;
     cv.height = H * dpr;
     const c = cv.getContext("2d");
+    const bgImg = getImg(ARENA_BG_URL);
 
     const draw = (ts) => {
       if (!$("nightclubModal")?.classList.contains("open") || !$("ncCanvas")) {
@@ -289,202 +298,172 @@ export function initColosseumNightclub(ctx) {
       c.save();
       c.scale(dpr, dpr);
 
-      // 1) 깊은 야간 콜로세움 배경
-      const bg = c.createRadialGradient(W / 2, H * 0.45, 20, W / 2, H * 0.5, W * 0.65);
-      bg.addColorStop(0, "#1e1b4b");
-      bg.addColorStop(0.55, "#0f172a");
-      bg.addColorStop(1, "#020617");
-      c.fillStyle = bg;
+      // 1) 실제 콜로세움 나이트클럽 아트워크 배경 (16:9 풀블리드)
+      c.fillStyle = "#020617";
+      c.fillRect(0, 0, W, H);
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        c.drawImage(bgImg, 0, 0, W, H);
+      }
+      // 야간 클럽 무드 비네트
+      const vig = c.createRadialGradient(W * 0.5, H * 0.55, W * 0.25, W * 0.5, H * 0.5, W * 0.62);
+      vig.addColorStop(0, "rgba(2,6,23,0)");
+      vig.addColorStop(1, "rgba(2,6,23,0.48)");
+      c.fillStyle = vig;
       c.fillRect(0, 0, W, H);
 
-      // 2) 웅장한 로마 콜로세움 다층 아치 외벽
-      const cx = W / 2, cy = H * 0.62;
-      c.save();
-      c.strokeStyle = "rgba(148, 163, 184, 0.35)";
-      c.lineWidth = 2;
-      for (let tier = 0; tier < 2; tier++) {
-        const rx = 285 - tier * 32, ry = 108 - tier * 18;
-        c.beginPath();
-        c.ellipse(cx, cy - tier * 16, rx, ry, 0, Math.PI, Math.PI * 2);
-        c.stroke();
-        // 콜로세움 아치 기둥 14개
-        for (let i = 0; i < 14; i++) {
-          const ang = Math.PI + (i + 0.5) * (Math.PI / 14);
-          const ax = cx + Math.cos(ang) * rx;
-          const ay = (cy - tier * 16) + Math.sin(ang) * ry;
-          const neonCol = ["#f43f5e", "#22d3ee", "#a855f7", "#fde047"][(i + Math.floor(t * 2)) % 4];
-          c.fillStyle = neonCol;
-          c.globalAlpha = 0.28 + beat * 0.32;
-          c.beginPath();
-          c.arc(ax, ay, 8 - tier * 1.5, Math.PI, 0);
-          c.lineTo(ax + (8 - tier * 1.5), ay + 12);
-          c.lineTo(ax - (8 - tier * 1.5), ay + 12);
-          c.closePath();
-          c.fill();
-        }
-      }
-      c.restore();
+      const fx = W * 0.50, fy = H * 0.57; // 아트워크 중앙 다이아몬드 댄스플로어 좌표
 
-      // 3) 콜로세움 중앙 원형 배틀·댄스 플로어
-      const flGrad = c.createRadialGradient(cx, cy, 10, cx, cy, 220);
-      flGrad.addColorStop(0, "rgba(56, 189, 248, 0.25)");
-      flGrad.addColorStop(0.5, "rgba(139, 92, 246, 0.22)");
-      flGrad.addColorStop(1, "rgba(15, 23, 42, 0.92)");
-      c.fillStyle = flGrad;
-      c.beginPath();
-      c.ellipse(cx, cy, 225, 80, 0, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = `rgba(250, 204, 21, ${0.45 + beat * 0.45})`;
-      c.lineWidth = 2.5;
-      c.stroke();
-
-      // 4) 사이킥 (Psychedelic) 플라즈마 소용돌이 조명
+      // 2) 사이킥 (Psychedelic) — 중앙 다이아몬드 플로어 & 네온 BAR 동기화 펄스
       if (lightMode === "all" || lightMode === "psychic") {
         c.save();
         c.globalCompositeOperation = "lighter";
-        for (let k = 0; k < 4; k++) {
-          const px = cx + Math.cos(t * (1.2 + k * 0.3) + k * 1.6) * 120;
-          const py = cy + Math.sin(t * (1.5 + k * 0.25) + k * 2.1) * 38;
-          const rad = 48 + beat * 38;
-          const col = ["rgba(168,85,247,0.28)", "rgba(236,72,153,0.26)", "rgba(34,211,238,0.25)", "rgba(163,230,53,0.20)"][k];
+        for (let k = 0; k < 3; k++) {
+          const px = fx + Math.cos(t * (1.3 + k * 0.35) + k * 2.1) * 58;
+          const py = fy + Math.sin(t * (1.6 + k * 0.25) + k * 1.7) * 28;
+          const rad = 52 + beat * 42;
+          const col = ["rgba(168,85,247,0.30)", "rgba(236,72,153,0.28)", "rgba(34,211,238,0.28)"][k];
           const pg = c.createRadialGradient(px, py, 2, px, py, rad);
           pg.addColorStop(0, col);
           pg.addColorStop(1, "rgba(0,0,0,0)");
           c.fillStyle = pg;
           c.beginPath(); c.arc(px, py, rad, 0, Math.PI * 2); c.fill();
         }
+        // 좌측 BAR 네온 사인 글로우
+        const barG = c.createRadialGradient(W * 0.38, H * 0.42, 4, W * 0.38, H * 0.42, 46 + beat * 12);
+        barG.addColorStop(0, "rgba(34,211,238,0.24)");
+        barG.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = barG;
+        c.beginPath(); c.arc(W * 0.38, H * 0.42, 46 + beat * 12, 0, Math.PI * 2); c.fill();
         c.restore();
       }
 
-      // 5) 레이저 (Laser) 네온 빔 쇼
+      // 3) 레이저 (Laser) — 우상단 DJ 트러스에서 중앙 플로어로 쏘는 스위핑 네온 레이저
       if (lightMode === "all" || lightMode === "laser") {
         c.save();
         c.globalCompositeOperation = "lighter";
-        const emitters = [[cx - 170, 26], [cx, 18], [cx + 170, 26]];
-        const laserCols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8"];
-        emitters.forEach(([ex, ey], ei) => {
-          for (let b = 0; b < 5; b++) {
-            const sweep = Math.sin(t * (1.8 + ei * 0.4) + b * 0.9) * 0.55;
-            const ang = Math.PI / 2 + (b - 2) * 0.22 + sweep;
-            const lx = ex + Math.cos(ang) * 340;
-            const ly = ey + Math.sin(ang) * 340;
-            c.strokeStyle = laserCols[(b + ei) % laserCols.length];
-            c.globalAlpha = 0.22 + beat * 0.38;
-            c.lineWidth = 2.2 + beat * 1.8;
-            c.beginPath(); c.moveTo(ex, ey); c.lineTo(lx, ly); c.stroke();
-          }
-        });
+        const laserCols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
+        for (let b = 0; b < 6; b++) {
+          const ex = W * (0.55 + b * 0.028);
+          const ey = H * (0.23 + b * 0.015);
+          const tx = fx + Math.sin(t * (2.1 + b * 0.28) + b) * 145;
+          const ty = fy + Math.cos(t * (1.7 + b * 0.22) + b) * 62;
+          c.strokeStyle = laserCols[b];
+          c.globalAlpha = 0.28 + beat * 0.42;
+          c.lineWidth = 2.2 + beat * 2.0;
+          c.beginPath(); c.moveTo(ex, ey); c.lineTo(tx, ty); c.stroke();
+        }
         c.restore();
       }
 
-      // 6) 쥬피터 (Jupiter) 대형 백금 서치라이트 & 스트로브
+      // 4) 쥬피터 (Jupiter) — 아트워크 콜로세움 외벽 6개 조명탑 정밀 매칭 스포트라이트
       if (lightMode === "all" || lightMode === "jupiter") {
         c.save();
         c.globalCompositeOperation = "lighter";
-        [[80, 12], [W - 80, 12]].forEach(([jx, jy], ji) => {
-          const tx = cx + Math.sin(t * 1.4 + ji * Math.PI) * 175;
-          const ty = cy + Math.cos(t * 1.1 + ji) * 42;
+        const jupiters = [[0.46, 0.16], [0.58, 0.14], [0.76, 0.24], [0.18, 0.37], [0.43, 0.74], [0.57, 0.74]];
+        jupiters.forEach(([ux, uy], ji) => {
+          const jx = W * ux, jy = H * uy;
+          const tx = fx + Math.sin(t * 1.4 + ji * 1.1) * 78;
+          const ty = fy + Math.cos(t * 1.1 + ji * 1.4) * 38;
+          const ang = Math.atan2(ty - jy, tx - jx);
+          const dist = Math.hypot(tx - jx, ty - jy);
+          const sp = 0.14;
           const jg = c.createLinearGradient(jx, jy, tx, ty);
-          jg.addColorStop(0, `rgba(255, 251, 235, ${0.42 + beat * 0.32})`);
-          jg.addColorStop(0.65, `rgba(254, 240, 138, ${0.14 + beat * 0.12})`);
+          jg.addColorStop(0, `rgba(255, 251, 235, ${0.34 + beat * 0.24})`);
+          jg.addColorStop(0.6, `rgba(254, 240, 138, ${0.10 + beat * 0.08})`);
           jg.addColorStop(1, "rgba(254, 240, 138, 0)");
           c.fillStyle = jg;
           c.beginPath();
           c.moveTo(jx, jy);
-          c.lineTo(tx - 38, ty);
-          c.lineTo(tx + 38, ty);
+          c.lineTo(jx + Math.cos(ang - sp) * dist, jy + Math.sin(ang - sp) * dist);
+          c.lineTo(jx + Math.cos(ang + sp) * dist, jy + Math.sin(ang + sp) * dist);
           c.closePath();
           c.fill();
-          // 쥬피터 헤드 플레어
-          const fg = c.createRadialGradient(jx, jy, 1, jx, jy, 18 + beat * 12);
+          const fg = c.createRadialGradient(jx, jy, 1, jx, jy, 14 + beat * 8);
           fg.addColorStop(0, "rgba(255,255,255,0.95)");
-          fg.addColorStop(0.4, "rgba(254,240,138,0.55)");
+          fg.addColorStop(0.45, "rgba(254,240,138,0.55)");
           fg.addColorStop(1, "rgba(254,240,138,0)");
           c.fillStyle = fg;
-          c.beginPath(); c.arc(jx, jy, 18 + beat * 12, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(jx, jy, 14 + beat * 8, 0, Math.PI * 2); c.fill();
         });
         c.restore();
       }
 
-      // 7) 상단 몬스터 DJ 부스 & 실시간 이퀄라이저
+      // 5) 우상단 DJ 부스 위 몬스터 DJ + LED 스크린 이퀄라이저
       const dj = DJ_MONSTERS[djTrackIdx % DJ_MONSTERS.length];
       const djImg = getImg(dj.img);
-      const djBounce = djPlaying ? beat * 7 : Math.sin(t * 2) * 1.5;
-      // DJ 스테이지 데크
-      c.fillStyle = "rgba(15, 23, 42, 0.92)";
-      c.strokeStyle = "#e879f9";
-      c.lineWidth = 2;
-      c.beginPath(); c.roundRect(cx - 88, 66, 176, 32, 8); c.fill(); c.stroke();
-      // 이퀄라이저 바 18개
-      for (let i = 0; i < 18; i++) {
+      const djBounce = djPlaying ? beat * 6 : Math.sin(t * 2) * 1.2;
+      const djX = W * 0.61, djY = H * 0.37;
+      // DJ 스테이지 LED 스크린 이퀄라이저
+      for (let i = 0; i < 12; i++) {
         const bh = djPlaying
-          ? (analyser && freqData ? (freqData[i % freqData.length] / 255) * 22 : (Math.abs(Math.sin(t * 7 + i * 0.6)) * 18 + 4))
+          ? (analyser && freqData ? (freqData[i % freqData.length] / 255) * 26 : (Math.abs(Math.sin(t * 7 + i * 0.65)) * 22 + 4))
           : 3;
         c.fillStyle = i % 3 === 0 ? "#22d3ee" : i % 3 === 1 ? "#f43f5e" : "#fde047";
-        c.fillRect(cx - 78 + i * 8.8, 92 - bh, 6, bh);
+        c.globalAlpha = 0.82;
+        c.fillRect(W * 0.565 + i * 6.5, H * 0.345 - bh + i * 1.2, 4.5, bh);
       }
-      // 몬스터 DJ 캐릭터
+      c.globalAlpha = 1;
       if (djImg && djImg.complete && djImg.naturalWidth > 0) {
-        c.drawImage(djImg, cx - 26, 18 - djBounce, 52, 52);
+        c.drawImage(djImg, djX - 22, djY - 26 - djBounce, 44, 44);
       }
+      c.fillStyle = "rgba(15,23,42,0.85)";
+      c.beginPath(); c.roundRect(djX - 36, djY + 18, 72, 15, 5); c.fill();
       c.fillStyle = "#fde047";
-      c.font = "900 10px sans-serif";
+      c.font = "900 9px sans-serif";
       c.textAlign = "center";
-      c.fillText(`🎧 ${dj.name}`, cx, 110);
+      c.fillText(`🎧 ${dj.name}`, djX, djY + 28.5);
 
-      // 8) 플로어 입장객 댄스 & 실시간 PvP 클래시 연출
+      // 6) 중앙 네온 플로어 입장객 댄스 & 실시간 PvP 클래시 연출
       const guests = (clubData?.guests || []).slice(0, 8);
       if (duelAnim && (performance.now() - duelAnim.startAt) < 2800) {
         const p = (performance.now() - duelAnim.startAt) / 2800;
         const shakeX = p < 0.7 ? Math.sin(p * 65) * 10 : 0;
-        // 양쪽 파이터 격돌
         c.fillStyle = "#38bdf8";
-        c.beginPath(); c.arc(cx - 65 + Math.min(45, p * 90) + shakeX, cy + 10, 16, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(fx - 52 + Math.min(36, p * 75) + shakeX, fy, 14, 0, Math.PI * 2); c.fill();
         c.fillStyle = "#f43f5e";
-        c.beginPath(); c.arc(cx + 65 - Math.min(45, p * 90) - shakeX, cy + 10, 16, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(fx + 52 - Math.min(36, p * 75) - shakeX, fy, 14, 0, Math.PI * 2); c.fill();
         c.fillStyle = "#fff";
         c.font = "900 11px sans-serif";
-        c.fillText(duelAnim.res.attacker_name, cx - 65, cy + 38);
-        c.fillText(duelAnim.res.defender_name, cx + 65, cy + 38);
-        // 중앙 스파크 & 승패 결과 배너
+        c.fillText(duelAnim.res.attacker_name, fx - 52, fy + 26);
+        c.fillText(duelAnim.res.defender_name, fx + 52, fy + 26);
         if (p < 0.72) {
           c.strokeStyle = "#fde047";
           c.lineWidth = 3;
-          c.beginPath(); c.arc(cx, cy + 10, 12 + (p * 70) % 35, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.arc(fx, fy, 12 + (p * 70) % 35, 0, Math.PI * 2); c.stroke();
           c.fillStyle = "#fde047";
           c.font = "900 18px sans-serif";
-          c.fillText("⚔️ CLASH!!", cx, cy - 22);
+          c.fillText("⚔️ CLASH!!", fx, fy - 24);
         } else {
           c.fillStyle = "rgba(15,23,42,0.92)";
           c.strokeStyle = duelAnim.res.won ? "#fde047" : "#f43f5e";
           c.lineWidth = 2.5;
-          c.beginPath(); c.roundRect(cx - 175, cy - 28, 350, 56, 12); c.fill(); c.stroke();
+          c.beginPath(); c.roundRect(W / 2 - 175, fy - 26, 350, 52, 12); c.fill(); c.stroke();
           c.fillStyle = duelAnim.res.won ? "#fde047" : "#fca5a5";
-          c.font = "900 17px sans-serif";
+          c.font = "900 15px sans-serif";
           c.fillText(
             duelAnim.res.won
               ? `🏆 승리!! ${duelAnim.res.win_streak}연승 (+💎${Number(duelAnim.res.reward_stones || 0).toLocaleString()} · 풀 ${duelAnim.res.reward_pct}%)`
               : `💥 패배... (${duelAnim.res.defender_name} 승 · 연승 초기화)`,
-            cx, cy + 4
+            W / 2, fy + 5
           );
         }
       } else {
         guests.forEach((g, idx) => {
-          const ang = (idx / Math.max(1, guests.length)) * Math.PI * 2 + t * 0.25;
-          const gx = cx + Math.cos(ang) * 125;
-          const gy = cy + Math.sin(ang) * 40;
-          const jump = Math.abs(Math.sin(t * 6.5 + idx * 1.4)) * (5 + beat * 7);
+          const ang = (idx / Math.max(1, guests.length)) * Math.PI * 2 + t * 0.35;
+          const gx = fx + Math.cos(ang) * 58;
+          const gy = fy + Math.sin(ang) * 26;
+          const jump = Math.abs(Math.sin(t * 6.5 + idx * 1.4)) * (4 + beat * 6);
           c.fillStyle = "rgba(0,0,0,0.45)";
-          c.beginPath(); c.ellipse(gx, gy + 12, 11, 4, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(gx, gy + 10, 9, 3.5, 0, 0, Math.PI * 2); c.fill();
           c.fillStyle = g.user_id === state.userId ? "#fde047" : "#38bdf8";
-          c.beginPath(); c.arc(gx, gy - jump, 9, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(gx, gy - jump, 7.5, 0, Math.PI * 2); c.fill();
           c.fillStyle = "#f8fafc";
           c.font = "800 9px sans-serif";
-          c.fillText(`${g.char_name}${g.drinks > 0 ? ` 🍸${g.drinks}` : ""}`, gx, gy - 14 - jump);
+          c.fillText(`${g.char_name}${g.drinks > 0 ? ` 🍸${g.drinks}` : ""}`, gx, gy - 12 - jump);
         });
       }
 
-      // 9) 우상단 영업 상태 배지
+      // 7) 우상단 영업 상태 배지
       c.fillStyle = "rgba(15,23,42,0.85)";
       c.strokeStyle = "#f472b6";
       c.lineWidth = 1.2;
@@ -569,7 +548,7 @@ export function initColosseumNightclub(ctx) {
           ${state.isAdmin ? `<button class="m-btn gold" id="ncAdminForceOpenBtn" type="button" style="margin-top:8px;">👑 [ADMIN] 지금 즉시 24시간 강제 오픈 테스트</button>` : ""}
         </div>
       ` : `
-        <canvas id="ncCanvas" width="640" height="290" style="width:100%;height:auto;border-radius:12px;border:1.5px solid rgba(232,121,249,0.55);display:block;margin-bottom:6px;background:#020617;"></canvas>
+        <canvas id="ncCanvas" width="640" height="360" style="width:100%;height:auto;border-radius:12px;border:1.5px solid rgba(232,121,249,0.55);display:block;margin-bottom:6px;background:#020617;"></canvas>
 
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="m-mini${lightMode === "all" ? " eq" : ""}" data-nc-light="all" type="button">🌈 풀쇼</button>
@@ -579,31 +558,35 @@ export function initColosseumNightclub(ctx) {
           ${state.isAdmin && adminForceOpen ? `<button class="m-mini" id="ncAdminCloseTestBtn" type="button" style="margin-left:auto;border-color:#f43f5e;color:#fda4af;">테스트 종료</button>` : ""}
         </div>
 
-        <div class="info-box" style="margin-bottom:8px;padding:8px 10px;border-color:rgba(34,211,238,0.45);">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-            <span id="ncDjNowTxt" style="font-size:12px;font-weight:800;color:#67e8f9;">🎧 몬스터 DJ 대기 중</span>
-            <div style="display:flex;gap:4px;align-items:center;">
-              <button class="m-mini" id="ncDjPrevBtn" type="button">⏮️</button>
-              <button class="m-mini" id="ncDjPlayBtn" type="button">${djPlaying ? "⏸️ 일시정지" : "▶️ 재생"}</button>
-              <button class="m-mini" id="ncDjNextBtn" type="button">⏭️</button>
-              <input id="ncDjVol" type="range" min="0" max="100" value="${Math.round(djVolume * 100)}" style="width:62px;" aria-label="DJ 볼륨" />
-            </div>
-          </div>
-          ${tracks.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;max-height:92px;overflow-y:auto;">
-            ${tracks.map((tr, idx) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;padding:3px 6px;border-radius:6px;background:rgba(15,23,42,0.75);">
-                <span style="cursor:pointer;color:${idx === djTrackIdx && djPlaying ? "#fde047" : "#e2e8f0"};" data-nc-play-idx="${idx}">${idx + 1}. 🎵 ${esc(tr.title)} <small style="color:#94a3b8;">(${tr.size_kb || 0}KB)</small></span>
-                ${(isOwner || state.isAdmin) ? `<button class="m-mini" data-nc-del-track="${tr.id}" type="button" style="padding:1px 6px;font-size:10px;color:#fca5a5;">✕</button>` : ""}
-              </div>
-            `).join("")}
-          </div>` : `<div style="font-size:11px;color:#94a3b8;margin-top:4px;">🎵 영주 업로드 곡이 없어 몬스터 DJ 기본 EDM 3곡을 자동 재생합니다.</div>`}
-        </div>
-
         ${!me ? `
+          <div class="info-box" style="margin-bottom:8px;text-align:center;border-color:rgba(232,121,249,0.55);background:rgba(88,28,135,0.2);">
+            <div style="font-size:12.5px;font-weight:800;color:#f5d0fe;">🔒 음악 감상 &amp; 콜로세움 PvP는 클럽 입장객 전용입니다</div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">입장료 💎${NIGHTCLUB_ENTRY_STONES} 마정석으로 입장하면 몬스터 DJ 음악·칵테일 바·동일 스탯 PvP가 모두 열립니다!</div>
+          </div>
           <button class="m-btn gold" id="ncEnterBtn" type="button" style="margin-bottom:8px;">
             🎟️ 나이트클럽 입장하기 (입장료 💎${NIGHTCLUB_ENTRY_STONES} 마정석 · 보유 💎${stones.toLocaleString()})
           </button>
         ` : `
+          <div class="info-box" style="margin-bottom:8px;padding:8px 10px;border-color:rgba(34,211,238,0.45);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <span id="ncDjNowTxt" style="font-size:12px;font-weight:800;color:#67e8f9;">🎧 몬스터 DJ 대기 중</span>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button class="m-mini" id="ncDjPrevBtn" type="button">⏮️</button>
+                <button class="m-mini" id="ncDjPlayBtn" type="button">${djPlaying ? "⏸️ 일시정지" : "▶️ 재생"}</button>
+                <button class="m-mini" id="ncDjNextBtn" type="button">⏭️</button>
+                <input id="ncDjVol" type="range" min="0" max="100" value="${Math.round(djVolume * 100)}" style="width:62px;" aria-label="DJ 볼륨" />
+              </div>
+            </div>
+            ${tracks.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;max-height:92px;overflow-y:auto;">
+              ${tracks.map((tr, idx) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;padding:3px 6px;border-radius:6px;background:rgba(15,23,42,0.75);">
+                  <span style="cursor:pointer;color:${idx === djTrackIdx && djPlaying ? "#fde047" : "#e2e8f0"};" data-nc-play-idx="${idx}">${idx + 1}. 🎵 ${esc(tr.title)} <small style="color:#94a3b8;">(${tr.size_kb || 0}KB)</small></span>
+                  ${(isOwner || state.isAdmin) ? `<button class="m-mini" data-nc-del-track="${tr.id}" type="button" style="padding:1px 6px;font-size:10px;color:#fca5a5;">✕</button>` : ""}
+                </div>
+              `).join("")}
+            </div>` : `<div style="font-size:11px;color:#94a3b8;margin-top:4px;">🎵 영주 업로드 곡이 없어 몬스터 DJ 기본 EDM 3곡을 자동 재생합니다.</div>`}
+          </div>
+
           <div style="padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.45);margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
               <div>
@@ -824,9 +807,12 @@ export function initColosseumNightclub(ctx) {
       };
     }
 
+    if (!me) {
+      stopDjAudio();
+    }
     if (isOpen) {
       startClubCanvas();
-      updateDjNowPlayingUi();
+      if (me) updateDjNowPlayingUi();
     }
   }
 
