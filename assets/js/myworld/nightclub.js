@@ -1068,10 +1068,21 @@ export function initColosseumNightclub(ctx) {
     } catch (_) {}
   }
 
+  function evictOnDefeat(tileKey) {
+    stopDjAudio();
+    if (clubData && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)) {
+      clubData.me = null;
+      if ($("nightclubModal")?.classList.contains("open")) {
+        refreshAndRender();
+      }
+    }
+  }
+
   return {
     openNightclubModal,
     showNightclubGlobalAlert,
     recordLiveKill,
+    evictOnDefeat,
     isEntered: (tileKey) => Boolean(clubData?.me && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)),
     getMyDrinks: () => Number(clubData?.me?.drinks || 0),
     getGuestDrinks: (uid) => Number((clubData?.guests || []).find((g) => g.user_id === uid)?.drinks || 0),
