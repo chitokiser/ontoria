@@ -34,6 +34,10 @@
 .funding-balance strong { color: #fde68a; font: 700 .88rem var(--font-mono); }
 .funding-status { color: #94a3b8; font-size: .72rem; margin-top: 8px; line-height: 1.5; }
 .funding-status a { color: #7dd3fc; text-decoration: underline; text-underline-offset: 3px; }
+.funding-presets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.funding-presets button { min-height: 34px; padding: 5px 4px; border: 1px solid rgba(56, 189, 248, .24); border-radius: 7px; background: rgba(8, 15, 30, .8); color: #bae6fd; font: 700 .68rem var(--font-mono); cursor: pointer; }
+.funding-presets button:hover, .funding-presets button.active { border-color: rgba(56, 189, 248, .65); background: rgba(8, 145, 178, .2); color: #f0f9ff; }
+.funding-presets button:disabled { opacity: .5; cursor: not-allowed; }
 .broker-settings-panel { margin-bottom: 16px; }
 .broker-settings summary { color: #dbeafe; font-size: .82rem; font-weight: 800; cursor: pointer; }
 .broker-settings-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
@@ -50,6 +54,7 @@
 .funding-controls { display: grid; grid-template-columns: minmax(120px, 1fr) auto; gap: 8px 10px; align-items: center; }
 .funding-amount { display: flex; align-items: center; min-width: 0; border: 1px solid rgba(148, 163, 184, .22); border-radius: 8px; background: #080f1e; padding-right: 10px; }
 .funding-amount input { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: #f8fafc; font: 600 .85rem var(--font-mono); }
+.funding-amount input:disabled { opacity: .6; }
 .funding-amount span { flex: none; color: #94a3b8; font-size: .7rem; }
 .funding-preview { display: grid; gap: 2px; text-align: right; }
 .funding-preview strong { color: #bae6fd; font: 700 .78rem var(--font-mono); }

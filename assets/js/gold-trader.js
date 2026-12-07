@@ -558,7 +558,16 @@
     const pendingForAnotherUser = Boolean(pendingDeposit?.userId && user && pendingDeposit.userId !== user.id);
     const hasEnoughStones = retryingOwnRequest || amount <= stoneBalance;
     $("fundingPreview").textContent = valid ? `${amount.toLocaleString("en-US")}P · ${money(amount / 100)}` : "수량을 입력해 주세요";
+    $("fundingStoneRequirement").textContent = valid ? `마정석 ${amount.toLocaleString("en-US")}개 필요` : "필요 마정석 수량";
     $("fundingButton").disabled = !fundingReady || !user || stoneBalance < 1 || !valid || !hasEnoughStones || pendingForAnotherUser;
+    $("stoneAmount").disabled = Boolean(pendingDeposit);
+    document.querySelectorAll("[data-funding-usd]").forEach((button) => {
+      const presetStones = Number(button.dataset.fundingUsd) * 100;
+      const selected = valid && amount === presetStones;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = Boolean(pendingDeposit);
+    });
   }
 
   async function initializeFunding() {
@@ -1221,6 +1230,14 @@
   $("saveBrokerSettings").addEventListener("click", saveBrokerSettings);
   $("orderType").addEventListener("change", updateOrderTypeUi);
   $("stoneAmount").addEventListener("input", updateFundingEstimate);
+  document.querySelectorAll("[data-funding-usd]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const amount = Number(button.dataset.fundingUsd) * 100;
+      if (!Number.isSafeInteger(amount) || amount < 1) return;
+      $("stoneAmount").value = String(amount);
+      updateFundingEstimate();
+    });
+  });
   $("refreshQuote").addEventListener("click", loadQuote);
   $("refreshCandles").addEventListener("click", loadCandles);
   $("quantity").addEventListener("input", updateOrderEstimate);

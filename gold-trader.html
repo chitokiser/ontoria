@@ -8,7 +8,7 @@
   <title>금 모의투자 | ONETORIA</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="stylesheet" href="./assets/css/style.css" />
-  <link rel="stylesheet" href="./assets/css/gold-trader.css?v=2" />
+  <link rel="stylesheet" href="./assets/css/gold-trader.css?v=3" />
 </head>
 <body class="gold-trader-page">
   <div class="bg-ambient"></div>
@@ -72,9 +72,14 @@
         <div class="funding-status" id="fundingStatus" role="status" aria-live="polite">로그인 및 잔액 확인 중…</div>
       </div>
       <div class="funding-controls">
+        <div class="funding-presets" role="group" aria-label="USD 포인트 충전 단위">
+          <button type="button" data-funding-usd="1000" aria-label="1,000 USD 충전, 100,000 마정석">1,000 USD</button>
+          <button type="button" data-funding-usd="10000" aria-label="10,000 USD 충전, 1,000,000 마정석">10,000 USD</button>
+          <button type="button" data-funding-usd="100000" aria-label="100,000 USD 충전, 10,000,000 마정석">100,000 USD</button>
+        </div>
         <label class="sr-only" for="stoneAmount">충전할 마정석 수량</label>
         <div class="funding-amount"><input id="stoneAmount" type="number" min="1" step="1" value="100" inputmode="numeric" /><span>마정석</span></div>
-        <div class="funding-preview"><strong id="fundingPreview">100P · $1.00</strong><small>충전 후 USD 포인트</small></div>
+        <div class="funding-preview"><strong id="fundingPreview">100P · $1.00</strong><small id="fundingStoneRequirement">마정석 100개 필요</small><small>충전 후 USD 포인트</small></div>
         <button type="button" class="funding-button" id="fundingButton" disabled>USD 포인트 충전</button>
       </div>
     </section>
@@ -208,6 +213,6 @@
       <p>실제 주문이 전송되지 않습니다. 스프레드·수수료·스왑은 사용자가 입력한 일반 모의 값이며 실제 브로커 체결·슬리피지와 다를 수 있습니다. 거래 잔액·포지션은 현재 브라우저에 저장됩니다.</p>
     </footer>
   </main>
-  <script src="./assets/js/gold-trader.js?v=3" defer></script>
+  <script src="./assets/js/gold-trader.js?v=4" defer></script>
 </body>
 </html>
