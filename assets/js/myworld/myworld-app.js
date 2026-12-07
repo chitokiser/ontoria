@@ -6215,7 +6215,7 @@ export function initMyWorld() {
   }
   setInterval(() => { try { crisisTick(); } catch (e) { console.warn("crisisTick", e); } }, 2000);
 
-  // 🏟️ 경기장 주변 안전지대 (v0.243): 트랙·관중석 + 바깥 관람 구역(±196m×±118m)까지 포함 → 관람객은 경비병·타워·몬스터·PvP 절대 피격 금지!
+  // 🏟️ 경기장 · 🪩 콜로세움 나이트클럽 주변 안전지대 (v0.260): 몬스터 스폰·진입·공격·경비병/타워 피격 완전 차단!
   var relayApi = null; // var: 다른 함수가 초기화 전에 불러도 오류가 나지 않도록
   function stadiumZoneHit(lat, lng, marginM) {
     const STADIUM_HALF_X = 215, STADIUM_HALF_Y = 140;
@@ -6227,6 +6227,17 @@ export function initMyWorld() {
       const ax = STADIUM_HALF_X + marginM, ay = STADIUM_HALF_Y + marginM;
       const e = (dx / ax) ** 2 + (dy / ay) ** 2;
       if (e <= 1) return { st, dx, dy, ax, ay, e, kx };
+    }
+    const CLUB_HALF_X = 188, CLUB_HALF_Y = 108;
+    const structs = state?.structures || [];
+    for (const nc of structs) {
+      if (!nc || nc.type !== "NIGHTCLUB" || !Number.isFinite(nc.lat) || !Number.isFinite(nc.lng)) continue;
+      if (Math.abs(nc.lat - lat) > 0.005 || Math.abs(nc.lng - lng) > 0.005) continue;
+      const kx = 111320 * Math.cos((nc.lat * Math.PI) / 180);
+      const dx = (lng - nc.lng) * kx, dy = (lat - nc.lat) * 111320;
+      const ax = CLUB_HALF_X + marginM, ay = CLUB_HALF_Y + marginM;
+      const e = (dx / ax) ** 2 + (dy / ay) ** 2;
+      if (e <= 1) return { st: nc, dx, dy, ax, ay, e, kx };
     }
     return null;
   }
@@ -7333,6 +7344,17 @@ export function initMyWorld() {
     if (state.authenticated && supabase && builtStruct) {
       syncStructureStateToDb(builtStruct).then(() => saveLocal()).catch(() => {});
       if (type === "NIGHTCLUB") {
+        // 클럽 내부에 이미 스폰돼 있던 몬스터는 즉시 외벽 바깥으로 밀어내기
+        (state.monsters || []).forEach((m) => {
+          if (!m || m.dead) return;
+          const out = pushOutsideStadiumZone(m.lat, m.lng, 12);
+          if (out.pushed) {
+            m.lat = out.lat; m.lng = out.lng;
+            m.homeLat = out.lat; m.homeLng = out.lng;
+            m.aggro = false;
+            monsterMarkers.get(m.id)?.setLatLng?.([m.lat, m.lng]);
+          }
+        });
         supabase.rpc("myworld_nightclub_create", {
           p_tile_key: clickedTile.key,
           p_lat: Number(lat),
