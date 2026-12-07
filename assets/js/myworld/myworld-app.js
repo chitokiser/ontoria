@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
-import { initWeatherFx } from "./weather-fx.js?v=0.255";
+import { initWeatherFx } from "./weather-fx.js?v=0.256";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6197,7 +6197,7 @@ export function initMyWorld() {
   // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.245 · 서버 부하 0)
   let weatherFx = null;
   try {
-    weatherFx = initWeatherFx({ state, map, showBanner });
+    weatherFx = initWeatherFx({ state, map, showBanner, getStadiums: () => relayApi?.getStadiums?.() || [] });
     setTimeout(() => {
       if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
         weatherFx?.updatePosition(state.pos.lat, state.pos.lng);

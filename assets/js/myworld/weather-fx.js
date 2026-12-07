@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, map, showBanner }) {
+export function initWeatherFx({ state, map, showBanner, getStadiums }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -213,44 +213,122 @@ export function initWeatherFx({ state, map, showBanner }) {
     if (weather.kind === "rain" || weather.kind === "storm") WeatherAudio.sync();
   }, 1500);
 
-  // ---------- 🌙 밤 모드: 유저 주변 어둠 + 유저 반경 100m 횃불 스포트라이트 (v0.255) ----------
-  function updateNightSpotlight() {
-    if (!enabled || weather.phase !== "night") {
-      if (tintEl.style.background) tintEl.style.background = "";
-      return;
-    }
-    let cx = window.innerWidth * 0.5;
-    let cy = window.innerHeight * 0.48;
-    let r100 = 110;
+  // ---------- 🌙 밤 모드: 주변 암전 + 유저 반경 100m 시야 + 경기장 4코너 서치라이트 조명 (v0.256) ----------
+  function drawNightLighting(ctx2d, W, H) {
+    // 1) 전체 야간 어둠 덮기
+    ctx2d.save();
+    ctx2d.fillStyle = "rgba(2, 6, 23, 0.87)";
+    ctx2d.fillRect(0, 0, W, H);
+
+    // 2) 유저 반경 100m + 활성 경기장 전체를 밝게 뚫기 (destination-out)
+    ctx2d.globalCompositeOperation = "destination-out";
+
+    let px = W * 0.5, py = H * 0.48, r100 = 110;
     const lat = state?.pos?.lat, lng = state?.pos?.lng;
+    const rect = map ? map.getContainer().getBoundingClientRect() : { left: 0, top: 0 };
     if (map && Number.isFinite(lat) && Number.isFinite(lng)) {
       try {
-        const rect = map.getContainer().getBoundingClientRect();
         const pt = map.latLngToContainerPoint([lat, lng]);
         const ptEdge = map.latLngToContainerPoint([lat + 100 / 111320, lng]);
-        cx = rect.left + pt.x;
-        cy = rect.top + pt.y;
+        px = rect.left + pt.x;
+        py = rect.top + pt.y;
         r100 = Math.max(26, Math.hypot(ptEdge.x - pt.x, ptEdge.y - pt.y));
       } catch (_) {}
     }
-    const inner = Math.round(r100 * 0.65);
-    const mid = Math.round(r100 * 0.96);
-    const outer = Math.round(r100 * 1.18);
-    tintEl.style.background = `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(255,244,200,0.06) 0px, rgba(255,244,200,0.015) ${inner}px, rgba(15,23,42,0.42) ${mid}px, rgba(2,6,23,0.84) ${outer}px, rgba(2,6,23,0.90) 100%)`;
-  }
-  if (map) {
-    map.on("move zoom", () => {
-      if (enabled && weather.phase === "night") updateNightSpotlight();
-    });
-  }
-  function nightSpotlightLoop() {
-    if (!enabled || weather.phase !== "night") {
-      nightRafId = 0;
-      if (tintEl.style.background) tintEl.style.background = "";
-      return;
+
+    // 유저 100m 횃불 시야 컷아웃
+    const pGrad = ctx2d.createRadialGradient(px, py, r100 * 0.65, px, py, r100 * 1.18);
+    pGrad.addColorStop(0, "rgba(0,0,0,1)");
+    pGrad.addColorStop(0.55, "rgba(0,0,0,0.82)");
+    pGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx2d.fillStyle = pGrad;
+    ctx2d.beginPath();
+    ctx2d.arc(px, py, r100 * 1.2, 0, Math.PI * 2);
+    ctx2d.fill();
+
+    // 경기장 서치라이트 타원 컷아웃 (트랙 + 잔디구장 + 관중석 전체 환하게!)
+    const visibleStadiums = [];
+    const stadiums = typeof getStadiums === "function" ? (getStadiums() || []) : [];
+    if (map && stadiums.length) {
+      for (const st of stadiums) {
+        if (!st || !st.active || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) continue;
+        try {
+          const cPt = map.latLngToContainerPoint([st.lat, st.lng]);
+          const sx = rect.left + cPt.x;
+          const sy = rect.top + cPt.y;
+          const mPerLng = 111320 * Math.cos((st.lat * Math.PI) / 180);
+          const ePt = map.latLngToContainerPoint([st.lat, st.lng + 225 / Math.max(1000, mPerLng)]);
+          const nPt = map.latLngToContainerPoint([st.lat + 145 / 111320, st.lng]);
+          const rx = Math.max(36, Math.hypot(ePt.x - cPt.x, ePt.y - cPt.y));
+          const ry = Math.max(24, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
+          if (sx + rx * 1.4 < 0 || sx - rx * 1.4 > W || sy + ry * 1.4 < 0 || sy - ry * 1.4 > H) continue;
+          visibleStadiums.push({ sx, sy, rx, ry });
+
+          ctx2d.save();
+          ctx2d.translate(sx, sy);
+          ctx2d.scale(1, ry / rx);
+          const sGrad = ctx2d.createRadialGradient(0, 0, rx * 0.78, 0, 0, rx * 1.22);
+          sGrad.addColorStop(0, "rgba(0,0,0,1)");
+          sGrad.addColorStop(0.6, "rgba(0,0,0,0.85)");
+          sGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx2d.fillStyle = sGrad;
+          ctx2d.beginPath();
+          ctx2d.arc(0, 0, rx * 1.24, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.restore();
+        } catch (_) {}
+      }
     }
-    if (!document.hidden) updateNightSpotlight();
-    nightRafId = requestAnimationFrame(nightSpotlightLoop);
+
+    // 3) 은은한 조명 글로우 + 경기장 4코너 서치라이트 빛줄기 (source-over)
+    ctx2d.globalCompositeOperation = "source-over";
+    // 유저 횃불 온기 글로우
+    const warmG = ctx2d.createRadialGradient(px, py, 0, px, py, r100 * 0.85);
+    warmG.addColorStop(0, "rgba(255, 244, 200, 0.08)");
+    warmG.addColorStop(1, "rgba(255, 244, 200, 0)");
+    ctx2d.fillStyle = warmG;
+    ctx2d.beginPath();
+    ctx2d.arc(px, py, r100 * 0.85, 0, Math.PI * 2);
+    ctx2d.fill();
+
+    // 경기장 4코너 서치라이트 타워 광원 + 대각선 투광 빔
+    for (const s of visibleStadiums) {
+      const corners = [
+        [s.sx - s.rx * 0.86, s.sy - s.ry * 0.80],
+        [s.sx + s.rx * 0.86, s.sy - s.ry * 0.80],
+        [s.sx - s.rx * 0.86, s.sy + s.ry * 0.80],
+        [s.sx + s.rx * 0.86, s.sy + s.ry * 0.80]
+      ];
+      for (const [lx, ly] of corners) {
+        // 대각선 서치라이트 콘 빔 (경기장 중앙 방향)
+        const ang = Math.atan2(s.sy - ly, s.sx - lx);
+        const beamLen = Math.hypot(s.sx - lx, s.sy - ly) * 1.05;
+        const spread = 0.24;
+        const bGrad = ctx2d.createLinearGradient(lx, ly, s.sx, s.sy);
+        bGrad.addColorStop(0, "rgba(254, 249, 195, 0.24)");
+        bGrad.addColorStop(0.55, "rgba(254, 249, 195, 0.09)");
+        bGrad.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx2d.fillStyle = bGrad;
+        ctx2d.beginPath();
+        ctx2d.moveTo(lx, ly);
+        ctx2d.lineTo(lx + Math.cos(ang - spread) * beamLen, ly + Math.sin(ang - spread) * beamLen);
+        ctx2d.lineTo(lx + Math.cos(ang + spread) * beamLen, ly + Math.sin(ang + spread) * beamLen);
+        ctx2d.closePath();
+        ctx2d.fill();
+
+        // 서치라이트 타워 헤드 발광점
+        const bulbR = Math.max(8, Math.min(20, s.rx * 0.09));
+        const flG = ctx2d.createRadialGradient(lx, ly, 1, lx, ly, bulbR);
+        flG.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        flG.addColorStop(0.35, "rgba(254, 249, 195, 0.55)");
+        flG.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx2d.fillStyle = flG;
+        ctx2d.beginPath();
+        ctx2d.arc(lx, ly, bulbR, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+    ctx2d.restore();
   }
 
   function formatLocalClock(tz) {
@@ -314,9 +392,7 @@ export function initWeatherFx({ state, map, showBanner }) {
       tintEl.style.background = "";
       cv.style.display = "none";
       cancelAnimationFrame(rafId);
-      cancelAnimationFrame(nightRafId);
       rafId = 0;
-      nightRafId = 0;
       WeatherAudio.stopRain();
       updatePill();
       return;
@@ -325,22 +401,14 @@ export function initWeatherFx({ state, map, showBanner }) {
     const phase = adminPreviewIdx >= 0 ? weather.phase : computeTimePhase(weather.sunrise, weather.sunset, weather.isDay);
     weather.phase = phase;
     tintEl.className = `weather-tint wt-${phase} wk-${weather.kind}`;
+    // 밤에는 Canvas에서 유저 100m + 경기장 서치라이트 다중 컷아웃을 직접 렌더하므로 CSS 밤 배경은 투명화
+    tintEl.style.background = phase === "night" ? "transparent" : "";
     updatePill();
-
-    // 밤 모드: 유저 반경 100m 밝은 시야 + 주변 어둠 스포트라이트 활성화
-    if (phase === "night") {
-      updateNightSpotlight();
-      if (!nightRafId) nightRafId = requestAnimationFrame(nightSpotlightLoop);
-    } else {
-      cancelAnimationFrame(nightRafId);
-      nightRafId = 0;
-      if (tintEl.style.background) tintEl.style.background = "";
-    }
 
     // 비 / 뇌우 사운드 동기화
     WeatherAudio.sync();
 
-    const needsCanvas = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
+    const needsCanvas = phase === "night" || weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
     cv.style.display = needsCanvas ? "block" : "none";
     if (needsCanvas) {
       buildParticles(weather.kind);
@@ -379,7 +447,9 @@ export function initWeatherFx({ state, map, showBanner }) {
 
   const c = cv.getContext("2d");
   function loop() {
-    if (!enabled || (weather.kind !== "rain" && weather.kind !== "snow" && weather.kind !== "storm")) {
+    const isNight = weather.phase === "night";
+    const hasParticles = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
+    if (!enabled || (!isNight && !hasParticles)) {
       rafId = 0;
       return;
     }
@@ -389,6 +459,11 @@ export function initWeatherFx({ state, map, showBanner }) {
     }
     const W = cv.width, H = cv.height;
     c.clearRect(0, 0, W, H);
+
+    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트
+    if (isNight) {
+      drawNightLighting(c, W, H);
+    }
 
     if (weather.kind === "rain" || weather.kind === "storm") {
       c.lineCap = "round";
