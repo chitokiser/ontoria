@@ -16,61 +16,59 @@ const BET_CLOSE_BEFORE = 60;  // 킥오프 1분 전 응원 마감
 export const SOCCER_CLUBS = [
   {
     id: "valkyrie", name: "발키리 FC", short: "발키리", emoji: "⚔️", color: "#f43f5e", bg: "#881337", rating: 92,
-    sprite: "../assets/images/openmmo/map/female_valkyrie_h-winged.webp",
-    rosterSprites: [
-      "../assets/images/openmmo/map/female_valkyrie_h-crown.webp",
-      "../assets/images/openmmo/map/female_valkyrie_h-winged.webp",
-      "../assets/images/openmmo/map/female_valkyrie_long.webp",
-      "../assets/images/openmmo/map/female_valkyrie_ponytail.webp",
-      "../assets/images/openmmo/map/female_valkyrie_twintail.webp"
-    ]
+    sprite: "../assets/images/worldmap/valkyrie/valkyrie_run_000.png",
+    animPrefix: "../assets/images/worldmap/valkyrie/valkyrie_run_",
+    kickPrefix: "../assets/images/worldmap/valkyrie/valkyrie_attack_",
+    animFrames: 6
   },
   {
     id: "darkage", name: "다크에이지 FC", short: "다크에이지", emoji: "🌑", color: "#8b5cf6", bg: "#4c1d95", rating: 89,
-    sprite: "../assets/images/worldmap/monsters/shadow_master/attack_000.png",
-    animPrefix: "../assets/images/worldmap/monsters/shadow_master/attack_", animFrames: 6
+    sprite: "../assets/images/worldmap/monsters/shadow_master/walk_000.png",
+    animPrefix: "../assets/images/worldmap/monsters/shadow_master/walk_",
+    kickPrefix: "../assets/images/worldmap/monsters/shadow_master/attack_",
+    animFrames: 6
   },
   {
     id: "paladin", name: "성기사단 로열스", short: "성기사단", emoji: "🛡️", color: "#3b82f6", bg: "#1e3a8a", rating: 84,
-    sprite: "../assets/images/openmmo/map/male_knight_h-crown.webp",
-    rosterSprites: [
-      "../assets/images/openmmo/map/male_knighthelm.webp",
-      "../assets/images/openmmo/map/male_knight_h-crown.webp",
-      "../assets/images/openmmo/map/female_knight_h-winged.webp",
-      "../assets/images/openmmo/map/male_priest_h-crown.webp",
-      "../assets/images/openmmo/map/female_knight_long.webp"
-    ]
+    sprite: "../assets/images/worldmap/knight/_PNG/3_KNIGHT/Knight_03__RUN_000.png",
+    animPrefix: "../assets/images/worldmap/knight/_PNG/3_KNIGHT/Knight_03__RUN_",
+    kickPrefix: "../assets/images/worldmap/knight/_PNG/3_KNIGHT/Knight_03__ATTACK_",
+    animFrames: 6
   },
   {
     id: "golem", name: "골렘 포트리스", short: "골렘", emoji: "🪨", color: "#a8a29e", bg: "#44403c", rating: 80,
     sprite: "../assets/images/worldmap/monsters/q3d/rock_golem/walk_000.png",
-    animPrefix: "../assets/images/worldmap/monsters/q3d/rock_golem/walk_", animFrames: 6
+    animPrefix: "../assets/images/worldmap/monsters/q3d/rock_golem/walk_",
+    kickPrefix: "../assets/images/worldmap/monsters/q3d/rock_golem/attack_",
+    animFrames: 6
   },
   {
     id: "ranger", name: "레인저스 유나이티드", short: "레인저스", emoji: "🏹", color: "#10b981", bg: "#064e3b", rating: 77,
-    sprite: "../assets/images/openmmo/map/female_ranger_ponytail.webp",
-    rosterSprites: [
-      "../assets/images/openmmo/map/male_ranger_ranger.webp",
-      "../assets/images/openmmo/map/female_ranger_ponytail.webp",
-      "../assets/images/openmmo/map/female_bard_h-winged.webp",
-      "../assets/images/openmmo/map/male_rogue_crop.webp",
-      "../assets/images/openmmo/map/female_ranger_h-crown.webp"
-    ]
+    sprite: "../assets/images/worldmap/knight/_PNG/2_KNIGHT/Knight_02__RUN_000.png",
+    animPrefix: "../assets/images/worldmap/knight/_PNG/2_KNIGHT/Knight_02__RUN_",
+    kickPrefix: "../assets/images/worldmap/knight/_PNG/2_KNIGHT/Knight_02__ATTACK_",
+    animFrames: 6
   },
   {
     id: "miner", name: "저주광부 마이너스", short: "저주광부", emoji: "⛏️", color: "#eab308", bg: "#713f12", rating: 72,
     sprite: "../assets/images/worldmap/monsters/q3d/cursed_miner/walk_000.png",
-    animPrefix: "../assets/images/worldmap/monsters/q3d/cursed_miner/walk_", animFrames: 6
+    animPrefix: "../assets/images/worldmap/monsters/q3d/cursed_miner/walk_",
+    kickPrefix: "../assets/images/worldmap/monsters/q3d/cursed_miner/attack_",
+    animFrames: 6
   },
   {
     id: "goblin", name: "고블린 스트라이커즈", short: "고블린", emoji: "👺", color: "#22c55e", bg: "#14532d", rating: 68,
-    sprite: "../assets/images/worldmap/monsters/goblin/attack_000.png",
-    animPrefix: "../assets/images/worldmap/monsters/goblin/attack_", animFrames: 6
+    sprite: "../assets/images/worldmap/monsters/goblin/walk_000.png",
+    animPrefix: "../assets/images/worldmap/monsters/goblin/walk_",
+    kickPrefix: "../assets/images/worldmap/monsters/goblin/attack_",
+    animFrames: 6
   },
   {
     id: "thief", name: "도적단 크루", short: "도적단", emoji: "🦥", color: "#f97316", bg: "#7c2d12", rating: 64,
     sprite: "../assets/images/worldmap/monsters/q3d/sloth_thief/walk_000.png",
-    animPrefix: "../assets/images/worldmap/monsters/q3d/sloth_thief/walk_", animFrames: 6
+    animPrefix: "../assets/images/worldmap/monsters/q3d/sloth_thief/walk_",
+    kickPrefix: "../assets/images/worldmap/monsters/q3d/sloth_thief/attack_",
+    animFrames: 6
   }
 ];
 const CLUB_MAP = Object.fromEntries(SOCCER_CLUBS.map((c) => [c.id, c]));
@@ -568,16 +566,66 @@ export function initSoccerLeague(ctx, bridge) {
       goal() {
         const a = ctxAudio(); if (!a) return;
         const t = a.currentTime + 0.01;
-        crowdRoar(a, t, 2.2, 0.26);
-        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        // 1) 골망 강타 저음 임팩트 붐 (Sub-bass drop)
+        const boom = a.createOscillator(), boomG = a.createGain();
+        boom.type = "sine";
+        boom.frequency.setValueAtTime(165, t);
+        boom.frequency.exponentialRampToValueAtTime(36, t + 0.32);
+        boomG.gain.setValueAtTime(0.55, t);
+        boomG.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        boom.connect(boomG); boomG.connect(a.destination);
+        boom.start(t); boom.stop(t + 0.38);
+
+        // 2) 스타디움 대형 골 혼 (유럽 축구장 에어혼 2연발!)
+        const playHorn = (startAt, dur, vol) => {
+          const lp = a.createBiquadFilter();
+          lp.type = "lowpass"; lp.frequency.setValueAtTime(1450, startAt); lp.Q.value = 1.6;
+          const g = a.createGain();
+          g.gain.setValueAtTime(0.001, startAt);
+          g.gain.linearRampToValueAtTime(vol, startAt + 0.04);
+          g.gain.setValueAtTime(vol * 0.92, startAt + Math.max(0.06, dur - 0.12));
+          g.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+          lp.connect(g); g.connect(a.destination);
+          [233.08, 234.4, 349.23, 466.16].forEach((freq) => {
+            const o = a.createOscillator();
+            o.type = "sawtooth";
+            o.frequency.setValueAtTime(freq, startAt);
+            o.connect(lp);
+            o.start(startAt); o.stop(startAt + dur + 0.03);
+          });
+        };
+        playHorn(t + 0.03, 0.36, 0.24);
+        playHorn(t + 0.44, 0.78, 0.28);
+
+        // 3) 대형 관중석 폭발 함성 (저음 울림 + 고음 환호 2단 레이어)
+        crowdRoar(a, t + 0.02, 3.2, 0.42);
+        const hiBuf = a.createBuffer(1, Math.floor(a.sampleRate * 2.8), a.sampleRate);
+        const hd = hiBuf.getChannelData(0);
+        for (let i = 0; i < hd.length; i++) hd[i] = (Math.random() * 2 - 1) * 0.75;
+        const hiSrc = a.createBufferSource(); hiSrc.buffer = hiBuf;
+        const hiBp = a.createBiquadFilter(); hiBp.type = "bandpass"; hiBp.frequency.setValueAtTime(1450, t); hiBp.Q.value = 0.7;
+        const hiG = a.createGain();
+        hiG.gain.setValueAtTime(0.001, t + 0.04);
+        hiG.gain.linearRampToValueAtTime(0.32, t + 0.22);
+        hiG.gain.setValueAtTime(0.28, t + 1.2);
+        hiG.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+        hiSrc.connect(hiBp); hiBp.connect(hiG); hiG.connect(a.destination);
+        hiSrc.start(t + 0.04); hiSrc.stop(t + 2.85);
+
+        // 4) 심판 골 인정 휘슬 + 승리의 브라스 팡파르
+        whistleTone(a, t + 0.08, 0.28, 0.16);
+        [
+          [523.25, 0.16, 0.24], [659.25, 0.28, 0.24], [783.99, 0.40, 0.28],
+          [1046.5, 0.54, 0.45], [783.99, 0.86, 0.22], [1046.5, 1.04, 0.75]
+        ].forEach(([freq, off, dur]) => {
           const o = a.createOscillator(), g = a.createGain();
           o.type = "triangle";
-          o.frequency.setValueAtTime(freq, t + idx * 0.07);
-          g.gain.setValueAtTime(0.001, t + idx * 0.07);
-          g.gain.linearRampToValueAtTime(0.11, t + idx * 0.07 + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.07 + 0.55);
+          o.frequency.setValueAtTime(freq, t + off);
+          g.gain.setValueAtTime(0.001, t + off);
+          g.gain.linearRampToValueAtTime(0.20, t + off + 0.025);
+          g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
           o.connect(g); g.connect(a.destination);
-          o.start(t + idx * 0.07); o.stop(t + idx * 0.07 + 0.6);
+          o.start(t + off); o.stop(t + off + dur + 0.03);
         });
       }
     };
@@ -665,15 +713,19 @@ export function initSoccerLeague(ctx, bridge) {
     bridge.rerenderModal();
   }
 
-  // ---------- 고퀄리티 HiDPI 60fps 브로드캐스트 2D 축구 중계 ----------
-  function getClubPlayerImg(club, pIdx, t) {
-    if (club.animPrefix && club.animFrames) {
-      const f = Math.floor(t * 10 + pIdx * 1.7) % club.animFrames;
-      return getSpriteImg(`${club.animPrefix}${String(f).padStart(3, "0")}.png`);
+  // ---------- 고퀄리티 HiDPI 60fps 브로드캐스트 2D 축구 중계 (v0.253) ----------
+  function getClubPlayerUrl(club, pIdx, t, isKicking = false) {
+    const prefix = (isKicking && club.kickPrefix) ? club.kickPrefix : club.animPrefix;
+    if (prefix && club.animFrames) {
+      const spd = isKicking ? 15 : 10;
+      const f = Math.floor(Math.max(0, t * spd + pIdx * 1.7)) % club.animFrames;
+      return `${prefix}${String(f).padStart(3, "0")}.png`;
     }
-    if (club.rosterSprites && club.rosterSprites.length) {
-      return getSpriteImg(club.rosterSprites[pIdx % club.rosterSprites.length]);
-    }
+    return club.sprite;
+  }
+  function getClubPlayerImg(club, pIdx, t, isKicking = false) {
+    const im = getSpriteImg(getClubPlayerUrl(club, pIdx, t, isKicking));
+    if (im && im.complete && im.naturalWidth > 0) return im;
     return getSpriteImg(club.sprite);
   }
 
@@ -689,12 +741,14 @@ export function initSoccerLeague(ctx, bridge) {
     const sim = buildSoccerSim(st.id, matchNo, matchInfo);
     const startSec = customStartSec != null ? customStartSec : soccerStartSec(matchNo);
 
-    // 구단 전체 스프라이트 프레임 프리로드
+    // 구단 전체 스프라이트 프레임 프리로드 (달리기 + 킥/공격 프레임)
     [matchInfo.home, matchInfo.away].forEach((cl) => {
       if (cl.animPrefix && cl.animFrames) {
         for (let f = 0; f < cl.animFrames; f++) getSpriteImg(`${cl.animPrefix}${String(f).padStart(3, "0")}.png`);
       }
-      if (cl.rosterSprites) cl.rosterSprites.forEach((u) => getSpriteImg(u));
+      if (cl.kickPrefix && cl.animFrames) {
+        for (let f = 0; f < cl.animFrames; f++) getSpriteImg(`${cl.kickPrefix}${String(f).padStart(3, "0")}.png`);
+      }
     });
 
     // 관중석 관중 도트 160명 생성 (상단 2줄 + 하단 1줄)
@@ -885,46 +939,58 @@ export function initSoccerLeague(ctx, bridge) {
         c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
       }
 
-      // 7) 5v5 캐릭터 스프라이트 렌더 (Y정렬 원근감)
+      // 7) 5v5 캐릭터 스프라이트 렌더 (Y정렬 원근감 · 달리기/킥 모션 · 잔디 먼지)
       const sortedPlayers = snap.players.slice().sort((a, b) => a.y - b.y);
       sortedPlayers.forEach((p) => {
         const [px, py] = toPx(p.x, p.y);
         const club = p.side === 0 ? matchInfo.home : matchInfo.away;
-        const img = getClubPlayerImg(club, p.idx, t);
+        const isKick = p.kickP > 0.05;
+        const img = getClubPlayerImg(club, p.idx, t, isKick);
         const moving = !snap.isHT && !snap.isFT && t >= 0;
-        const bob = moving ? Math.abs(Math.sin(t * 11 + p.idx * 1.9)) * 3.6 : 0;
+        const bob = moving ? Math.abs(Math.sin(t * 11 + p.idx * 1.9)) * 3.8 : 0;
+
+        // 스프린트 잔디 먼지 파티클 (볼 소유자·돌파 선수)
+        if (moving && (p.isCarrier || isKick) && Math.random() < (isKick ? 0.55 : 0.25)) {
+          particles.push({
+            x: px + (p.flip ? 8 : -8), y: py + 11,
+            vx: (p.flip ? 1 : -1) * (0.6 + Math.random() * 1.2), vy: -0.4 - Math.random() * 0.8,
+            r: isKick ? 3.2 : 2.2, col: isKick ? "#fef08a" : "rgba(220,252,231,0.7)", life: 1
+          });
+        }
 
         // 킥 충격파 링
         if (p.kickP > 0.1) {
-          c.strokeStyle = `rgba(254, 240, 138, ${p.kickP * 0.85})`;
-          c.lineWidth = 2.5;
-          c.beginPath(); c.arc(px, py + 4, (1 - p.kickP) * 26 + 8, 0, Math.PI * 2); c.stroke();
+          c.strokeStyle = `rgba(254, 240, 138, ${p.kickP * 0.9})`;
+          c.lineWidth = 2.8;
+          c.beginPath(); c.arc(px, py + 4, (1 - p.kickP) * 30 + 9, 0, Math.PI * 2); c.stroke();
         }
 
         // 발밑 그림자 & 팀 글로우 링 (볼 소유자는 황금 링!)
         c.beginPath();
-        c.ellipse(px, py + 13, 13, 5.2, 0, 0, Math.PI * 2);
-        c.fillStyle = "rgba(0,0,0,0.46)";
+        c.ellipse(px, py + 14, 15, 5.8, 0, 0, Math.PI * 2);
+        c.fillStyle = "rgba(0,0,0,0.48)";
         c.fill();
         c.beginPath();
-        c.ellipse(px, py + 12, 14, 6, 0, 0, Math.PI * 2);
+        c.ellipse(px, py + 13, 16, 6.5, 0, 0, Math.PI * 2);
         c.strokeStyle = p.isCarrier ? "#fde047" : club.color;
-        c.lineWidth = p.isCarrier ? 2.8 : 2;
+        c.lineWidth = p.isCarrier ? 3.0 : 2.1;
         c.stroke();
 
-        // 캐릭터 스프라이트 (GK 다이빙 회전 / 킥 런지)
+        // 캐릭터 스프라이트 (GK 다이빙 회전 / 킥 런지 · 46x46 선명 렌더)
         if (img && img.complete && img.naturalWidth > 0) {
           c.save();
           c.translate(px, py - bob);
           if (p.dive) c.rotate(p.dive * 0.65);
           if (p.flip) c.scale(-1, 1);
-          const sc = p.kickP > 0.1 ? (1 + p.kickP * 0.14) : 1;
+          const sc = isKick ? (1 + p.kickP * 0.18) : 1;
           c.scale(sc, sc);
-          c.drawImage(img, -18, -24, 36, 36);
+          c.shadowColor = "rgba(0,0,0,0.45)";
+          c.shadowBlur = 4;
+          c.drawImage(img, -23, -31, 46, 46);
           c.restore();
         } else {
           c.beginPath();
-          c.arc(px, py - bob, 10, 0, Math.PI * 2);
+          c.arc(px, py - bob, 11, 0, Math.PI * 2);
           c.fillStyle = club.color;
           c.fill();
         }
@@ -934,15 +1000,27 @@ export function initSoccerLeague(ctx, bridge) {
         c.strokeStyle = "#fff";
         c.lineWidth = 1;
         c.beginPath();
-        c.roundRect(px - 10, py - 31 - bob, 20, 11, 4);
+        c.roundRect(px - 10, py - 36 - bob, 20, 11, 4);
         c.fill();
         c.stroke();
         c.fillStyle = p.idx === 0 ? "#111" : "#fff";
         c.font = "900 8px sans-serif";
         c.textAlign = "center";
         c.textBaseline = "middle";
-        c.fillText(p.idx === 0 ? "GK" : String(p.num), px, py - 25.5 - bob);
+        c.fillText(p.idx === 0 ? "GK" : String(p.num), px, py - 30.5 - bob);
       });
+
+      // 잔디 먼지·스파크 파티클 렌더
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.055;
+        if (pt.life <= 0) { particles.splice(i, 1); continue; }
+        c.save();
+        c.globalAlpha = Math.max(0, pt.life);
+        c.fillStyle = pt.col;
+        c.beginPath(); c.arc(pt.x, pt.y, pt.r * pt.life, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
 
       // 8) 회전하는 벡터 축구공 (그림자 + 오각형 패턴)
       const bdx = bx - prevBx, bdy = by - prevBy;
@@ -1390,8 +1468,8 @@ export function initSoccerLeague(ctx, bridge) {
     }, () => {});
   }, 20000);
 
-  // ---------- 월드맵 경기장 중앙 잔디 위 라이브 5v5 애니메이션 ----------
-  const mapSoccer = new Map(); // stadiumId -> { matchNo, players[], ball, hud }
+  // ---------- 월드맵 경기장 중앙 잔디 위 라이브 5v5 애니메이션 (30fps 부드러운 보간 · 실사 스프라이트, v0.253) ----------
+  const mapSoccer = new Map(); // stadiumId -> { matchNo, players[], ball, scoreMarker, leftTag, rightTag, goalMarker, ... }
   function geoOff(st, x, y) {
     const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
     return [st.lat + y / M_PER_LAT, st.lng + x / kx];
@@ -1404,6 +1482,7 @@ export function initSoccerLeague(ctx, bridge) {
     if (ms.scoreMarker) map.removeLayer(ms.scoreMarker);
     if (ms.leftTag) map.removeLayer(ms.leftTag);
     if (ms.rightTag) map.removeLayer(ms.rightTag);
+    if (ms.goalMarker) map.removeLayer(ms.goalMarker);
     mapSoccer.delete(id);
   }
   function tickMapSoccer() {
@@ -1429,26 +1508,37 @@ export function initSoccerLeague(ctx, bridge) {
           clearMapSoccer(st.id);
           const info = useDemo ? demoState.info : computeSoccerMatch(st.id, cur);
           const sim = buildSoccerSim(st.id, matchKey, info);
+          // 2개 구단 모든 애니메이션 프레임 프리로드
+          [info.home, info.away].forEach((cl) => {
+            if (cl.animPrefix && cl.animFrames) {
+              for (let f = 0; f < cl.animFrames; f++) getSpriteImg(`${cl.animPrefix}${String(f).padStart(3, "0")}.png`);
+            }
+            if (cl.kickPrefix && cl.animFrames) {
+              for (let f = 0; f < cl.animFrames; f++) getSpriteImg(`${cl.kickPrefix}${String(f).padStart(3, "0")}.png`);
+            }
+          });
           const players = [];
           for (let i = 0; i < 10; i++) {
             const club = i < 5 ? info.home : info.away;
+            const pIdx = i % 5;
+            const numTxt = pIdx === 0 ? "GK" : String(JERSEY_NUMS[pIdx]);
             const m = L.marker([st.lat, st.lng], {
-              interactive: false, zIndexOffset: 420,
+              interactive: false, zIndexOffset: 420 + pIdx,
               icon: L.divIcon({
                 className: "",
-                html: `<div class="soccer-map-p" style="--sc:${club.color}"><img src="${club.sprite}" alt="" /></div>`,
-                iconSize: [28, 28], iconAnchor: [14, 22]
+                html: `<div class="soccer-map-p" style="--sc:${club.color};--sbg:${club.bg}"><span class="smp-ring"></span><img class="smp-img" src="${club.sprite}" alt="" /><em class="smp-num${pIdx === 0 ? " gk" : ""}">${numTxt}</em></div>`,
+                iconSize: [42, 42], iconAnchor: [21, 34]
               })
             }).addTo(map);
             players.push(m);
           }
           const ball = L.marker([st.lat, st.lng], {
-            interactive: false, zIndexOffset: 440,
-            icon: L.divIcon({ className: "", html: `<div class="soccer-map-ball">⚽</div>`, iconSize: [18, 18], iconAnchor: [9, 9] })
+            interactive: false, zIndexOffset: 450,
+            icon: L.divIcon({ className: "", html: `<div class="soccer-map-ball"><span class="smb-sh"></span><i class="smb-orb">⚽</i></div>`, iconSize: [22, 22], iconAnchor: [11, 14] })
           }).addTo(map);
           const scoreMarker = L.marker(geoOff(st, 0, -34), {
             interactive: false, zIndexOffset: 460,
-            icon: L.divIcon({ className: "", html: `<div class="soccer-map-score">⚽ 0 : 0</div>`, iconSize: [190, 22], iconAnchor: [95, 11] })
+            icon: L.divIcon({ className: "", html: `<div class="soccer-map-score">⚽ 0 : 0</div>`, iconSize: [210, 24], iconAnchor: [105, 12] })
           }).addTo(map);
           const leftTag = L.marker(geoOff(st, -77, 0), {
             interactive: false, zIndexOffset: 462,
@@ -1458,16 +1548,71 @@ export function initSoccerLeague(ctx, bridge) {
             interactive: false, zIndexOffset: 462,
             icon: L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${info.away.color}"><span>✈️ AWAY</span><b>${info.away.emoji} ${esc(info.away.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] })
           }).addTo(map);
-          ms = { matchNo: matchKey, info, sim, players, ball, scoreMarker, leftTag, rightTag, lastHalf: false, lastEvCnt: -1, lastPlay: "" };
+          const goalMarker = L.marker(geoOff(st, 0, 4), {
+            interactive: false, zIndexOffset: 490,
+            icon: L.divIcon({ className: "", html: `<div class="soccer-map-goal-pop"></div>`, iconSize: [240, 56], iconAnchor: [120, 28] })
+          }).addTo(map);
+          ms = {
+            matchNo: matchKey, info, sim, players, ball, scoreMarker, leftTag, rightTag, goalMarker,
+            lastHalf: false, lastEvCnt: -1, lastPlay: "", lastGoalKey: "", lastFrameSrc: Array(10).fill(""), ballRot: 0
+          };
           mapSoccer.set(st.id, ms);
         }
         const snap = ms.sim.sample(t);
+        const moving = !snap.isHT && !snap.isFT && t >= 0;
         snap.players.forEach((p, idx) => {
-          ms.players[idx].setLatLng(geoOff(st, p.x * 56, p.y * 25));
+          const mk = ms.players[idx];
+          mk.setLatLng(geoOff(st, p.x * 56, p.y * 25));
+          const el = mk.getElement()?.querySelector(".soccer-map-p");
+          if (el) {
+            const club = p.side === 0 ? ms.info.home : ms.info.away;
+            const isKick = p.kickP > 0.05;
+            el.classList.toggle("carrier", Boolean(p.isCarrier));
+            el.classList.toggle("kicking", isKick);
+            const imgEl = el.querySelector(".smp-img");
+            if (imgEl) {
+              const url = moving ? getClubPlayerUrl(club, p.idx, t, isKick) : club.sprite;
+              if (ms.lastFrameSrc[idx] !== url) {
+                ms.lastFrameSrc[idx] = url;
+                imgEl.src = url;
+              }
+              const bob = moving ? Math.abs(Math.sin(t * 11 + p.idx * 1.9)) * 3.5 : 0;
+              const sc = isKick ? 1.15 : 1;
+              const rot = p.dive ? (p.dive * 36) : 0;
+              imgEl.style.transform = `translateY(${(-bob).toFixed(1)}px) scaleX(${p.flip ? -1 : 1}) scale(${sc})${rot ? ` rotate(${rot.toFixed(0)}deg)` : ""}`;
+            }
+          }
         });
         ms.ball.setLatLng(geoOff(st, snap.bx * 56, snap.by * 25));
+        const bWrap = ms.ball.getElement()?.querySelector(".soccer-map-ball");
+        if (bWrap) {
+          bWrap.classList.toggle("power", snap.ballPower > 0.5);
+          const orb = bWrap.querySelector(".smb-orb");
+          if (orb) {
+            if (moving) ms.ballRot = (ms.ballRot + (snap.ballPower > 0.5 ? 28 : 14)) % 360;
+            orb.style.transform = `translateY(${(-Math.min(18, snap.bz * 0.9)).toFixed(1)}px) rotate(${ms.ballRot}deg)`;
+          }
+        }
         const scEl = ms.scoreMarker.getElement()?.querySelector(".soccer-map-score");
         if (scEl) scEl.textContent = `${useDemo ? "🎬 " : "⚽ "}${ms.info.home.emoji}${snap.curH} : ${snap.curA}${ms.info.away.emoji} · ${snap.clockStr}`;
+        // 월드맵 중앙 골 세리머니 팝업 + 폭발 이펙트
+        const gPop = ms.goalMarker.getElement()?.querySelector(".soccer-map-goal-pop");
+        if (gPop) {
+          if (snap.goalBanner) {
+            const gClub = snap.goalBanner.side === 0 ? ms.info.home : ms.info.away;
+            const gk = `${snap.goalBanner.t.toFixed(2)}`;
+            if (ms.lastGoalKey !== gk) {
+              ms.lastGoalKey = gk;
+              const [glat, glng] = geoOff(st, snap.bx * 56, snap.by * 25);
+              ctx.spawnBurst?.(glat, glng, "#fde047", 130);
+              ctx.spawnBurst?.(st.lat, st.lng, gClub.color, 110);
+            }
+            gPop.classList.add("show");
+            gPop.innerHTML = `<div class="smgp-title">⚽ GOOOAL!!</div><div class="smgp-sub">${gClub.emoji} ${esc(snap.goalBanner.scorer)} · <b>${snap.curH} : ${snap.curA}</b></div>`;
+          } else {
+            gPop.classList.remove("show");
+          }
+        }
         // 후반전 진영 교체 시 왼쪽/오른쪽 HOME·AWAY 배지 자동 교체
         if (ms.lastHalf !== snap.isH2) {
           ms.lastHalf = snap.isH2;
@@ -1479,7 +1624,7 @@ export function initSoccerLeague(ctx, bridge) {
           ms.rightTag.setIcon(L.divIcon({ className: "", html: `<div class="soccer-side-tag" style="--sc:${rc.color}"><span>${rr}</span><b>${rc.emoji} ${esc(rc.name)}</b></div>`, iconSize: [118, 34], iconAnchor: [59, 17] }));
         }
         // 지도 직접 관람 시 축구 사운드 재생 (캔버스가 열려있지 않을 때 중복 방지)
-        if (!$("soccerCanvas") && ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 550) {
+        if (!$("soccerCanvas") && (useDemo || ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 650)) {
           const evs = ms.sim.events.filter((e) => e.t <= t);
           if (ms.lastEvCnt >= 0 && evs.length > ms.lastEvCnt) {
             const last = evs[evs.length - 1];
@@ -1502,7 +1647,20 @@ export function initSoccerLeague(ctx, bridge) {
       if (!activeIds.has(id)) clearMapSoccer(id);
     }
   }
-  setInterval(() => { try { tickMapSoccer(); } catch (_) {} }, 180);
+  // 경기·데모 진행 중에만 30fps 부드러운 보간 루프, 평상시엔 500ms 저전력 감시
+  let lastMapTickMs = 0;
+  function mapSoccerLoop(ts) {
+    const ns = nowSec();
+    const tLive = ns - soccerStartSec(soccerMatchNo(ns));
+    const activeNow = Boolean(demoState) || (tLive >= 0 && tLive < MATCH_TOTAL_SEC + 6) || mapSoccer.size > 0;
+    const interval = activeNow ? 34 : 500;
+    if (!document.hidden && ts - lastMapTickMs >= interval) {
+      lastMapTickMs = ts;
+      try { tickMapSoccer(); } catch (_) {}
+    }
+    requestAnimationFrame(mapSoccerLoop);
+  }
+  requestAnimationFrame(mapSoccerLoop);
 
   // ---------- 1시간 정각 사커 킥오프 글로벌 알림 ----------
   setInterval(() => {
