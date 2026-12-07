@@ -3,8 +3,8 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
-import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.279";
+import { initWeatherFx } from "./weather-fx.js?v=0.281";
+import { initColosseumNightclub } from "./nightclub.js?v=0.281";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -1070,6 +1070,9 @@ export function initMyWorld() {
     const atkName = row.attacker_name || "적 영주";
     const dmg = Number(row.damage || 0);
     if (dmg > 0) {
+      if (isInNightclubZone(state.pos.lat, state.pos.lng, 12)) {
+        nightclubApi?.triggerPvpSpotlight?.(state.pos.lat, state.pos.lng, row.attacker_lat, row.attacker_lng);
+      }
       hurtPlayer(dmg, `⚔️${atkName}`, {
         category: "pvp",
         lat: row.attacker_lat,
@@ -1901,6 +1904,9 @@ export function initMyWorld() {
     state.pos.flip = tLng < state.pos.lng;
     SFX[isCrit ? "crit" : "slash"]();
     spawnSlashArc(tLat, tLng);
+    if (inSameClub) {
+      nightclubApi?.triggerPvpSpotlight?.(tLat, tLng, state.pos.lat, state.pos.lng);
+    }
     floatText(tLat, tLng, `${inSameClub ? "🪩 " : "PvP "}${isCrit ? "CRIT " : ""}-${dmg}`, inSameClub ? "#e879f9" : "#f43f5e");
     addCombatLog({
       category: "pvp",
@@ -4484,8 +4490,10 @@ export function initMyWorld() {
     try {
       const stones = state.player?.consumables?.magicStone || 0;
       if ($("deathInfo")) {
+        const inClubNow = isInNightclubZone(state.pos.lat, state.pos.lng, 20);
         $("deathInfo").innerHTML = `
           <div><strong>발키리가 전투 불능 상태가 되었습니다!</strong></div>
+          ${inClubNow ? `<div style="color:#6ee7b7;margin-top:4px;font-weight:800;">🪩 클럽 PvP 사망 보호: 보유 아이템·장비는 드랍되지 않습니다!</div>` : ""}
           ${pen ? `<div style="color:#fca5a5;margin-top:4px;">📉 사망 패널티 (LV.${state.player.level} 비례 ${pen.ratioPct}%): 경험치 <strong>-${Number(pen.loss || 0).toLocaleString()} EXP</strong> 하락</div>` : ""}
           <div style="margin-top:6px;">보유 마정석: <strong style="color:#38bdf8;">💎 ${stones}개</strong> (즉시 부활 필요: 10개)</div>
         `;
@@ -6434,6 +6442,22 @@ export function initMyWorld() {
         syncLiveMultiplayerPresence?.(true);
         spawnBurst(outLat, outLng, "#38bdf8", 85);
       },
+      isPlayerInsideAnyClub: () => isInNightclubZone(state.pos.lat, state.pos.lng, 20),
+      warpPlayerToCapital: (msg = "🌙 나이트클럽 영업이 종료되어 내 영지 수도로 자동 워프되었습니다!") => {
+        const safePt = findSafeRevivePoint();
+        state.pos.lat = safePt.lat;
+        state.pos.lng = safePt.lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([safePt.lat, safePt.lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(safePt.lat, safePt.lng);
+        syncLiveMultiplayerPresence?.(true, true);
+        try { map.setView([safePt.lat, safePt.lng], Math.max(map.getZoom(), 16), { animate: true }); } catch (_) {}
+        showBanner(msg, 5500);
+      },
       warpToGlobalClub: (club, toCenter = false) => {
         if (!club || !Number.isFinite(Number(club.lat)) || !Number.isFinite(Number(club.lng))) return;
         const cLat = Number(club.lat);
@@ -6487,7 +6511,8 @@ export function initMyWorld() {
         mode: nightclubApi?.getLightMode?.() || "all",
         open: Boolean(nightclubApi?.isOpenNow?.()),
         beat: nightclubApi?.getBeatLevel?.() || 0,
-        freq: nightclubApi?.getFreqData?.() || null
+        freq: nightclubApi?.getFreqData?.() || null,
+        pvpSpot: nightclubApi?.getPvpSpotlight?.() || null
       })
     });
     setTimeout(() => {

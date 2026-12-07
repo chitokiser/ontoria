@@ -36,7 +36,7 @@ export function initColosseumNightclub(ctx) {
   const {
     state, map, L, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal,
     queueGpDelta, syncProfileToSupabase, launchEnchantFireworks,
-    spawnBurst, spawnSlashArc, floatText, attackLiveGuest, movePlayerToClubFloor, exitPlayerFromClub, warpToGlobalClub, refreshLighting
+    spawnBurst, spawnSlashArc, floatText, attackLiveGuest, movePlayerToClubFloor, exitPlayerFromClub, warpPlayerToCapital, isPlayerInsideAnyClub, warpToGlobalClub, refreshLighting
   } = ctx;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,6 +58,19 @@ export function initColosseumNightclub(ctx) {
   let mapDjMarker = null;
   let mapClubProps = []; // 스피커 2대 · 발키리 바텐더 2명 · 몬스터 댄서 4마리 (v0.272)
   let currentBeatLevel = 0;
+  let pvpSpotlight = { until: 0, lat: 0, lng: 0, atkLat: 0, atkLng: 0 };
+
+  function triggerPvpSpotlight(tLat, tLng, aLat = null, aLng = null) {
+    if (!Number.isFinite(tLat) || !Number.isFinite(tLng)) return;
+    pvpSpotlight = {
+      until: Date.now() + 5500,
+      lat: tLat,
+      lng: tLng,
+      atkLat: Number.isFinite(aLat) ? aLat : tLat,
+      atkLng: Number.isFinite(aLng) ? aLng : tLng
+    };
+    refreshLighting?.();
+  }
 
   function clearMapClubProps() {
     if (mapDjMarker) {
@@ -695,8 +708,8 @@ export function initColosseumNightclub(ctx) {
             ${tracks.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;max-height:92px;overflow-y:auto;">
               ${tracks.map((tr, idx) => `
                 <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;padding:3px 6px;border-radius:6px;background:rgba(15,23,42,0.75);">
-                  <span style="cursor:pointer;color:${idx === djTrackIdx && djPlaying ? "#fde047" : "#e2e8f0"};" data-nc-play-idx="${idx}">${idx + 1}. 🎵 ${esc(tr.title)} <small style="color:#94a3b8;">(${tr.size_kb || 0}KB)</small></span>
-                  ${(isOwner || state.isAdmin) ? `<button class="m-mini" data-nc-del-track="${tr.id}" type="button" style="padding:1px 6px;font-size:10px;color:#fca5a5;">✕</button>` : ""}
+                  <span style="cursor:pointer;color:${idx === djTrackIdx && djPlaying ? "#fde047" : "#e2e8f0"};" data-nc-play-idx="${idx}">${idx + 1}. ${tr.is_default ? `<span style="color:#c084fc;font-weight:800;">[👑기본]</span> ` : ""}🎵 ${esc(tr.title)} <small style="color:#94a3b8;">(${tr.size_kb || 0}KB)</small></span>
+                  ${((isOwner && !tr.is_default) || state.isAdmin) ? `<button class="m-mini" data-nc-del-track="${tr.id}" type="button" style="padding:1px 6px;font-size:10px;color:#fca5a5;">✕</button>` : ""}
                 </div>
               `).join("")}
             </div>` : `<div style="font-size:11px;color:#94a3b8;margin-top:4px;">🎵 영주 업로드 곡이 없어 몬스터 DJ 기본 EDM 3곡을 자동 재생합니다.</div>`}
@@ -776,8 +789,16 @@ export function initColosseumNightclub(ctx) {
         adminForceOpen = false;
         try { await sb.rpc("myworld_nightclub_set_open", { p_tile_key: activeTileKey, p_open: false }); } catch (_) {}
         stopDjAudio();
+        if (clubData) clubData.me = null;
+        clearMapClubProps();
+        $("nightclubModal")?.classList.remove("open");
+        updateLiveWarpPill(null);
         refreshLighting?.();
-        refreshAndRender();
+        if (isPlayerInsideAnyClub?.()) {
+          warpPlayerToCapital?.("🌙 나이트클럽 테스트를 종료했습니다! 모든 입장 유저가 자기 영지 수도로 자동 워프됩니다.");
+        } else {
+          showBanner("🌙 나이트클럽 테스트를 종료했습니다! 클럽 안의 모든 유저가 자기 영지 수도로 자동 워프됩니다.", 4500);
+        }
       };
     }
     const centerBtn = $("ncCenterStageBtn");
@@ -1117,6 +1138,22 @@ export function initColosseumNightclub(ctx) {
       const clubs = data?.clubs || [];
       const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
       updateLiveWarpPill(openClub);
+      // 🌙 클럽 영업(또는 관리자 테스트)이 종료되었는데 유저가 클럽 안에 남아 있으면 즉시 자기 영지 수도로 자동 워프! (v0.281)
+      if (state.player?.created && isPlayerInsideAnyClub?.()) {
+        const lat = state.pos?.lat, lng = state.pos?.lng;
+        const myClubRow = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && Math.abs(lat - Number(cl.lat)) < 0.004 && Math.abs(lng - Number(cl.lng)) < 0.004);
+        const stillOpen = myClubRow ? isNightclubOpenNow(Boolean(myClubRow.force_open)) : Boolean(openClub);
+        if (!stillOpen) {
+          stopDjAudio();
+          if (clubData) clubData.me = null;
+          clearMapClubProps();
+          $("nightclubModal")?.classList.remove("open");
+          updateLiveWarpPill(openClub);
+          refreshLighting?.();
+          warpPlayerToCapital?.("🌙 콜로세움 나이트클럽 영업이 종료되어 내 영지 수도로 자동 워프되었습니다!");
+          return;
+        }
+      }
       // 유저가 오픈된 클럽 근처에 있으면 clubData·스피커·바텐더·몬스터 댄서·입장 상태 자동 동기화 (PvP & 자동 음악 보장! v0.272)
       if (openClub && state.player?.created) {
         const lat = state.pos?.lat, lng = state.pos?.lng;
@@ -1148,7 +1185,7 @@ export function initColosseumNightclub(ctx) {
     } catch (_) {}
   }
   setTimeout(pollGlobalOpenNightclubs, 2500);
-  setInterval(pollGlobalOpenNightclubs, 15000);
+  setInterval(pollGlobalOpenNightclubs, 6000);
 
   // ---------- 🌍 글로벌 나이트클럽 목록 & 외부 유저 1클릭 워프 디렉토리 (v0.268) ----------
   async function openGlobalDirectory() {
@@ -1286,6 +1323,8 @@ export function initColosseumNightclub(ctx) {
     showNightclubGlobalAlert,
     recordLiveKill,
     evictOnDefeat,
+    triggerPvpSpotlight,
+    getPvpSpotlight: () => (pvpSpotlight.until > Date.now() ? pvpSpotlight : null),
     getBeatLevel,
     getFreqData: () => {
       if (analyser && freqData && djPlaying) {

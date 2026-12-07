@@ -494,13 +494,22 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     }
   }
 
-  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 + 음악 반응 DJ 박스 LED 렌더러 (v0.272)
-  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all", beatIn = 0, freqIn = null) {
+  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 + 음악 반응 DJ 박스 LED + PvP 칼라 스포트라이트 렌더러 (v0.281)
+  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all", beatIn = 0, freqIn = null, pvpSpot = null) {
     const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
     if (!map || !clubs.length) return;
     const rect = map.getContainer().getBoundingClientRect();
     const nt = performance.now() / 1000;
     const beat = beatIn > 0.04 ? beatIn : Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
+    const pvpActive = Boolean(pvpSpot && pvpSpot.until > Date.now() && Number.isFinite(pvpSpot.lat) && Number.isFinite(pvpSpot.lng));
+    let pvpX = 0, pvpY = 0;
+    if (pvpActive) {
+      const midLat = Number.isFinite(pvpSpot.atkLat) ? (pvpSpot.lat + pvpSpot.atkLat) * 0.5 : pvpSpot.lat;
+      const midLng = Number.isFinite(pvpSpot.atkLng) ? (pvpSpot.lng + pvpSpot.atkLng) * 0.5 : pvpSpot.lng;
+      const pp = map.latLngToContainerPoint([midLat, midLng]);
+      pvpX = rect.left + pp.x;
+      pvpY = rect.top + pp.y;
+    }
     ctx2d.save();
     ctx2d.globalCompositeOperation = "lighter";
     for (const cl of clubs) {
@@ -554,35 +563,45 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
           ctx2d.fillStyle = psyG;
           ctx2d.beginPath(); ctx2d.arc(fx, fy, psyR, 0, Math.PI * 2); ctx2d.fill();
         }
-        // 2) 레이저 (우상단 DJ 트러스 6줄 스위핑 네온 빔)
-        if (lightMode === "all" || lightMode === "laser") {
+        // 2) 레이저 (우상단 DJ 트러스 6줄 네온 빔 — PvP 중엔 교전 위치로 전부 집중 스포트라이트!)
+        if (lightMode === "all" || lightMode === "laser" || pvpActive) {
           const cols = ["#22d3ee", "#f43f5e", "#a3e635", "#e879f9", "#38bdf8", "#fde047"];
           for (let b = 0; b < 6; b++) {
             const sx = x0 + bw * (0.55 + b * 0.028);
             const sy = y0 + bh * (0.24 + b * 0.015);
-            const tx = fx + Math.sin(nt * (2.1 + b * 0.25) + b) * bw * 0.22;
-            const ty = fy + Math.cos(nt * (1.7 + b * 0.2) + b) * bh * 0.18;
+            const tx = pvpActive
+              ? pvpX + Math.sin(nt * 7.5 + b * 1.1) * bw * 0.025
+              : fx + Math.sin(nt * (2.1 + b * 0.25) + b) * bw * 0.22;
+            const ty = pvpActive
+              ? pvpY + Math.cos(nt * 6.5 + b * 1.3) * bh * 0.022
+              : fy + Math.cos(nt * (1.7 + b * 0.2) + b) * bh * 0.18;
             ctx2d.strokeStyle = cols[b];
-            ctx2d.globalAlpha = 0.30 + beat * 0.42;
-            ctx2d.lineWidth = Math.max(1.8, bw * 0.007);
+            ctx2d.globalAlpha = pvpActive ? (0.52 + beat * 0.42) : (0.30 + beat * 0.42);
+            ctx2d.lineWidth = Math.max(pvpActive ? 2.6 : 1.8, bw * (pvpActive ? 0.0095 : 0.007));
             ctx2d.beginPath(); ctx2d.moveTo(sx, sy); ctx2d.lineTo(tx, ty); ctx2d.stroke();
           }
           ctx2d.globalAlpha = 1;
         }
-        // 3) 쥬피터 (콜로세움 외벽 6개 조명탑 정밀 매칭 스포트라이트)
-        if (lightMode === "all" || lightMode === "jupiter") {
+        // 3) 쥬피터 (콜로세움 외벽 6개 조명탑 — PvP 중엔 전부 칼라 스포트라이트로 교전 대상 집중 조명!)
+        if (lightMode === "all" || lightMode === "jupiter" || pvpActive) {
           const jupiters = [[0.46, 0.16], [0.58, 0.14], [0.76, 0.24], [0.18, 0.37], [0.43, 0.74], [0.57, 0.74]];
+          const pvpSpotRgb = ["244,63,94", "34,211,238", "232,121,249", "250,204,21", "163,230,53", "56,189,248"];
           jupiters.forEach(([ux, uy], ji) => {
             const jx = x0 + bw * ux, jy = y0 + bh * uy;
-            const tx = fx + Math.sin(nt * 1.3 + ji * 1.1) * bw * 0.12;
-            const ty = fy + Math.cos(nt * 1.1 + ji * 1.4) * bh * 0.10;
+            const tx = pvpActive
+              ? pvpX + Math.sin(nt * 5.2 + ji * 1.2) * bw * 0.018
+              : fx + Math.sin(nt * 1.3 + ji * 1.1) * bw * 0.12;
+            const ty = pvpActive
+              ? pvpY + Math.cos(nt * 4.8 + ji * 1.4) * bh * 0.015
+              : fy + Math.cos(nt * 1.1 + ji * 1.4) * bh * 0.10;
             const ang = Math.atan2(ty - jy, tx - jx);
             const dist = Math.hypot(tx - jx, ty - jy);
-            const sp = 0.14;
+            const sp = pvpActive ? 0.11 : 0.14;
+            const rgb = pvpActive ? pvpSpotRgb[ji % pvpSpotRgb.length] : "254,240,138";
             const jg = ctx2d.createLinearGradient(jx, jy, tx, ty);
-            jg.addColorStop(0, `rgba(255, 251, 235, ${0.30 + beat * 0.22})`);
-            jg.addColorStop(0.6, "rgba(254, 240, 138, 0.08)");
-            jg.addColorStop(1, "rgba(254, 240, 138, 0)");
+            jg.addColorStop(0, `rgba(${rgb}, ${pvpActive ? (0.48 + beat * 0.28) : (0.30 + beat * 0.22)})`);
+            jg.addColorStop(0.65, `rgba(${rgb}, ${pvpActive ? 0.22 : 0.08})`);
+            jg.addColorStop(1, `rgba(${rgb}, 0)`);
             ctx2d.fillStyle = jg;
             ctx2d.beginPath();
             ctx2d.moveTo(jx, jy);
@@ -590,13 +609,24 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
             ctx2d.lineTo(jx + Math.cos(ang + sp) * dist, jy + Math.sin(ang + sp) * dist);
             ctx2d.closePath();
             ctx2d.fill();
-            const br = Math.max(4, bw * 0.025);
+            const br = Math.max(4, bw * (pvpActive ? 0.030 : 0.025));
             const bg = ctx2d.createRadialGradient(jx, jy, 0.5, jx, jy, br);
-            bg.addColorStop(0, "rgba(255,255,255,0.92)");
-            bg.addColorStop(1, "rgba(254,240,138,0)");
+            bg.addColorStop(0, "rgba(255,255,255,0.95)");
+            bg.addColorStop(1, `rgba(${rgb},0)`);
             ctx2d.fillStyle = bg;
             ctx2d.beginPath(); ctx2d.arc(jx, jy, br, 0, Math.PI * 2); ctx2d.fill();
           });
+          // PvP 교전 중심 바닥 칼라 스포트라이트 링!
+          if (pvpActive) {
+            const sr = Math.max(22, bw * (0.085 + beat * 0.025));
+            const sg = ctx2d.createRadialGradient(pvpX, pvpY, 2, pvpX, pvpY, sr);
+            sg.addColorStop(0, `rgba(255,255,255,${0.42 + beat * 0.2})`);
+            sg.addColorStop(0.42, `rgba(232,121,249,${0.38 + beat * 0.2})`);
+            sg.addColorStop(0.75, `rgba(34,211,238,${0.25 + beat * 0.15})`);
+            sg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx2d.fillStyle = sg;
+            ctx2d.beginPath(); ctx2d.arc(pvpX, pvpY, sr, 0, Math.PI * 2); ctx2d.fill();
+          }
         }
       } catch (_) {}
     }
@@ -652,7 +682,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     }
     // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 + DJ LED 쇼
     if (showClubShow) {
-      drawMapNightclubShow(c, W, H, clubLit?.mode || "all", clubLit?.beat || 0, clubLit?.freq || null);
+      drawMapNightclubShow(c, W, H, clubLit?.mode || "all", clubLit?.beat || 0, clubLit?.freq || null, clubLit?.pvpSpot || null);
     }
 
     if (weather.kind === "rain" || weather.kind === "storm") {
