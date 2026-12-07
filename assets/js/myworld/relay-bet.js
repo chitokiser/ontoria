@@ -1,11 +1,14 @@
 // ============================================================
-// 🏟️ 몬스터 이어달리기 응원 경기장 (적용자: Claude · v0.208)
-//  - 영주가 💎마정석 500개로 자기 영지에 경기장 개최 → 활성화 시 10분마다 경기
+// 🏟️ 종합 스타디움: 몬스터 이어달리기(10분) + 마이월드 사커리그(1시간) (v0.235)
+//  - 영주가 💎마정석 500,000개로 자기 영지에 종합 경기장 개최 (이어달리기 + 사커 공용)
 //  - 몬스터 4마리 × 4팀 이어달리기 (400m · 100m씩 4구간) · 반칙 난무(바나나·다리 걸기·지름길·도핑·깨물기…)
 //  - 응원: 다음 경기 시작 1분 전까지 💎 마정석(v0.227~, 이전엔 골드) · 파리뮤추얼(제로섬) 배당 · 영주 세금 10% · 적중자 없으면 상금 이월
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
+import { initSoccerLeague } from "./soccer-bet.js?v=0.235";
+
+const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
 // ---------- MD5 (서버 md5()와 같은 결과) ----------
 function md5(str) {
@@ -359,6 +362,8 @@ export function initRelayStadium(ctx) {
   let stadiums = [];
   const stadiumMarkers = new Map();
   let openStadium = null;
+  let activeTab = "relay"; // "relay" | "soccer" (v0.235)
+  let soccerApi = null;
   let modalTimer = null;
   let rafId = 0;
   const simCache = new Map();
@@ -684,14 +689,26 @@ export function initRelayStadium(ctx) {
         응원 마감 뒤 1분은 <strong>📣 함성 타임</strong> — 응원하는 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
         경기 시작 1분 전까지 이길 팀을 <strong>💎 마정석</strong>으로 응원하면, 맞힌 사람들이 응원 마정석(세금 10% 제외)을 응원한 개수 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
         ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 💎${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
-        ${myStadium ? "" : `<div class="info-box"><strong>👑 경기장 개최 (영주 전용)</strong><br><small>내 영지 안에서 💎마정석 500개로 경기장을 세웁니다(1인 1개). 경기마다 응원 마정석의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
-          <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= 500 ? "" : "disabled"}>🏟️ 여기에 경기장 개최 (💎 ${stones}/500)</button>
+        ${myStadium ? "" : `<div class="info-box"><strong>👑 종합 스타디움 개최 (영주 전용 · 이어달리기 + 사커리그 공용)</strong><br><small>내 영지 안에서 💎마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개로 경기장을 세웁니다(1인 1개). 이어달리기(10분)와 사커리그(1시간) 응원 마정석의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
+          <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= STADIUM_HOST_STONE_COST ? "" : "disabled"}>🏟️ 여기에 종합 경기장 개최 (💎 ${stones.toLocaleString()}/${STADIUM_HOST_STONE_COST.toLocaleString()})</button>
           ${canHost ? "" : `<small style="color:#fca5a5;display:block;margin-top:4px;">내 영지 칸 안에 서 있어야 개최할 수 있습니다.</small>`}</div>`}`;
       body.querySelectorAll("[data-open-stadium]").forEach((b) => { b.onclick = () => openRelayModal(b.dataset.openStadium); });
       const hb = $("relayHostBtn");
       if (hb) hb.onclick = hostStadium;
       return;
     }
+    const tabBarHtml = `<div class="stadium-tabs">
+      <button type="button" class="st-tab${activeTab === "relay" ? " on" : ""}" data-st-tab="relay">🏃 이어달리기 (10분)</button>
+      <button type="button" class="st-tab${activeTab === "soccer" ? " on" : ""}" data-st-tab="soccer">⚽ 사커리그 (1시간)</button>
+    </div>`;
+    if (activeTab === "soccer" && soccerApi) {
+      await soccerApi.renderSoccerModal(st, body, tabBarHtml);
+      body.querySelectorAll("[data-st-tab]").forEach((b) => {
+        b.onclick = () => { activeTab = b.dataset.stTab; renderModal(); };
+      });
+      return;
+    }
+    soccerApi?.stopCanvas();
     const nxt = nextRaceNo(ns);
     const cur = currentRaceNo(ns);
     const curStart = raceStartSec(cur);
@@ -721,6 +738,7 @@ export function initRelayStadium(ctx) {
       return `<span style="color:${t.color};font-weight:900;">${t.emoji} ${o ? `×${o.toFixed(2)}${o >= 5 ? "🔥" : ""}` : "—"}</span>`;
     }).join(" · ");
     body.innerHTML = `
+      ${tabBarHtml}
       <div class="relay-top">
         <div><strong>🏟️ ${escapeHtml(st.name)}</strong><br><small>영주 ${escapeHtml(st.owner_name)} · 세금 10% · ${st.active ? "🟢 10분마다 경기" : "⚫ 휴업 중"}</small></div>
         <div class="relay-jack">💰 이월 상금<br><b>💎${Number(st.jackpot || 0).toLocaleString()}</b></div>
@@ -743,6 +761,9 @@ export function initRelayStadium(ctx) {
       <div class="relay-teams">${teams.map((t) => teamCardHtml(t, pools, totalPool, st.jackpot, mine, canBet, isOddsLocked, st.id, showRace)).join("")}</div>
       ${hist.length ? `<div class="info-box"><strong>최근 결과</strong><div class="relay-hist">${hist.map((h) => `<span title="응원 ${Number(h.pool).toLocaleString()}">#${h.race_no % 10000} ${TEAM_EMOJI[h.winner]}${h.winners ? "" : " (이월)"}</span>`).join("")}</div></div>` : ""}
       <small style="color:#94a3b8;display:block;">※ 우승팀은 팀 전력·📣함성 열기와 서버 비밀 추첨값으로 출발 직전에 결정되고(응원 마감 전엔 아무도 알 수 없음), 반칙은 연출입니다. 🏦 시스템 응원은 이월 상금으로만 하며 세금이 없고, 시스템 몫은 다음 경기 상금으로 다시 이월됩니다. 💎 마정석 1회 1~1,000개 · 경기당 1인 최대 3,000개.</small>`;
+    body.querySelectorAll("[data-st-tab]").forEach((b) => {
+      b.onclick = () => { activeTab = b.dataset.stTab; renderModal(); };
+    });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => {
       b.onclick = () => {
         const tIdx = Number(b.dataset.team);
@@ -823,8 +844,8 @@ export function initRelayStadium(ctx) {
   async function hostStadium() {
     const terr = state.territories[ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key];
     if (!terr || terr.ownerId !== state.userId) return ctx.notifyError("내 영지 안에서만 경기장을 개최할 수 있습니다.");
-    if ((state.player?.consumables?.magicStone || 0) < 500) return ctx.notifyError("💎 마정석 500개가 필요합니다.");
-    if (!window.confirm("💎 마정석 500개로 이 자리에 몬스터 이어달리기 경기장을 개최할까요? (1인 1경기장)")) return;
+    if ((state.player?.consumables?.magicStone || 0) < STADIUM_HOST_STONE_COST) return ctx.notifyError(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개가 필요합니다.`);
+    if (!window.confirm(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개로 이 자리에 종합 스타디움(이어달리기 + 사커리그)을 개최할까요? (1인 1경기장)`)) return;
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
     const { data, error } = await s.rpc("myworld_relay_open", { p_tile_key: terr.tileKey || ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key, p_lat: state.pos.lat, p_lng: state.pos.lng, p_name: null });
@@ -832,10 +853,10 @@ export function initRelayStadium(ctx) {
       const m = { not_lord: "이 영지의 영주가 아닙니다(서버 기준).", already: "이미 경기장을 갖고 있습니다." };
       return ctx.notifyError(`🏟️ 개최 실패: ${m[data?.error] || error?.message || "서버 오류"}`);
     }
-    state.player.consumables.magicStone -= 500;
+    state.player.consumables.magicStone -= STADIUM_HOST_STONE_COST;
     ctx.SFX.enchantOk();
-    ctx.launchEnchantFireworks("🏟️ 몬스터 이어달리기 경기장 개최!");
-    ctx.showBanner("🏟️ 경기장이 문을 열었습니다! 10분마다 경기가 열리고, 응원 💎 마정석의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
+    ctx.launchEnchantFireworks("🏟️ 종합 스타디움 (이어달리기 · 사커) 개최!");
+    ctx.showBanner("🏟️ 종합 스타디움이 문을 열었습니다! 이어달리기(10분)·사커리그(1시간) 응원 💎 마정석의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     await loadStadiums();
@@ -985,7 +1006,11 @@ export function initRelayStadium(ctx) {
     let oddsTick = 0;
     let oddsFetching = false;
     modalTimer = setInterval(() => {
-      if (!$("relayModal")?.classList.contains("open")) { clearInterval(modalTimer); cancelAnimationFrame(rafId); return; }
+      if (!$("relayModal")?.classList.contains("open")) { clearInterval(modalTimer); cancelAnimationFrame(rafId); soccerApi?.stopCanvas(); return; }
+      if (activeTab === "soccer") {
+        soccerApi?.tickTimer();
+        return;
+      }
       const ns = nowSec();
       const nxt = nextRaceNo(ns);
       const phase = `${nxt}:${ns - raceStartSec(nxt - 1) < RACE_RUN_LOCK ? "live" : raceStartSec(nxt) - 60 - ns > 0 ? "bet" : "closed"}`;
@@ -1061,13 +1086,23 @@ export function initRelayStadium(ctx) {
     // 트랙 (붉은 우레탄) + 레인
     add(L.polygon([ringPts(st, 3.75), ringPts(st, -0.75)], { ...P, stroke: false, fillColor: "#b4432a", fillOpacity: 0.95 }));
     for (let ln = -0.5; ln <= 3.5; ln += 1) add(L.polyline(ringPts(st, ln), { ...P, color: "#fff", weight: ln === -0.5 || ln === 3.5 ? 2.6 : 1.3, opacity: 0.92 }));
-    // 잔디 (줄무늬) + 필드 라인 + 센터 서클
-    add(L.polygon(ringPts(st, -0.8), { ...P, stroke: false, fillColor: "#16a34a", fillOpacity: 0.95 }));
-    for (let k = -5; k <= 5; k += 2) add(L.polygon([geoOff(st, k * 12 - 6, -40), geoOff(st, k * 12 + 6, -40), geoOff(st, k * 12 + 6, 40), geoOff(st, k * 12 - 6, 40)], { ...P, stroke: false, fillColor: "#22c55e", fillOpacity: 0.55 }));
-    add(L.polygon([geoOff(st, -62, -28), geoOff(st, 62, -28), geoOff(st, 62, 28), geoOff(st, -62, 28)], { ...P, color: "#ffffff", weight: 1.6, opacity: 0.7, fill: false }));
-    add(L.polyline([geoOff(st, 0, -28), geoOff(st, 0, 28)], { ...P, color: "#ffffff", weight: 1.6, opacity: 0.7 }));
-    add(L.circle([st.lat, st.lng], { ...P, radius: 10, color: "#ffffff", weight: 1.6, opacity: 0.7, fill: false }));
-    add(L.marker([st.lat, st.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-logo">🏟️ ONETORIA<br><small>MONSTER RELAY</small></div>`, iconSize: [120, 34], iconAnchor: [60, 17] }) }));
+    // 잔디 (줄무늬) + 업그레이드된 정규 축구장 피치 (페널티 박스 · 골 에어리어 · 골대 · 센터 서클) (v0.235)
+    add(L.polygon(ringPts(st, -0.8), { ...P, stroke: false, fillColor: "#15803d", fillOpacity: 0.96 }));
+    for (let k = -5; k <= 5; k += 2) add(L.polygon([geoOff(st, k * 12 - 6, -38), geoOff(st, k * 12 + 6, -38), geoOff(st, k * 12 + 6, 38), geoOff(st, k * 12 - 6, 38)], { ...P, stroke: false, fillColor: "#22c55e", fillOpacity: 0.52 }));
+    // 축구장 외곽 터치라인 & 하프라인 & 센터 서클 + 센터 스폿
+    add(L.polygon([geoOff(st, -62, -28), geoOff(st, 62, -28), geoOff(st, 62, 28), geoOff(st, -62, 28)], { ...P, color: "#ffffff", weight: 2.2, opacity: 0.9, fill: false }));
+    add(L.polyline([geoOff(st, 0, -28), geoOff(st, 0, 28)], { ...P, color: "#ffffff", weight: 2.0, opacity: 0.88 }));
+    add(L.circle([st.lat, st.lng], { ...P, radius: 10, color: "#ffffff", weight: 2.0, opacity: 0.88, fill: false }));
+    add(L.circle([st.lat, st.lng], { ...P, radius: 1.4, color: "#ffffff", fillColor: "#ffffff", fillOpacity: 0.95 }));
+    // 좌/우 페널티 박스 · 골 에어리어 · 페널티 스폿 · 백색 골대(네트)
+    [-1, 1].forEach((side) => {
+      const gx = side * 62;
+      add(L.polygon([geoOff(st, gx, -17), geoOff(st, gx - side * 16, -17), geoOff(st, gx - side * 16, 17), geoOff(st, gx, 17)], { ...P, color: "#ffffff", weight: 1.8, opacity: 0.85, fill: false }));
+      add(L.polygon([geoOff(st, gx, -8), geoOff(st, gx - side * 6, -8), geoOff(st, gx - side * 6, 8), geoOff(st, gx, 8)], { ...P, color: "#ffffff", weight: 1.5, opacity: 0.85, fill: false }));
+      add(L.circle(geoOff(st, gx - side * 11, 0), { ...P, radius: 1.1, color: "#ffffff", fillColor: "#ffffff", fillOpacity: 0.9 }));
+      add(L.polygon([geoOff(st, gx, -5.5), geoOff(st, gx + side * 4.2, -5.5), geoOff(st, gx + side * 4.2, 5.5), geoOff(st, gx, 5.5)], { ...P, color: "#f8fafc", weight: 2.2, opacity: 0.95, fillColor: "#e2e8f0", fillOpacity: 0.32 }));
+    });
+    add(L.marker([st.lat, st.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-logo">🏟️ ONETORIA<br><small>RELAY · SOCCER</small></div>`, iconSize: [120, 34], iconAnchor: [60, 17] }) }));
     // 바통 구역 (노란 띠)
     [100, 200, 300].forEach((d) => {
       const outer = [], inner = [];
@@ -1608,8 +1643,13 @@ export function initRelayStadium(ctx) {
     if (nearest) openRelayModal(nearest);
   };
 
+  soccerApi = initSoccerLeague(ctx, {
+    getStadiums: () => stadiums,
+    rerenderModal: () => renderModal()
+  });
+
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);
-  if ($("relayCloseBtn")) $("relayCloseBtn").onclick = () => { $("relayModal")?.classList.remove("open"); cancelAnimationFrame(rafId); };
+  if ($("relayCloseBtn")) $("relayCloseBtn").onclick = () => { $("relayModal")?.classList.remove("open"); cancelAnimationFrame(rafId); soccerApi?.stopCanvas(); };
   // 주기: 경기장 목록 2분 · 배당/세금 수령 1분
   // 캐시된 경기장 바로 표시 → 서버 목록 읽기 (실패하면 8초마다 · 성공 후 1분마다 · 300m 넘게 이동/워프 시 즉시)
   setTimeout(() => { try { renderStadiumMarkers(); } catch (_) {} loadStadiums(); }, 1500);
