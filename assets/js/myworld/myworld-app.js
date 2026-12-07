@@ -3986,8 +3986,9 @@ export function initMyWorld() {
         ? `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.55);color:#fef08a;font-weight:800;">✨ 성당의 축복 적용 중! 남은 시간 ${Math.floor(blessLeftSec / 60)}분 ${String(blessLeftSec % 60).padStart(2, "0")}초 (공격력·방어력 ×1.2)</div>`
         : "";
       const taxGold = Math.floor(CATHEDRAL_DONATE_GOLD * CATHEDRAL_TAX_RATE);
+      const safeOwnerName = String(terr?.ownerName || "영주").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       infoHtml = `
-        <div><strong>⛪ 대성당 (${escapeHtml(terr?.ownerName || "영주")} 영지 성소)</strong></div>
+        <div><strong>⛪ 대성당 (${safeOwnerName} 영지 성소)</strong></div>
         <div style="margin-top:4px;">• <strong>🙏 성당 축복 기부:</strong> <strong style="color:#fde047;">${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드</strong> 기부 시 <strong>5분간 공격력 · 방어력 ×1.2 증가</strong> + 황금 축복 오라 발동!</div>
         <div>• <strong>🏛️ 영지 세금(10%):</strong> 기부 수익의 10%(<strong style="color:#6ee7b7;">${taxGold.toLocaleString()} 골드</strong>)를 성당 영주가 획득합니다.</div>
         ${isMineCath ? `<div>• <strong>💀 바르칸 군주 소환:</strong> 5일에 1회 소환 가능 (💎800 · 입장료 16,000 골드)</div>` : ""}
