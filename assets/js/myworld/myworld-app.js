@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.274";
+import { initColosseumNightclub } from "./nightclub.js?v=0.275";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -7885,17 +7885,17 @@ export function initMyWorld() {
         state.player.sailing = false;
         state.pos.anim = "die";
         lastPlayerVisualMode = "dead";
-        // 🪩 콜로세움 나이트클럽 내부 PvP 패배 시 클럽 바깥으로 강제 퇴장 (재입장 시 💎50 다시 결제 필수! v0.270)
+        // 🪩 콜로세움 나이트클럽 내부 PvP 패배: 5패 누적 시에만 클럽 바깥으로 자동 퇴장 (v0.275)
         const clubHere = getNightclubAt(state.pos.lat, state.pos.lng, 12);
         if (clubHere) {
-          const outLat = clubHere.lat - (104 / 111320) * 1.32;
-          const outLng = clubHere.lng;
-          state.pos.lat = outLat;
-          state.pos.lng = outLng;
-          try { if (playerMarker) playerMarker.setLatLng([outLat, outLng]); } catch (_) {}
-          nightclubApi?.evictOnDefeat?.(clubHere.tileKey);
-          showBanner("💥 콜로세움 PvP에서 패배해 클럽 바깥으로 강제 퇴장되었습니다! 재입장하려면 💎50 마정석이 필요합니다.", 6500);
-          syncLiveMultiplayerPresence(true);
+          nightclubApi?.evictOnDefeat?.(clubHere.tileKey, () => {
+            const outLat = clubHere.lat - (104 / 111320) * 1.32;
+            const outLng = clubHere.lng;
+            state.pos.lat = outLat;
+            state.pos.lng = outLng;
+            try { if (playerMarker) playerMarker.setLatLng([outLat, outLng]); } catch (_) {}
+            syncLiveMultiplayerPresence(true);
+          });
         }
         try { if (playerMarker) playerMarker.setIcon(buildPlayerIcon()); } catch (_) {}
       }

@@ -708,6 +708,7 @@ export function initColosseumNightclub(ctx) {
                 <strong style="color:#fde047;">⚔️ 내 클럽 스탯 (전원 기본 동일)</strong>
                 <div style="font-size:12px;color:#e2e8f0;">공격력 <b style="color:#fb7185;">${myAtk.toLocaleString()}</b> · 방어력 <b style="color:#60a5fa;">${myDef.toLocaleString()}</b> · 🍸 <b>${myDrinks}/${NIGHTCLUB_MAX_DRINKS}잔</b></div>
                 <div style="font-size:11px;color:#6ee7b7;">🔥 현재 <b>${myStreak}연승</b> · 다음 승리 상금: 자금풀의 <b>${nextRewardPct}%</b> (💎${Math.floor(Number(club.prize_pool || 0) * nextRewardPct / 100).toLocaleString()})</div>
+                <div style="font-size:11px;color:#fda4af;">❤️ 남은 기회: <b>${Math.max(0, 5 - Number(me.session_losses || 0))}/5</b> <small>(5패 시 자동 퇴장 · 재입장 💎${NIGHTCLUB_ENTRY_STONES})</small></div>
               </div>
               <button class="m-mini" id="ncDrinkBtn" type="button" style="background:rgba(244,63,94,0.22);border-color:#fb7185;color:#ffe4e6;font-weight:900;" ${myDrinks >= NIGHTCLUB_MAX_DRINKS ? "disabled" : ""}>
                 🍸 술 한 잔 (1,000골드)<br><small>공+15% · 방-10%</small>
@@ -1218,19 +1219,32 @@ export function initColosseumNightclub(ctx) {
     } catch (_) {}
   }
 
-  function evictOnDefeat(tileKey) {
-    stopDjAudio();
+  async function evictOnDefeat(tileKey, onForceEvictCb = null) {
     const tk = tileKey || activeTileKey || clubData?.club?.tile_key;
-    if (clubData && (!tk || activeTileKey === tk || clubData?.club?.tile_key === tk)) {
-      clubData.me = null;
+    const sb = getSupabase?.();
+    if (!sb || !tk) return;
+    try {
+      const { data: r } = await sb.rpc("myworld_nightclub_evict_self", { p_tile_key: tk });
+      const losses = Number(r?.session_losses || 1);
+      const evicted = Boolean(r?.evicted || losses >= 5);
+      if (evicted) {
+        stopDjAudio();
+        if (clubData && (!tk || activeTileKey === tk || clubData?.club?.tile_key === tk)) {
+          clubData.me = null;
+        }
+        onForceEvictCb?.();
+        showBanner("💥 콜로세움 PvP 5패 달성! 클럽 바깥으로 자동 퇴장되었습니다. 재입장하려면 💎50 마정석이 필요합니다.", 6500);
+      } else {
+        if (clubData?.me) {
+          clubData.me.win_streak = 0;
+          clubData.me.session_losses = losses;
+        }
+        showBanner(`💥 콜로세움 PvP 패배 (${losses}/5패 · 남은 기회 ${Math.max(0, 5 - losses)}회 · 5패 시 자동 퇴장)`, 5000);
+      }
       if ($("nightclubModal")?.classList.contains("open")) {
         refreshAndRender();
       }
-    }
-    const sb = getSupabase?.();
-    if (sb && tk) {
-      sb.rpc("myworld_nightclub_evict_self", { p_tile_key: tk }).then(null, () => {});
-    }
+    } catch (_) {}
   }
 
   return {
