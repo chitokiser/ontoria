@@ -2,9 +2,9 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.271";
-import { initWeatherFx } from "./weather-fx.js?v=0.282";
-import { initColosseumNightclub } from "./nightclub.js?v=0.281";
+import { initRelayStadium } from "./relay-bet.js?v=0.288";
+import { initWeatherFx } from "./weather-fx.js?v=0.283";
+import { initColosseumNightclub } from "./nightclub.js?v=0.282";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -110,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.259";
+} from "./territory-engine.js?v=0.288";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5013,7 +5013,7 @@ export function initMyWorld() {
   function onGoldGoblinCaught(m) {
     const gold = 2000 + Math.floor(Math.random() * 2001);
     const stones = 1 + (Math.random() < 0.35 ? 1 : 0); // 💎 마정석은 귀하게: 1~2개
-    const bonusScroll = Math.random() < 0.05 ? 1 : 0; // ✨보호 주문서는 희귀: 5%
+    const bonusScroll = Math.random() < 0.005 ? 1 : 0; // ✨보호 주문서는 초희귀: 0.5% (v0.288 1/10 조정)
     creditGp(gold, "myworld_gold_goblin", "황금 고블린 처치");
     if (!state.player.consumables) state.player.consumables = {};
     state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stones;
@@ -5291,7 +5291,7 @@ export function initMyWorld() {
     if (r < 0.68) return { kind: "cons", key: "soulshot", qty: 20 };
     if (r < 0.8) return { kind: "cons", key: "arrow", qty: 20 };
     if (r < 0.9) return { kind: "cons", key: "weaponScroll", qty: 1 };
-    if (r < 0.98) return { kind: "cons", key: "armorScroll", qty: 1 };
+    if (r < 0.998) return { kind: "cons", key: "armorScroll", qty: 1 };
     return { kind: "cons", key: "mapFragment", qty: 1 };
   }
 
@@ -5381,7 +5381,7 @@ export function initMyWorld() {
     const instant = Math.round(jackpot * 0.6);
     const pile = jackpot - instant;
     const stones = 1 + (Math.random() < 0.35 ? 1 : 0); // 💎 마정석은 귀하게
-    const bonusScroll = Math.random() < 0.04 ? 1 : 0; // ✨ 보호 주문서는 희귀
+    const bonusScroll = Math.random() < 0.004 ? 1 : 0; // ✨ 보호 주문서는 초희귀: 0.4% (v0.288 1/10 조정)
     creditGp(instant, "myworld_treasure_cart", "보물 수레 털기");
     const drops = [];
     const n = 4;
@@ -5426,7 +5426,7 @@ export function initMyWorld() {
   //  - 보상: 골드 3,000~7,000(+멀리서 시작할수록 보너스) · 물약·마법서 · 💎45% 1개 · ✨3% · 8% 전설의 보물(골드 ×2.5)
   //  - 진행 상태는 missionState.treasureMap(서버 extra_state)에 저장 → 다른 기기에서도 이어서 찾기
   // ============================================================
-  const TMAP_DROP_CHANCE = 0.03;
+  const TMAP_DROP_CHANCE = 0.003;
   const TMAP_MAX_HOLD = 5;
   const TMAP_DIG_RADIUS_M = 22;
   const TMAP_DIG_MS = 2800;
@@ -5694,7 +5694,7 @@ export function initMyWorld() {
     let gold = 3000 + Math.floor(Math.random() * 4001) + distBonus;
     if (legendary) gold = Math.round(gold * 2.5);
     const stones = Math.random() < 0.45 ? 1 : 0; // 💎 마정석은 귀하게
-    const scroll = Math.random() < 0.03 ? 1 : 0; // ✨ 보호 주문서는 희귀
+    const scroll = Math.random() < 0.003 ? 1 : 0; // ✨ 보호 주문서는 초희귀: 0.3% (v0.288 1/10 조정)
     setTimeout(() => {
       creditGp(gold, "myworld_treasure_map", legendary ? "전설의 보물 발굴" : "보물 지도 발굴");
       const drops = [
@@ -7119,8 +7119,8 @@ export function initMyWorld() {
       }, 3500);
     }
 
-    if (m.crisisKind) { onCrisisMonsterKilled(m); if (m.crisisKind !== "rat") maybeDropTreasureMap(m, 0.06); }
-    else if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.25); }
+    if (m.crisisKind) { onCrisisMonsterKilled(m); if (m.crisisKind !== "rat") maybeDropTreasureMap(m, 0.006); }
+    else if (m.goldGoblin) { onGoldGoblinCaught(m); maybeDropTreasureMap(m, 0.025); }
     else if (m.isClubCarriage) {
       const clubObj = (state.structures || []).find((s) => s && s.type === "NIGHTCLUB" && s.tileKey === m.clubTileKey) || getNightclubAt(m.lat, m.lng, 25);
       const bonusDrops = [];
@@ -7130,7 +7130,7 @@ export function initMyWorld() {
       SFX.enchantOk();
       launchEnchantFireworks("🪩🛒 클럽 황금 보물마차 격파!! 무대 바닥에 보물이 쏟아졌습니다!! ✨");
     }
-    else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.4); }
+    else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.04); }
     else if (!m.isClubMonster) { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
@@ -10159,7 +10159,7 @@ export function initMyWorld() {
           <div>💎 마정석: <strong style="color:#67e8f9;">${p.consumables.magicStone || 0}개</strong> · ✨ 보호 주문서: <strong style="color:#c084fc;">${p.consumables.protectScroll || 0}장</strong></div>
           <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);font-size:0.73rem;color:#bae6fd;line-height:1.45;">
             ⚔️ <strong>필드 사냥 전용 희귀 드롭 (상점 판매 불가 · 유저 거래소 거래 가능):</strong><br>
-            • 💎 마정석: <strong>T3 이상</strong> (5% / 10% / 15%) · 📜 무기/갑옷 마법서: <strong>T5 이상</strong> (5% / 10% / 15%) · ✨ 보호 주문서: <strong>T8 이상</strong> (5% / 10% / 15%)
+            • 💎 마정석: <strong>T3 이상</strong> (5% / 10% / 15%) · 📜 무기/갑옷 마법서: <strong>T5 이상</strong> (5% / 10% / 15%) · ✨ 보호 주문서: <strong>T8 이상</strong> (0.5% / 1% / 1.5%)
           </div>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.78rem;cursor:pointer;">
             <input type="checkbox" id="useProtectChk" ${(state.useProtectPref ?? true) ? "checked" : ""} /> 실패 시 <strong>장비 파괴(증발)</strong> 방지 — <strong>강화는 +0으로 초기화</strong> (보호서 1장 소모 · 안전 구간 미소모)

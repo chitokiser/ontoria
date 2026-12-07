@@ -214,7 +214,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
   }, 1500);
 
   // ---------- 🌙 밤 모드: 주변 암전 + 유저 반경 100m 시야 + 경기장 4코너 서치라이트 조명 (v0.256) ----------
-  function drawNightLighting(ctx2d, W, H) {
+  function drawNightLighting(ctx2d, W, H, clubOpen = false) {
     // 1) 전체 야간 어둠 덮기
     ctx2d.save();
     ctx2d.fillStyle = "rgba(2, 6, 23, 0.87)";
@@ -307,9 +307,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
-    // 🪩 콜로세움 나이트클럽 경기장 사이즈(±185m × ±104m) 밝은 시야 컷아웃 + 정밀 매칭 조명 (v0.259)
+    // 🪩 콜로세움 나이트클럽 경기장 사이즈(±185m × ±104m) 밝은 시야 컷아웃 (오픈 시에만 점등 · v0.287)
     const visibleClubs = [];
-    const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
+    const clubs = clubOpen && typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
     if (map && clubs.length) {
       for (const cl of clubs) {
         if (!cl || !Number.isFinite(cl.lat) || !Number.isFinite(cl.lng)) continue;
@@ -667,8 +667,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     const isNight = weather.phase === "night";
     const hasParticles = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
     const clubLit = typeof getNightclubLighting === "function" ? getNightclubLighting() : { open: false, mode: "all" };
+    const clubOpen = Boolean(clubLit?.open);
     const hasClubs = typeof getNightclubs === "function" && (getNightclubs() || []).length > 0;
-    const showClubShow = hasClubs && (isNight || clubLit?.open);
+    const showClubShow = hasClubs && clubOpen;
     if (!enabled || (!isNight && !hasParticles && !showClubShow)) {
       rafId = 0;
       return;
@@ -680,9 +681,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     const W = cv.width, H = cv.height;
     c.clearRect(0, 0, W, H);
 
-    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등
+    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등 (클럽은 오픈 시에만 점등)
     if (isNight) {
-      drawNightLighting(c, W, H);
+      drawNightLighting(c, W, H, clubOpen);
     }
     // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 + DJ LED 쇼
     if (showClubShow) {

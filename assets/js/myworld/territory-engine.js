@@ -527,9 +527,9 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
     if (Math.random() < scrollProb) drops.weaponScrolls = 1;
     if (Math.random() < scrollProb) drops.armorScrolls = 1;
   }
-  // 5) ✨ 인챈트 보호 주문서 (상점 판매 불가 · 오직 필드 T8 이상 몬스터 사냥 전용): 티어 비례 5% / 10% / 15%
+  // 5) ✨ 인챈트 보호 주문서 (상점 판매 불가 · 오직 필드 T8 이상 몬스터 사냥 전용): 티어 비례 0.5% / 1% / 1.5% (v0.288 1/10 조정)
   if (t >= 8) {
-    const protectProb = t >= 11 ? 0.15 : t >= 9 ? 0.10 : 0.05;
+    const protectProb = t >= 11 ? 0.015 : t >= 9 ? 0.01 : 0.005;
     if (Math.random() < protectProb) drops.protectScrolls = 1;
   }
   // 6) 장비 드롭 (v0.252): 상위 티어(희귀·영웅·전설)일수록 드롭 확률을 대폭 낮춰 희소성·경제 밸런스 유지

@@ -789,7 +789,10 @@ export function initColosseumNightclub(ctx) {
         adminForceOpen = false;
         try { await sb.rpc("myworld_nightclub_set_open", { p_tile_key: activeTileKey, p_open: false }); } catch (_) {}
         stopDjAudio();
-        if (clubData) clubData.me = null;
+        if (clubData) {
+          clubData.me = null;
+          if (clubData.club) clubData.club.force_open = false;
+        }
         clearMapClubProps();
         $("nightclubModal")?.classList.remove("open");
         updateLiveWarpPill(null);
@@ -1137,7 +1140,13 @@ export function initColosseumNightclub(ctx) {
       const { data } = await sb.rpc("myworld_nightclubs_global_list");
       const clubs = data?.clubs || [];
       const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
+      const wasOpen = Boolean(latestOpenClub);
+      if (!openClub) {
+        adminForceOpen = false;
+        if (clubData?.club) clubData.club.force_open = false;
+      }
       updateLiveWarpPill(openClub);
+      if (wasOpen !== Boolean(openClub)) refreshLighting?.();
       // 🌙 클럽 영업(또는 관리자 테스트)이 종료되었는데 유저가 클럽 안에 남아 있으면 즉시 자기 영지 수도로 자동 워프! (v0.281)
       if (state.player?.created && isPlayerInsideAnyClub?.()) {
         const lat = state.pos?.lat, lng = state.pos?.lng;
@@ -1335,7 +1344,7 @@ export function initColosseumNightclub(ctx) {
     isEntered: (tileKey) => Boolean(clubData?.me && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)),
     getMyDrinks: () => Number(clubData?.me?.drinks || 0),
     getGuestDrinks: (uid) => Number((clubData?.guests || []).find((g) => g.user_id === uid)?.drinks || 0),
-    isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open),
+    isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open || latestOpenClub?.force_open),
     getLightMode: () => lightMode,
     stop: () => { stopDjAudio(); clearMapClubProps(); }
   };
