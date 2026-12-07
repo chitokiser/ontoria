@@ -56,31 +56,115 @@ export function initColosseumNightclub(ctx) {
   let analyser = null;
   let freqData = null;
   let mapDjMarker = null;
+  let mapClubProps = []; // 스피커 2대 · 발키리 바텐더 2명 · 몬스터 댄서 4마리 (v0.272)
+  let currentBeatLevel = 0;
 
-  function syncMapDjMarker() {
-    if (!map || !L) return;
+  function clearMapClubProps() {
     if (mapDjMarker) {
       try { map.removeLayer(mapDjMarker); } catch (_) {}
       mapDjMarker = null;
     }
+    mapClubProps.forEach((m) => { try { map.removeLayer(m); } catch (_) {} });
+    mapClubProps = [];
+  }
+
+  function syncMapDjMarker() {
+    if (!map || !L) return;
+    clearMapClubProps();
     if (!activeStruct || !isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open)) return;
     const dLat = 104 / 111320;
     const dLng = 185 / Math.max(1000, 111320 * Math.cos((activeStruct.lat * Math.PI) / 180));
+    const toGeo = (ux, uy) => [
+      activeStruct.lat + (0.5 - uy) * 2 * dLat,
+      activeStruct.lng + (ux - 0.5) * 2 * dLng
+    ];
+
+    // 1) 우상단 DJ 부스 몬스터 DJ
     const dj = DJ_MONSTERS[djTrackIdx % DJ_MONSTERS.length];
-    // 아트워크 우상단 DJ 부스 실제 위치 (x=0.61, y=0.37)
-    const djLat = activeStruct.lat + dLat * 0.24;
-    const djLng = activeStruct.lng + dLng * 0.22;
-    mapDjMarker = L.marker([djLat, djLng], {
-      interactive: false,
-      zIndexOffset: 445,
+    mapDjMarker = L.marker(toGeo(0.61, 0.37), {
+      interactive: false, zIndexOffset: 446,
       icon: L.divIcon({
         className: "",
         html: `<div class="nc-map-dj"><img src="${dj.img}" alt="${dj.name}" /><span>🎧 ${dj.name}</span></div>`,
-        iconSize: [74, 56],
-        iconAnchor: [37, 46]
+        iconSize: [74, 56], iconAnchor: [37, 46]
       })
     }).addTo(map);
+
+    // 2) 좌·우 대형 스피커 스택 오브젝트 (음악 비트에 실시간 반응!)
+    const speakerHtml = (side) => `
+      <div class="nc-map-speaker" data-spk="${side}">
+        <svg width="34" height="44" viewBox="0 0 34 44">
+          <rect x="3" y="2" width="28" height="40" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="2"/>
+          <circle class="spk-woofer" cx="17" cy="14" r="7.5" fill="#1e293b" stroke="#22d3ee" stroke-width="2"/>
+          <circle cx="17" cy="14" r="3" fill="#fde047"/>
+          <circle class="spk-woofer" cx="17" cy="31" r="8.5" fill="#1e293b" stroke="#f43f5e" stroke-width="2.2"/>
+          <circle cx="17" cy="31" r="3.4" fill="#e879f9"/>
+        </svg>
+        <span class="spk-wave"></span>
+      </div>`;
+    [[0.51, 0.31, "L"], [0.69, 0.47, "R"]].forEach(([ux, uy, side]) => {
+      mapClubProps.push(L.marker(toGeo(ux, uy), {
+        interactive: false, zIndexOffset: 444,
+        icon: L.divIcon({ className: "", html: speakerHtml(side), iconSize: [38, 48], iconAnchor: [19, 38] })
+      }).addTo(map));
+    });
+
+    // 3) 좌측 BAR 카운터 뒤 여자 발키리 바텐더 2명!
+    const bartenderImg = "../assets/images/worldmap/valkyrie/valkyrie_idle_000.png";
+    [[0.36, 0.47, "🍸 바텐더"], [0.42, 0.43, "🍹 발키리 BAR"]].forEach(([ux, uy, lbl]) => {
+      mapClubProps.push(L.marker(toGeo(ux, uy), {
+        interactive: false, zIndexOffset: 442,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="nc-map-bartender"><img src="${bartenderImg}" alt="바텐더" /><span>${lbl}</span></div>`,
+          iconSize: [52, 54], iconAnchor: [26, 44]
+        })
+      }).addTo(map));
+    });
+
+    // 4) 무대·플로어 위 몬스터 댄서 4마리!
+    const dancers = [
+      { ux: 0.44, uy: 0.54, img: "../assets/images/worldmap/monsters/goblin/walk_000.png", name: "🕺 고블린" },
+      { ux: 0.56, uy: 0.52, img: "../assets/images/worldmap/monsters/q3d/rock_golem/walk_000.png", name: "💃 골렘" },
+      { ux: 0.46, uy: 0.63, img: "../assets/images/worldmap/monsters/q3d/cursed_miner/walk_000.png", name: "🕺 광부" },
+      { ux: 0.55, uy: 0.62, img: "../assets/images/worldmap/monsters/q3d/sloth_thief/walk_000.png", name: "💃 도적" }
+    ];
+    dancers.forEach((dn, idx) => {
+      mapClubProps.push(L.marker(toGeo(dn.ux, dn.uy), {
+        interactive: false, zIndexOffset: 441,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="nc-map-dancer" style="animation-delay:${(idx * 0.14).toFixed(2)}s;"><img src="${dn.img}" alt="${dn.name}" /><span>${dn.name}</span></div>`,
+          iconSize: [46, 50], iconAnchor: [23, 42]
+        })
+      }).addTo(map));
+    });
   }
+
+  // 음악 비트에 맞춰 스피커 진동 & DJ LED 반응 레벨 업데이트
+  function getBeatLevel() {
+    if (!djPlaying) { currentBeatLevel *= 0.85; return currentBeatLevel; }
+    if (analyser && freqData) {
+      try {
+        analyser.getByteFrequencyData(freqData);
+        const avg = (freqData[0] + freqData[1] + freqData[2] + freqData[3]) / (4 * 255);
+        currentBeatLevel = Math.min(1, avg * 1.55);
+        return currentBeatLevel;
+      } catch (_) {}
+    }
+    const t = performance.now() / 1000;
+    currentBeatLevel = Math.pow(Math.abs(Math.sin(t * Math.PI * 2.13)), 3);
+    return currentBeatLevel;
+  }
+  setInterval(() => {
+    if (!mapClubProps.length) return;
+    const b = getBeatLevel();
+    document.querySelectorAll(".nc-map-speaker").forEach((el) => {
+      const sc = 1 + b * 0.24;
+      el.style.transform = `scale(${sc.toFixed(3)})`;
+      el.classList.toggle("thump", b > 0.45);
+    });
+  }, 60);
 
   const ARENA_BG_URL = "../assets/images/worldmap/shops/colosseum_club_arena.jpg";
   const spriteCache = new Map();
@@ -880,6 +964,9 @@ export function initColosseumNightclub(ctx) {
 
     if (!me) {
       stopDjAudio();
+    } else if (isOpen && !djPlaying) {
+      // 입장 완료된 손님은 음악 자동 재생! (v0.272)
+      playDjTrack(djTrackIdx);
     }
     syncMapDjMarker();
     refreshLighting?.();
@@ -960,7 +1047,25 @@ export function initColosseumNightclub(ctx) {
       const clubs = data?.clubs || [];
       const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
       updateLiveWarpPill(openClub);
+      // 유저가 오픈된 클럽 근처에 있으면 clubData·스피커·바텐더·몬스터 댄서·입장 상태 자동 동기화 (PvP & 자동 음악 보장! v0.272)
       if (openClub && state.player?.created) {
+        const lat = state.pos?.lat, lng = state.pos?.lng;
+        const nearClub = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat - Number(openClub.lat)) < 0.004 && Math.abs(lng - Number(openClub.lng)) < 0.004;
+        if (nearClub) {
+          if (!activeStruct || activeTileKey !== openClub.tile_key) {
+            activeTileKey = openClub.tile_key;
+            activeStruct = { tileKey: openClub.tile_key, lat: Number(openClub.lat), lng: Number(openClub.lng), type: "NIGHTCLUB", ownerId: openClub.owner_id };
+          }
+          try {
+            const { data: stData } = await sb.rpc("myworld_nightclub_state", { p_tile_key: openClub.tile_key });
+            if (stData?.ok) {
+              clubData = stData;
+              if (!mapClubProps.length) syncMapDjMarker();
+              refreshLighting?.();
+              if (stData.me && !djPlaying) playDjTrack(djTrackIdx);
+            }
+          } catch (_) {}
+        }
         const dayKey = new Date().toISOString().slice(0, 10);
         const alertKey = `${openClub.id}:${dayKey}:${openClub.force_open ? "f" : "n"}`;
         if (!clubGlobalAlerted.has(alertKey)) {
@@ -1096,11 +1201,18 @@ export function initColosseumNightclub(ctx) {
     showNightclubGlobalAlert,
     recordLiveKill,
     evictOnDefeat,
+    getBeatLevel,
+    getFreqData: () => {
+      if (analyser && freqData && djPlaying) {
+        try { analyser.getByteFrequencyData(freqData); return freqData; } catch (_) {}
+      }
+      return null;
+    },
     isEntered: (tileKey) => Boolean(clubData?.me && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)),
     getMyDrinks: () => Number(clubData?.me?.drinks || 0),
     getGuestDrinks: (uid) => Number((clubData?.guests || []).find((g) => g.user_id === uid)?.drinks || 0),
     isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open),
     getLightMode: () => lightMode,
-    stop: () => { stopDjAudio(); }
+    stop: () => { stopDjAudio(); clearMapClubProps(); }
   };
 }

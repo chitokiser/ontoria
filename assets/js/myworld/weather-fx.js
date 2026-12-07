@@ -494,13 +494,13 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     }
   }
 
-  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 렌더러 (낮 강제오픈 테스트 & 밤 영업 모두 작동, v0.261)
-  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all") {
+  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 + 음악 반응 DJ 박스 LED 렌더러 (v0.272)
+  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all", beatIn = 0, freqIn = null) {
     const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
     if (!map || !clubs.length) return;
     const rect = map.getContainer().getBoundingClientRect();
     const nt = performance.now() / 1000;
-    const beat = Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
+    const beat = beatIn > 0.04 ? beatIn : Math.pow(Math.abs(Math.sin(nt * Math.PI * 2.13)), 3);
     ctx2d.save();
     ctx2d.globalCompositeOperation = "lighter";
     for (const cl of clubs) {
@@ -514,6 +514,35 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
         const bw = Math.max(40, se.x - nw.x), bh = Math.max(24, se.y - nw.y);
         if (x0 + bw < 0 || x0 > W || y0 + bh < 0 || y0 > H) continue;
         const fx = x0 + bw * 0.50, fy = y0 + bh * 0.57;
+
+        // 0) 🎛️ DJ 박스 대형 LED 스크린 & 트러스 램프 (음악 주파수·비트 실시간 반응! v0.272)
+        const ledCols = ["#22d3ee", "#e879f9", "#f43f5e", "#fde047", "#a3e635"];
+        for (let i = 0; i < 14; i++) {
+          const lvl = freqIn && freqIn.length
+            ? (freqIn[i % freqIn.length] / 255)
+            : (0.2 + 0.8 * Math.abs(Math.sin(nt * (5.5 + (i % 4)) + i * 0.7)) * (0.45 + beat * 0.55));
+          const barH = Math.max(3, bh * 0.14 * lvl);
+          const barW = Math.max(2, bw * 0.008);
+          const bx = x0 + bw * (0.555 + i * 0.0095);
+          const by = y0 + bh * (0.315 + i * 0.0055);
+          ctx2d.fillStyle = ledCols[i % ledCols.length];
+          ctx2d.globalAlpha = 0.78;
+          ctx2d.fillRect(bx, by - barH, barW, barH);
+        }
+        // DJ 박스 상단 트러스 LED 6발 스트로브
+        for (let tIdx = 0; tIdx < 6; tIdx++) {
+          const tx = x0 + bw * (0.55 + tIdx * 0.026);
+          const ty = y0 + bh * (0.22 + tIdx * 0.014);
+          const tr = Math.max(4, bw * (0.018 + beat * 0.012));
+          const tg = ctx2d.createRadialGradient(tx, ty, 0.5, tx, ty, tr);
+          tg.addColorStop(0, "#ffffff");
+          tg.addColorStop(0.45, ledCols[tIdx % ledCols.length]);
+          tg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx2d.globalAlpha = 0.65 + beat * 0.35;
+          ctx2d.fillStyle = tg;
+          ctx2d.beginPath(); ctx2d.arc(tx, ty, tr, 0, Math.PI * 2); ctx2d.fill();
+        }
+        ctx2d.globalAlpha = 1;
 
         // 1) 사이킥 (중앙 다이아몬드 플로어 + 좌측 BAR 네온)
         if (lightMode === "all" || lightMode === "psychic") {
@@ -621,9 +650,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     if (isNight) {
       drawNightLighting(c, W, H);
     }
-    // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 쇼
+    // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 + DJ LED 쇼
     if (showClubShow) {
-      drawMapNightclubShow(c, W, H, clubLit?.mode || "all");
+      drawMapNightclubShow(c, W, H, clubLit?.mode || "all", clubLit?.beat || 0, clubLit?.freq || null);
     }
 
     if (weather.kind === "rain" || weather.kind === "storm") {
