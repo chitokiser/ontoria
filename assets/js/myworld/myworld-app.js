@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
 import { initWeatherFx } from "./weather-fx.js?v=0.261";
-import { initColosseumNightclub } from "./nightclub.js?v=0.266";
+import { initColosseumNightclub } from "./nightclub.js?v=0.267";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -3821,17 +3821,14 @@ export function initMyWorld() {
     let shipState = null;
     if (s.type === "NIGHTCLUB") {
       // 경기장 사이즈(±185m × ±104m · 370m×208m 16:9) 콜로세움 나이트클럽 항시 설치!
+      // interactive: false → 바닥 클릭을 가로채지 않아 캐릭터가 클럽 내부·무대·바를 자유롭게 걸어다닐 수 있음 (v0.267)
       const dLat = 104 / 111320;
       const dLng = 185 / (111320 * Math.cos((s.lat * Math.PI) / 180));
       extraMarker = L.imageOverlay(
         ASSETS.nightclub,
         [[s.lat - dLat, s.lng - dLng], [s.lat + dLat, s.lng + dLng]],
-        { interactive: true, className: "nc-arena-overlay", zIndex: 315 }
+        { interactive: false, className: "nc-arena-overlay", zIndex: 315 }
       ).addTo(map);
-      extraMarker.on("click", (ev) => {
-        L.DomEvent.stopPropagation(ev);
-        onStructureClick(s);
-      });
       // 이미 클럽 바닥 안에 렌더되어 있던 돈나무·기타 시설 마커 즉시 숨김 (v0.265)
       for (const [sid, entry] of [...structMarkers.entries()]) {
         const other = (state.structures || []).find((x) => x.id === sid);

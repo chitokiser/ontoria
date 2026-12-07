@@ -752,7 +752,7 @@ export function initColosseumNightclub(ctx) {
         enterBtn.disabled = true;
         const { data: r, error } = await sb.rpc("myworld_nightclub_enter", {
           p_tile_key: activeTileKey,
-          p_char_name: state.player?.name || "전사",
+          p_char_name: state.player?.charName || state.player?.name || "전사",
           p_char_class: state.player?.charClass || "valkyrie_knight"
         });
         if (error || !r?.ok) {
