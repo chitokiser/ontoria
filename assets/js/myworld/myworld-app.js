@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.241";
+import { initRelayStadium } from "./relay-bet.js?v=0.242";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -9935,6 +9935,18 @@ export function initMyWorld() {
         };
       }
     } else {
+      const myStadium = relayApi?.getStadiums?.()?.find((st) => st.owner_id === state.userId) || null;
+      const stadiumRowHtml = `
+        <div class="gear-row">
+          <div>
+            <strong>🏟️ 종합 스타디움 (${myStadium ? "1/1" : "0/1"})</strong><br>
+            <small>[1인 1개 · 💎마정석 500,000개] 내 영지에 이어달리기(10분) · 사커리그(1시간) 공용 경기장 개설! 응원 마정석의 10%가 영주 세금 수익</small>
+          </div>
+          ${myStadium
+            ? `<button class="m-mini" id="manageStadiumFromTerrBtn" type="button" style="background:rgba(56,189,248,0.22);border:1px solid #38bdf8;color:#7dd3fc;">🏟️ 내 경기장 관리</button>`
+            : `<button class="m-mini" id="buildStadiumFromTerrBtn" type="button">💎500,000</button>`}
+        </div>
+      `;
       buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
         const isTower = sp.type === "ARCHER" || sp.type === "CANNON";
@@ -9951,7 +9963,22 @@ export function initMyWorld() {
             <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`)}</button>
           </div>
         `;
-      }).join("");
+      }).join("") + stadiumRowHtml;
+
+      const buildStadiumBtn = $("buildStadiumFromTerrBtn");
+      if (buildStadiumBtn) {
+        buildStadiumBtn.onclick = async () => {
+          $("terrModal")?.classList.remove("open");
+          await relayApi?.hostStadium?.(curKey, null, null);
+        };
+      }
+      const manageStadiumBtn = $("manageStadiumFromTerrBtn");
+      if (manageStadiumBtn && myStadium) {
+        manageStadiumBtn.onclick = () => {
+          $("terrModal")?.classList.remove("open");
+          relayApi?.openRelayModal?.(myStadium.id);
+        };
+      }
 
       const upgCastleBtn = $("upgradeCastleBtn");
       if (upgCastleBtn) {

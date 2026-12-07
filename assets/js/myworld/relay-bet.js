@@ -841,21 +841,26 @@ export function initRelayStadium(ctx) {
     renderModal();
   }
 
-  async function hostStadium() {
-    const terr = state.territories[ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key];
+  async function hostStadium(targetTileKey = null, targetLat = null, targetLng = null) {
+    const useKey = targetTileKey || ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key;
+    const terr = state.territories[useKey];
     if (!terr || terr.ownerId !== state.userId) return ctx.notifyError("내 영지 안에서만 경기장을 개최할 수 있습니다.");
-    if ((state.player?.consumables?.magicStone || 0) < STADIUM_HOST_STONE_COST) return ctx.notifyError(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개가 필요합니다.`);
-    if (!window.confirm(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개로 이 자리에 종합 스타디움(이어달리기 + 사커리그)을 개최할까요? (1인 1경기장)`)) return;
+    const curStones = Math.floor(Number(state.player?.consumables?.magicStone || 0));
+    if (curStones < STADIUM_HOST_STONE_COST) return ctx.notifyError(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개가 필요합니다. (보유: 💎${curStones.toLocaleString()})`);
+    if (!window.confirm(`💎 마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개로 이 영지에 종합 스타디움(이어달리기 + 사커리그)을 개설할까요? (1인 1경기장)`)) return;
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
-    const { data, error } = await s.rpc("myworld_relay_open", { p_tile_key: terr.tileKey || ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key, p_lat: state.pos.lat, p_lng: state.pos.lng, p_name: null });
+    const useLat = Number.isFinite(targetLat) ? targetLat : (useKey === ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key ? state.pos.lat : (terr.bounds?.centerLat ?? state.pos.lat));
+    const useLng = Number.isFinite(targetLng) ? targetLng : (useKey === ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key ? state.pos.lng : (terr.bounds?.centerLng ?? state.pos.lng));
+    const { data, error } = await s.rpc("myworld_relay_open", { p_tile_key: terr.tileKey || useKey, p_lat: useLat, p_lng: useLng, p_name: null });
     if (error || !data?.ok) {
       const m = { not_lord: "이 영지의 영주가 아닙니다(서버 기준).", already: "이미 경기장을 갖고 있습니다." };
       return ctx.notifyError(`🏟️ 개최 실패: ${m[data?.error] || error?.message || "서버 오류"}`);
     }
-    state.player.consumables.magicStone -= STADIUM_HOST_STONE_COST;
+    state.player.consumables.magicStone = Math.max(0, curStones - STADIUM_HOST_STONE_COST);
+    ctx.syncProfile?.();
     ctx.SFX.enchantOk();
-    ctx.launchEnchantFireworks("🏟️ 종합 스타디움 (이어달리기 · 사커) 개최!");
+    ctx.launchEnchantFireworks("🏟️ 종합 스타디움 (이어달리기 · 사커) 개설!");
     ctx.showBanner("🏟️ 종합 스타디움이 문을 열었습니다! 이어달리기(10분)·사커리그(1시간) 응원 💎 마정석의 10%가 영주 세금으로 들어옵니다.", 6000, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
@@ -1720,5 +1725,5 @@ export function initRelayStadium(ctx) {
     window.__relayWinner = relayWinner;
     window.__relayOpen = openRelayModal;
   }
-  return { openRelayModal, loadStadiums, getStadiums: () => stadiums, warpToStadium };
+  return { openRelayModal, loadStadiums, getStadiums: () => stadiums, warpToStadium, hostStadium };
 }
