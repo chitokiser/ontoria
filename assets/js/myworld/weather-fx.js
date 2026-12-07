@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, showBanner }) {
+export function initWeatherFx({ state, map, showBanner }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -53,11 +53,205 @@ export function initWeatherFx({ state, showBanner }) {
   let lastFetchAt = 0;
   let fetching = false;
   let rafId = 0;
+  let nightRafId = 0;
   let particles = [];
   let flashAlpha = 0;
   let nextFlashAt = 0;
   let adminPreviewIdx = -1;
   let entryNotified = false;
+
+  // ---------- 🌧️⚡ Web Audio 비 & 천둥번개 사운드 엔진 (v0.255 · 서버 부하 0) ----------
+  const WeatherAudio = (() => {
+    let ac = null;
+    let rainNodes = null; // { src, masterGain, active, storm }
+    const isSoundOn = () => enabled && !document.hidden && localStorage.getItem("onetoria_myworld_sound") !== "off";
+    function ensureCtx() {
+      if (!isSoundOn()) return null;
+      try {
+        if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state === "suspended") ac.resume().catch(() => {});
+        return ac;
+      } catch (_) { return null; }
+    }
+    function startRain(isStorm = false) {
+      if (!isSoundOn()) { stopRain(); return; }
+      const a = ensureCtx();
+      if (!a) return;
+      const targetVol = isStorm ? 0.14 : 0.095;
+      if (rainNodes) {
+        try {
+          rainNodes.master.gain.setTargetAtTime(targetVol, a.currentTime, 0.35);
+          rainNodes.storm = isStorm;
+        } catch (_) {}
+        return;
+      }
+      try {
+        const sr = a.sampleRate;
+        const len = Math.floor(sr * 3.0);
+        const buf = a.createBuffer(1, len, sr);
+        const d = buf.getChannelData(0);
+        // 부드러운 핑크 노이즈 기반 빗소리 생성
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          d[i] = (b0 + b1 + b2 + white * 0.14) * 0.65;
+        }
+        const src = a.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const bp = a.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1280, a.currentTime);
+        bp.Q.value = 0.55;
+
+        const lp = a.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(420, a.currentTime);
+
+        const gHi = a.createGain(); gHi.gain.value = 0.72;
+        const gLo = a.createGain(); gLo.gain.value = 0.55;
+        const master = a.createGain();
+        master.gain.setValueAtTime(0.0001, a.currentTime);
+        master.gain.linearRampToValueAtTime(targetVol, a.currentTime + 0.65);
+
+        src.connect(bp); bp.connect(gHi); gHi.connect(master);
+        src.connect(lp); lp.connect(gLo); gLo.connect(master);
+        master.connect(a.destination);
+        src.start();
+        rainNodes = { src, master, storm: isStorm };
+      } catch (_) {}
+    }
+    function stopRain() {
+      if (!rainNodes) return;
+      const cur = rainNodes;
+      rainNodes = null;
+      try {
+        if (ac) {
+          const t = ac.currentTime;
+          cur.master.gain.cancelScheduledValues(t);
+          cur.master.gain.setTargetAtTime(0.0001, t, 0.18);
+          setTimeout(() => { try { cur.src.stop(); cur.src.disconnect(); } catch (_) {} }, 550);
+        } else {
+          cur.src.stop();
+        }
+      } catch (_) {}
+    }
+    function playThunder() {
+      const a = ensureCtx();
+      if (!a) return;
+      try {
+        const t = a.currentTime + 0.01;
+        // 1) 번개 섬광 직후 날카로운 크랙 사운드
+        const crackLen = Math.floor(a.sampleRate * 0.28);
+        const crackBuf = a.createBuffer(1, crackLen, a.sampleRate);
+        const cd = crackBuf.getChannelData(0);
+        for (let i = 0; i < crackLen; i++) {
+          cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (crackLen * 0.22));
+        }
+        const cSrc = a.createBufferSource(); cSrc.buffer = crackBuf;
+        const cHp = a.createBiquadFilter(); cHp.type = "highpass"; cHp.frequency.setValueAtTime(820, t);
+        const cG = a.createGain();
+        cG.gain.setValueAtTime(0.36, t);
+        cG.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+        cSrc.connect(cHp); cHp.connect(cG); cG.connect(a.destination);
+        cSrc.start(t); cSrc.stop(t + 0.28);
+
+        // 2) 묵직하게 울려 퍼지는 천둥 럼블 (2.8초)
+        const rumDur = 2.85;
+        const rumLen = Math.floor(a.sampleRate * rumDur);
+        const rumBuf = a.createBuffer(1, rumLen, a.sampleRate);
+        const rd = rumBuf.getChannelData(0);
+        for (let i = 0; i < rumLen; i++) {
+          const p = i / rumLen;
+          const swell = 1 + 0.45 * Math.sin(p * Math.PI * 5) * (1 - p);
+          rd[i] = (Math.random() * 2 - 1) * swell;
+        }
+        const rSrc = a.createBufferSource(); rSrc.buffer = rumBuf;
+        const rLp = a.createBiquadFilter();
+        rLp.type = "lowpass";
+        rLp.frequency.setValueAtTime(195, t + 0.06);
+        rLp.frequency.exponentialRampToValueAtTime(52, t + rumDur);
+        const rG = a.createGain();
+        rG.gain.setValueAtTime(0.001, t + 0.05);
+        rG.gain.linearRampToValueAtTime(0.55, t + 0.16);
+        rG.gain.setValueAtTime(0.42, t + 0.75);
+        rG.gain.exponentialRampToValueAtTime(0.001, t + rumDur);
+        rSrc.connect(rLp); rLp.connect(rG); rG.connect(a.destination);
+        rSrc.start(t + 0.05); rSrc.stop(t + rumDur + 0.04);
+
+        // 3) 서브 베이스 울림
+        const sub = a.createOscillator(), subG = a.createGain();
+        sub.type = "sine";
+        sub.frequency.setValueAtTime(64, t + 0.06);
+        sub.frequency.exponentialRampToValueAtTime(28, t + 1.4);
+        subG.gain.setValueAtTime(0.28, t + 0.06);
+        subG.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+        sub.connect(subG); subG.connect(a.destination);
+        sub.start(t + 0.06); sub.stop(t + 1.5);
+      } catch (_) {}
+    }
+    function sync() {
+      if (isSoundOn() && (weather.kind === "rain" || weather.kind === "storm")) {
+        startRain(weather.kind === "storm");
+      } else {
+        stopRain();
+      }
+    }
+    return { sync, stopRain, playThunder };
+  })();
+
+  // 브라우저 오디오 자동재생 잠금 해제 (첫 클릭/터치 시 비가 오고 있으면 즉시 빗소리 시작)
+  const unlockWeatherAudio = () => WeatherAudio.sync();
+  window.addEventListener("pointerdown", unlockWeatherAudio, { passive: true });
+  window.addEventListener("keydown", unlockWeatherAudio, { passive: true });
+  document.addEventListener("visibilitychange", () => WeatherAudio.sync());
+  setInterval(() => {
+    if (weather.kind === "rain" || weather.kind === "storm") WeatherAudio.sync();
+  }, 1500);
+
+  // ---------- 🌙 밤 모드: 유저 주변 어둠 + 유저 반경 100m 횃불 스포트라이트 (v0.255) ----------
+  function updateNightSpotlight() {
+    if (!enabled || weather.phase !== "night") {
+      if (tintEl.style.background) tintEl.style.background = "";
+      return;
+    }
+    let cx = window.innerWidth * 0.5;
+    let cy = window.innerHeight * 0.48;
+    let r100 = 110;
+    const lat = state?.pos?.lat, lng = state?.pos?.lng;
+    if (map && Number.isFinite(lat) && Number.isFinite(lng)) {
+      try {
+        const rect = map.getContainer().getBoundingClientRect();
+        const pt = map.latLngToContainerPoint([lat, lng]);
+        const ptEdge = map.latLngToContainerPoint([lat + 100 / 111320, lng]);
+        cx = rect.left + pt.x;
+        cy = rect.top + pt.y;
+        r100 = Math.max(26, Math.hypot(ptEdge.x - pt.x, ptEdge.y - pt.y));
+      } catch (_) {}
+    }
+    const inner = Math.round(r100 * 0.65);
+    const mid = Math.round(r100 * 0.96);
+    const outer = Math.round(r100 * 1.18);
+    tintEl.style.background = `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(255,244,200,0.06) 0px, rgba(255,244,200,0.015) ${inner}px, rgba(15,23,42,0.42) ${mid}px, rgba(2,6,23,0.84) ${outer}px, rgba(2,6,23,0.90) 100%)`;
+  }
+  if (map) {
+    map.on("move zoom", () => {
+      if (enabled && weather.phase === "night") updateNightSpotlight();
+    });
+  }
+  function nightSpotlightLoop() {
+    if (!enabled || weather.phase !== "night") {
+      nightRafId = 0;
+      if (tintEl.style.background) tintEl.style.background = "";
+      return;
+    }
+    if (!document.hidden) updateNightSpotlight();
+    nightRafId = requestAnimationFrame(nightSpotlightLoop);
+  }
 
   function formatLocalClock(tz) {
     try {
@@ -117,9 +311,13 @@ export function initWeatherFx({ state, showBanner }) {
   function applyVisuals() {
     if (!enabled) {
       tintEl.className = "weather-tint";
+      tintEl.style.background = "";
       cv.style.display = "none";
       cancelAnimationFrame(rafId);
+      cancelAnimationFrame(nightRafId);
       rafId = 0;
+      nightRafId = 0;
+      WeatherAudio.stopRain();
       updatePill();
       return;
     }
@@ -129,10 +327,24 @@ export function initWeatherFx({ state, showBanner }) {
     tintEl.className = `weather-tint wt-${phase} wk-${weather.kind}`;
     updatePill();
 
+    // 밤 모드: 유저 반경 100m 밝은 시야 + 주변 어둠 스포트라이트 활성화
+    if (phase === "night") {
+      updateNightSpotlight();
+      if (!nightRafId) nightRafId = requestAnimationFrame(nightSpotlightLoop);
+    } else {
+      cancelAnimationFrame(nightRafId);
+      nightRafId = 0;
+      if (tintEl.style.background) tintEl.style.background = "";
+    }
+
+    // 비 / 뇌우 사운드 동기화
+    WeatherAudio.sync();
+
     const needsCanvas = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
     cv.style.display = needsCanvas ? "block" : "none";
     if (needsCanvas) {
       buildParticles(weather.kind);
+      if (weather.kind === "storm") nextFlashAt = performance.now() + 900;
       if (!rafId) loop();
     } else {
       cancelAnimationFrame(rafId);
@@ -198,8 +410,9 @@ export function initWeatherFx({ state, showBanner }) {
       if (weather.kind === "storm") {
         const now = performance.now();
         if (now > nextFlashAt) {
-          flashAlpha = 0.55;
+          flashAlpha = 0.62;
           nextFlashAt = now + 7000 + Math.random() * 8000;
+          WeatherAudio.playThunder();
         }
         if (flashAlpha > 0.01) {
           c.fillStyle = `rgba(224, 242, 254, ${flashAlpha})`;
