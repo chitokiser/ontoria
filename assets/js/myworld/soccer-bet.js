@@ -329,6 +329,7 @@ export function initSoccerLeague(ctx, bridge) {
   let cachedState = null;
   let canvasRaf = 0;
   let lastClaimAt = 0;
+  let demoState = null; // { stadiumId, startAtSec, matchNo, speed, info } — 시범 경기 미리보기 (v0.237)
   const settledMatches = new Set();
   const soccerAlerted = new Set();
 
@@ -408,13 +409,13 @@ export function initSoccerLeague(ctx, bridge) {
   }
 
   // ---------- 라이브 2D 캔버스 축구 중계 ----------
-  function startSoccerCanvas(st, matchNo, matchInfo) {
+  function startSoccerCanvas(st, matchNo, matchInfo, customStartSec = null, speedMult = 1) {
     cancelAnimationFrame(canvasRaf);
     const cv = $("soccerCanvas");
     if (!cv) return;
     const c = cv.getContext("2d");
     const sim = buildSoccerSim(st.id, matchNo, matchInfo);
-    const startSec = soccerStartSec(matchNo);
+    const startSec = customStartSec != null ? customStartSec : soccerStartSec(matchNo);
     const homeImg = getSpriteImg(matchInfo.home.sprite);
     const awayImg = getSpriteImg(matchInfo.away.sprite);
     let lastEvCount = -1;
@@ -424,7 +425,8 @@ export function initSoccerLeague(ctx, bridge) {
         cancelAnimationFrame(canvasRaf);
         return;
       }
-      const t = nowSec() - startSec;
+      const curSpd = (customStartSec != null && demoState) ? (demoState.speed || 1) : speedMult;
+      const t = (nowSec() - startSec) * curSpd;
       const snap = sim.sample(t);
       const W = cv.width, H = cv.height;
 
@@ -611,6 +613,9 @@ export function initSoccerLeague(ctx, bridge) {
       return `<tr${isPlay ? ' class="sc-playing"' : ""}><td>${idx + 1}</td><td>${t.emoji} ${esc(t.name)}</td><td>${t.wins}승 ${t.draws}무 ${t.losses}패</td><td>${gd >= 0 ? `+${gd}` : gd}</td><td><b>${pts}</b></td></tr>`;
     }).join("");
 
+    const isDemo = Boolean(demoState && demoState.stadiumId === st.id && !isLive);
+    const showCanvas = isLive || isDemo;
+
     body.innerHTML = `
       ${tabBarHtml}
       <div class="relay-top">
@@ -626,9 +631,9 @@ export function initSoccerLeague(ctx, bridge) {
           <small>${homeRec.wins}승 ${homeRec.draws}무 ${homeRec.losses}패</small>
         </div>
         <div class="sm-center">
-          <div class="sm-tag">${isLive ? "🔴 LIVE 생중계" : `제 ${showMatch % 10000}라운드`}</div>
-          <div class="sm-score" id="soccerScoreTxt">${isLive ? "0 : 0" : "VS"}</div>
-          <div class="sm-clock" id="soccerClockTxt">${isLive ? "진행 중" : `킥오프까지 ${fmtMS(soccerStartSec(nxt) - ns)}`}</div>
+          <div class="sm-tag">${isLive ? "🔴 LIVE 생중계" : isDemo ? "🎬 시범 경기 미리보기" : `제 ${showMatch % 10000}라운드`}</div>
+          <div class="sm-score" id="soccerScoreTxt">${showCanvas ? "0 : 0" : "VS"}</div>
+          <div class="sm-clock" id="soccerClockTxt">${showCanvas ? "진행 중" : `킥오프까지 ${fmtMS(soccerStartSec(nxt) - ns)}`}</div>
         </div>
         <div class="sm-team">
           <img src="${info.away.sprite}" alt="${esc(info.away.name)}" />
@@ -638,17 +643,27 @@ export function initSoccerLeague(ctx, bridge) {
         </div>
       </div>
 
-      ${isLive ? `
+      ${showCanvas ? `
+        ${isDemo ? `<div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+          <button class="m-mini" id="soccerDemoSpeedBtn" type="button" style="flex:1;background:#0284c7;color:#fff;">⏩ 배속 전환 (현재 ${demoState.speed || 1}×)</button>
+          <button class="m-mini" id="soccerDemoMapBtn" type="button" style="flex:1;background:#16a34a;color:#fff;">🗺️ 지도 잔디에서 보기</button>
+          <button class="m-mini" id="soccerDemoStopBtn" type="button" style="background:#dc2626;color:#fff;">⏹️ 종료</button>
+        </div>` : ""}
         <canvas id="soccerCanvas" width="560" height="250"></canvas>
         <div id="soccerComm" class="relay-comm"></div>
       ` : `
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button class="m-btn gold" id="soccerDemoStartBtn" type="button" style="flex:1;margin:0;">🎬 축구 애니메이션 미리보기 (시범 경기)</button>
+        </div>
+      `}
+      ${!isLive ? `
         <div class="info-box" style="font-size:12px;">
           ${canBet
             ? `⏰ 응원 마감까지 <b id="soccerCloseIn" style="color:#fde047;">${fmtMS(closeIn)}</b> · 보유 <b>💎${stones.toLocaleString()}</b> · 성적이 좋은 팀이 홈팀일수록 승률이 높아 배당률이 낮아집니다!`
             : `<b style="color:#fca5a5;">🔒 응원 마감! 곧 정각 킥오프됩니다.</b>`}
           <br><small>총 응원 풀 💎${totalPool.toLocaleString()} · 참가 ${data?.bettors || 0}명 · 우승 상금 풀 💎${prize.toLocaleString()} (영주 세금 10% · 마정석 제로섬)</small>
         </div>
-      `}
+      ` : ""}
 
       <div class="soccer-picks">${pickCards}</div>
 
@@ -666,6 +681,44 @@ export function initSoccerLeague(ctx, bridge) {
       }).join("")}</div></div>` : ""}
     `;
 
+    const demoStartBtn = $("soccerDemoStartBtn");
+    if (demoStartBtn) {
+      demoStartBtn.onclick = () => {
+        // 시범 경기는 박진감 있게 최소 2:1 이상 골이 나오도록 시뮬레이션
+        const demoInfo = { ...info, hg: Math.max(2, info.hg || 2), ag: Math.max(1, info.ag || 1) };
+        demoState = { stadiumId: st.id, startAtSec: nowSec(), matchNo: showMatch + 99999, speed: 1, info: demoInfo };
+        bridge.rerenderModal();
+      };
+    }
+    const demoSpdBtn = $("soccerDemoSpeedBtn");
+    if (demoSpdBtn) {
+      demoSpdBtn.onclick = () => {
+        if (!demoState) return;
+        const elapsed = (nowSec() - demoState.startAtSec) * (demoState.speed || 1);
+        demoState.speed = demoState.speed === 1 ? 3 : 1;
+        demoState.startAtSec = nowSec() - elapsed / demoState.speed;
+        demoSpdBtn.textContent = `⏩ 배속 전환 (현재 ${demoState.speed}×)`;
+      };
+    }
+    const demoMapBtn = $("soccerDemoMapBtn");
+    if (demoMapBtn) {
+      demoMapBtn.onclick = () => {
+        $("relayModal")?.classList.remove("open");
+        cancelAnimationFrame(canvasRaf);
+        try { map.setView([st.lat, st.lng], 17); } catch (_) {}
+        ctx.showBanner("⚽ 경기장 중앙 잔디 위에서 5v5 시범 경기가 진행 중입니다! (전반1분 · 휴식15초 · 후반1분)", 5000, "ok");
+      };
+    }
+    const demoStopBtn = $("soccerDemoStopBtn");
+    if (demoStopBtn) {
+      demoStopBtn.onclick = () => {
+        demoState = null;
+        cancelAnimationFrame(canvasRaf);
+        clearMapSoccer(st.id);
+        bridge.rerenderModal();
+      };
+    }
+
     body.querySelectorAll(".soccer-bet-btn").forEach((b) => {
       b.onclick = () => {
         const pick = Number(b.dataset.pick);
@@ -677,6 +730,7 @@ export function initSoccerLeague(ctx, bridge) {
     });
 
     if (isLive) startSoccerCanvas(st, cur, info);
+    else if (isDemo) startSoccerCanvas(st, demoState.matchNo, demoState.info, demoState.startAtSec, demoState.speed || 1);
   }
 
   // ---------- 월드맵 경기장 중앙 잔디 위 라이브 5v5 애니메이션 ----------
@@ -696,20 +750,26 @@ export function initSoccerLeague(ctx, bridge) {
   function tickMapSoccer() {
     const ns = nowSec();
     const cur = soccerMatchNo(ns);
-    const t = ns - soccerStartSec(cur);
-    const isLive = t >= 0 && t < MATCH_TOTAL_SEC + 6;
+    const tLive = ns - soccerStartSec(cur);
+    const isLive = tLive >= 0 && tLive < MATCH_TOTAL_SEC + 6;
+    const demoT = demoState ? (ns - demoState.startAtSec) * (demoState.speed || 1) : -1;
+    if (demoState && demoT > MATCH_TOTAL_SEC + 6) demoState = null;
 
     const activeIds = new Set();
-    if (isLive && map.getZoom() >= 15) {
+    if ((isLive || demoState) && map.getZoom() >= 15) {
       for (const st of bridge.getStadiums()) {
-        if (!st.active) continue;
-        if (ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 1200) continue;
+        const useDemo = !isLive && demoState && demoState.stadiumId === st.id;
+        if (!useDemo && !isLive) continue;
+        if (!st.active && !useDemo) continue;
+        if (!useDemo && ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) > 1200) continue;
         activeIds.add(st.id);
+        const matchKey = useDemo ? demoState.matchNo : cur;
+        const t = useDemo ? demoT : tLive;
         let ms = mapSoccer.get(st.id);
-        if (!ms || ms.matchNo !== cur) {
+        if (!ms || ms.matchNo !== matchKey) {
           clearMapSoccer(st.id);
-          const info = computeSoccerMatch(st.id, cur);
-          const sim = buildSoccerSim(st.id, cur, info);
+          const info = useDemo ? demoState.info : computeSoccerMatch(st.id, cur);
+          const sim = buildSoccerSim(st.id, matchKey, info);
           const players = [];
           for (let i = 0; i < 10; i++) {
             const club = i < 5 ? info.home : info.away;
@@ -731,7 +791,7 @@ export function initSoccerLeague(ctx, bridge) {
             interactive: false, zIndexOffset: 460,
             icon: L.divIcon({ className: "", html: `<div class="soccer-map-score">⚽ 0 : 0</div>`, iconSize: [160, 22], iconAnchor: [80, 11] })
           }).addTo(map);
-          ms = { matchNo: cur, info, sim, players, ball, scoreMarker };
+          ms = { matchNo: matchKey, info, sim, players, ball, scoreMarker };
           mapSoccer.set(st.id, ms);
         }
         const snap = ms.sim.sample(t);
@@ -740,7 +800,7 @@ export function initSoccerLeague(ctx, bridge) {
         });
         ms.ball.setLatLng(geoOff(st, snap.bx * 56, snap.by * 25));
         const scEl = ms.scoreMarker.getElement()?.querySelector(".soccer-map-score");
-        if (scEl) scEl.textContent = `⚽ ${ms.info.home.emoji}${snap.curH} : ${snap.curA}${ms.info.away.emoji} · ${snap.clockStr}`;
+        if (scEl) scEl.textContent = `${useDemo ? "🎬 " : "⚽ "}${ms.info.home.emoji}${snap.curH} : ${snap.curA}${ms.info.away.emoji} · ${snap.clockStr}`;
       }
     }
     for (const id of [...mapSoccer.keys()]) {
