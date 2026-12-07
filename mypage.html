@@ -492,7 +492,7 @@
     let p2gpPoolP = 0;
     let usdtToPRate = 1000;
     let gpToPFeeBps = 300; // GP -> P 교환 수수료 3%
-    let pWithdrawFeeBps = 500;
+    let pWithdrawFeeBps = 0; // P -> USDT 추가 출금 수수료 0% (공식 P ÷ (1100 - 레벨×10) 그대로 지급)
     let usdtDepositExpRate = 100;
     let gpDivisor = 1100;
     let pDivisor = 1100;
@@ -693,14 +693,14 @@
 
       const curDenom = levelDenom(currentLevel);
       const p1mNet = Math.floor(Math.floor(1000000 / curDenom) * (10000 - gpToPFeeBps) / 10000);
-      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · Lv.${currentLevel}: 100만 GP=${p1mNet.toLocaleString()} P(수수료 ${gpFeePctLabel()}) · 1,000 P=${netUsdtFromP(1000).toFixed(4)} USDT`;
-      document.getElementById("gpToPRuleText").textContent = `Lv.${currentLevel}: ⌊교환GP ÷ ${curDenom.toLocaleString()}⌋ (수수료 ${gpFeePctLabel()} · 5,000 GP 유지)`;
+      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · Lv.${currentLevel}: GP→P(÷${curDenom} · 수수료 ${gpFeePctLabel()}) · P→USDT(÷${curDenom} · 추가 수수료 ${feePctLabel()})`;
+      document.getElementById("gpToPRuleText").textContent = `공식: ⌊GP ÷ (1100-Lv×10)⌋ × ${((10000 - gpToPFeeBps) / 100).toFixed(0)}% (Lv.${currentLevel} ÷${curDenom} · 수수료 ${gpFeePctLabel()} · 5,000 GP 유지)`;
       document.getElementById("pToGpRuleText").textContent = `Lv.${currentLevel}: 1 P = ${curDenom.toLocaleString()} GP`;
       document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P + ${usdtDepositExpRate} EXP · opBNB Mainnet`;
-      document.getElementById("pToUsdtRuleText").textContent = `Lv.${minWithdrawLevel}+ · 최소 ${minPWithdraw.toLocaleString()} P · 1,000 P = ${netUsdtFromP(1000).toFixed(4)} USDT (÷${curDenom} · 수수료 ${feePctLabel()})`;
+      document.getElementById("pToUsdtRuleText").textContent = `Lv.${minWithdrawLevel}+ · 최소 ${minPWithdraw.toLocaleString()} P · 공식: P ÷ (1100-Lv×10) = Lv.${currentLevel} 기준 1,000 P당 ${netUsdtFromP(1000).toFixed(4)} USDT (추가 수수료 ${feePctLabel()})`;
       document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP)`;
-      document.getElementById("guidePToUsdt").textContent = `1,000 P ÷ (1100-Lv×10) (Lv.${currentLevel}: ${netUsdtFromP(1000).toFixed(4)} USDT · 수수료 ${feePctLabel()})`;
-      document.getElementById("guideGpToP").textContent = `⌊GP ÷ (1100-Lv×10)⌋ × ${((10000 - gpToPFeeBps) / 100).toFixed(0)}% (수수료 ${gpFeePctLabel()})`;
+      document.getElementById("guidePToUsdt").textContent = `공식: P ÷ (1100-Lv×10) · 추가 수수료 ${feePctLabel()} (Lv.${currentLevel}: 1,000 P = ${netUsdtFromP(1000).toFixed(4)} USDT)`;
+      document.getElementById("guideGpToP").textContent = `공식: ⌊GP ÷ (1100-Lv×10)⌋ × ${((10000 - gpToPFeeBps) / 100).toFixed(0)}% (수수료 ${gpFeePctLabel()} · Lv.${currentLevel}: 100만 GP = ${p1mNet.toLocaleString()} P)`;
       document.getElementById("guidePToGp").textContent = `1 P = (1100-Lv×10) GP (Lv.${currentLevel}: ${curDenom.toLocaleString()} GP)`;
       document.getElementById("pWithdrawInput").min = String(minPWithdraw);
       applyWithdrawLevelGate(curExp);
@@ -1007,7 +1007,7 @@
 
     document.getElementById("pWithdrawInput").addEventListener("input", (e) => {
       const p = Math.max(0, Number(e.target.value) || 0);
-      document.getElementById("pWithdrawPreview").textContent = `${netUsdtFromP(p).toFixed(4)} USDT (수수료 ${feePctLabel()} 차감)`;
+      document.getElementById("pWithdrawPreview").textContent = `${netUsdtFromP(p).toFixed(4)} USDT (공식: P ÷ ${levelDenom()} · 추가 수수료 ${feePctLabel()})`;
     });
 
     // GP -> P Submit

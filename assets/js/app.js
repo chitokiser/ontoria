@@ -6,7 +6,7 @@ import { supabase, isConfigured } from "./supabase-init.js";
    ============================================================ */
 const MIN_GP_RESERVE = 5000;
 const GP_TO_P_FEE_BPS = 300; // GP -> P 교환 수수료 3%
-const P_WITHDRAW_FEE_BPS = 500;
+const P_WITHDRAW_FEE_BPS = 0; // P -> USDT 추가 출금 수수료 0% (공식 P / (1100 - Lv×10) 그대로 지급)
 const MIN_P_WITHDRAW = 5000;
 const MIN_WITHDRAW_LEVEL = 1; // P → USDT 출금 가능 최소 레벨 (Lv.1부터 · 최소 5,000 P)
 const levelDenom = (lv) => Math.max(100, 1100 - Math.max(1, Number(lv || 1)) * 10);
@@ -242,7 +242,7 @@ function updateCalculator() {
       noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (USDT 출금은 Lv.${MIN_WITHDRAW_LEVEL}부터 <strong>최소 ${MIN_P_WITHDRAW.toLocaleString()} P</strong> 이상 신청 가능)`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> → <strong>${usdt.toFixed(4)} USDT</strong> (Lv.${policy.level} 공식 ÷${denom} · 출금 수수료 5% 반영)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (GP→P 수수료 3%) → <strong>${usdt.toFixed(4)} USDT</strong> (공식: P ÷ ${denom} · 추가 출금 수수료 0%)`;
     }
   }
 
