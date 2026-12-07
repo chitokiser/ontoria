@@ -529,12 +529,14 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
     const protectProb = t >= 11 ? 0.15 : t >= 9 ? 0.10 : 0.05;
     if (Math.random() < protectProb) drops.protectScrolls = 1;
   }
-  // 6) 장비 드롭: T10~T12 보스는 희귀 16종 장비 별도 확률(6% / 9% / 14%), 일반 티어별 단계적 장비 풀
-  const bossRareChance = t >= 12 ? 0.14 : t >= 11 ? 0.09 : 0.06;
+  // 6) 장비 드롭 (v0.252): 상위 티어(희귀·영웅·전설)일수록 드롭 확률을 대폭 낮춰 희소성·경제 밸런스 유지
+  //    T1~T3(일반): 8%/8%/7%, T4~T8(희귀): 6%/5%/4.5%/4%/3.5%, T9~T10(영웅): 2.0%/1.5%, T11~T12(전설): 1.0%/0.8%
+  const GEAR_DROP_CHANCE_BY_TIER = [0, 0.08, 0.08, 0.07, 0.06, 0.05, 0.045, 0.04, 0.035, 0.02, 0.015, 0.01, 0.008];
+  const bossRareChance = t >= 12 ? 0.06 : t >= 11 ? 0.045 : 0.03;
   if (isBoss && Math.random() < bossRareChance) {
     drops.gearId = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
     drops.isBossRare = true;
-  } else if (Math.random() < Math.min(0.32, 0.10 + t * 0.018)) {
+  } else if (Math.random() < (GEAR_DROP_CHANCE_BY_TIER[t] || 0.05)) {
     const pool = DROP_GEAR_BY_TIER[t] || DROP_GEAR_BY_TIER[1];
     drops.gearId = pool[Math.floor(Math.random() * pool.length)];
     if (t >= 9) drops.isBossRare = true;
