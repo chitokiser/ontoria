@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.254";
-import { initWeatherFx } from "./weather-fx.js?v=0.256";
+import { initWeatherFx } from "./weather-fx.js?v=0.257";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -109,7 +109,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.252";
+} from "./territory-engine.js?v=0.257";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -3653,6 +3653,20 @@ export function initMyWorld() {
         </div>
       `;
       size = [68, 76];
+    } else if (s.type === "STREETLIGHT") {
+      html = `
+        <div class="wm-marker" title="🏮 가로등 (야간 반경 10m 조명)">
+          <svg width="26" height="36" viewBox="0 0 26 36" style="filter:drop-shadow(0 0 8px rgba(254,240,138,0.95)) drop-shadow(0 2px 3px rgba(0,0,0,0.75));">
+            <ellipse cx="13" cy="33" rx="6" ry="2.2" fill="rgba(0,0,0,0.45)"/>
+            <rect x="11.5" y="13" width="3" height="20" rx="1.2" fill="#334155" stroke="#94a3b8" stroke-width="0.6"/>
+            <rect x="8.5" y="31" width="9" height="2.6" rx="1.2" fill="#1e293b"/>
+            <path d="M7 11 L13 4 L19 11 Z" fill="#1e293b" stroke="#facc15" stroke-width="0.9"/>
+            <circle cx="13" cy="12" r="4.6" fill="#fef08a" stroke="#f59e0b" stroke-width="1.2"/>
+            <circle cx="13" cy="12" r="2.2" fill="#ffffff"/>
+          </svg>
+        </div>
+      `;
+      size = [28, 38];
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
       const tShips = s.tradeShips || 0;
@@ -4000,6 +4014,12 @@ export function initMyWorld() {
           🙏 ${CATHEDRAL_DONATE_GOLD.toLocaleString()} 골드 기부 · 5분 축복 받기 (공/방 ×1.2)
         </button>
         ${isMineCath ? `<button class="m-btn" id="openRaidFromCathedralBtn" type="button" style="background:rgba(139,92,246,0.22);border:1px solid #a78bfa;color:#ddd6fe;">💀 바르칸 군주 레이드 소환 열기</button>` : ""}
+      `;
+    } else if (s.type === "STREETLIGHT") {
+      infoHtml = `
+        <div><strong>🏮 영지 가로등</strong></div>
+        <div style="margin-top:4px;">• <strong>설치 비용:</strong> 💎 마정석 50개 (영지당 최대 30개)</div>
+        <div>• <strong>야간 조명 효과:</strong> 밤이 되면 가로등 주변 <strong style="color:#fde047;">반경 10m</strong>를 따뜻한 불빛으로 환하게 밝혀줍니다!</div>
       `;
     } else if (s.type === "HARBOR") {
       const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
@@ -6197,7 +6217,13 @@ export function initMyWorld() {
   // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.245 · 서버 부하 0)
   let weatherFx = null;
   try {
-    weatherFx = initWeatherFx({ state, map, showBanner, getStadiums: () => relayApi?.getStadiums?.() || [] });
+    weatherFx = initWeatherFx({
+      state,
+      map,
+      showBanner,
+      getStadiums: () => relayApi?.getStadiums?.() || [],
+      getStreetlights: () => (state.structures || []).filter((s) => s && s.type === "STREETLIGHT" && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+    });
     setTimeout(() => {
       if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
         weatherFx?.updatePosition(state.pos.lat, state.pos.lng);
@@ -7234,7 +7260,12 @@ export function initMyWorld() {
       }
     }
 
-    queueGpDelta(-res.costGp, type === "TREE" ? "myworld_tree" : "myworld_build", `${STRUCTURE_SPECS[type]?.name || type} 건설`);
+    if (res.costGp > 0) {
+      queueGpDelta(-res.costGp, type === "TREE" ? "myworld_tree" : "myworld_build", `${STRUCTURE_SPECS[type]?.name || type} 건설`);
+    }
+    if (res.magicStoneCost > 0) {
+      try { syncProfileToSupabase(); } catch (_) {}
+    }
     SFX.build();
     trackMissionProgress("build", 1);
     if (isAllyCombatUnit(type)) trackMissionProgress("army", 1);
@@ -9730,7 +9761,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -9742,7 +9773,7 @@ export function initMyWorld() {
     $("terrModalInfo").innerHTML = `
       <div>소유 영주: <strong style="color:${isMine ? "#fde047" : "#fb7185"};">${terr.ownerName}</strong> · 타일 크기: <strong>${(lenM / 1000).toFixed(2)} km × ${(lenM / 1000).toFixed(2)} km</strong> (${lenM}m)</div>
       <div>지형 구분: <strong>${tMeta.icon} ${tMeta.label}</strong> — <small>${tMeta.desc}</small></div>
-      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🗼타워 <strong>${towerTotal}/${MAX_TOWERS_PER_TILE}</strong>(🏹${counts.ARCHER}·💣${counts.CANNON}) · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
+      <div style="margin-top:4px;">시설 현황: 🌳돈나무 <strong>${counts.TREE}/50</strong> · ⛏️금광 <strong>${counts.MINE}/4</strong> · ⚓항구 <strong>${counts.HARBOR}/2</strong> · 🏮가로등 <strong>${counts.STREETLIGHT}/30</strong> · 🗼타워 <strong>${towerTotal}/${MAX_TOWERS_PER_TILE}</strong>(🏹${counts.ARCHER}·💣${counts.CANNON}) · 🛡️${guardTotal} · 💥${counts.MOBILE_CANNON} · 🪨${counts.CATAPULT}</div>
       ${isMine ? `
         <div style="display:flex;gap:6px;margin-top:8px;align-items:center;">
           <input type="text" id="cityNameInput" class="input-box" maxlength="18" value="${(terr.cityName || "").replace(/"/g, "&quot;")}" placeholder="이 영지의 도시 이름 입력 (예: 아발론, 서울성)" style="margin-bottom:0;flex:1;min-height:40px;padding:6px 10px;" />

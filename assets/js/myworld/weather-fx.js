@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, map, showBanner, getStadiums }) {
+export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -280,8 +280,46 @@ export function initWeatherFx({ state, map, showBanner, getStadiums }) {
       }
     }
 
-    // 3) 은은한 조명 글로우 + 경기장 4코너 서치라이트 빛줄기 (source-over)
+    // 🏮 영지 가로등 반경 10m 밝은 시야 컷아웃 (v0.257)
+    const visibleLamps = [];
+    const lamps = typeof getStreetlights === "function" ? (getStreetlights() || []) : [];
+    if (map && lamps.length) {
+      for (const sl of lamps) {
+        if (!sl || !Number.isFinite(sl.lat) || !Number.isFinite(sl.lng)) continue;
+        try {
+          const cPt = map.latLngToContainerPoint([sl.lat, sl.lng]);
+          const lx = rect.left + cPt.x;
+          const ly = rect.top + cPt.y;
+          const nPt = map.latLngToContainerPoint([sl.lat + 10 / 111320, sl.lng]);
+          const r10 = Math.max(12, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
+          if (lx + r10 * 1.4 < 0 || lx - r10 * 1.4 > W || ly + r10 * 1.4 < 0 || ly - r10 * 1.4 > H) continue;
+          visibleLamps.push({ lx, ly, r10 });
+
+          const lGrad = ctx2d.createRadialGradient(lx, ly, r10 * 0.62, lx, ly, r10 * 1.2);
+          lGrad.addColorStop(0, "rgba(0,0,0,1)");
+          lGrad.addColorStop(0.58, "rgba(0,0,0,0.82)");
+          lGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx2d.fillStyle = lGrad;
+          ctx2d.beginPath();
+          ctx2d.arc(lx, ly, r10 * 1.22, 0, Math.PI * 2);
+          ctx2d.fill();
+        } catch (_) {}
+      }
+    }
+
+    // 3) 은은한 조명 글로우 + 가로등 불빛 + 경기장 4코너 서치라이트 빛줄기 (source-over)
     ctx2d.globalCompositeOperation = "source-over";
+    // 가로등 따뜻한 황금 불빛 헤일로
+    for (const lp of visibleLamps) {
+      const gHalo = ctx2d.createRadialGradient(lp.lx, lp.ly, 1, lp.lx, lp.ly, lp.r10 * 0.95);
+      gHalo.addColorStop(0, "rgba(255, 251, 235, 0.42)");
+      gHalo.addColorStop(0.35, "rgba(254, 240, 138, 0.16)");
+      gHalo.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx2d.fillStyle = gHalo;
+      ctx2d.beginPath();
+      ctx2d.arc(lp.lx, lp.ly, lp.r10 * 0.95, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
     // 유저 횃불 온기 글로우
     const warmG = ctx2d.createRadialGradient(px, py, 0, px, py, r100 * 0.85);
     warmG.addColorStop(0, "rgba(255, 244, 200, 0.08)");
