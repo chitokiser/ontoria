@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.239";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.240";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -1421,15 +1421,58 @@ export function initRelayStadium(ctx) {
   //  - [📺 경기 보러가기] → 경기장 가운데 잔디밭(안전지대)으로 워프 · 경기장 구역은 사냥 몬스터·PvP 금지
   // ============================================================
   const alerted = new Set();
+  let lastEvictAt = 0;
+
+  // v0.240: 경기장 트랙·축구 잔디 구역 내부 판정 (가로 ±174m · 세로 ±92m 타원)
+  function isInsideStadiumField(st, lat, lng) {
+    if (!st || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
+    const dx = (lng - st.lng) * kx;
+    const dy = (lat - st.lat) * M_PER_LAT;
+    return (dx * dx) / (174 * 174) + (dy * dy) / (92 * 92) < 1;
+  }
+
+  // v0.240: 이어달리기 또는 축구 경기 시작·진행 중 경기장 안 유저를 관중석 바깥 관람 구역으로 강제 이동
+  function evictPlayerFromStadium(st, reasonLabel = "🏟️ 경기") {
+    if (!st || !state.player?.created || state.isDead) return false;
+    if (!isInsideStadiumField(st, state.pos.lat, state.pos.lng)) return false;
+    if (Date.now() - lastEvictAt < 1800) return false;
+    lastEvictAt = Date.now();
+    const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
+    const dx = (state.pos.lng - st.lng) * kx;
+    const dy = (state.pos.lat - st.lat) * M_PER_LAT;
+    // 현재 위치 방향(중심이면 남쪽 관람석 앞)으로 관중석 바깥(가로 196m · 세로 118m 타원 외곽) 배치
+    const ang = (Math.hypot(dx, dy) < 8) ? (-Math.PI / 2 + (Math.random() - 0.5) * 0.6) : Math.atan2(dy / 92, dx / 174);
+    const outX = Math.cos(ang) * 196;
+    const outY = Math.sin(ang) * 118;
+    const outLat = st.lat + outY / M_PER_LAT;
+    const outLng = st.lng + outX / kx;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    ctx.teleportPlayerTo(outLat, outLng, `${reasonLabel} 시작! 경기장 트랙·잔디 안의 모든 유저가 관중석 바깥 관람 구역으로 이동되었습니다.`);
+    try { map.setView([st.lat, st.lng], 16); } catch (_) {}
+    return true;
+  }
+
   function warpToStadium(st) {
     if (state.isDead) return ctx.notifyError("사망 중에는 이동할 수 없습니다.");
-    // 트랙 안쪽 잔디밭(가로 ±60m · 세로 ±30m) 중 임의 지점
+    const ns = nowSec();
+    const cur = currentRaceNo(ns);
+    const relayLive = st.active && (ns - raceStartSec(cur) >= 0 && ns - raceStartSec(cur) < RACE_RUN_LOCK);
+    const soccerLive = Boolean(st.active && soccerApi?.isSoccerLive?.());
     const kx = M_PER_LAT * Math.cos((st.lat * Math.PI) / 180);
-    const ox = (Math.random() - 0.5) * 90, oy = (Math.random() - 0.5) * 36;
+    // 경기 진행 중이면 바로 관중석 바깥 관람 구역으로 워프, 대기 중이면 트랙 안쪽 안전지대
+    const ox = (relayLive || soccerLive) ? (Math.random() - 0.5) * 100 : (Math.random() - 0.5) * 90;
+    const oy = (relayLive || soccerLive) ? -118 : (Math.random() - 0.5) * 36;
     const lat = st.lat + oy / M_PER_LAT, lng = st.lng + ox / kx;
     $("relayAlert")?.classList.remove("show");
-    ctx.teleportPlayerTo(lat, lng, `🏟️ ${st.name}에 도착! 경기장 안은 안전지대(사냥 몬스터·PvP 없음)입니다. 몬스터들의 이어달리기를 즐기세요!`);
-    try { map.setView([st.lat, st.lng], 17); } catch (_) {}
+    ctx.teleportPlayerTo(
+      lat, lng,
+      (relayLive || soccerLive)
+        ? `🏟️ ${st.name} 관람 구역 도착! 경기가 진행 중이어서 관중석 바깥에서 관람합니다.`
+        : `🏟️ ${st.name}에 도착! 경기장 안은 안전지대(사냥 몬스터·PvP 없음)입니다. 경기 시작 시 자동으로 관중석 밖으로 이동됩니다.`
+    );
+    try { map.setView([st.lat, st.lng], 16); } catch (_) {}
   }
   function showRaceAlert(st, raceNo, kind) {
     const box = $("relayAlert");
@@ -1496,6 +1539,12 @@ export function initRelayStadium(ctx) {
     const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
     if (tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
     else if (toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
+    // v0.240: 이어달리기 시작·진행 중(95초)에는 경기장 내부 유저를 모두 관중석 밖으로 강제 이동
+    if (tCur >= 0 && tCur < RACE_RUN_LOCK) {
+      for (const s of active) {
+        if (evictPlayerFromStadium(s, "🏃 이어달리기 경기")) break;
+      }
+    }
   }, 1000);
 
   // v0.233: 응원판을 안 열고 있어도 5배 이상 고배당 발생 시 글로벌 알림 + 바로가기 링크 띄우기 (20초 간격)
@@ -1645,7 +1694,8 @@ export function initRelayStadium(ctx) {
 
   soccerApi = initSoccerLeague(ctx, {
     getStadiums: () => stadiums,
-    rerenderModal: () => renderModal()
+    rerenderModal: () => renderModal(),
+    evictFromStadium: evictPlayerFromStadium
   });
 
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);

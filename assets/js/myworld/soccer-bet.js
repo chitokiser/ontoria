@@ -1264,6 +1264,12 @@ export function initSoccerLeague(ctx, bridge) {
       const info = computeSoccerMatch(st.id, cur);
       ctx.showBanner(`⚽ 마이월드 사커리그 킥오프! ${info.home.emoji}${info.home.name} vs ${info.away.emoji}${info.away.name} (전반1분·휴식15초·후반1분)`, 6500, "ok");
     }
+    // v0.240: 축구 경기 시작·진행 중(135초)에는 경기장 안의 모든 유저를 관중석 바깥으로 강제 이동
+    if (tCur >= 0 && tCur < MATCH_TOTAL_SEC) {
+      for (const s of active) {
+        if (bridge.evictFromStadium?.(s, "⚽ 사커리그 경기")) break;
+      }
+    }
   }, 1500);
 
   setTimeout(() => settleAndClaimSoccer(true), 8000);
@@ -1273,6 +1279,11 @@ export function initSoccerLeague(ctx, bridge) {
     renderSoccerModal,
     stopCanvas: () => cancelAnimationFrame(canvasRaf),
     settleAndClaimSoccer,
+    isSoccerLive: () => {
+      const ns = nowSec();
+      const t = ns - soccerStartSec(soccerMatchNo(ns));
+      return t >= 0 && t < MATCH_TOTAL_SEC;
+    },
     tickTimer: () => {
       const ns = nowSec();
       const nxt = soccerNextMatchNo(ns);
