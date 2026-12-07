@@ -13,13 +13,13 @@ const levelDenom = (lv) => Math.max(100, 1100 - Math.max(1, Number(lv || 1)) * 1
 const gpToNetP = (gp, lv = 1) => Math.floor(Math.floor(Math.max(0, Number(gp) || 0) / levelDenom(lv)) * (10000 - GP_TO_P_FEE_BPS) / 10000);
 const pToNetUsdt = (p, lv = 1) => Math.trunc((Number(p) || 0) / levelDenom(lv) * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
 const LEVEL_POLICIES = [
-  { level: 1,  label: "Lv.1",  dao: false },
-  { level: 2,  label: "Lv.2",  dao: false },
-  { level: 3,  label: "Lv.3",  dao: false },
-  { level: 5,  label: "Lv.5",  dao: true },
-  { level: 10, label: "Lv.10", dao: true },
-  { level: 20, label: "Lv.20", dao: true },
-  { level: 30, label: "Lv.30", dao: true }
+  { level: 1,   label: "Lv.1",   dao: false },
+  { level: 5,   label: "Lv.5",   dao: true },
+  { level: 10,  label: "Lv.10",  dao: true },
+  { level: 20,  label: "Lv.20",  dao: true },
+  { level: 50,  label: "Lv.50",  dao: true },
+  { level: 80,  label: "Lv.80",  dao: true },
+  { level: 100, label: "Lv.100", dao: true }
 ];
 
 function requiredExpForNext(level) {

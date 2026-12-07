@@ -647,7 +647,7 @@
           <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
           <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
           <p class="section-desc">
-            최소 5,000 GP를 남긴 나머지 GP를 <code>(GP - 5,000) × Level / 2,000</code> 공식으로 P로 교환하고, <code>P / 1,000 × 0.95</code>(출금 수수료 5%)로 USDT를 정산합니다. (Lv.10 기준 200,000 GP = 1,000 P = 0.95 USDT)
+            항상 <strong>5,000 GP</strong>를 남겨둔 초과 GP를 <code>⌊(GP - 5,000) ÷ (1100 - 레벨×10)⌋ × 0.97</code> (수수료 3%)로 P로 교환하고, <code>P ÷ (1100 - 레벨×10)</code> (추가 수수료 0% · <strong>Lv.1부터 최소 5,000 P</strong>)으로 opBNB USDT를 정산합니다.
           </p>
         </div>
 
@@ -666,7 +666,7 @@
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💵 USDT 출금 (P → USDT)</div>
               <strong class="font-mono text-emerald" style="font-size:1.02rem;">1,000 P ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">Lv.1부터 · 최소 출금 5,000 P · opBNB 정산</div>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">Lv.1부터 · 최소 5,000 P · 추가 수수료 0% · opBNB 정산</div>
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🔄 GP → P 교환</div>
@@ -686,17 +686,17 @@
             <div class="calc-input-group">
               <div class="calc-label-row">
                 <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(5,000 GP 보유 의무)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5,000) ÷ (1100 - Lv×10)⌋</span>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span>
               </div>
               <div class="ugp-input-wrap">
-                <input type="number" id="ugpInput" value="105000" min="5000" max="1000000000" step="10000" />
+                <input type="number" id="ugpInput" value="5005000" min="5000" max="1000000000" step="100000" />
                 <span class="ugp-unit">GP</span>
               </div>
               <div class="quick-amounts">
-                <button class="quick-btn" data-ugp="105000" type="button">105,000 GP</button>
-                <button class="quick-btn" data-ugp="505000" type="button">505,000 GP</button>
-                <button class="quick-btn" data-ugp="1005000" type="button">1,005,000 GP</button>
-                <button class="quick-btn" data-ugp="10005000" type="button">10,005,000 GP</button>
+                <button class="quick-btn" data-ugp="1005000" type="button">100.5만 GP</button>
+                <button class="quick-btn" data-ugp="5005000" type="button">500.5만 GP</button>
+                <button class="quick-btn" data-ugp="10005000" type="button">1,000.5만 GP</button>
+                <button class="quick-btn" data-ugp="50005000" type="button">5,000.5만 GP</button>
               </div>
             </div>
 
@@ -720,8 +720,8 @@
                   <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">100,000 GP</div>
                 </div>
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">GP → P 비율</div>
-                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">0.0025 (×5배)</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">레벨 교환 분모</div>
+                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">÷ 1,000 (1100-Lv×10)</div>
                 </div>
                 <div>
                   <div style="color: var(--text-muted); font-size: 0.74rem;">다음 레벨 필요 EXP</div>
@@ -731,7 +731,7 @@
             </div>
 
             <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ GP 교환 후에도 최소 <strong>5,000 GP</strong>를 유지해야 하며, P 충전(<code>1 USDT = 1,000 P</code>) 및 P → USDT 출금 비율(<code>1,000 P = 0.95 USDT</code>, 수수료 5% · 최소 출금 500 P · Lv.2 이상)은 관리자 모드에서 설정 가능합니다.
+              ※ GP 교환 후에도 항상 <strong>5,000 GP</strong>를 유지해야 하며, GP→P 수수료는 <strong>3%</strong>, P→USDT 출금은 <strong>Lv.1부터 최소 5,000 P</strong>(추가 출금 수수료 0%)입니다.
             </p>
           </div>
 
@@ -1205,18 +1205,18 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                   </tr>
                   <tr>
                     <td><strong>💵 USDT 출금 (P → USDT)</strong></td>
-                    <td class="num text-emerald"><strong>1,000 P = 0.95 USDT</strong></td>
-                    <td>Lv.2 이상 · 수수료 5% · 최소 500 P (0.475 USDT) · EIP-712 바우처로 지갑 즉시 수령</td>
+                    <td class="num text-emerald"><strong>P ÷ (1100 - Lv×10)</strong></td>
+                    <td>Lv.1부터 · 최소 5,000 P · 추가 출금 수수료 0% · EIP-712 바우처로 opBNB 지갑 즉시 수령</td>
                   </tr>
                   <tr>
                     <td><strong>🔄 GP → P 교환</strong></td>
-                    <td class="num text-cyan"><strong>⌊(GP - 5,000) × Lv ÷ 2,000⌋</strong></td>
-                    <td>최소 5,000 GP 유지 · 레벨 상승에 따라 교환 효율 증가</td>
+                    <td class="num text-cyan"><strong>⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</strong></td>
+                    <td>항상 5,000 GP 유지 · 수수료 3% · 레벨 상승 시 분모 감소로 교환 효율 증가</td>
                   </tr>
                   <tr>
                     <td><strong>🪙 P → GP 충전</strong></td>
-                    <td class="num text-gold"><strong>1 P = 2,000 ÷ Lv GP (Lv.10: 200 GP)</strong></td>
-                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환</td>
+                    <td class="num text-gold"><strong>1 P = (1100 - Lv×10) GP</strong></td>
+                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환 (Lv.10: 1,000 GP)</td>
                   </tr>
                 </tbody>
               </table>
@@ -1919,7 +1919,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./assets/js/app.js"></script>
+  <script type="module" src="./assets/js/app.js?v=20261207b"></script>
   <script type="module">
     import { mountStartGuide, mountDailyMissions } from "./assets/js/missions.js";
     mountStartGuide(document.getElementById("startGuidePanel"));
