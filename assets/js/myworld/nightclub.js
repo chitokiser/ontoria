@@ -36,7 +36,7 @@ export function initColosseumNightclub(ctx) {
   const {
     state, map, L, getSupabase, showBanner, notifyError, SFX, updateHUD, saveLocal,
     queueGpDelta, syncProfileToSupabase, launchEnchantFireworks,
-    spawnBurst, spawnSlashArc, floatText, attackLiveGuest, movePlayerToClubFloor, warpToGlobalClub, refreshLighting
+    spawnBurst, spawnSlashArc, floatText, attackLiveGuest, movePlayerToClubFloor, exitPlayerFromClub, warpToGlobalClub, refreshLighting
   } = ctx;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -669,7 +669,7 @@ export function initColosseumNightclub(ctx) {
           <button class="m-mini${lightMode === "laser" ? " eq" : ""}" data-nc-light="laser" type="button">⚡ 레이저</button>
           <button class="m-mini${lightMode === "psychic" ? " eq" : ""}" data-nc-light="psychic" type="button">🌀 사이킥</button>
           <button class="m-mini${lightMode === "jupiter" ? " eq" : ""}" data-nc-light="jupiter" type="button">✨ 쥬피터</button>
-          ${me ? `<button class="m-mini" id="ncCenterStageBtn" type="button" style="border-color:#38bdf8;color:#7dd3fc;">🕺 무대 중앙</button>` : ""}
+          ${me ? `<button class="m-mini" id="ncCenterStageBtn" type="button" style="border-color:#38bdf8;color:#7dd3fc;">🕺 무대 중앙</button><button class="m-mini" id="ncExitClubBtn" type="button" style="border-color:#fb7185;color:#fecdd3;">🚪 퇴장</button>` : ""}
           ${state.isAdmin && (adminForceOpen || club.force_open) ? `<button class="m-mini" id="ncAdminCloseTestBtn" type="button" style="margin-left:auto;border-color:#f43f5e;color:#fda4af;">테스트 종료</button>` : ""}
         </div>
 
@@ -788,6 +788,16 @@ export function initColosseumNightclub(ctx) {
         const flLng = activeStruct.lng;
         movePlayerToClubFloor?.(flLat, flLng);
         spawnBurst?.(flLat, flLng, "#38bdf8", 90);
+      };
+    }
+    const exitClubBtn = $("ncExitClubBtn");
+    if (exitClubBtn) {
+      exitClubBtn.onclick = () => {
+        stopDjAudio();
+        if (clubData) clubData.me = null;
+        if (activeStruct) exitPlayerFromClub?.(activeStruct);
+        $("nightclubModal")?.classList.remove("open");
+        showBanner("🚪 콜로세움 나이트클럽에서 퇴장했습니다. 다시 입장하려면 💎50 마정석이 필요합니다.", 4000);
       };
     }
 

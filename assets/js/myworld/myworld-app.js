@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.271";
 import { initWeatherFx } from "./weather-fx.js?v=0.272";
-import { initColosseumNightclub } from "./nightclub.js?v=0.275";
+import { initColosseumNightclub } from "./nightclub.js?v=0.276";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6372,11 +6372,27 @@ export function initMyWorld() {
         state.pos.targetLat = null;
         state.pos.targetLng = null;
         state.pendingTarget = null;
-        dismountInNightclubIfNeeded(false);
+        dismountInNightclubIfNeeded(true);
         ensurePlayerMarker();
         playerMarker?.setLatLng?.([lat, lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
         syncLiveMultiplayerPresence?.(true);
         try { map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
+      },
+      exitPlayerFromClub: (club) => {
+        if (!club) return;
+        const outLat = Number(club.lat) - (104 / 111320) * 1.32;
+        const outLng = Number(club.lng);
+        state.pos.lat = outLat;
+        state.pos.lng = outLng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([outLat, outLng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        syncLiveMultiplayerPresence?.(true);
+        spawnBurst(outLat, outLng, "#38bdf8", 85);
       },
       warpToGlobalClub: (club, toCenter = false) => {
         if (!club || !Number.isFinite(Number(club.lat)) || !Number.isFinite(Number(club.lng))) return;
@@ -7395,6 +7411,29 @@ export function initMyWorld() {
       && activeWorldBoss.lat != null && activeWorldBoss.lng != null
       && distMeters(lat, lng, activeWorldBoss.lat, activeWorldBoss.lng) <= 650
     );
+    // 🪩 입장 중인 나이트클럽 내부 원형 무대(±82m×±46m) 경계 고정: 퇴장 전까지 계단·외벽 밖 이탈 차단 (v0.276)
+    const curClub = getNightclubAt(state.pos.lat, state.pos.lng, 12);
+    if (curClub && nightclubApi?.isEntered?.(curClub.tileKey)) {
+      const fLat = curClub.lat - (104 / 111320) * 0.14;
+      const fLng = curClub.lng;
+      const kx = 111320 * Math.cos((fLat * Math.PI) / 180);
+      const dx = (lng - fLng) * kx;
+      const dy = (lat - fLat) * 111320;
+      const RX = 82, RY = 46;
+      const e = (dx / RX) ** 2 + (dy / RY) ** 2;
+      if (e > 1) {
+        const k = 0.96 / Math.sqrt(e);
+        lat = fLat + (dy * k) / 111320;
+        lng = fLng + (dx * k) / kx;
+      }
+      state.pos.targetLat = lat;
+      state.pos.targetLng = lng;
+      state.pos.flip = lng < state.pos.lng;
+      state.pos.dir = getMoveDirection(lat - state.pos.lat, lng - state.pos.lng);
+      spawnBurst(lat, lng, "#e879f9", 36);
+      return;
+    }
+
     const nearNightclub = (state.structures || []).some(
       (s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng) && distMeters(lat, lng, s.lat, s.lng) <= 230
     );
