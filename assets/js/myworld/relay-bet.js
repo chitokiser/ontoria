@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.241";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.244";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -351,7 +351,12 @@ const RA = (() => {
 export const RACE_PERIOD = 600;
 export const RACE_RUN_LOCK = 95; // 경기 진행·정산 구간(초): 이 동안 다음 경기 응원 금지
 export function raceStartSec(raceNo) { return raceNo * RACE_PERIOD; }
-export function nextRaceNo(nowSec) { return Math.floor(nowSec / RACE_PERIOD) + 1; }
+// v0.244: 매시 정각(:00, raceNo % 6 === 0)은 사커리그 전용 타임 — 이어달리기 1타임 휴식
+export function isSoccerHourSlot(raceNo) { return ((raceNo % 6) + 6) % 6 === 0; }
+export function nextRaceNo(nowSec) {
+  const raw = Math.floor(nowSec / RACE_PERIOD) + 1;
+  return isSoccerHourSlot(raw) ? raw + 1 : raw;
+}
 export function currentRaceNo(nowSec) { return Math.floor(nowSec / RACE_PERIOD); }
 
 // ---------- UI ----------
@@ -1108,7 +1113,8 @@ export function initRelayStadium(ctx) {
       add(L.circle(geoOff(st, gx - side * 11, 0), { ...P, radius: 1.1, color: "#ffffff", fillColor: "#ffffff", fillOpacity: 0.9 }));
       add(L.polygon([geoOff(st, gx, -5.5), geoOff(st, gx + side * 4.2, -5.5), geoOff(st, gx + side * 4.2, 5.5), geoOff(st, gx, 5.5)], { ...P, color: "#f8fafc", weight: 2.2, opacity: 0.95, fillColor: "#e2e8f0", fillOpacity: 0.32 }));
     });
-    add(L.marker([st.lat, st.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-logo">🏟️ ONETORIA<br><small>RELAY · SOCCER</small></div>`, iconSize: [120, 34], iconAnchor: [60, 17] }) }));
+    const logoMarker = add(L.marker([st.lat, st.lng], { ...P, icon: L.divIcon({ className: "", html: `<div class="relay-logo">🏟️ ONETORIA<br><small>RELAY · SOCCER</small></div>`, iconSize: [120, 34], iconAnchor: [60, 17] }) }));
+    layers.logoMarker = logoMarker;
     // 바통 구역 (노란 띠)
     [100, 200, 300].forEach((d) => {
       const outer = [], inner = [];
@@ -1131,41 +1137,37 @@ export function initRelayStadium(ctx) {
     [[-125, 96], [125, 96], [-125, -96], [125, -96]].forEach(([x, y]) => add(L.marker(geoOff(st, x, y), { ...P, zIndexOffset: 300, icon: L.divIcon({ className: "", html: `<div class="relay-light"><i></i><b></b></div>`, iconSize: [34, 60], iconAnchor: [17, 58] }) })));
     // 팀 깃발 (관중석 바깥)
     for (let k = 0; k < 12; k++) { const g = geoTrack(st, 17 + k * 33.3, 6.9); add(L.marker([g.lat, g.lng], { ...P, zIndexOffset: 290, icon: L.divIcon({ className: "", html: `<div class="relay-flag" style="--tc:${TEAM_COLORS[k % 4]};animation-delay:${(k * 0.13).toFixed(2)}s"></div>`, iconSize: [18, 26], iconAnchor: [2, 25] }) })); }
-    // 전광판 (북쪽 관중석 위)
-    const board = add(L.marker(geoOff(st, 0, 106), { ...P, zIndexOffset: 480, icon: L.divIcon({ className: "", html: `<div class="relay-board"><div class="rb-top">🏟️ MONSTER RELAY</div><div class="rb-main">준비 중</div><div class="rb-sub"></div></div>`, iconSize: [190, 62], iconAnchor: [95, 62] }) }));
+    // 전광판 (북쪽 관중석 위 · 클릭 시 경기장 모달 오픈)
+    const board = add(L.marker(geoOff(st, 0, 106), { interactive: true, zIndexOffset: 480, icon: L.divIcon({ className: "", html: `<div class="relay-board" style="pointer-events:auto;cursor:pointer;"><div class="rb-top">🏟️ ONETORIA ARENA</div><div class="rb-main">준비 중</div><div class="rb-sub"></div></div>`, iconSize: [190, 62], iconAnchor: [95, 62] }) }));
+    board.on("click", (ev) => { L.DomEvent.stopPropagation(ev); openRelayModal(st.id); });
     layers.board = board;
     return layers;
   }
-  function updateBoard(mr, st, t) {
-    const el = mr.layers.board?.getElement();
-    if (!el) return;
-    const sim = mr.sim;
-    let main, sub;
-    if (t < 0) { main = `제 ${mr.raceNo % 10000}경기 · 출발 ${Math.ceil(-t)}초 전`; sub = sim.teams.map((tm) => `<span style="color:${tm.color}">${tm.emoji}${escapeHtml(tm.runners[0].name)}</span>`).join(" "); }
-    else {
-      const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
-      const fr = sim.frames[fi];
-      const winEv = sim.events.find((e) => e.kind === "win" && e.t <= t);
-      if (winEv) { const w = sim.teams[winEv.team]; main = `🏆 ${w.emoji} ${escapeHtml(w.name)} 우승!`; sub = `🎉 축하합니다!`; }
-      else {
-        const ord = sim.teams.map((tm, i) => ({ i, d: fr[i][0] })).sort((a, b) => b.d - a.d);
-        const ld = sim.teams[ord[0].i];
-        main = `1위 ${ld.emoji} ${escapeHtml(ld.runners[Math.min(3, fr[ord[0].i][1])].name)} · ${Math.round(ord[0].d)}m`;
-        sub = `${t.toFixed(0)}초 · ` + ord.slice(1).map((o) => `${sim.teams[o.i].emoji}${Math.round(o.d)}`).join(" ");
-      }
+  // v0.244: 잔디구장·트랙·관중석 레이어 영구 유지 맵 (경기와 무관하게 계속 표시)
+  const stadiumFields = new Map(); // stadiumId -> { layers, lat, lng }
+  function ensureStadiumField(st) {
+    let f = stadiumFields.get(st.id);
+    if (f && (Math.abs(f.lat - st.lat) > 1e-6 || Math.abs(f.lng - st.lng) > 1e-6)) {
+      f.layers.forEach((l) => { try { map.removeLayer(l); } catch (_) {} });
+      stadiumFields.delete(st.id);
+      f = null;
     }
-    const html = `${main}|${sub}`;
-    if (mr.boardHtml === html) return;
-    mr.boardHtml = html;
-    const m = el.querySelector(".rb-main"), s2 = el.querySelector(".rb-sub");
-    if (m) m.innerHTML = main;
-    if (s2) s2.innerHTML = sub;
-    el.querySelector(".relay-board")?.classList.toggle("win", main.startsWith("🏆"));
+    if (!f) {
+      f = { layers: buildTrackLayers(st), lat: st.lat, lng: st.lng };
+      stadiumFields.set(st.id, f);
+    }
+    return f.layers;
+  }
+  function clearStadiumField(id) {
+    const f = stadiumFields.get(id);
+    if (!f) return;
+    f.layers.forEach((l) => { try { map.removeLayer(l); } catch (_) {} });
+    stadiumFields.delete(id);
   }
   function clearMapRace(id) {
     const mr = mapRaces.get(id);
     if (!mr) return;
-    [...mr.layers, ...mr.runners, ...mr.waiters].forEach((l) => { try { map.removeLayer(l); } catch (_) {} });
+    [...(mr.fxLayers || []), ...mr.runners, ...mr.waiters].forEach((l) => { try { map.removeLayer(l); } catch (_) {} });
     mapRaces.delete(id);
   }
   function updateRelayHud(mr, st, t) {
@@ -1279,22 +1281,96 @@ export function initRelayStadium(ctx) {
     clearTimeout(box._t);
     box._t = setTimeout(() => box.classList.remove("show"), 45000);
   }
+  function updateBoard(mr, st, t) {
+    const field = stadiumFields.get(st.id)?.layers;
+    const el = field?.board?.getElement();
+    if (!el) return;
+    const sim = mr.sim;
+    let main, sub;
+    if (t < 0) { main = `제 ${mr.raceNo % 10000}경기 · 출발 ${Math.ceil(-t)}초 전`; sub = sim.teams.map((tm) => `<span style="color:${tm.color}">${tm.emoji}${escapeHtml(tm.runners[0].name)}</span>`).join(" "); }
+    else {
+      const fi = Math.max(0, Math.min(sim.frames.length - 1, Math.floor(t / DT)));
+      const fr = sim.frames[fi];
+      const winEv = sim.events.find((e) => e.kind === "win" && e.t <= t);
+      if (winEv) { const w = sim.teams[winEv.team]; main = `🏆 ${w.emoji} ${escapeHtml(w.name)} 우승!`; sub = `🎉 축하합니다!`; }
+      else {
+        const ord = sim.teams.map((tm, i) => ({ i, d: fr[i][0] })).sort((a, b) => b.d - a.d);
+        const ld = sim.teams[ord[0].i];
+        main = `1위 ${ld.emoji} ${escapeHtml(ld.runners[Math.min(3, fr[ord[0].i][1])].name)} · ${Math.round(ord[0].d)}m`;
+        sub = `${t.toFixed(0)}초 · ` + ord.slice(1).map((o) => `${sim.teams[o.i].emoji}${Math.round(o.d)}`).join(" ");
+      }
+    }
+    const html = `${main}|${sub}`;
+    if (mr.boardHtml === html) return;
+    mr.boardHtml = html;
+    const topEl = el.querySelector(".rb-top");
+    if (topEl) topEl.textContent = "🏃 MONSTER RELAY";
+    const m = el.querySelector(".rb-main"), s2 = el.querySelector(".rb-sub");
+    if (m) m.innerHTML = main;
+    if (s2) s2.innerHTML = sub;
+    el.querySelector(".relay-board")?.classList.toggle("win", main.startsWith("🏆"));
+  }
+  function updateBoardStatic(field, topTxt, mainTxt, subTxt) {
+    const el = field?.board?.getElement();
+    if (!el) return;
+    const key = `${topTxt}|${mainTxt}|${subTxt}`;
+    if (field._boardKey === key) return;
+    field._boardKey = key;
+    const topEl = el.querySelector(".rb-top"), m = el.querySelector(".rb-main"), s2 = el.querySelector(".rb-sub");
+    if (topEl) topEl.textContent = topTxt;
+    if (m) m.textContent = mainTxt;
+    if (s2) s2.textContent = subTxt;
+    el.querySelector(".relay-board")?.classList.remove("win");
+  }
   function tickMapRaces() {
     if (!state.player?.created) return;
     const ns = nowSec();
     const cur = currentRaceNo(ns), nxt = cur + 1;
     let view = null;
-    try { view = map.getZoom() >= 14 ? map.getBounds().pad(0.3) : null; } catch (_) {}
+    try { view = map.getZoom() >= 14 ? map.getBounds().pad(0.35) : null; } catch (_) {}
     try { map.getContainer().classList.toggle("relay-far", map.getZoom() < 16); } catch (_) {}
     let hudRace = null, hudT = 0, hudDist = Infinity;
+    const soccerLiveGlobal = Boolean(soccerApi?.isSoccerLive?.());
+
     stadiums.forEach((st) => {
-      // 경기 중(시작~종료+8초) 또는 다음 경기 출발 30초 전
+      const visible = Boolean(st.active && view && view.contains([st.lat, st.lng]));
+      if (!visible) {
+        if (mapRaces.has(st.id)) clearMapRace(st.id);
+        if (stadiumFields.has(st.id)) clearStadiumField(st.id);
+        const stMk = stadiumMarkers.get(st.id);
+        if (stMk) { stMk.setOpacity(1); if (stMk.getElement()) stMk.getElement().style.pointerEvents = ""; }
+        return;
+      }
+
+      // v0.244: 잔디구장·트랙·관중석은 화면에 보이면 경기 여부와 무관하게 계속 표시!
+      const field = ensureStadiumField(st);
+      const soccerRunning = Boolean(soccerLiveGlobal || soccerApi?.isSoccerDemo?.(st.id));
+
+      // v0.244: 매시 정각(축구 타임)에는 이어달리기 1타임 휴식 — 축구 경기만 중계!
       let raceNo = null;
       const tCur = ns - raceStartSec(cur);
-      if (st.active && tCur >= 0 && tCur < 95) raceNo = cur;
-      else if (st.active && raceStartSec(nxt) - ns <= 30) raceNo = nxt;
-      const visible = view && view.contains([st.lat, st.lng]);
-      if (raceNo == null || !visible) { if (mapRaces.has(st.id) && (!visible || raceNo == null)) clearMapRace(st.id); return; }
+      if (!soccerRunning && !isSoccerHourSlot(cur) && tCur >= 0 && tCur < 95) raceNo = cur;
+      else if (!soccerRunning && !isSoccerHourSlot(nxt) && raceStartSec(nxt) - ns <= 30) raceNo = nxt;
+
+      const matchActive = Boolean(soccerRunning || raceNo != null);
+      // v0.244: 경기 중(이어달리기 또는 축구)에는 경기장 가운데 아이콘·로고 숨김!
+      const stMk = stadiumMarkers.get(st.id);
+      if (stMk) {
+        stMk.setOpacity(matchActive ? 0 : 1);
+        if (stMk.getElement()) stMk.getElement().style.pointerEvents = matchActive ? "none" : "";
+      }
+      if (field.logoMarker) field.logoMarker.setOpacity(matchActive ? 0 : 1);
+
+      if (raceNo == null) {
+        if (mapRaces.has(st.id)) clearMapRace(st.id);
+        if (soccerRunning) {
+          updateBoardStatic(field, "⚽ MYWORLD SOCCER", "🔴 LIVE 축구 경기 중계 중!", "잔디 구장에서 5v5 진행 중");
+        } else {
+          const nextR = nextRaceNo(ns);
+          updateBoardStatic(field, "🏟️ ONETORIA ARENA", `다음 이어달리기 ${fmtMS(raceStartSec(nextR) - ns)}`, "매시 정각 ⚽ 사커 · 10분마다 🏃 이어달리기");
+        }
+        return;
+      }
       let mr = mapRaces.get(st.id);
       if (mr && mr.raceNo !== raceNo) { clearMapRace(st.id); mr = null; }
       const sim = getSim(st.id, raceNo);
@@ -1302,7 +1378,7 @@ export function initRelayStadium(ctx) {
       if (t > sim.duration + 8) { clearMapRace(st.id); return; }
       if (mr && mr.sim !== sim) { mr.sim = sim; mr.shown = sim.events.filter((e) => e.t <= t).length; } // 결과 공개로 경기 확정
       if (!mr) {
-        mr = { raceNo, sim, layers: buildTrackLayers(st), runners: [], waiters: [], shown: sim.events.filter((e) => e.t <= t).length, lastF: -1 };
+        mr = { raceNo, sim, layers: field, fxLayers: [], runners: [], waiters: [], shown: sim.events.filter((e) => e.t <= t).length, lastF: -1 };
         sim.teams.forEach((team, i) => {
           const g = geoTrack(st, 0, i);
           mr.runners.push(L.marker([g.lat, g.lng], { icon: runnerIcon(team, team.runners[0].key, "idle", 0, false), zIndexOffset: 470, interactive: false }).addTo(map));
@@ -1352,7 +1428,7 @@ export function initRelayStadium(ctx) {
           if (e.kind === "win") {
             const fg = geoTrack(st, 0, 1.5);
             const cf = L.marker([fg.lat, fg.lng], { interactive: false, zIndexOffset: 520, icon: L.divIcon({ className: "", html: `<div class="relay-confetti">${Array.from({ length: 26 }, (_, k) => `<i style="--a:${(k * 360) / 26}deg;--c:${TEAM_COLORS[k % 4]};--d:${(0.6 + (k % 5) * 0.18).toFixed(2)}s"></i>`).join("")}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(map);
-            mr.layers.push(cf);
+            mr.fxLayers.push(cf);
           }
         });
         mr.shown = evs.length;
@@ -1363,8 +1439,9 @@ export function initRelayStadium(ctx) {
       const dc = ctx.distMeters(center.lat, center.lng, st.lat, st.lng);
       if (Math.min(dd, dc) < hudDist) { hudDist = Math.min(dd, dc); hudRace = { mr, st }; hudT = t; }
     });
-    // 화면에 없는 경기장의 경기는 정리
+    // 화면에 없는 경기장의 경기·필드 정리
     for (const id of [...mapRaces.keys()]) if (!stadiums.some((s) => s.id === id)) clearMapRace(id);
+    for (const id of [...stadiumFields.keys()]) if (!stadiums.some((s) => s.id === id && s.active)) clearStadiumField(id);
     updateRelayHud(hudRace?.mr || null, hudRace?.st, hudT);
     if (hudRace && hudT >= 30) wantSettleCard(hudRace.st, hudRace.mr.raceNo);
     raceAudio(hudRace?.mr || null, hudT, hudDist);
@@ -1543,10 +1620,10 @@ export function initRelayStadium(ctx) {
     const toNext = raceStartSec(cur + 1) - ns;
     // 가장 가까운 활성 경기장 하나만 알림
     const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
-    if (tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
-    else if (toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
+    if (!isSoccerHourSlot(cur) && tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
+    else if (!isSoccerHourSlot(cur + 1) && toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
     // v0.240: 이어달리기 시작·진행 중(95초)에는 경기장 내부 유저를 모두 관중석 밖으로 강제 이동
-    if (tCur >= 0 && tCur < RACE_RUN_LOCK) {
+    if (!isSoccerHourSlot(cur) && tCur >= 0 && tCur < RACE_RUN_LOCK) {
       for (const s of active) {
         if (evictPlayerFromStadium(s, "🏃 이어달리기 경기")) break;
       }

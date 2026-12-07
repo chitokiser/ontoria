@@ -1361,6 +1361,7 @@ export function initSoccerLeague(ctx, bridge) {
       const t = ns - soccerStartSec(soccerMatchNo(ns));
       return t >= 0 && t < MATCH_TOTAL_SEC;
     },
+    isSoccerDemo: (stId = null) => Boolean(demoState && (!stId || demoState.stadiumId === stId)),
     tickTimer: () => {
       const ns = nowSec();
       const nxt = soccerNextMatchNo(ns);
