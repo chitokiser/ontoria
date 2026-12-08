@@ -448,6 +448,16 @@ async function waitForReceipt(provider, txHash) {
   throw error;
 }
 
+async function simulateOnChainCall(from, to, data) {
+  const res = await fetch(OPBNB_RPC, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from, to, data }, "latest"] })
+  }).then((r) => r.json()).catch(() => null);
+  if (res?.error) throw res.error;
+}
+
 async function ensureAllowance(provider, token, owner, required, label, report = setTradeTxStatus) {
   const allowanceCall = `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`;
   const directAllow = await rpcDirect("eth_call", [{ to: token, data: allowanceCall }, "latest"]);
@@ -468,7 +478,7 @@ async function ensureAllowance(provider, token, owner, required, label, report =
   if (receipt.status === "0x0") throw new Error(`${label} 사용 승인이 실패했습니다.`);
 
   // opBNB 공식 RPC에 승인 반영 확인
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     const checkData = await rpcDirect("eth_call", [{ to: token, data: allowanceCall }, "latest"]);
     if (checkData && checkData !== "0x" && getWord(checkData) >= required) return;
     await wait(600);
@@ -529,11 +539,10 @@ async function executeTrade(type) {
     const txData = type === "buy"
       ? `0xd6febde8${encodeUint(amount)}${encodeUint(grossPayment)}`
       : `0xd79875eb${encodeUint(amount)}${encodeUint(sellPayment)}`;
-    await provider.request({
-      method: "eth_call",
-      params: [{ from: address, to: ONUT_BANK, data: txData }, "latest"]
-    });
+    // opBNB 공식 RPC로 사전 검증 (지갑 내장 RPC 캐시 지연 우회)
+    await simulateOnChainCall(address, ONUT_BANK, txData);
 
+    setTradeTxStatus(type === "buy" ? "2/2 · ONUT 매수 서명을 지갑에서 승인해 주세요…" : "2/2 · ONUT 매도 서명을 지갑에서 승인해 주세요…");
     const txHash = await provider.request({
       method: "eth_sendTransaction",
       params: [{ from: address, to: ONUT_BANK, data: txData }]
@@ -796,7 +805,7 @@ async function executeAdminWeeklyDividend() {
       setAdminDivTxStatus(`1/2 · 배당풀 부족분 ${formatUsdt(shortfall, 4)} USDT 승인 및 적립(fundDividendPool) 진행 중…`);
       await ensureAllowance(provider, m.usdtToken, address, shortfall, "USDT", setAdminDivTxStatus);
       const fundData = `${BANK_FN.fundDividendPool}${encodeUint(shortfall)}`;
-      await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: fundData }, "latest"] });
+      await simulateOnChainCall(address, ONUT_BANK, fundData);
       const fundTx = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: fundData }] });
       setAdminDivTxStatus("1/2 · 배당풀 적립 트랜잭션 확인 중…", false, fundTx);
       const fundReceipt = await waitForReceipt(provider, fundTx);
@@ -805,7 +814,7 @@ async function executeAdminWeeklyDividend() {
 
     setAdminDivTxStatus(`2/2 · 주간 배당 ${formatUsdt(weeklyAmount, 4)} USDT 분배(distributeWeeklyDividend) 서명을 승인해 주세요…`);
     const distData = `${BANK_FN.distributeWeeklyDividend}${encodeUint(weeklyAmount)}`;
-    await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: distData }, "latest"] });
+    await simulateOnChainCall(address, ONUT_BANK, distData);
     const distTx = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: distData }] });
     setAdminDivTxStatus("2/2 · 주간 배당 분배 트랜잭션 확인 중…", false, distTx);
     const distReceipt = await waitForReceipt(provider, distTx);
@@ -915,12 +924,7 @@ async function executeStakeAction(type) {
     await assertWalletContext(provider, address);
     setStakeTxStatus(type === "stake" ? "2/2 · 스테이킹 트랜잭션 서명을 지갑에서 승인해 주세요…" : "지갑에서 트랜잭션 서명을 승인해 주세요…");
     // opBNB 공식 RPC로 사전 검증 (지갑 내장 RPC 지연 우회)
-    const simErrCheck = await fetch(OPBNB_RPC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: txData }, "latest"] })
-    }).then((r) => r.json()).catch(() => null);
-    if (simErrCheck?.error) throw simErrCheck.error;
+    await simulateOnChainCall(address, ONUT_BANK, txData);
     const txHash = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: txData }] });
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("지갑에서 유효한 트랜잭션 해시를 받지 못했습니다.");
     setStakeTxStatus("트랜잭션을 전송했습니다. opBNB 네트워크 확인 중…", false, txHash);
