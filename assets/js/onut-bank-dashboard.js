@@ -435,6 +435,20 @@ async function ensureAllowance(provider, token, owner, required, label, report =
   report(`${label} 사용 승인을 전송했습니다. 네트워크 확인 중…`, false, txHash);
   const receipt = await waitForReceipt(provider, txHash);
   if (receipt.status === "0x0") throw new Error(`${label} 사용 승인이 실패했습니다.`);
+
+  // opBNB 공용 RPC 노드 간 1블록 지연으로 직후 eth_call이 실패하는 현상 방지
+  for (let i = 0; i < 6; i += 1) {
+    try {
+      const checkData = await ethCall(
+        `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`,
+        token
+      );
+      if (getWord(checkData) >= required) return;
+    } catch {
+      // retry
+    }
+    await wait(700);
+  }
 }
 
 async function assertWalletContext(provider, address) {
@@ -756,7 +770,7 @@ async function executeAdminWeeklyDividend() {
 
     if (shortfall > 0n) {
       setAdminDivTxStatus(`1/2 · 배당풀 부족분 ${formatUsdt(shortfall, 4)} USDT 승인 및 적립(fundDividendPool) 진행 중…`);
-      await ensureAllowance(provider, address, m.usdtToken, shortfall, "USDT");
+      await ensureAllowance(provider, m.usdtToken, address, shortfall, "USDT", setAdminDivTxStatus);
       const fundData = `${BANK_FN.fundDividendPool}${encodeUint(shortfall)}`;
       await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: fundData }, "latest"] });
       const fundTx = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: fundData }] });
@@ -779,7 +793,7 @@ async function executeAdminWeeklyDividend() {
   } catch (error) {
     const rejected = error?.code === 4001;
     if (!rejected) console.error("[ONUT dashboard] 관리자 주간 배당 실행 실패:", error);
-    setAdminDivTxStatus(rejected ? "지갑 서명을 취소했습니다." : parseRevertReason(error), true);
+    setAdminDivTxStatus(rejected ? "지갑 서명을 취소했습니다." : friendlyError(error), true);
   } finally {
     adminDivBusy = false;
     renderAdminDividendControls();
@@ -824,9 +838,9 @@ function renderStakeControls() {
   const hasAmount = amount !== null && amount > 0n;
   const hasExisting = Boolean(myStake && myStake.amount > 0n);
   if (ackRow) ackRow.hidden = !(hasExisting && hasAmount);
-  const ackOk = !hasExisting || Boolean(ack?.checked);
 
-  stakeBtn.disabled = !(connected && bankMetrics && hasAmount && onutBal !== null && amount <= onutBal && ackOk && !stakeBusy);
+  // 추가 스테이킹 체크박스를 놓쳐 버튼이 먹통처럼 보이는 문제 방지: 클릭 시 확인 창으로 안내
+  stakeBtn.disabled = !(connected && bankMetrics && hasAmount && onutBal !== null && amount <= onutBal && !stakeBusy);
   withdrawBtn.disabled = !(connected && myStake && myStake.amount > 0n && myStake.canWithdraw && !stakeBusy);
   claimBtn.disabled = !(connected && myStake && myStake.claimable > 0n && !stakeBusy);
   stakeBtn.textContent = hasExisting ? "🔒 추가 스테이킹" : "🔒 스테이킹";
@@ -851,6 +865,15 @@ async function executeStakeAction(type) {
     if (type === "stake") {
       const amount = parseUnits(document.getElementById("onutStakeAmount")?.value || "", bankMetrics.onutDecimals);
       if (amount === null || amount <= 0n) throw new Error("스테이킹할 ONUT 수량을 정수로 입력해 주세요.");
+      const ack = document.getElementById("onutLockAck");
+      if (myStake && myStake.amount > 0n && ack && !ack.checked) {
+        const ok = window.confirm("추가 스테이킹 시 기존 스테이킹 물량까지 포함해 잠금 기간이 오늘부터 다시 시작됩니다. 계속 진행할까요?");
+        if (!ok) {
+          setStakeTxStatus("추가 스테이킹이 취소되었습니다.", false);
+          return;
+        }
+        ack.checked = true;
+      }
       const balances = await fetchTradeWalletBalances(address);
       tradeWallet = { address, isOpbnb: true, ...balances };
       if (amount > tradeWallet.onutBalance) throw new Error("지갑의 ONUT 잔고가 부족합니다.");
