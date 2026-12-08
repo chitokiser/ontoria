@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <style>
+    body:not(.admin-verified) { visibility: hidden; background: #040812; overflow: hidden; }
     .ad-wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 80px; }
     .ad-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
     .ad-kpi { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 18px; }
@@ -61,8 +62,8 @@
 
   <main class="ad-wrap">
     <div id="adDenied" class="card" style="display:none; text-align:center; padding:48px 20px;">
-      <h2>🔒 관리자 권한이 필요합니다</h2>
-      <p style="color:var(--text-secondary); margin: 10px 0 20px;">운영자 계정(<code>daguri75@gmail.com</code>)으로 로그인한 뒤 접속해 주세요.</p>
+      <h2>🔒 접근이 제한된 페이지입니다</h2>
+      <p style="color:var(--text-secondary); margin: 10px 0 20px;">권한이 없어 메인 페이지로 이동합니다.</p>
       <a href="./index.html" class="btn btn-gold">메인으로 이동</a>
     </div>
 
@@ -362,13 +363,36 @@
       });
     }
 
+    const ALLOWED_ADMIN_EMAIL = "daguri75@gmail.com";
+    let adminVerified = false;
+
+    function blockNonAdminAccess() {
+      adminVerified = false;
+      document.body.classList.remove("admin-verified");
+      document.getElementById("adMain").style.display = "none";
+      window.location.replace("./index.html");
+    }
+
     async function loadAdmin() {
-      const { data, error } = await supabase.rpc("admin_get_overview");
-      if (error || !data?.ok) {
-        document.getElementById("adDenied").style.display = "block";
-        document.getElementById("adMain").style.display = "none";
+      try {
+        const { data: userRes, error: authErr } = await supabase.auth.getUser();
+        const email = String(userRes?.user?.email || "").trim().toLowerCase();
+        if (authErr || !userRes?.user || email !== ALLOWED_ADMIN_EMAIL) {
+          blockNonAdminAccess();
+          return;
+        }
+      } catch (_) {
+        blockNonAdminAccess();
         return;
       }
+
+      const { data, error } = await supabase.rpc("admin_get_overview");
+      if (error || !data?.ok) {
+        blockNonAdminAccess();
+        return;
+      }
+      adminVerified = true;
+      document.body.classList.add("admin-verified");
       document.getElementById("adDenied").style.display = "none";
       document.getElementById("adMain").style.display = "block";
 
@@ -381,6 +405,7 @@
 
       await loadMembers(document.getElementById("memberSearchInput").value.trim());
       await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+      await loadDevApps();
 
       const settings = data.settings || [];
       document.getElementById("settingsList").innerHTML = settings.map((s) => `
@@ -522,11 +547,15 @@
         });
       });
     }
-    document.getElementById("devStatusFilter").addEventListener("change", loadDevApps);
-    document.getElementById("devRefreshBtn").addEventListener("click", loadDevApps);
+    document.getElementById("devStatusFilter").addEventListener("change", () => { if (adminVerified) loadDevApps(); });
+    document.getElementById("devRefreshBtn").addEventListener("click", () => { if (adminVerified) loadDevApps(); });
+
+    supabase.auth.onAuthStateChange((_event, session) => {
+      const em = String(session?.user?.email || "").trim().toLowerCase();
+      if (em !== ALLOWED_ADMIN_EMAIL) blockNonAdminAccess();
+    });
 
     loadAdmin();
-    loadDevApps();
   </script>
 </body>
 </html>
