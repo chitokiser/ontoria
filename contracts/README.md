@@ -1,3 +1,19 @@
+# ONETORIA Smart Contracts (opBNB Mainnet · Chain ID 204)
+
+ONETORIA 생태계의 모든 스마트 컨트랙트 소스는 커뮤니티 검증을 위해 공개됩니다.
+
+## opBNB Mainnet 배포 주소
+
+| 컨트랙트 | 소스 파일 | 배포 주소 (opBNB Mainnet) | 역할 |
+|---|---|---|---|
+| **ONUT Token** | `Onut.sol` | [`0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B`](https://opbnbscan.com/address/0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B) | 고정 발행량 100,000,000 ONUT (`0 decimals`) |
+| **ONUT Bank** | `OnutBank.sol` | [`0x81A0C88bDA7644138C1D84Ca9F2648364220bB02`](https://opbnbscan.com/address/0x81A0C88bDA7644138C1D84Ca9F2648364220bB02) | ONUT 매수/매도, 120일 스테이킹, 주간 USDT 배당 |
+| **OnetoriaPUsdtVault** | `OnetoriaPUsdtVault.sol` | [`0x50b15285c20595DF6fE256FBEd55b4634AC3e54A`](https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A) | P ↔ USDT 양방향 브리지 (3-of-5 멀티시그) |
+| **OnutMagicStoneBridge** | `OnutMagicStoneBridge.sol` | [`0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A`](https://opbnbscan.com/address/0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A) | ONUT ↔ 마정석 1:1 교환 (마정석→ONUT 3% 수수료, EIP-712 바우처) |
+| **OnutBurn** | `OnutBurn.sol` | `contracts/OnutBurn.sol` | 게임 대회/아이템 구매 ONUT 소각 |
+
+---
+
 # ONETORIA P ↔ USDT Smart Contract (opBNB · 3-of-5 Multi-Sig)
 
 `OnetoriaPUsdtVault.sol`는 **opBNB** 네트워크에서 ONETORIA `P ↔ USDT` 교환과 **5명 중 3명(3-of-5) 다중서명 금고 출금**을 안전하게 처리하는 스마트 컨트랙트입니다.

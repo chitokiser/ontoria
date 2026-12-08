@@ -9,6 +9,7 @@ Thumbs.db
 
 # Local env / logs / dependencies / Netlify state
 .netlify/
+dist/
 .env
 .env.local
 node_modules/
