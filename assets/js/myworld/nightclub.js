@@ -20,6 +20,47 @@ const DJ_MONSTERS = [
   { name: "DJ 골렘",   img: "../assets/images/worldmap/monsters/q3d/rock_golem/attack_000.png" }
 ];
 
+// 💃 클럽 고정 손님 (v0.304) — OpenMMO 여성 캐릭터 지도 시트(8열×4행: 0 대기 · 1 달리기 · 2 공격 · 3 쓰러짐)
+const GIRL_ROOT = "../assets/images/openmmo/map/";
+const CLUB_GIRLS = [
+  { name: "발키리",     sheet: `${GIRL_ROOT}female_valkyrie_long.webp`,   glow: "#fde047" },
+  { name: "아크메이지", sheet: `${GIRL_ROOT}female_rogue_long_wavy.webp`, glow: "#a855f7" },
+  { name: "사제",       sheet: `${GIRL_ROOT}female_priest_twintail.webp`, glow: "#38bdf8" },
+  { name: "음유시인",   sheet: `${GIRL_ROOT}female_bard_ponytail.webp`,   glow: "#f472b6" },
+  { name: "레인저",     sheet: `${GIRL_ROOT}female_ranger_ponytail.webp`, glow: "#a3e635" },
+  { name: "기사",       sheet: `${GIRL_ROOT}female_knight_bob.webp`,      glow: "#fb923c" }
+];
+
+// 박자(소수) → 안무 포즈. 8박(2마디)마다 동작이 바뀌고, 4번째 프레이즈는 전원 같은 '드롭 점프'.
+function clubDancePose(bf, idx, on = true) {
+  const b = Math.floor(bf), fr = bf - b;
+  const hit = Math.exp(-fr * 6);          // 킥 직후 1 → 빠르게 감쇠
+  const arch = Math.sin(fr * Math.PI);    // 한 박자 동안 0→1→0
+  if (!on) {
+    return { row: 0, col: (Math.floor(bf) + idx) % 4, flip: idx % 2 === 1, dx: 0, dy: 0, rot: Math.sin(bf * Math.PI + idx) * 2, sx: 1, sy: 1, hit: 0 };
+  }
+  const phrase = Math.floor(b / 8);
+  const unison = phrase % 4 === 3;
+  const move = unison ? 5 : (phrase + idx * 2) % 5;
+  let row = 0, col = 0, flip = false, dy = 0, rot = 0, sx = 1, sy = 1;
+  switch (move) {
+    case 0: // 바운스 — 박마다 무릎 굽혔다 튀어오르기
+      row = 0; col = b % 4; dy = -arch * 5; sy = 1 - hit * 0.1; sx = 1 + hit * 0.06; flip = Math.floor(b / 2) % 2 === 1; break;
+    case 1: // 킥스텝 — 발차기 프레임 교대, 박마다 방향 전환
+      row = 1; col = b % 2 ? 6 : 2; flip = b % 2 === 1; dy = -arch * 3; break;
+    case 2: // 암웨이브 — 팔 펼치기 ↔ 날개/팔 활짝
+      row = 2; col = b % 2 ? 5 : 1; rot = (b % 2 ? 1 : -1) * 6 * (1 - fr); flip = Math.floor(b / 4) % 2 === 1; break;
+    case 3: // 스핀 — 반 박마다 좌우 반전 + 동작 순환
+      row = 2; col = Math.floor(bf * 2) % 6; flip = Math.floor(bf * 2) % 2 === 1; dy = -arch * 2; rot = Math.sin(bf * Math.PI) * 4; break;
+    case 4: // 사이드 스웨이 — 골반 흔들며 좌우로 기울기
+      row = 0; col = (b + idx) % 4; rot = Math.sin(bf * Math.PI) * 10; flip = Math.floor(b / 2) % 2 === 1; break;
+    default: // 드롭 점프 — 전원 같은 박에 점프
+      row = 1; col = b % 2 ? 4 : 0; dy = -arch * 14; sy = 1 - hit * 0.14; sx = 1 + hit * 0.08; flip = Math.floor(b / 2) % 2 === 1;
+  }
+  const dx = unison ? 0 : Math.sin((bf / 4) * Math.PI + idx * 1.7) * 6; // 2마디 주기로 좌우 스텝 이동
+  return { row, col, flip, dx, dy, rot, sx, sy, hit };
+}
+
 const BUILTIN_EDM_TRACKS = [
   { id: "edm_1", title: "⚡ Colosseum Laser Rave (128 BPM)", bpm: 128, bass: [55, 55, 65.4, 73.4], lead: [220, 261.6, 329.6, 392, 329.6, 293.7, 261.6, 220] },
   { id: "edm_2", title: "🌌 Psychedelic Jupiter (134 BPM)",  bpm: 134, bass: [61.7, 61.7, 73.4, 82.4], lead: [246.9, 329.6, 370, 493.9, 440, 370, 329.6, 293.7] },
@@ -85,6 +126,26 @@ export function initColosseumNightclub(ctx) {
   let mapDjMarker = null;
   let mapClubProps = []; // 스피커 2대 · 발키리 바텐더 2명 · 몬스터 댄서 4마리 (v0.272)
   let currentBeatLevel = 0;
+  let beatOriginMs = performance.now(); // 신스 비트 첫 킥 시각 (댄서 박자 동기화)
+  let synthTickMs = 0, synthStepMs = 0;  // 마지막 신스 틱 시각 · 틱 간격 (반 박)
+
+  // 현재 곡 BPM 기준 박자 시계 — 업로드 곡은 재생 위치, 신스는 첫 킥 기준, 정지 중엔 클럽 기본 124BPM
+  function getBeatClock() {
+    const list = getPlaylist();
+    const tr = list[djTrackIdx % Math.max(1, list.length)] || {};
+    const bpm = Number(tr.bpm) > 40 ? Number(tr.bpm) : 124;
+    if (djPlaying && tr.isUploaded && audioEl && !audioEl.paused) return { beat: (audioEl.currentTime * bpm) / 60, bpm, live: true };
+    if (djPlaying && !tr.isUploaded) {
+      // 실제 신스 틱에 고정 (setInterval 반올림·지연 누적 방지)
+      if (synthStep > 0 && synthStepMs > 0 && performance.now() - synthTickMs < synthStepMs * 3) {
+        const since = Math.min(synthStepMs, performance.now() - synthTickMs);
+        return { beat: (synthStep - 1 + since / synthStepMs) / 2, bpm, live: true };
+      }
+      // 모달이 닫혀 신스가 쉬는 중이면 자유 시계로 계속 춤춘다
+      return { beat: Math.max(0, ((performance.now() - beatOriginMs) / 60000) * bpm), bpm, live: true };
+    }
+    return { beat: (performance.now() / 60000) * 124, bpm: 124, live: false };
+  }
   let pvpSpotlight = { until: 0, lat: 0, lng: 0, atkLat: 0, atkLng: 0 };
 
   function triggerPvpSpotlight(tLat, tLng, aLat = null, aLng = null) {
@@ -169,6 +230,20 @@ export function initColosseumNightclub(ctx) {
       { ux: 0.46, uy: 0.63, img: "../assets/images/worldmap/monsters/q3d/cursed_miner/walk_000.png", name: "🕺 광부" },
       { ux: 0.55, uy: 0.62, img: "../assets/images/worldmap/monsters/q3d/sloth_thief/walk_000.png", name: "💃 도적" }
     ];
+    // 5) 💃 클럽 고정 손님 — 여성 캐릭터 6명이 플로어를 둘러싸고 비트에 맞춰 춤 (v0.304)
+    const girlSpots = [[0.355, 0.575], [0.645, 0.575], [0.50, 0.455], [0.50, 0.735], [0.405, 0.70], [0.595, 0.70]]; // 몬스터 댄서 바깥 링 (BAR·DJ·스피커 피함)
+    CLUB_GIRLS.forEach((g, idx) => {
+      const [ux, uy] = girlSpots[idx];
+      mapClubProps.push(L.marker(toGeo(ux, uy), {
+        interactive: false, zIndexOffset: 441,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="nc-map-girl" data-ncgirl="${idx}" style="--glow:${g.glow}"><div class="nc-girl-spr" style="background-image:url('${g.sheet}')"></div><span>💃 ${g.name}</span></div>`,
+          iconSize: [64, 70], iconAnchor: [32, 58]
+        })
+      }).addTo(map));
+    });
+
     dancers.forEach((dn, idx) => {
       mapClubProps.push(L.marker(toGeo(dn.ux, dn.uy), {
         interactive: false, zIndexOffset: 441,
@@ -192,8 +267,8 @@ export function initColosseumNightclub(ctx) {
         return currentBeatLevel;
       } catch (_) {}
     }
-    const t = performance.now() / 1000;
-    currentBeatLevel = Math.pow(Math.abs(Math.sin(t * Math.PI * 2.13)), 3);
+    const bc = getBeatClock();
+    currentBeatLevel = Math.exp(-(bc.beat - Math.floor(bc.beat)) * 5); // 킥 박자에 맞춘 펄스
     return currentBeatLevel;
   }
   setInterval(() => {
@@ -203,6 +278,21 @@ export function initColosseumNightclub(ctx) {
       const sc = 1 + b * 0.24;
       el.style.transform = `scale(${sc.toFixed(3)})`;
       el.classList.toggle("thump", b > 0.45);
+    });
+    // 여성 고정 손님: 박자 시계로 프레임·동작 갱신 (클럽 영업 중엔 음악 재생 여부와 무관하게 춤)
+    const bc = getBeatClock();
+    document.querySelectorAll(".nc-map-girl").forEach((el) => {
+      const idx = Number(el.dataset.ncgirl) || 0;
+      const p = clubDancePose(bc.beat + idx * 0.04, idx, true);
+      const spr = el.firstElementChild;
+      if (!spr) return;
+      spr.style.backgroundPosition = `${((p.col / 7) * 100).toFixed(2)}% ${((p.row / 3) * 100).toFixed(2)}%`;
+      spr.style.transform = `translate(${(p.dx * 0.6).toFixed(1)}px, ${(p.dy * 0.8).toFixed(1)}px) rotate(${p.rot.toFixed(1)}deg) scale(${((p.flip ? -1 : 1) * p.sx).toFixed(3)}, ${p.sy.toFixed(3)})`;
+      el.classList.toggle("hit", p.hit > 0.55);
+    });
+    // 몬스터 댄서도 킥에 맞춰 통통
+    document.querySelectorAll(".nc-map-dancer img").forEach((im) => {
+      im.style.transform = `translateY(${(-b * 5).toFixed(1)}px) scale(${(1 + b * 0.06).toFixed(3)}, ${(1 - b * 0.06).toFixed(3)})`;
     });
   }, 60);
 
@@ -217,6 +307,7 @@ export function initColosseumNightclub(ctx) {
   }
   getImg(ARENA_BG_URL);
   DJ_MONSTERS.forEach((d) => getImg(d.img));
+  CLUB_GIRLS.forEach((g) => getImg(g.sheet));
 
   function ensureAudioCtx() {
     if (localStorage.getItem("onetoria_myworld_sound") === "off") return null;
@@ -247,11 +338,14 @@ export function initColosseumNightclub(ctx) {
     if (synthTimer) { clearInterval(synthTimer); synthTimer = 0; }
     const stepMs = Math.round((60 / (track.bpm || 128) / 2) * 1000);
     synthStep = 0;
+    beatOriginMs = performance.now() + stepMs; // setInterval 첫 틱(s=0)이 첫 킥
+    synthStepMs = stepMs;
     synthTimer = setInterval(() => {
       if (!djPlaying || document.hidden || !$("nightclubModal")?.classList.contains("open")) return;
       const a = ensureAudioCtx();
       if (!a) return;
       const t = a.currentTime + 0.005;
+      synthTickMs = performance.now();
       const s = synthStep++;
       const vol = djVolume;
       // 4-on-the-floor 킥 드럼
@@ -438,7 +532,8 @@ export function initColosseumNightclub(ctx) {
         return;
       }
       const t = ts / 1000;
-      let beat = Math.pow(Math.abs(Math.sin(t * Math.PI * 2.13)), 3);
+      const bclock = getBeatClock();
+      let beat = djPlaying ? Math.exp(-(bclock.beat - Math.floor(bclock.beat)) * 5) : Math.pow(Math.abs(Math.sin(t * Math.PI * 1.03)), 3) * 0.5;
       if (analyser && freqData && djPlaying) {
         try {
           analyser.getByteFrequencyData(freqData);
@@ -565,6 +660,46 @@ export function initColosseumNightclub(ctx) {
       c.textAlign = "center";
       c.fillText(`🎧 ${dj.name}`, djX, djY + 28.5);
 
+      // 5-2) 💃 클럽 고정 손님 — 여성 캐릭터 6명 비트 동기 안무 (v0.304)
+      //  뒷줄 → 앞줄 순서로 그려 원근감. 음악 정지 중엔 가볍게 흔들기만.
+      const girlSpots = [[-80, -30, 0.86], [80, -30, 0.86], [-124, -4, 0.94], [124, -4, 0.94], [-64, 34, 1.04], [64, 34, 1.04]];
+      const girlOrder = [0, 1, 2, 3, 4, 5]; // girlSpots가 이미 y 오름차순
+      girlOrder.forEach((spotIdx) => {
+        const g = CLUB_GIRLS[spotIdx];
+        const sheet = getImg(g.sheet);
+        if (!sheet || !sheet.complete || !sheet.naturalWidth) return;
+        const [ox, oy, sc] = girlSpots[spotIdx];
+        const p = clubDancePose(bclock.beat + spotIdx * 0.04, spotIdx, djPlaying);
+        const cw = sheet.naturalWidth / 8, ch = sheet.naturalHeight / 4;
+        const size = 74 * sc;
+        const gx = fx + ox + p.dx, gy = fy + oy;
+        // 발밑 네온 스팟 (킥마다 번쩍)
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        const sg = c.createRadialGradient(gx, gy, 1, gx, gy, 20 + p.hit * 10);
+        sg.addColorStop(0, g.glow + (djPlaying ? "aa" : "55"));
+        sg.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = sg;
+        c.beginPath(); c.ellipse(gx, gy, 20 + p.hit * 10, 7 + p.hit * 3, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+        c.fillStyle = "rgba(0,0,0,0.42)";
+        c.beginPath(); c.ellipse(gx, gy, 11 * sc * (1 - Math.min(0.4, -p.dy / 30)), 3.4 * sc, 0, 0, Math.PI * 2); c.fill();
+        c.save();
+        c.translate(gx, gy + p.dy);
+        c.rotate((p.rot * Math.PI) / 180);
+        c.scale((p.flip ? -1 : 1) * p.sx, p.sy);
+        c.drawImage(sheet, p.col * cw, p.row * ch, cw, ch, -size / 2, -size * 0.9, size, size);
+        c.restore();
+        c.fillStyle = "rgba(15,23,42,0.72)";
+        c.font = "800 8px sans-serif";
+        c.textAlign = "center";
+        const lbl = `💃 ${g.name}`;
+        const lw = c.measureText(lbl).width + 8;
+        c.beginPath(); c.roundRect(gx - lw / 2, gy + 3, lw, 11, 4); c.fill();
+        c.fillStyle = "#fbcfe8";
+        c.fillText(lbl, gx, gy + 11.5);
+      });
+
       // 6) 중앙 네온 플로어 입장객 댄스 & 실시간 PvP 클래시 연출
       const guests = (clubData?.guests || []).slice(0, 8);
       if (duelAnim && (performance.now() - duelAnim.startAt) < 2800) {
@@ -604,7 +739,9 @@ export function initColosseumNightclub(ctx) {
           const ang = (idx / Math.max(1, guests.length)) * Math.PI * 2 + t * 0.35;
           const gx = fx + Math.cos(ang) * 58;
           const gy = fy + Math.sin(ang) * 26;
-          const jump = Math.abs(Math.sin(t * 6.5 + idx * 1.4)) * (4 + beat * 6);
+          const jump = djPlaying
+            ? Math.sin(((bclock.beat + idx * 0.5) % 1) * Math.PI) * (5 + beat * 5) // 입장객도 박자에 맞춰 점프
+            : Math.abs(Math.sin(t * 2.2 + idx * 1.4)) * 3;
           c.fillStyle = "rgba(0,0,0,0.45)";
           c.beginPath(); c.ellipse(gx, gy + 10, 9, 3.5, 0, 0, Math.PI * 2); c.fill();
           c.fillStyle = g.user_id === state.userId ? "#fde047" : "#38bdf8";

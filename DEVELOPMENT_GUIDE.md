@@ -174,6 +174,19 @@ npx serve -l 8766 .
 > OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
 
 
+### 💃 나이트클럽 고정 손님: 여성 캐릭터 6명이 비트에 맞춰 춤 (v0.304 · 2026-12-08 · 적용자: Claude)
+- 요청: 몬스터 댄서 외에 발키리·아크메이지 등 여성 캐릭터를 클럽 고정 손님으로 추가하고, 비트에 맞춰 춤추게.
+- 손님(`nightclub.js`의 `CLUB_GIRLS`): 발키리 · 아크메이지(OpenMMO rogue 외형, 캐릭터 생성 매핑과 동일) · 사제 · 음유시인 · 레인저 · 기사.
+  이미지는 `assets/images/openmmo/map/female_<외형>_<머리>.webp` 8열×4행 시트(0 대기 · 1 달리기 · 2 공격 · 3 쓰러짐)를 그대로 쓴다. 새 이미지 없음.
+- 지도: 클럽 영업 중 `syncMapDjMarker()`가 몬스터 댄서 바깥 링(BAR·DJ·스피커를 피한 6곳)에 `.nc-map-girl` 마커를 만든다.
+  기존 60ms 비트 인터벌이 `background-position`(시트 프레임)과 `transform`(점프·기울기·좌우 반전·스쿼시)을 갱신. 몬스터 댄서 이미지도 킥에 맞춰 통통 튄다.
+- 박자 시계 `getBeatClock()`: 신스 EDM은 실제 신스 틱(`synthStep`·`synthTickMs`)에 고정(setInterval 반올림 누적 오차 방지),
+  업로드 곡은 `audioEl.currentTime × BPM`(곡에 bpm이 없으면 124), 음악 정지·모달 닫힘 중엔 124BPM 자유 시계 → 지도에선 항상 춤춘다.
+  스피커 진동(`getBeatLevel` 폴백)도 같은 시계를 쓴다.
+- 안무 `clubDancePose(beat, idx)`: 8박(2마디)마다 바운스 · 킥스텝 · 암웨이브 · 스핀 · 사이드 스웨이 중 손님별로 다른 동작, 4번째 프레이즈마다 전원 같은 '드롭 점프'.
+- `startClubCanvas()`에도 같은 댄서를 그려 두었지만 현재 이 캔버스는 호출되지 않는 코드다(라이브 화면은 지도).
+- 캐시 버스트: `myworld-app.js`의 nightclub import `?v=0.304`.
+
 ### ⚽ 사커리그 애니메이션: 감독(디렉터)+물리 엔진으로 재작성 (v0.303 · 2026-12-08 · 적용자: Claude)
 - 운영자: "경기장 몬스터 축구 애니메이션 실감나고 재미나게 구현해줘".
 - 기존 문제(`buildSoccerSim`): 장면(play)마다 선수 위치를 처음부터 다시 계산 → 장면이 바뀔 때 선수가 순간이동 · 패스가 실제 동료 위치와 무관 · 장면 5종, 골은 항상 같은 패턴.
