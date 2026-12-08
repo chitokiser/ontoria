@@ -401,14 +401,43 @@ function wait(milliseconds) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-async function waitForReceipt(provider, txHash) {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    const receipt = await provider.request({
-      method: "eth_getTransactionReceipt",
-      params: [txHash]
+async function rpcDirect(method, params) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(OPBNB_RPC, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: controller.signal
     });
-    if (receipt) return receipt;
-    await wait(1500);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.result ?? null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function waitForReceipt(provider, txHash) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    // 1) opBNB 공식 RPC에서 직접 즉시 조회 (메타마스크 내장 RPC 지연/멈춤 우회)
+    const directReceipt = await rpcDirect("eth_getTransactionReceipt", [txHash]);
+    if (directReceipt && directReceipt.blockNumber) return directReceipt;
+
+    // 2) 보조: 연결된 지갑 provider 조회
+    try {
+      const walletReceipt = await provider.request({
+        method: "eth_getTransactionReceipt",
+        params: [txHash]
+      });
+      if (walletReceipt && walletReceipt.blockNumber) return walletReceipt;
+    } catch {
+      // ignore provider polling errors
+    }
+    await wait(1200);
   }
   const error = new Error("트랜잭션 확인이 지연되고 있습니다. opBNBScan에서 상태를 확인해 주세요.");
   error.pendingTx = txHash;
@@ -416,38 +445,29 @@ async function waitForReceipt(provider, txHash) {
 }
 
 async function ensureAllowance(provider, token, owner, required, label, report = setTradeTxStatus) {
-  const allowanceData = await ethCall(
-    `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`,
-    token
-  );
+  const allowanceCall = `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`;
+  const directAllow = await rpcDirect("eth_call", [{ to: token, data: allowanceCall }, "latest"]);
+  const allowanceData = directAllow && directAllow !== "0x"
+    ? directAllow
+    : await ethCall(allowanceCall, token);
   if (getWord(allowanceData) >= required) return;
 
   const approvalData = `${TOKEN_SELECTORS.approve}${encodeAddress(ONUT_BANK)}${encodeUint(required)}`;
-  await provider.request({
-    method: "eth_call",
-    params: [{ from: owner, to: token, data: approvalData }, "latest"]
-  });
+  report(`1/2 · ${label} 사용 승인 서명을 지갑에서 진행해 주세요…`);
   const txHash = await provider.request({
     method: "eth_sendTransaction",
     params: [{ from: owner, to: token, data: approvalData }]
   });
   if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("지갑에서 유효한 승인 트랜잭션 해시를 받지 못했습니다.");
-  report(`${label} 사용 승인을 전송했습니다. 네트워크 확인 중…`, false, txHash);
+  report(`1/2 · ${label} 사용 승인을 전송했습니다. opBNB 블록 확인 중…`, false, txHash);
   const receipt = await waitForReceipt(provider, txHash);
   if (receipt.status === "0x0") throw new Error(`${label} 사용 승인이 실패했습니다.`);
 
-  // opBNB 공용 RPC 노드 간 1블록 지연으로 직후 eth_call이 실패하는 현상 방지
+  // opBNB 공식 RPC에 승인 반영 확인
   for (let i = 0; i < 6; i += 1) {
-    try {
-      const checkData = await ethCall(
-        `${TOKEN_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(ONUT_BANK)}`,
-        token
-      );
-      if (getWord(checkData) >= required) return;
-    } catch {
-      // retry
-    }
-    await wait(700);
+    const checkData = await rpcDirect("eth_call", [{ to: token, data: allowanceCall }, "latest"]);
+    if (checkData && checkData !== "0x" && getWord(checkData) >= required) return;
+    await wait(600);
   }
 }
 
@@ -889,8 +909,14 @@ async function executeStakeAction(type) {
     }
 
     await assertWalletContext(provider, address);
-    // 실패할 거래는 서명 전에 시뮬레이션으로 걸러냅니다.
-    await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: txData }, "latest"] });
+    setStakeTxStatus(type === "stake" ? "2/2 · 스테이킹 트랜잭션 서명을 지갑에서 승인해 주세요…" : "지갑에서 트랜잭션 서명을 승인해 주세요…");
+    // opBNB 공식 RPC로 사전 검증 (지갑 내장 RPC 지연 우회)
+    const simErrCheck = await fetch(OPBNB_RPC, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: txData }, "latest"] })
+    }).then((r) => r.json()).catch(() => null);
+    if (simErrCheck?.error) throw simErrCheck.error;
     const txHash = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: txData }] });
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("지갑에서 유효한 트랜잭션 해시를 받지 못했습니다.");
     setStakeTxStatus("트랜잭션을 전송했습니다. opBNB 네트워크 확인 중…", false, txHash);
