@@ -3206,6 +3206,7 @@ export function initMyWorld() {
       notifyError(`🛡️ [${terr.ownerName || "영주"}]님의 최초 수도(본진)는 영구 불가침 구역으로 공격·점령할 수 없습니다!`);
       return;
     }
+    setPlayerFocusTarget("castle", tileKey, tileKey);
 
     if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
@@ -3550,6 +3551,12 @@ export function initMyWorld() {
   $("siegeRallyGuildBtn")?.addEventListener("click", () => {
     if (currentSiegeHudTileKey) requestGuildSiegeRally(currentSiegeHudTileKey);
   });
+
+  // 🔥 유저 화력 집중 타겟 기록: 공성장비(대포·투석기) 및 소환 병력이 유저가 치는 대상을 함께 집중 공격 (10초 유지)
+  function setPlayerFocusTarget(kind, id, tileKey = null) {
+    if (!kind || !id) return;
+    state.playerFocusTarget = { kind, id, tileKey: tileKey || null, until: Date.now() + 10000 };
+  }
 
   function attackCastle(tileKey, skillMult = 1.0) {
     const terr = state.territories[tileKey];
@@ -4419,6 +4426,7 @@ export function initMyWorld() {
 
   function damageEnemyDefense(s, skillMult = 1.0) {
     if (!s || s.ownerId === state.userId || isGuildAllyOwner(s.ownerId)) return;
+    setPlayerFocusTarget("defense", s.id, s.tileKey);
     const ammo = consumeAttackAmmoAndSoulshot(s.lat, s.lng, skillMult !== 1.0);
     if (!ammo.ok) return;
     const cs = getCombatStructureStats(s);
@@ -4843,6 +4851,7 @@ export function initMyWorld() {
 
   function damageMonster(m, skillMult = 1.0, isMagic = false, freezeMs = 0) {
     if (m.dead) return;
+    setPlayerFocusTarget("monster", m.id, m.tileKey);
     const ammo = consumeAttackAmmoAndSoulshot(m.lat, m.lng, isMagic);
     if (!ammo.ok) { state.pendingTarget = null; return; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
@@ -8788,6 +8797,41 @@ export function initMyWorld() {
               nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
             }
           });
+          // 🔥 화력 집중: 공성장비(이동식 대포·투석기) 및 소환 병력은 유저가 현재 공격 중인 대상을 최우선으로 함께 타격!
+          let focusCastleTerr = null;
+          const pFocus = (isSiegeEngine || s.summoned) && state.playerFocusTarget && now < state.playerFocusTarget.until
+            ? state.playerFocusTarget
+            : null;
+          if (pFocus) {
+            const focusRange = 380;
+            if (pFocus.kind === "monster") {
+              const fm = state.monsters.find((m) => m && !m.dead && m.id === pFocus.id);
+              if (fm) {
+                const df = distMeters(s.lat, s.lng, fm.lat, fm.lng);
+                if (df <= focusRange) {
+                  nearEnemy = { kind: "monster", target: fm, lat: fm.lat, lng: fm.lng, dist: df, isPlayerFocus: true };
+                }
+              }
+            } else if (pFocus.kind === "defense") {
+              const fe = state.structures.find((es) => es && es.id === pFocus.id && !es.isWreck && !isFriendlyUnit(es));
+              if (fe) {
+                const df = distMeters(s.lat, s.lng, fe.lat, fe.lng);
+                if (df <= focusRange) {
+                  nearEnemy = { kind: "defense", target: fe, lat: fe.lat, lng: fe.lng, dist: df, isPlayerFocus: true };
+                }
+              }
+            } else if (pFocus.kind === "castle") {
+              const ft = pFocus.tileKey ? state.territories[pFocus.tileKey] : null;
+              if (ft && ft.ownerId !== state.userId && !isGuildAllyOwner(ft.ownerId) && !(ft.ownerId && ft.isCapital) && (ft.castleHp ?? 0) > 0) {
+                const fcLat = ft.castleLat ?? ft.bounds.centerLat;
+                const fcLng = ft.castleLng ?? ft.bounds.centerLng;
+                if (distMeters(s.lat, s.lng, fcLat, fcLng) <= focusRange) {
+                  nearEnemy = null;
+                  focusCastleTerr = ft;
+                }
+              }
+            }
+          }
           // 🐉 레이드 출격 유닛: 레이드 보스를 향해 진군·공격 (v0.172)
           const raidBoss = (s.summoned && s.raidBossId && activeWorldBoss && activeWorldBoss.id === s.raidBossId
             && activeWorldBoss.status === "active" && activeWorldBoss.lat != null) ? activeWorldBoss : null;
@@ -8840,7 +8884,7 @@ export function initMyWorld() {
               const ratio = Math.min(1, marchStep / nearEnemy.dist);
               const nextLat = s.lat + (nearEnemy.lat - s.lat) * ratio;
               const nextLng = s.lng + (nearEnemy.lng - s.lng) * ratio;
-              if (!unitSiegeMode && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
+              if (!unitSiegeMode && !nearEnemy.isPlayerFocus && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
                 // 평시 방어 모드에서는 내 영지 경계 밖으로 추격하지 않음
                 gAnim = "idle";
               } else {
@@ -8906,9 +8950,10 @@ export function initMyWorld() {
                 }
               }
             }
-          } else if (siegeActive && siegeTerr && siegeTerr.ownerId !== state.userId) {
-            const cLat = siegeTerr.castleLat ?? siegeTerr.bounds.centerLat;
-            const cLng = siegeTerr.castleLng ?? siegeTerr.bounds.centerLng;
+          } else if (focusCastleTerr || (siegeActive && siegeTerr && siegeTerr.ownerId !== state.userId)) {
+            const targetCastle = focusCastleTerr || siegeTerr;
+            const cLat = targetCastle.castleLat ?? targetCastle.bounds.centerLat;
+            const cLng = targetCastle.castleLng ?? targetCastle.bounds.centerLng;
             const dCastle = distMeters(s.lat, s.lng, cLat, cLng);
             const stopRange = atkRange;
             s.dir = getMoveDirection(cLat - s.lat, cLng - s.lng);
@@ -8939,17 +8984,17 @@ export function initMyWorld() {
                   setTimeout(() => {
                     proj.remove();
                     spawnBurst(cLat, cLng, s.type === "CATAPULT" ? "#f97316" : "#fde047", s.type === "CATAPULT" ? 140 : 100);
-                    siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - finalDmg);
+                    targetCastle.castleHp = Math.max(0, targetCastle.castleHp - finalDmg);
                     floatText(cLat, cLng, `${spec.icon}${spec.name} -${finalDmg}`, "#fde047");
-                    if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
-                    else renderTerritoryTile(siegeTerr.tileKey);
+                    if (targetCastle.castleHp <= 0) completeConquest(targetCastle.tileKey);
+                    else renderTerritoryTile(targetCastle.tileKey);
                   }, s.type === "CATAPULT" ? 560 : 480);
                 } else {
-                  siegeTerr.castleHp = Math.max(0, siegeTerr.castleHp - finalDmg);
+                  targetCastle.castleHp = Math.max(0, targetCastle.castleHp - finalDmg);
                   spawnSlashArc(cLat, cLng);
                   floatText(cLat, cLng, `${spec.icon}아군Lv.${gs.level} -${finalDmg}`, "#67e8f9");
-                  if (siegeTerr.castleHp <= 0) completeConquest(siegeTerr.tileKey);
-                  else renderTerritoryTile(siegeTerr.tileKey);
+                  if (targetCastle.castleHp <= 0) completeConquest(targetCastle.tileKey);
+                  else renderTerritoryTile(targetCastle.tileKey);
                 }
               }
             }
