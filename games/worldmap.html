@@ -1453,7 +1453,7 @@
     .weather-tint.wt-dusk { background: linear-gradient(180deg, rgba(88,28,135,0.22) 0%, rgba(234,88,12,0.18) 100%); }
     .weather-tint.wt-night { background: radial-gradient(circle at 50% 48%, rgba(15,23,42,0.28) 0%, rgba(2,6,23,0.52) 100%); }
     .weather-tint.wk-cloudy { box-shadow: inset 0 0 90px rgba(100,116,139,0.22); }
-    .weather-tint.wk-fog { background: rgba(203,213,225,0.26) !important; backdrop-filter: blur(0.6px); }
+    .weather-tint.wk-fog { background: transparent !important; backdrop-filter: none; }
     .weather-tint.wk-rain, .weather-tint.wk-storm { box-shadow: inset 0 0 120px rgba(15,23,42,0.45); }
     .weather-tint.wk-snow { box-shadow: inset 0 0 90px rgba(224,242,254,0.28); }
     #weatherCanvas {
@@ -1516,7 +1516,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.289</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.290</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1976,7 +1976,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.289";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.290";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

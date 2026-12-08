@@ -403,6 +403,94 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     ctx2d.restore();
   }
 
+  // ---------- 🌫️ 안개 효과: 유저 반경 100m 완전 클리어 + 외곽 짙고 흐르는 입체 안개 (v0.290) ----------
+  const fogCanvas = document.createElement("canvas");
+  const fogCtx = fogCanvas.getContext("2d");
+  const fogPuffs = Array.from({ length: 14 }, (_, i) => ({
+    ux: (i * 0.37) % 1,
+    uy: (i * 0.61 + 0.13) % 1,
+    rScale: 0.22 + (i % 5) * 0.065,
+    vx: (i % 2 === 0 ? 1 : -1) * (0.0045 + (i % 4) * 0.0022),
+    vy: ((i % 3) - 1) * 0.0018,
+    alpha: 0.22 + (i % 4) * 0.06
+  }));
+
+  function drawFogOverlay(ctx2d, W, H, isNight = false) {
+    if (!fogCtx) return;
+    if (fogCanvas.width !== W || fogCanvas.height !== H) {
+      fogCanvas.width = W;
+      fogCanvas.height = H;
+    }
+    fogCtx.clearRect(0, 0, W, H);
+
+    // 유저 화면 좌표 및 정확히 반경 100m 픽셀 계산
+    let px = W * 0.5, py = H * 0.48, r100 = 110;
+    const lat = state?.pos?.lat, lng = state?.pos?.lng;
+    const rect = map ? map.getContainer().getBoundingClientRect() : { left: 0, top: 0 };
+    if (map && Number.isFinite(lat) && Number.isFinite(lng)) {
+      try {
+        const pt = map.latLngToContainerPoint([lat, lng]);
+        const ptEdge = map.latLngToContainerPoint([lat + 100 / 111320, lng]);
+        px = rect.left + pt.x;
+        py = rect.top + pt.y;
+        r100 = Math.max(26, Math.hypot(ptEdge.x - pt.x, ptEdge.y - pt.y));
+      } catch (_) {}
+    }
+
+    const maxR = Math.hypot(Math.max(px, W - px), Math.max(py, H - py));
+    // 1) 100m 바깥쪽 짙은 안개 베이스 (멀어질수록 더 짙어져 시야 대비 극대화)
+    const baseGrad = fogCtx.createRadialGradient(px, py, r100 * 0.82, px, py, Math.max(r100 * 2.6, maxR * 0.92));
+    if (isNight) {
+      baseGrad.addColorStop(0, "rgba(148, 163, 184, 0.22)");
+      baseGrad.addColorStop(0.32, "rgba(148, 163, 184, 0.54)");
+      baseGrad.addColorStop(1, "rgba(100, 116, 139, 0.72)");
+    } else {
+      baseGrad.addColorStop(0, "rgba(226, 232, 240, 0.34)");
+      baseGrad.addColorStop(0.28, "rgba(226, 232, 240, 0.76)");
+      baseGrad.addColorStop(1, "rgba(203, 213, 225, 0.90)");
+    }
+    fogCtx.fillStyle = baseGrad;
+    fogCtx.fillRect(0, 0, W, H);
+
+    // 2) 천천히 흐르는 입체 안개 구름 덩어리
+    const t = performance.now() / 1000;
+    const minDim = Math.max(W, H);
+    const puffRgb = isNight ? "186, 204, 224" : "248, 250, 252";
+    for (let i = 0; i < fogPuffs.length; i++) {
+      const pf = fogPuffs[i];
+      const fx = (((pf.ux + t * pf.vx) % 1.4) + 1.4) % 1.4 - 0.2;
+      const fy = (((pf.uy + t * pf.vy) % 1.4) + 1.4) % 1.4 - 0.2;
+      const cx = fx * W;
+      const cy = fy * H;
+      const rr = minDim * pf.rScale;
+      const g = fogCtx.createRadialGradient(cx, cy, rr * 0.08, cx, cy, rr);
+      const a = isNight ? pf.alpha * 0.55 : pf.alpha;
+      g.addColorStop(0, `rgba(${puffRgb}, ${a.toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(${puffRgb}, ${(a * 0.45).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${puffRgb}, 0)`);
+      fogCtx.fillStyle = g;
+      fogCtx.beginPath();
+      fogCtx.arc(cx, cy, rr, 0, Math.PI * 2);
+      fogCtx.fill();
+    }
+
+    // 3) 유저 반경 100m 완전 클리어 컷아웃 (destination-out) — 안쪽은 100% 깨끗하게!
+    fogCtx.save();
+    fogCtx.globalCompositeOperation = "destination-out";
+    const clearGrad = fogCtx.createRadialGradient(px, py, r100 * 0.78, px, py, r100 * 1.42);
+    clearGrad.addColorStop(0, "rgba(0,0,0,1)");
+    clearGrad.addColorStop(0.36, "rgba(0,0,0,0.94)");
+    clearGrad.addColorStop(0.70, "rgba(0,0,0,0.42)");
+    clearGrad.addColorStop(1, "rgba(0,0,0,0)");
+    fogCtx.fillStyle = clearGrad;
+    fogCtx.beginPath();
+    fogCtx.arc(px, py, r100 * 1.44, 0, Math.PI * 2);
+    fogCtx.fill();
+    fogCtx.restore();
+
+    ctx2d.drawImage(fogCanvas, 0, 0);
+  }
+
   function formatLocalClock(tz) {
     try {
       return new Intl.DateTimeFormat("ko-KR", {
@@ -473,8 +561,8 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     const phase = adminPreviewIdx >= 0 ? weather.phase : computeTimePhase(weather.sunrise, weather.sunset, weather.isDay);
     weather.phase = phase;
     tintEl.className = `weather-tint wt-${phase} wk-${weather.kind}`;
-    // 밤에는 Canvas에서 유저 100m + 경기장 서치라이트 다중 컷아웃을 직접 렌더하므로 CSS 밤 배경은 투명화
-    tintEl.style.background = phase === "night" ? "transparent" : "";
+    // 밤·안개는 Canvas에서 유저 100m 컷아웃을 직접 렌더하므로 CSS 전체 덮개는 투명화
+    tintEl.style.background = (phase === "night" || weather.kind === "fog") ? "transparent" : "";
     updatePill();
 
     // 비 / 뇌우 사운드 동기화
@@ -482,7 +570,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
 
     const clubLit = typeof getNightclubLighting === "function" ? getNightclubLighting() : { open: false, mode: "all" };
     const hasClubs = typeof getNightclubs === "function" && (getNightclubs() || []).length > 0;
-    const needsCanvas = phase === "night" || weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm" || (hasClubs && clubLit?.open);
+    const needsCanvas = phase === "night" || weather.kind === "fog" || weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm" || (hasClubs && clubLit?.open);
     cv.style.display = needsCanvas ? "block" : "none";
     if (needsCanvas) {
       buildParticles(weather.kind);
@@ -665,12 +753,13 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
   const c = cv.getContext("2d");
   function loop() {
     const isNight = weather.phase === "night";
+    const isFog = weather.kind === "fog";
     const hasParticles = weather.kind === "rain" || weather.kind === "snow" || weather.kind === "storm";
     const clubLit = typeof getNightclubLighting === "function" ? getNightclubLighting() : { open: false, mode: "all" };
     const clubOpen = Boolean(clubLit?.open);
     const hasClubs = typeof getNightclubs === "function" && (getNightclubs() || []).length > 0;
     const showClubShow = hasClubs && clubOpen;
-    if (!enabled || (!isNight && !hasParticles && !showClubShow)) {
+    if (!enabled || (!isNight && !isFog && !hasParticles && !showClubShow)) {
       rafId = 0;
       return;
     }
@@ -684,6 +773,10 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등 (클럽은 오픈 시에만 점등)
     if (isNight) {
       drawNightLighting(c, W, H, clubOpen);
+    }
+    // 1.2) 안개 모드: 유저 반경 100m 완전 클리어 + 100m 바깥 짙고 흐르는 입체 안개
+    if (isFog) {
+      drawFogOverlay(c, W, H, isNight);
     }
     // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 + DJ LED 쇼
     if (showClubShow) {
@@ -826,6 +919,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
           { kind: "clear", label: "노을", iconDay: "🌇", iconNight: "🌇", phase: "dusk", temp: 21 },
           { kind: "clear", label: "밤하늘", iconDay: "🌙", iconNight: "🌙", phase: "night", temp: 16 },
           { kind: "rain", label: "비", iconDay: "🌧️", iconNight: "🌧️", phase: "day", temp: 18 },
+          { kind: "fog", label: "안개", iconDay: "🌫️", iconNight: "🌫️", phase: "dawn", temp: 12 },
           { kind: "snow", label: "눈", iconDay: "❄️", iconNight: "❄️", phase: "night", temp: -2 },
           { kind: "storm", label: "뇌우", iconDay: "⛈️", iconNight: "⛈️", phase: "night", temp: 17 }
         ];
