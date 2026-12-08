@@ -192,7 +192,9 @@
               <div class="mem-balances">
                 <span class="text-gold">GP: <strong>${Number(u.gp_balance || 0).toLocaleString()}</strong></span>
                 <span class="text-cyan">P: <strong>${Number(u.p_balance || 0).toLocaleString()}</strong></span>
-                <span style="color:var(--text-muted);">EXP: ${Number(u.total_exp || 0).toLocaleString()}</span>
+                <span style="color:#fde047;" title="마이월드 영지 골드 (캐릭터 골드: ${Number(u.mw_rpg_gold || 0).toLocaleString()})">🪙 골드: <strong>${Number(u.mw_gold_balance || 0).toLocaleString()}</strong></span>
+                <span style="color:#38bdf8;">💎 마정석: <strong>${Number(u.mw_magic_stone || 0).toLocaleString()}</strong></span>
+                ${Number(u.mw_level || 0) > 0 ? `<span style="color:#c4b5fd;">⚔️ MW Lv.${Number(u.mw_level)}</span>` : ""}
               </div>
             </div>
             <div class="mem-charge-bar">
@@ -300,7 +302,10 @@
                   : `<span class="mem-badge" style="color:#94a3b8;">수도 없음</span>`}
                 <span style="font-size:0.74rem; color:var(--text-muted);">보유 영지 ${Number(u.territory_count || 0)}개</span>
               </div>
-              <div class="mem-balances" style="font-size:0.76rem;">
+              <div class="mem-balances" style="font-size:0.78rem;">
+                <span style="color:#fde047;" title="캐릭터 골드: ${Number(u.mw_rpg_gold || 0).toLocaleString()}">🪙 <strong>${Number(u.mw_gold_balance || 0).toLocaleString()}</strong></span>
+                <span style="color:#38bdf8;">💎 <strong>${Number(u.mw_magic_stone || 0).toLocaleString()}</strong></span>
+                ${Number(u.mw_level || 0) > 0 ? `<span style="color:#c4b5fd;">Lv.${Number(u.mw_level)}</span>` : ""}
                 <span style="color:${u.has_stadium ? "#6ee7b7" : "#64748b"};">🏟️ ${u.has_stadium ? "개설됨" : "미개설"}</span>
                 <span style="color:${u.has_nightclub ? "#f0abfc" : "#64748b"};">🪩 ${u.has_nightclub ? "개설됨" : "미개설"}</span>
                 <span style="color:${u.has_cathedral ? "#fde047" : "#64748b"};">⛪ ${u.has_cathedral ? "개설됨" : "미개설"}</span>
