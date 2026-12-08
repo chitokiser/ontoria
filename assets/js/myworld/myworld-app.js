@@ -110,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.302";
+} from "./territory-engine.js?v=0.306";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -688,13 +688,23 @@ export function initMyWorld() {
       if (raw.territories) {
         Object.values(raw.territories).forEach((t) => {
           t.bounds = tileToBounds(t.x, t.y, t.z || TILE_ZOOM);
-          // 기존 로컬 저장의 낮은 구버전 캐슬 체력(×10 상향 기준) 자동 보정
-          const minHp = t.ownerId === null
-            ? Math.round((AI_CASTLE_HP_BY_TIER[t.tier] || 120000) * (t.aiDifficultyScale || 1))
-            : 120000;
-          if ((t.castleMaxHp || 0) < minHp) {
-            t.castleMaxHp = minHp;
-            t.castleHp = minHp;
+          // 기존 로컬 저장 캐슬 체력 자동 보정 (T1 AI 캐슬 1/5 하향 포함)
+          if (t.ownerId === null && (t.tier || 1) === 1) {
+            const t1Hp = AI_CASTLE_HP_BY_TIER[1] || 24000;
+            t.aiDifficultyScale = 1;
+            if ((t.castleMaxHp || 0) !== t1Hp) {
+              const ratio = t.castleMaxHp > 0 && t.castleHp !== undefined ? Math.min(1, t.castleHp / t.castleMaxHp) : 1;
+              t.castleMaxHp = t1Hp;
+              t.castleHp = Math.max(1, Math.round(t1Hp * ratio));
+            }
+          } else {
+            const minHp = t.ownerId === null
+              ? Math.round((AI_CASTLE_HP_BY_TIER[t.tier] || 120000) * (t.aiDifficultyScale || 1))
+              : 120000;
+            if ((t.castleMaxHp || 0) < minHp) {
+              t.castleMaxHp = minHp;
+              t.castleHp = minHp;
+            }
           }
           state.territories[t.tileKey] = t;
         });
@@ -10625,8 +10635,8 @@ export function initMyWorld() {
         terr.adminCustomTier = true;
         if (terr.ownerId === null) {
           terr.ownerName = `AI T${nextTier} 수비군`;
-          const hpByTier = [120000, 190000, 280000, 390000, 520000, 680000, 880000, 1120000, 1420000, 1780000, 2200000, 2800000];
-          terr.castleMaxHp = hpByTier[nextTier - 1] || 120000;
+          const hpByTier = [24000, 190000, 280000, 390000, 520000, 680000, 880000, 1120000, 1420000, 1780000, 2200000, 2800000];
+          terr.castleMaxHp = hpByTier[nextTier - 1] || 24000;
           terr.castleHp = terr.castleMaxHp;
           state.structures = state.structures.filter((s) => !(s.tileKey === curKey && s.isAiDefense));
           seedAiCastleDefenses(state, terr, [], 0);

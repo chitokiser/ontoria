@@ -784,7 +784,7 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
  * 캐슬 기본 체력 10배 상향 + 2번째 AI 영지부터 보유 영지 수에 따라 제곱(n²) 난이도 적용
  */
 export const AI_CASTLE_HP_BY_TIER = {
-  1:  120000,
+  1:  24000,
   2:  190000,
   3:  280000,
   4:  390000,
@@ -799,9 +799,9 @@ export const AI_CASTLE_HP_BY_TIER = {
 };
 
 export function getAiDifficultyScale(ownedTerritoryCount = 0) {
-  if (ownedTerritoryCount <= 0) return 1; // 최초 1번째 AI 영지는 쉬움(×1)
-  const n = ownedTerritoryCount + 1;
-  return n * n; // 2번째 ×4, 3번째 ×9, 4번째 ×16, 5번째 ×25 ... 제곱 상승
+  if (ownedTerritoryCount <= 1) return 1; // 수도(1개) 주변 T1 AI 영지는 기본(×1)
+  const n = ownedTerritoryCount;
+  return n * n; // 2개 보유(T2) ×4, 3개(T3) ×9, 4개(T4) ×16 ... 제곱 상승
 }
 
 export const AI_CASTLE_DEFENSE_BY_TIER = {
