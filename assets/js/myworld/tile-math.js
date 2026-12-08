@@ -115,8 +115,58 @@ export const TERRAIN_META = {
   SEA:     { id: "SEA",     label: "바다",       icon: "🌊", color: "#0284c7", canHarbor: true,  canTradeShip: true,  desc: "해상 구역 — 무역선·고깃배 항구 가능" }
 };
 
-const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v2";
-const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v2"; // v2: 수심 판정용 수역 종류(kind) 포함
+// v3 (2026-12-08): Overpass 차단 응답({"error": ...})을 "빈 타일 = 바다"로 잘못 저장한 캐시 폐기
+const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v3";
+const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v3"; // v2: 수심 판정용 수역 종류(kind) 포함
+try {
+  localStorage.removeItem("onetoria_myworld_terrain_cache_v2");
+  localStorage.removeItem("onetoria_myworld_water_geom_v2");
+} catch (_) {}
+
+// ============================================================
+// Overpass 조회 공통 (적용자: Claude, v0.312)
+//  - 응답에 elements 배열이 없거나 error/remark 오류가 있으면 "실패"(null) → 판정·저장하지 않음
+//    (overpass-api.de 가 차단 시 200 + {"error": "You are permanently banned..."} 를 돌려줘
+//     빈 결과로 오인 → 도심 타일이 전부 SEA 로 저장되던 문제)
+//  - 서버가 실패하면 다음 미러로, 실패한 서버는 이 세션 동안 건너뜀
+// ============================================================
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter"
+];
+const overpassDead = new Set();
+async function overpassQuery(query, timeoutMs = 9000) {
+  for (const ep of OVERPASS_ENDPOINTS) {
+    if (overpassDead.has(ep)) continue;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(ep, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (res.status === 429 || res.status >= 500) continue; // 일시적 과부하: 다음 서버
+      if (!res.ok) { overpassDead.add(ep); continue; }
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (_) { json = null; }
+      if (!json || json.error || !Array.isArray(json.elements)) {
+        // 차단·HTML 오류 페이지 등: 이 서버는 이번 세션에서 제외
+        if (!json || /banned/i.test(String(json.error || ""))) overpassDead.add(ep);
+        continue;
+      }
+      if (json.remark && /runtime error|timed out|Too many|out of memory|error/i.test(json.remark)) continue;
+      return json;
+    } catch (_) {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
 const terrainMemCache = new Map();
 const waterGeomCache = new Map(); // tileKey -> Array<Array<{lat, lng}>>
 try {
@@ -248,19 +298,9 @@ async function fetchTileWaterPathsFromOverpass(bounds) {
   try {
     const pad = 0.0025;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
-    const query = `[out:json][timeout:8];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal|stream"](${bbox});way["natural"="water"](${bbox}););out geom 35;`;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 7000);
-    const res = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const json = await res.json();
-    if (json.remark && /runtime error|timed out|Too many/i.test(json.remark)) return null;
+    const query = `[out:json][timeout:10];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal|stream"](${bbox});way["natural"="water"](${bbox}););out geom 35;`;
+    const json = await overpassQuery(query, 12000);
+    if (!json) return null;
     const paths = [];
     for (const el of json.elements || []) {
       if (Array.isArray(el.geometry) && el.geometry.length >= 2) {
@@ -438,21 +478,11 @@ async function drainOverpassQueue() {
   try {
     const pad = 0.002;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
-    const query = `[out:json][timeout:6];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox}););out tags 25;`;
+    const query = `[out:json][timeout:10];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox}););out tags 25;`;
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5500);
-    const res = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const json = await res.json();
-      const els = json.elements || [];
+    const json = await overpassQuery(query, 12000);
+    if (json) {
+      const els = json.elements;
       let hasCoast = false, hasRiver = false, hasLake = false, hasSea = false, hasLandFeature = false;
       for (const el of els) {
         const tags = el.tags || {};
@@ -477,7 +507,8 @@ async function drainOverpassQueue() {
       }
       terrainMemCache.set(bounds.key, detected);
       saveTerrainCache();
-      putRemoteTile(bounds.key, { terrain: detected });
+      // "아무것도 없음 → 바다" 추정은 공유 캐시에 올리지 않는다 (잘못된 빈 응답 하나가 모두의 지도를 바다로 만들지 않도록)
+      if (els.length > 0) putRemoteTile(bounds.key, { terrain: detected });
       if (onUpdate) onUpdate(detected);
       resolve(detected);
     } else {

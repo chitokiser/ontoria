@@ -29,7 +29,7 @@ import {
   getWaterDepthAt,
   WATER_DEPTH,
   setWaterDataStore
-} from "./tile-math.js?v=water1";
+} from "./tile-math.js?v=water2";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -2889,6 +2889,11 @@ export function initMyWorld() {
       // Overpass API 수역 판별 + 실제 물 위 스폰 방지(성·타워·경비병·몬스터를 안전한 육지로 자동 보정)
       const terr = state.territories[b.key];
       classifyTileTerrain(b, (detected) => {
+        // v0.312: 잘못 "바다"로 판정돼 자동 생성된 인공 섬(반경 175m)은 바다가 아니면 치운다
+        if (terr && detected !== "SEA" && terr.waterIsland?.radiusM === 175) {
+          delete terr.waterIsland;
+          if (terr.terrainType === detected) renderTerritoryTile(b.key);
+        }
         if (terr && terr.terrainType !== detected) {
           terr.terrainType = detected;
           renderTerritoryTile(b.key);
