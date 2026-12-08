@@ -5,6 +5,7 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.305";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.308";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -2770,6 +2771,7 @@ export function initMyWorld() {
     state.monsters = state.monsters.filter((m) => {
       // 도주형 이벤트 몬스터(황금 고블린·보물 수레)는 타일 경계를 넘나들어도 유지
       const keep = m.tileKey === playerTileKey || m.treasureCart || m.goldGoblin || m.crisisKind;
+      const keep = m.tileKey === playerTileKey || m.treasureCart || m.goldGoblin || m.crisisKind || m.royalConvoy;
       if (!keep) {
         const mk = monsterMarkers.get(m.id);
         if (mk) map.removeLayer(mk);
@@ -4791,6 +4793,7 @@ export function initMyWorld() {
 
   function updateMonsterMarkerInPlace(m, mk) {
     if (!mk) return;
+    if (m.royalConvoy && royalConvoyApi) return royalConvoyApi.updateMarker(m, mk);
     const el = mk.getElement();
     if (!el) return mk.setIcon(buildMonsterIcon(m));
     const img = el.querySelector("img.wm-sprite-img");
@@ -4810,6 +4813,7 @@ export function initMyWorld() {
   }
 
   function buildMonsterIcon(m) {
+    if (m.royalConvoy && royalConvoyApi) return royalConvoyApi.buildIcon(m);
     const rawPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
     const pct = m.hp > 0 ? Math.max(4, rawPct) : 0; // 살아있으면 최소 4% 표시(빈 바 착시 방지)
     const url = getSpriteFrameUrl(m.tpl, m.anim, animTick);
@@ -4835,6 +4839,7 @@ export function initMyWorld() {
     if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
     if (!canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    if (!m.royalConvoy && !canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -4852,11 +4857,16 @@ export function initMyWorld() {
   function damageMonster(m, skillMult = 1.0, isMagic = false, freezeMs = 0) {
     if (m.dead) return;
     setPlayerFocusTarget("monster", m.id, m.tileKey);
+    // 👑 진상품 행렬 유닛: 참가자만 공격 · 등록 시점 공격력으로 고정 · 사망은 서버가 판정
+    const isRoyal = Boolean(m.royalConvoy && royalConvoyApi);
+    if (isRoyal && !royalConvoyApi.canHit(m)) { state.pendingTarget = null; return; }
     const ammo = consumeAttackAmmoAndSoulshot(m.lat, m.lng, isMagic);
     if (!ammo.ok) { state.pendingTarget = null; return; }
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     const isCrit = Math.random() < derived.critChance;
     const raw = derived.atk * skillMult * dragonFireMult(m.lat, m.lng) * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
+    const atkBase = isRoyal ? royalConvoyApi.fixedAtk(derived.atk) : derived.atk;
+    const raw = atkBase * skillMult * dragonFireMult(m.lat, m.lng) * ammo.mult * (isMagic ? derived.spellPower : 1.0) * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(15, Math.round((raw - m.tpl.def * 0.45) * (0.92 + Math.random() * 0.16)));
 
     state.inCombatUntil = Date.now() + 6500;
@@ -4865,6 +4875,8 @@ export function initMyWorld() {
     m.anim = "hit";
     m.animUntil = Date.now() + 300;
     if (freezeMs > 0) m.frozenUntil = Date.now() + freezeMs;
+    if (freezeMs > 0 && !isRoyal) m.frozenUntil = Date.now() + freezeMs;
+    if (isRoyal) royalConvoyApi.onPlayerHit(m, dmg);
 
     state.pos.anim = "attack";
     state.pos.animUntil = Date.now() + 420;
@@ -4885,6 +4897,10 @@ export function initMyWorld() {
     if (m.hp <= 0) {
       killMonster(m);
     } else {
+    if (m.hp <= 0 && !isRoyal) {
+      killMonster(m);
+    } else {
+      if (isRoyal && m.hp < 1) m.hp = 1;
       const mk = monsterMarkers.get(m.id);
       if (mk) updateMonsterMarkerInPlace(m, mk);
     }
@@ -6764,6 +6780,73 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("nightclub init failed", e); }
 
+  // 👑 왕의 진상품 수레 레이드 (royal-convoy.js · v0.305 · 1일 1회 협동 습격)
+  var royalConvoyApi = null;
+  try {
+    royalConvoyApi = initRoyalConvoy({
+      state,
+      map,
+      L,
+      getSupabase: () => supabase,
+      showBanner,
+      notifyError,
+      SFX,
+      playTone,
+      playNoiseBurst,
+      updateHUD,
+      saveLocal,
+      syncProfileToSupabase,
+      launchEnchantFireworks,
+      spawnBurst,
+      spawnSlashArc,
+      floatText,
+      shakeMap,
+      distMeters,
+      offsetLatLng,
+      fetchRoadRoute,
+      getGuardFrameUrl,
+      getAnimTick: () => animTick,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      gainExp: (amt) => gainExp(state.player, amt),
+      hurtPlayer,
+      spawnGroundLoot: (lat, lng, entries, opts) => spawnGroundLoot(lat, lng, entries, { ttlMs: TREASURE_CART_COIN_TTL_MS, ...(opts || {}) }),
+      addMonster: (m) => { state.monsters.push(m); createMonsterMarker(m); },
+      removeMonster: (m) => {
+        m.dead = true;
+        if (state.pendingTarget?.kind === "monster" && state.pendingTarget?.id === m.id) state.pendingTarget = null;
+        const mk = monsterMarkers.get(m.id);
+        monsterMarkers.delete(m.id);
+        state.monsters = state.monsters.filter((x) => x.id !== m.id);
+        if (mk) { try { map.removeLayer(mk); } catch (_) {} }
+      },
+      knockPlayer: (fromLat, fromLng, meters) => {
+        if (state.isDead) return;
+        const kx = 111320 * Math.cos((state.pos.lat * Math.PI) / 180);
+        let ex = (state.pos.lng - fromLng) * kx, ny = (state.pos.lat - fromLat) * 111320;
+        const n = Math.hypot(ex, ny) || 1;
+        state.pos.lat += ((ny / n) * meters) / 111320;
+        state.pos.lng += ((ex / n) * meters) / kx;
+        playerMarker?.setLatLng?.([state.pos.lat, state.pos.lng]);
+      },
+      warpTo: (lat, lng, lookAt) => {
+        state.pos.lat = lat;
+        state.pos.lng = lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([lat, lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(lat, lng);
+        syncLiveMultiplayerPresence?.(true);
+        SFX.conquer();
+        spawnBurst(lat, lng, "#facc15", 110);
+        try { map.setView([lookAt?.lat ?? lat, lookAt?.lng ?? lng], 19, { animate: true }); } catch (_) {}
+      },
+      refreshPlayerIcon: () => { if (playerMarker) playerMarker.setIcon(buildPlayerIcon()); }
+    });
+  } catch (e) { console.warn("royal convoy init failed", e); }
+
   // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.261 · 서버 부하 0)
   let weatherFx = null;
   try {
@@ -7087,6 +7170,7 @@ export function initMyWorld() {
 
   function killMonster(m) {
     if (!m || m.dead) return;
+    if (m.royalConvoy) { if (m.hp <= 0) m.hp = 1; return; } // 👑 진상품 행렬 유닛의 사망은 서버가 판정
     m.hp = 0;
     m.dead = true;
     if (state.pendingTarget?.kind === "monster" && state.pendingTarget?.id === m.id) {
@@ -7493,6 +7577,16 @@ export function initMyWorld() {
       });
     }
 
+    if (state.player?.mounted && royalConvoyApi?.mountSkinOn?.()) {
+      const rDir = state.pos.dir || (state.pos.flip ? "left" : "right");
+      return L.divIcon({
+        className: "",
+        html: `${crownHtml}${royalConvoyApi.buildMountHtml(rDir, state.pos.flip, isMoving, `🐎 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${royalConvoyApi.titleTag()}`)}`,
+        iconSize: [120, 86],
+        iconAnchor: [60, 66]
+      });
+    }
+
     if (state.player?.mounted) {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
       const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
@@ -7505,6 +7599,7 @@ export function initMyWorld() {
             ${crownHtml}
             <img class="${mCls}" src="${mUrl}" alt="기마 발키리" />
             <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
+            <div class="wm-name-plate player">🐴 ${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${royalConvoyApi?.titleTag?.() || ""}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
           </div>
         `,
         iconSize: [72, 68],
@@ -7520,6 +7615,7 @@ export function initMyWorld() {
           ${crownHtml}
           <img class="wm-sprite-img" src="${url}" style="${/^(blob|data):/.test(url) ? "width:58px;height:58px;margin-top:-14px;" : "width:42px;height:42px;"}${flipStyle}${buffGlow}" alt="발키리" />
           <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
+          <div class="wm-name-plate player">${state.player?.charName || "발키리"} LV.${state.player?.level || 1}${royalConvoyApi?.titleTag?.() || ""}${hasGreen ? " 🧪" : ""}${hasBless ? " ⛪" : ""}</div>
         </div>
       `,
       iconSize: [72, 62],
@@ -7798,6 +7894,8 @@ export function initMyWorld() {
       return;
     }
     if (!nearActiveRaid && !nearNightclub && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const nearRoyalConvoy = Boolean(royalConvoyApi?.isNear?.(lat, lng, 650));
+    if (!nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -8101,6 +8199,9 @@ export function initMyWorld() {
       if (sk.kind === "heal") {
         const amt = Math.round(dNow.maxHp * (sk.healPct || 0.25));
         state.player.hp = Math.min(dNow.maxHp, state.player.hp + amt);
+        const hpBeforeHeal = state.player.hp;
+        state.player.hp = Math.min(dNow.maxHp, state.player.hp + amt);
+        royalConvoyApi?.onHeal?.(Math.max(0, state.player.hp - hpBeforeHeal));
         floatText(state.pos.lat, state.pos.lng, `+${amt.toLocaleString()} HP`, "#4ade80");
       } else {
         state.player._skillBuff = { id: sk.id, atk: sk.buff?.atk || 1, def: sk.buff?.def || 1, until: now + (sk.buff?.ms || 8000) };
@@ -9075,6 +9176,10 @@ export function initMyWorld() {
     const MONSTER_STEP_M = (17000 / 3600) * 0.09; // 17 km/h -> 0.425 m per 90ms tick
     state.monsters.forEach((m) => {
       if (m.dead) return;
+    if (royalConvoyApi) { try { royalConvoyApi.gameTick(now); } catch (_) {} }
+    state.monsters.forEach((m) => {
+      if (m.dead) return;
+      if (m.royalConvoy) { if (royalConvoyApi) { try { royalConvoyApi.tickUnit(m, monsterMarkers.get(m.id), now); } catch (_) {} } return; }
       if (!Number.isFinite(m.hp) || m.hp <= 0) {
         killMonster(m);
         return;
@@ -12008,6 +12113,8 @@ export function initMyWorld() {
   $("reviveStoneBtn").onclick = () => {
     if (!state.player) return;
     if ((state.player.consumables.magicStone || 0) < 10) return showBanner("💎 마정석이 부족합니다 (10개 필요)");
+    if (royalConvoyApi?.blocksStoneRevive?.()) return showBanner("👑 진상품 습격 중 즉시 부활은 하루 1번만 가능합니다. 안전지대 귀환 부활을 이용하세요! (이후 관전)");
+    royalConvoyApi?.onStoneRevive?.();
     state.player.consumables.magicStone -= 10;
     const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     state.player.hp = d.maxHp;
