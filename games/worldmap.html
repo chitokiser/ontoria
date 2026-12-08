@@ -1517,6 +1517,74 @@
     #nightclubLivePill.show { display: inline-flex; }
     #nightclubLivePill .ncp-go { padding: 3px 9px; border-radius: 999px; background: #fde047; color: #1e1b4b; font-weight: 900; font-size: 11px; }
     @keyframes ncPulse { from { box-shadow: 0 0 14px rgba(232,121,249,0.75), 0 0 24px rgba(34,211,238,0.45); } to { box-shadow: 0 0 24px rgba(244,63,94,0.95), 0 0 40px rgba(250,204,21,0.75); } }
+    /* 👑 왕의 진상품 수레 레이드 (royal-convoy.js · v0.306) */
+    .rc-unit { display: flex; flex-direction: column; align-items: center; }
+    .rc-unit .rc-img { image-rendering: auto; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.6)); }
+    .rc-unit .rc-hp { width: 34px; }
+    .rc-unit .rc-hp-hide { visibility: hidden; }
+    .rc-unit .rc-hp-cart { width: 70px; height: 6px; }
+    .rc-unit .rc-hp-cart .wm-hp-fill { background: linear-gradient(90deg, #f59e0b, #fde047); }
+    .rc-cart .rc-wagon { filter: drop-shadow(0 0 10px rgba(250,204,21,0.75)) drop-shadow(0 3px 3px rgba(0,0,0,0.7)); }
+    .rc-cart .rc-wagon.rc-cart-tilt { rotate: -9deg; translate: 0 4px; }
+    .rc-plate { background: linear-gradient(135deg, #7c2d12, #a16207) !important; border-color: #fde047 !important; color: #fef9c3 !important; }
+    .rc-plate-boss { background: linear-gradient(135deg, #7f1d1d, #b45309) !important; }
+    .rc-badge { position: absolute; top: 6px; right: 4px; font-size: 11px; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
+    .rc-guard { position: relative; }
+    .rc-captain-img { filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.12) drop-shadow(0 0 10px rgba(250,204,21,0.9)) !important; }
+    .rc-archer .rc-img { filter: hue-rotate(95deg) drop-shadow(0 2px 2px rgba(0,0,0,0.7)); }
+    .rc-route { filter: drop-shadow(0 0 4px rgba(250,204,21,0.8)); }
+    .rc-aoe { transition: fill-opacity 0.1s linear; }
+    .rc-map-pin { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(15,23,42,0.9); border: 1.5px solid #facc15; color: #fef3c7; font: 900 11px/16px sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+    .rc-check-pin { border-color: #fb923c; color: #ffedd5; }
+    .rc-origin-pin { border-color: #f87171; }
+    .rc-barricade { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+    .rc-barricade img { width: 54px; height: 36px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.7)); }
+    .rc-barricade span { margin-top: -2px; padding: 0 5px; border-radius: 999px; background: rgba(15,23,42,0.85); color: #fde68a; font: 800 9px/13px sans-serif; white-space: nowrap; }
+    .rc-hud { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 1255; display: none; flex-direction: column; gap: 4px;
+      min-width: 280px; max-width: 94vw; padding: 8px 12px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(69,26,3,0.95), rgba(30,27,75,0.95)); border: 1.8px solid #facc15; color: #fef9c3;
+      font: 800 12px/1.35 sans-serif; box-shadow: 0 4px 22px rgba(250,204,21,0.45); }
+    .rc-hud.open { display: flex; }
+    .rc-hud-title b { color: #fde047; }
+    .rc-hud-sub { color: #fde68a; font-weight: 700; font-size: 11px; }
+    .rc-hud-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .rc-hud button, .rc-panel button, .rc-settle button { padding: 4px 10px; border-radius: 999px; border: 1.5px solid #fde047; background: #facc15; color: #422006; font: 900 11.5px/1.2 sans-serif; cursor: pointer; }
+    .rc-hud button:disabled, .rc-panel button:disabled, .rc-settle button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .rc-chip { padding: 3px 9px; border-radius: 999px; background: rgba(250,204,21,0.18); border: 1px solid rgba(250,204,21,0.6); font-size: 11px; }
+    .rc-cart-bar { height: 8px; border-radius: 999px; background: rgba(0,0,0,0.5); overflow: hidden; border: 1px solid rgba(250,204,21,0.5); }
+    .rc-cart-bar > div { height: 100%; background: linear-gradient(90deg, #ef4444, #f59e0b, #fde047); transition: width 0.4s; }
+    .rc-horse-ico { font-size: 13px; }
+    .rc-horse-ico.down { filter: grayscale(1) brightness(0.55); }
+    .rc-panel { position: fixed; top: 160px; right: 10px; z-index: 1256; display: none; width: min(340px, 92vw); max-height: 70vh; overflow-y: auto;
+      padding: 10px 12px; border-radius: 14px; background: rgba(15,23,42,0.96); border: 1.8px solid #facc15; color: #fef3c7; font: 600 12px/1.5 sans-serif; box-shadow: 0 6px 26px rgba(0,0,0,0.6); }
+    .rc-panel.open { display: block; }
+    .rc-panel-head { display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 14px; color: #fde047; margin-bottom: 6px; }
+    .rc-panel-head button { background: transparent; color: #fde047; border-color: transparent; }
+    .rc-me, .rc-top, .rc-help, .rc-seal, .rc-join { margin: 6px 0; padding: 7px 9px; border-radius: 10px; background: rgba(250,204,21,0.08); border: 1px solid rgba(250,204,21,0.25); }
+    .rc-role { display: block; width: 100%; margin: 5px 0; padding: 7px 10px !important; border-radius: 10px !important; text-align: left; }
+    .rc-role small { font-weight: 700; opacity: 0.8; }
+    .rc-role span { font-weight: 600; font-size: 11px; }
+    .rc-join-sub { font-size: 11px; color: #fde68a; }
+    .rc-top div { display: flex; justify-content: space-between; }
+    .rc-top div.me { color: #fde047; font-weight: 900; }
+    .rc-title { color: #fde047; font-weight: 900; }
+    .rc-settle { position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+    .rc-settle.open { display: flex; }
+    .rc-settle-card { width: min(360px, 92vw); padding: 18px; border-radius: 18px; text-align: center; color: #fef9c3; font: 700 13px/1.5 sans-serif;
+      background: linear-gradient(160deg, #451a03, #1e1b4b); border: 2px solid #facc15; box-shadow: 0 0 40px rgba(250,204,21,0.55); }
+    .rc-settle-card.lose { border-color: #94a3b8; box-shadow: 0 0 30px rgba(148,163,184,0.4); }
+    .rc-settle-title { font-size: 20px; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+    .rc-settle-rewards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+    .rc-settle-rewards div { padding: 6px; border-radius: 10px; background: rgba(250,204,21,0.12); }
+    .rc-settle-btns { display: flex; gap: 8px; justify-content: center; }
+    .rc-mount { position: relative; display: flex; flex-direction: column; align-items: center; }
+    .rc-mount-team { position: relative; width: 116px; height: 62px; }
+    .rc-mount.flip .rc-mount-team { transform: scaleX(-1); }
+    .rc-mount-wagon { position: absolute; left: 0; bottom: 0; width: 56px; height: 40px; filter: drop-shadow(0 0 6px rgba(250,204,21,0.7)); }
+    .rc-mh { position: absolute; width: 28px; height: 26px; }
+    .rc-mh0 { left: 86px; bottom: 16px; } .rc-mh1 { left: 88px; bottom: 4px; }
+    .rc-mh2 { left: 68px; bottom: 16px; } .rc-mh3 { left: 70px; bottom: 4px; }
+    .rc-mh4 { left: 50px; bottom: 16px; } .rc-mh5 { left: 52px; bottom: 4px; }
   </style>
   <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=4" />
 </head>
@@ -1530,7 +1598,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.304</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.307</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1991,7 +2059,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.304";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.307";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
