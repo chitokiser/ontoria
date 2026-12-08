@@ -1,5 +1,5 @@
 // ============================================================
-// 👑 왕의 진상품 수레 레이드 (1일 1회 협동 습격) — 적용자: Claude · v0.307
+// 👑 왕의 진상품 수레 레이드 (1일 1회 협동 습격) — 적용자: Claude · v0.310
 //  기획서: "왕의 진상품 수레 레이드 기획서" (Claude Doc)
 //  서버: supabase/myworld_royal_convoy.sql
 //   - 행렬 위치 = 서버 출발 시각 + 경로 + 검문소(20초)·바리케이드(8초) 정차 + 말 사망 시각 (travelAt 은 rc_traveled 와 같은 계산)
@@ -9,7 +9,6 @@
 
 const IMG = "../assets/images/";
 const RC_IMG = `${IMG}worldmap/events/royal_convoy/`;
-const HORSE_IMG = `${IMG}worldmap/mounts/openmmo/`;
 const BASE_SPEED = 8000 / 3600; // 시속 8km (m/s)
 const POLL_NEAR_MS = 2500;
 const POLL_FAR_MS = 15000;
@@ -26,21 +25,25 @@ export const RC_ROLES = {
 
 // 경비병 16 + 호위대장 1 + 말 6 + 마차 1 (서버 guard_hp 인덱스 순서와 동일)
 const GUARD_DEFS = [
-  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 80000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 60 })),
-  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "도끼 광전사", badge: "🪓", hp: 60000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 60 })),
-  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 40000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 42 })),
-  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 150000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 66 }))
+  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 80000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
+  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "도끼 광전사", badge: "🪓", hp: 60000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
+  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 40000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
+  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 150000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
 ];
-// 대열 오프셋 [앞(+)/뒤(-) m, 좌(-)/우(+) m] — 마차 중심 기준
-const SLOT = {
+// 대열 오프셋 [앞(+)/뒤(-), 좌(-)/우(+)] — 마차 중심 기준, "화면 픽셀" 단위 (v0.310)
+//  스프라이트는 줌과 무관하게 같은 픽셀 크기로 그려지므로, 대열 간격도 현재 줌의 m/px 로 환산해
+//  어느 줌에서나 말 6마리가 마차 앞에 붙어 달리고 기사들이 겹치지 않게 함
+const SLOT_PX = {
   cart: [0, 0],
-  captain: [-6, 12],
-  h0: [30, -4], h1: [30, 4], h2: [22, -4], h3: [22, 4], h4: [14, -4], h5: [14, 4],
-  g0: [56, -6], g1: [56, 6], g2: [48, -6], g3: [48, 6],          // 선두 창기병
-  g4: [20, -15], g5: [2, -15], g6: [20, 15], g7: [2, 15],         // 측면 도끼 광전사 2+2
-  g8: [3, -3], g9: [3, 3], g10: [-3, -3], g11: [-3, 3],           // 마차 위 궁수
-  g12: [-18, -6], g13: [-18, 6], g14: [-26, -6], g15: [-26, 6]    // 후미 성기사
+  captain: [-48, 114],
+  h4: [117, -29], h5: [117, 29], h2: [174, -29], h3: [174, 29], h0: [231, -29], h1: [231, 29],
+  g0: [330, -55], g1: [330, 55], g2: [282, -55], g3: [282, 55],     // 선두 창기병
+  g4: [144, -132], g5: [30, -132], g6: [144, 132], g7: [30, 132],   // 측면 도끼 광전사 2+2
+  g8: [19, -22], g9: [19, 22], g10: [-19, -22], g11: [-19, 22],     // 마차 위 궁수
+  g12: [-132, -55], g13: [-132, 55], g14: [-210, -55], g15: [-210, 55] // 후미 성기사
 };
+const HORSE_W = 130;   // 말 스프라이트 폭(px) — 196×180 렌더
+const WAGON_W = 260;  // 마차 스프라이트 폭(px) — 말과 같은 m/px 로 렌더한 392×360 캔버스 (말의 2배 캔버스)
 
 function hashStr(s) {
   let h = 2166136261;
@@ -121,6 +124,7 @@ export function initRoyalConvoy(ctx) {
   let announcedPrev = {};
   let settleShownFor = "";
   let panelOpen = false;
+  const claimedLocal = new Set();
 
   // ---------------- 시간·경로 ----------------
   const nowS = () => Date.now() + serverOffset;
@@ -183,9 +187,19 @@ export function initRoyalConvoy(ctx) {
     const ny = head.y * along + ry * lateral;
     return { lat: p.lat + ny / 111320, lng: p.lng + ex / (111320 * Math.cos((p.lat * Math.PI) / 180)) };
   }
+  // 8방향: 렌더한 5방향(오른쪽·오른쪽아래·아래·오른쪽위·위) + 왼쪽 계열은 좌우 반전
   function dirOf(head) {
-    if (Math.abs(head.x) >= Math.abs(head.y) * 0.8) return { dir: "right", flip: head.x < 0 };
-    return { dir: head.y > 0 ? "up" : "down", flip: false };
+    const a = (Math.atan2(head.y, head.x) * 180) / Math.PI; // 동=0, 북=90
+    const sec = ((Math.round(a / 45) % 8) + 8) % 8;
+    return [
+      { dir: "right", flip: false }, { dir: "upright", flip: false }, { dir: "up", flip: false }, { dir: "upright", flip: true },
+      { dir: "right", flip: true }, { dir: "downright", flip: true }, { dir: "down", flip: false }, { dir: "downright", flip: false }
+    ][sec];
+  }
+  // 현재 줌의 m/px (Web Mercator) — 대열 간격을 스프라이트 크기에 맞추기 위함
+  function mpp(lat) {
+    const z = Math.max(16, Math.min(20, map.getZoom?.() ?? 18));
+    return (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, z);
   }
 
   function convState() {
@@ -249,13 +263,13 @@ export function initRoyalConvoy(ctx) {
     const list = [{ key: "cart", kind: "cart", name: "👑 왕의 진상품 마차", hp: 2500000, def: 600, size: 96 }];
     for (let i = 0; i < 6; i++) list.push({ key: `h${i}`, kind: "horse", idx: i, name: "진상품 마차 말", hp: 50000, def: 200, size: 54 });
     GUARD_DEFS.forEach((g) => list.push(g));
-    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: 800000, atk: 2400, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 84 });
+    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: 800000, atk: 2400, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 112 });
     return list;
   }
   function serverHp(key) {
     if (!cs) return 0;
     if (key === "cart") return Number(cs.cartHp || 0);
-    if (key === "captain") return cs.captainAt ? Number(cs.captainHp || 0) : 0;
+    if (key === "captain") return cs.captainAt ? Number(cs.captainHp || 0) : 800000; // 등장 전에는 행렬 옆에서 대기(공격 불가)
     if (key[0] === "h") return Number(cs.horseHp?.[Number(key.slice(1))] ?? 0);
     if (key[0] === "g") return Number(cs.guardHp?.[Number(key.slice(1))] ?? 0);
     return 0;
@@ -282,7 +296,7 @@ export function initRoyalConvoy(ctx) {
         return;
       }
       if (!m) {
-        const pos = offsetBy(f.p, f.head, ...(SLOT[def.key] || [0, 0]));
+        const pos = slotFor(def.key, f);
         m = {
           id: `rc_${cs.date}_${def.key}`,
           royalConvoy: true, rcKey: def.key, rcDef: def,
@@ -312,16 +326,33 @@ export function initRoyalConvoy(ctx) {
   }
 
   // ---------------- 렌더 ----------------
+  const HORSE8 = `${RC_IMG}horse/`;
+  const WAGON8 = `${RC_IMG}wagon/`;
+  function unitDir(m, f) {
+    return { dir: m.rcDirName || f?.dir || "right", flip: m.rcDirName ? Boolean(m.rcFlip) : Boolean(f?.flip) };
+  }
   function horseFrameUrl(m, f) {
     const tick = ctx.getAnimTick();
-    const moving = f && f.tr.moving;
-    if (!moving) return `${HORSE_IMG}horse_${f?.dir || "right"}_idle.webp`;
-    return `${HORSE_IMG}horse_${f.dir}_run_${(tick + m.rcDef.idx * 3) % 8}.webp`;
+    const { dir } = unitDir(m, f);
+    if (!(f && f.tr.moving)) return `${HORSE8}horse_${dir}_idle.webp`;
+    return `${HORSE8}horse_${dir}_run_${(tick + m.rcDef.idx * 3) % 8}.webp`;
+  }
+  function wagonFrameUrl(m, f) {
+    const { dir } = unitDir(m, f);
+    const i = f && f.tr.moving ? Math.floor(ctx.getAnimTick() / 1) % 4 : 0;
+    return `${WAGON8}wagon_${dir}_${i}.webp`;
   }
   function guardFrameUrl(m) {
     const def = m.rcDef;
     const anim = m.anim === "attack" ? "attack" : m.anim === "hit" ? "hit" : m.anim === "walk" ? "walk" : "idle";
     return ctx.getGuardFrameUrl(def.glv || 1, anim, ctx.getAnimTick() + (Number(String(def.key).replace(/\D/g, "")) || 0), def.gtype || "GUARD");
+  }
+  // 스프라이트 표시 크기 [폭, 높이, 발 위치(이미지 높이 대비)]
+  function spriteBox(def) {
+    if (def.kind === "horse") return [HORSE_W, Math.round((HORSE_W * 180) / 196), 0.72];
+    if (def.kind === "cart") return [WAGON_W, Math.round((WAGON_W * 360) / 392), 0.71];
+    const w = Math.round(def.size * 2); // 기사 프레임은 400×222 (인물은 가운데 40%) → 폭 2배로 그려야 인물 키가 size 의 약 60%
+    return [w, Math.round((w * 222) / 400), 0.69, 0.59];
   }
   function unitHtml(m) {
     const f = frame || ensureFrame(Date.now());
@@ -329,22 +360,26 @@ export function initRoyalConvoy(ctx) {
     const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
     // 체력이 가득 찬 경비병·말은 체력바를 숨겨 대열이 깔끔하게 보이게 (마차·호위대장은 항상 표시)
     const showBar = def.kind === "cart" || def.kind === "captain" || pct < 99.9;
+    const [w, h] = spriteBox(def);
     const hpBar = `<div class="wm-hp-bar rc-hp${def.kind === "cart" ? " rc-hp-cart" : ""}${showBar ? "" : " rc-hp-hide"}"><div class="wm-hp-fill" style="width:${Math.max(3, pct)}%"></div></div>`;
-    const flip = (def.kind === "horse" || def.kind === "cart") ? Boolean(f?.flip) : Boolean(m.flip);
+    const { flip } = def.kind === "horse" || def.kind === "cart" ? unitDir(m, f) : { flip: Boolean(m.flip) };
+    const fl = flip ? "transform:scaleX(-1);" : "";
     if (def.kind === "horse") {
-      return `<div class="wm-marker rc-unit rc-horse">${hpBar}<img class="wm-sprite-img rc-img" src="${horseFrameUrl(m, f)}" style="width:${def.size}px;height:${Math.round(def.size * 0.92)}px;${flip ? "transform:scaleX(-1);" : ""}" alt="말" /></div>`;
+      return `<div class="wm-marker rc-unit rc-horse">${hpBar}<img class="wm-sprite-img rc-img" src="${horseFrameUrl(m, f)}" style="width:${w}px;height:${h}px;${fl}" alt="말" /></div>`;
     }
     if (def.kind === "cart") {
-      const tilt = f?.tr?.stop === "halt" ? " rc-cart-tilt" : "";
-      return `<div class="wm-marker rc-unit rc-cart">${hpBar}<img class="wm-sprite-img rc-img rc-wagon${tilt}" src="${RC_IMG}wagon.svg" style="width:${def.size}px;height:${Math.round(def.size * 0.71)}px;${flip ? "transform:scaleX(-1);" : ""}" alt="진상품 마차" /><div class="wm-name-plate rc-plate">👑 왕의 진상품</div></div>`;
+      return `<div class="wm-marker rc-unit rc-cart">${hpBar}<img class="wm-sprite-img rc-img rc-wagon" src="${wagonFrameUrl(m, f)}" style="width:${w}px;height:${h}px;${fl}" alt="진상품 마차" /><div class="wm-name-plate rc-plate">👑 왕의 진상품</div></div>`;
     }
     const isCap = def.kind === "captain";
-    return `<div class="wm-marker rc-unit rc-guard rc-${def.kind}">${hpBar}<span class="rc-badge">${isCap ? "👑" : def.badge}</span><img class="wm-sprite-img rc-img${isCap ? " rc-captain-img" : ""}" src="${guardFrameUrl(m)}" style="width:${def.size}px;height:${def.size}px;${flip ? "transform:scaleX(-1);" : ""}" alt="${esc(def.name)}" />${isCap ? `<div class="wm-name-plate rc-plate rc-plate-boss">호위대장</div>` : ""}</div>`;
+    const capWait = isCap && !cs?.captainAt;
+    const gBar = hpBar.replace('class="wm-hp-bar', `style="transform:translateX(${Math.round(w * 0.09)}px)" class="wm-hp-bar`);
+    return `<div class="wm-marker rc-unit rc-guard rc-${def.kind}" style="width:${w}px;">${capWait ? "" : gBar}<span class="rc-badge" style="left:${Math.round(w * 0.66)}px;top:${Math.round(h * 0.12)}px;">${isCap ? "👑" : def.badge}</span><img class="wm-sprite-img rc-img${isCap ? " rc-captain-img" : ""}" src="${guardFrameUrl(m)}" style="width:${w}px;height:${h}px;${fl}" alt="${esc(def.name)}" />${isCap ? `<div class="wm-name-plate rc-plate rc-plate-boss">${capWait ? "👑 호위대장 · 마차 50%↓ 출전" : "👑 호위대장"}</div>` : ""}</div>`;
   }
   function buildIcon(m) {
-    const s = m.rcDef.size || 46;
-    const w = s + 24, h = s + 30;
-    return L.divIcon({ className: "", html: unitHtml(m), iconSize: [w, h], iconAnchor: [w / 2, h - 10] });
+    const [w, h, foot, cx = 0.5] = spriteBox(m.rcDef);
+    const barH = 8;
+    const plate = m.rcDef.kind === "cart" || m.rcDef.kind === "captain" ? 18 : 0;
+    return L.divIcon({ className: "", html: unitHtml(m), iconSize: [w, barH + h + plate], iconAnchor: [w * cx, barH + h * foot] });
   }
   function updateMarker(m, mk) {
     if (!mk) return;
@@ -355,13 +390,13 @@ export function initRoyalConvoy(ctx) {
     if (!img || !fill) return mk.setIcon(buildIcon(m));
     const f = frame;
     const def = m.rcDef;
-    let url = img.getAttribute("src");
+    let url;
     if (def.kind === "horse") url = horseFrameUrl(m, f);
-    else if (def.kind !== "cart") url = guardFrameUrl(m);
+    else if (def.kind === "cart") url = wagonFrameUrl(m, f);
+    else url = guardFrameUrl(m);
     if (img.getAttribute("src") !== url) img.src = url;
-    const flip = (def.kind === "horse" || def.kind === "cart") ? Boolean(f?.flip) : Boolean(m.flip);
+    const { flip } = def.kind === "horse" || def.kind === "cart" ? unitDir(m, f) : { flip: Boolean(m.flip) };
     img.style.transform = flip ? "scaleX(-1)" : "";
-    if (def.kind === "cart") img.classList.toggle("rc-cart-tilt", f?.tr?.stop === "halt");
     img.classList.toggle("hit-flash", m.anim === "hit");
     const pctNow = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
     fill.style.width = `${Math.max(3, pctNow)}%`;
@@ -370,16 +405,30 @@ export function initRoyalConvoy(ctx) {
 
   // ---------------- 유닛 AI (프레임마다) ----------------
   function stoppedNow(f) { return f && !f.tr.moving; }
+  // 대열 자리: 길을 따라 앞뒤로 배치(굽은 도로에서도 말이 도로 위로 달림) + 진행 방향 기준 좌우 간격
   function slotFor(key, f) {
-    const off = SLOT[key] || [0, 0];
-    let [along, lat] = off;
-    if (stoppedNow(f) && f.tr.stop !== "wait") {
-      // 마차가 멈추면 경비병 전원이 마차 주변 25m 로 모여 방진
+    const k = mpp(f.p.lat);
+    let [along, lat] = (SLOT_PX[key] || [0, 0]).map((v) => v * k);
+    const isGuard = key[0] === "g" || key === "captain";
+    if (isGuard && stoppedNow(f) && f.tr.stop !== "wait") {
+      // 마차가 멈추면 경비병이 마차 주변으로 모여 방진 (방어 +20%)
       const n = Math.hypot(along, lat);
-      if (n > 22) { along = (along / n) * 22; lat = (lat / n) * 22; }
+      if (n > 30) { along = (along / n) * 30; lat = (lat / n) * 30; }
     }
-    return offsetBy(f.p, f.head, along, lat);
+    const len = Number(cs?.routeLen || 0);
+    const dd = f.d + along;
+    if (route && dd >= 0 && dd <= len) {
+      const base = pointAt(dd);
+      const h = headingAt(dd);
+      const pos = offsetBy(base, h, 0, lat);
+      pos.head = h;
+      return pos;
+    }
+    const pos = offsetBy(f.p, f.head, along, lat);
+    pos.head = f.head;
+    return pos;
   }
+
   function guardDefBonus() {
     const f = frame;
     let mult = 1;
@@ -404,7 +453,8 @@ export function initRoyalConvoy(ctx) {
   function convoyHurt(raw, label, src, isAoe = false) {
     if (state.isDead || !state.player) return;
     const fixedDef = Number(me()?.def || myStats().def || 0);
-    const dmg = Math.max(15, Math.round(raw - fixedDef * 0.3));
+    // 레이드 보스와 같은 감쇠: 방어력 65% 차감, 최소 15% 는 들어감 (기획서: 방어 1,200 방패가 창기병 2명을 약 40초 버팀)
+    const dmg = Math.max(Math.round(raw * 0.15), Math.round(raw - fixedDef * 0.65));
     const before = state.player.hp;
     ctx.hurtPlayer(dmg, label, { category: "hit", rawDirect: true, lat: src.lat, lng: src.lng });
     const taken = Math.max(0, before - state.player.hp);
@@ -425,13 +475,15 @@ export function initRoyalConvoy(ctx) {
 
     if (def.kind === "horse" || def.kind === "cart") {
       m.lat = slot.lat; m.lng = slot.lng;
+      const dd = dirOf(slot.head || f.head);
+      m.rcDirName = dd.dir; m.rcFlip = dd.flip;
       m.anim = f.tr.moving ? "walk" : "idle";
     } else if (def.kind === "archer") {
       m.lat = slot.lat; m.lng = slot.lng;
       m.flip = state.pos.lng < m.lng;
       const dMe = ctx.distMeters(state.pos.lat, state.pos.lng, f.p.lat, f.p.lng);
       const iAmSupport = me()?.role === "support";
-      if (canFight && dMe <= 60 && (iAmSupport || !supportNearby(f)) && now - ai.lastAtkAt >= def.cd) {
+      if (canFight && dMe <= 60 && engagers.has(key) && (iAmSupport || !supportNearby(f)) && now - ai.lastAtkAt >= def.cd) {
         ai.lastAtkAt = now + Math.random() * 300;
         m.anim = "attack"; m.animUntil = now + 420;
         ctx.SFX.arrow?.();
@@ -446,7 +498,8 @@ export function initRoyalConvoy(ctx) {
         const hm = units.get(`h${i}`);
         return hm && ctx.distMeters(state.pos.lat, state.pos.lng, hm.lat, hm.lng) <= 14;
       });
-      if (canFight && !other && (meDist <= def.engage || nearHorse)) target = { lat: state.pos.lat, lng: state.pos.lng, me: true };
+      const capIdle = def.kind === "captain" && !cs?.captainAt;
+      if (!capIdle && canFight && !other && (meDist <= def.engage || nearHorse) && engagers.has(key)) target = { lat: state.pos.lat, lng: state.pos.lng, me: true };
       else if (other && ctx.distMeters(other.lat, other.lng, slot.lat, slot.lng) <= def.engage + 10) target = { ...other, me: false };
       // 바리케이드 정차: 선두 창기병 2명이 앞으로 나가 철거
       if (f.tr.stop === "barricade" && (key === "g0" || key === "g1") && f.tr.stopInfo?.b) {
@@ -480,9 +533,15 @@ export function initRoyalConvoy(ctx) {
           }
         }
       } else if (now > m.animUntil) m.anim = "idle";
-      if (def.kind === "captain" && canFight) tickCaptainAoe(m, now);
+      if (def.kind === "captain" && canFight && cs?.captainAt) tickCaptainAoe(m, now);
     }
-    if (mk) { mk.setLatLng([m.lat, m.lng]); updateMarker(m, mk); }
+    if (mk) {
+      mk.setLatLng([m.lat, m.lng]);
+      // 클릭이 겹친 기사에게 빼앗기지 않게: 마차 > 말 > 호위대장 > 경비병 순으로 위에 그림
+      const zi = def.kind === "cart" ? 880 : def.kind === "horse" ? 860 : def.kind === "captain" ? 840 : 700; // 내 캐릭터(900)는 항상 위
+      if (mk.options.zIndexOffset !== zi) mk.setZIndexOffset(zi);
+      updateMarker(m, mk);
+    }
   }
 
   // 호위대장 광역기: 12초마다 2초 예고(빨간 원이 차오름) 후 반경 15m 6,000 피해
@@ -523,7 +582,7 @@ export function initRoyalConvoy(ctx) {
     }
     if (!joined()) { ctx.showBanner("👑 [참가] 등록한 유저만 진상품 행렬을 공격할 수 있습니다! (상단 진상품 바)"); openPanel(); return false; }
     if (spectator()) { ctx.showBanner("👻 두 번째 사망 이후에는 관전만 할 수 있습니다. (쌓은 기여도는 유지)"); return false; }
-    if (m.rcKey === "captain" && !cs.captainAt) return false;
+    if (m.rcKey === "captain" && !cs.captainAt) { ctx.showBanner("👑 호위대장은 마차 체력이 50% 이하가 되면 전투에 나섭니다. 먼저 말·경비병·마차를 노리세요!", 3500); return false; }
     return true;
   }
   function fixedAtk(fallback) {
@@ -554,9 +613,23 @@ export function initRoyalConvoy(ctx) {
     lastSpillAt = now;
     const coins = Math.min(DROP_CAP - used, 40 + Math.floor(Math.random() * 61));
     try { localStorage.setItem(dropKey(), String(used + coins)); } catch (_) {}
-    ctx.spawnGroundLoot(m.lat, m.lng, [{ kind: "gold", key: "gold", qty: coins }], { from: "진상품 마차", spreadMinM: 2, spreadMaxM: 8 });
+    // 마차 스프라이트에 가려지지 않게 바퀴 뒤쪽 길 위(마차 뒤 70~110px 거리)에 2~3무더기로 흩뿌림
+    const f = frame || ensureFrame(now);
+    const head = f?.head || { x: 1, y: 0 };
+    const k = mpp(m.lat);
+    const piles = coins >= 70 ? 3 : 2;
+    let left = coins;
+    for (let i = 0; i < piles; i++) {
+      const q = i === piles - 1 ? left : Math.max(1, Math.round(coins / piles));
+      left -= q;
+      const spot = offsetBy({ lat: m.lat, lng: m.lng }, head, -(70 + Math.random() * 40) * k, (Math.random() - 0.5) * 70 * k);
+      ctx.spawnGroundLoot(spot.lat, spot.lng, [{ kind: "gold", key: "gold", qty: q }], { from: "진상품 마차", spreadMinM: 1, spreadMaxM: 4, zIndexOffset: 850 });
+    }
     ctx.SFX.coin?.();
-    try { ctx.floatText(m.lat, m.lng, `🪙 ${coins} 와르르!`, "#fde047"); } catch (_) {}
+    try {
+      ctx.floatText(m.lat, m.lng, `🪙 금화 ${coins} 와르르!`, "#fde047");
+      ctx.spawnBurst(m.lat, m.lng, "#facc15", 60);
+    } catch (_) {}
     if (spillCount === 0) ctx.showBanner("🪙 진상품 마차에서 금화가 길에 쏟아집니다! 행렬을 쫓아가며 F 키(🖐️ 줍기)로 주우세요!", 4500, "ok");
     if (spillCount >= 0) spillCount += 1;
   }
@@ -844,10 +917,19 @@ export function initRoyalConvoy(ctx) {
     const t = nowS();
     if (cs.status === "scheduled") return t >= cs.departAt - 30 * 60000;
     if (cs.status === "running") return true;
+    if (cs.me && cs.settled && (cs.me.claimed_at || claimedLocal.has(cs.date))) return false; // 보상 받으면 오늘 진상품 종료
     if (cs.me && !cs.me.claimed_at && cs.settled) return true;
-    return t <= (cs.endedAt || cs.departAt) + 5 * 60000;
+    return t <= (cs.endedAt || cs.departAt) + 3 * 60000;
+  }
+  function renderSpectator() {
+    let sp = $("rcSpectator");
+    if (!sp) { sp = document.createElement("div"); sp.id = "rcSpectator"; sp.className = "rc-spectator"; document.body.appendChild(sp); }
+    const on = running() && spectator() && distToConvoy(state.pos.lat, state.pos.lng) <= 600;
+    sp.classList.toggle("open", on);
+    if (on) sp.innerHTML = "👻 관전 모드 — 오늘 진상품 습격에서 2번 쓰러졌습니다.<br><small>공격·피격이 멈춥니다. 지금까지 쌓은 기여도는 정산에 그대로 반영됩니다.</small>";
   }
   function renderHud() {
+    renderSpectator();
     const el = ensureHudEl();
     if (!hudVisible() || !state.player?.created) { el.classList.remove("open"); return; }
     el.classList.add("open");
@@ -1016,12 +1098,17 @@ export function initRoyalConvoy(ctx) {
       el.className = "rc-settle";
       document.body.appendChild(el);
       el.addEventListener("click", async (ev) => {
-        const b = ev.target.closest("[data-rcs]");
-        if (!b) return;
         ev.stopPropagation();
+        const b = ev.target.closest("[data-rcs]");
+        // 카드 바깥(어두운 배경)을 눌러도 닫힘
+        if (!b) { if (ev.target === el) el.classList.remove("open"); return; }
         if (b.dataset.rcs === "close") el.classList.remove("open");
-        if (b.dataset.rcs === "claim") { b.disabled = true; await claim(cs.date); el.classList.remove("open"); }
+        if (b.dataset.rcs === "claim") {
+          b.disabled = true;
+          try { await claim(cs.date); } finally { el.classList.remove("open"); renderHud(); }
+        }
       });
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") el.classList.remove("open"); });
     }
     const e = cs.me;
     const ok = cs.status === "success";
@@ -1035,7 +1122,8 @@ export function initRoyalConvoy(ctx) {
         ${ok && Number(e.seal_reward) > 0 ? `<div>🔱 왕실 인장 <b>${e.seal_reward}</b></div>` : ""}
         <div>⭐ EXP <b>${fmtNum(e.exp_reward)}</b></div>
       </div>
-      <div class="rc-settle-btns"><button data-rcs="claim" ${e.dup_blocked ? "disabled" : ""}>🎁 보상 받기</button><button data-rcs="close">닫기</button></div>
+      ${e.dup_blocked ? `<div class="rc-settle-note">같은 네트워크(IP)에서 먼저 등록한 계정만 보상을 받습니다. [확인]을 누르면 오늘 진상품이 마무리됩니다.</div>` : ""}
+      <div class="rc-settle-btns"><button data-rcs="claim">${e.dup_blocked ? "✔ 확인" : "🎁 보상 받기"}</button><button data-rcs="close">닫기</button></div>
     </div>`;
     el.classList.add("open");
   }
@@ -1044,7 +1132,8 @@ export function initRoyalConvoy(ctx) {
     if (!client) return;
     try {
       const { data, error } = await client.rpc("myworld_royal_convoy_claim", { p_date: date });
-      if (error || !data?.ok) return ctx.notifyError(data?.error || "보상 수령에 실패했습니다.");
+      if (!error) claimedLocal.add(date);
+      if (error || !data?.ok) { poll(false); return ctx.notifyError(data?.error || "보상 수령에 실패했습니다."); }
       applyRewards(data);
       poll(false);
     } catch (_) { ctx.notifyError("보상 수령 중 오류가 발생했습니다."); }
@@ -1116,12 +1205,11 @@ export function initRoyalConvoy(ctx) {
   function mountSkinOn() { return Boolean(state.player?.royalRaider && state.player?.royalCarriageSkin && state.player?.mounted); }
   function buildMountHtml(dir, flip, isMoving, plate) {
     const tick = ctx.getAnimTick();
-    const d = dir === "left" ? "right" : dir;
-    const hz = (i) => isMoving ? `${HORSE_IMG}horse_${d}_run_${(tick + i * 3) % 8}.webp` : `${HORSE_IMG}horse_${d}_idle.webp`;
+    const hz = (i) => isMoving ? `${RC_IMG}horse/horse_right_run_${(tick + i * 3) % 8}.webp` : `${RC_IMG}horse/horse_right_idle.webp`;
     const fl = flip || dir === "left";
     const horses = [0, 1, 2, 3, 4, 5].map((i) => `<img class="rc-mh rc-mh${i}" src="${hz(i)}" alt="" />`).join("");
     return `<div class="wm-marker rc-mount${fl ? " flip" : ""}" style="pointer-events:none;">
-      <div class="rc-mount-team">${horses}<img class="rc-mount-wagon" src="${RC_IMG}wagon.svg" alt="" /></div>
+      <div class="rc-mount-team">${horses}<img class="rc-mount-wagon" src="${RC_IMG}wagon/wagon_right_${isMoving ? tick % 4 : 0}.webp" alt="" /></div>
       <div class="wm-name-plate player">${plate}</div></div>`;
   }
   function titleTag() { return state.player?.royalRaider ? ` <span class="rc-title">👑진상품 약탈자</span>` : ""; }
@@ -1171,13 +1259,30 @@ export function initRoyalConvoy(ctx) {
   }
   function notify(title, body) {
     try {
-      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(title, { body, icon: `${RC_IMG}wagon.svg` });
+      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(title, { body, icon: `${RC_IMG}wagon/wagon_downright_0.webp` });
     } catch (_) {}
   }
 
   // ---------------- 메인 루프 ----------------
+  // 한 유저에게 동시에 달려드는 경비병 수 제한: 근접 3명(가까운 순) + 궁수 2명 + 호위대장
+  //  (경비병 16명이 한꺼번에 때려 순식간에 죽던 문제 — v0.310)
+  let engagers = new Set();
+  function computeEngagers() {
+    const set = new Set(["captain"]);
+    const px = state.pos.lat, py = state.pos.lng;
+    const melee = [], archers = [];
+    units.forEach((m, key) => {
+      if (key[0] !== "g") return;
+      const d = ctx.distMeters(px, py, m.lat, m.lng);
+      (m.rcDef.kind === "archer" ? archers : melee).push([d, key]);
+    });
+    melee.sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, k]) => set.add(k));
+    archers.sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, k]) => set.add(k));
+    engagers = set;
+  }
   function gameTick(now) {
     if (!cs) return;
+    if (units.size) computeEngagers();
     watchDeath();
     if (units.size) { ensureFrame(now); sfxHooves(now); animateAoe(now); }
     if (cs.status === "running") drawRemainingRoute(false);

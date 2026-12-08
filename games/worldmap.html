@@ -1517,21 +1517,19 @@
     #nightclubLivePill.show { display: inline-flex; }
     #nightclubLivePill .ncp-go { padding: 3px 9px; border-radius: 999px; background: #fde047; color: #1e1b4b; font-weight: 900; font-size: 11px; }
     @keyframes ncPulse { from { box-shadow: 0 0 14px rgba(232,121,249,0.75), 0 0 24px rgba(34,211,238,0.45); } to { box-shadow: 0 0 24px rgba(244,63,94,0.95), 0 0 40px rgba(250,204,21,0.75); } }
-    /* 👑 왕의 진상품 수레 레이드 (royal-convoy.js · v0.306) */
+    /* 👑 왕의 진상품 수레 레이드 (royal-convoy.js · v0.310) */
     .rc-unit { display: flex; flex-direction: column; align-items: center; }
     .rc-unit .rc-img { image-rendering: auto; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.6)); }
-    .rc-unit .rc-hp { width: 34px; }
+    .rc-unit .rc-hp { width: 40px; height: 5px; margin-bottom: 3px; }
     .rc-unit .rc-hp-hide { visibility: hidden; }
-    .rc-unit .rc-hp-cart { width: 70px; height: 6px; }
+    .rc-unit .rc-hp-cart { width: 96px; height: 6px; margin-bottom: 2px; }
     .rc-unit .rc-hp-cart .wm-hp-fill { background: linear-gradient(90deg, #f59e0b, #fde047); }
-    .rc-cart .rc-wagon { filter: drop-shadow(0 0 10px rgba(250,204,21,0.75)) drop-shadow(0 3px 3px rgba(0,0,0,0.7)); }
-    .rc-cart .rc-wagon.rc-cart-tilt { rotate: -9deg; translate: 0 4px; }
+    .rc-cart .rc-wagon { filter: drop-shadow(0 0 8px rgba(250,204,21,0.55)) drop-shadow(0 4px 4px rgba(0,0,0,0.6)); }
     .rc-plate { background: linear-gradient(135deg, #7c2d12, #a16207) !important; border-color: #fde047 !important; color: #fef9c3 !important; }
     .rc-plate-boss { background: linear-gradient(135deg, #7f1d1d, #b45309) !important; }
-    .rc-badge { position: absolute; top: 6px; right: 4px; font-size: 11px; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
+    .rc-badge { position: absolute; font-size: 13px; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
     .rc-guard { position: relative; }
     .rc-captain-img { filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.12) drop-shadow(0 0 10px rgba(250,204,21,0.9)) !important; }
-    .rc-archer .rc-img { filter: hue-rotate(95deg) drop-shadow(0 2px 2px rgba(0,0,0,0.7)); }
     .rc-route { filter: drop-shadow(0 0 4px rgba(250,204,21,0.8)); }
     .rc-aoe { transition: fill-opacity 0.1s linear; }
     .rc-map-pin { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(15,23,42,0.9); border: 1.5px solid #facc15; color: #fef3c7; font: 900 11px/16px sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
@@ -1577,10 +1575,15 @@
     .rc-settle-rewards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
     .rc-settle-rewards div { padding: 6px; border-radius: 10px; background: rgba(250,204,21,0.12); }
     .rc-settle-btns { display: flex; gap: 8px; justify-content: center; }
+    .rc-settle-note { margin: -4px 0 10px; font-size: 11.5px; color: #fde68a; font-weight: 600; }
+    .rc-spectator { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 1260; pointer-events: none;
+      padding: 10px 18px; border-radius: 14px; background: rgba(15,23,42,0.85); border: 1.5px solid #94a3b8; color: #e2e8f0;
+      font: 800 14px/1.45 sans-serif; text-align: center; display: none; }
+    .rc-spectator.open { display: block; }
     .rc-mount { position: relative; display: flex; flex-direction: column; align-items: center; }
     .rc-mount-team { position: relative; width: 116px; height: 62px; }
     .rc-mount.flip .rc-mount-team { transform: scaleX(-1); }
-    .rc-mount-wagon { position: absolute; left: 0; bottom: 0; width: 56px; height: 40px; filter: drop-shadow(0 0 6px rgba(250,204,21,0.7)); }
+    .rc-mount-wagon { position: absolute; left: -10px; bottom: -8px; width: 72px; height: 66px; filter: drop-shadow(0 0 6px rgba(250,204,21,0.7)); }
     .rc-mh { position: absolute; width: 28px; height: 26px; }
     .rc-mh0 { left: 86px; bottom: 16px; } .rc-mh1 { left: 88px; bottom: 4px; }
     .rc-mh2 { left: 68px; bottom: 16px; } .rc-mh3 { left: 70px; bottom: 4px; }
@@ -1598,7 +1601,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.309</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.310</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2059,7 +2062,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.309";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.310";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

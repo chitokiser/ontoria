@@ -5,7 +5,7 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.305";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.308";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.310";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6976,7 +6976,8 @@ export function initMyWorld() {
         kind: e.kind, key: e.key, qty: Math.max(1, Math.round(e.qty || 1)), itemId: e.itemId, enchant: e.enchant || 0, uid: e.uid || null,
         lat: gLat, lng: gLng,
         expiresAt: now + (opts.ttlMs || GROUND_LOOT_TTL_MS),
-        note: opts.note || "", from: opts.from || ""
+        note: opts.note || "", from: opts.from || "",
+        z: Number.isFinite(opts.zIndexOffset) ? opts.zIndexOffset : 300
       };
       groundLoot.push(g);
       setTimeout(() => renderGroundLootMarker(g, true), 60 + i * 90);
@@ -7000,7 +7001,7 @@ export function initMyWorld() {
       iconSize: [34, 34],
       iconAnchor: [17, 26]
     });
-    const mk = L.marker([g.lat, g.lng], { icon, zIndexOffset: 300 }).addTo(map);
+    const mk = L.marker([g.lat, g.lng], { icon, zIndexOffset: g.z ?? 300 }).addTo(map);
     mk.on("click", (ev) => {
       L.DomEvent.stopPropagation(ev);
       const d = distMeters(state.pos.lat, state.pos.lng, g.lat, g.lng);
