@@ -2834,15 +2834,23 @@ export function initMyWorld() {
           tier,
           ownedCount: ownedCount === 0 ? 0 : ownedCount
         });
-      } else if (!state.isAdmin && state.territories[b.key].ownerId === null && (state.territories[b.key].tier || 1) > expectedAiTier) {
-        // 기존 캐시/타 계정 잔여로 과도하게 높은 티어(예: T12) AI 영지가 남아 있으면 현재 유저 진행도(T1~T(owned+1))로 자동 정상화!
+      } else if (
+        state.territories[b.key].ownerId === null
+        && !state.territories[b.key].adminCustomTier
+        && (
+          (!state.isAdmin && (state.territories[b.key].tier || 1) > expectedAiTier)
+          || (state.isAdmin && !state.territories[b.key].fromDbRemote && (state.territories[b.key].tier || 1) > 1)
+        )
+      ) {
+        // 기존 캐시/타 계정 잔여로 과도하게 높은 티어(예: T12) AI 영지가 남아 있으면 자동 정상화!
+        const targetTier = state.isAdmin ? 1 : expectedAiTier;
         const oldT = state.territories[b.key];
         const freshAi = createTerritoryData(oldT.bounds || b, {
           ownerId: null,
-          ownerName: `AI T${expectedAiTier} 수비군`,
+          ownerName: `AI T${targetTier} 수비군`,
           terrainType: oldT.terrainType || getCachedOrDefaultTerrain(b.key),
-          tier: expectedAiTier,
-          ownedCount: ownedCount === 0 ? 0 : ownedCount
+          tier: targetTier,
+          ownedCount: state.isAdmin ? 0 : (ownedCount === 0 ? 0 : ownedCount)
         });
         state.territories[b.key] = freshAi;
         state.structures = state.structures.filter((s) => !(s.tileKey === b.key && s.isAiDefense));
@@ -10608,6 +10616,7 @@ export function initMyWorld() {
       adminSetTierBtn.onclick = async () => {
         const nextTier = Math.max(1, Math.min(12, Number($("adminTierSelect")?.value || 1)));
         terr.tier = nextTier;
+        terr.adminCustomTier = true;
         if (terr.ownerId === null) {
           terr.ownerName = `AI T${nextTier} 수비군`;
           const hpByTier = [120000, 190000, 280000, 390000, 520000, 680000, 880000, 1120000, 1420000, 1780000, 2200000, 2800000];
