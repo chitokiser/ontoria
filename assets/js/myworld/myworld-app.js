@@ -10510,6 +10510,28 @@ export function initMyWorld() {
           <button class="m-mini" id="adminResetToAiBtn" type="button" style="min-height:34px;background:rgba(16,185,129,0.22);border-color:#10b981;color:#6ee7b7;">♻️ AI T1 복원</button>
           <button class="m-mini" id="adminDeleteTerrBtn" type="button" style="min-height:34px;background:rgba(239,68,68,0.22);border-color:#ef4444;color:#fca5a5;">🗑️ 완전 삭제</button>
         </div>
+        <div style="margin-top:8px;padding:8px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(250,204,21,0.35);">
+          <div style="font-size:11px;font-weight:800;color:#fde047;margin-bottom:6px;">👑 [ADMIN] 특정 유저에게 이 영지 영주(수도) 부여</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+            <input type="text" id="adminLordSearchInput" class="input-box" placeholder="유저 닉네임·이메일 검색" style="margin:0;flex:1;min-width:120px;min-height:32px;padding:4px 8px;font-size:11.5px;" />
+            <button class="m-mini" id="adminLordSearchBtn" type="button" style="min-height:32px;padding:0 10px;">🔍 검색</button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+            <select id="adminLordSelect" style="flex:1;min-width:150px;min-height:34px;padding:4px 8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.45);font-size:11.5px;">
+              <option value="">유저 목록 불러오는 중...</option>
+            </select>
+            <input type="text" id="adminLordCityInput" class="input-box" maxlength="18" value="${(terr.cityName || "").replace(/"/g, "&quot;")}" placeholder="수도명(선택)" style="margin:0;width:110px;min-height:34px;padding:4px 8px;font-size:11.5px;" />
+            <button class="m-mini" id="adminAssignCapitalBtn" type="button" style="min-height:34px;background:rgba(250,204,21,0.25);border-color:#facc15;color:#fef08a;font-weight:800;">👑 수도 부여</button>
+          </div>
+          ${terr.ownerId ? `
+            <div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.25);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <span style="font-size:11px;font-weight:800;color:#7dd3fc;">🏗️ 수도 시설 즉시 개설:</span>
+              <button class="m-mini admin-open-fac-btn" data-fac="STADIUM" type="button" style="min-height:32px;border-color:#38bdf8;color:#bae6fd;">🏟️ 경기장</button>
+              <button class="m-mini admin-open-fac-btn" data-fac="NIGHTCLUB" type="button" style="min-height:32px;border-color:#e879f9;color:#f5d0fe;">🪩 나이트클럽</button>
+              <button class="m-mini admin-open-fac-btn" data-fac="CATHEDRAL" type="button" style="min-height:32px;border-color:#facc15;color:#fef08a;">⛪ 성당</button>
+            </div>
+          ` : ""}
+        </div>
       ` : ""}
     `;
     const lordWarpBtn = $("lordWarpToOwnCastleBtn");
@@ -10651,6 +10673,101 @@ export function initMyWorld() {
         showBanner(`🗑️ [ADMIN] 영지 [${curKey}]를 완전히 삭제했습니다! (복원이 필요하면 👑 내 영지 목록 → ♻️ 지도 중앙 T1 AI 영지 복원)`, 5000, "ok");
       };
     }
+    if (state.isAdmin && state.authenticated && supabase) {
+      const lordSel = $("adminLordSelect");
+      const lordSearchIn = $("adminLordSearchInput");
+      const lordSearchBtn = $("adminLordSearchBtn");
+      const assignCapBtn = $("adminAssignCapitalBtn");
+
+      const loadLordOptions = async (q = "") => {
+        if (!lordSel) return;
+        lordSel.innerHTML = `<option value="">불러오는 중...</option>`;
+        try {
+          const { data, error } = await supabase.rpc("myworld_admin_list_lords", { p_search: q, p_limit: 80 });
+          if (error || !data?.ok) {
+            lordSel.innerHTML = `<option value="">목록 로드 실패</option>`;
+            return;
+          }
+          const lords = data.lords || [];
+          if (!lords.length) {
+            lordSel.innerHTML = `<option value="">검색 결과 없음</option>`;
+            return;
+          }
+          lordSel.innerHTML = lords.map((u) => {
+            const label = `${u.display_name || "Player"} (${u.email || "-"})${u.capital_tile_key ? ` · 수도:${u.capital_tile_key}` : ""}`;
+            const sel = terr.ownerId && u.user_id === terr.ownerId ? "selected" : "";
+            return `<option value="${u.user_id}" ${sel}>${label.replace(/</g, "&lt;")}</option>`;
+          }).join("");
+        } catch (_) {
+          lordSel.innerHTML = `<option value="">오류</option>`;
+        }
+      };
+
+      loadLordOptions("");
+      if (lordSearchBtn) lordSearchBtn.onclick = () => loadLordOptions(lordSearchIn?.value?.trim() || "");
+      if (lordSearchIn) {
+        lordSearchIn.onkeydown = (e) => {
+          if (e.key === "Enter") { e.preventDefault(); loadLordOptions(lordSearchIn.value.trim()); }
+        };
+      }
+      if (assignCapBtn) {
+        assignCapBtn.onclick = async () => {
+          const targetUid = lordSel?.value || "";
+          if (!targetUid) return notifyError("수도를 부여할 유저를 선택하세요.");
+          const targetTxt = lordSel.options[lordSel.selectedIndex]?.textContent || targetUid;
+          if (!confirm(`👑 [ADMIN] [${targetTxt}] 유저에게 영지 [${curKey}]의 영주(수도) 자격을 부여할까요?`)) return;
+          assignCapBtn.disabled = true;
+          const { data: r, error: e } = await supabase.rpc("myworld_admin_assign_capital", {
+            p_target_user_id: targetUid,
+            p_tile_key: curKey,
+            p_city_name: ($("adminLordCityInput")?.value || "").trim() || null,
+            p_terrain_type: terr.terrainType || "LAND"
+          });
+          assignCapBtn.disabled = false;
+          if (e || !r?.ok) return notifyError(`수도 부여 실패: ${e?.message || r?.error || "오류"}`);
+          Object.values(state.territories).forEach((t) => {
+            if (t.ownerId === targetUid && t.tileKey !== curKey) t.isCapital = false;
+          });
+          terr.ownerId = r.owner_id;
+          terr.ownerName = r.owner_name;
+          terr.isCapital = true;
+          terr.cityName = ($("adminLordCityInput")?.value || "").trim() || terr.cityName || `${r.owner_name} 수도`;
+          terr.castleMaxHp = Math.max(120000, terr.castleMaxHp || 120000);
+          terr.castleHp = terr.castleMaxHp;
+          renderTerritoryTile(curKey);
+          updateHUD();
+          updateBannerDefault();
+          saveLocal();
+          SFX.conquer();
+          showBanner(`👑 [ADMIN] [${r.owner_name}]님에게 영지 [${curKey}] 수도 영주 자격을 부여했습니다!`, 5000, "ok");
+          openTerritoryModal(curKey);
+        };
+      }
+
+      document.querySelectorAll(".admin-open-fac-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const fac = btn.dataset.fac;
+          const facLbl = fac === "STADIUM" ? "🏟️ 경기장" : fac === "NIGHTCLUB" ? "🪩 나이트클럽" : "⛪ 성당";
+          if (!terr.ownerId) return notifyError("먼저 이 영지에 영주를 부여해 주세요.");
+          if (!confirm(`🏗️ [ADMIN] [${terr.ownerName || curKey}] 영지에 ${facLbl}을(를) 즉시 개설할까요?`)) return;
+          btn.disabled = true;
+          const { data: r, error: e } = await supabase.rpc("myworld_admin_open_capital_facility", {
+            p_target_user_id: terr.ownerId,
+            p_facility_type: fac,
+            p_tile_key: curKey
+          });
+          btn.disabled = false;
+          if (e || !r?.ok) return notifyError(`${facLbl} 개설 실패: ${e?.message || r?.error || "오류"}`);
+          try { await syncRemoteTerritories(); } catch (_) {}
+          try { if (fac === "STADIUM") await relayStadium?.refresh?.(); } catch (_) {}
+          renderAllStructures();
+          SFX.conquer();
+          showBanner(`🏗️ [ADMIN] [${r.owner_name}] 영지 [${curKey}]에 ${facLbl}을(를) 개설했습니다!`, 5000, "ok");
+          openTerritoryModal(curKey);
+        };
+      });
+    }
+
     const saveCityBtn = $("saveCityNameBtn");
     if (saveCityBtn) {
       saveCityBtn.onclick = async () => {

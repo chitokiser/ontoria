@@ -90,6 +90,23 @@
         <div id="membersList"><div style="color:var(--text-muted);">회원 목록 불러오는 중...</div></div>
       </section>
 
+      <!-- My World Lord (Capital) & Capital Facilities Management -->
+      <section class="card card-gold" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <h2 style="font-size:1.15rem;">🏰 마이월드 영주(수도) 부여 &amp; 수도 시설 개설</h2>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mwLordCountBadge">0명</span>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
+          영지 키(<code>15:x:y</code>) 또는 <code>위도,경도</code>(예: <code>37.5665, 126.9780</code>)를 입력해 특정 유저에게 <b>영주(수도 영지)</b>를 부여하고, 해당 수도에 <b>🏟️ 경기장 · 🪩 나이트클럽 · ⛪ 성당</b>을 즉시 개설할 수 있습니다. (인게임 지도 영지 관리창에서도 동일하게 가능)
+        </div>
+        <div class="mem-toolbar">
+          <input id="mwLordSearchInput" class="form-control" type="text" placeholder="닉네임·캐릭터명·이메일·영지키 검색..." />
+          <button id="mwLordSearchBtn" class="btn btn-cyan-outline btn-sm" type="button">🔍 검색</button>
+          <button id="mwLordRefreshBtn" class="btn btn-ghost btn-sm" type="button">↻ 새로고침</button>
+        </div>
+        <div id="mwLordsList"><div style="color:var(--text-muted);">영주 목록 불러오는 중...</div></div>
+      </section>
+
 
       <!-- Policy Settings -->
       <section class="card" style="margin-bottom:20px;">
@@ -235,6 +252,116 @@
     }
 
 
+    function parseTileKeyOrLatLng(raw) {
+      const s = String(raw || "").trim();
+      if (/^\d+:\d+:\d+$/.test(s)) return s;
+      const m = s.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      if (m) {
+        const lat = Number(m[1]), lng = Number(m[2]), z = 15;
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) < 85.05 && Math.abs(lng) <= 180) {
+          const n = Math.pow(2, z);
+          const x = Math.floor(((lng + 180) / 360) * n);
+          const latRad = (lat * Math.PI) / 180;
+          const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+          return `${z}:${x}:${y}`;
+        }
+      }
+      return null;
+    }
+
+    async function loadMyWorldLords(search = "") {
+      const box = document.getElementById("mwLordsList");
+      if (!box) return;
+      const { data, error } = await supabase.rpc("myworld_admin_list_lords", { p_search: search, p_limit: 120 });
+      if (error || !data?.ok) {
+        box.innerHTML = `<div style="color:#fda4af;">영주 목록 로드 오류: ${esc(error?.message || data?.error || "UNKNOWN")}</div>`;
+        return;
+      }
+      const lords = data.lords || [];
+      const badge = document.getElementById("mwLordCountBadge");
+      if (badge) badge.textContent = `표시: ${lords.length}명`;
+      if (!lords.length) {
+        box.innerHTML = `<div style="color:var(--text-muted); padding:10px 0;">검색된 회원이 없습니다.</div>`;
+        return;
+      }
+      box.innerHTML = lords.map((u) => {
+        const uid = esc(u.user_id);
+        const capTk = u.capital_tile_key || "";
+        const capCity = u.capital_city_name || "";
+        return `
+          <div class="mem-card" data-mw-uid="${uid}" data-mw-cap="${esc(capTk)}" data-mw-name="${esc(u.display_name || "영주")}">
+            <div class="mem-top">
+              <div class="mem-meta">
+                <strong>${esc(u.display_name || "Player")}</strong>
+                <span style="color:var(--text-secondary); font-size:0.8rem;">${esc(u.email || "-")}</span>
+                ${capTk
+                  ? `<span class="mem-badge" style="color:#fde047;border-color:rgba(250,204,21,0.5);">👑 수도 ${esc(capTk)}${capCity ? ` (${esc(capCity)})` : ""}</span>`
+                  : `<span class="mem-badge" style="color:#94a3b8;">수도 없음</span>`}
+                <span style="font-size:0.74rem; color:var(--text-muted);">보유 영지 ${Number(u.territory_count || 0)}개</span>
+              </div>
+              <div class="mem-balances" style="font-size:0.76rem;">
+                <span style="color:${u.has_stadium ? "#6ee7b7" : "#64748b"};">🏟️ ${u.has_stadium ? "개설됨" : "미개설"}</span>
+                <span style="color:${u.has_nightclub ? "#f0abfc" : "#64748b"};">🪩 ${u.has_nightclub ? "개설됨" : "미개설"}</span>
+                <span style="color:${u.has_cathedral ? "#fde047" : "#64748b"};">⛪ ${u.has_cathedral ? "개설됨" : "미개설"}</span>
+              </div>
+            </div>
+            <div class="mem-charge-bar">
+              <input class="form-control font-mono js-mw-tile" style="width:185px; padding:6px 10px;" type="text" value="${esc(capTk)}" placeholder="15:x:y 또는 위도,경도" />
+              <input class="form-control js-mw-city" style="width:140px; padding:6px 10px;" type="text" value="${esc(capCity)}" placeholder="수도 도시명(선택)" />
+              <button class="btn btn-gold btn-sm js-mw-assign-cap" type="button">👑 영주(수도) 부여</button>
+              <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="STADIUM" type="button" ${capTk ? "" : "disabled"}>🏟️ 경기장 개설</button>
+              <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="NIGHTCLUB" type="button" ${capTk ? "" : "disabled"}>🪩 나이트클럽 개설</button>
+              <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="CATHEDRAL" type="button" ${capTk ? "" : "disabled"}>⛪ 성당 개설</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".mem-card[data-mw-uid]").forEach((card) => {
+        const uid = card.dataset.mwUid;
+        const uname = card.dataset.mwName;
+        const tileIn = card.querySelector(".js-mw-tile");
+        const cityIn = card.querySelector(".js-mw-city");
+        const assignBtn = card.querySelector(".js-mw-assign-cap");
+
+        assignBtn?.addEventListener("click", async () => {
+          const tk = parseTileKeyOrLatLng(tileIn.value);
+          if (!tk) return showToast("⚠️ 올바른 영지 키(15:x:y) 또는 위도,경도(예: 37.5665, 126.9780)를 입력해 주세요.");
+          if (!confirm(`[${uname}] 유저에게 영지 [${tk}]의 영주(수도 영지) 자격을 부여할까요?`)) return;
+          assignBtn.disabled = true;
+          const { data: r, error: e } = await supabase.rpc("myworld_admin_assign_capital", {
+            p_target_user_id: uid,
+            p_tile_key: tk,
+            p_city_name: cityIn.value.trim() || null
+          });
+          assignBtn.disabled = false;
+          if (e || !r?.ok) return showToast(`❌ 실패: ${e?.message || r?.error || "오류"}`);
+          showToast(`✅ [${uname}]님에게 수도 영지 [${r.tile_key}] 부여 완료!`);
+          await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+        });
+
+        card.querySelectorAll(".js-mw-fac").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const fac = btn.dataset.fac;
+            const facLbl = fac === "STADIUM" ? "🏟️ 경기장" : fac === "NIGHTCLUB" ? "🪩 나이트클럽" : "⛪ 성당";
+            const capTk = card.dataset.mwCap;
+            if (!capTk) return showToast("⚠️ 먼저 수도 영지를 부여해 주세요.");
+            if (!confirm(`[${uname}] 유저의 수도 [${capTk}]에 ${facLbl}을(를) 개설할까요?`)) return;
+            btn.disabled = true;
+            const { data: r, error: e } = await supabase.rpc("myworld_admin_open_capital_facility", {
+              p_target_user_id: uid,
+              p_facility_type: fac,
+              p_tile_key: capTk
+            });
+            btn.disabled = false;
+            if (e || !r?.ok) return showToast(`❌ 실패: ${e?.message || r?.error || "오류"}`);
+            showToast(`✅ [${uname}] 수도 [${r.tile_key}]에 ${facLbl} 개설 완료!`);
+            await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+          });
+        });
+      });
+    }
+
     async function loadAdmin() {
       const { data, error } = await supabase.rpc("admin_get_overview");
       if (error || !data?.ok) {
@@ -253,6 +380,7 @@
       document.getElementById("kTreasury").textContent = `${Number(data.serverTreasuryGp || 0).toLocaleString()} GP`;
 
       await loadMembers(document.getElementById("memberSearchInput").value.trim());
+      await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
 
       const settings = data.settings || [];
       document.getElementById("settingsList").innerHTML = settings.map((s) => `
@@ -321,6 +449,15 @@
       if (e.key === "Enter") loadMembers(e.target.value.trim());
     });
     document.getElementById("memberRefreshBtn").addEventListener("click", () => loadAdmin());
+    document.getElementById("mwLordSearchBtn")?.addEventListener("click", () => {
+      loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+    });
+    document.getElementById("mwLordSearchInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadMyWorldLords(e.target.value.trim());
+    });
+    document.getElementById("mwLordRefreshBtn")?.addEventListener("click", () => {
+      loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+    });
     document.getElementById("runWeeklySettleBtn").addEventListener("click", async () => {
       if (!confirm("지난 주간 TOP 5 랭킹 시상 정산을 지금 실행할까요? (이미 정산된 게임은 자동 건너뜁니다)")) return;
       const { data: r, error } = await supabase.rpc("admin_run_weekly_settlement", { p_week_start: null });
