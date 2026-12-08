@@ -313,6 +313,10 @@
               <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="STADIUM" type="button" ${capTk ? "" : "disabled"}>🏟️ 경기장 개설</button>
               <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="NIGHTCLUB" type="button" ${capTk ? "" : "disabled"}>🪩 나이트클럽 개설</button>
               <button class="btn btn-cyan-outline btn-sm js-mw-fac" data-fac="CATHEDRAL" type="button" ${capTk ? "" : "disabled"}>⛪ 성당 개설</button>
+              ${u.has_stadium ? `<button class="btn btn-ghost btn-sm js-mw-del-fac" data-fac="STADIUM" type="button" style="border-color:rgba(239,68,68,0.6);color:#fca5a5;">🗑️ 경기장 삭제</button>` : ""}
+              ${u.has_nightclub ? `<button class="btn btn-ghost btn-sm js-mw-del-fac" data-fac="NIGHTCLUB" type="button" style="border-color:rgba(239,68,68,0.6);color:#fca5a5;">🗑️ 클럽 삭제</button>` : ""}
+              ${u.has_cathedral ? `<button class="btn btn-ghost btn-sm js-mw-del-fac" data-fac="CATHEDRAL" type="button" style="border-color:rgba(239,68,68,0.6);color:#fca5a5;">🗑️ 성당 삭제</button>` : ""}
+              ${capTk ? `<button class="btn btn-ghost btn-sm js-mw-del-fac" data-fac="ALL_STRUCTURES" type="button" style="border-color:rgba(239,68,68,0.6);color:#fda4af;">🗑️ 수도 시설 전체 삭제</button>` : ""}
             </div>
           </div>
         `;
@@ -357,6 +361,25 @@
             btn.disabled = false;
             if (e || !r?.ok) return showToast(`❌ 실패: ${e?.message || r?.error || "오류"}`);
             showToast(`✅ [${uname}] 수도 [${r.tile_key}]에 ${facLbl} 개설 완료!`);
+            await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
+          });
+        });
+
+        card.querySelectorAll(".js-mw-del-fac").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const fac = btn.dataset.fac;
+            const facLbl = fac === "STADIUM" ? "🏟️ 경기장" : fac === "NIGHTCLUB" ? "🪩 나이트클럽" : fac === "CATHEDRAL" ? "⛪ 성당" : "🗑️ 수도 시설 전체";
+            const capTk = card.dataset.mwCap || null;
+            if (!confirm(`⚠️ [${uname}] 유저의 ${facLbl}을(를) 삭제할까요?`)) return;
+            btn.disabled = true;
+            const { data: r, error: e } = await supabase.rpc("myworld_admin_delete_facility", {
+              p_facility_type: fac,
+              p_tile_key: capTk,
+              p_target_user_id: uid
+            });
+            btn.disabled = false;
+            if (e || !r?.ok) return showToast(`❌ 삭제 실패: ${e?.message || r?.error || "오류"}`);
+            showToast(`🗑️ [${uname}] ${facLbl} 삭제 완료 (${r.deleted_count || 0}건)`);
             await loadMyWorldLords(document.getElementById("mwLordSearchInput")?.value.trim() || "");
           });
         });

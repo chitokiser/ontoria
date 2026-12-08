@@ -10530,6 +10530,13 @@ export function initMyWorld() {
               <button class="m-mini admin-open-fac-btn" data-fac="NIGHTCLUB" type="button" style="min-height:32px;border-color:#e879f9;color:#f5d0fe;">🪩 나이트클럽</button>
               <button class="m-mini admin-open-fac-btn" data-fac="CATHEDRAL" type="button" style="min-height:32px;border-color:#facc15;color:#fef08a;">⛪ 성당</button>
             </div>
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(239,68,68,0.25);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <span style="font-size:11px;font-weight:800;color:#fca5a5;">🗑️ 유저 시설 삭제:</span>
+              <button class="m-mini admin-del-fac-btn" data-fac="STADIUM" type="button" style="min-height:30px;background:rgba(239,68,68,0.16);border-color:#ef4444;color:#fca5a5;">🏟️ 경기장 삭제</button>
+              <button class="m-mini admin-del-fac-btn" data-fac="NIGHTCLUB" type="button" style="min-height:30px;background:rgba(239,68,68,0.16);border-color:#ef4444;color:#fca5a5;">🪩 클럽 삭제</button>
+              <button class="m-mini admin-del-fac-btn" data-fac="CATHEDRAL" type="button" style="min-height:30px;background:rgba(239,68,68,0.16);border-color:#ef4444;color:#fca5a5;">⛪ 성당 삭제</button>
+              <button class="m-mini admin-del-fac-btn" data-fac="ALL_STRUCTURES" type="button" style="min-height:30px;background:rgba(185,28,28,0.3);border-color:#ef4444;color:#fecaca;">💥 영지 시설 전체 삭제</button>
+            </div>
           ` : ""}
         </div>
       ` : ""}
@@ -10763,6 +10770,44 @@ export function initMyWorld() {
           renderAllStructures();
           SFX.conquer();
           showBanner(`🏗️ [ADMIN] [${r.owner_name}] 영지 [${curKey}]에 ${facLbl}을(를) 개설했습니다!`, 5000, "ok");
+          openTerritoryModal(curKey);
+        };
+      });
+
+      document.querySelectorAll(".admin-del-fac-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const fac = btn.dataset.fac;
+          const facLbl = fac === "STADIUM" ? "🏟️ 경기장" : fac === "NIGHTCLUB" ? "🪩 나이트클럽" : fac === "CATHEDRAL" ? "⛪ 성당" : "💥 영지 내 모든 시설";
+          if (!confirm(`⚠️ [ADMIN] [${terr.ownerName || curKey}] 영지 [${curKey}]의 ${facLbl}을(를) 삭제할까요?`)) return;
+          btn.disabled = true;
+          const { data: r, error: e } = await supabase.rpc("myworld_admin_delete_facility", {
+            p_facility_type: fac,
+            p_tile_key: curKey,
+            p_target_user_id: terr.ownerId || null
+          });
+          btn.disabled = false;
+          if (e || !r?.ok) return notifyError(`${facLbl} 삭제 실패: ${e?.message || r?.error || "오류"}`);
+          if (fac === "NIGHTCLUB" || fac === "CATHEDRAL" || fac === "ALL_STRUCTURES") {
+            state.structures = state.structures.filter((s) => {
+              if (s.tileKey !== curKey) return true;
+              const drop = fac === "ALL_STRUCTURES" || s.type === fac;
+              if (drop) {
+                const ent = structMarkers.get(s.id);
+                if (ent) {
+                  map.removeLayer(ent.marker);
+                  if (ent.extraMarker) map.removeLayer(ent.extraMarker);
+                  structMarkers.delete(s.id);
+                }
+              }
+              return !drop;
+            });
+          }
+          try { if (fac === "STADIUM" || fac === "ALL_STRUCTURES") await relayStadium?.loadStadiums?.(); } catch (_) {}
+          try { await syncRemoteTerritories(); } catch (_) {}
+          renderAllStructures();
+          saveLocal();
+          SFX.click();
+          showBanner(`🗑️ [ADMIN] 영지 [${curKey}]의 ${facLbl} 삭제 완료 (${r.deleted_count || 0}건)`, 4500, "ok");
           openTerritoryModal(curKey);
         };
       });
