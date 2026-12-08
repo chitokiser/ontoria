@@ -79,5 +79,8 @@ create policy "Public read dao stake votes"
 -- anon/authenticated에는 쓰기 권한 없음 (insert/update/delete 정책 미생성 → RLS가 차단)
 revoke insert, update, delete on public.dao_stake_proposals from anon, authenticated;
 revoke insert, update, delete on public.dao_stake_votes from anon, authenticated;
+-- Supabase 기본 권한으로 붙는 truncate/references/trigger도 회수 (TRUNCATE는 RLS 적용 대상이 아님)
+revoke truncate, references, trigger on public.dao_stake_proposals from anon, authenticated;
+revoke truncate, references, trigger on public.dao_stake_votes from anon, authenticated;
 grant select on public.dao_stake_proposals to anon, authenticated;
 grant select on public.dao_stake_votes to anon, authenticated;
