@@ -53,35 +53,39 @@ function getWord(data, index = 0) {
 }
 
 async function ethCall(data, to = ONUT_BANK) {
-  const wallet = window.OnetoriaWallet;
-  if (wallet?.isOpbnb && wallet.provider?.request) {
-    try {
-      return await wallet.provider.request({
+  // opBNB 공식 RPC를 최우선으로 조회해 메타마스크 내장 RPC의 스테이킹/잔고 캐시 지연 방지
+  try {
+    const response = await fetch(OPBNB_RPC, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: Date.now(),
         method: "eth_call",
         params: [{ to, data }, "latest"]
-      });
-    } catch (error) {
-      console.warn("[ONUT dashboard] 지갑 RPC 조회 실패, 공개 opBNB RPC로 재시도합니다.", error);
+      })
+    });
+    if (response.ok) {
+      const payload = await response.json();
+      if (!payload.error && typeof payload.result === "string" && payload.result !== "0x") {
+        return payload.result;
+      }
     }
+  } catch (error) {
+    console.warn("[ONUT dashboard] 공개 opBNB RPC 조회 실패, 지갑 RPC로 재시도합니다.", error);
   }
 
-  const response = await fetch(OPBNB_RPC, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: Date.now(),
+  const wallet = window.OnetoriaWallet;
+  if (wallet?.isOpbnb && wallet.provider?.request) {
+    const res = await wallet.provider.request({
       method: "eth_call",
       params: [{ to, data }, "latest"]
-    })
-  });
-  if (!response.ok) throw new Error(`opBNB RPC 응답 오류 (${response.status})`);
-  const payload = await response.json();
-  if (payload.error) throw new Error(payload.error.message || "opBNB RPC 조회에 실패했습니다.");
-  if (typeof payload.result !== "string" || payload.result === "0x") {
-    throw new Error("컨트랙트에서 온체인 데이터를 받지 못했습니다.");
+    });
+    if (typeof res === "string" && res !== "0x") return res;
   }
-  return payload.result;
+
+  throw new Error("컨트랙트에서 온체인 데이터를 받지 못했습니다.");
 }
 
 function formatUnits(rawAmount, decimals, fractionDigits = 4) {
