@@ -27,18 +27,29 @@ create policy "Users read own onut stone purchases"
   on public.onut_magic_stone_purchases for select
   using (auth.uid() = user_id);
 
--- 2. Magic Stone -> ONUT 1:1 Exchange Orders
+-- 2. Magic Stone -> ONUT Exchange Orders (3% fee: onut_amount = floor(stone_amount * 97 / 100))
 create table if not exists public.magic_stone_onut_orders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.onetoria_users(id) on delete cascade,
   stone_amount bigint not null check (stone_amount > 0),
-  onut_amount bigint not null check (onut_amount = stone_amount),
+  onut_amount bigint not null check (onut_amount > 0 and onut_amount <= stone_amount),
+  fee_amount bigint not null default 0 check (fee_amount >= 0),
   wallet_address text not null,
   status text not null default 'PENDING' check (status in ('PENDING', 'COMPLETED', 'CANCELLED')),
   tx_hash text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Upgrade existing table cleanly if previously created with 1:1 check constraint
+alter table public.magic_stone_onut_orders
+  add column if not exists fee_amount bigint not null default 0;
+alter table public.magic_stone_onut_orders
+  drop constraint if exists magic_stone_onut_orders_check;
+alter table public.magic_stone_onut_orders
+  drop constraint if exists magic_stone_onut_orders_onut_amount_check;
+alter table public.magic_stone_onut_orders
+  add constraint magic_stone_onut_orders_onut_amount_check check (onut_amount > 0 and onut_amount <= stone_amount);
 
 create index if not exists idx_magic_stone_onut_orders_user
   on public.magic_stone_onut_orders (user_id, created_at desc);
@@ -170,7 +181,7 @@ $$;
 revoke all on function public.credit_magic_stone_from_onut(uuid, text, bigint, text) from public, anon, authenticated;
 grant execute on function public.credit_magic_stone_from_onut(uuid, text, bigint, text) to service_role;
 
--- 5. Authenticated RPC: Deduct Magic Stone & Create 1:1 ONUT Claim Order
+-- 5. Authenticated RPC: Deduct Magic Stone & Create ONUT Claim Order (3% Fee)
 create or replace function public.request_magic_stone_to_onut(
   p_amount bigint,
   p_wallet_address text
@@ -187,16 +198,24 @@ declare
   v_stone_text text;
   v_stones bigint := 0;
   v_remaining bigint;
+  v_onut_out bigint;
+  v_fee bigint;
   v_order_id uuid;
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
   end if;
-  if p_amount is null or p_amount < 1 or p_amount > 100000 then
-    return jsonb_build_object('ok', false, 'error', '1 ~ 100,000 사이의 정수 마정석 수량을 입력해 주세요.');
+  if p_amount is null or p_amount < 2 or p_amount > 100000 then
+    return jsonb_build_object('ok', false, 'error', '3% 수수료 적용 시 최소 2개 ~ 최대 100,000개의 마정석을 입력해 주세요.');
   end if;
   if v_wallet !~ '^0x[0-9a-fA-F]{40}$' then
     return jsonb_build_object('ok', false, 'error', '유효한 opBNB 지갑 주소를 연결해 주세요.');
+  end if;
+
+  v_onut_out := floor((p_amount::numeric * 97.0) / 100.0)::bigint;
+  v_fee := p_amount - v_onut_out;
+  if v_onut_out < 1 then
+    return jsonb_build_object('ok', false, 'error', '수수료 3% 차감 후 수령할 ONUT가 1 미만입니다.');
   end if;
 
   select consumables into v_consumables
@@ -224,21 +243,84 @@ begin
          updated_at = now()
    where user_id = v_uid;
 
-  insert into public.magic_stone_onut_orders (user_id, stone_amount, onut_amount, wallet_address, status)
-  values (v_uid, p_amount, p_amount, v_wallet, 'PENDING')
+  insert into public.magic_stone_onut_orders (user_id, stone_amount, onut_amount, fee_amount, wallet_address, status)
+  values (v_uid, p_amount, v_onut_out, v_fee, v_wallet, 'PENDING')
   returning id into v_order_id;
 
   return jsonb_build_object(
     'ok', true,
     'orderId', v_order_id,
     'stoneSpent', p_amount,
-    'onutAmount', p_amount,
+    'onutAmount', v_onut_out,
+    'feeAmount', v_fee,
     'stoneBalance', v_remaining
   );
 end;
 $$;
 
 grant execute on function public.request_magic_stone_to_onut(bigint, text) to authenticated;
+
+-- 7. Service-Only RPC: Cancel Unclaimed PENDING Order & Refund Magic Stones (Called only after verifying !usedOrders on-chain)
+create or replace function public.cancel_unclaimed_magic_stone_order(
+  p_order_id uuid,
+  p_user_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_ord public.magic_stone_onut_orders%rowtype;
+  v_consumables jsonb;
+  v_stone_text text;
+  v_stones bigint := 0;
+  v_new_stones bigint;
+begin
+  select * into v_ord
+    from public.magic_stone_onut_orders
+   where id = p_order_id and user_id = p_user_id
+   for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'ORDER_NOT_FOUND');
+  end if;
+  if v_ord.status <> 'PENDING' then
+    return jsonb_build_object('ok', false, 'error', '이미 처리되거나 취소된 주문입니다.');
+  end if;
+
+  select consumables into v_consumables
+    from public.myworld_players
+   where user_id = p_user_id
+   for update;
+
+  v_stone_text := coalesce(v_consumables ->> 'magicStone', '0');
+  if v_stone_text ~ '^[0-9]+$' then
+    v_stones := least(v_stone_text::numeric, 9007199254740991)::bigint;
+  end if;
+
+  v_new_stones := v_stones + v_ord.stone_amount;
+
+  update public.myworld_players
+     set consumables = jsonb_set(coalesce(consumables, '{}'::jsonb), '{magicStone}', to_jsonb(v_new_stones), true),
+         updated_at = now()
+   where user_id = p_user_id;
+
+  update public.magic_stone_onut_orders
+     set status = 'CANCELLED',
+         updated_at = now()
+   where id = p_order_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'refundedStones', v_ord.stone_amount,
+    'stoneBalance', v_new_stones
+  );
+end;
+$$;
+
+revoke all on function public.cancel_unclaimed_magic_stone_order(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.cancel_unclaimed_magic_stone_order(uuid, uuid) to service_role;
 
 -- 6. Service-Only RPC: Confirm On-Chain ONUT Claim
 create or replace function public.confirm_onut_claim_from_magic_stone(

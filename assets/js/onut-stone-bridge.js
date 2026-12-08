@@ -141,13 +141,61 @@ function renderPendingOrders() {
   wrap.hidden = false;
   list.innerHTML = pendingOrders.map((o) => `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(4,10,24,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.78rem;">
-      <span>💎 <strong>${Number(o.stone_amount).toLocaleString()}</strong> → 🪙 <strong>${Number(o.onut_amount).toLocaleString()} ONUT</strong> (${String(o.wallet_address).slice(0, 10)}…)</span>
-      <button type="button" class="btn btn-gold btn-sm js-osb-claim" data-oid="${o.id}" style="padding:4px 10px;font-size:0.72rem;">⚡ 미수령 ONUT 받기</button>
+      <span>💎 <strong>${Number(o.stone_amount).toLocaleString()}</strong> → 🪙 <strong>${Number(o.onut_amount).toLocaleString()} ONUT</strong> (수취지갑: ${String(o.wallet_address).slice(0, 10)}…)</span>
+      <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-gold btn-sm js-osb-claim" data-oid="${o.id}" style="padding:4px 10px;font-size:0.72rem;">⚡ 미수령 ONUT 받기</button>
+        <button type="button" class="btn btn-ghost btn-sm js-osb-cancel" data-oid="${o.id}" style="padding:4px 9px;font-size:0.72rem;">↩️ 취소·환불</button>
+      </span>
     </div>
   `).join("");
   list.querySelectorAll(".js-osb-claim").forEach((btn) => {
     btn.addEventListener("click", () => claimPendingOrder(btn.dataset.oid, btn));
   });
+  list.querySelectorAll(".js-osb-cancel").forEach((btn) => {
+    btn.addEventListener("click", () => cancelPendingOrder(btn.dataset.oid, btn));
+  });
+}
+
+async function cancelPendingOrder(orderId, btnEl) {
+  if (busy) return;
+  if (!window.confirm("아직 지갑으로 수령하지 않은 교환 주문을 취소하고 마정석을 전액 환불받을까요?")) return;
+  const jwt = await getJwt();
+  if (!jwt) {
+    setStatus("osbSwapStatus", "로그인 후 이용해 주세요.", true);
+    return;
+  }
+  busy = true;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    setStatus("osbSwapStatus", "온체인 미수령 여부 확인 및 마정석 환불 처리 중…");
+    const res = await fetch("/.netlify/functions/cancel-onut-stone-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ orderId })
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.ok) throw new Error(data?.error || "주문 취소에 실패했습니다.");
+    setStatus("osbSwapStatus", `↩️ 주문 취소 완료! 💎 ${Number(data.refundedStones).toLocaleString()} 마정석이 환불되었습니다. 다른 지갑으로 전환 후 다시 신청하실 수 있습니다.`);
+    await refreshVaultAndBalances();
+  } catch (err) {
+    setStatus("osbSwapStatus", err?.message || "주문 취소 중 오류가 발생했습니다.", true);
+  } finally {
+    busy = false;
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+function updateSwapPreview() {
+  const el = $("osbSwapPreview");
+  if (!el) return;
+  const amt = Math.floor(Number($("osbSwapAmount")?.value || 0));
+  if (!Number.isSafeInteger(amt) || amt < 2) {
+    el.textContent = "최소 2 마정석 이상 입력해 주세요 (수수료 3% 적용)";
+    return;
+  }
+  const onutOut = Math.floor((amt * 97) / 100);
+  const fee = amt - onutOut;
+  el.textContent = `예상 수령: ${onutOut.toLocaleString()} ONUT (수수료 ${fee.toLocaleString()} ONUT · 3%)`;
 }
 
 async function handleBuyMagicStone() {
@@ -272,16 +320,18 @@ async function claimPendingOrder(orderId, btnEl) {
 async function handleSwapStoneToOnut() {
   if (busy) return;
   const amount = Math.floor(Number($("osbSwapAmount")?.value || 0));
-  if (!Number.isSafeInteger(amount) || amount < 1) {
-    setStatus("osbSwapStatus", "교환할 마정석 수량을 1 이상 정수로 입력해 주세요.", true);
+  if (!Number.isSafeInteger(amount) || amount < 2) {
+    setStatus("osbSwapStatus", "수수료 3% 적용 시 최소 2개 이상의 마정석을 입력해 주세요.", true);
     return;
   }
+  const onutOut = Math.floor((amount * 97) / 100);
+  const fee = amount - onutOut;
   const jwt = await getJwt();
   if (!jwt || !currentUser?.id) {
     setStatus("osbSwapStatus", "ONETORIA 계정 로그인 후 이용할 수 있습니다.", true);
     return;
   }
-  if (BigInt(amount) > vaultOnutBal) {
+  if (BigInt(onutOut) > vaultOnutBal) {
     setStatus("osbSwapStatus", `브리지 금고 ONUT 유동성(${Number(vaultOnutBal).toLocaleString()} ONUT)이 부족합니다.`, true);
     return;
   }
@@ -289,7 +339,7 @@ async function handleSwapStoneToOnut() {
   const btn = $("osbSwapBtn");
   try {
     const { address } = await getWalletSigner();
-    if (!window.confirm(`💎 마정석 ${amount.toLocaleString()}개를 차감하고 지갑(${address.slice(0, 10)}…)으로 🪙 ${amount.toLocaleString()} ONUT(1:1)을 교환할까요?`)) {
+    if (!window.confirm(`💎 마정석 ${amount.toLocaleString()}개를 차감하고 수수료 3%(${fee.toLocaleString()} ONUT) 제외 후\n현재 연결된 지갑(${address})으로 🪙 ${onutOut.toLocaleString()} ONUT을 수령할까요?`)) {
       return;
     }
     setStatus("osbSwapStatus", "0/3 · 마정석 차감 및 교환 주문 생성 중…");
@@ -318,14 +368,17 @@ function initBridgeUi() {
       if ($("osbBuyAmount")) $("osbBuyAmount").value = String(Math.max(0, Math.floor(v)));
     });
   });
+  $("osbSwapAmount")?.addEventListener("input", updateSwapPreview);
   document.querySelectorAll("[data-osb-swap]").forEach((b) => {
     b.addEventListener("click", () => {
       const v = b.dataset.osbSwap === "MAX" ? myStoneBalance : Number(b.dataset.osbSwap);
       if ($("osbSwapAmount")) $("osbSwapAmount").value = String(Math.max(0, Math.floor(v)));
+      updateSwapPreview();
     });
   });
 
   window.addEventListener("onetoria:wallet", () => refreshVaultAndBalances());
+  updateSwapPreview();
   refreshVaultAndBalances();
 }
 
