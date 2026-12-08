@@ -26,10 +26,37 @@ const BUILTIN_EDM_TRACKS = [
   { id: "edm_3", title: "🔥 Monster DJ Bass Drop (124 BPM)", bpm: 124, bass: [49, 49, 55, 65.4], lead: [196, 246.9, 293.7, 392, 349.2, 293.7, 246.9, 220] }
 ];
 
-export function isNightclubOpenNow(forceOpen = false) {
+export function getClubLocalTimeInfo(lng = null) {
+  const now = new Date();
+  if (lng !== null && lng !== undefined && Number.isFinite(Number(lng))) {
+    const offsetHours = Math.max(-12, Math.min(14, Math.round(Number(lng) / 15)));
+    const d = new Date(now.getTime() + offsetHours * 3600 * 1000);
+    const hour = d.getUTCHours();
+    const min = d.getUTCMinutes();
+    const sign = offsetHours >= 0 ? "+" : "";
+    return {
+      hour,
+      min,
+      offsetHours,
+      hhmm: `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`,
+      label: `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")} (UTC${sign}${offsetHours})`
+    };
+  }
+  const hour = now.getHours();
+  const min = now.getMinutes();
+  return {
+    hour,
+    min,
+    offsetHours: null,
+    hhmm: `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`,
+    label: `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`
+  };
+}
+
+export function isNightclubOpenNow(forceOpen = false, lng = null) {
   if (forceOpen) return true;
-  const h = new Date().getHours();
-  return h >= 22 || h < 6;
+  const { hour } = getClubLocalTimeInfo(lng);
+  return hour >= 22 || hour < 6;
 }
 
 export function initColosseumNightclub(ctx) {
@@ -84,7 +111,7 @@ export function initColosseumNightclub(ctx) {
   function syncMapDjMarker() {
     if (!map || !L) return;
     clearMapClubProps();
-    if (!activeStruct || !isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open)) return;
+    if (!activeStruct || !isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open, clubData?.club?.lng ?? activeStruct?.lng)) return;
     const dLat = 104 / 111320;
     const dLng = 185 / Math.max(1000, 111320 * Math.cos((activeStruct.lat * Math.PI) / 180));
     const toGeo = (ux, uy) => [
@@ -646,7 +673,7 @@ export function initColosseumNightclub(ctx) {
     clubData = data;
     const club = data.club;
     const isOwner = club.owner_id === state.userId || state.territories[activeTileKey]?.ownerId === state.userId;
-    const isOpen = isNightclubOpenNow(adminForceOpen || club.force_open);
+    const isOpen = isNightclubOpenNow(adminForceOpen || club.force_open, club.lng ?? activeStruct?.lng);
     const me = data.me;
     const guests = data.guests || [];
     const tracks = (data.tracks || []).filter((t) => Number(t.sort_order ?? 0) >= 0);
@@ -1032,9 +1059,10 @@ export function initColosseumNightclub(ctx) {
       type: "NIGHTCLUB",
       ownerId: club.owner_id
     };
-    const isOpen = isNightclubOpenNow(Boolean(club.force_open) || adminForceOpen);
+    const isOpen = isNightclubOpenNow(Boolean(club.force_open) || (adminForceOpen && activeTileKey === club.tile_key), club.lng);
     if (!isOpen) {
-      notifyError?.("🌙 나이트클럽 영업 시간(매일 22:00 ~ 06:00)이 아닙니다! 오픈 전에는 클럽 앞으로도 워프할 수 없습니다.");
+      const lt = getClubLocalTimeInfo(club.lng);
+      notifyError?.(`🌙 클럽 현지 시각 ${lt.hhmm} — 영업 시간(현지 22:00 ~ 06:00)이 아닙니다! 오픈 후 워프·입장할 수 있습니다.`);
       return;
     }
     if (!sb) {
@@ -1081,7 +1109,7 @@ export function initColosseumNightclub(ctx) {
       showBanner(`🪩 클럽 입장 완료! (💎${NIGHTCLUB_ENTRY_STONES} 마정석 차감 · 남은 💎${state.player.consumables.magicStone.toLocaleString()})`, 4500, "ok");
       if (!djPlaying) playDjTrack(0);
     } catch (_) {
-      if (!isNightclubOpenNow(Boolean(club.force_open) || adminForceOpen)) {
+      if (!isNightclubOpenNow(Boolean(club.force_open) || (adminForceOpen && activeTileKey === club.tile_key), club.lng)) {
         notifyError?.("🌙 나이트클럽 오픈 전에는 워프할 수 없습니다.");
         return;
       }
@@ -1117,15 +1145,17 @@ export function initColosseumNightclub(ctx) {
 
   let latestOpenClub = null;
   let openClubTileKeys = new Set();
-  function isClubOpenAt(tileKey = null) {
-    if (isNightclubOpenNow(false)) return true;
+  function isClubOpenAt(tileKey = null, lng = null) {
     if (tileKey) {
       if (openClubTileKeys.has(tileKey)) return true;
-      if (clubData?.club?.tile_key === tileKey && Boolean(clubData?.club?.force_open)) return true;
+      if (clubData?.club?.tile_key === tileKey && isNightclubOpenNow(Boolean(clubData?.club?.force_open), clubData?.club?.lng ?? lng)) return true;
       if (activeTileKey === tileKey && Boolean(adminForceOpen)) return true;
+      if (lng !== null && lng !== undefined && Number.isFinite(Number(lng))) {
+        return isNightclubOpenNow(false, lng);
+      }
       return false;
     }
-    return openClubTileKeys.size > 0 || Boolean(clubData?.club?.force_open) || Boolean(adminForceOpen);
+    return openClubTileKeys.size > 0 || Boolean(clubData?.club?.force_open) || Boolean(adminForceOpen) || (lng !== null && lng !== undefined && isNightclubOpenNow(false, lng));
   }
   function updateLiveWarpPill(openClub) {
     latestOpenClub = openClub || null;
@@ -1159,11 +1189,11 @@ export function initColosseumNightclub(ctx) {
       const prevOpenKeySig = [...openClubTileKeys].sort().join(",");
       openClubTileKeys = new Set(
         clubs
-          .filter((cl) => cl && cl.tile_key && isNightclubOpenNow(Boolean(cl.force_open)))
+          .filter((cl) => cl && cl.tile_key && isNightclubOpenNow(Boolean(cl.force_open), cl.lng))
           .map((cl) => cl.tile_key)
       );
       const nextOpenKeySig = [...openClubTileKeys].sort().join(",");
-      const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
+      const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open), cl.lng)) || null;
       const wasOpen = Boolean(latestOpenClub);
       if (!openClub) {
         adminForceOpen = false;
@@ -1178,7 +1208,7 @@ export function initColosseumNightclub(ctx) {
       if (state.player?.created && isPlayerInsideAnyClub?.()) {
         const lat = state.pos?.lat, lng = state.pos?.lng;
         const myClubRow = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && Math.abs(lat - Number(cl.lat)) < 0.004 && Math.abs(lng - Number(cl.lng)) < 0.004);
-        const stillOpen = myClubRow ? isNightclubOpenNow(Boolean(myClubRow.force_open)) : Boolean(openClub);
+        const stillOpen = myClubRow ? isNightclubOpenNow(Boolean(myClubRow.force_open), myClubRow.lng) : Boolean(openClub);
         if (!stillOpen) {
           stopDjAudio();
           if (clubData) clubData.me = null;
@@ -1248,17 +1278,18 @@ export function initColosseumNightclub(ctx) {
           <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">외부 유저도 어느 지역에서나 <b>🪩 바로 워프</b>로 즉시 이동·입장(💎50)할 수 있습니다!</div>
         </div>
         ${clubs.map((cl) => {
-          const openNow = isNightclubOpenNow(Boolean(cl.force_open));
+          const openNow = isNightclubOpenNow(Boolean(cl.force_open), cl.lng);
+          const lt = getClubLocalTimeInfo(cl.lng);
           return `
             <div class="gear-row" style="margin-bottom:6px;border-color:${openNow ? "rgba(74,222,128,0.55)" : "rgba(148,163,184,0.3)"};">
               <div>
                 <strong>🪩 ${esc(cl.name || "콜로세움 나이트클럽")}</strong>
-                <span style="font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:900;background:${openNow ? "rgba(34,197,94,0.22)" : "rgba(100,116,139,0.25)"};color:${openNow ? "#86efac" : "#cbd5e1"};">${openNow ? "🟢 OPEN" : "🌙 22~06시"}</span><br>
+                <span style="font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:900;background:${openNow ? "rgba(34,197,94,0.22)" : "rgba(100,116,139,0.25)"};color:${openNow ? "#86efac" : "#cbd5e1"};">${openNow ? `🟢 OPEN · 현지 ${lt.hhmm}` : `🌙 현지 ${lt.hhmm} (22~06시)`}</span><br>
                 <small>💰 자금풀 <b style="color:#fde047;">💎${Number(cl.prize_pool || 0).toLocaleString()}</b> · 누적 입장 ${Number(cl.total_entries || 0).toLocaleString()}명</small>
               </div>
               ${openNow
                 ? `<button class="m-mini" data-nc-warp-id="${cl.id}" type="button" style="background:linear-gradient(135deg,rgba(232,121,249,0.32),rgba(56,189,248,0.28));border-color:#e879f9;color:#f5d0fe;font-weight:900;">🪩 입장 워프 (💎${NIGHTCLUB_ENTRY_STONES})</button>`
-                : `<button class="m-mini" type="button" disabled style="opacity:0.5;cursor:not-allowed;border-color:rgba(148,163,184,0.35);color:#94a3b8;">🌙 오픈 전 (22시)</button>`
+                : `<button class="m-mini" type="button" disabled style="opacity:0.5;cursor:not-allowed;border-color:rgba(148,163,184,0.35);color:#94a3b8;">🌙 오픈 전 (현지 22시)</button>`
               }
             </div>
           `;

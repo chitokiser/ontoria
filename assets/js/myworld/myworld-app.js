@@ -3,8 +3,8 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.292";
-import { initWeatherFx } from "./weather-fx.js?v=0.295";
-import { initColosseumNightclub } from "./nightclub.js?v=0.295";
+import { initWeatherFx } from "./weather-fx.js?v=0.296";
+import { initColosseumNightclub } from "./nightclub.js?v=0.296";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -6720,7 +6720,7 @@ export function initMyWorld() {
       getNightclubLighting: () => ({
         mode: nightclubApi?.getLightMode?.() || "all",
         open: Boolean(nightclubApi?.isOpenNow?.()),
-        isClubOpenAt: (tk) => Boolean(nightclubApi?.isClubOpenAt?.(tk)),
+        isClubOpenAt: (tk, lng) => Boolean(nightclubApi?.isClubOpenAt?.(tk, lng)),
         beat: nightclubApi?.getBeatLevel?.() || 0,
         freq: nightclubApi?.getFreqData?.() || null,
         pvpSpot: nightclubApi?.getPvpSpotlight?.() || null

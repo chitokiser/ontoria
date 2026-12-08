@@ -216,7 +216,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
   // ---------- 🌙 밤 모드: 주변 암전 + 유저 반경 100m 시야 + 경기장 4코너 서치라이트 조명 (v0.256) ----------
   function isClubLitAt(cl, clubLit) {
     if (!cl || !clubLit?.open) return false;
-    if (typeof clubLit.isClubOpenAt === "function") return Boolean(clubLit.isClubOpenAt(cl.tileKey || cl.tile_key || null));
+    if (typeof clubLit.isClubOpenAt === "function") return Boolean(clubLit.isClubOpenAt(cl.tileKey || cl.tile_key || null, cl.lng));
     return true;
   }
 
