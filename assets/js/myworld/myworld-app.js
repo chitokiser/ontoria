@@ -10526,10 +10526,16 @@ export function initMyWorld() {
           </div>
           ${terr.ownerId ? `
             <div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.25);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <span style="font-size:11px;font-weight:800;color:#7dd3fc;">🏗️ 수도 시설 즉시 개설:</span>
+              <span style="font-size:11px;font-weight:800;color:#7dd3fc;">🏗️ 수도 시설 개설 / 이동:</span>
               <button class="m-mini admin-open-fac-btn" data-fac="STADIUM" type="button" style="min-height:32px;border-color:#38bdf8;color:#bae6fd;">🏟️ 경기장</button>
               <button class="m-mini admin-open-fac-btn" data-fac="NIGHTCLUB" type="button" style="min-height:32px;border-color:#e879f9;color:#f5d0fe;">🪩 나이트클럽</button>
               <button class="m-mini admin-open-fac-btn" data-fac="CATHEDRAL" type="button" style="min-height:32px;border-color:#facc15;color:#fef08a;">⛪ 성당</button>
+            </div>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <span style="font-size:11px;font-weight:800;color:#6ee7b7;">📍 내 위치로 이동:</span>
+              <button class="m-mini admin-open-fac-btn" data-fac="STADIUM" data-here="1" type="button" style="min-height:30px;background:rgba(16,185,129,0.18);border-color:#10b981;color:#a7f3d0;">📍 경기장 여기로</button>
+              <button class="m-mini admin-open-fac-btn" data-fac="NIGHTCLUB" data-here="1" type="button" style="min-height:30px;background:rgba(16,185,129,0.18);border-color:#10b981;color:#a7f3d0;">📍 클럽 여기로</button>
+              <button class="m-mini admin-open-fac-btn" data-fac="CATHEDRAL" data-here="1" type="button" style="min-height:30px;background:rgba(16,185,129,0.18);border-color:#10b981;color:#a7f3d0;">📍 성당 여기로</button>
             </div>
             <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(239,68,68,0.25);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
               <span style="font-size:11px;font-weight:800;color:#fca5a5;">🗑️ 유저 시설 삭제:</span>
@@ -10755,22 +10761,37 @@ export function initMyWorld() {
       document.querySelectorAll(".admin-open-fac-btn").forEach((btn) => {
         btn.onclick = async () => {
           const fac = btn.dataset.fac;
+          const useHere = btn.dataset.here === "1";
           const facLbl = fac === "STADIUM" ? "🏟️ 경기장" : fac === "NIGHTCLUB" ? "🪩 나이트클럽" : "⛪ 성당";
           if (!terr.ownerId) return notifyError("먼저 이 영지에 영주를 부여해 주세요.");
-          if (!confirm(`🏗️ [ADMIN] [${terr.ownerName || curKey}] 영지에 ${facLbl}을(를) 즉시 개설할까요?`)) return;
+          const verb = useHere ? "현재 내 위치로 이동(또는 개설)" : "즉시 개설";
+          if (!confirm(`🏗️ [ADMIN] [${terr.ownerName || curKey}] 영지의 ${facLbl}을(를) ${verb}할까요?`)) return;
           btn.disabled = true;
-          const { data: r, error: e } = await supabase.rpc("myworld_admin_open_capital_facility", {
+          const payload = {
             p_target_user_id: terr.ownerId,
             p_facility_type: fac,
             p_tile_key: curKey
-          });
+          };
+          if (useHere && Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+            payload.p_lat = state.pos.lat;
+            payload.p_lng = state.pos.lng;
+          }
+          const { data: r, error: e } = await supabase.rpc("myworld_admin_open_capital_facility", payload);
           btn.disabled = false;
-          if (e || !r?.ok) return notifyError(`${facLbl} 개설 실패: ${e?.message || r?.error || "오류"}`);
+          if (e || !r?.ok) return notifyError(`${facLbl} 처리 실패: ${e?.message || r?.error || "오류"}`);
+          if (useHere && (fac === "NIGHTCLUB" || fac === "CATHEDRAL")) {
+            state.structures.forEach((s) => {
+              if (s.tileKey === curKey && s.type === fac) {
+                s.lat = Number(r.lat ?? state.pos.lat);
+                s.lng = Number(r.lng ?? state.pos.lng);
+              }
+            });
+          }
           try { await syncRemoteTerritories(); } catch (_) {}
-          try { if (fac === "STADIUM") await relayStadium?.refresh?.(); } catch (_) {}
+          try { if (fac === "STADIUM") await relayStadium?.loadStadiums?.(); } catch (_) {}
           renderAllStructures();
           SFX.conquer();
-          showBanner(`🏗️ [ADMIN] [${r.owner_name}] 영지 [${curKey}]에 ${facLbl}을(를) 개설했습니다!`, 5000, "ok");
+          showBanner(`🏗️ [ADMIN] [${r.owner_name}] 영지 [${curKey}] ${facLbl} ${useHere ? "내 위치로 이동" : "개설"} 완료!`, 5000, "ok");
           openTerritoryModal(curKey);
         };
       });
