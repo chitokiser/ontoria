@@ -1,26 +1,17 @@
 // ONETORIA Landing Page — Interactive Logic & Supabase (PostgreSQL + Auth) Sync
 import { supabase, isConfigured } from "./supabase-init.js";
+import { loadEconomyPolicy, getCachedEconomyPolicy, applyEconomyPolicyToDom } from "./economy-policy.js";
 
 /* ============================================================
-   1. Constants & Fallback Seed Data (from ONETORIA Spec)
+   1. Constants & Fallback Seed Data (synced dynamically with economy_settings)
    ============================================================ */
-const MIN_GP_RESERVE = 5000;
-const GP_TO_P_FEE_BPS = 300; // GP -> P 교환 수수료 3%
-const P_WITHDRAW_FEE_BPS = 0; // P -> USDT 추가 출금 수수료 0% (공식 P / (1100 - Lv×10) 그대로 지급)
-const MIN_P_WITHDRAW = 5000;
-const MIN_WITHDRAW_LEVEL = 1; // P → USDT 출금 가능 최소 레벨 (Lv.1부터 · 최소 5,000 P)
-const levelDenom = (lv) => Math.max(100, 1100 - Math.max(1, Number(lv || 1)) * 10);
-const gpToNetP = (gp, lv = 1) => Math.floor(Math.floor(Math.max(0, Number(gp) || 0) / levelDenom(lv)) * (10000 - GP_TO_P_FEE_BPS) / 10000);
-const pToNetUsdt = (p, lv = 1) => Math.trunc((Number(p) || 0) / levelDenom(lv) * (10000 - P_WITHDRAW_FEE_BPS) / 10000 * 1e6) / 1e6;
-const LEVEL_POLICIES = [
-  { level: 1,   label: "Lv.1",   dao: false },
-  { level: 5,   label: "Lv.5",   dao: true },
-  { level: 10,  label: "Lv.10",  dao: true },
-  { level: 20,  label: "Lv.20",  dao: true },
-  { level: 50,  label: "Lv.50",  dao: true },
-  { level: 80,  label: "Lv.80",  dao: true },
-  { level: 100, label: "Lv.100", dao: true }
-];
+let econPolicy = getCachedEconomyPolicy();
+const levelDenom = (lv) => econPolicy.levelDenom(lv);
+const gpToNetP = (gp, lv = 1) => econPolicy.gpToNetP(gp, lv);
+const pToNetUsdt = (p, lv = 1) => econPolicy.pToNetUsdt(p, lv);
+const LEVEL_STEPS = [1, 2, 5, 10, 20, 50, 100];
+const getLevelPolicies = () =>
+  LEVEL_STEPS.map((level) => ({ level, label: `Lv.${level}`, dao: level >= econPolicy.dao_min_level }));
 
 function requiredExpForNext(level) {
   return Math.pow(2, level) * 10000;
@@ -169,19 +160,20 @@ function shortenAddress(addr) {
 /* ============================================================
    4. GP -> USDT Level Exchange Calculator
    ============================================================ */
-function initCalculator() {
+function renderCalculatorTables() {
   const lvGrid = document.getElementById("levelSelectorGrid");
   const rateBody = document.getElementById("rateTableBody");
-  const ugpInput = document.getElementById("ugpInput");
+  if (!lvGrid || !rateBody) return;
+  const policies = getLevelPolicies();
 
-  lvGrid.innerHTML = LEVEL_POLICIES.map((p) => `
+  lvGrid.innerHTML = policies.map((p) => `
     <button type="button" class="lv-btn ${p.level === selectedLevel ? "active" : ""}" data-level="${p.level}">
       <strong>Lv.${p.level}</strong>
       <span>${p.dao ? "DAO ✓" : "일반"}</span>
     </button>
   `).join("");
 
-  rateBody.innerHTML = LEVEL_POLICIES.map((p) => {
+  rateBody.innerHTML = policies.map((p) => {
     const denom = levelDenom(p.level);
     const pPer1M = gpToNetP(1000000, p.level);
     const usdtPer1k = pToNetUsdt(1000, p.level).toFixed(4);
@@ -196,6 +188,13 @@ function initCalculator() {
     </tr>
   `;
   }).join("");
+}
+
+function initCalculator() {
+  const lvGrid = document.getElementById("levelSelectorGrid");
+  const ugpInput = document.getElementById("ugpInput");
+
+  renderCalculatorTables();
 
   lvGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".lv-btn");
@@ -218,31 +217,35 @@ function initCalculator() {
 
 function updateCalculator() {
   const gpBalance = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
-  const policy = LEVEL_POLICIES.find((p) => p.level === selectedLevel) || LEVEL_POLICIES[0];
+  const policies = getLevelPolicies();
+  const policy = policies.find((p) => p.level === selectedLevel) || policies[0];
   const denom = levelDenom(policy.level);
-  const exchangeableGp = Math.max(0, gpBalance - MIN_GP_RESERVE);
+  const minReserve = econPolicy.min_gp_reserve;
+  const minWithdraw = econPolicy.min_p_withdraw;
+  const minWithdrawLv = econPolicy.min_withdraw_level;
+  const exchangeableGp = Math.max(0, gpBalance - minReserve);
   const pEarned = gpToNetP(exchangeableGp, policy.level);
   const usdt = pToNetUsdt(pEarned, policy.level);
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =
-    `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : "(Lv.5부터 DAO 참여)"}`;
+    `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : `(Lv.${econPolicy.dao_min_level}부터 DAO 참여)`}`;
   document.getElementById("calcUsdtOutput").textContent = `${pEarned.toLocaleString()} P (${usdt.toFixed(4)} USDT)`;
   document.getElementById("calcRateOutput").textContent = `${exchangeableGp.toLocaleString()} GP`;
-  document.getElementById("calcBonusOutput").textContent = `÷ ${denom.toLocaleString()} (1100-Lv×10)`;
+  document.getElementById("calcBonusOutput").textContent = `÷ ${denom.toLocaleString()} (${econPolicy.gp_to_p_divisor}-Lv×10)`;
   document.getElementById("calcExtraUsdt").textContent = nextExp;
 
   const noticeEl = document.getElementById("calcMinNotice");
   if (noticeEl) {
-    if (gpBalance <= MIN_GP_RESERVE) {
+    if (gpBalance <= minReserve) {
       noticeEl.style.color = "#fda4af";
-      noticeEl.innerHTML = `⚠️ 최소 <strong>5,000 GP</strong>는 반드시 남겨놓아야 합니다. 5,000 GP를 초과한 잔액부터 P로 교환 가능합니다.`;
-    } else if (pEarned < MIN_P_WITHDRAW) {
+      noticeEl.innerHTML = `⚠️ 최소 <strong>${minReserve.toLocaleString()} GP</strong>는 반드시 남겨놓아야 합니다. ${minReserve.toLocaleString()} GP를 초과한 잔액부터 P로 교환 가능합니다.`;
+    } else if (pEarned < minWithdraw) {
       noticeEl.style.color = "var(--gold-light)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (USDT 출금은 Lv.${MIN_WITHDRAW_LEVEL}부터 <strong>최소 ${MIN_P_WITHDRAW.toLocaleString()} P</strong> 이상 신청 가능)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (USDT 출금은 Lv.${minWithdrawLv}부터 <strong>최소 ${minWithdraw.toLocaleString()} P</strong> 이상 신청 가능)`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (GP→P 수수료 3%) → <strong>${usdt.toFixed(4)} USDT</strong> (공식: P ÷ ${denom} · 추가 출금 수수료 0%)`;
+      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (GP→P 수수료 ${econPolicy.gpFeePct()}) → <strong>${usdt.toFixed(4)} USDT</strong> (공식: P ÷ ${denom} · 추가 출금 수수료 ${econPolicy.pWithdrawFeePct()})`;
     }
   }
 
@@ -1103,4 +1106,12 @@ document.addEventListener("DOMContentLoaded", () => {
   initVault();
   initMobileFolds();
   syncWithSupabase();
+  loadEconomyPolicy({ force: true }).then((p) => {
+    econPolicy = p;
+    window.__onetoriaEconomyPolicy = p;
+    renderCalculatorTables();
+    updateCalculator();
+    applyEconomyPolicyToDom(p);
+    if (typeof window.__onetoriaRenderFlow === "function") window.__onetoriaRenderFlow();
+  });
 });

@@ -1,5 +1,6 @@
 // ONETORIA — 시작 가이드(단계별 할 일) & 오늘의 미션 패널
 import { supabase, isConfigured } from "./supabase-init.js";
+import { loadEconomyPolicy } from "./economy-policy.js";
 
 const MISSION_ICONS = { CHECKIN: "📅", PLAY1: "🎮", PLAY3: "🔥", TOURNAMENT: "🏆", EXCHANGE: "🔄", ALLCLEAR: "👑" };
 const ERRORS = {
@@ -161,14 +162,15 @@ export async function mountDailyMissions(container, { onChange } = {}) {
    ============================================================ */
 export async function mountStartGuide(container) {
   if (!container) return;
+  const pol = await loadEconomyPolicy();
 
   const steps = [
-    { key: "signup", icon: "👤", title: "회원가입 · 로그인", desc: "구글 또는 이메일로 가입하면 즉시 5,000 GP 지급", cta: "로그인 / 가입", action: "login" },
-    { key: "referral", icon: "🤝", title: "추천인 확인으로 가입 완료", desc: "추천인 코드 입력(없으면 기본 추천인 자동 연결)", cta: "가입 완료하기", href: "./mypage.html" },
+    { key: "signup", icon: "👤", title: "회원가입 · 로그인", desc: `구글 또는 이메일로 가입하면 즉시 ${pol.fmt(pol.signup_gp_bonus)} GP 지급`, cta: "로그인 / 가입", action: "login" },
+    { key: "referral", icon: "🤝", title: "추천인 확인으로 가입 완료", desc: `추천인 코드 입력(없으면 기본 추천인 자동 연결 · 추천인 +${pol.fmt(pol.referral_exp_bonus)} EXP + ${pol.fmt(pol.referral_gp_bonus)} GP)`, cta: "가입 완료하기", href: "./mypage.html" },
     { key: "app", icon: "📲", title: "앱 설치 & 미션 알림 켜기", desc: "홈 화면에 설치하고 매일 09:00 · 20:00 미션 알림 받기", cta: "앱 설치", action: "install" },
     { key: "play", icon: "🎮", title: "첫 보상 게임 플레이", desc: "17종 게임 중 하나를 골라 유료 보상 모드로 1판", cta: "게임하러 가기", href: "./games.html" },
     { key: "mission", icon: "🎯", title: "오늘의 미션 보상 받기", desc: "출석 · 게임 · 대회 · 교환 미션으로 매일 GP · EXP 적립", cta: "미션 보기", href: "./mypage.html#dailyMissionCard" },
-    { key: "cashout", icon: "💵", title: "GP → P 교환 후 USDT 출금", desc: "Lv.2 이상 · 1,000 P = 0.95 USDT · 최소 500 P부터 opBNB 지갑으로", cta: "금고 열기", href: "./mypage.html?vault=withdraw#usdtWithdrawCard" }
+    { key: "cashout", icon: "💵", title: "GP → P 교환 후 USDT 출금", desc: `Lv.${pol.min_withdraw_level} 이상 · 최소 ${pol.fmt(pol.min_p_withdraw)} P부터 opBNB 지갑으로 (추가 수수료 ${pol.pWithdrawFeePct()})`, cta: "금고 열기", href: "./mypage.html?vault=withdraw#usdtWithdrawCard" }
   ];
 
   const done = { signup: false, referral: false, app: false, play: false, mission: false, cashout: false };

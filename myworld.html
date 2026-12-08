@@ -307,7 +307,7 @@
             <li><span class="n">1</span><div><b>게임에서 골드 모으기</b><br />사냥, 돈나무 수확, 금광, 항구 배당, 도보 원정, 레이드 보상으로 골드가 쌓입니다.</div></li>
             <li><span class="n">2</span><div><b>여기서 GP로 전환</b><br />원하는 만큼만 바꿀 수 있고, 반대로 GP를 골드로 충전해 게임에 쓸 수도 있어요.</div></li>
             <li><span class="n">3</span><div><b>GP로 더 넓게</b><br />GP는 ONETORIA의 다른 게임·주간 대회에서 그대로 쓰이고, 마이페이지에서 P로 바꿔 출금할 수도 있습니다.</div></li>
-            <li><span class="n">4</span><div><b>함께 만드는 게임</b><br />보상과 밸런스는 플레이어들의 의견과 투표(Lv.5+)를 거쳐 조금씩 다듬어 갑니다.</div></li>
+            <li><span class="n">4</span><div><b>함께 만드는 게임</b><br />보상과 밸런스는 플레이어들의 의견과 투표(<span data-econ="dao_min_level_plus">Lv.2+</span>)를 거쳐 조금씩 다듬어 갑니다.</div></li>
           </ul>
         </div>
       </div>
@@ -329,6 +329,8 @@
 
   <script type="module">
     import { supabase, isConfigured } from "./assets/js/supabase-init.js";
+    import { loadEconomyPolicy, applyEconomyPolicyToDom } from "./assets/js/economy-policy.js";
+    loadEconomyPolicy({ force: true }).then((p) => applyEconomyPolicyToDom(p));
     const $ = (id) => document.getElementById(id);
     let gold = 0;
     const fb = (msg, color) => { const el = $("mwFb"); el.style.color = color; el.textContent = msg; };

@@ -180,7 +180,7 @@
       <div class="jp-big" id="jpTotalVal">1,000,000 GP</div>
       <p style="color: var(--text-secondary); font-size: 0.92rem;">
         주말 랭킹 상금의 <strong>26%</strong> + 유저 개설 대회 참가비의 <strong>30%</strong>가 공동 잭팟에 투명하게 적립됩니다.
-        잭팟 집행은 <strong>Lv.5 이상 DAO 투표</strong>로만 결정됩니다.
+        잭팟 집행은 <strong><span data-econ="dao_min_level">Lv.2</span> 이상 DAO 투표</strong>로만 결정됩니다.
       </p>
       <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:16px; font-size:0.84rem; font-family:var(--font-mono);">
         <span>대회 참가비(30%): <strong class="text-cyan" id="jpFromFees">0 GP</strong></span>
@@ -242,9 +242,9 @@
         <span class="section-badge gold" style="margin-bottom:10px;">CREATE TOURNAMENT</span>
         <h2 style="font-size:1.25rem; margin-bottom:8px;">내 GP로 직접 대회 개설하기</h2>
         <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.55;">
-          주당 최소 <strong>1,000,000 GP</strong> 예치 시 독립 주간 대회를 열 수 있으며, <strong>연속 개설(최대 52주)</strong> 선택 시 매주 일요일 24:00에 다음 주차 대회가 자동 개설됩니다.<br />
-          예: <strong>4주 연속 개설</strong> 시 주당 100만 GP 이상 → <strong>총 4,000,000 GP 이상 일괄 예치</strong>가 필요합니다.<br />
-          참가비(<code>주당 상금의 0.35%</code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
+          주당 최소 <strong data-econ="min_tournament_deposit_gp">1,000,000 GP</strong> 예치 시 독립 주간 대회를 열 수 있으며, <strong>연속 개설(최대 52주)</strong> 선택 시 매주 일요일 24:00에 다음 주차 대회가 자동 개설됩니다.<br />
+          예: <strong>4주 연속 개설</strong> 시 주당 <span data-econ="min_tournament_deposit_man">100만 GP</span> 이상 → <strong>총 <span data-econ="min_tournament_4w_gp">4,000,000 GP</span> 이상 일괄 예치</strong>가 필요합니다.<br />
+          참가비(<code>주당 상금의 <span data-econ="tournament_fee_pct">0.35%</span></code>)의 <strong>70%는 개설자 수익</strong>, <strong>30%는 잭팟</strong>에 적립됩니다.<br />
           <span style="color:#fda4af;">※ 시상자가 없거나 미지급 잔여 상금이 남는 경우 잔액은 전액 서버 금고에 몰수·저장됩니다.</span>
         </p>
 
@@ -288,7 +288,7 @@
             <small style="font-size:0.74rem; color:var(--text-muted);">2주 이상 선택 시 1주차는 즉시 열리고, 2주차부터 매주 일요일 24:00 자동 개설됩니다.</small>
           </div>
           <div class="form-group">
-            <label for="tPrize">주당 예치 상금 GP (매주 최소 1,000,000 GP)</label>
+            <label for="tPrize">주당 예치 상금 GP (매주 최소 <span data-econ="min_tournament_deposit_gp">1,000,000 GP</span>)</label>
             <input class="form-control font-mono" id="tPrize" type="number" min="1000000" step="500000" value="1000000" required />
           </div>
           <div class="deposit-summary" id="tSummaryBox">
@@ -328,6 +328,8 @@
 
   <script type="module">
     import { supabase, isConfigured } from "./assets/js/supabase-init.js";
+    import { loadEconomyPolicy, getCachedEconomyPolicy, applyEconomyPolicyToDom } from "./assets/js/economy-policy.js";
+    let econPolicy = getCachedEconomyPolicy();
 
     const GAME_NAMES = {
       tetris: "🧱 네온 테트리스",
@@ -579,16 +581,17 @@
     }
 
     function updateDepositPreview() {
-      const weekly = Math.max(1000000, Number(document.getElementById("tPrize").value) || 1000000);
+      const minDeposit = econPolicy.min_tournament_deposit_gp;
+      const weekly = Math.max(minDeposit, Number(document.getElementById("tPrize").value) || minDeposit);
       const weeks = Math.max(1, Math.min(52, Math.floor(Number(document.getElementById("tWeeks").value) || 1)));
       const total = weekly * weeks;
-      const fee = Math.max(1, Math.floor((weekly * 35) / 10000)); // 0.35% (35 bps)
+      const fee = Math.max(1, Math.floor((weekly * econPolicy.tournament_entry_fee_bps) / 10000));
       const hostFee = Math.floor(fee * 0.7);
       const jpFee = fee - hostFee;
       const estWeeklyGross = hostFee * 700; // 100 entries/day * 7 days
       const estWeeklyNetGp = estWeeklyGross - weekly;
-      // Lv.10 기준: GP × 10 ÷ 2,000 = P → P ÷ 1,000 × 0.95 = USDT (200,000 GP = 0.95 USDT)
-      const estWeeklyNetUsdt = (Math.max(0, estWeeklyNetGp) * 10 / 2000) / 1000 * 0.95;
+      const estWeeklyNetP = econPolicy.gpToNetP(Math.max(0, estWeeklyNetGp), 10);
+      const estWeeklyNetUsdt = econPolicy.pToNetUsdt(estWeeklyNetP, 10);
 
       document.getElementById("sumWeeklyVal").textContent = `${weekly.toLocaleString()} GP`;
       document.getElementById("sumWeeksVal").textContent = weeks > 1 ? `${weeks}주 연속 (매주 자동 개설)` : "1주 (단회)";
@@ -706,9 +709,9 @@
       const weeklyPrize = Number(document.getElementById("tPrize").value);
       const weeks = Math.max(1, Math.min(52, Math.floor(Number(document.getElementById("tWeeks").value) || 1)));
 
-      if (weeklyPrize < 1000000) {
+      if (weeklyPrize < econPolicy.min_tournament_deposit_gp) {
         fb.className = "form-feedback show error";
-        fb.textContent = "주당 최소 예치금은 1,000,000 GP입니다.";
+        fb.textContent = `주당 최소 예치금은 ${econPolicy.min_tournament_deposit_gp.toLocaleString()} GP입니다.`;
         return;
       }
 
@@ -737,6 +740,16 @@
     updateDepositPreview();
     document.getElementById("refreshTBtn").addEventListener("click", loadAll);
     loadAll();
+    loadEconomyPolicy({ force: true }).then((p) => {
+      econPolicy = p;
+      const prizeEl = document.getElementById("tPrize");
+      if (prizeEl) {
+        prizeEl.min = String(p.min_tournament_deposit_gp);
+        if (Number(prizeEl.value) < p.min_tournament_deposit_gp) prizeEl.value = String(p.min_tournament_deposit_gp);
+      }
+      applyEconomyPolicyToDom(p);
+      updateDepositPreview();
+    });
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>

@@ -588,7 +588,7 @@
       <div>
         <h2 style="font-size: 1.2rem; color: var(--gold-light); margin-bottom: 4px;">🏆 유저 주도 주말 게임 대회 (대회 참가비 별도)</h2>
         <p style="font-size: 0.86rem; color: var(--text-secondary);">
-          1,000,000 GP 이상 예치로 직접 대회를 개설하거나, 총상금의 0.35% 참가비(100만 GP 기준 3,500 GP)로 주간 상금 풀(상위 10명 74% · 잭팟 26%)에 도전하세요.
+          <span data-econ="min_tournament_deposit_gp">1,000,000 GP</span> 이상 예치로 직접 대회를 개설하거나, 총상금의 <span data-econ="tournament_fee_pct">0.35%</span> 참가비(<span data-econ="min_tournament_deposit_man">100만 GP</span> 기준 <span data-econ="tournament_fee_gp">3,500 GP</span>)로 주간 상금 풀(<span data-econ="weekly_prize_pool_gp">1,000,000 GP</span> · 상위 10명 74% · 잭팟 26%)에 도전하세요.
         </p>
       </div>
       <a href="./tournaments.html" class="btn btn-gold btn-sm">🏆 대회 & 잭팟 보러가기 →</a>
@@ -737,6 +737,9 @@
 
     loadProfileAndDaily();
     loadLeaderboard(activeBoard);
+    import("./assets/js/economy-policy.js").then(({ loadEconomyPolicy, applyEconomyPolicyToDom }) => {
+      loadEconomyPolicy({ force: true }).then((p) => applyEconomyPolicyToDom(p));
+    });
   </script>
   <div class="toast" id="toast"></div>
   <script type="module" src="./assets/js/wallet.js"></script>

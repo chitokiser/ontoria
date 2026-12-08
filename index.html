@@ -449,11 +449,22 @@
 
           function renderFlow() {
             const v = Math.max(0, Number(inp.value) || 0);
+            const pol = window.__onetoriaEconomyPolicy;
+            const FLOW_LEVEL = 10; // 모든 보상 설명은 Lv.10 기준
+            const baseDiv = pol ? pol.gp_to_p_divisor : 1100;
+            const denom = pol ? pol.levelDenom(FLOW_LEVEL) : Math.max(100, baseDiv - FLOW_LEVEL * 10);
+            const gpFeeBps = pol ? pol.gp_to_p_fee_bps : 300;
+            const pFeeBps = pol ? pol.p_withdraw_fee_bps : 0;
+            const minReserve = pol ? pol.min_gp_reserve : 5000;
+            const minWithdraw = pol ? pol.min_p_withdraw : 5000;
+            const minWithdrawLv = pol ? pol.min_withdraw_level : 1;
+            const usdtRate = pol ? pol.usdt_to_p_rate : 1000;
+            const gpFeePct = `${(gpFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+            const pFeePct = `${(pFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+            const keepMult = ((10000 - gpFeeBps) / 10000).toLocaleString(undefined, { maximumFractionDigits: 4 });
             if (mode === "out") {
-              const FLOW_LEVEL = 10; // 모든 보상 설명은 Lv.10 기준
-              const denom = Math.max(100, 1100 - FLOW_LEVEL * 10);
-              const p = Math.floor(Math.floor(v / denom) * 0.97); // GP→P 수수료 3% 적용
-              const usdt = Math.trunc((p / denom) * 1e4) / 1e4; // P / (1100 - Lv×10) 그대로 지급 (추가 수수료 0%)
+              const p = pol ? pol.gpToNetP(v, FLOW_LEVEL) : Math.floor(Math.floor(v / denom) * (10000 - gpFeeBps) / 10000);
+              const usdt = pol ? pol.pToNetUsdt(p, FLOW_LEVEL) : Math.trunc((p / denom) * (10000 - pFeeBps) / 10000 * 1e4) / 1e4;
               orb1.className = "coin-orb gp"; orb1.textContent = "GP";
               orb3.className = "coin-orb usdt"; orb3.textContent = "USDT";
               node1.className = "flow-node gold";
@@ -461,23 +472,23 @@
               document.getElementById("fn1Title").textContent = "🎮 보유 GP (게임·대회 획득)";
               document.getElementById("fn1Val").textContent = `${v.toLocaleString()} GP`;
               document.getElementById("fn1Val").className = "flow-node-val text-gold";
-              document.getElementById("fn1Sub").textContent = "5,000 GP 유지 의무 · 초과분 즉시 교환";
-              document.getElementById("fa1Label").textContent = `÷ ${denom.toLocaleString()} × 0.97 (수수료 3%)`;
+              document.getElementById("fn1Sub").textContent = `${minReserve.toLocaleString()} GP 유지 의무 · 초과분 즉시 교환`;
+              document.getElementById("fa1Label").textContent = gpFeeBps > 0 ? `÷ ${denom.toLocaleString()} × ${keepMult} (수수료 ${gpFeePct})` : `÷ ${denom.toLocaleString()} (수수료 0%)`;
               document.getElementById("fn2Title").textContent = "🔵 교환 포인트 (P)";
               document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
               document.getElementById("fn2Sub").textContent = "Lv.10 기준 · 레벨이 오를수록 분모 감소";
-              document.getElementById("fa2Label").textContent = `÷ ${denom.toLocaleString()} (추가 수수료 0%)`;
+              document.getElementById("fa2Label").textContent = `÷ ${denom.toLocaleString()} (추가 수수료 ${pFeePct})`;
               document.getElementById("fn3Title").textContent = "💵 opBNB USDT 지갑 수령";
               document.getElementById("fn3Val").textContent = `${usdt.toFixed(4)} USDT`;
               document.getElementById("fn3Val").className = "flow-node-val text-emerald";
-              document.getElementById("fn3Sub").textContent = "Lv.1부터 · 최소 5,000 P · 공식 P÷(1100-Lv×10) (추가 수수료 0%)";
+              document.getElementById("fn3Sub").textContent = `Lv.${minWithdrawLv}부터 · 최소 ${minWithdraw.toLocaleString()} P · 공식 P÷(${baseDiv}-Lv×10) (추가 수수료 ${pFeePct})`;
               lbl.textContent = "환전할 GP 입력:";
               unit.textContent = "GP (Lv.10 기준)";
               cta.href = "./mypage.html#gpToPForm";
               cta.textContent = "💵 마이페이지에서 GP → P → USDT 환전하기 →";
             } else {
-              const p = Math.floor(v * 1000);
-              const gp = p * 1000; // Lv.10 기준 1 P = (1100 - 10×10) = 1,000 GP
+              const p = Math.floor(v * usdtRate);
+              const gp = p * denom;
               orb1.className = "coin-orb usdt"; orb1.textContent = "USDT";
               orb3.className = "coin-orb gp"; orb3.textContent = "GP";
               node1.className = "flow-node emerald";
@@ -486,11 +497,11 @@
               document.getElementById("fn1Val").textContent = `${v.toLocaleString()} USDT`;
               document.getElementById("fn1Val").className = "flow-node-val text-emerald";
               document.getElementById("fn1Sub").textContent = "메타마스크로 공식 금고 컨트랙트 입금";
-              document.getElementById("fa1Label").textContent = "× 1,000";
+              document.getElementById("fa1Label").textContent = `× ${usdtRate.toLocaleString()}`;
               document.getElementById("fn2Title").textContent = "🔵 P 자동 충전";
               document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
               document.getElementById("fn2Sub").textContent = "온체인 영수증 검증 후 즉시 적립";
-              document.getElementById("fa2Label").textContent = "× 200 (Lv.10)";
+              document.getElementById("fa2Label").textContent = `× ${denom.toLocaleString()} (Lv.10)`;
               document.getElementById("fn3Title").textContent = "🟡 GP 즉시 전환 (게임·대회용)";
               document.getElementById("fn3Val").textContent = `${gp.toLocaleString()} GP`;
               document.getElementById("fn3Val").className = "flow-node-val text-gold";
@@ -501,6 +512,7 @@
               cta.textContent = "💳 마이페이지에서 USDT 입금하고 P 충전하기 →";
             }
           }
+          window.__onetoriaRenderFlow = renderFlow;
 
           tabOut.addEventListener("click", () => {
             mode = "out";
@@ -549,13 +561,13 @@
               <span class="asset-layer">GAME POINT</span>
             </div>
             <h3 style="margin-bottom: 8px;">통합 게임 화폐</h3>
-            <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              가입 시 5,000 GP 지급. 일반 게임 일일 입장료(100~2,000 GP)와 유저 대회 개설·참가비(상금의 0.35%)에 공통 사용합니다.
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="gp_card_desc">
+              가입 시 5,000 GP 지급. 일반 게임 일일 입장료(50 GP부터 단계 증가 · 최대 10배 보상)와 유저 대회 개설·참가비(상금의 0.35%)에 공통 사용합니다.
             </p>
             <ul class="asset-list">
-              <li>최초 가입 5,000 GP (최소 보유 의무)</li>
-              <li>Lv.10 유저 열심히 플레이 시 <strong>일 0.19 ~ 0.95 USDT</strong> 환전</li>
-              <li>Lv.10 유저 대회(100만 GP 예치·일 100명) 개설자 주간 순수익 <strong>≈ 3.40 USDT</strong></li>
+              <li>최초 가입 <span data-econ="signup_gp">5,000 GP</span> (최소 보유 의무 <span data-econ="min_gp_reserve">5,000 GP</span>)</li>
+              <li>친구 초대 성공 시 추천인 <strong data-econ="referral_combo">+5,000 EXP + 5,000 GP</strong> 지급</li>
+              <li>Lv.10 유저 대회(<span data-econ="min_tournament_deposit_man">100만 GP</span> 예치·일 100명) 개설자 주간 순수익 <strong data-econ="lv10_tourney_roi_usdt">≈ 0.69 USDT</strong></li>
             </ul>
           </div>
 
@@ -565,13 +577,13 @@
               <span class="asset-layer">EXCHANGE POINT</span>
             </div>
             <h3 style="margin-bottom: 8px;">레벨 차등 교환 포인트</h3>
-            <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 더 많은 P를 받습니다.
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="p_card_desc">
+              보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 분모(1100 - Lv×10)가 작아져 더 많은 P를 받습니다.
             </p>
             <ul class="asset-list">
-              <li>공식: P = ⌊(GP - 5,000) × Level / 2,000⌋</li>
-              <li>P → GP 역교환: 1 P = 2,000 ÷ Lv GP (Lv.10 기준 200 GP, 즉시 전환)</li>
-              <li>USDT 입금 P 충전: 1 USDT = 1,000 P (opBNB)</li>
+              <li>공식: P = <span data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></li>
+              <li>P → GP 역교환: <span data-econ="p_to_gp_formula">1 P = (1100 - Lv×10) GP</span> (Lv.10 기준 <span data-econ="lv10_1p_to_gp">1,000 GP</span>)</li>
+              <li>USDT 입금 P 충전: <span data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</span> (opBNB)</li>
             </ul>
           </div>
 
@@ -580,14 +592,14 @@
               <span class="asset-symbol text-emerald">USDT</span>
               <span class="asset-layer">opBNB CHAIN</span>
             </div>
-            <h3 style="margin-bottom: 8px;">외부 정산 &amp; Lv.5+ DAO</h3>
-            <p style="font-size: 0.9rem; color: var(--text-secondary);">
-              교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.5(누적 30만 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
+            <h3 style="margin-bottom: 8px;" data-econ="dao_heading">외부 정산 &amp; Lv.2+ DAO</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="usdt_card_desc">
+              교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.2(누적 20,000 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
             </p>
             <ul class="asset-list">
-              <li>P → USDT 출금: 1,000 P = 0.95 USDT (출금 수수료 5% · Lv.10 기준 20만 GP = 0.95 USDT)</li>
-              <li>USDT → P 충전: 1 USDT = 1,000 P (수수료 없음)</li>
-              <li>Lv.2 이상 출금 가능 · 최소 500 P (0.475 USDT) · Lv.10 기준 일 0.19~0.95 USDT 환전</li>
+              <li data-econ="usdt_card_li1">P → USDT 출금: P ÷ (1100 - Lv×10) (추가 출금 수수료 0% · Lv.10 기준 1,000 P = 1.0000 USDT)</li>
+              <li data-econ="usdt_card_li2">USDT → P 충전: 1 USDT = 1,000 P + 100 EXP (수수료 없음)</li>
+              <li data-econ="usdt_card_li3">Lv.1 이상 출금 가능 · 최소 5,000 P · opBNB 지갑 즉시 정산</li>
             </ul>
           </div>
         </div>
@@ -647,7 +659,7 @@
           <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
           <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
           <p class="section-desc">
-            항상 <strong>5,000 GP</strong>를 남겨둔 초과 GP를 <code>⌊(GP - 5,000) ÷ (1100 - 레벨×10)⌋ × 0.97</code> (수수료 3%)로 P로 교환하고, <code>P ÷ (1100 - 레벨×10)</code> (추가 수수료 0% · <strong>Lv.1부터 최소 5,000 P</strong>)으로 opBNB USDT를 정산합니다.
+            항상 <strong data-econ="min_gp_reserve">5,000 GP</strong>를 남겨둔 초과 GP를 <code data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</code> (수수료 <span data-econ="gp_to_p_fee_pct">3%</span>)로 P로 교환하고, <code data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</code> (추가 수수료 <span data-econ="p_withdraw_fee_pct">0%</span> · <strong><span data-econ="min_withdraw_level">Lv.1</span>부터 최소 <span data-econ="min_p_withdraw">5,000 P</span></strong>)으로 opBNB USDT를 정산합니다.
           </p>
         </div>
 
@@ -660,22 +672,22 @@
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💳 P 충전 (USDT → P + EXP)</div>
-              <strong class="font-mono text-emerald" style="font-size:1.02rem;">1 USDT = 1,000 P + 100 EXP</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">opBNB 입금 시 자동 충전 (순입금 기준 EXP 지급)</div>
+              <strong class="font-mono text-emerald" style="font-size:1.02rem;" data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">opBNB 입금 시 자동 충전 (순입금 기준 · 일 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span>)</div>
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💵 USDT 출금 (P → USDT)</div>
-              <strong class="font-mono text-emerald" style="font-size:1.02rem;">1,000 P ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">Lv.1부터 · 최소 5,000 P · 추가 수수료 0% · opBNB 정산</div>
+              <strong class="font-mono text-emerald" style="font-size:1.02rem;" data-econ="guide_p_to_usdt_main">1,000 P ÷ (1100 - Lv×10)</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;" data-econ="guide_p_to_usdt_sub">Lv.1부터 · 최소 5,000 P · 추가 수수료 0% · opBNB 정산</div>
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🔄 GP → P 교환</div>
-              <strong class="font-mono text-cyan" style="font-size:1.02rem;">1,000,000 GP ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">항상 5,000 GP 유지 · 수수료 3% · Lv.10 기준 100만 GP = 970 P</div>
+              <strong class="font-mono text-cyan" style="font-size:1.02rem;" data-econ="guide_gp_to_p_main">1,000,000 GP ÷ (1100 - Lv×10)</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;" data-econ="guide_gp_to_p_sub">항상 5,000 GP 유지 · 수수료 3% · Lv.10 기준 100만 GP = 970 P</div>
             </div>
             <div style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
               <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🪙 P → GP 전환</div>
-              <strong class="font-mono text-gold" style="font-size:1.02rem;">1 P = (1100 - Lv×10) GP</strong>
+              <strong class="font-mono text-gold" style="font-size:1.02rem;" data-econ="p_to_gp_formula">1 P = (1100 - Lv×10) GP</strong>
               <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">충전한 P를 게임·대회용 GP로 즉시 전환</div>
             </div>
           </div>
@@ -685,8 +697,8 @@
           <div class="card calc-panel">
             <div class="calc-input-group">
               <div class="calc-label-row">
-                <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(5,000 GP 보유 의무)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = ⌊(GP-5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span>
+                <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(<span data-econ="min_gp_reserve">5,000 GP</span> 보유 의무)</span></label>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = <span data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></span>
               </div>
               <div class="ugp-input-wrap">
                 <input type="number" id="ugpInput" value="5005000" min="5000" max="1000000000" step="100000" />
@@ -813,15 +825,15 @@
                 <div class="vault-actions">
                   <a href="./mypage.html?vault=withdraw#usdtWithdrawCard" class="vault-link vault-action is-withdraw" data-vault-action="withdraw">
                     <span class="vault-action-title">USDT 출금</span>
-                    <span class="vault-action-sub">GP → P → USDT · Lv.1부터 (최소 5,000 P)</span>
+                    <span class="vault-action-sub" data-econ="vault_withdraw_sub">GP → P → USDT · Lv.1부터 (최소 5,000 P)</span>
                   </a>
                   <a href="./mypage.html?vault=deposit#usdtDepositCard" class="vault-link vault-action is-deposit" data-vault-action="deposit">
                     <span class="vault-action-title">USDT 충전</span>
-                    <span class="vault-action-sub">1 USDT = 1,000 P 자동 적립</span>
+                    <span class="vault-action-sub" data-econ="vault_deposit_sub">1 USDT = 1,000 P 자동 적립</span>
                   </a>
                 </div>
               </div>
-              <p class="vault-formula">출금 환산: GP→P ⌊(GP−5,000)÷(1100−Lv×10)⌋ · P→USDT P÷(1100−Lv×10) (Lv.1부터 · 최소 5,000 P)</p>
+              <p class="vault-formula" data-econ="vault_formula">출금 환산: GP→P ⌊(GP−5,000)÷(1100−Lv×10)⌋ × 0.97 · P→USDT P÷(1100−Lv×10) (Lv.1부터 · 최소 5,000 P)</p>
             </div>
         </div>
 
@@ -1077,7 +1089,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
           <span class="section-badge">PHASED DECENTRALIZATION</span>
           <h2 class="section-title">플레이어가 <span class="gradient-text-cyan">함께 정하는</span> 보상 규칙</h2>
           <p class="section-desc">
-            Lv.5부터 잭팟 집행·보상 배분 같은 운영 방향을 투표로 함께 정합니다. 운영 권한은 단계적으로 커뮤니티에 넘어가요.
+            <span data-econ="dao_min_level">Lv.2</span>부터 잭팟 집행·보상 배분 같은 운영 방향을 투표로 함께 정합니다. 운영 권한은 단계적으로 커뮤니티에 넘어가요.
           </p>
         </div>
 
@@ -1178,7 +1190,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <div class="faq-body">
               <p>
                 ONETORIA는 <strong>17종 웹 아케이드·3D 게임(F-22 도그파이트, 3D 탱크, HexGL 레이싱, 테트리스, 2048 등)</strong>을 하나의 통합 계정과 <strong>GP · P · USDT · EXP</strong> 통합 원장으로 연결한 opBNB 기반 글로벌 Web3 게임 플랫폼입니다.
-                가입 즉시 <strong>5,000 GP 기본 준비금</strong>이 지급되며, 친구 초대 성공 시 추천인에게 <strong>+5,000 EXP + 5,000 GP</strong>가 자동 적립됩니다.
+                가입 즉시 <strong><span data-econ="signup_gp">5,000 GP</span> 기본 준비금</strong>이 지급되며, 친구 초대 성공 시 추천인에게 <strong data-econ="referral_combo">+5,000 EXP + 5,000 GP</strong>가 자동 적립됩니다.
               </p>
             </div>
           </details>
@@ -1200,28 +1212,28 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 <tbody>
                   <tr>
                     <td><strong>💳 P 충전 (USDT → P)</strong></td>
-                    <td class="num text-emerald"><strong>1 USDT = 1,000 P + 100 EXP</strong></td>
-                    <td>opBNB 메타마스크 입금 시 자동 충전 (순입금 기준 EXP 지급)</td>
+                    <td class="num text-emerald"><strong data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</strong></td>
+                    <td>opBNB 메타마스크 입금 시 자동 충전 (순입금 기준 · 일 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span>)</td>
                   </tr>
                   <tr>
                     <td><strong>💵 USDT 출금 (P → USDT)</strong></td>
-                    <td class="num text-emerald"><strong>P ÷ (1100 - Lv×10)</strong></td>
-                    <td>Lv.1부터 · 최소 5,000 P · 추가 출금 수수료 0% · EIP-712 바우처로 opBNB 지갑 즉시 수령</td>
+                    <td class="num text-emerald"><strong data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</strong></td>
+                    <td><span data-econ="min_withdraw_level">Lv.1</span>부터 · 최소 <span data-econ="min_p_withdraw">5,000 P</span> · 추가 출금 수수료 <span data-econ="p_withdraw_fee_pct">0%</span> · EIP-712 바우처로 opBNB 지갑 즉시 수령</td>
                   </tr>
                   <tr>
                     <td><strong>🔄 GP → P 교환</strong></td>
-                    <td class="num text-cyan"><strong>⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</strong></td>
-                    <td>항상 5,000 GP 유지 · 수수료 3% · 레벨 상승 시 분모 감소로 교환 효율 증가</td>
+                    <td class="num text-cyan"><strong data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</strong></td>
+                    <td>항상 <span data-econ="min_gp_reserve">5,000 GP</span> 유지 · 수수료 <span data-econ="gp_to_p_fee_pct">3%</span> · 레벨 상승 시 분모 감소로 교환 효율 증가</td>
                   </tr>
                   <tr>
                     <td><strong>🪙 P → GP 충전</strong></td>
-                    <td class="num text-gold"><strong>1 P = (1100 - Lv×10) GP</strong></td>
-                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환 (Lv.10: 1,000 GP)</td>
+                    <td class="num text-gold"><strong data-econ="p_to_gp_formula">1 P = (1100 - Lv×10) GP</strong></td>
+                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환 (Lv.10: <span data-econ="lv10_1p_to_gp">1,000 GP</span>)</td>
                   </tr>
                 </tbody>
               </table>
               <div class="faq-highlight">
-                🛡️ <strong>충전 EXP 어뷰징 방지</strong>: USDT 충전 보너스 EXP(<code>1 USDT = 100 EXP</code>)는 순입금(총 입금 − 총 출금) 증가분 기준으로 지급되며, 출금 후 24시간 내 재입금 시 보너스 EXP 지급이 제한됩니다.
+                🛡️ <strong>충전 EXP 어뷰징 방지</strong>: USDT 충전 보너스 EXP(<code data-econ="usdt_deposit_exp">1 USDT = 100 EXP</code>)는 순입금(총 입금 − 총 출금) 증가분 기준으로 일 최대 <strong data-econ="daily_deposit_exp_cap">2,000 EXP</strong>까지 지급되며, 출금 후 24시간 내 재입금 시 보너스 EXP 지급이 제한됩니다.
               </div>
             </div>
           </details>
@@ -1230,8 +1242,8 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <summary>Q3. 레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
             <div class="faq-body">
               <p>
-                ONETORIA는 <strong><code>GP→P: ⌊(GP - 5,000) × Lv / 2,000⌋</code></strong>, <strong><code>P→USDT 출금: P / 1,000 × 0.95</code></strong>, <strong><code>USDT→P 충전: USDT × 1,000 (+100 EXP)</code></strong> 환율을 적용합니다.
-                <strong>Lv.10 기준 <code>200,000 GP = 1,000 P = 0.95 USDT</code></strong>이며, 일반 게임은 일일 회차에 따라 입장료가 <code>100 → 200 → 300 ... 최대 2,000 GP</code>로 증가하고 점수에 비례해 <strong>입장료의 최대 5배 GP 보상</strong>을 지급합니다.
+                ONETORIA는 <strong><code>GP→P: <span data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></code></strong>, <strong><code>P→USDT 출금: <span data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</span></code></strong> (추가 수수료 <span data-econ="p_withdraw_fee_pct">0%</span>), <strong><code>USDT→P 충전: <span data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</span></code></strong> 환율을 적용합니다.
+                <strong>Lv.10 기준 <code>1,000,000 GP = <span data-econ="lv10_1m_gp_to_p">970 P</span></code> · <code>1,000 P = <span data-econ="lv10_1k_p_to_usdt">1.0000 USDT</span></code></strong>이며, 일반 게임은 일일 회차에 따라 입장료가 <code data-econ="daily_entry_step_gp">50 GP</code> 단위로 증가하고 점수에 비례해 <strong>입장료의 최대 <span data-econ="daily_reward_max_mult">10배</span> GP 보상</strong>을 지급합니다.
               </p>
               <table class="faq-table">
                 <thead>
@@ -1270,18 +1282,18 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 </tbody>
               </table>
               <div class="faq-highlight">
-                💡 <strong>최소 USDT 출금은 <code>500 P (0.475 USDT)</code></strong>부터 가능하므로, <strong>Lv.10 유저는 하루 열심히 플레이하면 당일 바로 opBNB 지갑으로 USDT 출금</strong>을 신청할 수 있습니다.
+                💡 <strong>최소 USDT 출금은 <span data-econ="min_withdraw_level">Lv.1</span>부터 <code data-econ="min_p_withdraw">5,000 P</code></strong> 이상 신청 가능하며, 추가 출금 수수료는 <strong data-econ="p_withdraw_fee_pct">0%</strong>입니다.
               </div>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>Q4. 레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
+            <summary>Q4. 레벨 10 유저가 게임대회를 개설(<span data-econ="min_tournament_deposit_man">100만 GP</span> 예치)하면 1주일에 얼마나 벌 수 있나요?</summary>
             <div class="faq-body">
               <p>
-                주당 최소 <strong>1,000,000 GP</strong>를 상금 풀로 예치해 대회를 열면, 참가비는 상금 풀의 <strong>0.35% (<code>3,500 GP</code>)</strong>로 자동 산정됩니다.
-                참가비의 <strong>70% (<code>2,450 GP</code>)는 개설자에게 즉시 정산</strong>되고, 나머지 30% (<code>1,050 GP</code>)는 공동 잭팟에 적립됩니다.
-                (손익분기점: 주간 <code>409회</code> 참여 / 일 약 59명)
+                주당 최소 <strong data-econ="min_tournament_deposit_gp">1,000,000 GP</strong>를 상금 풀로 예치해 대회를 열면, 참가비는 상금 풀의 <strong><span data-econ="tournament_fee_pct">0.35%</span> (<code data-econ="tournament_fee_gp">3,500 GP</code>)</strong>로 자동 산정됩니다.
+                참가비의 <strong>70% (<code data-econ="tournament_host_fee_gp">2,450 GP</code>)는 개설자에게 즉시 정산</strong>되고, 나머지 30% (<code data-econ="tournament_jp_fee_gp">1,050 GP</code>)는 공동 잭팟에 적립됩니다.
+                (손익분기점: 주간 <code>409회</code> 참여 / 일 약 59명 · 일 100명 참여 시 <strong data-econ="lv10_tourney_roi_full">+715,000 GP (Lv.10 ≈ 0.69 USDT/주)</strong>)
               </p>
               <table class="faq-table">
                 <thead>
@@ -1323,9 +1335,9 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <summary>Q5. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
             <div class="faq-body">
               <p>
-                <code>GP → P</code> 교환 공식은 <code>⌊(GP - 5,000) × 레벨 / 2,000⌋</code>으로, <strong>레벨에 비례해 교환 효율이 선형 증가</strong>합니다.
-                ONETORIA의 모든 보상 예시는 <strong>Lv.10 기준</strong>입니다. <strong>Lv.10은 <code>2,000,000 GP</code> → <code>9,975 P</code> → 약 9.48 USDT</strong>로 출금되며(수수료 5% 반영), 같은 GP라도 Lv.20은 약 2배, Lv.5는 약 절반으로 교환됩니다.
-                게임·대회 플레이와 친구 초대(<code>+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회 유치 수익률이 함께 상승합니다.
+                <code>GP → P</code> 교환 공식은 <code data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</code>으로, <strong>레벨이 오를수록 분모가 작아져 교환 효율이 높아집니다</strong>.
+                현재 설정 기준 <strong>Lv.10은 <code>1,000,000 GP</code> → <code data-econ="lv10_1m_gp_to_p">970 P</code></strong>로 교환되며(수수료 <span data-econ="gp_to_p_fee_pct">3%</span>), <strong><code>1,000 P</code> → <code data-econ="lv10_1k_p_to_usdt">1.0000 USDT</code></strong>(추가 출금 수수료 <span data-econ="p_withdraw_fee_pct">0%</span>)로 정산됩니다.
+                게임·대회 플레이와 친구 초대(<code data-econ="referral_combo">+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회 유치 수익률이 함께 상승합니다.
               </p>
             </div>
           </details>
@@ -1344,7 +1356,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <summary>Q7. DAO 거버넌스 참여 자격과 온체인 USDT 금고 보안은 어떻게 되나요?</summary>
             <div class="faq-body">
               <p>
-                누적 <strong>300,000 EXP (Lv.5 이상)</strong> 달성 시 공동 잭팟 집행과 경제 정책을 결정하는 <strong>ONETORIA DAO 투표</strong>에 참여할 수 있습니다.
+                누적 <strong><span data-econ="dao_min_exp">20,000 EXP</span> (<span data-econ="dao_min_level">Lv.2</span> 이상)</strong> 달성 시 공동 잭팟 집행과 경제 정책을 결정하는 <strong>ONETORIA DAO 투표</strong>에 참여할 수 있습니다.
                 또한 opBNB Mainnet에 배포된 공식 금고 컨트랙트(<code>0x50b15285c20595DF6fE256FBEd55b4634AC3e54A</code>)는 <strong>3-of-5 멀티시그 가디언 승인</strong> 없이는 자금 인출이 불가능하며, 개인/전체 일일 출금 한도와 긴급 정지(Pause) 서킷브레이커로 안전하게 보호됩니다.
               </p>
             </div>
