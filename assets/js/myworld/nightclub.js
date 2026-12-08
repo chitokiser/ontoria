@@ -1341,8 +1341,8 @@ export function initColosseumNightclub(ctx) {
       }
       updateLiveWarpPill(openClub);
       if (wasOpen !== Boolean(openClub) || prevOpenKeySig !== nextOpenKeySig) refreshLighting?.();
-      // 🌙 클럽 영업(또는 관리자 테스트)이 종료되었는데 유저가 클럽 안에 남아 있으면 즉시 자기 영지 수도로 자동 워프! (v0.281)
-      if (state.player?.created && isPlayerInsideAnyClub?.()) {
+      // 🌙 클럽 영업(또는 관리자 테스트)이 종료되었는데 실제 입장 중이던 일반 유저가 클럽 안에 남아 있으면 자기 영지 수도로 자동 워프! (v0.305: 관리자·드래곤 비행·미입장 단순 통과자 제외)
+      if (state.player?.created && !state.isAdmin && !state.player?.dragonMounted && Boolean(clubData?.me) && isPlayerInsideAnyClub?.()) {
         const lat = state.pos?.lat, lng = state.pos?.lng;
         const myClubRow = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && Math.abs(lat - Number(cl.lat)) < 0.004 && Math.abs(lng - Number(cl.lng)) < 0.004);
         const stillOpen = myClubRow ? isNightclubOpenNow(Boolean(myClubRow.force_open), myClubRow.lng) : Boolean(openClub);

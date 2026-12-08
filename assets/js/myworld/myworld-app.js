@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
-import { initColosseumNightclub } from "./nightclub.js?v=0.304";
+import { initColosseumNightclub } from "./nightclub.js?v=0.305";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
 import {
@@ -2618,7 +2618,8 @@ export function initMyWorld() {
   function setDragonMounted(on) {
     const p = state.player;
     if (!p) return;
-    if (on && isInNightclubZone(state.pos.lat, state.pos.lng, 8)) {
+    const clubUnder = on ? getNightclubAt(state.pos.lat, state.pos.lng, 8) : null;
+    if (on && !state.isAdmin && clubUnder && nightclubApi?.isEntered?.(clubUnder.tileKey)) {
       notifyError("🪩 나이트클럽 안에서는 드래곤에 탑승할 수 없습니다!");
       return;
     }
