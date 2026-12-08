@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.292";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.303";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -349,6 +349,7 @@ const RA = (() => {
 
 // ---------- 시간표 ----------
 export const RACE_PERIOD = 600;
+export const HIGH_ODDS_THRESHOLD = 5; // v0.297: 고배당 알림 기준(×5 이상) — v0.233부터 정의 누락으로 ReferenceError
 export const RACE_RUN_LOCK = 95; // 경기 진행·정산 구간(초): 이 동안 다음 경기 응원 금지
 export function raceStartSec(raceNo) { return raceNo * RACE_PERIOD; }
 // v0.244: 매시 정각(:00, raceNo % 6 === 0)은 사커리그 전용 타임 — 이어달리기 1타임 휴식
