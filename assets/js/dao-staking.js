@@ -219,7 +219,8 @@ async function refresh() {
   } catch (e) {
     st.loaded = true;
     console.warn("[DAO] 불러오기 실패", e);
-    setStatus("안건을 불러오지 못했어요. 잠시 후 새로고침해 주세요.", "err");
+    st.proposals = [];
+    setStatus(/DB 40[04]/.test(String(e?.message)) ? "거버넌스 게시판을 준비 중이에요. 곧 열립니다!" : "안건을 불러오지 못했어요. 잠시 후 새로고침해 주세요.", "err");
   }
   render();
 }

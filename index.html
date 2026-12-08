@@ -98,7 +98,7 @@
   <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <link rel="stylesheet" href="./assets/css/onut-bank-dashboard.css?v=2" />
-  <link rel="stylesheet" href="./assets/css/dao-staking.css?v=1" />
+  <link rel="stylesheet" href="./assets/css/dao-staking.css?v=2" />
   <style>
     .mw-hero-show {
       width: 100%;
@@ -835,9 +835,9 @@
               <span class="asset-symbol text-emerald">USDT</span>
               <span class="asset-layer">opBNB CHAIN</span>
             </div>
-            <h3 style="margin-bottom: 8px;" data-econ="dao_heading">외부 정산 &amp; Lv.2+ DAO</h3>
+            <h3 style="margin-bottom: 8px;" data-econ="dao_heading">외부 정산 &amp; ONUT 스테이커 DAO</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="usdt_card_desc">
-              교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.2(누적 20,000 EXP)부터 잭팟·경제 DAO 투표에 참여합니다.
+              교환한 P를 opBNB Chain 기반 USDT로 출금 정산합니다. 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.
             </p>
             <ul class="asset-list">
               <li data-econ="usdt_card_li1">P → USDT 출금: P ÷ (1100 - Lv×10) (추가 출금 수수료 0% · Lv.10 기준 1,000 P = 1.0000
@@ -979,7 +979,7 @@
 
             <div class="calc-label-row" style="margin-bottom: 10px;">
               <span>회원 레벨 선택 (상한 없음)</span>
-              <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5 (DAO 참여 자격)</span>
+              <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5</span>
             </div>
 
             <div class="level-selector-grid" id="levelSelectorGrid">
@@ -1024,7 +1024,7 @@
                     <th>다음 레벨 EXP</th>
                     <th>교환 분모</th>
                     <th>100만 GP → P (1천P→USDT)</th>
-                    <th>DAO</th>
+                    <th>USDT 출금</th>
                   </tr>
                 </thead>
                 <tbody id="rateTableBody">
@@ -1763,8 +1763,9 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <summary>Q7. DAO 거버넌스 참여 자격과 온체인 USDT 금고 보안은 어떻게 되나요?</summary>
             <div class="faq-body">
               <p>
-                누적 <strong><span data-econ="dao_min_exp">20,000 EXP</span> (<span data-econ="dao_min_level">Lv.2</span>
-                  이상)</strong> 달성 시 공동 잭팟 집행과 경제 정책을 결정하는 <strong>ONETORIA DAO 투표</strong>에 참여할 수 있습니다.
+                <strong>ONUT을 스테이킹한 지갑</strong>이면 누구나 공동 잭팟 집행과 경제 정책을 결정하는 <strong>ONETORIA DAO 투표</strong>에 참여할 수 있습니다.
+                <strong>100,000 ONUT 이상</strong> 스테이킹한 지갑은 안건을 직접 발의할 수 있고, 투표권은 스테이킹 수량만큼(1 ONUT = 1표)이며 7일간 진행됩니다.
+                가스비 없이 지갑 서명만으로 참여하고, 안건이 올라오기 전부터 스테이킹 중인 지갑만 그 안건에 투표할 수 있습니다.
                 또한 opBNB Mainnet에 배포된 공식 금고 컨트랙트(<code>0x50b15285c20595DF6fE256FBEd55b4634AC3e54A</code>)는
                 <strong>3-of-5 멀티시그 가디언 승인</strong> 없이는 자금 인출이 불가능하며, 개인/전체 일일 출금 한도와 긴급 정지(Pause) 서킷브레이커로 안전하게 보호됩니다.
               </p>
@@ -2123,9 +2124,9 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
               <div class="onut-benefit-item">
                 <span class="onut-benefit-icon" aria-hidden="true">⚖</span>
                 <div><strong>DAO 의결</strong>
-                  <p>ONUT 스테이킹량·기간 기반 참여 기준 설계 예정. 현재 DAO 자격은 플랫폼 레벨 정책을 따릅니다.</p>
+                  <p>100,000 ONUT 이상 스테이커가 안건 발의 · 스테이킹 1 ONUT = 1표로 찬반 투표 (지갑 서명 · 가스비 0) — <a href="#dao">DAO 거버넌스 바로가기</a></p>
                 </div>
-                <span class="onut-benefit-state planned">준비 중</span>
+                <span class="onut-benefit-state live">운영 중</span>
               </div>
               <div class="onut-benefit-item">
                 <span class="onut-benefit-icon" aria-hidden="true">🏆</span>
@@ -2481,7 +2482,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./assets/js/app.js?v=20261208d"></script>
+  <script type="module" src="./assets/js/app.js?v=20261208e"></script>
   <script type="module">
     import { mountStartGuide, mountDailyMissions } from "./assets/js/missions.js";
     mountStartGuide(document.getElementById("startGuidePanel"));
@@ -2491,7 +2492,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=9"></script>
   <script type="module" src="./assets/js/onut-stone-bridge.js?v=3"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
-  <script type="module" src="./assets/js/dao-staking.js?v=1"></script>
+  <script type="module" src="./assets/js/dao-staking.js?v=2"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
   <script src="./assets/js/app-shell.js" defer></script>

@@ -176,10 +176,10 @@ export function buildEconomyTokens(policy) {
     vault_deposit_sub: `1 USDT = ${fmt(p.usdt_to_p_rate)} P 자동 적립`,
     vault_formula: `출금 환산: GP→P ${gpFormula} · P→USDT ${pWithdrawFormula} (Lv.${p.min_withdraw_level}부터 · 최소 ${fmt(p.min_p_withdraw)} P · 추가 수수료 ${p.pWithdrawFeePct()})`,
     fn1_sub: `${fmt(p.min_gp_reserve)} GP 초과분 즉시 교환 가능`,
-    dao_heading: `외부 정산 & Lv.${p.dao_min_level}+ DAO`,
+    dao_heading: `외부 정산 & ONUT 스테이커 DAO`,
     gp_card_desc: `가입 시 ${fmt(p.signup_gp_bonus)} GP 지급. 일반 게임 일일 입장료(${fmt(p.daily_entry_fee_step_gp)} GP부터 단계 증가 · 최대 ${fmt(p.daily_reward_max_multiplier)}배 보상)와 유저 대회 개설·참가비(상금의 ${p.tourneyFeePct()})에 공통 사용합니다.`,
     p_card_desc: `보유 GP 중 ${fmt(p.min_gp_reserve)} GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 분모(${fmt(p.gp_to_p_divisor)} - Lv×10)가 작아져 더 많은 P를 받습니다.`,
-    usdt_card_desc: `교환한 P를 opBNB Chain 기반 USDT로 출금 정산하며, Lv.${p.dao_min_level}(누적 ${fmt(p.daoMinExpTotal())} EXP)부터 잭팟·경제 DAO 투표에 참여합니다.`,
+    usdt_card_desc: `교환한 P를 opBNB Chain 기반 USDT로 출금 정산합니다. 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.`,
     usdt_card_li1: `P → USDT 출금: ${pWithdrawFormula} (추가 출금 수수료 ${p.pWithdrawFeePct()} · Lv.10 기준 1,000 P = ${lv10_1k_usdt.toFixed(4)} USDT)`,
     usdt_card_li2: `USDT → P 충전: 1 USDT = ${fmt(p.usdt_to_p_rate)} P + ${fmt(p.usdt_deposit_exp_rate)} EXP (수수료 없음)`,
     usdt_card_li3: `Lv.${p.min_withdraw_level} 이상 출금 가능 · 최소 ${fmt(p.min_p_withdraw)} P · opBNB 지갑 즉시 정산`

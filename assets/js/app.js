@@ -169,7 +169,7 @@ function renderCalculatorTables() {
   lvGrid.innerHTML = policies.map((p) => `
     <button type="button" class="lv-btn ${p.level === selectedLevel ? "active" : ""}" data-level="${p.level}">
       <strong>Lv.${p.level}</strong>
-      <span>${p.dao ? "DAO ✓" : "일반"}</span>
+      <span>${p.level >= econPolicy.min_withdraw_level ? "출금 ✓" : "적립"}</span>
     </button>
   `).join("");
 
@@ -184,7 +184,7 @@ function renderCalculatorTables() {
       <td class="font-mono">${reqExp}</td>
       <td class="font-mono">÷${denom.toLocaleString()}</td>
       <td class="font-mono text-emerald">${pPer1M.toLocaleString()} P (1천P→${usdtPer1k})</td>
-      <td><span class="bonus-pill">${p.dao ? "DAO 참여" : "일반"}</span></td>
+      <td><span class="bonus-pill">${p.level >= econPolicy.min_withdraw_level ? "가능" : `Lv.${econPolicy.min_withdraw_level}부터`}</span></td>
     </tr>
   `;
   }).join("");
@@ -229,7 +229,7 @@ function updateCalculator() {
   const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =
-    `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : `(Lv.${econPolicy.dao_min_level}부터 DAO 참여)`}`;
+    `Lv.${policy.level} ${policy.level >= minWithdrawLv ? "(USDT 출금 가능 ✓)" : `(Lv.${minWithdrawLv}부터 USDT 출금)`}`;
   document.getElementById("calcUsdtOutput").textContent = `${pEarned.toLocaleString()} P (${usdt.toFixed(4)} USDT)`;
   document.getElementById("calcRateOutput").textContent = `${exchangeableGp.toLocaleString()} GP`;
   document.getElementById("calcBonusOutput").textContent = `÷ ${denom.toLocaleString()} (${econPolicy.gp_to_p_divisor}-Lv×10)`;
