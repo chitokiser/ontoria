@@ -7,7 +7,7 @@ import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.305";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.310";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
-import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=14";
+import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=15";
 import {
   TILE_ZOOM,
   getTileLengthMeters,
@@ -1325,18 +1325,22 @@ export function initMyWorld() {
       if (lat == null || lng == null) return;
       const pct = Math.max(0, Math.min(100, ((op.hp || 100) / (op.max_hp || 1000)) * 100));
       const isMoving = distMeters(lat, lng, op.last_lat, op.last_lng) > 3;
-      if (isMoving) op.rideDir = getMoveDirection(op.last_lat - lat, op.last_lng - lng);
+      if (isMoving) {
+        op.rideDir = getMoveDirection(op.last_lat - lat, op.last_lng - lng);
+        op.rideDir8 = getMoveDir8(op.last_lat - lat, op.last_lng - lng) || op.rideDir8;
+      }
       const opDir = op.rideDir || (op.flip ? "left" : "right");
       const opLook = { charClass: op.char_class || "valkyrie_knight", gender: op.gender || "female" };
       const opDragon = op.dragon_mounted === true || op.dragon_mounted === "true";
       // v0.175: 상대 캐릭터를 그 사람의 직업·성별 외형으로 표시 (예전에는 모두 발키리 스프라이트)
-      const riderUrl = op.is_mounted ? getRiderFrameUrl(opLook, opDir, isMoving, animTick) : null;
+      const opDir8 = rideDir8(op.rideDir8, opDir, op.flip);
+      const riderUrl = op.is_mounted ? getRiderFrameUrl(opLook, opDir8, isMoving, animTick) : null;
       const footUrl = op.is_mounted ? null : getClassSpriteUrlFor(opLook, isMoving ? "run" : "idle", animTick);
       const imgUrl = op.is_mounted ? (riderUrl || getRideFrameUrl(opDir, isMoving, animTick)) : footUrl;
       const isOmoFoot = !op.is_mounted && /^(blob|data):/.test(footUrl || "");
       const sz = op.is_mounted ? 60 : isOmoFoot ? 58 : 42;
       const flipStyle = riderUrl ? "" : (op.is_mounted ? isRideFlipped(opDir, op.flip) : op.flip) ? "transform:scaleX(-1);" : "";
-      const imgCls = riderUrl ? getRideClass(opDir, op.flip, isMoving, "") : "wm-sprite-img";
+      const imgCls = riderUrl ? getRideClass8(opDir8, isMoving, "") : "wm-sprite-img";
       const imgExtra = isOmoFoot ? "margin-top:-14px;" : "";
       const opChamp = getSeasonChampion(op.user_id);
       // 🐉 상대가 드래곤 탑승 중이면 드래곤 + 기수로 표시 (v0.168)
@@ -7319,6 +7323,24 @@ export function initMyWorld() {
   function getRideClass(dir, flip, moving, extra = "") {
     return `mounted-sprite ride-${getRideView(dir)}${isRideFlipped(dir, flip) ? " ride-flip" : ""}${moving ? " galloping" : " ride-idle"}${extra ? " " + extra : ""}`;
   }
+  // 🐎 8방향 기마 (적용자: Claude, v0.311): e·ne·n·nw·w·sw·s·se. 왼쪽 3방향은 오른쪽 시트를 반전.
+  function getMoveDir8(dLat, dLng) {
+    const dx = dLng * Math.cos(((state.pos?.lat || 37) * Math.PI) / 180);
+    if (!dx && !dLat) return null;
+    const a = (Math.atan2(dLat, dx) * 180) / Math.PI; // 0 = 동, 90 = 북
+    return ["e", "ne", "n", "nw", "w", "sw", "s", "se"][((Math.round(a / 45) % 8) + 8) % 8];
+  }
+  function rideDir8(dir8, dir, flip) {
+    if (dir8) return dir8;
+    if (dir === "left") return "w";
+    if (dir === "up") return flip ? "nw" : "ne";
+    if (dir === "down") return flip ? "sw" : "se";
+    return "e";
+  }
+  function getRideClass8(d8, moving, extra = "") {
+    const fl = d8 === "w" || d8 === "nw" || d8 === "sw";
+    return `mounted-sprite ride8-${d8}${fl ? " ride-flip" : ""}${moving ? " galloping" : " ride-idle"}${extra ? " " + extra : ""}`;
+  }
 
   // 공성 병기: Kenney Castle/Pirate Kit(CC0) 3D 모델 렌더 — 우/하/상 × 이동 4 + 발사 3 프레임, 좌는 우 반전
   const SIEGE_IMG_ROOT = "../assets/images/worldmap/siege/";
@@ -7583,8 +7605,10 @@ export function initMyWorld() {
 
     if (state.player?.mounted) {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
-      const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
-      const mCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
+      const mDir8 = rideDir8(state.pos.dir8, mDir, state.pos.flip);
+      const rUrl = getRiderFrameUrl(state.player, mDir8, isMoving, animTick);
+      const mUrl = rUrl || getRideFrameUrl(mDir, isMoving, animTick);
+      const mCls = rUrl ? getRideClass8(mDir8, isMoving, hasGreen ? "green-aura" : "") : getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       const hasBless = Boolean(state.player?.cathedralBlessingUntil && state.player.cathedralBlessingUntil > Date.now());
       return L.divIcon({
         className: "",
@@ -7696,9 +7720,11 @@ export function initMyWorld() {
     const isMoving = state.pos.targetLat !== null;
     if (mode === "mounted") {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
-      const mUrl = getRiderFrameUrl(state.player, mDir, isMoving, animTick) || getRideFrameUrl(mDir, isMoving, animTick);
+      const mDir8 = rideDir8(state.pos.dir8, mDir, state.pos.flip);
+      const rUrl = getRiderFrameUrl(state.player, mDir8, isMoving, animTick);
+      const mUrl = rUrl || getRideFrameUrl(mDir, isMoving, animTick);
       if (img.getAttribute("src") !== mUrl) img.src = mUrl;
-      const nextCls = getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
+      const nextCls = rUrl ? getRideClass8(mDir8, isMoving, hasGreen ? "green-aura" : "") : getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       if (img.className !== nextCls) img.className = nextCls;
     } else {
       const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
@@ -7868,6 +7894,7 @@ export function initMyWorld() {
       state.pos.targetLng = lng;
       state.pos.flip = lng < state.pos.lng;
       state.pos.dir = getMoveDirection(lat - state.pos.lat, lng - state.pos.lng);
+      state.pos.dir8 = getMoveDir8(lat - state.pos.lat, lng - state.pos.lng) || state.pos.dir8;
       spawnBurst(lat, lng, "#e879f9", 36);
       return;
     }
@@ -7894,6 +7921,7 @@ export function initMyWorld() {
     state.pos.targetLng = lng;
     state.pos.flip = lng < state.pos.lng;
     state.pos.dir = getMoveDirection(lat - state.pos.lat, lng - state.pos.lng);
+    state.pos.dir8 = getMoveDir8(lat - state.pos.lat, lng - state.pos.lng) || state.pos.dir8;
     spawnBurst(lat, lng, "#38bdf8", 44);
   }
 
@@ -8500,6 +8528,7 @@ export function initMyWorld() {
         const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
         const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
         state.pos.dir = getMoveDirection(dLatStep, dLngStep);
+        state.pos.dir8 = getMoveDir8(dLatStep, dLngStep) || state.pos.dir8;
         state.pos.flip = dLngStep < 0;
         const nextDepth = getDepthAtPoint(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
         if (!flyingDragon && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {

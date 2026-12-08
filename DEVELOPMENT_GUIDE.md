@@ -344,6 +344,11 @@ npx serve -l 8766 .
   말(`horse.glb`) 위 RideSeat에 캐릭터를 태우고 `ride` 애니메이션 + RiderMotion(골반·팔·다리 보정)을 적용해 3D로 함께 렌더.
 - 결과: `assets/images/openmmo/ride/<지도 시트 이름>.webp` 79장 (지도 시트 57 + 투구 22와 1:1).
   9열(대기, 질주 0~7) × 3행(오른쪽, 아래, 위), 칸 196×180 — 예전 말 프레임과 같은 크기라 CSS(`.mounted-sprite`)는 그대로.
+  - **v0.311 (2026-12-08 · 적용자: Claude) 8방향 기마**: 시트를 5행(오른쪽 E, 오른쪽아래 SE, 오른쪽위 NE, 아래 S, 위 N) × 칸 196×200으로 다시 렌더(기마 79장 + 무기·방패 레이어 18장).
+    왼쪽 3방향(W·NW·SW)은 반전. 질주 8프레임이 실제 보폭으로 바뀜. 렌더 도구는 `tools/openmmo-ride/`(README 참고).
+    - `myworld-app.js`: `getMoveDir8`(이동 방향 8구간) → `state.pos.dir8`, 다른 유저 `op.rideDir8`. `getRideClass8` → `mounted-sprite ride8-<방향>`.
+    - `openmmo-ui.js` `getRiderFrameUrl(p, dir8, …)`: 5행 시트는 8방향, 예전 3행 시트(캐시)는 대각선 행으로 대체.
+    - CSS `.mounted-sprite[class*="ride8-"]`: 높이 65.3px + 아래 여백 −6.3px (칸이 20px 길어진 만큼, 말 크기·발 위치는 그대로).
 - `openmmo-ui.js` `getRiderFrameUrl`: 기마 시트를 먼저 쓰고, 시트가 없을 때만 예전 합성 방식으로 대체.
 - 렌더 도구: OpenMMO 클라이언트 portrait 페이지에 `mode=ride` 추가(`CharacterPreview.setupRide / ridePoseAt / setRideYaw`),
   카메라 `camY=3.3&camD=6.6&lookY=1.25`, 방향 yaw: 오른쪽 π/2, 아래 π/4, 위 3π/4. 자르기 상자 (42,8)-(352,293) → 196×180.

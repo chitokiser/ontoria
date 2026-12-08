@@ -803,6 +803,8 @@
       transform-origin: 50% 85%;
       image-rendering: auto;
     }
+    /* v0.311 8방향 기마 시트: 칸 196×200 (아래 20px 여유 = 정면 말 다리) → 같은 크기로 보이게 높이만 늘리고 아래 여백 상쇄 */
+    .mounted-sprite[class*="ride8-"] { height: 65.3px; margin-bottom: -6.3px; transform-origin: 50% 77%; }
     .mounted-sprite.ride-flip { transform: scaleX(-1); }
     /* 수심 시스템 (적용자: Claude): 배 스프라이트(Kenney Pirate Kit CC0) + 얕은 물 걷기 물결 */
     .boat-sprite { width: 74px; height: 74px; object-fit: contain; margin-top: -22px;
@@ -1601,7 +1603,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.310</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.311</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2062,7 +2064,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.310";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.311";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

@@ -720,21 +720,32 @@ function drawRiderLegs(ctx, rider, view, hx, hy, k, runFrame) {
 // ------------------------------------------------------------
 // 기마 시트 (적용자: Claude): OpenMMO 말 + 내 캐릭터를 'ride' 애니메이션으로 함께 3D 렌더한 시트
 //  assets/images/openmmo/ride/<지도 시트와 같은 이름>.webp
-//  9열(대기, 질주 0~7) × 3행(오른쪽, 아래, 위), 칸 196×180. 왼쪽은 오른쪽 반전.
+//  9열(대기, 질주 0~7) × 5행(오른쪽, 오른쪽아래, 오른쪽위, 아래, 위), 칸 196×200. 왼쪽 3방향은 반전.
 // ------------------------------------------------------------
 const rideSheets = new Map();
-const RIDE_ROWS = { right: 0, down: 1, up: 2 };
+// v0.311 (적용자: Claude): 5행(오른쪽, 오른쪽아래, 오른쪽위, 아래, 위) × 칸 196×200 = 8방향(왼쪽 3방향은 반전).
+//  예전 3행 시트(오른쪽, 아래=오른쪽아래, 위=오른쪽위)도 그대로 읽는다.
+const RIDE_ROWS5 = { e: 0, se: 1, ne: 2, s: 3, n: 4 };
+const RIDE_ROWS3 = { e: 0, se: 1, ne: 2, s: 1, n: 2 };
+const RIDE_MIRROR = { w: "e", nw: "ne", sw: "se", right: "e", left: "e", down: "se", up: "ne" };
+function rideRow(entry, dir) {
+  const d = RIDE_MIRROR[dir] || dir;
+  return (entry.rows === 5 ? RIDE_ROWS5 : RIDE_ROWS3)[d] ?? 0;
+}
 function loadRideSheet(url) {
   let entry = rideSheets.get(url);
   if (entry) return entry;
-  entry = { ready: false, failed: false, frames: [], img: null };
+  entry = { ready: false, failed: false, frames: [], img: null, rows: 3 };
   rideSheets.set(url, entry);
   const img = new Image();
   img.onload = () => {
     entry.img = img;
-    const cw = img.naturalWidth / 9, ch = img.naturalHeight / 3;
+    const cw = img.naturalWidth / 9;
+    const rows = img.naturalHeight >= cw * 4 ? 5 : 3;
+    const ch = img.naturalHeight / rows;
+    entry.rows = rows; entry.cw = cw; entry.ch = ch;
     const jobs = [];
-    for (let r = 0; r < 3; r++) {
+    for (let r = 0; r < rows; r++) {
       entry.frames[r] = [];
       for (let c = 0; c < 9; c++) {
         const cv = document.createElement("canvas");
@@ -762,17 +773,17 @@ export function getRiderFrameUrl(p, dir, moving, tick) {
   const rideUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p)).replace("/openmmo/map/", "/openmmo/ride/");
   const rs = loadRideSheet(rideUrl);
   if (rs.ready) {
-    const v = dir === "up" || dir === "down" ? dir : "right";
+    const row = rideRow(rs, dir);
     const col = moving ? 1 + (((tick % 8) + 8) % 8) : 0;
-    const base = rs.frames[RIDE_ROWS[v]]?.[col] || null;
-    return withHeld(base, rs.img, "ride", p, col, RIDE_ROWS[v], rs.img.naturalWidth / 9, rs.img.naturalHeight / 3, rideUrl);
+    const base = rs.frames[row]?.[col] || null;
+    return withHeld(base, rs.img, "ride", p, col, row, rs.cw, rs.ch, rideUrl);
   }
   if (!rs.failed) return null;
   // 시트가 없을 때만 예전 방식(말 프레임 + 상반신 합성)으로 대체
   const sheetUrl = getMapSheetUrl(p.charClass, p.gender, p.appearance, getHelmLook(p));
   const entry = loadMapSheet(sheetUrl);
   if (!entry.ready) return null;
-  const view = dir === "up" || dir === "down" ? dir : "right";
+  const view = /^n/.test(dir) || dir === "up" ? "up" : /^s/.test(dir) || dir === "down" ? "down" : "right";
   const key = moving ? `${view}_run_${((tick % 8) + 8) % 8}` : `${view}_idle`;
   const ck = `${sheetUrl}|${key}`;
   const cached = riderFrames.get(ck);
