@@ -2038,6 +2038,73 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             </article>
           </div>
 
+          <!-- 1:1 ONUT <-> Magic Stone Open-Source Bridge Panel -->
+          <article class="onut-info-panel" id="onutStoneBridgePanel" style="margin-bottom:20px; border-color:rgba(56,189,248,0.36);">
+            <div class="onut-panel-heading" style="flex-wrap:wrap; gap:10px;">
+              <div>
+                <span class="onut-panel-eyebrow">1:1 ON-CHAIN BRIDGE · OPEN SOURCE</span>
+                <h3>💎 ONUT ↔ 마정석 1:1 교환</h3>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="onut-benefit-state live">1 ONUT = 1 💎 마정석</span>
+                <button type="button" id="osbRefreshBtn" class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:0.74rem;">↻ 새로고침</button>
+              </div>
+            </div>
+
+            <div class="onut-wallet-stats" style="margin-bottom:14px;">
+              <div><span>내 지갑 ONUT</span><strong id="osbMyOnut" class="is-gold">조회 중…</strong></div>
+              <div><span>내 마이월드 마정석</span><strong id="osbMyStone" style="color:#38bdf8;">조회 중…</strong></div>
+              <div><span>브리지 금고 ONUT 잔고</span><strong id="osbVaultBalance">조회 중…</strong></div>
+              <div>
+                <span>공개 스마트 컨트랙트</span>
+                <strong style="font-size:0.78rem;">
+                  <a href="https://opbnbscan.com/address/0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:underline;">0x16Ee...F21A ↗</a>
+                  ·
+                  <a href="https://github.com/chitokiser/ontoria/blob/main/contracts/OnutMagicStoneBridge.sol" target="_blank" rel="noopener" style="color:#fde68a; text-decoration:underline;">소스 공개 ↗</a>
+                </strong>
+              </div>
+            </div>
+
+            <div class="mp-swap-grid">
+              <div class="mp-swap-pane cyan-edge">
+                <div>
+                  <strong style="display:block; font-size:0.95rem; color:#f8fafc; margin-bottom:6px;">🪙 ONUT → 💎 마정석 구매 (1:1)</strong>
+                  <p style="font-size:0.76rem; color:#94a3b8; margin:0 0 10px;">지갑의 ONUT를 브리지 금고에 입금하면 즉시 마이월드 💎 마정석이 1:1 지급됩니다.</p>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;">
+                    <button type="button" class="flow-chip-btn" data-osb-buy="10">10</button>
+                    <button type="button" class="flow-chip-btn" data-osb-buy="100">100</button>
+                    <button type="button" class="flow-chip-btn" data-osb-buy="1000">1,000</button>
+                    <button type="button" class="flow-chip-btn" data-osb-buy="MAX">MAX</button>
+                  </div>
+                  <input id="osbBuyAmount" class="form-control font-mono" type="number" min="1" step="1" value="100" placeholder="ONUT 수량 (정수)" style="margin-bottom:10px;" />
+                  <button id="osbBuyBtn" type="button" class="btn btn-cyan-outline" style="width:100%;">💎 ONUT로 마정석 구매 (1:1)</button>
+                  <div id="osbBuyStatus" style="font-size:0.76rem; margin-top:8px; min-height:18px; color:#94a3b8;"></div>
+                </div>
+              </div>
+
+              <div class="mp-swap-pane gold-edge">
+                <div>
+                  <strong style="display:block; font-size:0.95rem; color:#f8fafc; margin-bottom:6px;">💎 마정석 → 🪙 ONUT 교환 (1:1)</strong>
+                  <p style="font-size:0.76rem; color:#94a3b8; margin:0 0 10px;">보유한 마이월드 마정석을 차감하고 opBNB 지갑으로 ONUT 토큰을 1:1 즉시 수령합니다.</p>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;">
+                    <button type="button" class="flow-chip-btn" data-osb-swap="10">10</button>
+                    <button type="button" class="flow-chip-btn" data-osb-swap="100">100</button>
+                    <button type="button" class="flow-chip-btn" data-osb-swap="1000">1,000</button>
+                    <button type="button" class="flow-chip-btn" data-osb-swap="MAX">MAX</button>
+                  </div>
+                  <input id="osbSwapAmount" class="form-control font-mono" type="number" min="1" step="1" value="100" placeholder="마정석 수량 (정수)" style="margin-bottom:10px;" />
+                  <button id="osbSwapBtn" type="button" class="btn btn-gold" style="width:100%;">🪙 마정석으로 ONUT 교환 (1:1)</button>
+                  <div id="osbSwapStatus" style="font-size:0.76rem; margin-top:8px; min-height:18px; color:#94a3b8;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="osbPendingOrdersWrap" hidden style="margin-top:12px;">
+              <div style="font-size:0.76rem; font-weight:700; color:#fde68a; margin-bottom:6px;">⏳ 미수령 ONUT 교환 대기 내역</div>
+              <div id="osbPendingOrdersList" style="display:flex; flex-direction:column; gap:6px;"></div>
+            </div>
+          </article>
+
           <article class="onut-info-panel onut-benefits-panel">
             <div class="onut-panel-heading">
               <div>
@@ -2422,6 +2489,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=8"></script>
+  <script type="module" src="./assets/js/onut-stone-bridge.js?v=1"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
