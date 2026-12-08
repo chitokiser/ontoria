@@ -11966,6 +11966,16 @@ export function initMyWorld() {
       window.location.href = exitHubBtn.getAttribute("href") || "../games.html";
     });
   }
+  const topMypageBtn = $("topMypageBtn");
+  if (topMypageBtn) {
+    topMypageBtn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      showFrontToast("👤 마이페이지 이동 전 골드 정산 중...", "info", 2000);
+      saveLocal();
+      await Promise.allSettled([flushGpDeltaToDb(true, true), syncProfileToSupabase()]);
+      window.location.href = topMypageBtn.getAttribute("href") || "../mypage.html";
+    });
+  }
 
   // ============================================================
   // Global Gear Marketplace & Live Trade Ad Broadcast (글로벌 장비 거래소)

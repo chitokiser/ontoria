@@ -1516,7 +1516,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.296</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.297</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1604,6 +1604,7 @@
       <span>🪙 <span id="myGpVal">0</span> 골드</span>
       <small id="incomeRateVal">+0 골드/분 · 🌳0 ⛏️0 ⚓0</small>
     </div>
+    <a href="../mypage.html" id="topMypageBtn" title="골드 정산 후 마이페이지로 이동" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:rgba(10,15,28,0.92);border:1px solid rgba(56,189,248,0.65);color:#7dd3fc;font-size:11px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">👤 마이페이지</a>
     <div class="tool-dock">
       <a href="../games.html" id="exitHubBtn" class="round-btn" title="골드 정산 후 게임 허브로 나가기">✕</a>
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
@@ -1976,7 +1977,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.296";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.297";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
