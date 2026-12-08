@@ -446,6 +446,7 @@ export function initRelayStadium(ctx) {
   function renderStadiumMarkers() {
     const keep = new Set();
     stadiums.forEach((st) => {
+      if (!st.active && String(st.tile_key || "").startsWith("DELETED:")) return;
       keep.add(st.id);
       const totalJackpot = Number(st.jackpot || 0) + Number(st.soccer_jackpot || 0);
       const html = `<div class="wm-marker relay-stadium${st.active ? " on" : ""}"><img class="struct-img" src="../assets/images/worldmap/relay/stadium.png" style="width:66px;height:66px;" alt="경기장" />
@@ -456,7 +457,10 @@ export function initRelayStadium(ctx) {
         mk = L.marker([st.lat, st.lng], { icon, zIndexOffset: 410 }).addTo(map);
         mk.on("click", (e) => { L.DomEvent.stopPropagation(e); openRelayModal(st.id); });
         stadiumMarkers.set(st.id, mk);
-      } else mk.setIcon(icon);
+      } else {
+        mk.setLatLng([st.lat, st.lng]);
+        mk.setIcon(icon);
+      }
     });
     for (const [id, mk] of stadiumMarkers) if (!keep.has(id)) { try { map.removeLayer(mk); } catch (_) {} stadiumMarkers.delete(id); }
   }
