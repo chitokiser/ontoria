@@ -1986,44 +1986,55 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 </div>
                 <span class="onut-benefit-state" id="onutDivState">조회 중</span>
               </div>
-              <div class="onut-div-countdown">
-                <span>다음 배당 분배 가능까지</span>
-                <strong id="onutDivCountdown">—</strong>
-                <small id="onutDivNextAt">—</small>
-              </div>
-              <div class="onut-wallet-stats">
-                <div><span>배당풀 (분배 대기)</span><strong id="onutDivPool">—</strong></div>
-                <div><span>분배됨 · 미청구 합계</span><strong id="onutDivOutstanding">—</strong></div>
-                <div><span>마지막 분배</span><strong id="onutDivLast">—</strong></div>
-                <div><span>총 스테이킹</span><strong id="onutDivTotalStaked">—</strong></div>
-                <div><span>매주 1회 총 배당 (잔금 ÷ 2,000)</span><strong id="onutWeeklyTotalEstimate" class="is-gold">—</strong>
+
+              <div class="onut-div-countdown" style="text-align:left; padding:16px 18px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+                  <div>
+                    <span style="display:block; font-size:0.76rem; color:#94a3b8; margin-bottom:4px;">💰 내 예상 주간 배당 (매주 1회)</span>
+                    <strong id="onutMyDivEstimate" class="is-gold" style="font-size:1.3rem; color:#fde68a;">지갑 연결 시 표시</strong>
+                  </div>
+                  <div style="text-align:right;">
+                    <span style="display:block; font-size:0.72rem; color:#94a3b8;">다음 배당까지</span>
+                    <strong id="onutDivCountdown" style="font-size:0.95rem; color:#34d399;">—</strong>
+                  </div>
                 </div>
-                <div><span>1 ONUT당 주간 배당</span><strong id="onutWeeklyPerOnut" class="is-gold">—</strong></div>
-                <div class="is-wide"><span>매주 1회 공식 기준 내 예상 주간 배당</span><strong id="onutMyDivEstimate"
-                    class="is-gold">—</strong></div>
+                <small id="onutDivNextAt" style="display:block; margin-top:8px; color:#94a3b8;">—</small>
               </div>
+
+              <div class="onut-wallet-stats">
+                <div><span>이번 주 총 배당 (잔금 ÷ 2,000)</span><strong id="onutWeeklyTotalEstimate" class="is-gold">—</strong></div>
+                <div><span>1 ONUT당 주간 배당</span><strong id="onutWeeklyPerOnut" class="is-gold">—</strong></div>
+                <div><span>전체 스테이킹 수량</span><strong id="onutDivTotalStaked">—</strong></div>
+                <div><span>최근 배당일</span><strong id="onutDivLast">—</strong></div>
+              </div>
+
+              <div style="margin:12px 0; padding:12px 14px; border-radius:12px; background:rgba(4,10,24,0.55); border:1px solid rgba(255,255,255,0.07); font-size:0.82rem; color:#cbd5e1; line-height:1.65;">
+                <div style="font-weight:800; color:#f8fafc; margin-bottom:6px;">📌 이렇게 받아요 (매주 1회)</div>
+                <div><b>① 스테이킹</b> · 왼쪽에서 ONUT를 맡겨두면 자동으로 배당 대상이 됩니다.</div>
+                <div><b>② 주간 배당</b> · 일주일마다 <b>은행 USDT 잔금 ÷ 총 스테이킹 ÷ 2,000</b> 공식으로 배정됩니다.</div>
+                <div><b>③ 지갑 수령</b> · 배당이 들어오면 왼쪽 <b>💵 배당 청구</b> 버튼으로 바로 받습니다.</div>
+              </div>
+
               <div id="onutAdminDivBox" hidden style="margin:12px 0; padding:12px 14px; border-radius:12px; background:rgba(245,197,66,0.09); border:1px solid rgba(245,197,66,0.38);">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                  <strong style="font-size:0.86rem; color:#fde68a;">🛡️ 관리자 전용 · 주간 배당 온체인 실행</strong>
-                  <button id="onutAdminDistributeBtn" type="button" class="btn btn-gold btn-sm">⚡ 주간 배당 분배 실행</button>
+                  <strong style="font-size:0.86rem; color:#fde68a;">🛡️ 관리자 전용 · 이번 주 배당 지급</strong>
+                  <button id="onutAdminDistributeBtn" type="button" class="btn btn-gold btn-sm">⚡ 주간 배당 실행</button>
                 </div>
-                <div id="onutAdminDivNote" style="font-size:0.76rem; color:#cbd5e1; line-height:1.5;">배당풀 부족분을 자동 적립한 뒤 공식(잔금 ÷ 2,000) 금액을 스테이커에게 즉시 분배합니다.</div>
+                <div id="onutAdminDivNote" style="font-size:0.76rem; color:#cbd5e1; line-height:1.5;">관리자 지갑에서 이번 주 배당액을 온체인으로 즉시 분배합니다.</div>
                 <div id="onutAdminDivTxStatus" class="onut-tx-status" role="status" aria-live="polite" style="margin-top:6px;">
                   <span></span>
                   <a id="onutAdminDivTxLink" href="#" target="_blank" rel="noopener" hidden>opBNBScan ↗</a>
                 </div>
               </div>
-              <ol class="onut-div-steps">
-                <li><b>스테이킹</b> — ONUT를 은행 컨트랙트에 예치합니다.</li>
-                <li><b>매주 1회 배당 공식</b> — <code>1 ONUT당 주간 배당 = 은행 USDT 잔금 ÷ ONUT 총 스테이킹 수 ÷ 2,000</code> (전체 주간 배당액 =
-                  <code>은행 USDT 잔금 ÷ 2,000</code>).
-                </li>
-                <li><b>주 1회 분배</b> — 관리자가 7일마다 <code>distributeWeeklyDividend</code>를 실행하면, 위 공식과 분배 시점의 스테이킹 수량에 비례해
-                  배정됩니다.</li>
-                <li><b>청구</b> — 배정된 USDT는 언제든 <code>claimDividend</code>로 내 지갑에 받습니다.</li>
-              </ol>
-              <p class="onut-trade-note">예상 주간 배당은 현재 온체인 은행 USDT 잔금과 총 스테이킹량 기준
-                공식(<code>잔금 ÷ ONUT 스테이킹 수 ÷ 2,000</code>)으로 자동 계산되며, 실제 배당액은 분배 시점의 은행 잔고와 총 스테이킹량에 따라 확정됩니다.</p>
+
+              <details style="margin-top:10px; font-size:0.78rem; color:#94a3b8;">
+                <summary style="cursor:pointer; user-select:none; color:#cbd5e1;">상세 온체인 배당풀 현황 보기</summary>
+                <div class="onut-wallet-stats" style="margin-top:8px;">
+                  <div><span>배당풀 (분배 대기)</span><strong id="onutDivPool">—</strong></div>
+                  <div><span>분배 완료 · 미청구 합계</span><strong id="onutDivOutstanding">—</strong></div>
+                </div>
+                <p class="onut-trade-note" style="margin-top:8px;">예상 주간 배당은 현재 온체인 은행 USDT 잔금과 총 스테이킹량 기준 공식(<code>잔금 ÷ ONUT 스테이킹 수 ÷ 2,000</code>)으로 자동 계산되며, 실제 배당액은 분배 시점의 잔고와 총 스테이킹량에 따라 확정됩니다.</p>
+              </details>
             </article>
           </div>
 
@@ -2410,7 +2421,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
     mountDailyMissions(document.getElementById("dailyMissionPanel"));
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
-  <script type="module" src="./assets/js/onut-bank-dashboard.js?v=5"></script>
+  <script type="module" src="./assets/js/onut-bank-dashboard.js?v=6"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>

@@ -686,11 +686,11 @@ function renderDividendPanel() {
 
   if (myStake && myStake.amount > 0n && m.totalStaked > 0n) {
     const est = (m.usdtBalance * myStake.amount) / (m.totalStaked * 2000n);
-    setText("onutMyDivEstimate", `${formatUsdt(est, 6)} USDT / 주 (지분 ${formatPercent(myStake.amount, m.totalStaked)})`);
+    setText("onutMyDivEstimate", `${formatUsdt(est, 4)} USDT / 주 (내 지분 ${formatPercent(myStake.amount, m.totalStaked)})`);
   } else if (window.OnetoriaWallet?.address) {
-    setText("onutMyDivEstimate", "스테이킹하면 매주 1회 공식(잔금÷스테이킹수÷2,000)에 따라 배당을 받습니다");
+    setText("onutMyDivEstimate", "스테이킹 후 자동 계산");
   } else {
-    setText("onutMyDivEstimate", "지갑 연결 필요");
+    setText("onutMyDivEstimate", "지갑 연결 시 표시");
   }
   renderAdminDividendControls();
   tickCountdown();
@@ -732,15 +732,15 @@ function renderAdminDividendControls() {
     : `⚡ 주간 배당 실행 (${formatUsdt(weeklyAmount, 4)} USDT)`;
 
   if (!window.OnetoriaWallet?.isOpbnb) {
-    note.textContent = "지갑을 opBNB Mainnet으로 전환하면 관리자 배당을 실행할 수 있습니다.";
+    note.textContent = "지갑을 opBNB Mainnet으로 전환하면 이번 주 배당을 지급할 수 있습니다.";
   } else if (!weekReady) {
-    note.textContent = `다음 분배 가능 시각(${formatDate(nextAt)}) 이후 실행할 수 있습니다.`;
+    note.textContent = `다음 배당 예정일(${formatDate(nextAt)}) 이후 실행할 수 있습니다.`;
   } else if (m.totalStaked === 0n) {
-    note.textContent = "스테이킹 중인 ONUT가 없어 분배할 수 없습니다.";
+    note.textContent = "스테이킹 중인 ONUT가 없어 배당을 지급할 수 없습니다.";
   } else if (shortfall > 0n) {
-    note.textContent = `공식 주간 배당액 ${formatUsdt(weeklyAmount, 4)} USDT 중 배당풀 부족분 ${formatUsdt(shortfall, 4)} USDT를 관리자 지갑에서 적립(fundDividendPool)한 뒤 즉시 분배(distributeWeeklyDividend)합니다.`;
+    note.textContent = `버튼을 누르면 관리자 지갑에서 ${formatUsdt(shortfall, 4)} USDT를 배당풀에 채운 뒤 스테이커에게 즉시 지급합니다. (서명 2~3회)`;
   } else {
-    note.textContent = `배당풀에 충분한 USDT가 있습니다. 클릭 시 공식 주간 배당액 ${formatUsdt(weeklyAmount, 4)} USDT를 스테이커에게 즉시 분배합니다.`;
+    note.textContent = `버튼을 누르면 이번 주 배당액 ${formatUsdt(weeklyAmount, 4)} USDT를 스테이커에게 즉시 지급합니다.`;
   }
 }
 
