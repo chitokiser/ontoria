@@ -22,7 +22,13 @@ const SELECTORS = {
   dividendDistributionEnabled: "0x350f290a",
   outstandingDividends: "0x40182110"
 };
-const BANK_FN = { stake: "0xa694fc3a", withdraw: "0x3ccfd60b", claimDividend: "0xf0fc6bca" };
+const BANK_FN = {
+  stake: "0xa694fc3a",
+  withdraw: "0x3ccfd60b",
+  claimDividend: "0xf0fc6bca",
+  fundDividendPool: "0x5688d579",
+  distributeWeeklyDividend: "0x3ea57977"
+};
 const DIVIDEND_INTERVAL = 7n * 86400n;
 const ONUT_TOKEN_ADDRESS = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
 
@@ -36,6 +42,7 @@ let bankMetrics = null;
 let tradeWallet = { address: "", isOpbnb: false, onutBalance: null, usdtBalance: null };
 let tradeBusy = false;
 let stakeBusy = false;
+let adminDivBusy = false;
 let myStake = null; // { amount, stakedAt, elapsed, withdrawableAt, canWithdraw, claimable }
 
 function getWord(data, index = 0) {
@@ -671,7 +678,112 @@ function renderDividendPanel() {
   } else {
     setText("onutMyDivEstimate", "지갑 연결 필요");
   }
+  renderAdminDividendControls();
   tickCountdown();
+}
+
+function setAdminDivTxStatus(message, failed = false, txHash = "") {
+  const status = document.getElementById("onutAdminDivTxStatus");
+  const link = document.getElementById("onutAdminDivTxLink");
+  if (!status || !link) return;
+  status.classList.toggle("is-error", failed);
+  const label = status.querySelector("span");
+  if (label) label.textContent = message;
+  const validHash = /^0x[0-9a-f]{64}$/i.test(txHash);
+  link.hidden = !validHash;
+  if (validHash) link.href = `https://opbnbscan.com/tx/${txHash}`;
+}
+
+function renderAdminDividendControls() {
+  const box = document.getElementById("onutAdminDivBox");
+  const btn = document.getElementById("onutAdminDistributeBtn");
+  const note = document.getElementById("onutAdminDivNote");
+  if (!box || !btn || !note || !bankMetrics) return;
+
+  const connected = (window.OnetoriaWallet?.address || "").toLowerCase();
+  const isAdmin = Boolean(connected && bankMetrics.admin && connected === bankMetrics.admin.toLowerCase());
+  box.hidden = !isAdmin;
+  if (!isAdmin) return;
+
+  const m = bankMetrics;
+  const weeklyAmount = m.usdtBalance / 2000n;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const nextAt = m.lastDividendDistribution + DIVIDEND_INTERVAL;
+  const weekReady = now >= nextAt;
+  const shortfall = weeklyAmount > m.dividendPool ? weeklyAmount - m.dividendPool : 0n;
+
+  btn.disabled = adminDivBusy || !window.OnetoriaWallet?.isOpbnb || !m.dividendDistributionEnabled || !weekReady || m.totalStaked === 0n || weeklyAmount === 0n;
+  btn.textContent = adminDivBusy
+    ? "분배 실행 중…"
+    : `⚡ 주간 배당 실행 (${formatUsdt(weeklyAmount, 4)} USDT)`;
+
+  if (!window.OnetoriaWallet?.isOpbnb) {
+    note.textContent = "지갑을 opBNB Mainnet으로 전환하면 관리자 배당을 실행할 수 있습니다.";
+  } else if (!weekReady) {
+    note.textContent = `다음 분배 가능 시각(${formatDate(nextAt)}) 이후 실행할 수 있습니다.`;
+  } else if (m.totalStaked === 0n) {
+    note.textContent = "스테이킹 중인 ONUT가 없어 분배할 수 없습니다.";
+  } else if (shortfall > 0n) {
+    note.textContent = `공식 주간 배당액 ${formatUsdt(weeklyAmount, 4)} USDT 중 배당풀 부족분 ${formatUsdt(shortfall, 4)} USDT를 관리자 지갑에서 적립(fundDividendPool)한 뒤 즉시 분배(distributeWeeklyDividend)합니다.`;
+  } else {
+    note.textContent = `배당풀에 충분한 USDT가 있습니다. 클릭 시 공식 주간 배당액 ${formatUsdt(weeklyAmount, 4)} USDT를 스테이커에게 즉시 분배합니다.`;
+  }
+}
+
+async function executeAdminWeeklyDividend() {
+  if (adminDivBusy || !bankMetrics) return;
+  const wallet = window.OnetoriaWallet;
+  const provider = wallet?.provider;
+  const address = wallet?.address;
+  if (!provider || !address) return;
+  if (address.toLowerCase() !== bankMetrics.admin.toLowerCase()) {
+    setAdminDivTxStatus("관리자 지갑으로 연결해 주세요.", true);
+    return;
+  }
+
+  const m = bankMetrics;
+  const weeklyAmount = m.usdtBalance / 2000n;
+  if (weeklyAmount <= 0n || m.totalStaked <= 0n) {
+    setAdminDivTxStatus("분배할 주간 배당액 또는 스테이킹 수량이 0입니다.", true);
+    return;
+  }
+
+  adminDivBusy = true;
+  renderAdminDividendControls();
+  try {
+    await assertWalletContext(provider, address);
+    const shortfall = weeklyAmount > m.dividendPool ? weeklyAmount - m.dividendPool : 0n;
+
+    if (shortfall > 0n) {
+      setAdminDivTxStatus(`1/2 · 배당풀 부족분 ${formatUsdt(shortfall, 4)} USDT 승인 및 적립(fundDividendPool) 진행 중…`);
+      await ensureAllowance(provider, address, m.usdtToken, shortfall, "USDT");
+      const fundData = `${BANK_FN.fundDividendPool}${encodeUint(shortfall)}`;
+      await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: fundData }, "latest"] });
+      const fundTx = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: fundData }] });
+      setAdminDivTxStatus("1/2 · 배당풀 적립 트랜잭션 확인 중…", false, fundTx);
+      const fundReceipt = await waitForReceipt(provider, fundTx);
+      if (fundReceipt.status === "0x0") throw new Error("배당풀 적립(fundDividendPool) 트랜잭션이 실패했습니다.");
+    }
+
+    setAdminDivTxStatus(`2/2 · 주간 배당 ${formatUsdt(weeklyAmount, 4)} USDT 분배(distributeWeeklyDividend) 서명을 승인해 주세요…`);
+    const distData = `${BANK_FN.distributeWeeklyDividend}${encodeUint(weeklyAmount)}`;
+    await provider.request({ method: "eth_call", params: [{ from: address, to: ONUT_BANK, data: distData }, "latest"] });
+    const distTx = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: ONUT_BANK, data: distData }] });
+    setAdminDivTxStatus("2/2 · 주간 배당 분배 트랜잭션 확인 중…", false, distTx);
+    const distReceipt = await waitForReceipt(provider, distTx);
+    if (distReceipt.status === "0x0") throw new Error("주간 배당 분배(distributeWeeklyDividend) 트랜잭션이 실패했습니다.");
+
+    await loadBankMetrics(true);
+    await loadWalletStake(wallet);
+    setAdminDivTxStatus(`✅ 주간 배당 ${formatUsdt(weeklyAmount, 4)} USDT 온체인 분배 완료! 이제 스테이커가 바로 청구할 수 있습니다.`, false, distTx);
+  } catch (error) {
+    const rejected = error?.code === 4001;
+    if (!rejected) console.error("[ONUT dashboard] 관리자 주간 배당 실행 실패:", error);
+    setAdminDivTxStatus(rejected ? "지갑 서명을 취소했습니다." : parseRevertReason(error), true);
+  } finally {
+    adminDivBusy = false;
+    renderAdminDividendControls();
+  }
 }
 
 function tickCountdown() {
@@ -938,6 +1050,7 @@ document.getElementById("onutStakeMax")?.addEventListener("click", () => {
 document.getElementById("onutStakeButton")?.addEventListener("click", () => executeStakeAction("stake"));
 document.getElementById("onutWithdrawButton")?.addEventListener("click", () => executeStakeAction("withdraw"));
 document.getElementById("onutClaimButton")?.addEventListener("click", () => executeStakeAction("claim"));
+document.getElementById("onutAdminDistributeBtn")?.addEventListener("click", executeAdminWeeklyDividend);
 window.setInterval(() => {
   tickCountdown();
   if (myStake) renderMyStake();
