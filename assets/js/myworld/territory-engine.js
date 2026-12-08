@@ -719,10 +719,10 @@ export function getMinerFrameUrl(animName, tick) {
 
 /**
  * 플레이어가 보유한 영지 수에 따라 다음 AI 영지의 몬스터 티어 결정 (T1 ~ T12)
- * 첫 영지 = T1 -> 영지 점령할 때마다 단계적으로 T2 ~ T12 해금
+ * 수도 1개 보유 = 주변 T1 -> T1 점령(2개) = T2 -> T2 점령(3개) = T3 ... 차례대로 T12까지 해금
  */
 export function getNextAiTier(ownedTerritoryCount) {
-  return Math.min(12, Math.max(1, (ownedTerritoryCount || 0) + 1));
+  return Math.min(12, Math.max(1, ownedTerritoryCount || 1));
 }
 
 /**

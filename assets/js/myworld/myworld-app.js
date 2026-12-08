@@ -110,7 +110,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.289";
+} from "./territory-engine.js?v=0.302";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -2838,11 +2838,16 @@ export function initMyWorld() {
         state.territories[b.key].ownerId === null
         && !state.territories[b.key].adminCustomTier
         && (
-          (!state.isAdmin && (state.territories[b.key].tier || 1) > expectedAiTier)
+          (
+            !state.isAdmin
+            && (state.territories[b.key].tier || 1) !== expectedAiTier
+            && ((state.territories[b.key].castleHp ?? state.territories[b.key].castleMaxHp ?? 1) >= (state.territories[b.key].castleMaxHp || 1))
+          )
           || (state.isAdmin && !state.territories[b.key].fromDbRemote && (state.territories[b.key].tier || 1) > 1)
         )
       ) {
-        // 기존 캐시/타 계정 잔여로 과도하게 높은 티어(예: T12) AI 영지가 남아 있으면 자동 정상화!
+        // 일반 유저: 수도(1개)=T1, 2개=T2, 3개=T3... 차례대로 주변 미점령 AI 성 티어 동기화!
+        // 관리자: 수동 설정 외 예전 캐시 T12 타일을 T1로 정리!
         const targetTier = state.isAdmin ? 1 : expectedAiTier;
         const oldT = state.territories[b.key];
         const freshAi = createTerritoryData(oldT.bounds || b, {
@@ -14601,14 +14606,16 @@ export function initMyWorld() {
     await syncPublicTerritoriesAndAlerts();
     ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
 
-    // 👑 신규 캐릭터 생성 직후: 서버 원자적 RPC(myworld_claim_starter_ai_tile)로
-    //    주인이 없는(owner_id IS NULL) 가장 가까운 순수 AI T1 영지만 수도 점령! (타 유저 영지 절대 침범 불가)
+    // 👑 첫 접속(보유 영지 0개) 시 무조건 서버 원자적 RPC(myworld_claim_starter_ai_tile)로
+    //    주인이 없는(owner_id IS NULL) 가장 가까운 순수 AI 영지 1개를 불가침 수도로 자동 부여!
     let justClaimedStarter = false;
-    if (isFreshCharCreate) {
-      const myOwnedCnt = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
+    const myOwnedCnt = state.userId
+      ? Object.values(state.territories).filter((t) => t && t.ownerId && t.ownerId === state.userId).length
+      : 0;
+    if ((isFreshCharCreate || myOwnedCnt === 0) && myOwnedCnt === 0 && state.authenticated && supabase) {
       const startKey = state.gps.tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
       const baseTile = parseTileKey(startKey);
-      if (myOwnedCnt === 0 && baseTile && state.authenticated && supabase) {
+      if (baseTile) {
         const candidates = [];
         const maxRing = 6;
         for (let r = 0; r <= maxRing; r++) {
