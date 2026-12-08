@@ -205,8 +205,8 @@ begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'error', 'AUTH_REQUIRED');
   end if;
-  if p_amount is null or p_amount < 2 or p_amount > 100000 then
-    return jsonb_build_object('ok', false, 'error', '3% 수수료 적용 시 최소 2개 ~ 최대 100,000개의 마정석을 입력해 주세요.');
+  if p_amount is null or p_amount < 100 or p_amount > 100000 then
+    return jsonb_build_object('ok', false, 'error', 'ONUT은 정수 토큰이므로 3% 수수료 적용 시 최소 100개 ~ 최대 100,000개의 마정석을 입력해 주세요.');
   end if;
   if v_wallet !~ '^0x[0-9a-fA-F]{40}$' then
     return jsonb_build_object('ok', false, 'error', '유효한 opBNB 지갑 주소를 연결해 주세요.');

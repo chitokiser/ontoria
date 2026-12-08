@@ -189,8 +189,8 @@ function updateSwapPreview() {
   const el = $("osbSwapPreview");
   if (!el) return;
   const amt = Math.floor(Number($("osbSwapAmount")?.value || 0));
-  if (!Number.isSafeInteger(amt) || amt < 2) {
-    el.textContent = "최소 2 마정석 이상 입력해 주세요 (수수료 3% 적용)";
+  if (!Number.isSafeInteger(amt) || amt < 100) {
+    el.textContent = "최소 100 마정석 이상 입력해 주세요 (ONUT 정수 · 수수료 3%)";
     return;
   }
   const onutOut = Math.floor((amt * 97) / 100);
@@ -320,8 +320,8 @@ async function claimPendingOrder(orderId, btnEl) {
 async function handleSwapStoneToOnut() {
   if (busy) return;
   const amount = Math.floor(Number($("osbSwapAmount")?.value || 0));
-  if (!Number.isSafeInteger(amount) || amount < 2) {
-    setStatus("osbSwapStatus", "수수료 3% 적용 시 최소 2개 이상의 마정석을 입력해 주세요.", true);
+  if (!Number.isSafeInteger(amount) || amount < 100) {
+    setStatus("osbSwapStatus", "ONUT은 정수 토큰이므로 3% 수수료 적용 시 최소 100개 이상의 마정석을 입력해 주세요.", true);
     return;
   }
   const onutOut = Math.floor((amount * 97) / 100);
