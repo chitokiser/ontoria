@@ -170,8 +170,8 @@ export const ONETORIA = {
         feeStepGp: 100,
         feeCapGp: 2000,
         nextEntryFeeGp: 100,
-        maxRewardMultiplier: 5.0,
-        maxExpectedRewardGp: 500,
+        maxRewardMultiplier: 10.0,
+        maxExpectedRewardGp: 1000,
         gpBalance: 0
       };
     }
@@ -187,8 +187,8 @@ export const ONETORIA = {
         feeStepGp: 100,
         feeCapGp: 2000,
         nextEntryFeeGp: 100,
-        maxRewardMultiplier: 5.0,
-        maxExpectedRewardGp: 500,
+        maxRewardMultiplier: 10.0,
+        maxExpectedRewardGp: 1000,
         gpBalance: 0
       };
     }
@@ -312,15 +312,15 @@ export const ONETORIA = {
     return data;
   },
 
-  estimateReward(gameId, score, entryFeeGp, maxMult = 5.0) {
+  estimateReward(gameId, score, entryFeeGp, maxMult = 10.0) {
     const s = Math.max(0, Number(score) || 0);
     const fee = Math.max(0, Number(entryFeeGp) || 0);
     if (s <= 0 || fee <= 0) return 0;
-    const cappedMult = Math.min(5.0, Math.max(0.3, Number(maxMult) || 5.0));
+    const cappedMult = Math.min(10.0, Math.max(0.3, Number(maxMult) || 10.0));
     const target = TARGET_SCORES[gameId] || 3000;
     const ratio = Math.min(1, s / target);
     const mult = Math.min(cappedMult, 0.3 + ratio * (cappedMult - 0.3));
-    return Math.min(fee * 5, Math.floor(fee * mult));
+    return Math.min(fee * 10, Math.floor(fee * mult));
   },
 
   getTournamentContext() {

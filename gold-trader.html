@@ -55,6 +55,7 @@
     </section>
 
     <section class="account-strip" aria-label="모의 계좌">
+      <div><small>모의투자 계좌</small><strong id="goldAccountBadge">미개설</strong></div>
       <div><small>USD 포인트 잔액</small><strong id="balanceValue">0P · $0.00</strong></div>
       <div><small>평가 손익</small><strong id="floatingPnl">$0.00</strong></div>
       <div><small>순자산</small><strong id="equityValue">$0.00</strong></div>
@@ -66,21 +67,23 @@
 
     <section class="panel funding-panel" aria-labelledby="fundingTitle">
       <div class="funding-copy">
-        <div class="panel-heading"><div><h2 id="fundingTitle">마정석 → USD 포인트 충전</h2><span class="panel-subtitle">충전 후 USD 포인트로 모의 주문할 수 있습니다</span></div></div>
-        <p>💎 <strong>마정석 1개 = USD 포인트 1P = $0.01</strong> · 100개 충전 시 100P ($1.00)</p>
+        <div class="panel-heading"><div><h2 id="fundingTitle">💎 내 마정석으로 금 모의투자 계좌 개설</h2><span class="panel-subtitle" id="fundingSubtitle">보유한 마정석으로 나만의 금 모의투자 계좌를 개설하고 바로 주문할 수 있습니다</span></div></div>
+        <p>💎 <strong>마정석 1개 = USD 포인트 1P = $0.01</strong> · 최소 1개부터 즉시 계좌 개설 (100개 = 100P / $1.00)</p>
         <div class="funding-balance" aria-live="polite"><span>내 마정석 보유량</span><strong id="stoneBalanceValue">확인 중…</strong></div>
         <div class="funding-status" id="fundingStatus" role="status" aria-live="polite">로그인 및 잔액 확인 중…</div>
       </div>
       <div class="funding-controls">
-        <div class="funding-presets" role="group" aria-label="USD 포인트 충전 단위">
-          <button type="button" data-funding-usd="1000" aria-label="1,000 USD 충전, 100,000 마정석">1,000 USD</button>
-          <button type="button" data-funding-usd="10000" aria-label="10,000 USD 충전, 1,000,000 마정석">10,000 USD</button>
-          <button type="button" data-funding-usd="100000" aria-label="100,000 USD 충전, 10,000,000 마정석">100,000 USD</button>
+        <div class="funding-presets" role="group" aria-label="마정석 입금 단위">
+          <button type="button" data-funding-stones="100" aria-label="마정석 100개 입금, 1 USD">100개 ($1)</button>
+          <button type="button" data-funding-stones="1000" aria-label="마정석 1,000개 입금, 10 USD">1,000개 ($10)</button>
+          <button type="button" data-funding-stones="10000" aria-label="마정석 10,000개 입금, 100 USD">10,000개 ($100)</button>
+          <button type="button" data-funding-stones="100000" aria-label="마정석 100,000개 입금, 1,000 USD">100,000개 ($1,000)</button>
+          <button type="button" id="fundingMaxBtn" aria-label="보유 마정석 전액 입금">전액 (MAX)</button>
         </div>
-        <label class="sr-only" for="stoneAmount">충전할 마정석 수량</label>
+        <label class="sr-only" for="stoneAmount">입금할 마정석 수량</label>
         <div class="funding-amount"><input id="stoneAmount" type="number" min="1" step="1" value="100" inputmode="numeric" /><span>마정석</span></div>
-        <div class="funding-preview"><strong id="fundingPreview">100P · $1.00</strong><small id="fundingStoneRequirement">마정석 100개 필요</small><small>충전 후 USD 포인트</small></div>
-        <button type="button" class="funding-button" id="fundingButton" disabled>USD 포인트 충전</button>
+        <div class="funding-preview"><strong id="fundingPreview">100P · $1.00</strong><small id="fundingStoneRequirement">마정석 100개 필요</small><small id="fundingPreviewSub">계좌 개설 시 입금될 USD 포인트</small></div>
+        <button type="button" class="funding-button" id="fundingButton" disabled>💎 마정석으로 계좌 개설</button>
       </div>
     </section>
 
@@ -227,6 +230,6 @@
     </footer>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js" defer></script>
-  <script src="./assets/js/gold-trader.js?v=7" defer></script>
+  <script src="./assets/js/gold-trader.js?v=8" defer></script>
 </body>
 </html>

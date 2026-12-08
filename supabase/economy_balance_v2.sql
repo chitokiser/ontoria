@@ -31,7 +31,7 @@ insert into public.economy_settings (key, value_num, description) values
   ('min_p_withdraw',              500,     '최소 USDT 출금 신청 수량 (500 P = 0.50 USDT)'),
   ('daily_entry_fee_step_gp',     100,     '일반 게임 일일 입장료 단계 증가액 (1회 100, 2회 200, ... 최대 2,000 GP)'),
   ('daily_entry_fee_cap_gp',      2000,    '일반 게임 1회 최대 입장료 상한 (20회차 이후 2,000 GP 고정)'),
-  ('daily_reward_max_multiplier', 5.0,     '일반 게임 입장료 대비 최대 GP 보상 배수 (0.3x ~ 5.0x)'),
+  ('daily_reward_max_multiplier', 10.0,    '일반 게임 입장료 대비 최대 GP 보상 배수 (0.3x ~ 10.0x)'),
   ('daily_max_net_reward_gp',     200000,  '일일 일반 게임 순수익 상한 GP (Lv.1 기준 200,000 GP = 0.50 USDT/일)'),
   ('tournament_entry_fee_bps',    35,      '대회 참가비 비율 (bps: 35 = 상금의 0.35%, 100만 GP 예치 시 3,500 GP)')
 on conflict (key) do update
