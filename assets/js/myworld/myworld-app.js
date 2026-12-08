@@ -3150,7 +3150,11 @@ export function initMyWorld() {
     // 순수 바다(SEA) 위에 점령된 성(관리자 해상 영지 생성 등)이 있으면 반드시 인공 섬을 자동 생성해 섬 위에 성을 배치!
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
-    if (terr.terrainType === "SEA" && terr.ownerId && !terr.waterIsland) {
+    // v0.313: 저장된 영지 데이터의 "SEA"는 예전 오판일 수 있어, 이번 세션 지형 판정(v3 캐시)이 바다일 때만 섬을 만든다
+    const seaVerified = getCachedOrDefaultTerrain(tileKey) === "SEA";
+    if (terr.terrainType === "SEA" && !seaVerified) terr.terrainType = getCachedOrDefaultTerrain(tileKey);
+    if (!seaVerified && terr.waterIsland?.radiusM === 175) delete terr.waterIsland;
+    if (terr.terrainType === "SEA" && seaVerified && terr.ownerId && !terr.waterIsland) {
       terr.waterIsland = { lat: castleLat, lng: castleLng, radiusM: 175 };
     }
 
