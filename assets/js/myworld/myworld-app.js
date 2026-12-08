@@ -10996,10 +10996,14 @@ export function initMyWorld() {
           const tMeta = TERRAIN_META[t.terrainType || "LAND"];
           const trees = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "TREE").length;
           const mines = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "MINE").length;
+          const safeCity = String(t.cityName || "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const titleHtml = safeCity
+            ? `<strong>${t.isCapital ? "👑 수도" : "🏰 영지"} · ${safeCity}</strong> ${tMeta.icon} <small style="color:#94a3b8;">[${t.tileKey}]</small>`
+            : `<strong>${t.isCapital ? "👑 수도" : "🏰 영지"} [${t.tileKey}]</strong> ${tMeta.icon}`;
           return `
             <div class="gear-row">
               <div>
-                <strong>${t.isCapital ? "👑 수도" : "🏰 영지"} [${t.tileKey}]</strong> ${tMeta.icon}<br>
+                ${titleHtml}<br>
                 <small>🌳 ${trees}/50 · ⛏️ ${mines}/4 · 크기 ${(t.bounds.lengthM / 1000).toFixed(2)}km</small>
               </div>
               <button class="m-mini" data-jump="${t.tileKey}">이동</button>
