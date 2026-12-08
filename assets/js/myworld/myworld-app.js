@@ -2770,8 +2770,11 @@ export function initMyWorld() {
 
   function ensureSurroundingTerritories(centerLat, centerLng) {
     const playerTile = latLngToTile(centerLat, centerLng, TILE_ZOOM);
-    const ownedList = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const ownedList = state.userId
+      ? Object.values(state.territories).filter((t) => t && t.ownerId && t.ownerId === state.userId)
+      : [];
     const ownedCount = ownedList.length;
+    const expectedAiTier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
 
     // 관리자: 지구상 모든 기존 영지 + 현재 위치 주변 3x3 타일 모두 시야 개방!
     // 일반 유저: 0개 보유 시 시작 타일 1개, 1개 이상 보유 시 내 영지 + 8방향 인접 타일만 생성
@@ -2821,8 +2824,8 @@ export function initMyWorld() {
         const dy = capTile ? b.y - capTile.y : 0;
 
         // 미점령 타일은 가짜 NPC 영주(로드 아서/여제 셀레나)를 시드하지 않고 항상 순수 AI 영지로 생성!
-        // 초보자(보유 영지 0개)에게 보이는 주변 미점령 AI 영지는 모두 1티어(T1)로 생성!
-        const tier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
+        // 초보자(보유 영지 0개) 및 관리자가 새로 생성하는 AI 영지는 T1, 일반 유저는 보유 영지 수+1 티어로 생성!
+        const tier = state.isAdmin ? 1 : expectedAiTier;
         const cachedTerrain = getCachedOrDefaultTerrain(b.key);
         state.territories[b.key] = createTerritoryData(b, {
           ownerId: null,
@@ -2831,6 +2834,27 @@ export function initMyWorld() {
           tier,
           ownedCount: ownedCount === 0 ? 0 : ownedCount
         });
+      } else if (!state.isAdmin && state.territories[b.key].ownerId === null && (state.territories[b.key].tier || 1) > expectedAiTier) {
+        // 기존 캐시/타 계정 잔여로 과도하게 높은 티어(예: T12) AI 영지가 남아 있으면 현재 유저 진행도(T1~T(owned+1))로 자동 정상화!
+        const oldT = state.territories[b.key];
+        const freshAi = createTerritoryData(oldT.bounds || b, {
+          ownerId: null,
+          ownerName: `AI T${expectedAiTier} 수비군`,
+          terrainType: oldT.terrainType || getCachedOrDefaultTerrain(b.key),
+          tier: expectedAiTier,
+          ownedCount: ownedCount === 0 ? 0 : ownedCount
+        });
+        state.territories[b.key] = freshAi;
+        state.structures = state.structures.filter((s) => !(s.tileKey === b.key && s.isAiDefense));
+        state.monsters = state.monsters.filter((m) => {
+          if (m.tileKey !== b.key) return true;
+          const mk = monsterMarkers.get(m.id);
+          if (mk) map.removeLayer(mk);
+          monsterMarkers.delete(m.id);
+          return false;
+        });
+        seedAiCastleDefenses(state, freshAi, [], 0);
+        renderTerritoryTile(b.key);
       }
 
       // Overpass API 수역 판별 + 실제 물 위 스폰 방지(성·타워·경비병·몬스터를 안전한 육지로 자동 보정)
