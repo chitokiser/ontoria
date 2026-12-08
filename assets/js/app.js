@@ -384,6 +384,7 @@ async function loadDaoProposals() {
 function renderDaoProposals(proposals, fromLiveDb) {
   const listEl = document.getElementById("daoProposalsList");
   const noteEl = document.getElementById("daoSourceNote");
+  if (!listEl || !noteEl) return; // v2: #dao는 dao-staking.js(ONUT 스테이커 거버넌스)가 담당
 
   noteEl.innerHTML = fromLiveDb
     ? `✅ Supabase PostgreSQL (<code>dao_proposals</code>) 실시간 연동 완료`

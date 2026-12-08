@@ -98,6 +98,7 @@
   <meta name="apple-mobile-web-app-title" content="ONETORIA" />
   <link rel="stylesheet" href="./assets/css/style.css" />
   <link rel="stylesheet" href="./assets/css/onut-bank-dashboard.css?v=2" />
+  <link rel="stylesheet" href="./assets/css/dao-staking.css?v=1" />
   <style>
     .mw-hero-show {
       width: 100%;
@@ -1397,7 +1398,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
           <span class="section-badge">PHASED DECENTRALIZATION</span>
           <h2 class="section-title">플레이어가 <span class="gradient-text-cyan">함께 정하는</span> 보상 규칙</h2>
           <p class="section-desc">
-            <span data-econ="dao_min_level">Lv.2</span>부터 잭팟 집행·보상 배분 같은 운영 방향을 투표로 함께 정합니다. 운영 권한은 단계적으로 커뮤니티에 넘어가요.
+            ONUT을 <b>100,000개 이상 스테이킹한 지갑</b>이 안건을 올리고, 스테이킹한 모든 지갑이 <b>1 ONUT = 1표</b>로 찬반을 정합니다. 가스비 없이 지갑 서명만으로 참여하고, 운영 권한은 단계적으로 커뮤니티에 넘어가요.
           </p>
         </div>
 
@@ -1427,16 +1428,14 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
         <div class="proposals-box">
           <div class="proposals-header">
             <div>
-              <h3 style="margin-bottom: 4px;">🗳️ 실시간 DAO 거버넌스 제안</h3>
-              <p style="font-size: 0.84rem; color: var(--text-secondary);" id="daoSourceNote">
-                Supabase PostgreSQL (<code>dao_proposals</code>) 연동 중...
+              <h3 style="margin-bottom: 4px;">🗳️ ONUT 스테이커 거버넌스</h3>
+              <p style="font-size: 0.84rem; color: var(--text-secondary);">
+                스테이킹 수량은 opBNB <code>OnutBank</code> 컨트랙트에서 실시간으로 확인하고, 서명·투표 기록은 누구나 볼 수 있게 공개됩니다.
               </p>
             </div>
             <button class="btn btn-ghost btn-sm" id="refreshDaoBtn" type="button">↻ 새로고침</button>
           </div>
-          <div class="proposals-list" id="daoProposalsList">
-            <!-- Populated from Firestore dao_proposals or ONETORIA default proposals -->
-          </div>
+          <div id="daoStakeBoard"></div>
         </div>
       </div>
     </section>
@@ -2482,7 +2481,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./assets/js/app.js?v=20261207b"></script>
+  <script type="module" src="./assets/js/app.js?v=20261208d"></script>
   <script type="module">
     import { mountStartGuide, mountDailyMissions } from "./assets/js/missions.js";
     mountStartGuide(document.getElementById("startGuidePanel"));
@@ -2492,6 +2491,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=9"></script>
   <script type="module" src="./assets/js/onut-stone-bridge.js?v=3"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
+  <script type="module" src="./assets/js/dao-staking.js?v=1"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
   <script src="./assets/js/app-shell.js" defer></script>

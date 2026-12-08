@@ -1,0 +1,63 @@
+/* 🗳️ ONUT 스테이커 DAO (index.html #dao · assets/js/dao-staking.js) */
+#daoStakeBoard { display: flex; flex-direction: column; gap: 14px; }
+.ds-rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ds-rules > div { background: rgba(4, 8, 18, 0.65); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.ds-rules b { font-size: 0.82rem; color: var(--gold); }
+.ds-rules span { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.4; }
+.ds-wallet { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: linear-gradient(135deg, rgba(245, 197, 66, 0.08), rgba(0, 229, 255, 0.05)); border: 1px solid var(--border-gold); border-radius: 14px; padding: 12px 14px; }
+.ds-w-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ds-w-main b { font-size: 0.92rem; }
+.ds-w-main small { display: flex; flex-wrap: wrap; gap: 6px; color: var(--text-secondary); font-size: 0.78rem; }
+.ds-gold { color: var(--gold); font-family: var(--font-mono); }
+.ds-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-subtle); background: rgba(255, 255, 255, 0.04); }
+.ds-pill.on { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; background: rgba(16, 185, 129, 0.1); }
+.ds-wallet .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.ds-form { display: flex; flex-direction: column; gap: 8px; background: rgba(4, 8, 18, 0.7); border: 1px solid var(--border-cyan); border-radius: 14px; padding: 14px; }
+.ds-form[hidden] { display: none; }
+.ds-form label { font-size: 0.82rem; font-weight: 700; display: flex; justify-content: space-between; }
+.ds-form label small { color: var(--text-muted); font-weight: 400; font-family: var(--font-mono); }
+.ds-form input, .ds-form textarea { width: 100%; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-subtle); border-radius: 10px; color: var(--text-primary); padding: 10px 12px; font: inherit; font-size: 0.88rem; resize: vertical; }
+.ds-form input:focus, .ds-form textarea:focus { outline: none; border-color: var(--cyan); }
+.ds-form-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.ds-hint { color: var(--text-muted); font-size: 0.74rem; line-height: 1.4; }
+.ds-status { min-height: 1.2em; font-size: 0.84rem; color: var(--text-secondary); }
+.ds-status[data-kind="ok"] { color: #6ee7b7; }
+.ds-status[data-kind="err"] { color: #fda4af; }
+.ds-tabs { display: flex; gap: 6px; }
+.ds-tabs button { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-subtle); color: var(--text-secondary); border-radius: 999px; padding: 5px 14px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.ds-tabs button.on { color: #111; background: var(--gold); border-color: var(--gold); }
+.ds-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ds-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); font-size: 0.86rem; padding: 26px 10px; border: 1px dashed var(--border-subtle); border-radius: 14px; }
+.ds-card { background: rgba(4, 8, 18, 0.65); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ds-card.passed { border-color: rgba(16, 185, 129, 0.45); }
+.ds-card.rejected { opacity: 0.85; }
+.ds-card header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ds-no { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted); }
+.ds-badge { font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(0, 229, 255, 0.12); color: var(--cyan); }
+.ds-badge.passed { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+.ds-badge.rejected { background: rgba(244, 63, 94, 0.13); color: #fda4af; }
+.ds-time { margin-left: auto; font-size: 0.74rem; color: var(--gold); font-family: var(--font-mono); }
+.ds-card h4 { font-size: 1rem; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.ds-body { font-size: 0.84rem; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ds-body.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ds-more { align-self: flex-start; background: none; border: 0; color: var(--cyan); font-size: 0.78rem; cursor: pointer; padding: 0; }
+.ds-meta { font-size: 0.74rem; color: var(--text-muted); }
+.ds-bar { display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.ds-bar i { display: block; height: 100%; transition: width 0.4s ease; }
+.ds-bar i.for { background: linear-gradient(90deg, #10b981, #34d399); }
+.ds-bar i.against { background: linear-gradient(90deg, #fb7185, #f43f5e); }
+.ds-tally { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-family: var(--font-mono); flex-wrap: wrap; }
+.ds-tally .for { color: #6ee7b7; }
+.ds-tally .against { color: #fda4af; }
+.ds-vote-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+.ds-btn { border-radius: 10px; padding: 9px 8px; font-weight: 800; font-size: 0.86rem; cursor: pointer; border: 1px solid transparent; }
+.ds-btn.for { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.55); color: #6ee7b7; }
+.ds-btn.against { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+.ds-btn:not([disabled]):hover { filter: brightness(1.2); }
+.ds-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.ds-myvote, .ds-result { font-size: 0.84rem; font-weight: 800; padding: 8px 10px; border-radius: 10px; text-align: center; }
+.ds-result small { display: block; margin-top: 3px; font-weight: 600; font-size: 0.76rem; opacity: 0.9; }
+.ds-myvote.for, .ds-result.passed { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }
+.ds-myvote.against, .ds-result.rejected { background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+@media (max-width: 980px) { .ds-list { grid-template-columns: 1fr 1fr; } .ds-rules { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .ds-list { grid-template-columns: 1fr; } }

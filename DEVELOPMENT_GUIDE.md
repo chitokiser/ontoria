@@ -174,6 +174,14 @@ npx serve -l 8766 .
 > OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
 
 
+### 🗳️ ONUT 스테이커 DAO 거버넌스 (index.html #dao · 2026-12-08 · 적용자: Claude)
+- 규칙: **100,000 ONUT 이상 스테이킹한 지갑이 안건 발의**, 스테이킹한 지갑이 **찬성/반대** 투표. 투표권 = 스테이킹 수량(1 ONUT = 1표, ONUT decimals 0). 기간 7일, 찬성 > 반대면 가결. 지갑당 1표(변경 불가), 진행 중 안건은 지갑당 1개.
+- 방식: Snapshot형 **지갑 서명(personal_sign) · 가스비 0**. `netlify/functions/dao-stake.mjs`가 서명 복원 → opBNB `OnutBank.stakingInfo(address)`를 공식 RPC로 조회 → Supabase에 service role로 기록.
+- 이중 투표 방지: 안건 `created_at` **이전부터** 스테이킹 중인 지갑만 투표(`stakedAt ≤ created_at`). OnutBank는 추가 스테이킹 시 stakedAt이 갱신되고 출금은 전액·락업이라, 토큰을 옮겨 다른 지갑으로 다시 투표하는 길이 막힌다(대신 안건 등록 후 추가 스테이킹한 지갑은 그 안건에 투표 불가).
+- 서명 문구: 서버 `buildMessage`와 `assets/js/dao-staking.js`의 `buildMessage`가 **글자 하나까지 같아야** 함(주소는 소문자, 본문은 SHA-256 해시). 발급 시각 ±10분만 유효, 서명은 DB unique.
+- DB: `supabase/dao_stake_governance.sql` — `dao_stake_proposals`, `dao_stake_votes`(+ 집계 트리거). anon은 읽기만. 기존 Lv.2 `dao_proposals`는 그대로 두고 화면만 교체(app.js의 renderDaoProposals는 요소가 없으면 건너뜀).
+- 화면: `assets/js/dao-staking.js` + `assets/css/dao-staking.css`. `window.OnetoriaWallet`(wallet.js) 연결 상태를 따라감.
+
 ### 💃 나이트클럽 고정 손님: 여성 캐릭터 6명이 비트에 맞춰 춤 (v0.304 · 2026-12-08 · 적용자: Claude)
 - 요청: 몬스터 댄서 외에 발키리·아크메이지 등 여성 캐릭터를 클럽 고정 손님으로 추가하고, 비트에 맞춰 춤추게.
 - 손님(`nightclub.js`의 `CLUB_GIRLS`): 발키리 · 아크메이지(OpenMMO rogue 외형, 캐릭터 생성 매핑과 동일) · 사제 · 음유시인 · 레인저 · 기사.
