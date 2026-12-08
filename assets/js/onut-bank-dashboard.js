@@ -227,10 +227,14 @@ async function loadBankMetrics(force = false) {
     setText("onutReserveUsdt", `$${formatUsdt(usdtBalance, 2)}`);
     setText("onutBasePrice", `${formatUsdt(basePrice, 4)} USDT`);
     setText("onutMinStakePeriod", `${minimumPeriod / 86400n}일`);
+    const onutUnit = 10n ** BigInt(onutDecimals);
+    const weeklyPerOnut = totalStaked > 0n && usdtBalance > 0n
+      ? (usdtBalance * onutUnit) / (totalStaked * 2000n)
+      : 0n;
     setText(
       "onutDividendEstimate",
-      totalStaked > 0n && dividendPool > 0n
-        ? `${formatUsdt(dividendPool / totalStaked, 6)} USDT`
+      totalStaked > 0n && usdtBalance > 0n
+        ? `${formatUsdt(weeklyPerOnut, 6)} USDT`
         : "산정 대기"
     );
     setText("onutBankBalance", formatOnut(bankOnutBalance));
@@ -646,11 +650,24 @@ function renderDividendPanel() {
     state.className = `onut-benefit-state ${cls}`;
   }
 
+  const weeklyTotal = m.usdtBalance / 2000n;
+  const onutUnit = 10n ** BigInt(m.onutDecimals);
+  const weeklyPerOnut = m.totalStaked > 0n && m.usdtBalance > 0n
+    ? (m.usdtBalance * onutUnit) / (m.totalStaked * 2000n)
+    : 0n;
+  setText("onutWeeklyTotalEstimate", `${formatUsdt(weeklyTotal, 4)} USDT`);
+  setText(
+    "onutWeeklyPerOnut",
+    m.totalStaked > 0n && m.usdtBalance > 0n
+      ? `${formatUsdt(weeklyPerOnut, 6)} USDT`
+      : "산정 대기"
+  );
+
   if (myStake && myStake.amount > 0n && m.totalStaked > 0n) {
-    const est = m.dividendPool * myStake.amount / m.totalStaked;
-    setText("onutMyDivEstimate", `${formatUsdt(est, 6)} USDT (지분 ${formatPercent(myStake.amount, m.totalStaked)})`);
+    const est = (m.usdtBalance * myStake.amount) / (m.totalStaked * 2000n);
+    setText("onutMyDivEstimate", `${formatUsdt(est, 6)} USDT / 주 (지분 ${formatPercent(myStake.amount, m.totalStaked)})`);
   } else if (window.OnetoriaWallet?.address) {
-    setText("onutMyDivEstimate", "스테이킹하면 지분만큼 배당을 받습니다");
+    setText("onutMyDivEstimate", "스테이킹하면 매주 1회 공식(잔금÷스테이킹수÷2,000)에 따라 배당을 받습니다");
   } else {
     setText("onutMyDivEstimate", "지갑 연결 필요");
   }

@@ -1423,9 +1423,9 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
               <span class="onut-metric-note">현재 적용 중인 출금 잠금 기간</span>
             </article>
             <article class="onut-metric-card">
-              <span class="onut-metric-label">1 ONUT당 배당풀 추정치</span>
+              <span class="onut-metric-label">1 ONUT당 주간 배당 (매주 1회)</span>
               <strong class="onut-metric-value" id="onutDividendEstimate">조회 중…</strong>
-              <span class="onut-metric-note">현재 배당풀 ÷ 현재 총 스테이킹량 · 주간 확정 배당액 아님</span>
+              <span class="onut-metric-note">공식: 은행 USDT 잔금 ÷ ONUT 총 스테이킹 수 ÷ 2,000</span>
             </article>
           </div>
 
@@ -1579,15 +1579,17 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 <div><span>분배됨 · 미청구 합계</span><strong id="onutDivOutstanding">—</strong></div>
                 <div><span>마지막 분배</span><strong id="onutDivLast">—</strong></div>
                 <div><span>총 스테이킹</span><strong id="onutDivTotalStaked">—</strong></div>
-                <div class="is-wide"><span>현재 배당풀 전액 분배 시 내 예상 몫</span><strong id="onutMyDivEstimate" class="is-gold">—</strong></div>
+                <div><span>매주 1회 총 배당 (잔금 ÷ 2,000)</span><strong id="onutWeeklyTotalEstimate" class="is-gold">—</strong></div>
+                <div><span>1 ONUT당 주간 배당</span><strong id="onutWeeklyPerOnut" class="is-gold">—</strong></div>
+                <div class="is-wide"><span>매주 1회 공식 기준 내 예상 주간 배당</span><strong id="onutMyDivEstimate" class="is-gold">—</strong></div>
               </div>
               <ol class="onut-div-steps">
                 <li><b>스테이킹</b> — ONUT를 은행 컨트랙트에 예치합니다.</li>
-                <li><b>배당풀 적립</b> — 운영 수익 USDT가 <code>fundDividendPool</code>로 배당풀에 기록됩니다.</li>
-                <li><b>주 1회 분배</b> — 관리자가 7일마다 <code>distributeWeeklyDividend</code>를 실행하면, 그 시점의 스테이킹 수량에 비례해 배정됩니다.</li>
+                <li><b>매주 1회 배당 공식</b> — <code>1 ONUT당 주간 배당 = 은행 USDT 잔금 ÷ ONUT 총 스테이킹 수 ÷ 2,000</code> (전체 주간 배당액 = <code>은행 USDT 잔금 ÷ 2,000</code>).</li>
+                <li><b>주 1회 분배</b> — 관리자가 7일마다 <code>distributeWeeklyDividend</code>를 실행하면, 위 공식과 분배 시점의 스테이킹 수량에 비례해 배정됩니다.</li>
                 <li><b>청구</b> — 배정된 USDT는 언제든 <code>claimDividend</code>로 내 지갑에 받습니다.</li>
               </ol>
-              <p class="onut-trade-note">예상 몫은 현재 배당풀 × 내 지분으로 계산한 참고치이며, 실제 분배액은 관리자가 정하는 분배 금액과 분배 시점의 총 스테이킹량에 따라 달라집니다.</p>
+              <p class="onut-trade-note">예상 주간 배당은 현재 온체인 은행 USDT 잔금과 총 스테이킹량 기준 공식(<code>잔금 ÷ ONUT 스테이킹 수 ÷ 2,000</code>)으로 자동 계산되며, 실제 배당액은 분배 시점의 은행 잔고와 총 스테이킹량에 따라 확정됩니다.</p>
             </article>
           </div>
 
@@ -1939,7 +1941,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
     mountDailyMissions(document.getElementById("dailyMissionPanel"));
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
-  <script type="module" src="./assets/js/onut-bank-dashboard.js?v=2"></script>
+  <script type="module" src="./assets/js/onut-bank-dashboard.js?v=3"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
