@@ -1412,8 +1412,10 @@ export function initSoccerLeague(ctx, bridge) {
   // ---------- 사커 5배↑ 고배당 글로벌 알림 + 바로가기 링크 (v0.241) ----------
   const soccerHighAlerted = new Set();
   function showSoccerHighOddsAlert(st, matchNo, highPicks, closeIn) {
+    if (bridge.isStadiumAlertEnabled && !bridge.isStadiumAlertEnabled()) return;
     const box = $("relayAlert");
     if (!box || !highPicks.length) return;
+    const activeCnt = bridge.getStadiums().filter((s) => s.active).length;
     const summary = highPicks.map((h) => `${h.label} <b>×${h.odds.toFixed(2)} 🔥</b>`).join(" · ");
     box.classList.add("high-odds");
     box.innerHTML = `<div class="ra-title">🔥 [사커 5배↑ 고배당 찬스!] ${esc(st.name)}</div>
@@ -1421,6 +1423,8 @@ export function initSoccerLeague(ctx, bridge) {
       <div class="ra-btns">
         <button type="button" data-ra="soccer-bet" style="background:#f59e0b;color:#111;font-weight:900;">⚽ 사커 바로 응원하기</button>
         <button type="button" data-ra="warp">📺 경기장 워프</button>
+        ${activeCnt > 1 ? `<button type="button" data-ra="list">🏟️ 전체(${activeCnt}곳)</button>` : ""}
+        <button type="button" data-ra="mute" title="경기장 글로벌 알림 끄기">🔕</button>
         <button type="button" data-ra="close">✕</button>
       </div>`;
     box.classList.add("show");
@@ -1432,10 +1436,15 @@ export function initSoccerLeague(ctx, bridge) {
       box.classList.remove("high-odds");
       bridge.warpToStadium?.(st);
     });
+    box.querySelector('[data-ra="list"]')?.addEventListener("click", () => {
+      box.classList.remove("show", "high-odds");
+      bridge.openStadiumDirectory?.();
+    });
+    box.querySelector('[data-ra="mute"]')?.addEventListener("click", () => bridge.setStadiumAlertEnabled?.(false));
     box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
     clearTimeout(box._hideT);
     box._hideT = setTimeout(() => box.classList.remove("show", "high-odds"), 18000);
-    ctx.SFX.alarm?.();
+    if (bridge.isNearStadiumForAudio?.(st)) ctx.SFX.alarm?.();
   }
 
   function checkSoccerHighOdds(st, matchNo, pools, jackpot, info, closeIn) {
@@ -1470,7 +1479,9 @@ export function initSoccerLeague(ctx, bridge) {
     const nxt = soccerNextMatchNo(ns);
     const closeIn = soccerStartSec(nxt) - BET_CLOSE_BEFORE - ns;
     if (closeIn <= 5) return;
-    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    if (bridge.isStadiumAlertEnabled && !bridge.isStadiumAlertEnabled()) return;
+    const st = bridge.pickAlertStadium ? bridge.pickAlertStadium() : active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    if (!st) return;
     fetchSoccerState(st.id, nxt).then((data) => {
       if (!data) return;
       const teamsMap = Object.fromEntries((data.teams || []).map((t) => [t.team_id, t]));
@@ -1685,7 +1696,9 @@ export function initSoccerLeague(ctx, bridge) {
     const tCur = ns - soccerStartSec(cur);
     if (tCur >= 0 && tCur < 8 && !soccerAlerted.has(`${cur}:kickoff`)) {
       soccerAlerted.add(`${cur}:kickoff`);
-      const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+      if (bridge.isStadiumAlertEnabled && !bridge.isStadiumAlertEnabled()) return;
+    const st = bridge.pickAlertStadium ? bridge.pickAlertStadium() : active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    if (!st) return;
       const info = computeSoccerMatch(st.id, cur);
       ctx.showBanner(`⚽ 마이월드 사커리그 킥오프! ${info.home.emoji}${info.home.name} vs ${info.away.emoji}${info.away.name} (전반1분·휴식15초·후반1분)`, 6500, "ok");
     }

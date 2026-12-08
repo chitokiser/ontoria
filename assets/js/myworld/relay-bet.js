@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.288";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.292";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -367,6 +367,44 @@ export function initRelayStadium(ctx) {
   let stadiums = [];
   const stadiumMarkers = new Map();
   let openStadium = null;
+  let enteredStadiumId = null; // 경기장 워프·입장한 유저 추적 (입장 유저 전용 사운드 · v0.292)
+  const STADIUM_ALERT_PREF_KEY = "onetoria_myworld_stadium_alert";
+  const isStadiumAlertEnabled = () => {
+    try { return localStorage.getItem(STADIUM_ALERT_PREF_KEY) !== "off"; } catch (_) { return true; }
+  };
+  function setStadiumAlertEnabled(on) {
+    try { localStorage.setItem(STADIUM_ALERT_PREF_KEY, on ? "on" : "off"); } catch (_) {}
+    if (!on) $("relayAlert")?.classList.remove("show", "high-odds");
+    ctx.showBanner?.(on ? "🔔 경기장 글로벌 알림이 켜졌습니다." : "🔕 경기장 글로벌 알림이 꺼졌습니다. (경기장 모달에서 다시 켤 수 있습니다)", 3200, "ok");
+  }
+  const combinedJackpotOf = (s) => Number(s?.jackpot || 0) + Number(s?.soccer_jackpot || 0);
+  // A안: 1순위 내 베팅/입장 경기장 → 2순위 통합 이월 풀 1위 대표 경기장 (동률 시 최인접)
+  function pickAlertStadium(raceNo = null) {
+    const active = stadiums.filter((s) => s.active);
+    if (!active.length) return null;
+    if (raceNo != null) {
+      const myBetSt = active.find((s) => myBetRaces.has(`${s.id}:${raceNo}`));
+      if (myBetSt) return myBetSt;
+    }
+    const anyBetSt = active.find((s) => {
+      for (const k of myBetRaces) { if (k.startsWith(`${s.id}:`)) return true; }
+      return false;
+    });
+    if (anyBetSt) return anyBetSt;
+    if (enteredStadiumId) {
+      const ent = active.find((s) => s.id === enteredStadiumId);
+      if (ent && isNearStadiumForAudio(ent)) return ent;
+    }
+    const sorted = active.map((s) => ({
+      s,
+      jp: combinedJackpotOf(s),
+      d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng)
+    })).sort((a, b) => (b.jp - a.jp) || (a.d - b.d));
+    return sorted[0].s;
+  }
+  function openStadiumDirectory() {
+    openRelayModal("__LIST__");
+  }
   let activeTab = "relay"; // "relay" | "soccer" (v0.235)
   let soccerApi = null;
   let modalTimer = null;
@@ -562,8 +600,10 @@ export function initRelayStadium(ctx) {
   }
 
   function showHighOddsGlobalAlert(st, raceNo, highTeams, isLocked, betCloseIn) {
+    if (!isStadiumAlertEnabled()) return;
     const box = $("relayAlert");
     if (!box || !highTeams.length) return;
+    const activeCnt = stadiums.filter((s) => s.active).length;
     const summary = highTeams.map((h) => `${h.team.emoji} ${escapeHtml(h.team.name)} <b>×${h.odds.toFixed(2)}</b>`).join(" · ");
     const timeTxt = isLocked
       ? "🔒 확정 배당률 발표! 지금 바로 생중계를 확인하세요"
@@ -574,15 +614,19 @@ export function initRelayStadium(ctx) {
       <div class="ra-btns">
         <button type="button" data-ra="bet" style="background:#f59e0b;color:#111;font-weight:900;">📣 바로 응원하러 가기</button>
         <button type="button" data-ra="warp">📺 경기장 워프</button>
+        ${activeCnt > 1 ? `<button type="button" data-ra="list">🏟️ 전체(${activeCnt}곳)</button>` : ""}
+        <button type="button" data-ra="mute" title="경기장 글로벌 알림 끄기">🔕</button>
         <button type="button" data-ra="close">✕</button>
       </div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="bet"]')?.addEventListener("click", () => { box.classList.remove("show", "high-odds"); openRelayModal(st.id); });
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => { box.classList.remove("high-odds"); warpToStadium(st); });
+    box.querySelector('[data-ra="list"]')?.addEventListener("click", () => { box.classList.remove("show", "high-odds"); openStadiumDirectory(); });
+    box.querySelector('[data-ra="mute"]')?.addEventListener("click", () => setStadiumAlertEnabled(false));
     box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show", "high-odds"));
     clearTimeout(box._hideT);
     box._hideT = setTimeout(() => box.classList.remove("show", "high-odds"), 18000);
-    ctx.SFX.alarm?.();
+    if (isNearStadiumForAudio(st)) ctx.SFX.alarm?.();
   }
 
   function checkHighOddsAndAlert(st, raceNo, pools, jackpot, isLocked, betCloseIn = 0) {
@@ -691,28 +735,44 @@ export function initRelayStadium(ctx) {
       const terr = state.territories[ctx.latLngToTile(state.pos.lat, state.pos.lng, ctx.TILE_ZOOM).key];
       const canHost = terr && terr.ownerId === state.userId && !myStadium;
       const stones = Math.floor(state.player?.consumables?.magicStone || 0);
+      const alertOn = isStadiumAlertEnabled();
+      const sortedStadiums = stadiums
+        .filter((x) => x.active || x.owner_id === state.userId)
+        .sort((a, b) => combinedJackpotOf(b) - combinedJackpotOf(a));
       body.innerHTML = `
+        <div class="info-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>🔔 <strong>경기장 글로벌 알림</strong> (이월 풀 1위 대표 경기장 · 내 베팅 우선)</span>
+          <button class="m-mini" id="stadiumAlertToggleBtn" type="button" style="border-color:${alertOn ? "#34d399" : "#94a3b8"};color:${alertOn ? "#6ee7b7" : "#cbd5e1"};">${alertOn ? "🔔 알림 ON" : "🔕 알림 OFF"}</button>
+        </div>
         <div class="info-box">🏟️ <strong>몬스터 이어달리기</strong> — 몬스터 4마리가 한 팀이 되어 400m를 이어 달립니다. 바나나·다리 걸기·지름길·도핑… <strong>반칙이 난무!</strong><br>
         응원 마감 뒤 1분은 <strong>📣 함성 타임</strong> — 응원하는 팀을 연타하면 그 팀 선수들이 힘을 받습니다!<br>
         경기 시작 1분 전까지 이길 팀을 <strong>💎 마정석</strong>으로 응원하면, 맞힌 사람들이 응원 마정석(세금 10% 제외)을 응원한 개수 비율대로 나눠 가집니다. 아무도 못 맞히면 상금이 다음 경기로 쌓입니다.</div>
-        ${stadiums.filter((x) => x.active || x.owner_id === state.userId).length ? `<div class="info-box"><strong>경기장</strong>${stadiums.filter((x) => x.active || x.owner_id === state.userId).map((x) => `<div class="gear-row"><div style="flex:1;">🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 이월 상금 💎${Number(x.jackpot).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
+        ${sortedStadiums.length ? `<div class="info-box"><strong>🏟️ 전체 경기장 (${sortedStadiums.length}곳 · 통합 이월 풀 순)</strong>${sortedStadiums.map((x, idx) => `<div class="gear-row"><div style="flex:1;">${idx === 0 ? "🏆 " : ""}🏟️ ${escapeHtml(x.name)}<br><small>영주 ${escapeHtml(x.owner_name)} · 통합 이월 풀 💎${combinedJackpotOf(x).toLocaleString()} · ${Math.round(ctx.distMeters(state.pos.lat, state.pos.lng, x.lat, x.lng)).toLocaleString()}m</small></div><button class="m-mini" data-open-stadium="${x.id}" type="button">${x.owner_id === state.userId ? (x.active ? "👑 관리" : "👑 관리 (휴업 중)") : "입장"}</button></div>`).join("")}</div>` : `<div class="info-box" style="text-align:center;">아직 열린 경기장이 없습니다.</div>`}
         ${myStadium ? "" : `<div class="info-box"><strong>👑 종합 스타디움 개최 (영주 전용 · 이어달리기 + 사커리그 공용)</strong><br><small>내 영지 안에서 💎마정석 ${STADIUM_HOST_STONE_COST.toLocaleString()}개로 경기장을 세웁니다(1인 1개). 이어달리기(10분)와 사커리그(1시간) 응원 마정석의 10%가 <b>그 영지 영주</b>에게 세금으로 들어갑니다.</small><br>
           <button class="m-btn gold" id="relayHostBtn" type="button" ${canHost && stones >= STADIUM_HOST_STONE_COST ? "" : "disabled"}>🏟️ 여기에 종합 경기장 개최 (💎 ${stones.toLocaleString()}/${STADIUM_HOST_STONE_COST.toLocaleString()})</button>
           ${canHost ? "" : `<small style="color:#fca5a5;display:block;margin-top:4px;">내 영지 칸 안에 서 있어야 개최할 수 있습니다.</small>`}</div>`}`;
+      const togBtn = $("stadiumAlertToggleBtn");
+      if (togBtn) togBtn.onclick = () => { setStadiumAlertEnabled(!isStadiumAlertEnabled()); renderModal(); };
       body.querySelectorAll("[data-open-stadium]").forEach((b) => { b.onclick = () => openRelayModal(b.dataset.openStadium); });
       const hb = $("relayHostBtn");
       if (hb) hb.onclick = hostStadium;
       return;
     }
-    const tabBarHtml = `<div class="stadium-tabs">
+    const activeCount = stadiums.filter((x) => x.active || x.owner_id === state.userId).length;
+    const alertOnInTab = isStadiumAlertEnabled();
+    const tabBarHtml = `<div class="stadium-tabs" style="align-items:center;">
       <button type="button" class="st-tab${activeTab === "relay" ? " on" : ""}" data-st-tab="relay">🏃 이어달리기 (10분)</button>
       <button type="button" class="st-tab${activeTab === "soccer" ? " on" : ""}" data-st-tab="soccer">⚽ 사커리그 (1시간)</button>
+      ${activeCount > 1 ? `<button type="button" class="st-tab" data-st-dir="1" style="flex:0 0 auto;padding:6px 9px;" title="전체 경기장 목록">🏟️ ${activeCount}곳</button>` : ""}
+      <button type="button" class="st-tab" data-st-alert-tog="1" style="flex:0 0 auto;padding:6px 9px;" title="경기장 글로벌 알림 켜기/끄기">${alertOnInTab ? "🔔" : "🔕"}</button>
     </div>`;
     if (activeTab === "soccer" && soccerApi) {
       await soccerApi.renderSoccerModal(st, body, tabBarHtml);
       body.querySelectorAll("[data-st-tab]").forEach((b) => {
         b.onclick = () => { activeTab = b.dataset.stTab; renderModal(); };
       });
+      body.querySelector("[data-st-dir]")?.addEventListener("click", () => openStadiumDirectory());
+      body.querySelector("[data-st-alert-tog]")?.addEventListener("click", () => { setStadiumAlertEnabled(!isStadiumAlertEnabled()); renderModal(); });
       return;
     }
     soccerApi?.stopCanvas();
@@ -786,6 +846,8 @@ export function initRelayStadium(ctx) {
     body.querySelectorAll("[data-st-tab]").forEach((b) => {
       b.onclick = () => { activeTab = b.dataset.stTab; renderModal(); };
     });
+    body.querySelector("[data-st-dir]")?.addEventListener("click", () => openStadiumDirectory());
+    body.querySelector("[data-st-alert-tog]")?.addEventListener("click", () => { setStadiumAlertEnabled(!isStadiumAlertEnabled()); renderModal(); });
     body.querySelectorAll(".relay-bet-btn").forEach((b) => {
       b.onclick = () => {
         const tIdx = Number(b.dataset.team);
@@ -1026,9 +1088,14 @@ export function initRelayStadium(ctx) {
     if (!state.authenticated) return ctx.notifyError("로그인 후 이용할 수 있습니다.");
     if (forceTab === "relay" || forceTab === "soccer") activeTab = forceTab;
     await loadStadiums();
-    // 내 경기장이 있으면(휴업 중이어도) 내 경기장부터 — 휴업하면 관리 버튼에 못 들어가던 문제 수정 (v0.216)
-    const mineSt = stadiums.find((x) => x.owner_id === state.userId);
-    openStadium = stadiumId || (mineSt?.id ?? nearestActive()?.id ?? null);
+    if (stadiumId === "__LIST__") {
+      openStadium = null;
+    } else {
+      // 내 경기장이 있으면(휴업 중이어도) 내 경기장부터 — 없으면 통합 이월 풀 1위 대표 경기장
+      const mineSt = stadiums.find((x) => x.owner_id === state.userId);
+      openStadium = stadiumId || (mineSt?.id ?? pickAlertStadium()?.id ?? nearestActive()?.id ?? null);
+      if (openStadium) enteredStadiumId = openStadium;
+    }
     $("relayModal")?.classList.add("open");
     renderModal();
     clearInterval(modalTimer);
@@ -1466,13 +1533,25 @@ export function initRelayStadium(ctx) {
     raceAudio(hudRace?.mr || null, hudT, hudRace?.st || null);
     document.body.classList.toggle("relay-live", Boolean(hudRace && hudT >= 0 && hudT < hudRace.mr.sim.duration + 6));
   }
-  // 🎺 경기장 사운드는 경기장에 워프했거나 근처(450m 이내)에 있는 유저에게만 재생 (v0.288)
-  const STADIUM_AUDIO_RADIUS_M = 450;
+  // 🎺 경기장 사운드는 경기장에 입장(워프·방문·모달 관람)한 유저에게만 재생 (v0.292)
+  const STADIUM_INSIDE_AUDIO_M = 165;
+  const STADIUM_WARPED_AUDIO_M = 225;
   function isNearStadiumForAudio(st) {
     if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) return false;
+    if ($("relayModal")?.classList.contains("open") && openStadium === st.id) return true;
     const lat = state?.pos?.lat, lng = state?.pos?.lng;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-    return ctx.distMeters(lat, lng, st.lat, st.lng) <= STADIUM_AUDIO_RADIUS_M;
+    const d = ctx.distMeters(lat, lng, st.lat, st.lng);
+    if (enteredStadiumId === st.id) {
+      if (d <= STADIUM_WARPED_AUDIO_M) return true;
+      enteredStadiumId = null;
+      return false;
+    }
+    if (d <= STADIUM_INSIDE_AUDIO_M) {
+      enteredStadiumId = st.id;
+      return true;
+    }
+    return false;
   }
   function raceAudio(mr, t, st = null) {
     if (!mr || !st || !isNearStadiumForAudio(st)) { RA.crowd(0, 1.5); return; }
@@ -1575,6 +1654,7 @@ export function initRelayStadium(ctx) {
     const ox = (relayLive || soccerLive) ? (Math.random() - 0.5) * 100 : (Math.random() - 0.5) * 90;
     const oy = (relayLive || soccerLive) ? -118 : (Math.random() - 0.5) * 36;
     const lat = st.lat + oy / M_PER_LAT, lng = st.lng + ox / kx;
+    enteredStadiumId = st.id;
     $("relayAlert")?.classList.remove("show");
     ctx.teleportPlayerTo(
       lat, lng,
@@ -1585,24 +1665,28 @@ export function initRelayStadium(ctx) {
     try { map.setView([st.lat, st.lng], 16); } catch (_) {}
   }
   function showRaceAlert(st, raceNo, kind) {
+    if (!isStadiumAlertEnabled()) return;
     const box = $("relayAlert");
     if (!box) return;
     const ns = nowSec();
+    const activeCnt = stadiums.filter((s) => s.active).length;
     const near = ctx.distMeters(state.pos.lat, state.pos.lng, st.lat, st.lng) < 250;
     box.classList.remove("high-odds");
     box.dataset.alertRace = `${st.id}:${raceNo}:${kind}`;
     box.innerHTML = `<div class="ra-title">🏟️ ${kind === "start" ? `제 ${raceNo % 10000}경기 출발!` : `제 ${raceNo % 10000}경기 1분 뒤 출발 · 응원 마감!`}</div>
-      <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 함성 타임! 경기장에서 응원하는 팀을 연타하세요 · "}${escapeHtml(st.name)}${Number(st.jackpot) > 0 ? ` · 💰 이월 상금 💎${Number(st.jackpot).toLocaleString()}` : ""}</div>
+      <div class="ra-sub">${kind === "start" ? "" : "📣 지금부터 함성 타임! 경기장에서 응원하는 팀을 연타하세요 · "}${escapeHtml(st.name)}${combinedJackpotOf(st) > 0 ? ` · 💰 통합 이월 풀 💎${combinedJackpotOf(st).toLocaleString()}` : ""}</div>
       <div class="ra-odds" id="raConfirmedOdds" style="display:none;"></div>
-      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원판 열기</button><button type="button" data-ra="close">✕</button></div>`;
+      <div class="ra-btns">${near ? `<button type="button" data-ra="watch">📺 지금 보기</button>` : `<button type="button" data-ra="warp">📺 경기 보러가기 (워프)</button>`}<button type="button" data-ra="bet">📣 응원판 열기</button>${activeCnt > 1 ? `<button type="button" data-ra="list">🏟️ 전체(${activeCnt}곳)</button>` : ""}<button type="button" data-ra="mute" title="경기장 글로벌 알림 끄기">🔕</button><button type="button" data-ra="close">✕</button></div>`;
     box.classList.add("show");
     box.querySelector('[data-ra="warp"]')?.addEventListener("click", () => warpToStadium(st));
     box.querySelector('[data-ra="watch"]')?.addEventListener("click", () => { box.classList.remove("show"); try { map.setView([st.lat, st.lng], 17); } catch (_) {} });
     box.querySelector('[data-ra="bet"]')?.addEventListener("click", () => { box.classList.remove("show"); openRelayModal(st.id); });
+    box.querySelector('[data-ra="list"]')?.addEventListener("click", () => { box.classList.remove("show"); openStadiumDirectory(); });
+    box.querySelector('[data-ra="mute"]')?.addEventListener("click", () => setStadiumAlertEnabled(false));
     box.querySelector('[data-ra="close"]')?.addEventListener("click", () => box.classList.remove("show"));
     clearTimeout(box._hideT);
     box._hideT = setTimeout(() => box.classList.remove("show"), kind === "start" ? 20000 : 12000);
-    ctx.SFX.alarm?.();
+    if (isNearStadiumForAudio(st)) ctx.SFX.alarm?.();
     // v0.233: 경기 출발 시 확정 배당률 즉시 발표 (+ 5배 이상 고배당 강조)
     if (kind === "start" || kind === "close") {
       const expectKey = `${st.id}:${raceNo}:${kind}`;
@@ -1645,8 +1729,9 @@ export function initRelayStadium(ctx) {
     const cur = currentRaceNo(ns);
     const tCur = ns - raceStartSec(cur);
     const toNext = raceStartSec(cur + 1) - ns;
-    // 가장 가까운 활성 경기장 하나만 알림
-    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    // A안: 내 베팅/입장 경기장 우선 → 글로벌 통합 이월 풀 1위 대표 경기장 1곳만 알림
+    const st = pickAlertStadium(tCur >= 0 && tCur < 8 ? cur : cur + 1);
+    if (!st) return;
     if (!isSoccerHourSlot(cur) && tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
     else if (!isSoccerHourSlot(cur + 1) && toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
     // v0.240: 이어달리기 시작·진행 중(95초)에는 경기장 내부 유저를 모두 관중석 밖으로 강제 이동
@@ -1669,7 +1754,8 @@ export function initRelayStadium(ctx) {
     if (ns - raceStartSec(cur) < RACE_RUN_LOCK) return;
     const betCloseIn = raceStartSec(nxt) - 60 - ns;
     if (betCloseIn <= 5) return;
-    const st = active.map((s) => ({ s, d: ctx.distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d)[0].s;
+    const st = pickAlertStadium(nxt);
+    if (!st || !isStadiumAlertEnabled()) return;
     if (highOddsAlerted.has(`${st.id}:${nxt}:pre`)) return;
     fetchState(st.id, nxt).then((data) => {
       if (!data) return;
@@ -1808,7 +1894,11 @@ export function initRelayStadium(ctx) {
     evictFromStadium: evictPlayerFromStadium,
     openSoccerTab: (stId) => openRelayModal(stId, "soccer"),
     warpToStadium,
-    isNearStadiumForAudio
+    isNearStadiumForAudio,
+    pickAlertStadium,
+    isStadiumAlertEnabled,
+    setStadiumAlertEnabled,
+    openStadiumDirectory
   });
 
   if ($("openRelayBtn")) $("openRelayBtn").onclick = () => openRelayModal(null);
