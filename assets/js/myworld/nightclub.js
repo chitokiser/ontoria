@@ -1116,6 +1116,17 @@ export function initColosseumNightclub(ctx) {
   }
 
   let latestOpenClub = null;
+  let openClubTileKeys = new Set();
+  function isClubOpenAt(tileKey = null) {
+    if (isNightclubOpenNow(false)) return true;
+    if (tileKey) {
+      if (openClubTileKeys.has(tileKey)) return true;
+      if (clubData?.club?.tile_key === tileKey && Boolean(clubData?.club?.force_open)) return true;
+      if (activeTileKey === tileKey && Boolean(adminForceOpen)) return true;
+      return false;
+    }
+    return openClubTileKeys.size > 0 || Boolean(clubData?.club?.force_open) || Boolean(adminForceOpen);
+  }
   function updateLiveWarpPill(openClub) {
     latestOpenClub = openClub || null;
     const pill = $("nightclubLivePill");
@@ -1145,14 +1156,24 @@ export function initColosseumNightclub(ctx) {
     try {
       const { data } = await sb.rpc("myworld_nightclubs_global_list");
       const clubs = data?.clubs || [];
+      const prevOpenKeySig = [...openClubTileKeys].sort().join(",");
+      openClubTileKeys = new Set(
+        clubs
+          .filter((cl) => cl && cl.tile_key && isNightclubOpenNow(Boolean(cl.force_open)))
+          .map((cl) => cl.tile_key)
+      );
+      const nextOpenKeySig = [...openClubTileKeys].sort().join(",");
       const openClub = clubs.find((cl) => cl && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && isNightclubOpenNow(Boolean(cl.force_open))) || null;
       const wasOpen = Boolean(latestOpenClub);
       if (!openClub) {
         adminForceOpen = false;
         if (clubData?.club) clubData.club.force_open = false;
+      } else if (activeTileKey && !openClubTileKeys.has(activeTileKey)) {
+        adminForceOpen = false;
+        if (clubData?.club && clubData.club.tile_key === activeTileKey) clubData.club.force_open = false;
       }
       updateLiveWarpPill(openClub);
-      if (wasOpen !== Boolean(openClub)) refreshLighting?.();
+      if (wasOpen !== Boolean(openClub) || prevOpenKeySig !== nextOpenKeySig) refreshLighting?.();
       // 🌙 클럽 영업(또는 관리자 테스트)이 종료되었는데 유저가 클럽 안에 남아 있으면 즉시 자기 영지 수도로 자동 워프! (v0.281)
       if (state.player?.created && isPlayerInsideAnyClub?.()) {
         const lat = state.pos?.lat, lng = state.pos?.lng;
@@ -1353,7 +1374,8 @@ export function initColosseumNightclub(ctx) {
     isEntered: (tileKey) => Boolean(clubData?.me && (!tileKey || activeTileKey === tileKey || clubData?.club?.tile_key === tileKey)),
     getMyDrinks: () => Number(clubData?.me?.drinks || 0),
     getGuestDrinks: (uid) => Number((clubData?.guests || []).find((g) => g.user_id === uid)?.drinks || 0),
-    isOpenNow: () => isNightclubOpenNow(adminForceOpen || clubData?.club?.force_open || latestOpenClub?.force_open),
+    isOpenNow: () => isClubOpenAt(null),
+    isClubOpenAt,
     getLightMode: () => lightMode,
     stop: () => { stopDjAudio(); clearMapClubProps(); }
   };

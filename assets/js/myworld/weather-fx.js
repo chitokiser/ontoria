@@ -214,7 +214,13 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
   }, 1500);
 
   // ---------- 🌙 밤 모드: 주변 암전 + 유저 반경 100m 시야 + 경기장 4코너 서치라이트 조명 (v0.256) ----------
-  function drawNightLighting(ctx2d, W, H, clubOpen = false) {
+  function isClubLitAt(cl, clubLit) {
+    if (!cl || !clubLit?.open) return false;
+    if (typeof clubLit.isClubOpenAt === "function") return Boolean(clubLit.isClubOpenAt(cl.tileKey || cl.tile_key || null));
+    return true;
+  }
+
+  function drawNightLighting(ctx2d, W, H, clubLit = null) {
     // 1) 전체 야간 어둠 덮기
     ctx2d.save();
     ctx2d.fillStyle = "rgba(2, 6, 23, 0.87)";
@@ -307,9 +313,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
-    // 🪩 콜로세움 나이트클럽 경기장 사이즈(±185m × ±104m) 밝은 시야 컷아웃 (오픈 시에만 점등 · v0.287)
+    // 🪩 콜로세움 나이트클럽 경기장 사이즈(±185m × ±104m) 밝은 시야 컷아웃 (해당 클럽 오픈 시에만 점등 · v0.295)
     const visibleClubs = [];
-    const clubs = clubOpen && typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
+    const clubs = (typeof getNightclubs === "function" ? (getNightclubs() || []) : []).filter((cl) => isClubLitAt(cl, clubLit));
     if (map && clubs.length) {
       for (const cl of clubs) {
         if (!cl || !Number.isFinite(cl.lat) || !Number.isFinite(cl.lng)) continue;
@@ -582,9 +588,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     }
   }
 
-  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 + 음악 반응 DJ 박스 LED + PvP 칼라 스포트라이트 렌더러 (v0.281)
-  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all", beatIn = 0, freqIn = null, pvpSpot = null) {
-    const clubs = typeof getNightclubs === "function" ? (getNightclubs() || []) : [];
+  // 🪩 콜로세움 나이트클럽 게임 화면(지도) 직접 조명 + 음악 반응 DJ 박스 LED + PvP 칼라 스포트라이트 렌더러 (v0.295 클럽별 오픈 필터링)
+  function drawMapNightclubShow(ctx2d, W, H, lightMode = "all", beatIn = 0, freqIn = null, pvpSpot = null, clubLit = null) {
+    const clubs = (typeof getNightclubs === "function" ? (getNightclubs() || []) : []).filter((cl) => isClubLitAt(cl, clubLit));
     if (!map || !clubs.length) return;
     const rect = map.getContainer().getBoundingClientRect();
     const nt = performance.now() / 1000;
@@ -770,9 +776,9 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     const W = cv.width, H = cv.height;
     c.clearRect(0, 0, W, H);
 
-    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등 (클럽은 오픈 시에만 점등)
+    // 1) 밤 모드: 주변 암전 + 유저 100m 밝은 시야 + 경기장 4코너 서치라이트 + 가로등 (클럽은 오픈된 해당 클럽만 점등)
     if (isNight) {
-      drawNightLighting(c, W, H, clubOpen);
+      drawNightLighting(c, W, H, clubLit);
     }
     // 1.2) 안개 모드: 유저 반경 100m 완전 클리어 + 100m 바깥 짙고 흐르는 입체 안개
     if (isFog) {
@@ -780,7 +786,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     }
     // 1.5) 콜로세움 나이트클럽 게임 화면(지도) 레이저·사이킥·쥬피터 + DJ LED 쇼
     if (showClubShow) {
-      drawMapNightclubShow(c, W, H, clubLit?.mode || "all", clubLit?.beat || 0, clubLit?.freq || null, clubLit?.pvpSpot || null);
+      drawMapNightclubShow(c, W, H, clubLit?.mode || "all", clubLit?.beat || 0, clubLit?.freq || null, clubLit?.pvpSpot || null, clubLit);
     }
 
     if (weather.kind === "rain" || weather.kind === "storm") {
