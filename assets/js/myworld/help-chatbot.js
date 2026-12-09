@@ -160,7 +160,8 @@ export const HELP_FAQ_LIST = [
     keywords: ["환전", "gp", "마이페이지", "출금", "입금", "정산", "지갑", "코인"],
     answer:
       "1️⃣ 마이월드 인게임 화폐는 <strong>골드</strong>이며, 게임 종료 후 <strong>✕ 나가기</strong> 버튼을 누르면 서버에 안전하게 정산됩니다.\n" +
-      "2️⃣ 메인 사이트의 <strong>마이페이지(mypage.html)</strong> → <strong>🗺️ 마이월드 골드 ↔ ONETORIA GP 환전</strong> 패널에서 1:1로 자유롭게 환전할 수 있습니다."
+      "2️⃣ 메인 사이트의 <strong>마이페이지(mypage.html)</strong> → <strong>🗺️ 마이월드 골드 ↔ ONETORIA GP 환전</strong> 패널에서 1:1로 자유롭게 환전할 수 있습니다.\n" +
+      "3️⃣ 💎 마정석은 메인 사이트 <strong>ONUT ↔ 마정석 브리지</strong>에서 1 ONUT = 1 마정석으로 교환합니다. (GP → USDT 출금은 지원하지 않으며, USDT는 금고에서 GP 충전에만 사용됩니다)"
   },
   {
     id: "beginner",

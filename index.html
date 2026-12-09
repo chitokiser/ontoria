@@ -32,7 +32,7 @@
         "name": "ONETORIA",
         "url": "https://onetoria.netlify.app/",
         "logo": "https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg",
-        "description": "17종 웹 아케이드·3D 게임과 유저 주간 대회, opBNB 기반 GP·P·USDT 통합 경제를 제공하는 Web3 게임 플랫폼"
+        "description": "17종 웹 아케이드·3D 게임과 유저 주간 대회, opBNB 금고(USDT→GP 충전) 기반 GP 통합 경제를 제공하는 Web3 게임 플랫폼"
       },
       {
         "@type": "WebSite",
@@ -45,10 +45,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?",
+            "name": "레벨 10 유저가 열심히 플레이하면 하루에 GP를 얼마나 벌 수 있나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "ONETORIA는 P = floor((GP - 5,000) * 레벨 / 2,000) 및 출금 1,000 P = 0.95 USDT(출금 수수료 5%), 충전 1 USDT = 1,000 P + 100 EXP 환율을 적용합니다. Lv.10 기준 200,000 GP = 1,000 P = 0.95 USDT이며, 15~38판 이상 꾸준히 플레이하면 하루 약 0.19 ~ 0.95 USDT를 환전할 수 있습니다. 최소 출금은 500 P(0.475 USDT)이며, P → USDT 출금은 Lv.2 이상부터 가능합니다."
+              "text": "일반 게임은 회차에 따라 입장료가 단계적으로 늘고 점수에 비례해 입장료의 최대 10배 GP를 보상합니다. Lv.10 유저가 15~38판 꾸준히 플레이하면 하루 약 40,000 ~ 200,000 GP 순수익이 가능합니다. GP는 게임·대회·마이월드에서 사용하며 USDT로 출금되지는 않습니다. GP가 더 필요하면 opBNB 금고에 USDT를 입금해 1 USDT = 1,000,000 GP + 100 EXP 비율로 충전할 수 있습니다."
             }
           },
           {
@@ -56,15 +56,15 @@
             "name": "레벨 10 유저가 게임대회를 개설(100만 GP 예치)하면 1주일에 얼마나 벌 수 있나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "주당 1,000,000 GP를 예치하면 참가비는 0.35%(3,500 GP)로 산정되며 70%(2,450 GP)가 개설자에게 지급됩니다. 하루 100명(주 700회) 참여 시 예치금을 제외한 주간 순수익은 +715,000 GP이며 Lv.10 기준 3,575 P(약 3.58 USDT/주)입니다."
+              "text": "주당 1,000,000 GP를 예치하면 참가비는 0.35%(3,500 GP)로 산정되며 70%(2,450 GP)가 개설자에게 지급됩니다. 하루 100명(주 700회) 참여 시 예치금을 제외한 주간 순수익은 +715,000 GP입니다."
             }
           },
           {
             "@type": "Question",
-            "name": "회원 레벨이 올라가면 수익률이 얼마나 높아지나요?",
+            "name": "회원 레벨이 올라가면 무엇이 좋아지나요?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GP에서 P로 교환하는 공식은 floor((GP - 5,000) * 레벨 / 2,000)으로 레벨에 비례해 교환 효율이 선형 증가합니다. Lv.10 기준 2,000,000 GP는 9,975 P(약 9.48 USDT)로 교환되며, 레벨이 2배가 되면 교환량도 2배가 됩니다."
+              "text": "레벨업에 필요한 EXP는 2^Lv × 10,000이며, 게임 플레이·오늘의 미션·친구 초대·USDT 금고 충전(1 USDT = 100 EXP)으로 EXP를 모을 수 있습니다. 일정 레벨 이상이면 커뮤니티 투표 등 DAO 활동에 참여할 수 있습니다."
             }
           },
           {
@@ -288,7 +288,7 @@
         <li><a href="./shop.html">🛒 아이템 상점</a></li>
         <li><a href="#onut-bank">ONUT Bank</a></li>
         <li><a href="#start-guide">🎯 시작·미션</a></li>
-        <li><a href="#calculator">GP→P→USDT</a></li>
+        <li><a href="#calculator">USDT→GP 충전</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="#dao">커뮤니티 투표</a></li>
         <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤
@@ -380,7 +380,7 @@
               <a href="./myworld.html#gp"><img src="./assets/images/openmmo/items/coin_pile.webp" alt=""
                   loading="lazy" /><strong>골드→GP</strong><small>1:1 전환</small></a>
             </div>
-            <p class="mw-hero-foot">플레이로 모은 GP는 대회와 다른 게임에서 쓰고, 원하면 USDT로 출금할 수도 있어요. 보상 규칙은 플레이어 투표로 함께 다듬습니다.</p>
+            <p class="mw-hero-foot">플레이로 모은 GP는 대회와 다른 게임에서 쓰고, 마이월드 골드와 1:1로 오갈 수 있어요. 보상 규칙은 플레이어 투표로 함께 다듬습니다.</p>
           </div>
         </div>
       </div>
@@ -394,7 +394,7 @@
         <div class="section-header" style="margin-bottom:28px;">
           <span class="section-badge gold">START GUIDE · DAILY MISSION</span>
           <h2 class="section-title">처음 오셨나요? <span class="gradient-text-gold">6단계</span>로 시작하세요</h2>
-          <p class="section-desc">지금 해야 할 단계가 금색으로 표시됩니다. 가입부터 USDT 출금까지 순서대로 따라오세요.</p>
+          <p class="section-desc">지금 해야 할 단계가 금색으로 표시됩니다. 가입부터 게임·대회·마이월드까지 순서대로 따라오세요.</p>
         </div>
         <div id="startGuidePanel">
           <div class="dm-empty"><span>시작 가이드 불러오는 중...</span></div>
@@ -414,7 +414,7 @@
     </section>
 
     <!-- ============================================================
-         Intuitive 2-Way Exchange & Charge Flow Hub (GP <-> P <-> USDT)
+         Vault Charge & MyWorld Flow Hub (USDT -> GP · Gold <-> GP)
          ============================================================ -->
     <section id="exchange-flow" style="padding: 16px 0 56px;">
       <style>
@@ -589,76 +589,69 @@
         <div class="flow-hub">
           <div class="flow-hub-top">
             <div>
-              <span class="section-badge cyan" style="margin-bottom:6px;">2-WAY INSTANT BRIDGE · opBNB</span>
-              <h2 style="font-size:1.35rem; margin:4px 0 2px;">한눈에 보는 <span class="gradient-text-gold">GP ↔ P ↔
-                  USDT</span> 환전 · 충전 흐름</h2>
+              <span class="section-badge cyan" style="margin-bottom:6px;">ONE-WAY VAULT · opBNB</span>
+              <h2 style="font-size:1.35rem; margin:4px 0 2px;">한눈에 보는 <span class="gradient-text-gold">USDT → GP</span>
+                충전 · 마이월드 전환 흐름</h2>
               <p style="font-size:0.84rem; color:var(--text-secondary); margin:0;">
-                게임으로 번 GP를 P로 바꿔 USDT로 출금하거나, USDT를 입금해 P·GP를 바로 충전할 수 있습니다.
+                금고에 USDT를 입금하면 GP와 보너스 EXP가 바로 충전됩니다. GP는 게임·대회에 쓰고, 마이월드 골드와 1:1로 오갈 수 있어요. (GP → USDT 출금은 없습니다)
               </p>
             </div>
             <div class="flow-tabs" role="tablist">
-              <button type="button" class="flow-tab active-out" id="flowTabOut">💵 환전하기 (GP → P → USDT)</button>
-              <button type="button" class="flow-tab" id="flowTabIn">💳 충전하기 (USDT → P → GP)</button>
+              <button type="button" class="flow-tab active-in" id="flowTabIn">💳 금고 충전 (USDT → GP)</button>
+              <button type="button" class="flow-tab" id="flowTabOut">🗺️ 마이월드 (골드 ↔ GP)</button>
             </div>
           </div>
 
           <div class="flow-steps" id="flowStepsVisual">
-            <div class="flow-node gold" id="flowNode1">
-              <div class="coin-orb gp" id="fn1Orb">GP</div>
+            <div class="flow-node emerald" id="flowNode1">
+              <div class="coin-orb usdt" id="fn1Orb">USDT</div>
               <span class="flow-step-tag">STEP 1</span>
-              <div class="flow-node-title" id="fn1Title">🎮 보유 GP (게임·대회 획득)</div>
-              <div class="flow-node-val text-gold" id="fn1Val">400,000 GP</div>
-              <div class="flow-node-sub" id="fn1Sub">5,000 GP 초과분 즉시 교환 가능</div>
+              <div class="flow-node-title" id="fn1Title">🦊 opBNB USDT 입금</div>
+              <div class="flow-node-val text-emerald" id="fn1Val">10 USDT</div>
+              <div class="flow-node-sub" id="fn1Sub">메타마스크로 공식 금고 컨트랙트 입금</div>
             </div>
             <div class="flow-arrow">
               <span class="arr">➜</span>
-              <span id="fa1Label">× 10 ÷ 2,000 (Lv.10)</span>
+              <span id="fa1Label">× 1,000,000</span>
             </div>
-            <div class="flow-node cyan" id="flowNode2">
-              <div class="coin-orb p" id="fn2Orb">P</div>
+            <div class="flow-node gold" id="flowNode2">
+              <div class="coin-orb gp" id="fn2Orb">GP</div>
               <span class="flow-step-tag">STEP 2</span>
-              <div class="flow-node-title" id="fn2Title">🔵 교환 포인트 (P)</div>
-              <div class="flow-node-val text-cyan" id="fn2Val">2,000 P</div>
-              <div class="flow-node-sub" id="fn2Sub">Lv.10 기준 · 레벨이 오를수록 P 증가</div>
+              <div class="flow-node-title" id="fn2Title">🟡 GP 자동 충전 + EXP</div>
+              <div class="flow-node-val text-gold" id="fn2Val">10,000,000 GP</div>
+              <div class="flow-node-sub" id="fn2Sub">온체인 영수증 검증 후 즉시 적립 · +1,000 EXP</div>
             </div>
             <div class="flow-arrow">
               <span class="arr">➜</span>
-              <span id="fa2Label">÷ 1,000 × 0.95</span>
+              <span id="fa2Label">게임 · 대회 · 1:1</span>
             </div>
-            <div class="flow-node emerald" id="flowNode3">
-              <div class="coin-orb usdt" id="fn3Orb">USDT</div>
+            <div class="flow-node cyan" id="flowNode3">
+              <div class="coin-orb p" id="fn3Orb">🎮</div>
               <span class="flow-step-tag">STEP 3</span>
-              <div class="flow-node-title" id="fn3Title">💵 opBNB USDT 지갑 수령</div>
-              <div class="flow-node-val text-emerald" id="fn3Val">1.9000 USDT</div>
-              <div class="flow-node-sub" id="fn3Sub">Lv.2 이상 · 최소 500 P (0.475 USDT) · 수수료 5%</div>
+              <div class="flow-node-title" id="fn3Title">🎮 게임 · 대회 · 마이월드</div>
+              <div class="flow-node-val text-cyan" id="fn3Val">바로 사용</div>
+              <div class="flow-node-sub" id="fn3Sub">GP → USDT 출금 없음 (충전 전용 금고)</div>
             </div>
           </div>
 
           <div class="flow-interactive-bar">
             <div class="flow-input-wrap">
               <label for="quickFlowInput" id="quickFlowLabel"
-                style="font-size:0.84rem; font-weight:700; color:var(--gold-light);">환전할 GP 입력:</label>
-              <input id="quickFlowInput" type="number" min="1" step="10000" value="400000" />
-              <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">GP (Lv.10
-                기준)</span>
-              <div id="quickFlowPresets" style="display:inline-flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="flow-chip-btn" data-val="40000">4만</button>
-                <button type="button" class="flow-chip-btn" data-val="200000">20만</button>
-                <button type="button" class="flow-chip-btn active" data-val="400000">40만</button>
-                <button type="button" class="flow-chip-btn" data-val="1000000">100만</button>
-              </div>
+                style="font-size:0.84rem; font-weight:700; color:var(--gold-light);">충전할 USDT 입력:</label>
+              <input id="quickFlowInput" type="number" min="0.01" step="1" value="10" />
+              <span id="quickFlowUnit" class="font-mono text-gold" style="font-size:0.84rem; font-weight:700;">USDT (opBNB)</span>
+              <div id="quickFlowPresets" style="display:inline-flex; gap:6px; flex-wrap:wrap;"></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <a href="./mypage.html#gpToPForm" id="quickFlowCta" class="btn btn-gold btn-sm">💵 마이페이지에서 GP → P → USDT
-                환전하기 →</a>
-              <a href="./mypage.html#usdtDepositCard" class="btn btn-cyan-outline btn-sm">💳 USDT로 P 충전하기</a>
+              <a href="./mypage.html#usdtDepositCard" id="quickFlowCta" class="btn btn-gold btn-sm">💳 마이페이지에서 USDT로 GP 충전하기 →</a>
+              <a href="./mypage.html#myworldGoldCard" class="btn btn-cyan-outline btn-sm">🗺️ 마이월드 골드 ↔ GP 전환</a>
             </div>
           </div>
         </div>
       </div>
       <script>
         (function () {
-          let mode = "out"; // 'out': GP->P->USDT | 'in': USDT->P->GP
+          let mode = "in"; // 'in': USDT -> GP (금고 충전) | 'out': 마이월드 골드 -> GP
           const tabOut = document.getElementById("flowTabOut");
           const tabIn = document.getElementById("flowTabIn");
           const inp = document.getElementById("quickFlowInput");
@@ -670,11 +663,12 @@
           const orb3 = document.getElementById("fn3Orb");
           const node1 = document.getElementById("flowNode1");
           const node3 = document.getElementById("flowNode3");
+          const $ = (id) => document.getElementById(id);
 
           function renderPresets() {
-            const list = mode === "out"
-              ? [["40000", "4만"], ["200000", "20만"], ["400000", "40만"], ["1000000", "100만"]]
-              : [["1", "1 USDT"], ["5", "5 USDT"], ["10", "10 USDT"], ["50", "50 USDT"]];
+            const list = mode === "in"
+              ? [["1", "1 USDT"], ["5", "5 USDT"], ["10", "10 USDT"], ["50", "50 USDT"]]
+              : [["1000", "1천"], ["10000", "1만"], ["50000", "5만"], ["100000", "10만"]];
             presetsEl.innerHTML = list.map(([val, label]) =>
               `<button type="button" class="flow-chip-btn ${String(inp.value) === val ? "active" : ""}" data-val="${val}">${label}</button>`
             ).join("");
@@ -690,80 +684,58 @@
           function renderFlow() {
             const v = Math.max(0, Number(inp.value) || 0);
             const pol = window.__onetoriaEconomyPolicy;
-            const FLOW_LEVEL = 10; // 모든 보상 설명은 Lv.10 기준
-            const baseDiv = pol ? pol.gp_to_p_divisor : 1100;
-            const denom = pol ? pol.levelDenom(FLOW_LEVEL) : Math.max(100, baseDiv - FLOW_LEVEL * 10);
-            const gpFeeBps = pol ? pol.gp_to_p_fee_bps : 300;
-            const pFeeBps = pol ? pol.p_withdraw_fee_bps : 0;
-            const minReserve = pol ? pol.min_gp_reserve : 5000;
-            const minWithdraw = pol ? pol.min_p_withdraw : 5000;
-            const minWithdrawLv = pol ? pol.min_withdraw_level : 1;
-            const usdtRate = pol ? pol.usdt_to_p_rate : 1000;
-            const gpFeePct = `${(gpFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
-            const pFeePct = `${(pFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
-            const keepMult = ((10000 - gpFeeBps) / 10000).toLocaleString(undefined, { maximumFractionDigits: 4 });
-            if (mode === "out") {
-              const p = pol ? pol.gpToNetP(v, FLOW_LEVEL) : Math.floor(Math.floor(v / denom) * (10000 - gpFeeBps) / 10000);
-              const usdt = pol ? pol.pToNetUsdt(p, FLOW_LEVEL) : Math.trunc((p / denom) * (10000 - pFeeBps) / 10000 * 1e4) / 1e4;
-              orb1.className = "coin-orb gp"; orb1.textContent = "GP";
-              orb3.className = "coin-orb usdt"; orb3.textContent = "USDT";
-              node1.className = "flow-node gold";
-              node3.className = "flow-node emerald";
-              document.getElementById("fn1Title").textContent = "🎮 보유 GP (게임·대회 획득)";
-              document.getElementById("fn1Val").textContent = `${v.toLocaleString()} GP`;
-              document.getElementById("fn1Val").className = "flow-node-val text-gold";
-              document.getElementById("fn1Sub").textContent = `${minReserve.toLocaleString()} GP 유지 의무 · 초과분 즉시 교환`;
-              document.getElementById("fa1Label").textContent = gpFeeBps > 0 ? `÷ ${denom.toLocaleString()} × ${keepMult} (수수료 ${gpFeePct})` : `÷ ${denom.toLocaleString()} (수수료 0%)`;
-              document.getElementById("fn2Title").textContent = "🔵 교환 포인트 (P)";
-              document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
-              document.getElementById("fn2Sub").textContent = "Lv.10 기준 · 레벨이 오를수록 분모 감소";
-              document.getElementById("fa2Label").textContent = `÷ ${denom.toLocaleString()} (추가 수수료 ${pFeePct})`;
-              document.getElementById("fn3Title").textContent = "💵 opBNB USDT 지갑 수령";
-              document.getElementById("fn3Val").textContent = `${usdt.toFixed(4)} USDT`;
-              document.getElementById("fn3Val").className = "flow-node-val text-emerald";
-              document.getElementById("fn3Sub").textContent = `Lv.${minWithdrawLv}부터 · 최소 ${minWithdraw.toLocaleString()} P · 공식 P÷(${baseDiv}-Lv×10) (추가 수수료 ${pFeePct})`;
-              lbl.textContent = "환전할 GP 입력:";
-              unit.textContent = "GP (Lv.10 기준)";
-              cta.href = "./mypage.html#gpToPForm";
-              cta.textContent = "💵 마이페이지에서 GP → P → USDT 환전하기 →";
-            } else {
-              const p = Math.floor(v * usdtRate);
-              const gp = p * denom;
+            const gpRate = pol ? pol.usdt_to_gp_rate : 1000000;
+            const expRate = pol ? pol.usdt_deposit_exp_rate : 100;
+            const expCap = pol ? pol.daily_deposit_exp_cap : 2000;
+            if (mode === "in") {
+              const gp = Math.floor(v * gpRate);
+              const exp = Math.min(expCap, Math.floor(v * expRate));
               orb1.className = "coin-orb usdt"; orb1.textContent = "USDT";
-              orb3.className = "coin-orb gp"; orb3.textContent = "GP";
               node1.className = "flow-node emerald";
-              node3.className = "flow-node gold";
-              document.getElementById("fn1Title").textContent = "🦊 opBNB USDT 입금";
-              document.getElementById("fn1Val").textContent = `${v.toLocaleString()} USDT`;
-              document.getElementById("fn1Val").className = "flow-node-val text-emerald";
-              document.getElementById("fn1Sub").textContent = "메타마스크로 공식 금고 컨트랙트 입금";
-              document.getElementById("fa1Label").textContent = `× ${usdtRate.toLocaleString()}`;
-              document.getElementById("fn2Title").textContent = "🔵 P 자동 충전";
-              document.getElementById("fn2Val").textContent = `${p.toLocaleString()} P`;
-              document.getElementById("fn2Sub").textContent = "온체인 영수증 검증 후 즉시 적립";
-              document.getElementById("fa2Label").textContent = `× ${denom.toLocaleString()} (Lv.10)`;
-              document.getElementById("fn3Title").textContent = "🟡 GP 즉시 전환 (게임·대회용)";
-              document.getElementById("fn3Val").textContent = `${gp.toLocaleString()} GP`;
-              document.getElementById("fn3Val").className = "flow-node-val text-gold";
-              document.getElementById("fn3Sub").textContent = "게임 플레이 · 유저 대회 상금 예치 바로 사용";
+              $("fn1Title").textContent = "🦊 opBNB USDT 입금";
+              $("fn1Val").textContent = `${v.toLocaleString()} USDT`;
+              $("fn1Val").className = "flow-node-val text-emerald";
+              $("fn1Sub").textContent = "메타마스크로 공식 금고 컨트랙트 입금";
+              $("fa1Label").textContent = `× ${gpRate.toLocaleString()}`;
+              $("fn2Title").textContent = "🟡 GP 자동 충전 + EXP";
+              $("fn2Val").textContent = `${gp.toLocaleString()} GP`;
+              $("fn2Sub").textContent = `온체인 영수증 검증 후 즉시 적립 · +${exp.toLocaleString()} EXP (1 USDT = ${expRate} EXP · 일 최대 ${expCap.toLocaleString()})`;
+              $("fa2Label").textContent = "게임 · 대회 · 1:1";
+              orb3.className = "coin-orb p"; orb3.textContent = "🎮";
+              node3.className = "flow-node cyan";
+              $("fn3Title").textContent = "🎮 게임 · 대회 · 마이월드";
+              $("fn3Val").textContent = "바로 사용";
+              $("fn3Sub").textContent = "GP → USDT 출금 없음 (충전 전용 금고)";
               lbl.textContent = "충전할 USDT 입력:";
               unit.textContent = "USDT (opBNB)";
               cta.href = "./mypage.html#usdtDepositCard";
-              cta.textContent = "💳 마이페이지에서 USDT 입금하고 P 충전하기 →";
+              cta.textContent = "💳 마이페이지에서 USDT로 GP 충전하기 →";
+            } else {
+              const g = Math.floor(v);
+              orb1.className = "coin-orb gp"; orb1.textContent = "골드";
+              node1.className = "flow-node gold";
+              $("fn1Title").textContent = "🗺️ 마이월드 골드 (사냥·영지·보물)";
+              $("fn1Val").textContent = `${g.toLocaleString()} 골드`;
+              $("fn1Val").className = "flow-node-val text-gold";
+              $("fn1Sub").textContent = "마이월드에서 번 인게임 골드";
+              $("fa1Label").textContent = "1 : 1";
+              $("fn2Title").textContent = "🟡 ONETORIA GP";
+              $("fn2Val").textContent = `${g.toLocaleString()} GP`;
+              $("fn2Sub").textContent = "마이페이지에서 언제든 양방향 전환";
+              $("fa2Label").textContent = "💎 ↔ 🪙";
+              orb3.className = "coin-orb usdt"; orb3.textContent = "ONUT";
+              node3.className = "flow-node emerald";
+              $("fn3Title").textContent = "💎 마정석 ↔ ONUT (1:1)";
+              $("fn3Val").textContent = "1 마정석 = 1 ONUT";
+              $("fn3Sub").textContent = "마이월드 마정석은 ONUT 브리지로 교환";
+              lbl.textContent = "전환할 골드 입력:";
+              unit.textContent = "골드";
+              cta.href = "./mypage.html#myworldGoldCard";
+              cta.textContent = "🗺️ 마이페이지에서 골드 ↔ GP 전환하기 →";
             }
           }
           window.__onetoriaRenderFlow = renderFlow;
 
-          tabOut.addEventListener("click", () => {
-            mode = "out";
-            tabOut.className = "flow-tab active-out";
-            tabIn.className = "flow-tab";
-            inp.step = "10000";
-            inp.min = "400";
-            inp.value = "400000";
-            renderFlow();
-            renderPresets();
-          });
           tabIn.addEventListener("click", () => {
             mode = "in";
             tabIn.className = "flow-tab active-in";
@@ -771,6 +743,16 @@
             inp.step = "1";
             inp.min = "0.01";
             inp.value = "10";
+            renderFlow();
+            renderPresets();
+          });
+          tabOut.addEventListener("click", () => {
+            mode = "out";
+            tabOut.className = "flow-tab active-out";
+            tabIn.className = "flow-tab";
+            inp.step = "1000";
+            inp.min = "1";
+            inp.value = "10000";
             renderFlow();
             renderPresets();
           });
@@ -788,9 +770,9 @@
       <div class="container">
         <div class="section-header">
           <span class="section-badge gold">ONETORIA ECONOMY v1.0</span>
-          <h2 class="section-title">게임 → <span class="gradient-text-gold">GP → P → USDT</span> 통합 경제 순환</h2>
+          <h2 class="section-title">USDT 충전 → <span class="gradient-text-gold">GP</span> 통합 경제 순환</h2>
           <p class="section-desc">
-            GP(게임), P(교환), USDT(opBNB 정산), EXP(레벨 성장)를 별도 원장으로 분리하여 게임이 1,000개로 늘어나도 안정적인 경제를 유지합니다.
+            GP(게임 화폐), 마이월드 골드·마정석(인게임 자원), USDT(opBNB 금고 충전 전용), EXP(레벨 성장)를 별도 원장으로 분리해 안정적인 경제를 유지합니다. GP는 USDT로 출금되지 않습니다.
           </p>
         </div>
 
@@ -809,24 +791,23 @@
                   GP</span>)</li>
               <li>친구 초대 성공 시 추천인 <strong data-econ="referral_combo">+5,000 EXP + 5,000 GP</strong> 지급</li>
               <li>Lv.10 유저 대회(<span data-econ="min_tournament_deposit_man">100만 GP</span> 예치·일 100명) 개설자 주간 순수익 <strong
-                  data-econ="lv10_tourney_roi_usdt">≈ 0.69 USDT</strong></li>
+                  data-econ="lv10_tourney_roi_usdt">+715,000 GP</strong></li>
             </ul>
           </div>
 
           <div class="card card-cyan asset-card cyan">
             <div class="asset-badge-row">
-              <span class="asset-symbol text-cyan">P</span>
-              <span class="asset-layer">EXCHANGE POINT</span>
+              <span class="asset-symbol text-cyan">💎</span>
+              <span class="asset-layer">MYWORLD RESOURCES</span>
             </div>
-            <h3 style="margin-bottom: 8px;">레벨 차등 교환 포인트</h3>
-            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="p_card_desc">
-              보유 GP 중 5,000 GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 분모(1100 - Lv×10)가 작아져 더 많은 P를 받습니다.
+            <h3 style="margin-bottom: 8px;">마이월드 골드 · 마정석</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              마이월드에서 번 골드는 GP와 1:1로 양방향 전환되고, 희귀 자원 마정석은 ONUT 토큰과 1:1로 교환됩니다.
             </p>
             <ul class="asset-list">
-              <li>공식: P = <span data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></li>
-              <li>P → GP 역교환: <span data-econ="p_to_gp_formula">1 P = (1100 - Lv×10) GP</span> (Lv.10 기준 <span
-                  data-econ="lv10_1p_to_gp">1,000 GP</span>)</li>
-              <li>USDT 입금 P 충전: <span data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</span> (opBNB)</li>
+              <li>마이월드 골드 ↔ GP: <strong>1 골드 = 1 GP</strong> (마이페이지에서 양방향)</li>
+              <li>마정석 ↔ ONUT: <strong>1 ONUT = 1 💎 마정석</strong> (<a href="#onutStoneBridgePanel" class="text-cyan">브리지</a>)</li>
+              <li>마정석 → ONUT 교환 시 브리지 수수료 3%</li>
             </ul>
           </div>
 
@@ -835,15 +816,14 @@
               <span class="asset-symbol text-emerald">USDT</span>
               <span class="asset-layer">opBNB CHAIN</span>
             </div>
-            <h3 style="margin-bottom: 8px;" data-econ="dao_heading">외부 정산 &amp; ONUT 스테이커 DAO</h3>
+            <h3 style="margin-bottom: 8px;" data-econ="dao_heading">금고 충전 &amp; ONUT 스테이커 DAO</h3>
             <p style="font-size: 0.9rem; color: var(--text-secondary);" data-econ="usdt_card_desc">
-              교환한 P를 opBNB Chain 기반 USDT로 출금 정산합니다. 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.
+              opBNB 금고에 USDT를 입금해 GP를 충전합니다 (충전 전용 · 출금 없음). 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.
             </p>
             <ul class="asset-list">
-              <li data-econ="usdt_card_li1">P → USDT 출금: P ÷ (1100 - Lv×10) (추가 출금 수수료 0% · Lv.10 기준 1,000 P = 1.0000
-                USDT)</li>
-              <li data-econ="usdt_card_li2">USDT → P 충전: 1 USDT = 1,000 P + 100 EXP (수수료 없음)</li>
-              <li data-econ="usdt_card_li3">Lv.1 이상 출금 가능 · 최소 5,000 P · opBNB 지갑 즉시 정산</li>
+              <li data-econ="usdt_card_li1">금고 충전: 1 USDT = 1,000,000 GP + 100 EXP (수수료 없음)</li>
+              <li data-econ="usdt_card_li2">충전 보너스 EXP 일 최대 2,000 EXP</li>
+              <li data-econ="usdt_card_li3">GP → USDT 출금은 지원하지 않습니다</li>
             </ul>
           </div>
         </div>
@@ -878,12 +858,12 @@
           <div class="module-box">
             <div class="module-num">MODULE 06</div>
             <div class="module-name">Level Engine</div>
-            <p class="module-desc">누적 EXP 기반 Lv.1~Lv.7 성장 및 환전 보너스 티어 산정</p>
+            <p class="module-desc">누적 EXP 기반 레벨 성장 및 DAO·보상 티어 산정</p>
           </div>
           <div class="module-box">
             <div class="module-num">MODULE 07</div>
             <div class="module-name">Exchange</div>
-            <p class="module-desc">견적 확정, GP 잠금, 리스크 심사 및 온체인 USDT 지급</p>
+            <p class="module-desc">금고 USDT 입금 온체인 검증 및 GP·EXP 충전 (충전 전용)</p>
           </div>
           <div class="module-box">
             <div class="module-num">MODULE 08</div>
@@ -895,28 +875,24 @@
     </section>
 
     <!-- ============================================================
-         Interactive GP -> USDT Level Exchange Calculator
+         Vault Charge Calculator (USDT -> GP + EXP · 정책 21: P 폐쇄)
          ============================================================ -->
     <section id="calculator">
       <div class="container">
         <div class="section-header">
-          <span class="section-badge gold">GP → P → USDT CALCULATOR</span>
-          <h2 class="section-title">레벨이 오를수록 커지는 <span class="gradient-text-gold">GP → P → USDT</span> 교환율</h2>
+          <span class="section-badge gold">USDT → GP VAULT CALCULATOR</span>
+          <h2 class="section-title">금고 충전 <span class="gradient-text-gold">USDT → GP + EXP</span> 계산기</h2>
           <p class="section-desc">
-            항상 <strong data-econ="min_gp_reserve">5,000 GP</strong>를 남겨둔 초과 GP를 <code
-              data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</code> (수수료 <span
-              data-econ="gp_to_p_fee_pct">3%</span>)로 P로 교환하고, <code
-              data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</code> (추가 수수료 <span
-              data-econ="p_withdraw_fee_pct">0%</span> · <strong><span data-econ="min_withdraw_level">Lv.1</span>부터 최소
-              <span data-econ="min_p_withdraw">5,000 P</span></strong>)으로 opBNB USDT를 정산합니다.
+            opBNB 금고에 USDT를 입금하면 <code data-econ="usdt_to_gp_exp">1 USDT = 1,000,000 GP + 100 EXP</code> 비율로 GP와 레벨 EXP가 바로 충전됩니다.
+            (보너스 EXP 일 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span> · <strong>GP → USDT 출금 없음</strong>)
           </p>
         </div>
 
-        <!-- Official Exchange Rate Guide Box -->
+        <!-- Official Conversion Guide Box -->
         <div class="card card-gold" style="margin-bottom: 24px; padding: 20px 22px;">
           <div
             style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <h3 style="margin:0; font-size:1.05rem;">📊 ONETORIA 공식 교환비율 안내표 (opBNB Mainnet)</h3>
+            <h3 style="margin:0; font-size:1.05rem;">📊 ONETORIA 공식 전환 안내표 (opBNB Mainnet)</h3>
             <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank"
               rel="noopener" class="font-mono text-cyan" style="font-size:0.78rem; text-decoration:underline;">금고 컨트랙트:
               0x50b1...e54A ↗</a>
@@ -924,34 +900,28 @@
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
             <div
               style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
-              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💳 P 충전 (USDT → P + EXP)</div>
-              <strong class="font-mono text-emerald" style="font-size:1.02rem;" data-econ="usdt_to_p_exp">1 USDT = 1,000
-                P + 100 EXP</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">opBNB 입금 시 자동 충전 (순입금 기준 · 일
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💳 금고 충전 (USDT → GP + EXP)</div>
+              <strong class="font-mono text-emerald" style="font-size:1.02rem;" data-econ="usdt_to_gp_exp">1 USDT = 1,000,000 GP + 100 EXP</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">opBNB 입금 시 자동 충전 (보너스 EXP 일
                 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span>)</div>
             </div>
             <div
               style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
-              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💵 USDT 출금 (P → USDT)</div>
-              <strong class="font-mono text-emerald" style="font-size:1.02rem;" data-econ="guide_p_to_usdt_main">1,000 P
-                ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;"
-                data-econ="guide_p_to_usdt_sub">Lv.1부터 · 최소 5,000 P · 추가 수수료 0% · opBNB 정산</div>
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🗺️ 마이월드 골드 ↔ GP</div>
+              <strong class="font-mono text-gold" style="font-size:1.02rem;">1 골드 = 1 GP</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">마이페이지에서 양방향 즉시 전환</div>
             </div>
             <div
               style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
-              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🔄 GP → P 교환</div>
-              <strong class="font-mono text-cyan" style="font-size:1.02rem;" data-econ="guide_gp_to_p_main">1,000,000 GP
-                ÷ (1100 - Lv×10)</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;"
-                data-econ="guide_gp_to_p_sub">항상 5,000 GP 유지 · 수수료 3% · Lv.10 기준 100만 GP = 970 P</div>
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">💎 마이월드 마정석 ↔ ONUT</div>
+              <strong class="font-mono text-cyan" style="font-size:1.02rem;">1 ONUT = 1 마정석</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">ONUT 브리지 · 마정석 → ONUT 수수료 3%</div>
             </div>
             <div
               style="padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.6); border:1px solid var(--border-subtle);">
-              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">🪙 P → GP 전환</div>
-              <strong class="font-mono text-gold" style="font-size:1.02rem;" data-econ="p_to_gp_formula">1 P = (1100 -
-                Lv×10) GP</strong>
-              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">충전한 P를 게임·대회용 GP로 즉시 전환</div>
+              <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:4px;">⛔ GP → USDT 출금</div>
+              <strong class="font-mono" style="font-size:1.02rem; color:#fca5a5;">지원하지 않음</strong>
+              <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:4px;">금고는 USDT → GP 충전 전용입니다</div>
             </div>
           </div>
         </div>
@@ -960,46 +930,43 @@
           <div class="card calc-panel">
             <div class="calc-input-group">
               <div class="calc-label-row">
-                <label for="ugpInput">보유 GP 잔액 <span class="text-gold" style="font-size:0.78rem;">(<span
-                      data-econ="min_gp_reserve">5,000 GP</span> 보유 의무)</span></label>
-                <span class="font-mono text-muted" style="font-size: 0.78rem;">P = <span
-                    data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></span>
+                <label for="ugpInput">충전할 USDT (opBNB)</label>
+                <span class="font-mono text-muted" style="font-size: 0.78rem;" data-econ="usdt_to_gp_exp">1 USDT = 1,000,000 GP + 100 EXP</span>
               </div>
               <div class="ugp-input-wrap">
-                <input type="number" id="ugpInput" value="5005000" min="5000" max="1000000000" step="100000" />
-                <span class="ugp-unit">GP</span>
+                <input type="number" id="ugpInput" value="10" min="0.01" max="1000000" step="1" />
+                <span class="ugp-unit">USDT</span>
               </div>
               <div class="quick-amounts">
-                <button class="quick-btn" data-ugp="1005000" type="button">100.5만 GP</button>
-                <button class="quick-btn" data-ugp="5005000" type="button">500.5만 GP</button>
-                <button class="quick-btn" data-ugp="10005000" type="button">1,000.5만 GP</button>
-                <button class="quick-btn" data-ugp="50005000" type="button">5,000.5만 GP</button>
+                <button class="quick-btn" data-ugp="1" type="button">1 USDT</button>
+                <button class="quick-btn" data-ugp="5" type="button">5 USDT</button>
+                <button class="quick-btn" data-ugp="10" type="button">10 USDT</button>
+                <button class="quick-btn" data-ugp="50" type="button">50 USDT</button>
               </div>
             </div>
 
             <div class="calc-label-row" style="margin-bottom: 10px;">
-              <span>회원 레벨 선택 (상한 없음)</span>
+              <span>현재 회원 레벨 선택 (EXP 진행도 확인)</span>
               <span class="text-gold font-mono" id="selectedLevelLabel">Lv.5</span>
             </div>
 
             <div class="level-selector-grid" id="levelSelectorGrid">
-              <!-- Generated by JS: Lv.1, 2, 3, 5, 10, 20, 30 -->
+              <!-- Generated by JS -->
             </div>
 
             <div class="calc-result-box">
               <div class="result-main">
-                <span style="color: var(--text-secondary); font-weight: 600;">지급 P / 예상 USDT</span>
-                <span class="result-usdt" id="calcUsdtOutput">250 P (0.0250 USDT)</span>
+                <span style="color: var(--text-secondary); font-weight: 600;">충전 GP / 보너스 EXP</span>
+                <span class="result-usdt" id="calcUsdtOutput">10,000,000 GP + 1,000 EXP</span>
               </div>
               <div class="result-meta-grid">
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">실제 교환 가능 GP</div>
-                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">100,000 GP</div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">충전 비율</div>
+                  <div class="font-mono" style="font-weight: 700;" id="calcRateOutput">× 1,000,000</div>
                 </div>
                 <div>
-                  <div style="color: var(--text-muted); font-size: 0.74rem;">레벨 교환 분모</div>
-                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">÷ 1,000 (1100-Lv×10)
-                  </div>
+                  <div style="color: var(--text-muted); font-size: 0.74rem;">다음 레벨 대비 EXP</div>
+                  <div class="font-mono text-gold" style="font-weight: 700;" id="calcBonusOutput">-</div>
                 </div>
                 <div>
                   <div style="color: var(--text-muted); font-size: 0.74rem;">다음 레벨 필요 EXP</div>
@@ -1009,22 +976,20 @@
             </div>
 
             <p id="calcMinNotice" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 14px;">
-              ※ GP 교환 후에도 항상 <strong>5,000 GP</strong>를 유지해야 하며, GP→P 수수료는 <strong>3%</strong>, P→USDT 출금은
-              <strong>Lv.1부터 최소 5,000 P</strong>(추가 출금 수수료 0%)입니다.
+              ※ 충전 보너스 EXP는 하루 최대 <strong data-econ="daily_deposit_exp_cap">2,000 EXP</strong>까지 지급되며, 충전한 GP는 USDT로 출금할 수 없습니다.
             </p>
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 14px;">레벨별 필요 EXP (2<sup>Lv</sup>×10,000) &amp; 1,000,000 GP 교환표</h3>
+            <h3 style="margin-bottom: 14px;">레벨별 필요 EXP (2<sup>Lv</sup>×10,000)</h3>
             <div style="overflow-x: auto;">
               <table class="rate-table">
                 <thead>
                   <tr>
                     <th>레벨</th>
                     <th>다음 레벨 EXP</th>
-                    <th>교환 분모</th>
-                    <th>100만 GP → P (1천P→USDT)</th>
-                    <th>USDT 출금</th>
+                    <th>충전 EXP로 환산</th>
+                    <th>DAO</th>
                   </tr>
                 </thead>
                 <tbody id="rateTableBody">
@@ -1052,10 +1017,10 @@
 
         <div class="hero-v3 treasury-vault-row">
           <div class="treasury-vault-copy">
-            <h3>보상 금고 · 출금과 충전</h3>
-            <p>게임에서 모은 GP는 P를 거쳐 USDT로 출금할 수 있고, USDT로 P를 충전할 수도 있습니다. 금고 잔액은 누구나 확인할 수 있도록 공개돼 있어요.</p>
+            <h3>보상 금고 · USDT → GP 충전</h3>
+            <p>금고에 USDT를 입금하면 GP와 레벨 EXP가 바로 충전됩니다. 금고는 충전 전용이며 GP를 USDT로 출금할 수는 없어요. 금고 잔액은 누구나 확인할 수 있도록 공개돼 있습니다.</p>
           </div>
-          <!-- ONETORIA On-Chain Vault (금고) : 출금 · 충전 진입점 -->
+          <!-- ONETORIA On-Chain Vault (금고) : 충전 전용 진입점 -->
           <div class="vault" id="heroVault" aria-label="ONETORIA opBNB USDT 금고">
             <div class="vault-body">
               <span class="vault-bolt b1"></span><span class="vault-bolt b2"></span>
@@ -1085,28 +1050,21 @@
                   </div>
                   <p class="vault-reserve-split font-mono" id="vaultReserveSplit"></p>
                   <div>
-                    <span class="vault-readout-label">내 금고 잔액</span>
+                    <span class="vault-readout-label">내 GP 잔액</span>
                     <strong class="vault-readout-value font-mono" id="vaultMyBalance">로그인 필요</strong>
                   </div>
                 </div>
               </div>
 
-              <div class="vault-actions">
-                <a href="./mypage.html?vault=withdraw#usdtWithdrawCard" class="vault-link vault-action is-withdraw"
-                  data-vault-action="withdraw">
-                  <span class="vault-action-title">USDT 출금</span>
-                  <span class="vault-action-sub" data-econ="vault_withdraw_sub">GP → P → USDT · Lv.1부터 (최소 5,000
-                    P)</span>
-                </a>
+              <div class="vault-actions" style="grid-template-columns:1fr;">
                 <a href="./mypage.html?vault=deposit#usdtDepositCard" class="vault-link vault-action is-deposit"
                   data-vault-action="deposit">
-                  <span class="vault-action-title">USDT 충전</span>
-                  <span class="vault-action-sub" data-econ="vault_deposit_sub">1 USDT = 1,000 P 자동 적립</span>
+                  <span class="vault-action-title">USDT → GP 충전</span>
+                  <span class="vault-action-sub" data-econ="vault_deposit_sub">1 USDT = 1,000,000 GP + 100 EXP 자동 적립</span>
                 </a>
               </div>
             </div>
-            <p class="vault-formula" data-econ="vault_formula">출금 환산: GP→P ⌊(GP−5,000)÷(1100−Lv×10)⌋ × 0.97 · P→USDT
-              P÷(1100−Lv×10) (Lv.1부터 · 최소 5,000 P)</p>
+            <p class="vault-formula" data-econ="vault_formula">충전 전용 금고 · 1 USDT = 1,000,000 GP + 100 EXP · GP → USDT 출금 없음</p>
           </div>
         </div>
 
@@ -1207,9 +1165,9 @@
               </div>
               <div class="contract-item deployed-contract-item">
                 <div class="deployed-contract-meta">
-                  <strong class="contract-name">P ↔ USDT Vault · OnetoriaPUsdtVault.sol</strong>
+                  <strong class="contract-name">USDT 충전 금고 · OnetoriaPUsdtVault.sol</strong>
                   <code class="deployed-contract-address">0x50b15285c20595DF6fE256FBEd55b4634AC3e54A</code>
-                  <span class="contract-role">P/USDT 환전 · 3-of-5 멀티시그 금고</span>
+                  <span class="contract-role">USDT → GP 충전 전용 (정책 21: 출금 폐쇄) · 3-of-5 멀티시그 금고</span>
                 </div>
                 <div class="deployed-contract-links">
                   <a href="https://github.com/chitokiser/ontoria/blob/main/contracts/OnetoriaPUsdtVault.sol"
@@ -1553,7 +1511,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
           <span class="section-badge cyan">ONETORIA PLATFORM FAQ</span>
           <h2 class="section-title">ONETORIA 플랫폼 <span class="gradient-text-gold">자주 묻는 질문 (FAQ)</span></h2>
           <p class="section-desc">
-            가입·게임 플레이·GP/P/USDT 충전 및 환전·유저 대회·DAO 거버넌스·온체인 보안까지 ONETORIA의 모든 이용 방법을 한눈에 확인하세요.
+            가입·게임 플레이·USDT 금고 충전·마이월드 전환·유저 대회·DAO 거버넌스·온체인 보안까지 ONETORIA의 모든 이용 방법을 한눈에 확인하세요.
           </p>
         </div>
 
@@ -1563,7 +1521,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <div class="faq-body">
               <p>
                 ONETORIA는 <strong>17종 웹 아케이드·3D 게임(F-22 도그파이트, 3D 탱크, HexGL 레이싱, 테트리스, 2048 등)</strong>을 하나의 통합 계정과
-                <strong>GP · P · USDT · EXP</strong> 통합 원장으로 연결한 opBNB 기반 글로벌 Web3 게임 플랫폼입니다.
+                <strong>GP · EXP</strong> 통합 원장과 opBNB USDT 충전 금고로 연결한 opBNB 기반 글로벌 Web3 게임 플랫폼입니다.
                 가입 즉시 <strong><span data-econ="signup_gp">5,000 GP</span> 기본 준비금</strong>이 지급되며, 친구 초대 성공 시 추천인에게
                 <strong data-econ="referral_combo">+5,000 EXP + 5,000 GP</strong>가 자동 적립됩니다.
               </p>
@@ -1571,68 +1529,50 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
           </details>
 
           <details class="faq-item" open>
-            <summary>Q2. GP · P · USDT 충전 및 환전 비율과 이용 방법은 어떻게 되나요?</summary>
+            <summary>Q2. GP 충전 및 전환 비율과 이용 방법은 어떻게 되나요?</summary>
             <div class="faq-body">
               <p>
-                마이페이지에서 <strong>양방향 즉시 교환·충전·출금</strong>을 모두 지원합니다.
+                마이페이지에서 <strong>금고 충전(USDT → GP)</strong>과 <strong>마이월드 골드 ↔ GP 전환</strong>을 지원합니다. P(교환 포인트)와 GP → USDT 출금은 정책 변경으로 종료되었습니다.
               </p>
               <table class="faq-table">
                 <thead>
                   <tr>
                     <th>구분</th>
-                    <th>교환 공식 / 비율</th>
+                    <th>비율</th>
                     <th>설명</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>💳 P 충전 (USDT → P)</strong></td>
-                    <td class="num text-emerald"><strong data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</strong>
-                    </td>
-                    <td>opBNB 메타마스크 입금 시 자동 충전 (순입금 기준 · 일 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span>)
-                    </td>
+                    <td><strong>💳 금고 충전 (USDT → GP)</strong></td>
+                    <td class="num text-emerald"><strong data-econ="usdt_to_gp_exp">1 USDT = 1,000,000 GP + 100 EXP</strong></td>
+                    <td>opBNB 메타마스크 입금 시 자동 충전 (보너스 EXP 일 최대 <span data-econ="daily_deposit_exp_cap">2,000 EXP</span>)</td>
                   </tr>
                   <tr>
-                    <td><strong>💵 USDT 출금 (P → USDT)</strong></td>
-                    <td class="num text-emerald"><strong data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</strong></td>
-                    <td><span data-econ="min_withdraw_level">Lv.1</span>부터 · 최소 <span data-econ="min_p_withdraw">5,000
-                        P</span> · 추가 출금 수수료 <span data-econ="p_withdraw_fee_pct">0%</span> · EIP-712 바우처로 opBNB 지갑 즉시
-                      수령</td>
+                    <td><strong>🗺️ 마이월드 골드 ↔ GP</strong></td>
+                    <td class="num text-gold"><strong>1 골드 = 1 GP</strong></td>
+                    <td>마이페이지에서 양방향 즉시 전환</td>
                   </tr>
                   <tr>
-                    <td><strong>🔄 GP → P 교환</strong></td>
-                    <td class="num text-cyan"><strong data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ ×
-                        0.97</strong></td>
-                    <td>항상 <span data-econ="min_gp_reserve">5,000 GP</span> 유지 · 수수료 <span
-                        data-econ="gp_to_p_fee_pct">3%</span> · 레벨 상승 시 분모 감소로 교환 효율 증가</td>
+                    <td><strong>💎 마정석 ↔ ONUT</strong></td>
+                    <td class="num text-cyan"><strong>1 ONUT = 1 마정석</strong></td>
+                    <td>ONUT 브리지 · 마정석 → ONUT 교환 시 수수료 3%</td>
                   </tr>
                   <tr>
-                    <td><strong>🪙 P → GP 충전</strong></td>
-                    <td class="num text-gold"><strong data-econ="p_to_gp_formula">1 P = (1100 - Lv×10) GP</strong></td>
-                    <td>충전한 P를 게임·유저 대회용 GP로 즉시 전환 (Lv.10: <span data-econ="lv10_1p_to_gp">1,000 GP</span>)</td>
+                    <td><strong>⛔ GP → USDT 출금</strong></td>
+                    <td class="num" style="color:#fca5a5;"><strong>지원 안 함</strong></td>
+                    <td>금고는 충전 전용입니다</td>
                   </tr>
                 </tbody>
               </table>
-              <div class="faq-highlight">
-                🛡️ <strong>충전 EXP 어뷰징 방지</strong>: USDT 충전 보너스 EXP(<code
-                  data-econ="usdt_deposit_exp">1 USDT = 100 EXP</code>)는 순입금(총 입금 − 총 출금) 증가분 기준으로 일 최대 <strong
-                  data-econ="daily_deposit_exp_cap">2,000 EXP</strong>까지 지급되며, 출금 후 24시간 내 재입금 시 보너스 EXP 지급이 제한됩니다.
-              </div>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>Q3. 레벨 10 유저가 열심히 플레이하면 하루에 얼마나 환전할 수 있나요?</summary>
+            <summary>Q3. 레벨 10 유저가 열심히 플레이하면 하루에 GP를 얼마나 벌 수 있나요?</summary>
             <div class="faq-body">
               <p>
-                ONETORIA는
-                <strong><code>GP→P: <span data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</span></code></strong>,
-                <strong><code>P→USDT 출금: <span data-econ="p_to_usdt_formula">P ÷ (1100 - Lv×10)</span></code></strong>
-                (추가 수수료 <span data-econ="p_withdraw_fee_pct">0%</span>),
-                <strong><code>USDT→P 충전: <span data-econ="usdt_to_p_exp">1 USDT = 1,000 P + 100 EXP</span></code></strong>
-                환율을 적용합니다.
-                <strong>Lv.10 기준 <code>1,000,000 GP = <span data-econ="lv10_1m_gp_to_p">970 P</span></code> ·
-                  <code>1,000 P = <span data-econ="lv10_1k_p_to_usdt">1.0000 USDT</span></code></strong>이며, 일반 게임은 일일
+                일반 게임은 일일일반 게임은 일일
                 회차에 따라 입장료가 <code data-econ="daily_entry_step_gp">50 GP</code> 단위로 증가하고 점수에 비례해 <strong>입장료의 최대 <span
                     data-econ="daily_reward_max_mult">10배</span> GP 보상</strong>을 지급합니다.
               </p>
@@ -1642,7 +1582,6 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                     <th>일일 플레이 기준 (Lv.10)</th>
                     <th class="num">총 입장료</th>
                     <th class="num">예상 순수익 GP</th>
-                    <th class="num">Lv.10 환전 (P / USDT)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1650,32 +1589,26 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                     <td>가벼운 집중 (15판 · 평균 85%)</td>
                     <td class="num">12,000 GP</td>
                     <td class="num text-gold">+39,536 GP</td>
-                    <td class="num text-emerald"><strong>197 P (≈ 0.19 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>꾸준한 플레이 (20판 · 평균 80%)</td>
                     <td class="num">21,000 GP</td>
                     <td class="num text-gold">+64,260 GP</td>
-                    <td class="num text-emerald"><strong>321 P (≈ 0.30 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>적극적 플레이 (30판 · 평균 85%)</td>
                     <td class="num">41,000 GP</td>
                     <td class="num text-gold">+135,090 GP</td>
-                    <td class="num text-emerald"><strong>675 P (≈ 0.64 USDT)</strong></td>
                   </tr>
                   <tr>
                     <td>하드코어 플레이 (38판+ · 고득점)</td>
                     <td class="num">57,000 GP</td>
                     <td class="num text-gold">+200,000 GP</td>
-                    <td class="num text-emerald"><strong>1,000 P (≈ 0.95 USDT)</strong></td>
                   </tr>
                 </tbody>
               </table>
               <div class="faq-highlight">
-                💡 <strong>최소 USDT 출금은 <span data-econ="min_withdraw_level">Lv.1</span>부터 <code
-                    data-econ="min_p_withdraw">5,000 P</code></strong> 이상 신청 가능하며, 추가 출금 수수료는 <strong
-                  data-econ="p_withdraw_fee_pct">0%</strong>입니다.
+                💡 모은 GP는 게임·유저 대회·마이월드(골드 1:1 전환)에서 사용하며, <strong>USDT로 출금되지는 않습니다</strong>.
               </div>
             </div>
           </details>
@@ -1691,7 +1624,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 참가비의 <strong>70% (<code data-econ="tournament_host_fee_gp">2,450 GP</code>)는 개설자에게 즉시 정산</strong>되고, 나머지
                 30% (<code data-econ="tournament_jp_fee_gp">1,050 GP</code>)는 공동 잭팟에 적립됩니다.
                 (손익분기점: 주간 <code>409회</code> 참여 / 일 약 59명 · 일 100명 참여 시 <strong
-                  data-econ="lv10_tourney_roi_full">+715,000 GP (Lv.10 ≈ 0.69 USDT/주)</strong>)
+                  data-econ="lv10_tourney_roi_full">+715,000 GP / 주</strong>)
               </p>
               <table class="faq-table">
                 <thead>
@@ -1699,7 +1632,6 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                     <th>일일 참여자 (주간 누적)</th>
                     <th class="num">개설자 총수익 (70%)</th>
                     <th class="num">예치금 차감 순수익</th>
-                    <th class="num">Lv.10 환전 (P / USDT/주)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1707,43 +1639,33 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                     <td>하루 95명 (주 665회)</td>
                     <td class="num">1,629,250 GP</td>
                     <td class="num text-gold">+629,250 GP</td>
-                    <td class="num text-emerald"><strong>3,146 P (2.99 USDT / 주)</strong></td>
                   </tr>
                   <tr>
                     <td><strong>하루 100명 (주 700회)</strong></td>
                     <td class="num"><strong>1,715,000 GP</strong></td>
                     <td class="num text-gold"><strong>+715,000 GP</strong></td>
-                    <td class="num text-emerald"><strong>3,575 P (3.40 USDT / 주)</strong></td>
                   </tr>
                   <tr>
                     <td>하루 105명 (주 735회)</td>
                     <td class="num">1,800,750 GP</td>
                     <td class="num text-gold">+800,750 GP</td>
-                    <td class="num text-emerald"><strong>4,003 P (3.80 USDT / 주)</strong></td>
                   </tr>
                 </tbody>
               </table>
               <div class="faq-highlight">
                 🏆 <strong>인플레이션 없는 폐쇄 루프 구조</strong>: 주간 700회 참여 시 참가비 총액 <code>2,450,000 GP</code>가 상위 10명 상금(74만 GP)
-                · 공동 잭팟(99.5만 GP) · 개설자 순수익(71.5만 GP = <strong>Lv.10 기준 약 3.40 USDT/주</strong>)으로 100% 투명하게 순환됩니다.
+                · 공동 잭팟(99.5만 GP) · 개설자 순수익(<strong>71.5만 GP</strong>)으로 100% 투명하게 순환됩니다.
               </div>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>Q5. 회원 레벨이 올라가면 수익률이 얼마나 높아지나요?</summary>
+            <summary>Q5. 회원 레벨이 올라가면 무엇이 좋아지나요?</summary>
             <div class="faq-body">
               <p>
-                <code>GP → P</code> 교환 공식은 <code
-                  data-econ="gp_to_p_formula">⌊(GP - 5,000) ÷ (1100 - Lv×10)⌋ × 0.97</code>으로, <strong>레벨이 오를수록 분모가 작아져
-                  교환 효율이 높아집니다</strong>.
-                현재 설정 기준 <strong>Lv.10은 <code>1,000,000 GP</code> → <code
-                    data-econ="lv10_1m_gp_to_p">970 P</code></strong>로 교환되며(수수료 <span
-                  data-econ="gp_to_p_fee_pct">3%</span>), <strong><code>1,000 P</code> → <code
-                    data-econ="lv10_1k_p_to_usdt">1.0000 USDT</code></strong>(추가 출금 수수료 <span
-                  data-econ="p_withdraw_fee_pct">0%</span>)로 정산됩니다.
-                게임·대회 플레이와 친구 초대(<code data-econ="referral_combo">+5,000 EXP + 5,000 GP</code>)로 꾸준히 레벨을 올릴수록 일반 플레이와 대회
-                유치 수익률이 함께 상승합니다.
+                레벨업에 필요한 EXP는 <code>2<sup>Lv</sup> × 10,000</code>입니다. 게임 플레이 · 오늘의 미션 · 친구 초대(<code data-econ="referral_combo">+5,000 EXP + 5,000 GP</code>) ·
+                금고 USDT 충전(<code data-econ="usdt_deposit_exp">1 USDT = 100 EXP</code>)으로 EXP를 모을 수 있으며,
+                <strong data-econ="dao_min_level_plus">Lv.2+</strong> 이상이면 커뮤니티 투표 등 DAO 활동에 참여할 수 있습니다.
               </p>
             </div>
           </details>
@@ -2201,7 +2123,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
                 </div>
               </div>
               <div class="onut-ct-row" role="row">
-                <div class="onut-ct-name"><strong>P · USDT Vault</strong><span>P → USDT 출금 멀티시그 금고</span></div>
+                <div class="onut-ct-name"><strong>USDT Vault</strong><span>USDT → GP 충전 전용 멀티시그 금고</span></div>
                 <code class="onut-ct-addr">0x50b15285c20595DF6fE256FBEd55b4634AC3e54A</code>
                 <div class="onut-ct-actions">
                   <button type="button" class="onut-copy"

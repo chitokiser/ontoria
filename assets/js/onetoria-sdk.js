@@ -151,7 +151,6 @@ export const ONETORIA = {
       currentEXP: Number(profile?.current_exp || 0),
       totalEXP: Number(profile?.total_exp || 0),
       gpBalance,
-      pBalance: Number(econ?.p_balance || 0),
       // Legacy aliases for compatibility
       availableUGP: gpBalance,
       totalEarnedUGP: Number(econ?.gp_total_earned ?? gpBalance)

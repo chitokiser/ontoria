@@ -71,7 +71,7 @@
       <div class="ad-kpis" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));">
         <div class="ad-kpi"><small>총 가입 회원</small><strong class="text-cyan" id="kUsers">0</strong></div>
         <div class="ad-kpi"><small>총 GP 유통량</small><strong class="text-gold" id="kGp">0 GP</strong></div>
-        <div class="ad-kpi"><small>총 P 잔액</small><strong id="kP">0 P</strong></div>
+        <div class="ad-kpi"><small>금고 누적 USDT 충전</small><strong class="text-emerald" id="kUsdtDep">0 USDT</strong></div>
         <div class="ad-kpi"><small>공동 잭팟 잔액</small><strong class="text-emerald" id="kJp">0 GP</strong></div>
         <div class="ad-kpi" style="border-color:var(--border-cyan);"><small>대회 에스크로 보관 중</small><strong class="text-cyan" id="kEscrow">0 GP</strong></div>
         <div class="ad-kpi" style="border-color:var(--border-gold);"><small>🏦 서버 몰수·보관 금고</small><strong class="text-gold" id="kTreasury">0 GP</strong></div>
@@ -140,9 +140,9 @@
         <div id="devAppsList"><div style="color:var(--text-muted);">불러오는 중...</div></div>
       </section>
 
-      <!-- USDT Withdrawal Orders -->
+      <!-- Vault USDT -> GP Deposits (정책 21: P·출금 폐쇄, 충전 전용) -->
       <section class="card" style="margin-bottom:20px;">
-        <h2 style="font-size:1.15rem; margin-bottom:14px;">💵 P → USDT 출금 정산 신청 관리</h2>
+        <h2 style="font-size:1.15rem; margin-bottom:14px;">💳 금고 USDT → GP 충전 내역 (최근 25건)</h2>
         <div id="ordersList"></div>
       </section>
 
@@ -191,7 +191,6 @@
               </div>
               <div class="mem-balances">
                 <span class="text-gold">GP: <strong>${Number(u.gp_balance || 0).toLocaleString()}</strong></span>
-                <span class="text-cyan">P: <strong>${Number(u.p_balance || 0).toLocaleString()}</strong></span>
                 <span style="color:#fde047;" title="마이월드 영지 골드 (캐릭터 골드: ${Number(u.mw_rpg_gold || 0).toLocaleString()})">🪙 골드: <strong>${Number(u.mw_gold_balance || 0).toLocaleString()}</strong></span>
                 <span style="color:#38bdf8;">💎 마정석: <strong>${Number(u.mw_magic_stone || 0).toLocaleString()}</strong></span>
                 ${Number(u.mw_level || 0) > 0 ? `<span style="color:#c4b5fd;">⚔️ MW Lv.${Number(u.mw_level)}</span>` : ""}
@@ -426,7 +425,7 @@
 
       document.getElementById("kUsers").textContent = `${Number(data.totalUsers || 0).toLocaleString()}명`;
       document.getElementById("kGp").textContent = `${Number(data.totalGpCirculation || 0).toLocaleString()} GP`;
-      document.getElementById("kP").textContent = `${Number(data.totalPCirculation || 0).toLocaleString()} P`;
+      document.getElementById("kUsdtDep").textContent = `${Number(data.totalUsdtDeposited || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })} USDT`;
       document.getElementById("kJp").textContent = `${Number(data.jackpotGp || 0).toLocaleString()} GP`;
       document.getElementById("kEscrow").textContent = `${Number(data.escrowLockedGp || 0).toLocaleString()} GP`;
       document.getElementById("kTreasury").textContent = `${Number(data.serverTreasuryGp || 0).toLocaleString()} GP`;
@@ -456,31 +455,18 @@
         });
       });
 
-      const orders = data.pendingOrders || [];
-      document.getElementById("ordersList").innerHTML = orders.length ? orders.map((o) => `
+      const deposits = data.recentDeposits || [];
+      document.getElementById("ordersList").innerHTML = deposits.length ? deposits.map((d) => `
         <div class="ad-row">
           <div>
-            <strong>${esc(o.nickname)} (${esc(o.email)})</strong> —
-            <span class="text-cyan font-mono">${Number(o.p_amount).toLocaleString()} P</span> →
-            <span class="text-emerald font-mono">${Number(o.net_usdt).toFixed(4)} USDT</span>
-            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(o.wallet_address)} · 상태: <strong>${esc(o.status)}</strong></div>
+            <strong>${esc(d.nickname)} (${esc(d.email)})</strong> —
+            <span class="text-emerald font-mono">${Number(d.usdt_amount).toLocaleString(undefined, { maximumFractionDigits: 6 })} USDT</span> →
+            <span class="text-gold font-mono">${d.credited_asset === "LEGACY_P" ? "(구 P 충전 · 소멸)" : `${Number(d.gp_credited || 0).toLocaleString()} GP`}</span>
+            <span class="text-cyan font-mono">+${Number(d.exp_credited || 0).toLocaleString()} EXP</span>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(d.sender_wallet)} · <a href="https://opbnbscan.com/tx/${esc(d.tx_hash)}" target="_blank" rel="noopener" class="text-cyan">${esc(String(d.tx_hash || "").slice(0, 14))}…</a> · ${esc(new Date(d.created_at).toLocaleString("ko-KR"))}</div>
           </div>
-          ${o.status === "PENDING" ? `
-            <div style="display:flex; gap:6px;">
-              <button class="btn btn-gold btn-sm proc-btn" data-id="${esc(o.id)}" data-act="APPROVE" type="button">승인(지급)</button>
-              <button class="btn btn-ghost btn-sm proc-btn" data-id="${esc(o.id)}" data-act="CANCEL" type="button">취소(복구)</button>
-            </div>
-          ` : `<span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);">${esc(o.status)}</span>`}
         </div>
-      `).join("") : `<div style="color:var(--text-muted);">출금 신청이 없습니다.</div>`;
-
-      document.querySelectorAll(".proc-btn").forEach((b) => {
-        b.addEventListener("click", async () => {
-          const { data: r } = await supabase.rpc("admin_process_exchange_order", { p_order_id: b.dataset.id, p_action: b.dataset.act, p_memo: "Admin processed" });
-          showToast(r?.ok ? `✅ 처리 완료 (${r.status})` : `❌ ${r?.error || "오류"}`);
-          loadAdmin();
-        });
-      });
+      `).join("") : `<div style="color:var(--text-muted);">금고 충전 내역이 없습니다.</div>`;
 
       const logs = data.auditLogs || [];
       document.getElementById("auditList").innerHTML = logs.length ? logs.map((l) => `

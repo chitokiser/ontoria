@@ -6,9 +6,6 @@ import { loadEconomyPolicy, getCachedEconomyPolicy, applyEconomyPolicyToDom } fr
    1. Constants & Fallback Seed Data (synced dynamically with economy_settings)
    ============================================================ */
 let econPolicy = getCachedEconomyPolicy();
-const levelDenom = (lv) => econPolicy.levelDenom(lv);
-const gpToNetP = (gp, lv = 1) => econPolicy.gpToNetP(gp, lv);
-const pToNetUsdt = (p, lv = 1) => econPolicy.pToNetUsdt(p, lv);
 const LEVEL_STEPS = [1, 2, 5, 10, 20, 50, 100];
 const getLevelPolicies = () =>
   LEVEL_STEPS.map((level) => ({ level, label: `Lv.${level}`, dao: level >= econPolicy.dao_min_level }));
@@ -158,33 +155,32 @@ function shortenAddress(addr) {
 }
 
 /* ============================================================
-   4. GP -> USDT Level Exchange Calculator
+   4. Vault Charge Calculator (USDT -> GP + EXP · 정책 21: P 폐쇄, 출금 없음)
    ============================================================ */
 function renderCalculatorTables() {
   const lvGrid = document.getElementById("levelSelectorGrid");
   const rateBody = document.getElementById("rateTableBody");
   if (!lvGrid || !rateBody) return;
   const policies = getLevelPolicies();
+  const expRate = Math.max(0, Number(econPolicy.usdt_deposit_exp_rate) || 0);
 
   lvGrid.innerHTML = policies.map((p) => `
     <button type="button" class="lv-btn ${p.level === selectedLevel ? "active" : ""}" data-level="${p.level}">
       <strong>Lv.${p.level}</strong>
-      <span>${p.level >= econPolicy.min_withdraw_level ? "출금 ✓" : "적립"}</span>
+      <span>${p.dao ? "DAO ✓" : "성장"}</span>
     </button>
   `).join("");
 
   rateBody.innerHTML = policies.map((p) => {
-    const denom = levelDenom(p.level);
-    const pPer1M = gpToNetP(1000000, p.level);
-    const usdtPer1k = pToNetUsdt(1000, p.level).toFixed(4);
-    const reqExp = p.level <= 10 ? requiredExpForNext(p.level).toLocaleString() : `2^${p.level}×10k`;
+    const need = requiredExpForNext(p.level);
+    const reqExp = p.level <= 10 ? need.toLocaleString() : `2^${p.level}×10k`;
+    const usdtEq = expRate > 0 && p.level <= 10 ? `≈ ${(need / expRate).toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT 충전분` : "-";
     return `
     <tr data-row-level="${p.level}" class="${p.level === selectedLevel ? "active-row" : ""}">
       <td class="font-display">Lv.${p.level}</td>
       <td class="font-mono">${reqExp}</td>
-      <td class="font-mono">÷${denom.toLocaleString()}</td>
-      <td class="font-mono text-emerald">${pPer1M.toLocaleString()} P (1천P→${usdtPer1k})</td>
-      <td><span class="bonus-pill">${p.level >= econPolicy.min_withdraw_level ? "가능" : `Lv.${econPolicy.min_withdraw_level}부터`}</span></td>
+      <td class="font-mono text-emerald">${usdtEq}</td>
+      <td><span class="bonus-pill">${p.dao ? "참여 가능" : `Lv.${econPolicy.dao_min_level}부터`}</span></td>
     </tr>
   `;
   }).join("");
@@ -216,36 +212,31 @@ function initCalculator() {
 }
 
 function updateCalculator() {
-  const gpBalance = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
+  const usdt = Math.max(0, Number(document.getElementById("ugpInput").value) || 0);
   const policies = getLevelPolicies();
   const policy = policies.find((p) => p.level === selectedLevel) || policies[0];
-  const denom = levelDenom(policy.level);
-  const minReserve = econPolicy.min_gp_reserve;
-  const minWithdraw = econPolicy.min_p_withdraw;
-  const minWithdrawLv = econPolicy.min_withdraw_level;
-  const exchangeableGp = Math.max(0, gpBalance - minReserve);
-  const pEarned = gpToNetP(exchangeableGp, policy.level);
-  const usdt = pToNetUsdt(pEarned, policy.level);
-  const nextExp = policy.level <= 10 ? `${requiredExpForNext(policy.level).toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
+  const gp = econPolicy.usdtToGp(usdt);
+  const expFull = econPolicy.usdtToExp(usdt);
+  const expCap = Math.max(0, Number(econPolicy.daily_deposit_exp_cap) || 0);
+  const exp = Math.min(expFull, expCap);
+  const need = requiredExpForNext(policy.level);
+  const nextExp = policy.level <= 10 ? `${need.toLocaleString()} EXP` : `2^${policy.level} × 10,000`;
 
   document.getElementById("selectedLevelLabel").textContent =
-    `Lv.${policy.level} ${policy.level >= minWithdrawLv ? "(USDT 출금 가능 ✓)" : `(Lv.${minWithdrawLv}부터 USDT 출금)`}`;
-  document.getElementById("calcUsdtOutput").textContent = `${pEarned.toLocaleString()} P (${usdt.toFixed(4)} USDT)`;
-  document.getElementById("calcRateOutput").textContent = `${exchangeableGp.toLocaleString()} GP`;
-  document.getElementById("calcBonusOutput").textContent = `÷ ${denom.toLocaleString()} (${econPolicy.gp_to_p_divisor}-Lv×10)`;
+    `Lv.${policy.level} ${policy.dao ? "(DAO 참여 가능 ✓)" : `(Lv.${econPolicy.dao_min_level}부터 DAO)`}`;
+  document.getElementById("calcUsdtOutput").textContent = `${gp.toLocaleString()} GP + ${exp.toLocaleString()} EXP`;
+  document.getElementById("calcRateOutput").textContent = `× ${Number(econPolicy.usdt_to_gp_rate).toLocaleString()}`;
+  document.getElementById("calcBonusOutput").textContent = policy.level <= 10 ? `${Math.min(100, (exp / need) * 100).toFixed(2)}%` : "-";
   document.getElementById("calcExtraUsdt").textContent = nextExp;
 
   const noticeEl = document.getElementById("calcMinNotice");
   if (noticeEl) {
-    if (gpBalance <= minReserve) {
-      noticeEl.style.color = "#fda4af";
-      noticeEl.innerHTML = `⚠️ 최소 <strong>${minReserve.toLocaleString()} GP</strong>는 반드시 남겨놓아야 합니다. ${minReserve.toLocaleString()} GP를 초과한 잔액부터 P로 교환 가능합니다.`;
-    } else if (pEarned < minWithdraw) {
+    if (expFull > expCap) {
       noticeEl.style.color = "var(--gold-light)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (USDT 출금은 Lv.${minWithdrawLv}부터 <strong>최소 ${minWithdraw.toLocaleString()} P</strong> 이상 신청 가능)`;
+      noticeEl.innerHTML = `⚠️ 충전 보너스 EXP는 하루 최대 <strong>${expCap.toLocaleString()} EXP</strong>까지 지급됩니다. (계산값 ${expFull.toLocaleString()} EXP) · GP는 전액 충전됩니다.`;
     } else {
       noticeEl.style.color = "var(--text-muted)";
-      noticeEl.innerHTML = `✅ 교환 가능 <strong>${exchangeableGp.toLocaleString()} GP</strong> → <strong>${pEarned.toLocaleString()} P</strong> (GP→P 수수료 ${econPolicy.gpFeePct()}) → <strong>${usdt.toFixed(4)} USDT</strong> (공식: P ÷ ${denom} · 추가 출금 수수료 ${econPolicy.pWithdrawFeePct()})`;
+      noticeEl.innerHTML = `✅ <strong>${usdt.toLocaleString()} USDT</strong> 입금 → <strong>${gp.toLocaleString()} GP</strong> + <strong>${exp.toLocaleString()} EXP</strong> · 충전한 GP는 USDT로 출금할 수 없습니다.`;
     }
   }
 
@@ -1005,11 +996,10 @@ async function updateVaultMyBalance(userId) {
     return;
   }
   try {
-    const { data } = await supabase.from("economy_accounts").select("p_balance, gp_balance").eq("user_id", userId).single();
-    const p = Number(data?.p_balance ?? 0);
-    const usdt = pToNetUsdt(p);
-    el.textContent = `${p.toLocaleString()} P ≈ ${usdt.toFixed(2)} USDT`;
-    el.title = `GP ${Number(data?.gp_balance ?? 0).toLocaleString()}`;
+    const { data } = await supabase.from("economy_accounts").select("gp_balance").eq("user_id", userId).single();
+    const gp = Number(data?.gp_balance ?? 0);
+    el.textContent = `${gp.toLocaleString()} GP`;
+    el.title = "금고는 USDT → GP 충전 전용입니다 (출금 없음)";
   } catch (_) {
     el.textContent = "-";
   }
@@ -1024,7 +1014,7 @@ function initVault() {
       // 새 탭/창 열기(ctrl·cmd·중간 클릭)는 브라우저 기본 동작 유지
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const href = link.getAttribute("href");
-      const label = link.dataset.vaultAction === "withdraw" ? "USDT 출금" : "USDT 충전";
+      const label = "USDT → GP 충전";
       e.preventDefault();
 
       // 로그인 전: 로그인 창을 띄우고, 로그인 완료 후 해당 금고 화면으로 자동 이동

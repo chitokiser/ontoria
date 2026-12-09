@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>마이페이지 | ONETORIA — GP · P · USDT 지갑 &amp; 추천인</title>
-  <meta name="description" content="ONETORIA 통합 계정 마이페이지 — 가입 즉시 5,000 GP 지급, GP→P 즉시 교환, opBNB USDT 출금 신청 및 친구 초대 QR 관리." />
+  <title>마이페이지 | ONETORIA — GP 지갑 &amp; 추천인</title>
+  <meta name="description" content="ONETORIA 통합 계정 마이페이지 — 가입 즉시 5,000 GP 지급, opBNB USDT 금고 충전(USDT→GP), 마이월드 골드↔GP 전환 및 친구 초대 QR 관리." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://onetoria.netlify.app/mypage.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ONETORIA" />
   <meta property="og:url" content="https://onetoria.netlify.app/mypage.html" />
-  <meta property="og:title" content="ONETORIA 마이페이지 — GP · P · USDT 통합 지갑" />
-  <meta property="og:description" content="가입 즉시 5,000 GP 지급! GP→P 교환과 opBNB USDT 출금, 추천인 보상을 한곳에서 관리하세요." />
+  <meta property="og:title" content="ONETORIA 마이페이지 — GP 통합 지갑" />
+  <meta property="og:description" content="가입 즉시 5,000 GP 지급! USDT 금고 충전, 마이월드 골드↔GP 전환, 추천인 보상을 한곳에서 관리하세요." />
   <meta property="og:image" content="https://onetoria.netlify.app/logo/onetoria_logo_1795838569874.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
@@ -106,7 +106,7 @@
         <img src="./logo/onetori-mascot.jpg" alt="원토리 - ONETORIA 마스코트" class="nav-logo-img" />
         <div class="nav-brand-text">
           <span class="nav-brand-name">ONETORIA</span>
-          <span class="nav-brand-sub">MY PAGE · GP → P → USDT</span>
+          <span class="nav-brand-sub">MY PAGE · GP WALLET</span>
         </div>
       </a>
       <div class="nav-actions">
@@ -123,7 +123,7 @@
     <section id="mpGuest" class="mp-card gold" style="display:none; text-align:center; padding: 48px 20px;">
       <h2 style="margin-bottom: 10px;">로그인이 필요합니다</h2>
       <p style="color: var(--text-secondary); margin-bottom: 22px;">
-        ONETORIA 통합 계정으로 로그인하면 가입 즉시 <strong data-econ="signup_gp">5,000 GP</strong>가 지급되며 GP → P → USDT 교환과 대회·DAO에 참여할 수 있습니다.
+        ONETORIA 통합 계정으로 로그인하면 가입 즉시 <strong data-econ="signup_gp">5,000 GP</strong>가 지급되며 USDT 금고 충전, 마이월드 골드↔GP 전환과 대회·DAO에 참여할 수 있습니다.
       </p>
       <a href="./index.html?login=1" class="btn btn-gold" id="mpGuestLoginBtn">메인 페이지에서 로그인 / 회원가입</a>
     </section>
@@ -215,7 +215,7 @@
             <div class="wl-line"><span>BNB (가스비)</span><strong class="font-mono" id="wlBnb">-</strong></div>
           </div>
           <div class="wl-box">
-            <div class="wl-label">ONETORIA 등록 수취 주소</div>
+            <div class="wl-label">ONETORIA 등록 지갑 주소</div>
             <div class="wl-addr font-mono" id="wlProfileAddr">미등록</div>
             <div class="wl-match" id="wlMatch"></div>
           </div>
@@ -239,37 +239,29 @@
         <div id="dailyMissionPanel"></div>
       </section>
 
-      <!-- 2. Economy Balances (GP / P / Locked P / Est USDT) -->
+      <!-- 2. Economy Balance (GP only · 정책 21: P 폐쇄) -->
       <section class="mp-card cyan">
         <div class="mp-sec-title">
-          <span>💎 ONETORIA 통합 지갑 (GP · P · USDT)</span>
-          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">충전: 1 USDT=1,000 P · 출금: 1,000 P=0.95 USDT</span>
+          <span>💎 ONETORIA 통합 지갑 (GP)</span>
+          <span class="font-mono text-cyan" style="font-size:0.78rem;" id="mpRateInfo">금고 충전: 1 USDT = 1,000,000 GP + 100 EXP</span>
         </div>
         <div class="mp-wallet-grid">
           <div class="mp-stat-box">
-            <small>보유 GP (최소 5,000 유지)</small>
+            <small>보유 GP</small>
             <strong class="text-gold" id="mpGpBal">5,000 GP</strong>
           </div>
           <div class="mp-stat-box">
-            <small>교환 가능 GP</small>
-            <strong id="mpExchGp">0 GP</strong>
-          </div>
-          <div class="mp-stat-box">
-            <small>보유 P (교환 포인트)</small>
-            <strong class="text-cyan" id="mpPBal">0 P</strong>
-          </div>
-          <div class="mp-stat-box">
-            <small>출금 대기 P / 예상 USDT</small>
-            <strong class="text-emerald" id="mpEstUsdt">0.0000 USDT</strong>
+            <small>누적 획득 GP</small>
+            <strong id="mpGpEarned">0 GP</strong>
           </div>
         </div>
         <div style="margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(4,8,18,0.62); border:1px solid var(--border-subtle); font-size:0.8rem;">
-          <div style="font-weight:700; color:var(--gold-light); margin-bottom:8px;">📊 ONETORIA 공식 교환비율 안내</div>
+          <div style="font-weight:700; color:var(--gold-light); margin-bottom:8px;">📊 ONETORIA 공식 전환 안내</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; color:var(--text-secondary);">
-            <div>💳 <strong>P 충전 (USDT → P)</strong>: <span class="font-mono text-emerald" id="guideUsdtToP">1 USDT = 1,000 P</span></div>
-            <div>💵 <strong>USDT 출금 (P → USDT)</strong>: <span class="font-mono text-emerald" id="guidePToUsdt">1,000 P = 0.95 USDT (수수료 5%)</span></div>
-            <div>🔄 <strong>GP → P 교환</strong>: <span class="font-mono text-cyan" id="guideGpToP">⌊GP × Lv ÷ 2,000⌋</span></div>
-            <div>🪙 <strong>P → GP 전환</strong>: <span class="font-mono text-gold" id="guidePToGp">1 P = 2,000 ÷ Lv GP</span></div>
+            <div>💳 <strong>금고 충전 (USDT → GP)</strong>: <span class="font-mono text-emerald" id="guideUsdtToGp">1 USDT = 1,000,000 GP + 100 EXP</span></div>
+            <div>🗺️ <strong>마이월드 골드 ↔ GP</strong>: <span class="font-mono text-gold">1 골드 = 1 GP (양방향)</span></div>
+            <div>💎 <strong>마이월드 마정석 ↔ ONUT</strong>: <a href="./index.html#onutStoneBridgePanel" class="font-mono text-cyan" style="text-decoration:underline;">1 ONUT = 1 마정석</a></div>
+            <div>⛔ <strong>GP → USDT 출금</strong>: <span class="font-mono" style="color:#fca5a5;">지원하지 않음</span></div>
           </div>
         </div>
       </section>
@@ -305,23 +297,23 @@
         <div class="form-feedback" id="mwGoldFeedback" style="margin-top:8px;"></div>
       </section>
 
-      <!-- 2.8. On-Chain USDT -> P Charge (opBNB Vault) -->
+      <!-- 2.8. On-Chain USDT -> GP Charge (opBNB Vault · 단방향) -->
       <section class="mp-card cyan" id="usdtDepositCard">
         <div class="mp-sec-title">
-          <span>💳 P 충전: opBNB USDT 입금 → P + EXP 자동 지급</span>
-          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToPRuleText">1 USDT = 1,000 P + 100 EXP · opBNB Mainnet</span>
+          <span>💳 금고 충전: opBNB USDT 입금 → GP + EXP 자동 지급</span>
+          <span class="font-mono text-emerald" style="font-size:0.78rem;" id="usdtToGpRuleText">1 USDT = 1,000,000 GP + 100 EXP · opBNB Mainnet</span>
         </div>
         <p style="font-size:0.8rem; color:var(--text-secondary); margin:0 0 12px; line-height:1.55;">
           메타마스크(opBNB Mainnet)에서 공식 금고 컨트랙트(
           <a href="https://opbnbscan.com/address/0x50b15285c20595DF6fE256FBEd55b4634AC3e54A" target="_blank" rel="noopener" class="font-mono text-cyan" style="text-decoration:underline;">0x50b1...e54A</a>
-          )의 <code>depositUsdtForP</code>를 호출하면 <strong>P와 보너스 EXP(<code data-econ="usdt_deposit_exp">1 USDT = 100 EXP</code>)가 즉시 지급</strong>됩니다.<br />
-          <span style="font-size:0.74rem; color:var(--text-muted);">🛡️ 어뷰징 방지: 보너스 EXP는 순입금(총 입금 − 총 출금) 증가분 기준으로 일 최대 <strong data-econ="daily_deposit_exp_cap">2,000 EXP</strong>까지 지급되며, 출금 후 24시간 내 재입금 시 EXP 지급이 제한됩니다.</span>
+          )에 USDT를 입금하면 <strong>GP와 보너스 EXP(<code data-econ="usdt_deposit_exp">1 USDT = 100 EXP</code>)가 즉시 지급</strong>됩니다.<br />
+          <span style="font-size:0.74rem; color:var(--text-muted);">⛔ 금고는 충전 전용입니다. GP를 USDT로 출금할 수 없습니다. · 보너스 EXP는 일 최대 <strong data-econ="daily_deposit_exp_cap">2,000 EXP</strong>까지 지급됩니다.</span>
         </p>
         <div class="wl-inline" data-wl-inline>🔗 입금할 지갑: <strong>지갑 미연결</strong></div>
         <form id="usdtDepositForm" class="mp-inline-2">
           <div class="form-group" style="margin-bottom:0;">
             <label for="usdtDepositInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <span>충전할 USDT (예상: <strong id="usdtDepositPreview" class="text-emerald">1,000 P + 100 EXP</strong>)</span>
+              <span>충전할 USDT (예상: <strong id="usdtDepositPreview" class="text-emerald">1,000,000 GP + 100 EXP</strong>)</span>
               <span style="display:inline-flex; gap:4px;">
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="0.5" style="padding:2px 7px; font-size:0.68rem;">0.5</button>
                 <button type="button" class="btn btn-ghost btn-sm usdt-quick-btn" data-amt="1" style="padding:2px 7px; font-size:0.68rem;">1</button>
@@ -331,98 +323,9 @@
             </label>
             <input class="form-control font-mono" id="usdtDepositInput" type="number" min="0.01" step="0.01" value="1" placeholder="예: 1.0" required />
           </div>
-          <button class="btn btn-gold" type="submit" id="usdtDepositBtn">🦊 USDT 입금하고 P 충전</button>
+          <button class="btn btn-gold" type="submit" id="usdtDepositBtn">🦊 USDT 입금하고 GP 충전</button>
         </form>
         <div class="form-feedback" id="usdtDepositFeedback"></div>
-      </section>
-
-      <!-- 3. Step 1: GP <-> P Instant Swap (2-Column Fintech Grid) -->
-      <section class="mp-card">
-        <div class="mp-sec-title" style="margin-bottom:14px;">
-          <span>🔄 1단계: GP ↔ P 양방향 즉시 교환</span>
-          <span class="font-mono text-cyan" style="font-size:0.76rem;">가스비 0원 · 원장 즉시 반영</span>
-        </div>
-        <div class="mp-swap-grid">
-          <div class="mp-swap-pane cyan-edge">
-            <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:0.96rem; color:#f8fafc;">🟡 GP → 🔵 P 교환</strong>
-                <span class="font-mono" style="font-size:0.72rem; color:var(--cyan);" id="gpToPRuleText">공식: ⌊교환GP ÷ (1100 - 레벨×10)⌋ (5,000 GP 유지 의무)</span>
-              </div>
-              <form id="gpToPForm" style="display:flex; flex-direction:column; gap:10px;">
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="gpToPInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span>교환할 GP (예상: <strong id="gpToPPreview" class="text-cyan">0 P</strong>)</span>
-                    <span style="display:inline-flex; gap:4px;">
-                      <button type="button" class="btn btn-ghost btn-sm gp2p-pct-btn" data-pct="0.25" style="padding:2px 7px; font-size:0.68rem;">25%</button>
-                      <button type="button" class="btn btn-ghost btn-sm gp2p-pct-btn" data-pct="0.5" style="padding:2px 7px; font-size:0.68rem;">50%</button>
-                      <button type="button" class="btn btn-cyan-outline btn-sm gp2p-pct-btn" data-pct="1" style="padding:2px 7px; font-size:0.68rem;">MAX</button>
-                    </span>
-                  </label>
-                  <input class="form-control font-mono" id="gpToPInput" type="number" min="1" step="1" placeholder="교환할 GP 입력" required />
-                </div>
-                <button class="btn btn-cyan-outline" type="submit" id="gpToPBtn" style="width:100%;">GP → P 즉시 교환</button>
-                <button class="btn btn-gold" type="button" id="gpToPAllBtn" style="width:100%;">⚡ 보유 GP 전부 P로 교환</button>
-                <div id="gpToPAllHint" style="font-size:0.74rem; color:var(--text-muted); text-align:center;"><span data-econ="min_gp_reserve">5,000 GP</span> 유지 의무분을 제외한 교환 가능 GP를 한 번에 교환합니다</div>
-                <div id="gpToPPoolNote" style="display:none; font-size:0.74rem; color:var(--gold-light); line-height:1.5; padding:8px 10px; border-radius:10px; background:rgba(245,197,66,0.07); border:1px solid rgba(245,197,66,0.25);"></div>
-              </form>
-              <div class="form-feedback" id="gpToPFeedback"></div>
-            </div>
-          </div>
-
-          <div class="mp-swap-pane gold-edge">
-            <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:0.96rem; color:#f8fafc;">🔵 P → 🟡 GP 충전 (게임·대회용)</strong>
-                <span class="font-mono" style="font-size:0.72rem; color:var(--gold-light);" id="pToGpRuleText">1 P = (1100 - 레벨×10) GP</span>
-              </div>
-              <form id="pToGpForm" style="display:flex; flex-direction:column; gap:10px;">
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="pToGpInput" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span>충전할 P (예상: <strong id="pToGpPreview" class="text-gold">0 GP</strong>)</span>
-                    <span style="display:inline-flex; gap:4px;">
-                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="100" style="padding:2px 7px; font-size:0.68rem;">100 P</button>
-                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="500" style="padding:2px 7px; font-size:0.68rem;">500 P</button>
-                      <button type="button" class="btn btn-ghost btn-sm p2gp-quick-btn" data-p="1000" style="padding:2px 7px; font-size:0.68rem;">1,000 P</button>
-                      <button type="button" class="btn btn-cyan-outline btn-sm p2gp-quick-btn" data-p="MAX" style="padding:2px 7px; font-size:0.68rem;">MAX</button>
-                    </span>
-                  </label>
-                  <input class="form-control font-mono" id="pToGpInput" type="number" min="1" step="10" placeholder="GP로 충전할 P 입력" required />
-                </div>
-                <button class="btn btn-gold" type="submit" id="pToGpBtn" style="width:100%;">🪙 P로 GP 즉시 충전</button>
-                <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">🛡️ 충전한 GP를 나중에 다시 P로 바꾸면, 레벨이 올라도 충전에 쓴 P까지만 돌려받습니다 (게임에 쓰면 그만큼 일반 GP로 전환).</div>
-              </form>
-              <div class="form-feedback" id="pToGpFeedback"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Step 2: P -> USDT Withdrawal -->
-      <section class="mp-card" id="usdtWithdrawCard">
-        <div class="mp-sec-title">
-          <span>💵 2단계: P → USDT 출금 정산 신청 (opBNB)</span>
-          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" id="pToUsdtRuleText">Lv.1부터 · 최소 5,000 P · P ÷ (1100 - 레벨×10) USDT</span>
-        </div>
-        <div class="wl-inline" data-wl-inline>🔗 연결된 지갑: <strong>지갑 미연결</strong></div>
-        <form id="pToUsdtForm" class="mp-inline-form">
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="pWithdrawInput">신청 P 수량 (예상: <strong id="pWithdrawPreview" class="text-emerald">0.0000 USDT</strong>)</label>
-            <input class="form-control font-mono" id="pWithdrawInput" type="number" min="5000" step="1" placeholder="예: 5000" required />
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="pWalletAddr">수취 opBNB 지갑 주소</label>
-            <input class="form-control font-mono" id="pWalletAddr" type="text" placeholder="0x..." required />
-            <button type="button" class="smart-chip" id="pWalletUseConnected" style="margin-top:6px; display:none;">🔗 연결된 지갑 주소 사용</button>
-          </div>
-          <button class="btn btn-gold" type="submit" id="pWithdrawBtn">USDT 출금 신청</button>
-        </form>
-        <div class="form-feedback" id="pWithdrawFeedback"></div>
-
-        <h3 style="font-size:0.92rem; margin: 18px 0 10px; color: var(--text-secondary);">USDT 출금 정산 내역</h3>
-        <div class="mp-list" id="mpOrderList">
-          <div style="color:var(--text-muted); font-size:0.84rem;">출금 신청 내역이 없습니다.</div>
-        </div>
       </section>
 
       <!-- 5. Referral Network -->
@@ -468,7 +371,7 @@
       <!-- 6. Economy Ledger & Game History -->
       <section class="mp-card">
         <div class="mp-sec-title">
-          <span>📜 GP · P · USDT 원장 거래 내역</span>
+          <span>📜 GP 원장 거래 내역</span>
           <span class="font-mono" style="font-size:0.76rem; color:var(--text-muted);">최근 25건</span>
         </div>
         <div class="mp-list" id="mpLedgerList">
@@ -487,19 +390,10 @@
     let currentUser = null;
     let currentProfile = null;
     let currentLevel = 1;
-    let currentPBalance = 0;
     let currentGpBalance = 0;
-    let p2gpPoolGp = 0; // P에서 충전한 GP (레벨업 차익 방지 풀)
-    let p2gpPoolP = 0;
-    let usdtToPRate = 1000;
-    let gpToPFeeBps = 300; // GP -> P 교환 수수료 3%
-    let pWithdrawFeeBps = 0; // P -> USDT 추가 출금 수수료 0% (공식 P ÷ (1100 - 레벨×10) 그대로 지급)
+    let usdtToGpRate = 1000000;
     let usdtDepositExpRate = 100;
-    let gpDivisor = 1100;
-    let pDivisor = 1100;
     let minGpReserve = 5000;
-    let minPWithdraw = 5000;
-    let minWithdrawLevel = 1;
     let daoMinLevel = 2;
     let referralExpBonus = 5000;
     let toastTimer = null;
@@ -511,12 +405,6 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
     };
-    // 새 교환 공식 분모: gpDivisor - (레벨 × 10) (안전 하한 100)
-    const levelDenom = (lv = currentLevel) => Math.max(100, gpDivisor - Math.max(1, Number(lv || 1)) * 10);
-    // P -> USDT 순수령액: P / (1100 - 레벨×10) × (1 - 수수료), 서버 request_p_to_usdt 와 동일 계산
-    const netUsdtFromP = (p, lv = currentLevel) => Math.trunc((Number(p) || 0) / levelDenom(lv) * (10000 - pWithdrawFeeBps) / 10000 * 1e6) / 1e6;
-    const feePctLabel = () => `${(pWithdrawFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
-    const gpFeePctLabel = () => `${(gpToPFeeBps / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
 
@@ -526,18 +414,17 @@
     let vaultFocusDone = false;
     const VAULT_TARGET_INPUTS = {
       usdtDepositCard: "usdtDepositInput",
-      usdtWithdrawCard: "pWithdrawInput",
-      gpToPForm: "gpToPInput",
-      pToUsdtForm: "pWithdrawInput",
-      pToGpForm: "pToGpInput",
+      myworldGoldCard: "mwGoldToGpInput",
       dailyMissionCard: ""
     };
-    function focusVaultTarget({ pBal = 0, exchGp = 0 } = {}) {
+    function focusVaultTarget() {
       vaultFocusDone = true;
       const params = new URLSearchParams(location.search);
       const action = params.get("vault");
       let id = decodeURIComponent((location.hash || "").slice(1));
-      if (!id && action === "withdraw") id = "usdtWithdrawCard";
+      // 정책 21: 출금(P → USDT) 폐쇄 → 옛 출금·P 교환 링크는 금고 충전 카드로 안내
+      const legacyWithdrawLink = action === "withdraw" || ["usdtWithdrawCard", "pToUsdtForm", "gpToPForm", "pToGpForm"].includes(id);
+      if (legacyWithdrawLink) id = "usdtDepositCard";
       if (!id && action === "deposit") id = "usdtDepositCard";
       if (!id) return;
       const target = document.getElementById(id);
@@ -554,54 +441,19 @@
         if (input && !input.disabled) setTimeout(() => input.focus({ preventScroll: true }), 500);
       });
 
-      if (id === "usdtWithdrawCard" || id === "pToUsdtForm") {
-        const fb = document.getElementById("pWithdrawFeedback");
-        if (currentLevel < minWithdrawLevel && fb) {
-          // 레벨 제한 안내는 applyWithdrawLevelGate 가 표시
-        } else if (pBal < minPWithdraw && fb) {
-          fb.className = "form-feedback show error";
-          fb.innerHTML = exchGp > 0
-            ? `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. <a href="#gpToPForm" class="text-cyan" style="text-decoration:underline;">먼저 GP → P 교환하기 ↑</a>`
-            : `보유 P(${pBal.toLocaleString()} P)가 최소 출금 ${minPWithdraw.toLocaleString()} P보다 적습니다. 게임으로 GP를 모은 뒤 P로 교환하거나 USDT로 충전하세요.`;
-        }
-      }
-      if (id.startsWith("usdt")) showToast(id.startsWith("usdtDeposit") ? "💳 금고 충전 화면입니다" : "💵 금고 출금 화면입니다");
-    }
-
-    // P -> USDT 출금 레벨 제한 (기본 Lv.2 이상, 관리자 설정 min_withdraw_level)
-    function applyWithdrawLevelGate(curExp = 0) {
-      const locked = currentLevel < minWithdrawLevel;
-      const btn = document.getElementById("pWithdrawBtn");
-      const fb = document.getElementById("pWithdrawFeedback");
-      btn.disabled = locked;
-      btn.textContent = locked ? `🔒 Lv.${minWithdrawLevel}부터 출금 가능` : "USDT 출금 신청";
-      document.getElementById("pWithdrawInput").disabled = locked;
-      if (locked) {
-        // 현재 레벨에서 목표 레벨까지 필요한 EXP (레벨업 필요 EXP = 2^Lv × 10,000)
-        let need = 0;
-        for (let lv = currentLevel; lv < minWithdrawLevel; lv++) need += Math.pow(2, lv) * 10000;
-        need = Math.max(0, need - Number(curExp || 0));
-        fb.className = "form-feedback show error";
-        fb.innerHTML = `🔒 <strong>P → USDT 출금은 Lv.${minWithdrawLevel} 이상부터</strong> 가능합니다. (현재 Lv.${currentLevel} · Lv.${minWithdrawLevel}까지 <strong>${Math.ceil(need).toLocaleString()} EXP</strong> 남음)<br />` +
-          `게임 플레이 · 오늘의 미션 · 친구 초대(+${referralExpBonus.toLocaleString()} EXP) · USDT 충전(1 USDT = ${usdtDepositExpRate.toLocaleString()} EXP)으로 EXP를 올릴 수 있어요. 모은 P는 그대로 보관되며 <a href="#pToGpForm" class="text-cyan" style="text-decoration:underline;">GP로 전환</a>해 사용할 수도 있습니다.`;
-      } else if (fb.innerHTML.includes("이상부터</strong>")) {
-        fb.className = "form-feedback";
-        fb.textContent = "";
+      if (legacyWithdrawLink) {
+        showToast("⛔ GP → USDT 출금은 종료되었습니다 · 금고는 USDT → GP 충전 전용입니다");
+      } else if (id === "usdtDepositCard") {
+        showToast("💳 금고 충전 화면입니다");
       }
     }
 
     async function loadMyPage() {
       if (!isConfigured || !supabase) return;
       const pol = await loadEconomyPolicy({ force: true });
-      usdtToPRate = pol.usdt_to_p_rate;
-      gpToPFeeBps = pol.gp_to_p_fee_bps;
-      pWithdrawFeeBps = pol.p_withdraw_fee_bps;
+      usdtToGpRate = pol.usdt_to_gp_rate;
       usdtDepositExpRate = pol.usdt_deposit_exp_rate;
-      gpDivisor = pol.gp_to_p_divisor;
-      pDivisor = pol.p_to_usdt_divisor;
       minGpReserve = pol.min_gp_reserve;
-      minPWithdraw = pol.min_p_withdraw;
-      minWithdrawLevel = pol.min_withdraw_level;
       daoMinLevel = pol.dao_min_level;
       referralExpBonus = pol.referral_exp_bonus;
       applyEconomyPolicyToDom(pol);
@@ -663,7 +515,6 @@
       const nickInput = document.getElementById("mpEditNick");
       nickInput.value = profile.nickname || "";
       document.getElementById("mpEditWallet").value = profile.wallet_address || "";
-      if (profile.wallet_address) document.getElementById("pWalletAddr").value = profile.wallet_address;
 
       const cooldown = getNickCooldownInfo(profile);
       const nickHint = document.getElementById("mpNickHint");
@@ -680,48 +531,28 @@
       }
 
       const gpBal = Number(econ?.gp_balance ?? minGpReserve);
-      const exchGp = Math.max(0, gpBal - minGpReserve);
+      const gpEarned = Number(econ?.gp_total_earned ?? gpBal);
       currentGpBalance = gpBal;
-      p2gpPoolGp = Math.max(0, Number(econ?.p2gp_pool_gp || 0));
-      p2gpPoolP = Math.max(0, Number(econ?.p2gp_pool_p || 0));
-      updateGpToPAllButton();
-      const pBal = Number(econ?.p_balance ?? 0);
-      currentPBalance = pBal;
-      const pLocked = Number(econ?.p_locked ?? 0);
-      const estUsdt = netUsdtFromP(pBal);
 
-      const curDenom = levelDenom(currentLevel);
-      const p1mNet = Math.floor(Math.floor(1000000 / curDenom) * (10000 - gpToPFeeBps) / 10000);
-      document.getElementById("mpRateInfo").textContent = `충전: 1 USDT=${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP) · Lv.${currentLevel}: GP→P(÷${curDenom} · 수수료 ${gpFeePctLabel()}) · P→USDT(÷${curDenom} · 추가 수수료 ${feePctLabel()})`;
-      document.getElementById("gpToPRuleText").textContent = `공식: ⌊GP ÷ (${gpDivisor}-Lv×10)⌋ × ${((10000 - gpToPFeeBps) / 100).toFixed(0)}% (Lv.${currentLevel} ÷${curDenom} · 수수료 ${gpFeePctLabel()} · ${minGpReserve.toLocaleString()} GP 유지)`;
-      document.getElementById("pToGpRuleText").textContent = `Lv.${currentLevel}: 1 P = ${curDenom.toLocaleString()} GP`;
-      document.getElementById("usdtToPRuleText").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P + ${usdtDepositExpRate} EXP · opBNB Mainnet`;
-      document.getElementById("pToUsdtRuleText").textContent = `Lv.${minWithdrawLevel}+ · 최소 ${minPWithdraw.toLocaleString()} P · 공식: P ÷ (${gpDivisor}-Lv×10) = Lv.${currentLevel} 기준 1,000 P당 ${netUsdtFromP(1000).toFixed(4)} USDT (추가 수수료 ${feePctLabel()})`;
-      document.getElementById("guideUsdtToP").textContent = `1 USDT = ${usdtToPRate.toLocaleString()} P (+${usdtDepositExpRate} EXP)`;
-      document.getElementById("guidePToUsdt").textContent = `공식: P ÷ (${gpDivisor}-Lv×10) · 추가 수수료 ${feePctLabel()} (Lv.${currentLevel}: 1,000 P = ${netUsdtFromP(1000).toFixed(4)} USDT)`;
-      document.getElementById("guideGpToP").textContent = `공식: ⌊GP ÷ (${gpDivisor}-Lv×10)⌋ × ${((10000 - gpToPFeeBps) / 100).toFixed(0)}% (수수료 ${gpFeePctLabel()} · Lv.${currentLevel}: 100만 GP = ${p1mNet.toLocaleString()} P)`;
-      document.getElementById("guidePToGp").textContent = `1 P = (${gpDivisor}-Lv×10) GP (Lv.${currentLevel}: ${curDenom.toLocaleString()} GP)`;
-      document.getElementById("pWithdrawInput").min = String(minPWithdraw);
-      applyWithdrawLevelGate(curExp);
-      const uAmtInit = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(uAmtInit * usdtToPRate).toLocaleString()} P + ${Math.floor(uAmtInit * usdtDepositExpRate).toLocaleString()} EXP`;
+      const depRule = `1 USDT = ${usdtToGpRate.toLocaleString()} GP + ${usdtDepositExpRate.toLocaleString()} EXP`;
+      document.getElementById("mpRateInfo").textContent = `금고 충전: ${depRule} · GP → USDT 출금 없음`;
+      document.getElementById("usdtToGpRuleText").textContent = `${depRule} · opBNB Mainnet`;
+      document.getElementById("guideUsdtToGp").textContent = depRule;
+      updateUsdtDepositPreview();
 
       document.getElementById("mpGpBal").textContent = `${gpBal.toLocaleString()} GP`;
+      document.getElementById("mpGpEarned").textContent = `${gpEarned.toLocaleString()} GP`;
       loadMyWorldGoldPanel();
-      document.getElementById("mpExchGp").textContent = `${exchGp.toLocaleString()} GP`;
-      document.getElementById("mpPBal").textContent = `${pBal.toLocaleString()} P`;
-      document.getElementById("mpEstUsdt").textContent = `${estUsdt.toFixed(4)} USDT` + (pLocked > 0 ? ` (잠금 ${pLocked.toLocaleString()} P)` : "");
       smartRefresh();
       syncWalletState();
-      if (shouldFocusVault) focusVaultTarget({ pBal, exchGp });
+      if (shouldFocusVault) focusVaultTarget();
 
       document.getElementById("mpMyRefCode").textContent = profile.referral_code || "-";
       document.getElementById("mpMyMentor").textContent = profile.referrer_code_used || "bestwinner167@gmail.com";
       renderInviteQr(profile.referral_code || "");
 
-      const [{ data: mentees }, { data: orders }, { data: ledger }] = await Promise.all([
+      const [{ data: mentees }, { data: ledger }] = await Promise.all([
         supabase.rpc("get_my_referrals"),
-        supabase.from("exchange_orders").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(15),
         supabase.from("economy_transactions").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(25)
       ]);
 
@@ -730,27 +561,6 @@
       document.getElementById("mpMenteeList").innerHTML = mList.length
         ? mList.map((m) => `<div class="mp-row"><strong>${esc(m.nickname)}</strong><span class="mp-badge">Lv.${Number(m.level || 1)} · ${Number(m.total_exp || 0).toLocaleString()} EXP</span><span style="color:var(--text-muted); font-size:0.76rem;">${fmtDate(m.created_at)}</span></div>`).join("")
         : `<div style="color:var(--text-muted); font-size:0.84rem;">아직 초대한 회원이 없습니다.</div>`;
-
-      const oList = Array.isArray(orders) ? orders : [];
-      document.getElementById("mpOrderList").innerHTML = oList.length
-        ? oList.map((o) => `
-          <div class="mp-row">
-            <div>
-              <strong class="font-mono text-cyan">${Number(o.p_amount).toLocaleString()} P</strong> →
-              <strong class="font-mono text-emerald">${Number(o.net_usdt).toFixed(4)} USDT</strong>
-              <div style="font-size:0.74rem; color:var(--text-muted);">${esc(o.wallet_address.slice(0, 14))}... · ${fmtDate(o.created_at)}</div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              ${o.status === "PENDING" ? `<button type="button" class="btn btn-gold btn-sm js-claim-usdt-btn" data-oid="${esc(o.id)}" data-wallet="${esc(o.wallet_address)}" data-usdt="${Number(o.net_usdt).toFixed(4)}" style="padding:5px 10px; font-size:0.74rem;">⚡ 지갑 즉시 수령</button>` : ""}
-              <span class="mp-badge ${o.status === 'PAID' ? 'plus' : o.status === 'CANCELLED' ? 'minus' : 'pending'}">${esc(o.status)}</span>
-            </div>
-          </div>
-        `).join("")
-        : `<div style="color:var(--text-muted); font-size:0.84rem;">출금 신청 내역이 없습니다.</div>`;
-
-      document.querySelectorAll(".js-claim-usdt-btn").forEach((btn) => {
-        btn.addEventListener("click", () => handleOnchainClaim(btn));
-      });
 
       const lList = Array.isArray(ledger) ? ledger : [];
       document.getElementById("mpLedgerList").innerHTML = lList.length
@@ -773,150 +583,12 @@
         : `<div style="color:var(--text-muted); font-size:0.84rem;">거래 내역이 없습니다.</div>`;
     }
 
-    document.getElementById("gpToPInput").addEventListener("input", (e) => {
-      const gp = Math.max(0, Number(e.target.value) || 0);
-      const pv = previewPFromGp(gp);
-      document.getElementById("gpToPPreview").textContent = `${pv.pOut.toLocaleString()} P (출금 시 ${netUsdtFromP(pv.pOut).toFixed(4)} USDT)`;
-    });
-
-    // 전부 교환: 5,000 GP 유지분 제외 · 소수점 아래로 버려지는 GP 없이 같은 P를 받는 최소 GP만 사용
-    // 서버 exchange_gp_to_p 와 동일 계산: P = floor(floor(GP / (1100 - 레벨×10)) × (1 - 수수료 3%))
-    function previewPFromGp(gp) {
-      const denom = levelDenom(currentLevel);
-      const g = Math.max(0, Math.floor(gp));
-      let fromPool = 0;
-      let usePool = 0;
-      if (p2gpPoolGp > 0) {
-        usePool = Math.min(g, p2gpPoolGp);
-        const poolPUsed = (p2gpPoolP * usePool) / p2gpPoolGp;
-        fromPool = Math.min(Math.floor(usePool / denom), Math.floor(poolPUsed + 1e-9));
-      }
-      const fromFree = Math.floor((g - usePool) / denom);
-      const grossP = fromPool + fromFree;
-      const pOut = Math.floor((grossP * (10000 - gpToPFeeBps)) / 10000);
-      return { pOut, grossP, feeP: Math.max(0, grossP - pOut), usePool, fromPool, fromFree };
-    }
-
-    function maxExchangePlan(ratio = 1) {
-      const exchangeable = Math.max(0, currentGpBalance - 5000);
-      const target = Math.floor(exchangeable * ratio);
-      const denom = levelDenom(currentLevel);
-      if (p2gpPoolGp > 0) {
-        const pv = previewPFromGp(target);
-        return { exchangeable, pOut: pv.pOut, gpNeeded: pv.pOut > 0 ? target : 0 };
-      }
-      const grossP = Math.floor(target / denom);
-      const pOut = Math.floor((grossP * (10000 - gpToPFeeBps)) / 10000);
-      const gpNeeded = pOut > 0 ? Math.min(target, grossP * denom) : 0;
-      return { exchangeable, pOut, gpNeeded };
-    }
-    let gpAllArmed = false;
-    let gpAllTimer = null;
-    function updateGpToPAllButton() {
-      const btn = document.getElementById("gpToPAllBtn");
-      const hint = document.getElementById("gpToPAllHint");
-      if (!btn) return;
-      const plan = maxExchangePlan(1);
-      const poolNote = document.getElementById("gpToPPoolNote");
-      if (poolNote) {
-        poolNote.style.display = p2gpPoolGp > 0 ? "block" : "none";
-        poolNote.innerHTML = p2gpPoolGp > 0
-          ? `🛡️ P에서 충전한 GP <strong>${p2gpPoolGp.toLocaleString()} GP</strong>는 P로 되돌릴 때 충전에 쓴 <strong>${Math.floor(p2gpPoolP).toLocaleString()} P</strong>를 넘지 않습니다 (레벨업 차익 방지). 게임·대회·미션으로 번 GP는 현재 레벨 비율로 교환돼요.`
-          : "";
-      }
-      gpAllArmed = false;
-      clearTimeout(gpAllTimer);
-      if (plan.pOut < 1) {
-        btn.disabled = true;
-        btn.textContent = "⚡ 보유 GP 전부 P로 교환";
-        hint.textContent = plan.exchangeable > 0
-          ? `교환 가능 ${plan.exchangeable.toLocaleString()} GP로는 1 P 미만입니다 (Lv.${currentLevel})`
-          : "5,000 GP 유지 의무분 외에 교환 가능한 GP가 없습니다";
-      } else {
-        btn.disabled = false;
-        btn.textContent = `⚡ 전부 교환: ${plan.gpNeeded.toLocaleString()} GP → ${plan.pOut.toLocaleString()} P`;
-        hint.textContent = `5,000 GP는 남기고 교환 · 출금 시 약 ${netUsdtFromP(plan.pOut).toFixed(4)} USDT`;
-      }
-    }
-    document.querySelectorAll(".gp2p-pct-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        const plan = maxExchangePlan(Number(b.dataset.pct));
-        const inp = document.getElementById("gpToPInput");
-        inp.value = plan.gpNeeded > 0 ? String(plan.gpNeeded) : "";
-        inp.dispatchEvent(new Event("input"));
-        if (!plan.gpNeeded) showToast("교환 가능한 GP가 부족합니다 (5,000 GP 유지 의무)");
-      });
-    });
-    document.getElementById("gpToPAllBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("gpToPAllBtn");
-      const fb = document.getElementById("gpToPFeedback");
-      const plan = maxExchangePlan(1);
-      if (plan.pOut < 1) return updateGpToPAllButton();
-      // 실수 방지: 한 번 더 눌러야 실행 (4초 안에)
-      if (!gpAllArmed) {
-        gpAllArmed = true;
-        btn.textContent = `✅ 한 번 더 누르면 ${plan.gpNeeded.toLocaleString()} GP → ${plan.pOut.toLocaleString()} P 교환`;
-        gpAllTimer = setTimeout(updateGpToPAllButton, 4000);
-        return;
-      }
-      clearTimeout(gpAllTimer);
-      gpAllArmed = false;
-      btn.disabled = true;
-      btn.textContent = "교환 중...";
-      const { data, error } = await supabase.rpc("exchange_gp_to_p", { p_gp_amount: plan.gpNeeded });
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "교환 오류";
-        await loadMyPage();
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ 보유 GP 전부 교환 완료: ${Number(data.gpSpent).toLocaleString()} GP → +${Number(data.pEarned).toLocaleString()} P`;
-      showToast(`🔄 +${Number(data.pEarned).toLocaleString()} P 지급 완료!`);
-      await loadMyPage();
-    });
-
-
     // ============================================================
     // 반자동 유효값 입력: 입력칸을 누르면 지금 가능한 최대값 자동 제안,
     // 잘못된 값은 칸을 벗어날 때 가장 가까운 유효값으로 자동 보정, 아래에 유효 범위 칩 표시
     // ============================================================
     const fmtN = (n, d = 0) => Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
     const SMART_INPUTS = {
-      gpToPInput: {
-        unit: "GP",
-        range() {
-          const lv = Math.max(1, currentLevel);
-          const min = Math.ceil(gpDivisor / lv); // 1 P 를 받는 최소 GP
-          return { min, max: maxExchangePlan(1).gpNeeded };
-        },
-        snap(v, r) {
-          const lv = Math.max(1, currentLevel);
-          const c = Math.min(r.max, Math.max(r.min, Math.floor(v)));
-          if (p2gpPoolGp > 0) return c;
-          const p = Math.floor((c * lv) / gpDivisor);
-          return Math.min(r.max, Math.ceil((p * gpDivisor) / lv)); // 버려지는 GP 없이 같은 P
-        },
-        chips(r) {
-          const half = maxExchangePlan(0.5).gpNeeded;
-          return [["최소", r.min], ["50%", half], ["전부", r.max]];
-        },
-        empty: "5,000 GP 유지분 외에 교환할 GP가 없습니다"
-      },
-      pToGpInput: {
-        unit: "P",
-        range: () => ({ min: 1, max: Math.floor(currentPBalance) }),
-        snap: (v, r) => Math.min(r.max, Math.max(r.min, Math.floor(v))),
-        chips: (r) => [["최소", 1], ["50%", Math.max(1, Math.floor(r.max / 2))], ["전부", r.max]],
-        empty: "보유 P가 없습니다"
-      },
-      pWithdrawInput: {
-        unit: "P",
-        range: () => ({ min: minPWithdraw, max: currentLevel >= minWithdrawLevel ? Math.floor(currentPBalance) : 0 }),
-        snap: (v, r) => Math.min(r.max, Math.max(r.min, Math.floor(v))),
-        chips: (r) => [["최소", r.min], ["50%", Math.max(r.min, Math.floor(r.max / 2))], ["전부", r.max]],
-        empty: () => currentLevel < minWithdrawLevel ? `Lv.${minWithdrawLevel}부터 출금 가능` : `최소 ${fmtN(minPWithdraw)} P 이상 보유 시 출금 가능 (현재 ${fmtN(currentPBalance)} P)`
-      },
       usdtDepositInput: {
         unit: "USDT",
         decimals: 2,
@@ -1004,32 +676,8 @@
       });
     });
 
-    document.getElementById("pWithdrawInput").addEventListener("input", (e) => {
-      const p = Math.max(0, Number(e.target.value) || 0);
-      document.getElementById("pWithdrawPreview").textContent = `${netUsdtFromP(p).toFixed(4)} USDT (공식: P ÷ ${levelDenom()} · 추가 수수료 ${feePctLabel()})`;
-    });
-
-    // GP -> P Submit
-    document.getElementById("gpToPForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fb = document.getElementById("gpToPFeedback");
-      const gp = Number(document.getElementById("gpToPInput").value);
-      const { data, error } = await supabase.rpc("exchange_gp_to_p", { p_gp_amount: gp });
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "교환 오류";
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ ${Number(data.gpSpent).toLocaleString()} GP → +${Number(data.pEarned).toLocaleString()} P 즉시 교환 완료!` +
-        (Number(data.poolGpUsed) > 0 ? ` (충전 GP ${Number(data.poolGpUsed).toLocaleString()}는 충전 당시 비율 적용)` : "");
-      document.getElementById("gpToPInput").value = "";
-      showToast(`🔄 +${Number(data.pEarned).toLocaleString()} P 지급 완료!`);
-      loadMyPage();
-    });
-
     // ============================================================
-    // opBNB Mainnet On-Chain Vault Helpers (USDT -> P & P -> USDT Claim)
+    // opBNB Mainnet On-Chain Vault Helpers (USDT -> GP 충전 전용)
     // ============================================================
     const OPBNB_CHAIN_ID_HEX = "0xcc"; // 204
     const OPBNB_VAULT_ADDRESS = "0x50b15285c20595DF6fE256FBEd55b4634AC3e54A";
@@ -1040,8 +688,8 @@
       "function balanceOf(address owner) view returns (uint256)"
     ];
     const VAULT_ABI = [
-      "function depositUsdtForP(uint256 usdtAmount, bytes32 onetoriaUserId)",
-      "function claimWithdrawal(bytes32 orderId, uint256 pAmount, uint256 usdtAmount, uint256 deadline, bytes signature)"
+      // 배포된 금고 컨트랙트 함수명 그대로 사용 (서버는 GP로 적립)
+      "function depositUsdtForP(uint256 usdtAmount, bytes32 onetoriaUserId)"
     ];
 
     let _ethersMod = null;
@@ -1129,13 +777,13 @@
         : "-";
       if (!connected) { document.getElementById("wlUsdt").textContent = "-"; document.getElementById("wlBnb").textContent = "-"; }
 
-      document.getElementById("wlProfileAddr").textContent = profileAddr || "미등록 (출금 시 이 주소로 USDT를 받습니다)";
+      document.getElementById("wlProfileAddr").textContent = profileAddr || "미등록";
       const match = document.getElementById("wlMatch");
       const same = connected && profileAddr && profileAddr.toLowerCase() === wlAddress.toLowerCase();
       if (!connected) match.innerHTML = "";
-      else if (same) match.innerHTML = '<span class="text-emerald">✅ 연결된 지갑과 수취 주소가 같습니다</span>';
-      else if (!profileAddr) match.innerHTML = '<span style="color:var(--gold-light);">수취 주소가 없습니다 · 아래 버튼으로 연결된 지갑을 저장하세요</span>';
-      else match.innerHTML = '<span style="color:var(--gold-light);">⚠️ 연결된 지갑과 수취 주소가 다릅니다 · USDT 수령은 수취 주소 지갑으로 연결해야 합니다</span>';
+      else if (same) match.innerHTML = '<span class="text-emerald">✅ 연결된 지갑과 등록 주소가 같습니다</span>';
+      else if (!profileAddr) match.innerHTML = '<span style="color:var(--gold-light);">등록된 지갑 주소가 없습니다 · 아래 버튼으로 연결된 지갑을 저장하세요</span>';
+      else match.innerHTML = '<span style="color:var(--gold-light);">⚠️ 연결된 지갑과 등록 주소가 다릅니다</span>';
 
       document.getElementById("wlConnectBtn").style.display = connected ? "none" : "inline-flex";
       document.getElementById("wlSwitchBtn").style.display = connected && !onOpbnb ? "inline-flex" : "none";
@@ -1148,10 +796,6 @@
       document.querySelectorAll("[data-wl-inline] strong").forEach((el) => {
         el.textContent = connected ? `${wlAddress}${onOpbnb ? "" : " (네트워크 전환 필요)"}` : "지갑 미연결 · 버튼을 누르면 연결됩니다";
       });
-      const useBtn = document.getElementById("pWalletUseConnected");
-      const wInput = document.getElementById("pWalletAddr");
-      useBtn.style.display = connected && wInput.value.trim().toLowerCase() !== wlAddress.toLowerCase() ? "inline-block" : "none";
-      if (connected && !wInput.value.trim()) wInput.value = wlAddress;
     }
 
     function syncWalletState() {
@@ -1185,15 +829,10 @@
     document.getElementById("wlCopyBtn").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(wlAddress); showToast("📋 지갑 주소 복사 완료"); } catch { showToast(wlAddress); }
     });
-    document.getElementById("pWalletUseConnected").addEventListener("click", () => {
-      document.getElementById("pWalletAddr").value = wlAddress;
-      renderWallet();
-    });
-    document.getElementById("pWalletAddr").addEventListener("input", renderWallet);
     document.getElementById("wlSaveBtn").addEventListener("click", async () => {
       const fb = document.getElementById("wlFeedback");
       if (!wlAddress) return;
-      // 수취 지갑 주소만 저장 (대화명은 건드리지 않아 2주 변경 제한과 무관)
+      // 지갑 주소만 저장 (대화명은 건드리지 않아 2주 변경 제한과 무관)
       let { data, error } = await supabase.rpc("update_my_profile", {
         p_nickname: (currentProfile?.nickname || "").trim(),
         p_wallet_address: wlAddress
@@ -1207,21 +846,20 @@
       }
       if (error || (data && data.ok === false)) {
         fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "수취 주소 저장 실패";
+        fb.textContent = data?.error || error?.message || "지갑 주소 저장 실패";
         return;
       }
       fb.className = "form-feedback show success";
-      fb.textContent = `✅ 수취 주소를 ${wlAddress} 로 저장했습니다`;
-      document.getElementById("pWalletAddr").value = wlAddress;
+      fb.textContent = `✅ 지갑 주소를 ${wlAddress} 로 저장했습니다`;
       await loadMyPage();
     });
     document.getElementById("wlDisconnectBtn").addEventListener("click", () => window.OnetoriaWallet?.disconnect());
 
-    // USDT -> P Preview & Quick Buttons
-    const updateUsdtDepositPreview = () => {
+    // USDT -> GP Preview & Quick Buttons
+    function updateUsdtDepositPreview() {
       const amt = Math.max(0, Number(document.getElementById("usdtDepositInput").value) || 0);
-      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * usdtToPRate).toLocaleString()} P + ${Math.floor(amt * usdtDepositExpRate).toLocaleString()} EXP`;
-    };
+      document.getElementById("usdtDepositPreview").textContent = `${Math.floor(amt * usdtToGpRate).toLocaleString()} GP + ${Math.floor(amt * usdtDepositExpRate).toLocaleString()} EXP`;
+    }
     document.getElementById("usdtDepositInput").addEventListener("input", updateUsdtDepositPreview);
     document.querySelectorAll(".usdt-quick-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1230,7 +868,7 @@
       });
     });
 
-    // USDT -> P Deposit Submit
+    // USDT -> GP Deposit Submit (금고 충전 전용)
     document.getElementById("usdtDepositForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const fb = document.getElementById("usdtDepositFeedback");
@@ -1263,10 +901,10 @@
           await appTx.wait();
         }
 
-        fb.textContent = "2/3 · 금고 컨트랙트(depositUsdtForP) 입금 서명을 진행해 주세요...";
+        fb.textContent = "2/3 · 금고 컨트랙트 입금 서명을 진행해 주세요...";
         const userBytes32 = ethers.id(currentUser.id);
         const depTx = await vault.depositUsdtForP(amountWei, userBytes32);
-        fb.textContent = `3/3 · opBNB 블록 확정 및 P 자동 충전 검증 중... (${depTx.hash.slice(0, 12)}...)`;
+        fb.textContent = `3/3 · opBNB 블록 확정 및 GP 자동 충전 검증 중... (${depTx.hash.slice(0, 12)}...)`;
         await depTx.wait(1);
 
         const token = await getAccessToken();
@@ -1287,13 +925,10 @@
         const expAdded = Number(verData.expCredited || 0);
         const expText = expAdded > 0
           ? ` · 보너스 +${expAdded.toLocaleString()} EXP 지급!`
-          : (verData.expNote === "WITHDRAWAL_COOLDOWN_24H"
-            ? " (출금 후 24시간 내 재입금으로 보너스 EXP 제외)"
-            : verData.expNote === "WASH_DEPOSIT_BLOCKED"
-              ? " (순입금 기준 미초과로 보너스 EXP 제외)"
-              : "");
-        fb.textContent = `✅ ${amt} USDT 입금 확인 완료! +${Number(verData.pCredited).toLocaleString()} P 충전${expText}`;
-        showToast(`💳 +${Number(verData.pCredited).toLocaleString()} P${expAdded > 0 ? ` · +${expAdded.toLocaleString()} EXP` : ""} 충전 완료!`);
+          : (verData.expNote === "DAILY_EXP_CAP_APPLIED" ? " (오늘 충전 보너스 EXP 상한 도달)" : "");
+        const gpAdded = Number(verData.gpCredited || 0);
+        fb.textContent = `✅ ${amt} USDT 입금 확인 완료! +${gpAdded.toLocaleString()} GP 충전${expText}`;
+        showToast(`💳 +${gpAdded.toLocaleString()} GP${expAdded > 0 ? ` · +${expAdded.toLocaleString()} EXP` : ""} 충전 완료!`);
         await loadMyPage();
       } catch (err) {
         fb.className = "form-feedback show error";
@@ -1303,130 +938,6 @@
       }
     });
 
-    // P -> GP Preview, Quick Buttons & Submit
-    const updatePToGpPreview = () => {
-      const p = Math.max(0, Number(document.getElementById("pToGpInput").value) || 0);
-      document.getElementById("pToGpPreview").textContent = `${Math.floor(p * levelDenom(currentLevel)).toLocaleString()} GP`;
-    };
-    document.getElementById("pToGpInput").addEventListener("input", updatePToGpPreview);
-    document.querySelectorAll(".p2gp-quick-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.p === "MAX" ? currentPBalance : Math.min(currentPBalance || Number(btn.dataset.p), Number(btn.dataset.p));
-        document.getElementById("pToGpInput").value = String(Math.max(0, Math.floor(v)));
-        updatePToGpPreview();
-      });
-    });
-
-    document.getElementById("pToGpForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fb = document.getElementById("pToGpFeedback");
-      const pAmt = Number(document.getElementById("pToGpInput").value);
-      const { data, error } = await supabase.rpc("exchange_p_to_gp", { p_p_amount: pAmt });
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        const msg = data?.error || error?.message || "P → GP 전환 오류";
-        fb.textContent = /schema cache|exchange_p_to_gp/.test(msg)
-          ? "P → GP 충전 기능이 서버에 아직 설치되지 않았습니다. 관리자: Supabase 에 supabase/p_to_gp_exchange.sql 을 실행해 주세요."
-          : msg;
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ ${Number(data.pSpent).toLocaleString()} P → +${Number(data.gpEarned).toLocaleString()} GP 즉시 전환 완료!`;
-      document.getElementById("pToGpInput").value = "";
-      showToast(`🪙 +${Number(data.gpEarned).toLocaleString()} GP 전환 완료!`);
-      await loadMyPage();
-    });
-
-    // P -> USDT On-Chain Claim Handler
-    async function handleOnchainClaim(btn) {
-      const fb = document.getElementById("pWithdrawFeedback");
-      const orderId = btn.dataset.oid;
-      const targetWallet = (btn.dataset.wallet || "").toLowerCase();
-      btn.disabled = true;
-      btn.textContent = "서명 요청 중...";
-      fb.className = "form-feedback show";
-      fb.textContent = "1/3 · 서버에서 EIP-712 출금 바우처 서명 발급 중...";
-
-      try {
-        const token = await getAccessToken();
-        const sigRes = await fetch("/.netlify/functions/sign-withdrawal-voucher", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ orderId })
-        });
-        const v = await sigRes.json();
-        if (!sigRes.ok || !v?.ok) {
-          throw new Error(v?.error || "출금 바우처 발급 실패");
-        }
-
-        fb.textContent = "2/3 · 메타마스크(opBNB)에서 USDT 수령(claimWithdrawal) 서명을 승인해 주세요...";
-        const { ethers, signer, address } = await connectOpBnbSigner();
-        if (targetWallet && address.toLowerCase() !== targetWallet) {
-          throw new Error(`신청한 수취 지갑(${targetWallet.slice(0, 10)}...)으로 메타마스크 계정을 전환해 주세요.`);
-        }
-
-        const vault = new ethers.Contract(v.vaultAddress || OPBNB_VAULT_ADDRESS, VAULT_ABI, signer);
-        const tx = await vault.claimWithdrawal(
-          v.orderIdBytes32,
-          BigInt(v.pAmount),
-          BigInt(v.usdtAmountWei),
-          BigInt(v.deadline),
-          v.signature
-        );
-        fb.textContent = `3/3 · opBNB 블록 확정 및 정산 완료 기록 중... (${tx.hash.slice(0, 12)}...)`;
-        await tx.wait(1);
-
-        const confRes = await fetch("/.netlify/functions/confirm-withdrawal-claim", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ orderId, txHash: tx.hash })
-        });
-        const confData = await confRes.json();
-        if (!confRes.ok || !confData?.ok) {
-          throw new Error(confData?.error || "온체인 수령은 완료되었으나 상태 동기화에 실패했습니다.");
-        }
-
-        fb.className = "form-feedback show success";
-        fb.textContent = `✅ ${Number(v.netUsdt).toFixed(4)} USDT 지갑 수령 완료! (TX: ${tx.hash.slice(0, 14)}...)`;
-        showToast(`💵 ${Number(v.netUsdt).toFixed(4)} USDT 즉시 수령 완료!`);
-        await loadMyPage();
-      } catch (err) {
-        fb.className = "form-feedback show error";
-        fb.textContent = err?.shortMessage || err?.message || "온체인 수령 중 오류가 발생했습니다.";
-        btn.disabled = false;
-        btn.textContent = "⚡ 지갑 즉시 수령";
-      }
-    }
-
-    // P -> USDT Submit
-    document.getElementById("pToUsdtForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fb = document.getElementById("pWithdrawFeedback");
-      if (currentLevel < minWithdrawLevel) {
-        fb.className = "form-feedback show error";
-        fb.textContent = `P → USDT 출금은 Lv.${minWithdrawLevel} 이상부터 가능합니다. (현재 Lv.${currentLevel})`;
-        return;
-      }
-      const pAmt = Number(document.getElementById("pWithdrawInput").value);
-      const wallet = document.getElementById("pWalletAddr").value.trim();
-      const { data, error } = await supabase.rpc("request_p_to_usdt", { p_amount: pAmt, p_wallet_address: wallet });
-      if (error || !data?.ok) {
-        fb.className = "form-feedback show error";
-        fb.textContent = data?.error || error?.message || "출금 신청 오류";
-        return;
-      }
-      fb.className = "form-feedback show success";
-      fb.textContent = `✅ ${Number(data.netUsdt).toFixed(4)} USDT 출금 신청 완료! 아래 내역의 [⚡ 지갑 즉시 수령] 버튼을 눌러 바로 받으세요.`;
-      document.getElementById("pWithdrawInput").value = "";
-      showToast("💵 USDT 출금 신청 완료! 즉시 수령 가능합니다.");
-      loadMyPage();
-    });
 
     // Registration completion
     document.getElementById("mpRefForm").addEventListener("submit", async (e) => {

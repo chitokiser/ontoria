@@ -44,21 +44,32 @@ Supabase SQL Editor에서 아래 순서대로 실행합니다.
 2. `supabase/game_service.sql` — 게임 점수 저장(`onetoria_game_scores`) 및 랭킹 RPC
 3. `supabase/referral_mypage.sql` — 추천인 코드/가입 확정/마이페이지 RPC
 4. `supabase/economy_v1.sql` — ONETORIA Economy & DAO v1.0 원장, 교환, 대회, 잭팟, DAO 투표, 관리자 RPC
-5. (기존 추가 SQL들 적용 후) `supabase/rate_update_1000p.sql` — 충전 1 USDT = 1,000 P / 출금 1,000 P = 0.95 USDT
+5. ~~`supabase/rate_update_1000p.sql`~~ — **폐기 (정책 21)**. P 관련 SQL(`economy_v1.sql`의 P 부분, `rate_update_1000p.sql`, `p_to_gp_exchange.sql`, `onchain_usdt_p_bridge.sql`, `apply_2026-11-30_bridge_p2gp.sql`)은 다시 실행하지 마세요. 실행하면 삭제한 P 함수가 되살아납니다.
 6. `supabase/daily_missions_push.sql` — 일일 미션(보상 GP·EXP) + 웹 푸시 구독 테이블
 7. `supabase/myworld_renewal.sql` — 마이월드(My World) Zoom-15 영지, 시설, 돈나무 전역 순번, OpenMMO RPG 프로필 테이블 및 RPC
+8. **`supabase/p_policy_shutdown_2026_12_09.sql` — 정책 21: P 완전 폐쇄 + 금고 USDT → GP 충전 전용 (가장 마지막에 실행)**
 
 > **마이월드(My World) 문서화 필수 규칙:** `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql`의 개발 기획·정책·밸런스를 변경할 때는 누락 방지를 위해 반드시 [`docs/MYWORLD_DEV_GUIDE.md`](./docs/MYWORLD_DEV_GUIDE.md)의 해당 섹션과 **변경 이력(Changelog)**을 함께 업데이트해야 합니다.
 
 ---
 
-## 4. ONETORIA Game Economy & DAO v1.0 핵심 정책
+## 4. ONETORIA Game Economy & DAO 핵심 정책
 
-- **통합 경제 흐름**: `게임 참여 → GP 획득 → EXP 레벨 성장 → P 교환 → USDT 정산 / DAO 참여`
-- **초기 가입 보상**: `Lv.1`, `5,000 GP`, `0 EXP` (최소 보유 의무 `5,000 GP`)
-- **GP → P 교환**: `P = floor(max(0, GP - 5,000) * (Level / 2000))`
-- **USDT → P 충전**: `1 USDT = 1,000 P` (+100 EXP, `usdt_to_p_rate`)
-- **P → USDT 출금**: `USDT = P / 1,000 × 0.95` → `1,000 P = 0.95 USDT` (출금 수수료 5%, `p_to_usdt_divisor` · `p_withdraw_fee_bps`, 관리자 페이지에서 조정 가능)
+> ### 🚫 정책 21 — P 정책 폐쇄 (2026-12-09 · 적용자: Claude) — 모든 개발자 필독
+> - **P(교환 포인트)는 완전히 삭제되었습니다.** GP → P → USDT 환전, P → GP 전환, P → USDT 출금 기능·DB(함수·테이블·컬럼)를 모두 제거했습니다. 기존 유저의 P 잔액은 운영 결정에 따라 소멸했습니다.
+> - **금고(opBNB Vault `0x50b1…e54A`)는 USDT → GP 단방향 충전 전용**입니다. GP → USDT 출금은 존재하지 않습니다. 새 출금 경로를 만들지 마세요.
+>   - 충전 비율: `usdt_to_gp_rate` (기본 `1 USDT = 1,000,000 GP`, 관리자 페이지에서 조정)
+>   - 충전 EXP: `usdt_deposit_exp_rate` (기본 `1 USDT = 100 EXP`) · 일일 상한 `daily_deposit_exp_cap` (기본 2,000 EXP)
+>   - 처리 경로: 마이페이지 `#usdtDepositCard` → 컨트랙트 `depositUsdtForP`(배포된 함수명 그대로) → Netlify `verify-usdt-deposit` → RPC `credit_usdt_deposit_to_gp` (service_role 전용)
+>   - 출금 바우처 함수 `sign-withdrawal-voucher` · `confirm-withdrawal-claim` 은 삭제됨 (바우처 유효기간 15분이므로 기존 미수령 바우처도 자동 만료)
+> - **마이월드 연동**: 골드 ↔ GP 1:1 (`myworld_exchange_gold_to_gp` / `myworld_exchange_gp_to_gold`), 💎 마정석 ↔ ONUT 1:1 (`onut_magic_stone_bridge.sql`, 마정석 → ONUT 수수료 3%)
+> - 일일 미션 `EXCHANGE`는 "마이월드 골드 ↔ GP 전환 1회"로 바뀌었습니다 (코드명은 호환 위해 유지).
+> - DB 적용: `supabase/p_policy_shutdown_2026_12_09.sql` (한 트랜잭션 · 재실행 안전)
+
+- **통합 경제 흐름**: `게임 참여 → GP 획득 → EXP 레벨 성장 → 게임·대회·마이월드 / DAO 참여` · `USDT → (금고) → GP` 단방향
+- **초기 가입 보상**: `Lv.1`, `5,000 GP`, `0 EXP`
+- **USDT → GP 충전 (금고)**: `1 USDT = 1,000,000 GP + 100 EXP` (`usdt_to_gp_rate`, `usdt_deposit_exp_rate`)
+- **GP → USDT 출금**: 없음
 - **레벨업 필요 EXP**: `EXP_required = 2^Level * 10,000` (초과분 이월)
 - **EXP 획득**: 신규 추천 `5,000 EXP`, 게임 참여 `입장료(GP) * (Level / 2000)`
 - **유저 주도 게임 대회**:
@@ -111,7 +122,7 @@ npx serve -l 8766 .
   - Netlify 환경변수 (Site configuration → Environment variables):
     - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — `npx web-push generate-vapid-keys` 로 1회 생성
     - `VAPID_SUBJECT` — `mailto:운영자메일` (선택, 미설정 시 사이트 URL)
-    - `SUPABASE_SERVICE_ROLE_KEY` — 기존 출금 함수와 동일
+    - `SUPABASE_SERVICE_ROLE_KEY` — 금고 충전 검증 함수(`verify-usdt-deposit`)와 동일
   - 테스트: 마이페이지에서 "🔔 미션 알림 켜기" → 즉시 확인 알림 수신 / Netlify 대시보드 Functions → `daily-mission-push` → Run now
 
 ---

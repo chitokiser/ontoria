@@ -7,13 +7,8 @@ export const DEFAULT_ECONOMY_POLICY = Object.freeze({
   min_gp_reserve: 5000,
   referral_exp_bonus: 5000,
   referral_gp_bonus: 5000,
-  gp_to_p_divisor: 1100,
-  gp_to_p_fee_bps: 300,
-  p_to_usdt_divisor: 1000,
-  p_withdraw_fee_bps: 0,
-  min_p_withdraw: 5000,
-  min_withdraw_level: 1,
-  usdt_to_p_rate: 1000,
+  // 정책 21 (2026-12-09): P 폐쇄 · 금고는 USDT → GP 단방향 충전만 (GP → USDT 출금 없음)
+  usdt_to_gp_rate: 1000000,
   usdt_deposit_exp_rate: 100,
   daily_deposit_exp_cap: 2000,
   min_tournament_deposit_gp: 1000000,
@@ -39,25 +34,14 @@ export function createPolicyHelpers(raw = {}) {
     const num = Number(v);
     if (Number.isFinite(num)) p[k] = num;
   }
-  p.gp_to_p_divisor = Math.max(110, p.gp_to_p_divisor);
-  p.gp_to_p_fee_bps = Math.min(5000, Math.max(0, p.gp_to_p_fee_bps));
-  p.p_withdraw_fee_bps = Math.min(5000, Math.max(0, p.p_withdraw_fee_bps));
-  p.min_withdraw_level = Math.max(1, Math.floor(p.min_withdraw_level));
+  p.usdt_to_gp_rate = Math.max(1, p.usdt_to_gp_rate);
+  p.usdt_deposit_exp_rate = Math.max(0, p.usdt_deposit_exp_rate);
   p.dao_min_level = Math.max(1, Math.floor(p.dao_min_level));
   p.min_gp_reserve = Math.max(0, Math.floor(p.min_gp_reserve));
-  p.min_p_withdraw = Math.max(1, Math.floor(p.min_p_withdraw));
   p.min_tournament_deposit_gp = Math.max(1000, Math.floor(p.min_tournament_deposit_gp));
 
-  const levelDenom = (lv = 1) => Math.max(100, p.gp_to_p_divisor - Math.max(1, Number(lv || 1)) * 10);
-  const gpToNetP = (gp, lv = 1) =>
-    Math.floor(Math.floor(Math.max(0, Number(gp) || 0) / levelDenom(lv)) * (10000 - p.gp_to_p_fee_bps) / 10000);
-  const pToNetUsdt = (pt, lv = 1) =>
-    Math.trunc((Math.max(0, Number(pt) || 0) / levelDenom(lv)) * (10000 - p.p_withdraw_fee_bps) / 10000 * 1e6) / 1e6;
-
-  const gpFeePct = () => `${fmtDec(p.gp_to_p_fee_bps / 100, 2)}%`;
-  const gpKeepMult = () => fmtDec((10000 - p.gp_to_p_fee_bps) / 10000, 4);
-  const gpKeepPct = () => `${fmtDec((10000 - p.gp_to_p_fee_bps) / 100, 2)}%`;
-  const pWithdrawFeePct = () => `${fmtDec(p.p_withdraw_fee_bps / 100, 2)}%`;
+  const usdtToGp = (usdt) => Math.floor(Math.max(0, Number(usdt) || 0) * p.usdt_to_gp_rate);
+  const usdtToExp = (usdt) => Math.floor(Math.max(0, Number(usdt) || 0) * p.usdt_deposit_exp_rate);
   const tourneyFeePct = () => `${fmtDec(p.tournament_entry_fee_bps / 100, 2)}%`;
 
   const daoMinExpTotal = () => {
@@ -68,13 +52,8 @@ export function createPolicyHelpers(raw = {}) {
 
   return {
     ...p,
-    levelDenom,
-    gpToNetP,
-    pToNetUsdt,
-    gpFeePct,
-    gpKeepMult,
-    gpKeepPct,
-    pWithdrawFeePct,
+    usdtToGp,
+    usdtToExp,
     tourneyFeePct,
     daoMinExpTotal,
     fmt,
@@ -116,20 +95,12 @@ export async function loadEconomyPolicy({ force = false } = {}) {
 
 export function buildEconomyTokens(policy) {
   const p = policy || cachedPolicy;
-  const lv10Denom = p.levelDenom(10);
-  const lv10_1m_p = p.gpToNetP(1000000, 10);
-  const lv10_1k_usdt = p.pToNetUsdt(1000, 10);
   const minDeposit = p.min_tournament_deposit_gp;
   const tFee = Math.max(1, Math.floor((minDeposit * p.tournament_entry_fee_bps) / 10000));
   const tHostFee = Math.floor((tFee * 70) / 100);
   const tJpFee = tFee - tHostFee;
   const tNet100Day = tHostFee * 700 - minDeposit;
-  const tNet100P = p.gpToNetP(Math.max(0, tNet100Day), 10);
-  const tNet100Usdt = p.pToNetUsdt(tNet100P, 10);
-  const keepSuffix = p.gp_to_p_fee_bps > 0 ? ` × ${p.gpKeepMult()}` : "";
-  const gpFormula = `⌊(GP - ${fmt(p.min_gp_reserve)}) ÷ (${fmt(p.gp_to_p_divisor)} - Lv×10)⌋${keepSuffix}`;
-  const pWithdrawFormula = `P ÷ (${fmt(p.gp_to_p_divisor)} - Lv×10)`;
-  const pToGpFormula = `1 P = (${fmt(p.gp_to_p_divisor)} - Lv×10) GP`;
+  const usdtToGpExp = `1 USDT = ${fmt(p.usdt_to_gp_rate)} GP + ${fmt(p.usdt_deposit_exp_rate)} EXP`;
 
   return {
     signup_gp: `${fmt(p.signup_gp_bonus)} GP`,
@@ -137,16 +108,10 @@ export function buildEconomyTokens(policy) {
     referral_exp: `${fmt(p.referral_exp_bonus)} EXP`,
     referral_gp: `${fmt(p.referral_gp_bonus)} GP`,
     referral_combo: `+${fmt(p.referral_exp_bonus)} EXP + ${fmt(p.referral_gp_bonus)} GP`,
-    usdt_to_p: `1 USDT = ${fmt(p.usdt_to_p_rate)} P`,
-    usdt_to_p_exp: `1 USDT = ${fmt(p.usdt_to_p_rate)} P + ${fmt(p.usdt_deposit_exp_rate)} EXP`,
+    usdt_to_gp: `1 USDT = ${fmt(p.usdt_to_gp_rate)} GP`,
+    usdt_to_gp_exp: usdtToGpExp,
     usdt_deposit_exp: `1 USDT = ${fmt(p.usdt_deposit_exp_rate)} EXP`,
     daily_deposit_exp_cap: `${fmt(p.daily_deposit_exp_cap)} EXP`,
-    gp_to_p_divisor: `${fmt(p.gp_to_p_divisor)}`,
-    gp_to_p_fee_pct: p.gpFeePct(),
-    gp_to_p_keep_mult: p.gpKeepMult(),
-    p_withdraw_fee_pct: p.pWithdrawFeePct(),
-    min_withdraw_level: `Lv.${p.min_withdraw_level}`,
-    min_p_withdraw: `${fmt(p.min_p_withdraw)} P`,
     dao_min_level: `Lv.${p.dao_min_level}`,
     dao_min_level_plus: `Lv.${p.dao_min_level}+`,
     dao_min_exp: `${fmt(p.daoMinExpTotal())} EXP`,
@@ -160,29 +125,16 @@ export function buildEconomyTokens(policy) {
     daily_entry_step_gp: `${fmt(p.daily_entry_fee_step_gp)} GP`,
     daily_reward_max_mult: `${fmt(p.daily_reward_max_multiplier)}배`,
     weekly_prize_pool_gp: `${fmt(p.weekly_game_prize_pool_gp)} GP`,
-    gp_to_p_formula: gpFormula,
-    p_to_usdt_formula: pWithdrawFormula,
-    p_to_gp_formula: pToGpFormula,
-    guide_gp_to_p_main: `1,000,000 GP ÷ (${fmt(p.gp_to_p_divisor)} - Lv×10)`,
-    guide_p_to_usdt_main: `1,000 P ÷ (${fmt(p.gp_to_p_divisor)} - Lv×10)`,
-    guide_p_to_usdt_sub: `Lv.${p.min_withdraw_level}부터 · 최소 ${fmt(p.min_p_withdraw)} P · 추가 수수료 ${p.pWithdrawFeePct()} · opBNB 정산`,
-    guide_gp_to_p_sub: `항상 ${fmt(p.min_gp_reserve)} GP 유지 · 수수료 ${p.gpFeePct()} · Lv.10 기준 100만 GP = ${fmt(lv10_1m_p)} P`,
-    lv10_1m_gp_to_p: `${fmt(lv10_1m_p)} P`,
-    lv10_1k_p_to_usdt: `${lv10_1k_usdt.toFixed(4)} USDT`,
-    lv10_1p_to_gp: `${fmt(lv10Denom)} GP`,
-    lv10_tourney_roi_usdt: `≈ ${tNet100Usdt.toFixed(2)} USDT`,
-    lv10_tourney_roi_full: `+${fmt(tNet100Day)} GP (Lv.10 ≈ ${tNet100Usdt.toFixed(2)} USDT/주)`,
-    vault_withdraw_sub: `GP → P → USDT · Lv.${p.min_withdraw_level}부터 (최소 ${fmt(p.min_p_withdraw)} P)`,
-    vault_deposit_sub: `1 USDT = ${fmt(p.usdt_to_p_rate)} P 자동 적립`,
-    vault_formula: `출금 환산: GP→P ${gpFormula} · P→USDT ${pWithdrawFormula} (Lv.${p.min_withdraw_level}부터 · 최소 ${fmt(p.min_p_withdraw)} P · 추가 수수료 ${p.pWithdrawFeePct()})`,
-    fn1_sub: `${fmt(p.min_gp_reserve)} GP 초과분 즉시 교환 가능`,
-    dao_heading: `외부 정산 & ONUT 스테이커 DAO`,
+    lv10_tourney_roi_usdt: `+${fmt(tNet100Day)} GP`,
+    lv10_tourney_roi_full: `+${fmt(tNet100Day)} GP / 주`,
+    vault_deposit_sub: `${usdtToGpExp} 자동 적립`,
+    vault_formula: `충전 전용 금고 · ${usdtToGpExp} · GP → USDT 출금 없음`,
+    dao_heading: `금고 충전 & ONUT 스테이커 DAO`,
     gp_card_desc: `가입 시 ${fmt(p.signup_gp_bonus)} GP 지급. 일반 게임 일일 입장료(${fmt(p.daily_entry_fee_step_gp)} GP부터 단계 증가 · 최대 ${fmt(p.daily_reward_max_multiplier)}배 보상)와 유저 대회 개설·참가비(상금의 ${p.tourneyFeePct()})에 공통 사용합니다.`,
-    p_card_desc: `보유 GP 중 ${fmt(p.min_gp_reserve)} GP 초과분을 레벨에 비례해 P로 즉시 교환합니다. 레벨이 높을수록 분모(${fmt(p.gp_to_p_divisor)} - Lv×10)가 작아져 더 많은 P를 받습니다.`,
-    usdt_card_desc: `교환한 P를 opBNB Chain 기반 USDT로 출금 정산합니다. 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.`,
-    usdt_card_li1: `P → USDT 출금: ${pWithdrawFormula} (추가 출금 수수료 ${p.pWithdrawFeePct()} · Lv.10 기준 1,000 P = ${lv10_1k_usdt.toFixed(4)} USDT)`,
-    usdt_card_li2: `USDT → P 충전: 1 USDT = ${fmt(p.usdt_to_p_rate)} P + ${fmt(p.usdt_deposit_exp_rate)} EXP (수수료 없음)`,
-    usdt_card_li3: `Lv.${p.min_withdraw_level} 이상 출금 가능 · 최소 ${fmt(p.min_p_withdraw)} P · opBNB 지갑 즉시 정산`
+    usdt_card_desc: `opBNB 금고에 USDT를 입금해 GP를 충전합니다 (충전 전용 · 출금 없음). 잭팟·경제 정책은 ONUT 스테이커 DAO가 정합니다 — 100,000 ONUT 이상 스테이킹하면 안건 발의, 스테이킹한 지갑은 1 ONUT = 1표로 찬반 투표.`,
+    usdt_card_li1: `금고 충전: ${usdtToGpExp} (수수료 없음)`,
+    usdt_card_li2: `충전 보너스 EXP 일 최대 ${fmt(p.daily_deposit_exp_cap)} EXP`,
+    usdt_card_li3: `GP → USDT 출금은 지원하지 않습니다`
   };
 }
 

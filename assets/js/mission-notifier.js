@@ -1,5 +1,5 @@
 // ONETORIA 미션 완료 알림 — 모든 페이지(메인 · 게임 · 대회 · 마이페이지)에서 동작
-//   - 게임 완료 · 대회 참가 · GP→P 교환 직후 미션 상태를 다시 확인
+//   - 게임 완료 · 대회 참가 · 마이월드 골드 ↔ GP 전환 직후 미션 상태를 다시 확인
 //   - 새로 보상 받을 수 있게 된 미션이 생기면: 화면 알림 카드(바로 '보상 받기') + 브라우저 알림(창이 가려져 있을 때)
 //   - 받을 보상이 남아 있으면 화면 구석에 "🎁 받을 보상 N개" 버튼 표시
 import { supabase, isConfigured } from "./supabase-init.js";
@@ -8,9 +8,10 @@ const TRACKED_RPCS = new Set([
   "finish_onetoria_game_session",
   "join_tournament",
   "submit_tournament_score",
-  "exchange_gp_to_p"
+  "myworld_exchange_gold_to_gp",
+  "myworld_exchange_gp_to_gold"
 ]);
-const ICONS = { CHECKIN: "📅", PLAY1: "🎮", PLAY3: "🔥", TOURNAMENT: "🏆", EXCHANGE: "🔄", ALLCLEAR: "👑" };
+const ICONS = { CHECKIN: "📅", PLAY1: "🎮", PLAY3: "🔥", TOURNAMENT: "🏆", EXCHANGE: "🗺️", ALLCLEAR: "👑" };
 const POLL_MS = 60000;
 
 let started = false;

@@ -170,7 +170,7 @@ export async function mountStartGuide(container) {
     { key: "app", icon: "📲", title: "앱 설치 & 미션 알림 켜기", desc: "홈 화면에 설치하고 매일 09:00 · 20:00 미션 알림 받기", cta: "앱 설치", action: "install" },
     { key: "play", icon: "🎮", title: "첫 보상 게임 플레이", desc: "17종 게임 중 하나를 골라 유료 보상 모드로 1판", cta: "게임하러 가기", href: "./games.html" },
     { key: "mission", icon: "🎯", title: "오늘의 미션 보상 받기", desc: "출석 · 게임 · 대회 · 교환 미션으로 매일 GP · EXP 적립", cta: "미션 보기", href: "./mypage.html#dailyMissionCard" },
-    { key: "cashout", icon: "💵", title: "GP → P 교환 후 USDT 출금", desc: `Lv.${pol.min_withdraw_level} 이상 · 최소 ${pol.fmt(pol.min_p_withdraw)} P부터 opBNB 지갑으로 (추가 수수료 ${pol.pWithdrawFeePct()})`, cta: "금고 열기", href: "./mypage.html?vault=withdraw#usdtWithdrawCard" }
+    { key: "cashout", icon: "🗺️", title: "마이월드 골드 ↔ GP 전환", desc: "마이월드에서 모은 골드를 GP로 1:1 전환 (GP가 더 필요하면 금고에서 USDT로 충전)", cta: "전환하러 가기", href: "./mypage.html#myworldGoldCard" }
   ];
 
   const done = { signup: false, referral: false, app: false, play: false, mission: false, cashout: false };
@@ -235,12 +235,12 @@ export async function mountStartGuide(container) {
       const [{ data: profile }, { data: plays }, { data: tx }, missionRes] = await Promise.all([
         supabase.from("onetoria_users").select("registration_completed").eq("id", user.id).maybeSingle(),
         supabase.from("daily_game_sessions").select("id").eq("user_id", user.id).eq("status", "COMPLETED").limit(1),
-        supabase.from("economy_transactions").select("tx_type").eq("user_id", user.id).in("tx_type", ["EXCHANGE_TO_P", "USDT_WITHDRAW_LOCK"]).limit(5),
+        supabase.from("economy_transactions").select("tx_type, memo").eq("user_id", user.id).eq("asset", "GP").ilike("tx_type", "%GOLD%").limit(5),
         supabase.rpc("get_daily_missions")
       ]);
       done.referral = !!profile && profile.registration_completed !== false;
       done.play = Array.isArray(plays) && plays.length > 0;
-      done.cashout = Array.isArray(tx) && tx.some((t) => t.tx_type === "USDT_WITHDRAW_LOCK");
+      done.cashout = Array.isArray(tx) && tx.length > 0;
       const m = missionRes?.data;
       done.mission = !!m?.ok && Number(m.claimedCount || 0) > 0;
     } else {

@@ -306,7 +306,7 @@
             </div>
             <div class="deposit-summary-row">
               <span style="color:var(--text-secondary);">예상 주간 순수익 (일 100명 기준)</span>
-              <strong class="font-mono text-emerald" id="tHostRoiPreview">+715,000 GP (Lv.10 ≈ 3.40 USDT/주)</strong>
+              <strong class="font-mono text-emerald" id="tHostRoiPreview">+715,000 GP / 주</strong>
             </div>
             <div class="deposit-summary-total">
               <span style="color:#f8fafc;">💰 총 필요 예치금</span>
@@ -590,8 +590,6 @@
       const jpFee = fee - hostFee;
       const estWeeklyGross = hostFee * 700; // 100 entries/day * 7 days
       const estWeeklyNetGp = estWeeklyGross - weekly;
-      const estWeeklyNetP = econPolicy.gpToNetP(Math.max(0, estWeeklyNetGp), 10);
-      const estWeeklyNetUsdt = econPolicy.pToNetUsdt(estWeeklyNetP, 10);
 
       document.getElementById("sumWeeklyVal").textContent = `${weekly.toLocaleString()} GP`;
       document.getElementById("sumWeeksVal").textContent = weeks > 1 ? `${weeks}주 연속 (매주 자동 개설)` : "1주 (단회)";
@@ -599,7 +597,7 @@
       const roiEl = document.getElementById("tHostRoiPreview");
       if (roiEl) {
         const sign = estWeeklyNetGp >= 0 ? "+" : "";
-        roiEl.textContent = `${sign}${estWeeklyNetGp.toLocaleString()} GP (Lv.10 ≈ ${estWeeklyNetUsdt.toFixed(2)} USDT/주)`;
+        roiEl.textContent = `${sign}${estWeeklyNetGp.toLocaleString()} GP / 주`;
       }
       document.getElementById("sumTotalVal").textContent = `${total.toLocaleString()} GP`;
       document.getElementById("createTBtn").textContent = weeks > 1

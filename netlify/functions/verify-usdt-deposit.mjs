@@ -1,3 +1,5 @@
+// 금고 USDT 입금 검증 → GP + EXP 적립 (정책 21: P 폐쇄 · GP → USDT 출금 없음)
+// 온체인 컨트랙트 이벤트 이름(UsdtDepositedForP)은 배포된 금고 그대로 사용하지만, 서버는 GP로 적립합니다.
 import { ethers } from "ethers";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://uxnrwmaxkatdfpxloirq.supabase.co";
@@ -94,7 +96,7 @@ export default async (req) => {
       return json(400, { ok: false, error: "유효하지 않은 USDT 입금 수량입니다." });
     }
 
-    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/credit_usdt_deposit_to_p`, {
+    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/credit_usdt_deposit_to_gp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -111,18 +113,18 @@ export default async (req) => {
 
     const rpcData = await rpcRes.json();
     if (!rpcRes.ok || !rpcData?.ok) {
-      return json(500, { ok: false, error: rpcData?.error || rpcData?.message || "P 적립 RPC 처리 실패" });
+      return json(500, { ok: false, error: rpcData?.error || rpcData?.message || "GP 적립 RPC 처리 실패" });
     }
 
     return json(200, {
       ok: true,
       txHash: txHash.toLowerCase(),
       usdtAmount: usdtAmountNum,
-      pCredited: rpcData.pCredited,
+      gpCredited: Number(rpcData.gpCredited || 0),
       expCredited: Number(rpcData.expCredited || 0),
       expNote: rpcData.expNote || "OK",
-      divisor: rpcData.divisor,
-      pBalance: rpcData.pBalance,
+      rate: rpcData.rate,
+      gpBalance: rpcData.gpBalance,
       alreadyCredited: Boolean(rpcData.alreadyCredited)
     });
   } catch (err) {
