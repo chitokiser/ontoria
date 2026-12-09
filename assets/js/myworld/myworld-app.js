@@ -13865,9 +13865,9 @@ export function initMyWorld() {
 
     const ruleHtml = `
       <div class="info-box" style="margin-top:10px;font-size:0.75rem;color:#cbd5e1;line-height:1.55;">
-        <strong>🏆 기여도 순위 💎 마정석 보상 (보스 등급별 1.0배 ~ 4.5배)</strong><br>
-        • <strong>1위:</strong> 💎 30~135개 · 보스 장비 30% · <strong>2~3위:</strong> 💎 20~90개 · 20%<br>
-        • <strong>4~10위:</strong> 💎 12~54개 · 10% · <strong>참여 전원:</strong> 💎 6~27개 · <strong>막타:</strong> 💎 +10~45개
+        <strong>🏆 기여도 순위 골드 · 💎 마정석 보상 (보스 등급별 1.0배 ~ 4.5배)</strong><br>
+        • <strong>1위:</strong> 16만~72만G · 💎 600~2,700개 · 장비 30% · <strong>2~3위:</strong> 10만~45만G · 💎 400~1,800개 · 20%<br>
+        • <strong>4~10위:</strong> 5만~22.5만G · 💎 240~1,080개 · 10% · <strong>참여:</strong> 2만~9만G · 💎 120~540개 · <strong>막타:</strong> +4만~18만G · 💎 +200~900개
       </div>
     `;
 
