@@ -9820,21 +9820,23 @@ export function initMyWorld() {
     trackRetentionProgress(eventType, amount);
     const b = ms.beginner;
     const claimed = b.claimed || {};
+    // v0.341 첫 10분 가이드 순서: 1 사냥 → 2 성 점령 → 3 시설 건설 → 4 인챈트 → 5 도시 꾸미기 → 6 병력
+    //  (이전 단계 보상을 받은 뒤의 행동만 다음 단계로 인정 · 1단계 사냥은 접속 즉시 집계)
     if (eventType === "conquer") {
-      b.conquers = (b.conquers || 0) + amount;
+      if (claimed.b_step1) b.conquers = (b.conquers || 0) + amount;
     } else if (eventType === "kill") {
-      if (claimed.b_step1) b.kills = (b.kills || 0) + amount;
+      b.kills = (b.kills || 0) + amount;
       ms.daily.kills = (ms.daily.kills || 0) + amount;
     } else if (eventType === "loot") {
-      if (claimed.b_step1) b.loots = (b.loots || 0) + amount;
+      b.loots = (b.loots || 0) + amount;
       ms.daily.loots = (ms.daily.loots || 0) + amount;
     } else if (eventType === "enchant") {
-      if (claimed.b_step2) b.enchants = (b.enchants || 0) + amount;
+      if (claimed.b_step3) b.enchants = (b.enchants || 0) + amount;
       ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
     } else if (eventType === "upgrade") {
       ms.daily.upgrades = (ms.daily.upgrades || 0) + amount;
     } else if (eventType === "build") {
-      if (claimed.b_step3) b.builds = (b.builds || 0) + amount;
+      if (claimed.b_step2) b.builds = (b.builds || 0) + amount;
     } else if (eventType === "custom") {
       if (claimed.b_step4) b.customs = (b.customs || 0) + amount;
     } else if (eventType === "army") {
@@ -10146,12 +10148,14 @@ export function initMyWorld() {
     const c = b.claimed || {};
     // 순차 잠금 + 실제 행동 검증: 이전 단계를 완료·수령해야 다음 단계가 열리고, 과거 기록으로 자동 완료되지 않음!
     return [
-      { id: "b_step1", icon: "🏰", title: "STEP 1. 성 공략 및 영지 점령",       desc: "적 성(AI 또는 타 유저 성)을 공략해 1회 점령하세요.", cur: b.conquers || 0, goal: 1, unlocked: true,              rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
-      { id: "b_step2", icon: "👹", title: "STEP 2. 몬스터 3마리 처치하기",       desc: "STEP 1 완료 후 필드 몬스터를 3마리 처치하세요.",     cur: b.kills || 0,    goal: 3, unlocked: Boolean(c.b_step1), rewardTxt: "+200 골드 · ❤️빨간물약×10", gp: 200, exp: 0, items: { hpPotion: 10 } },
-      { id: "b_step3", icon: "✨", title: "STEP 3. 장비 인챈트 1회 시도",        desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
-      { id: "b_step4", icon: "🌳", title: "STEP 4. 내 영지에 시설 1개 건설",     desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
-      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
-      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 골드 · +500 EXP", gp: 350, exp: 500, items: {} }
+      // v0.341: 첫 30초 안에 첫 보상이 나오도록 쉬운 사냥을 1단계로 (기존: 성 점령이 1단계라 초보자가 막힘)
+      //  short/hint/act = 화면 왼쪽 "첫 목표" 가이드 카드용 (act: 👉 방법 보기 버튼이 하는 일)
+      { id: "b_step1", icon: "👹", title: "STEP 1. 몬스터 3마리 처치하기",       short: "몬스터 3마리 처치",   hint: "가까운 몬스터를 눌러 공격하세요", act: "monster", desc: "지도 위 몬스터를 눌러 공격하세요. 3마리를 잡으면 첫 보상!", cur: b.kills || 0,    goal: 3, unlocked: true,              rewardTxt: "+200 골드 · ❤️물약×10 · +150 EXP", gp: 200, exp: 150, items: { hpPotion: 10 } },
+      { id: "b_step2", icon: "🏰", title: "STEP 2. AI 성 공략 · 첫 영지 점령",   short: "첫 영지 점령",        hint: "가까운 AI 성을 부수면 내 영지가 돼요", act: "castle", desc: "STEP 1 보상을 받은 뒤 가까운 AI 성(T1)을 공략해 내 첫 영지(수도)로 만드세요.", cur: b.conquers || 0, goal: 1, unlocked: Boolean(c.b_step1), rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
+      { id: "b_step3", icon: "🌳", title: "STEP 3. 내 영지에 시설 1개 건설",     short: "돈나무 등 시설 1개 건설", hint: "돈나무는 자리를 비워도 골드가 쌓여요", act: "build", desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
+      { id: "b_step4", icon: "✨", title: "STEP 4. 장비 인챈트 1회 시도",        short: "장비 강화 1회",       hint: "인챈트 탭에서 무기나 갑옷을 강화", act: "enchant", desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
+      { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   short: "내 도시 이름·깃발 정하기", hint: "영지 관리에서 이름이나 🚩 깃발 저장", act: "build", desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
+      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   short: "경비병·공성병기 1기",  hint: "군단 지휘에서 병력을 생산·소환", act: "army", desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 골드 · +500 EXP", gp: 350, exp: 500, items: {} }
     ];
   }
 
@@ -10175,7 +10179,123 @@ export function initMyWorld() {
     const cnt = countClaimableMissions();
     badge.textContent = cnt;
     badge.style.display = cnt > 0 ? "grid" : "none";
+    try { renderBeginnerGuideCard(); } catch (_) {}
   }
+
+  // ============================================================
+  // 🎯 첫 10분 가이드 카드 (v0.341 · 적용자: Claude)
+  //  초보자 6단계를 미션 창 안에 숨겨 두지 않고 화면 왼쪽(캐릭터 상태창 아래)에 항상 1개씩 보여 줌.
+  //  👉 방법 보기: 해당 목표로 바로 안내 (가장 가까운 몬스터·AI 성으로 시점 이동, 영지/인챈트/군단 창 열기)
+  //  🎁 보상 받기: 미션 창을 열지 않고 카드에서 바로 수령 · 접기(–)는 작은 알약 버튼으로 남김
+  // ============================================================
+  function nextBeginnerStep() {
+    const ms = ensureMissionState();
+    const steps = getBeginnerStepDefs();
+    const idx = steps.findIndex((s) => !ms.beginner.claimed[s.id]);
+    return { ms, steps, idx, step: idx >= 0 ? steps[idx] : null };
+  }
+
+  function claimBeginnerStep(id) {
+    const { ms, steps } = nextBeginnerStep();
+    const m = steps.find((x) => x.id === id);
+    if (!m || !m.unlocked || m.cur < m.goal || ms.beginner.claimed[m.id]) return;
+    ms.beginner.claimed[m.id] = true;
+    grantMissionReward(m.gp, m.exp, m.items, m.title);
+    try { spawnBurst(state.pos.lat, state.pos.lng, "#facc15", 120); } catch (_) {}
+    const nx = nextBeginnerStep().step;
+    if (nx) setTimeout(() => showBanner(`🎯 다음 목표: ${nx.icon} ${nx.short} — ${nx.hint}`, 4500), 1200);
+    else setTimeout(() => showBanner("🎉 초보자 가이드 완료! 매일 저녁 👑 진상품 수레 습격에도 도전해 보세요!", 6000, "ok"), 1200);
+    updateMissionBadge();
+  }
+
+  function beginnerGuideAction(act) {
+    const here = { lat: state.pos.lat, lng: state.pos.lng };
+    if (act === "monster") {
+      let best = null, bestD = Infinity;
+      (state.monsters || []).forEach((m) => {
+        if (!m || m.dead || !Number.isFinite(m.lat) || m.isBoss) return;
+        const d = distMeters(here.lat, here.lng, m.lat, m.lng);
+        if (d < bestD) { bestD = d; best = m; }
+      });
+      if (!best) return showBanner("👹 주변에 몬스터가 아직 없어요. 지도를 조금 움직여 보거나 잠시 기다리세요.", 3500);
+      try { map.setView([best.lat, best.lng], Math.max(map.getZoom(), 17), { animate: true }); } catch (_) {}
+      spawnBurst(best.lat, best.lng, "#ef4444", 70);
+      return showBanner(`👹 가장 가까운 몬스터(${Math.round(bestD)}m)! 몬스터를 눌러 공격하세요.`, 4000);
+    }
+    if (act === "castle") {
+      let best = null, bestD = Infinity;
+      Object.values(state.territories).forEach((t) => {
+        if (!t || t.ownerId !== null || !t.bounds) return;
+        const lat = t.castleLat ?? t.bounds.centerLat;
+        const lng = t.castleLng ?? t.bounds.centerLng;
+        const d = distMeters(here.lat, here.lng, lat, lng);
+        if (d < bestD) { bestD = d; best = { t, lat, lng }; }
+      });
+      if (!best) return showBanner("🏰 주변에 공략할 AI 성이 없어요. 📍 내 위치 주변 지도를 확인하세요.", 3500);
+      try { map.setView([best.lat, best.lng], Math.max(map.getZoom(), 16), { animate: true }); } catch (_) {}
+      spawnBurst(best.lat, best.lng, "#facc15", 110);
+      return showBanner(`🏰 가장 가까운 AI 성 (T${best.t.tier || 1}, ${Math.round(bestD)}m)! 성으로 이동해 공격하면 내 영지가 됩니다.`, 4500);
+    }
+    if (act === "build") {
+      const mine = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+      const home = mine.find((t) => t.isCapital) || mine[0];
+      return openTerritoryModal(home?.tileKey);
+    }
+    if (act === "enchant") return openRpgModal("enchant");
+    if (act === "army") return openArmyModal();
+  }
+
+  function renderBeginnerGuideCard() {
+    let el = document.getElementById("begGuideCard");
+    const { ms, steps, idx, step } = nextBeginnerStep();
+    const show = Boolean(state.player?.created) && !state.isDead && step;
+    if (!show) { if (el) el.style.display = "none"; return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "begGuideCard";
+      el.className = "beg-guide";
+      document.body.appendChild(el);
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-bg]");
+        if (!b) return;
+        e.stopPropagation();
+        const k = b.dataset.bg;
+        const s = nextBeginnerStep().step;
+        if (k === "min") { ensureMissionState().beginner.guideMin = true; saveLocal(); renderBeginnerGuideCard(); }
+        else if (k === "max") { ensureMissionState().beginner.guideMin = false; saveLocal(); renderBeginnerGuideCard(); }
+        else if (k === "act" && s) beginnerGuideAction(s.act);
+        else if (k === "claim" && s) claimBeginnerStep(s.id);
+        else if (k === "all") openMissionModal("beginner");
+      });
+    }
+    // 캐릭터 상태창(.hud-tl) 바로 아래에 붙임
+    const tl = document.querySelector(".hud-tl")?.getBoundingClientRect();
+    el.style.top = `${Math.round((tl?.bottom || 180) + 8)}px`;
+    el.style.display = "block";
+    const done = step.cur >= step.goal;
+    const pct = Math.round((Math.min(step.cur, step.goal) / step.goal) * 100);
+    if (ms.beginner.guideMin) {
+      el.classList.add("min");
+      el.innerHTML = `<button type="button" class="beg-pill${done ? " ready" : ""}" data-bg="max">🎯 첫 목표 ${idx + 1}/${steps.length}${done ? " 🎁" : ""}</button>`;
+      return;
+    }
+    el.classList.remove("min");
+    el.innerHTML = `
+      <div class="beg-head"><span>🎯 첫 목표 <b>${idx + 1}</b>/${steps.length}</span>
+        <span class="beg-dots">${steps.map((s, i) => `<i class="${i < idx ? "on" : i === idx ? "cur" : ""}"></i>`).join("")}</span>
+        <button type="button" class="beg-x" data-bg="min" title="접기">–</button></div>
+      <div class="beg-title">${step.icon} ${step.short}</div>
+      <div class="beg-hint">${done ? "✅ 완료! 보상을 받으세요" : step.hint}</div>
+      <div class="beg-bar"><div style="width:${pct}%"></div><span>${Math.min(step.cur, step.goal)}/${step.goal}</span></div>
+      <div class="beg-reward">🎁 ${step.rewardTxt}</div>
+      <div class="beg-btns">
+        ${done
+          ? `<button type="button" class="beg-claim" data-bg="claim">🎁 보상 받기</button>`
+          : `<button type="button" class="beg-act" data-bg="act">👉 방법 보기</button>`}
+        <button type="button" class="beg-all" data-bg="all" title="전체 단계 보기">📋</button>
+      </div>`;
+  }
+  window.addEventListener("resize", () => { try { renderBeginnerGuideCard(); } catch (_) {} });
 
   function grantMissionReward(gp, exp, items = {}, title = "미션 보상") {
     if (gp > 0) creditGp(gp);
