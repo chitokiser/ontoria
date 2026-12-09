@@ -1635,7 +1635,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.319</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.320</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1728,6 +1728,7 @@
     <div class="tool-dock">
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
+      <button class="round-btn gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기">📍</button>
 
       <!-- 그룹 1: 콘텐츠 · 이벤트 -->
       <div class="tool-group">
@@ -1789,12 +1790,8 @@
 
       <!-- 그룹 3: 지도 · 위치 -->
       <div class="tool-group">
-        <button class="round-btn tool-group-btn" id="toolGroupMapBtn" type="button" title="지도 · 위치 (내 위치 · GPS · 3D 맵 · 구글맵 전환)" style="border-color:rgba(56,189,248,0.75);">🗺️</button>
+        <button class="round-btn tool-group-btn" id="toolGroupMapBtn" type="button" title="지도 · 위치 (GPS · 3D 맵 · 구글맵 전환)" style="border-color:rgba(56,189,248,0.75);">🗺️</button>
         <div class="tool-tray" id="toolTrayMap" role="group" aria-label="지도 및 위치">
-          <div class="tool-tray-item">
-            <button class="round-btn gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기">📍</button>
-            <span class="tool-tray-lbl">내 위치</span>
-          </div>
           <div class="tool-tray-item">
             <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
             <span class="tool-tray-lbl">GPS</span>
@@ -2180,7 +2177,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.319";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.320";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
