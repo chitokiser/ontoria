@@ -251,8 +251,8 @@ export const STRUCTURE_SPECS = {
   GUARD:         { type: "GUARD",         name: "창기병 경비대",   icon: "🛡️", maxPerTile: 6,  costGp: 3500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 145, cooldownMs: 1400, rangeM: 180, desc: "균형형 창기병 — 영지 수비 및 공성 원정 참전" },
   GUARD_AXE:     { type: "GUARD_AXE",     name: "도끼 광전사",     icon: "🪓", maxPerTile: 4,  costGp: 5000,  gpPerMin: 0,   goldPerMin: 0,   dmg: 225, cooldownMs: 1450, rangeM: 180, desc: "고화력 도끼 기사 — 적 경비병·몬스터 분쇄 특화" },
   GUARD_PALADIN: { type: "GUARD_PALADIN", name: "성기사 근위대",   icon: "⚔️", maxPerTile: 4,  costGp: 6500,  gpPerMin: 0,   goldPerMin: 0,   dmg: 195, cooldownMs: 1350, rangeM: 180, desc: "최상위 체력 중장갑 성기사 — 공성 선봉 탱커" },
-  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 9000,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 380, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
-  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 540, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
+  MOBILE_CANNON: { type: "MOBILE_CANNON", name: "이동식 대포",     icon: "💣", maxPerTile: 4,  costGp: 9000,  magicStoneCost: 30, gpPerMin: 0,   goldPerMin: 0,   dmg: 760, cooldownMs: 2800, rangeM: 150, capitalOnly: true, desc: "[본진 전용 · 💎마정석 30개 필수(사냥 전용)] 공성 시 자동 출동해 150m 거리에서 포탄 발사 (성 피해 ×1.8)" },
+  CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 1080, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
   CATHEDRAL:     { type: "CATHEDRAL",     name: "성당",            icon: "⛪", maxPerTile: 1,  costGp: 0, magicStoneCost: 50000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 50,000개] 유저가 5,000 골드 기부 시 5분간 공격력·방어력 ×1.2 축복 (수익 10%=500골드 영주 세금) · 5일 1회 💀 바르칸 군주 소환" },
   STREETLIGHT:   { type: "STREETLIGHT",   name: "가로등",          icon: "🏮", maxPerTile: 30, costGp: 0, magicStoneCost: 50,    lightRadiusM: 10, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 최대 30개 · 💎마정석 50개] 내 영지에 가로등을 설치하면 밤에 반경 10m를 환하게 밝혀줍니다" },
   NIGHTCLUB:     { type: "NIGHTCLUB",     name: "콜로세움 나이트클럽", icon: "🪩", maxPerTile: 1, costGp: 0, magicStoneCost: 500000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 500,000개] 밤 22:00~새벽 06:00 영업 · 레이저·사이킥·쥬피터 조명 · 입장료 💎50 · 동일 스탯 PvP(승리당 풀 5%×연승) · 칵테일(1,000골드: 공↑/방↓) · 몬스터 DJ 영주 플레이리스트" }
@@ -352,11 +352,12 @@ export function getGuardStats(guardStruct) {
   if (t === "GUARD_PALADIN") {
     return { level: lv, dmg: 195 + (lv - 1) * 85, maxHp: 26000 + (lv - 1) * 9000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 3200 + lv * 2000, visualTier: 3 };
   }
+  // v0.334: 아군 공성장비(이동식 대포·투석기) 공격력·체력(방어력) 2배 상향
   if (t === "MOBILE_CANNON") {
-    return { level: lv, dmg: 380 + (lv - 1) * 145, maxHp: 18000 + (lv - 1) * 6000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 4000 + lv * 2500, visualTier: 0 };
+    return { level: lv, dmg: 760 + (lv - 1) * 290, maxHp: 36000 + (lv - 1) * 12000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 4000 + lv * 2500, visualTier: 0 };
   }
   if (t === "CATAPULT") {
-    return { level: lv, dmg: 540 + (lv - 1) * 200, maxHp: 22000 + (lv - 1) * 7000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 5000 + lv * 3000, visualTier: 0 };
+    return { level: lv, dmg: 1080 + (lv - 1) * 400, maxHp: 44000 + (lv - 1) * 14000, upgradeCostGp: lv >= MAX_GUARD_LEVEL ? 0 : 5000 + lv * 3000, visualTier: 0 };
   }
   return {
     level: lv,
