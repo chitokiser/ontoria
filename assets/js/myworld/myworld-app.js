@@ -402,6 +402,18 @@ export function initMyWorld() {
     maxZoom: 19
   }).setView([initLat, initLng], 15);
   initCombatFx(map); // ⚔️ 전투 연출 레이어 (v0.152)
+  // 🔍 지도 줌 연동 오브젝트 비례 축소/확대 (v0.317)
+  const updateMapZoomScale = () => {
+    const z = map.getZoom();
+    const s = z <= 15
+      ? Math.max(0.32, Math.pow(2, (z - 15) * 0.85))
+      : Math.min(1.55, 1 + (z - 15) * 0.18);
+    const el = map.getContainer?.();
+    if (el) el.style.setProperty("--wm-zoom-scale", s.toFixed(3));
+  };
+  map.on("zoom", updateMapZoomScale);
+  map.on("zoomend", updateMapZoomScale);
+  updateMapZoomScale();
   // v0.176: 지도를 옮기거나 확대/축소하면 화면 안 다른 유저 시설 표시를 갱신
   let structViewTimer = null;
   map.on("moveend zoomend", () => {
