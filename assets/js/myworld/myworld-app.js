@@ -2915,10 +2915,12 @@ export function initMyWorld() {
         }
       });
       if (b.key === playerTile.key) {
+        const bootCheck = !waterIslandBootDone;
+        waterIslandBootDone = true;
         fetchTileWaterPaths(b).then((paths) => {
           renderDepthOverlay(b.key, paths || []);
           if (!paths || paths.length === 0) return;
-          relocateWaterEntitiesToDryLand(b.key, paths);
+          relocateWaterEntitiesToDryLand(b.key, paths, bootCheck);
         });
       }
 
@@ -2941,16 +2943,18 @@ export function initMyWorld() {
   /**
    * 물(강/호수/바다) 위 접속 시 인공 섬 자동 생성(캐슬·몬스터 배치) / 일반 육지에서는 물 위 오브젝트 육지 보정
    */
-  function relocateWaterEntitiesToDryLand(tileKey, paths) {
+  var waterIslandBootDone = false; // var: 선언 전에 호출돼도 TDZ 오류 없이 false
+  function relocateWaterEntitiesToDryLand(tileKey, paths, bootCheck = false) {
     const terr = state.territories[tileKey];
     if (!terr || !paths || paths.length === 0) return;
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
 
-    // 유저가 강이나 호수 물 위에서 직접 접속한 경우 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
+    // 유저가 강이나 호수 물 위에서 "접속"한 경우에만 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
+    // v0.323 (적용자: Claude): 이동 중 강을 건널 때는 섬을 만들거나 성을 옮기지 않는다 (접속 직후 첫 판정 1회만)
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    if (playerTileKey === tileKey && isPointInWater(paths, state.pos.lat, state.pos.lng, 45)) {
+    if (playerTileKey === tileKey && (bootCheck || terr.waterIsland?.boot) && isPointInWater(paths, state.pos.lat, state.pos.lng, 45)) {
       if (!terr.waterIsland) {
-        terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115 };
+        terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115, boot: true };
         terr.castleLat = state.pos.lat + 0.00032;
         terr.castleLng = state.pos.lng + 0.00022;
         showBanner("🏝️ 강/호수 수역 접속 감지! 물 위에 인공 섬을 생성하고 캐슬과 몬스터를 배치했습니다!", 5500);
@@ -3168,6 +3172,12 @@ export function initMyWorld() {
     const seaVerified = getCachedOrDefaultTerrain(tileKey) === "SEA";
     if (terr.terrainType === "SEA" && !seaVerified) terr.terrainType = getCachedOrDefaultTerrain(tileKey);
     if (!seaVerified && terr.waterIsland?.radiusM === 175) delete terr.waterIsland;
+    // v0.323: 예전에 강을 건너다 생긴 인공 섬(115m, 이번 접속에서 만든 것이 아님)은 지우고 성도 제자리로
+    if (terr.waterIsland?.radiusM === 115 && !terr.waterIsland.boot) {
+      delete terr.waterIsland;
+      delete terr.castleLat;
+      delete terr.castleLng;
+    }
     if (terr.terrainType === "SEA" && seaVerified && terr.ownerId && !terr.waterIsland) {
       terr.waterIsland = { lat: castleLat, lng: castleLng, radiusM: 175 };
     }
