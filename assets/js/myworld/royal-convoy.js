@@ -726,9 +726,13 @@ export function initRoyalConvoy(ctx) {
     if (panelOpen) renderPanel();
   }
 
+  // v0.320: 행렬 길 고정 — 숭례문 → 세종대로(육조거리) → 광화문 광장 → 경복궁
+  const isYukjo = (c) => c?.castle?.tile === "gyeongbokgung";
+  const castleName = (c) => (isYukjo(c) ? "경복궁" : c?.castle?.owner ? `${c.castle.owner} 영주의 왕성` : "왕성");
+  const originName = (c) => (isYukjo(c) ? "숭례문" : "진상품 출발지");
   function handleTransitions(prev, cur) {
     const t = nowS();
-    const castleTxt = cur.castle?.owner ? `왕성(${cur.castle.owner} 영주의 본진)` : "왕성";
+    const castleTxt = isYukjo(cur) ? "경복궁(숭례문 → 육조거리 → 광화문)" : cur.castle?.owner ? `왕성(${cur.castle.owner} 영주의 본진)` : "왕성";
     if (cur.status === "scheduled") {
       if (t < cur.departAt - 10 * 60000) announceOnce("t30", () => {
         ctx.SFX.alarm?.();
@@ -747,7 +751,7 @@ export function initRoyalConvoy(ctx) {
       announceOnce("depart", () => {
         sfxFanfare(1);
         ctx.showBanner(`🎺 왕의 진상품 수레 출발!! 남은 경로는 금색 점선 · 말 4마리를 쓰러뜨리면 마차가 멈춥니다!`, 7000, "ok");
-        notify("🎺 진상품 수레 출발!", "행렬이 왕성으로 이동 중입니다");
+        notify("🎺 진상품 수레 출발!", `행렬이 ${castleName(cur)}으로 이동 중입니다`);
       });
     }
     if (cur.captainAt && !(prev && prev.captainAt)) {
@@ -847,13 +851,13 @@ export function initRoyalConvoy(ctx) {
       if (cs.castle) {
         layers.castle = L.marker([cs.castle.lat, cs.castle.lng], {
           interactive: false, zIndexOffset: 300,
-          icon: L.divIcon({ className: "", html: `<div class="rc-map-pin rc-castle-pin">🏰<span>왕성${cs.castle.owner ? ` · ${esc(cs.castle.owner)}` : ""}</span></div>`, iconSize: [120, 30], iconAnchor: [60, 30] })
+          icon: L.divIcon({ className: "", html: `<div class="rc-map-pin rc-castle-pin">🏰<span>${isYukjo(cs) ? "경복궁 (목적지)" : `왕성${cs.castle.owner ? ` · ${esc(cs.castle.owner)}` : ""}`}</span></div>`, iconSize: [120, 30], iconAnchor: [60, 30] })
         }).addTo(map);
       }
       if (cs.origin && cs.status === "scheduled") {
         layers.origin = L.marker([cs.origin.lat, cs.origin.lng], {
           interactive: false, zIndexOffset: 300,
-          icon: L.divIcon({ className: "", html: `<div class="rc-map-pin rc-origin-pin">🚩<span>진상품 출발지</span></div>`, iconSize: [120, 30], iconAnchor: [60, 30] })
+          icon: L.divIcon({ className: "", html: `<div class="rc-map-pin rc-origin-pin">🚩<span>${isYukjo(cs) ? "숭례문 (출발지)" : "진상품 출발지"}</span></div>`, iconSize: [120, 30], iconAnchor: [60, 30] })
         }).addTo(map);
       }
       (cs.checkpoints || []).forEach((c, i) => {
@@ -940,10 +944,10 @@ export function initRoyalConvoy(ctx) {
       const open10 = left <= 10 * 60000;
       const myBarr = (cs.barricades || []).some((b) => b.uid === state.userId);
       body = `<div class="rc-hud-title">👑 왕의 진상품 수레 <b>${fmtMmSs(left)}</b> 뒤 출발</div>
-        <div class="rc-hud-sub">${cs.castle?.owner ? `목적지 🏰 ${esc(cs.castle.owner)} 영주의 왕성 · ` : ""}참가 ${cs.count || 0}/30 (최소 3명)</div>
+        <div class="rc-hud-sub">${isYukjo(cs) ? "🚩숭례문 → 육조거리 → 🏰경복궁 · " : cs.castle?.owner ? `목적지 🏰 ${esc(cs.castle.owner)} 영주의 왕성 · ` : ""}참가 ${cs.count || 0}/30 (최소 3명)</div>
         <div class="rc-hud-btns">
           ${joined() ? `<span class="rc-chip">${RC_ROLES[cs.me.role]?.icon || ""} ${RC_ROLES[cs.me.role]?.name || ""} 등록 완료</span>` : `<button data-rc="join" ${open10 ? "" : "disabled"}>🙋 참가</button>`}
-          <button data-rc="warp" ${cs.origin ? "" : "disabled"}>🌀 출발지 워프</button>
+          <button data-rc="warp" ${cs.origin ? "" : "disabled"}>🌀 ${originName(cs)} 워프</button>
           ${joined() && open10 && !myBarr ? `<button data-rc="barricade">🪵 바리케이드</button>` : ""}
           <button data-rc="panel">📋</button>
         </div>`;
@@ -956,7 +960,7 @@ export function initRoyalConvoy(ctx) {
       const horses = (cs.horseHp || []).map((h) => `<span class="rc-horse-ico${Number(h) > 0 ? "" : " down"}">🐴</span>`).join("");
       body = `<div class="rc-hud-title">👑 진상품 마차 <b>${fmtNum(cs.cartHp)}</b> / 2,500,000${cs.captainAt ? ` · 👑 호위대장 ${fmtNum(cs.captainHp)}` : ""}</div>
         <div class="rc-cart-bar"><div style="width:${cartPct}%"></div></div>
-        <div class="rc-hud-sub">${horses} · 왕성까지 ${fmtNum(remain)}m · ${eta}</div>
+        <div class="rc-hud-sub">${horses} · ${isYukjo(cs) ? "경복궁" : "왕성"}까지 ${fmtNum(remain)}m · ${eta}</div>
         <div class="rc-hud-btns">
           ${joined() ? `<span class="rc-chip">${RC_ROLES[cs.me.role]?.icon || ""} ${spectator() ? "👻 관전 중" : `기여 ${cs.mine?.pct ?? 0}% · ${cs.mine?.rank ?? "-"}위`}</span>` : `<button data-rc="join">🙋 참가</button>`}
           <button data-rc="warp">🌀 행렬로 워프</button>
