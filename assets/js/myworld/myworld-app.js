@@ -4776,7 +4776,8 @@ export function initMyWorld() {
         const inWater = waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55);
         const inSafe = cCenter && distMeters(cCenter.lat, cCenter.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
         const inStadium = isInStadiumZone(pt.lat, pt.lng, 20); // 🏟️ 이어달리기 경기장 주변에는 사냥 몬스터 스폰 금지
-        if (!inWater && !inSafe && !inStadium) break;
+        const tooCloseMonster = state.monsters.some((om) => om && !om.dead && om.tileKey === tileKey && distMeters(om.lat, om.lng, pt.lat, pt.lng) < 24);
+        if (!inWater && !inSafe && !inStadium && !tooCloseMonster) break;
         pt = randomPointInTile(b, 0.14);
       }
       const safeOut = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
@@ -4808,6 +4809,8 @@ export function initMyWorld() {
   }
 
   function createMonsterMarker(m) {
+    const oldMk = monsterMarkers.get(m.id);
+    if (oldMk) { try { map.removeLayer(oldMk); } catch (_) {} monsterMarkers.delete(m.id); }
     const icon = buildMonsterIcon(m);
     const mk = L.marker([m.lat, m.lng], { icon, zIndexOffset: 460 }).addTo(map);
     mk.on("click", (ev) => {
@@ -9398,6 +9401,98 @@ export function initMyWorld() {
       }
       if (mk) updateMonsterMarkerInPlace(m, mk);
     });
+
+
+    // 🛡️ 몬스터·NPC 2중/3중 겹침 방지 자동 분산 (Boids soft repulsion · v0.321)
+    if (animTick % 3 === 0) {
+      const M_TO_LAT = 1 / 111320;
+      const cosLat = Math.max(0.2, Math.cos((state.pos.lat * Math.PI) / 180));
+      const M_TO_LNG = 1 / (111320 * cosLat);
+
+      // 1) 살아있는 몬스터 간 최소 거리 유지 (필드 16m · 클럽 내부 9m)
+      const activeMonsters = state.monsters.filter((m) => m && !m.dead && !m.isClubCarriage && !m.royalConvoy);
+      for (let i = 0; i < activeMonsters.length; i++) {
+        const a = activeMonsters[i];
+        for (let j = i + 1; j < activeMonsters.length; j++) {
+          const b = activeMonsters[j];
+          if (a.tileKey && b.tileKey && a.tileKey !== b.tileKey) continue;
+          const minDist = (a.isClubMonster || b.isClubMonster) ? 9 : 16;
+          const d = distMeters(a.lat, a.lng, b.lat, b.lng);
+          if (d >= minDist) continue;
+          const pushM = Math.min(2.6, (minDist - d) * 0.35 + 0.4);
+          let dx = (a.lng - b.lng) / M_TO_LNG;
+          let dy = (a.lat - b.lat) / M_TO_LAT;
+          const len = Math.hypot(dx, dy);
+          if (len < 0.01) {
+            const ang = ((i * 7 + j * 13) % 12) * (Math.PI / 6);
+            dx = Math.cos(ang);
+            dy = Math.sin(ang);
+          } else {
+            dx /= len;
+            dy /= len;
+          }
+          const dLat = dy * pushM * M_TO_LAT;
+          const dLng = dx * pushM * M_TO_LNG;
+          if (a.isClubMonster) {
+            const cObj = getNightclubAt(a.lat, a.lng, 25);
+            if (cObj) {
+              const pa = clampToNightclubDanceFloor(cObj, a.lat + dLat, a.lng + dLng);
+              const pb = clampToNightclubDanceFloor(cObj, b.lat - dLat, b.lng - dLng);
+              a.lat = pa.lat; a.lng = pa.lng;
+              b.lat = pb.lat; b.lng = pb.lng;
+            }
+          } else {
+            const pa = pushOutsideCastleSafeZone(a.lat + dLat, a.lng + dLng, a.tileKey, CASTLE_SAFE_RADIUS_M + 4);
+            const pb = pushOutsideCastleSafeZone(b.lat - dLat, b.lng - dLng, b.tileKey, CASTLE_SAFE_RADIUS_M + 4);
+            a.lat = pa.lat; a.lng = pa.lng;
+            b.lat = pb.lat; b.lng = pb.lng;
+          }
+          const mka = monsterMarkers.get(a.id);
+          const mkb = monsterMarkers.get(b.id);
+          if (mka) mka.setLatLng([a.lat, a.lng]);
+          if (mkb) mkb.setLatLng([b.lat, b.lng]);
+        }
+      }
+
+      // 2) 경비병·공성장비·NPC(상점/희귀상인) 간 최소 거리 유지 (14m)
+      const movableNpcs = state.structures.filter((s) =>
+        s && !s.isWreck && (s.type === "GUARD" || s.type === "MOBILE_CANNON" || s.type === "CATAPULT" || s.type === "RARE_MERCHANT" || s.type === "SHOP")
+        && structMarkers.has(s.id)
+      );
+      for (let i = 0; i < movableNpcs.length; i++) {
+        const a = movableNpcs[i];
+        const aStatic = a.type === "SHOP" || a.type === "RARE_MERCHANT";
+        for (let j = i + 1; j < movableNpcs.length; j++) {
+          const b = movableNpcs[j];
+          const bStatic = b.type === "SHOP" || b.type === "RARE_MERCHANT";
+          const minDist = (aStatic && bStatic) ? 18 : 14;
+          const d = distMeters(a.lat, a.lng, b.lat, b.lng);
+          if (d >= minDist) continue;
+          const pushM = Math.min(2.8, (minDist - d) * 0.4 + 0.5);
+          let dx = (a.lng - b.lng) / M_TO_LNG;
+          let dy = (a.lat - b.lat) / M_TO_LAT;
+          const len = Math.hypot(dx, dy);
+          if (len < 0.01) {
+            const ang = ((i * 5 + j * 11) % 12) * (Math.PI / 6);
+            dx = Math.cos(ang);
+            dy = Math.sin(ang);
+          } else {
+            dx /= len;
+            dy /= len;
+          }
+          const dLat = dy * pushM * M_TO_LAT;
+          const dLng = dx * pushM * M_TO_LNG;
+          if (!aStatic || bStatic) {
+            a.lat += dLat; a.lng += dLng;
+            structMarkers.get(a.id)?.marker?.setLatLng([a.lat, a.lng]);
+          }
+          if (!bStatic || aStatic) {
+            b.lat -= dLat; b.lng -= dLng;
+            structMarkers.get(b.id)?.marker?.setLatLng([b.lat, b.lng]);
+          }
+        }
+      }
+    }
 
     // 5. Skill cooldown badges
     try { tickWorldBossSprite(now); } catch (_) {}
