@@ -7180,7 +7180,10 @@ export function initMyWorld() {
     near.forEach((g, i) => {
       if (g.kind === "gear") {
         if (p.inventory.length >= GROUND_LOOT_BAG_LIMIT) { bagFull = true; return; }
-        p.inventory.push({ uid: g.uid || `drop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, itemId: g.itemId, enchant: g.enchant || 0 });
+        // v0.335: 주운 장비의 uid 가 이미 내 가방/장착 장비와 겹치면 새 uid 발급 (uid 중복으로 장착 장비가 함께 처리되는 문제 방지)
+        const usedUids = new Set([...p.inventory.map((x) => x?.uid), ...Object.values(p.equipment || {})].filter(Boolean));
+        const pickUid = g.uid && !usedUids.has(g.uid) ? g.uid : `drop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        p.inventory.push({ uid: pickUid, itemId: g.itemId, enchant: g.enchant || 0 });
       } else if (g.kind === "gold") {
         goldSum += g.qty; // 금화 더미는 합산해서 한 번에 지급
       } else {
@@ -7245,12 +7248,19 @@ export function initMyWorld() {
       const lose = Math.floor(have * 0.15);
       if (lose > 0) { p.consumables[k] = have - lose; drops.push({ kind: "cons", key: k, qty: lose }); }
     });
-    const equippedUids = new Set(Object.values(p.equipment || {}).filter(Boolean));
-    const loose = (p.inventory || []).filter((it) => !equippedUids.has(it.uid));
+    // v0.335: 장착 중인 장비는 사망해도 절대 떨어뜨리지 않음.
+    //  - uid 가 없거나 장착 장비와 uid 가 겹치는 아이템은 후보에서 제외 (uid 중복 시 장착 장비가 함께 사라지던 문제 방지)
+    //  - 고른 아이템 1개만 객체 기준으로 제거 (uid 필터로 같은 uid 를 모두 지우지 않음)
+    const equippedRefs = new Set(Object.values(p.equipment || {}).filter(Boolean));
+    const inv = Array.isArray(p.inventory) ? p.inventory : [];
+    const loose = inv.filter((it) => it && it.uid && !equippedRefs.has(it.uid) && !equippedRefs.has(it.itemId));
     if (loose.length) {
       const it = loose[Math.floor(Math.random() * loose.length)];
-      p.inventory = p.inventory.filter((x) => x.uid !== it.uid);
-      drops.push({ kind: "gear", itemId: it.itemId, enchant: it.enchant || 0, uid: it.uid });
+      const idx = inv.indexOf(it);
+      if (idx >= 0 && !equippedRefs.has(inv[idx].uid)) {
+        inv.splice(idx, 1);
+        drops.push({ kind: "gear", itemId: it.itemId, enchant: it.enchant || 0, uid: it.uid });
+      }
     }
     if (!drops.length) return;
     spawnGroundLoot(state.pos.lat, state.pos.lng, drops, { ttlMs: GROUND_LOOT_DEATH_TTL_MS, note: "유품" });
