@@ -96,6 +96,36 @@
     .round-btn:active { transform: scale(0.92); }
     .round-btn.gold { background: linear-gradient(135deg, #facc15, #ea580c); color: #050a14; font-weight: 900; }
     .round-btn.cyan { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; }
+    /* 🗂️ 우측 도구 버튼 그룹화 팝오버 트레이 (v0.319) */
+    .tool-group { position: relative; display: flex; align-items: center; justify-content: center; }
+    .tool-group-btn { position: relative; }
+    .tool-group-btn.group-open { border-color: #facc15 !important; box-shadow: 0 0 14px rgba(250,204,21,0.75) !important; transform: scale(1.06); }
+    .tool-group-btn::after {
+      content: "◂"; position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+      font-size: 8px; color: rgba(226,232,240,0.7); pointer-events: none; line-height: 1;
+    }
+    .tool-group:has(.tool-tray .slot-badge:not([style*="display:none"]):not([style*="display: none"])) > .tool-group-btn::before {
+      content: ""; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%;
+      background: #ef4444; border: 1.5px solid #0f172a; box-shadow: 0 0 8px #ef4444; pointer-events: none;
+    }
+    .tool-tray {
+      position: absolute; right: calc(100% + 9px); top: 50%; transform: translateY(-50%) scale(0.92);
+      display: none; align-items: center; gap: 7px; padding: 7px 10px;
+      border-radius: 16px; background: rgba(10, 15, 28, 0.95);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.18);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      z-index: 1120; pointer-events: auto;
+      max-width: calc(100vw - 74px); flex-wrap: wrap; justify-content: flex-end;
+    }
+    .tool-tray.open { display: flex; animation: toolTrayIn 0.14s ease-out forwards; }
+    @keyframes toolTrayIn {
+      from { opacity: 0; transform: translateY(-50%) translateX(8px) scale(0.92); }
+      to   { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+    }
+    .tool-tray-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .tool-tray-lbl { font-size: 9.5px; font-weight: 800; color: #cbd5e1; white-space: nowrap; line-height: 1; letter-spacing: -0.02em; }
+
     /* 도구 버튼 묶기 (적용자: Claude): 묶음 점 배지 · ⚙️ 설정 메뉴 · 창 상단 탭 줄 */
     .grp-dot {
       position: absolute; bottom: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px;
@@ -1605,7 +1635,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.318</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.319</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1696,26 +1726,108 @@
     </div>
     <a href="../mypage.html" id="topMypageBtn" title="골드 정산 후 마이페이지로 이동" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:rgba(10,15,28,0.92);border:1px solid rgba(56,189,248,0.65);color:#7dd3fc;font-size:11px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">👤 마이페이지</a>
     <div class="tool-dock">
-      <a href="../games.html" id="exitHubBtn" class="round-btn" title="골드 정산 후 게임 허브로 나가기">✕</a>
       <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
       <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
-      <button class="round-btn" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" style="position:relative;">🏪<span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
-      <button class="round-btn" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" style="position:relative;border-color:rgba(248,113,113,0.7);">🐉<span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
-      <button class="round-btn" id="openSeasonBtn" type="button" title="주간 시즌 랭킹 &amp; 패권 칭호 (매주 일요일 24시 결산)" style="position:relative;border-color:rgba(250,204,21,0.8);">🏆<span class="slot-badge" id="seasonBadge" style="display:none;">!</span></button>
-      <button class="round-btn" id="openBountyBtn" type="button" title="현상수배 게시판 · 복수 현상금 걸기" style="position:relative;border-color:rgba(239,68,68,0.85);">💀<span class="slot-badge" id="bountyBadge" style="display:none;">!</span></button>
-      <button class="round-btn" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" style="border-color:rgba(234,179,8,0.85);">🏟️</button>
-      <button class="round-btn" id="openNightclubListBtn" type="button" title="글로벌 콜로세움 나이트클럽 목록 &amp; 바로 워프 (22:00~06:00)" style="border-color:rgba(232,121,249,0.9);background:linear-gradient(135deg,rgba(112,26,117,0.92),rgba(30,27,75,0.95));box-shadow:0 0 12px rgba(232,121,249,0.55);font-size:15px;">🎵</button>
-      <button class="round-btn" id="openGuildBtn" type="button" title="길드(연맹) · 동맹 영지 무료 이동 · 합동 공성 방어" style="position:relative;border-color:rgba(16,185,129,0.75);">🤝<span class="slot-badge" id="guildAlertBadge" style="display:none;">!</span></button>
-      <button class="round-btn" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" style="position:relative;">🎯<span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
-      <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
-      <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
-      <button class="round-btn" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동">👑</button>
-      <button class="round-btn gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기">📍</button>
-      <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
-      <button class="round-btn" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환">🛰️</button>
-      <button class="round-btn" id="map3dBtn" type="button" title="🏙️ OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료)" style="position:relative;border-color:rgba(56,189,248,0.65);">🏙️<span class="slot-badge blue" style="display:none;font-size:9px;">3D</span></button>
-      <button class="round-btn" id="soundBtn" type="button" title="효과음 ON/OFF">🔊</button>
-      <button class="round-btn" id="openGuideBtn" type="button" title="게임 규칙 &amp; 개발 가이드">📘</button>
+
+      <!-- 그룹 1: 콘텐츠 · 이벤트 -->
+      <div class="tool-group">
+        <button class="round-btn tool-group-btn" id="toolGroupContentBtn" type="button" title="콘텐츠 · 이벤트 (보스레이드 · 경기장 · 나이트클럽 · 미션 · 거래소)" style="border-color:rgba(232,121,249,0.75);">🎯</button>
+        <div class="tool-tray" id="toolTrayContent" role="group" aria-label="콘텐츠 및 이벤트">
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" style="position:relative;border-color:rgba(248,113,113,0.7);">🐉<span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
+            <span class="tool-tray-lbl">보스레이드</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" style="border-color:rgba(234,179,8,0.85);">🏟️</button>
+            <span class="tool-tray-lbl">경기장</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openNightclubListBtn" type="button" title="글로벌 콜로세움 나이트클럽 목록 &amp; 바로 워프 (22:00~06:00)" style="border-color:rgba(232,121,249,0.9);background:linear-gradient(135deg,rgba(112,26,117,0.92),rgba(30,27,75,0.95));box-shadow:0 0 12px rgba(232,121,249,0.55);font-size:15px;">🎵</button>
+            <span class="tool-tray-lbl">나이트클럽</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" style="position:relative;">🎯<span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
+            <span class="tool-tray-lbl">미션</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" style="position:relative;">🏪<span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
+            <span class="tool-tray-lbl">거래소</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 그룹 2: 제국 · 전투 -->
+      <div class="tool-group">
+        <button class="round-btn tool-group-btn" id="toolGroupEmpireBtn" type="button" title="제국 · 전투 (내 영지 · 군대소환 · 길드 · 시즌랭킹 · 현상수배 · 전투로그)" style="border-color:rgba(250,204,21,0.75);">👑</button>
+        <div class="tool-tray" id="toolTrayEmpire" role="group" aria-label="제국 및 전투">
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동">👑</button>
+            <span class="tool-tray-lbl">내 영지</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
+            <span class="tool-tray-lbl">군대소환</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openGuildBtn" type="button" title="길드(연맹) · 동맹 영지 무료 이동 · 합동 공성 방어" style="position:relative;border-color:rgba(16,185,129,0.75);">🤝<span class="slot-badge" id="guildAlertBadge" style="display:none;">!</span></button>
+            <span class="tool-tray-lbl">길드</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openSeasonBtn" type="button" title="주간 시즌 랭킹 &amp; 패권 칭호 (매주 일요일 24시 결산)" style="position:relative;border-color:rgba(250,204,21,0.8);">🏆<span class="slot-badge" id="seasonBadge" style="display:none;">!</span></button>
+            <span class="tool-tray-lbl">랭킹</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openBountyBtn" type="button" title="현상수배 게시판 · 복수 현상금 걸기" style="position:relative;border-color:rgba(239,68,68,0.85);">💀<span class="slot-badge" id="bountyBadge" style="display:none;">!</span></button>
+            <span class="tool-tray-lbl">현상수배</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
+            <span class="tool-tray-lbl">전투로그</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 그룹 3: 지도 · 위치 -->
+      <div class="tool-group">
+        <button class="round-btn tool-group-btn" id="toolGroupMapBtn" type="button" title="지도 · 위치 (내 위치 · GPS · 3D 맵 · 구글맵 전환)" style="border-color:rgba(56,189,248,0.75);">🗺️</button>
+        <div class="tool-tray" id="toolTrayMap" role="group" aria-label="지도 및 위치">
+          <div class="tool-tray-item">
+            <button class="round-btn gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기">📍</button>
+            <span class="tool-tray-lbl">내 위치</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
+            <span class="tool-tray-lbl">GPS</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="map3dBtn" type="button" title="🏙️ OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료)" style="position:relative;border-color:rgba(56,189,248,0.65);">🏙️<span class="slot-badge blue" style="display:none;font-size:9px;">3D</span></button>
+            <span class="tool-tray-lbl">3D맵</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환">🛰️</button>
+            <span class="tool-tray-lbl">구글맵</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 그룹 4: 설정 · 나가기 -->
+      <div class="tool-group">
+        <button class="round-btn tool-group-btn" id="toolGroupSysBtn" type="button" title="설정 · 가이드 · 나가기">⚙️</button>
+        <div class="tool-tray" id="toolTraySys" role="group" aria-label="설정 및 가이드">
+          <div class="tool-tray-item">
+            <button class="round-btn" id="soundBtn" type="button" title="효과음 ON/OFF">🔊</button>
+            <span class="tool-tray-lbl">효과음</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn" id="openGuideBtn" type="button" title="게임 규칙 &amp; 개발 가이드">📘</button>
+            <span class="tool-tray-lbl">가이드</span>
+          </div>
+          <div class="tool-tray-item">
+            <a href="../games.html" id="exitHubBtn" class="round-btn" title="골드 정산 후 게임 허브로 나가기">✕</a>
+            <span class="tool-tray-lbl">나가기</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2068,7 +2180,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.318";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.319";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

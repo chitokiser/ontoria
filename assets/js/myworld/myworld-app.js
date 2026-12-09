@@ -14812,6 +14812,56 @@ export function initMyWorld() {
     }
   });
 
+  // 🗂️ 우측 도구 버튼 그룹화 팝오버 트레이 제어 (v0.319)
+  const RIGHT_TOOL_GROUPS = [
+    { btn: "toolGroupContentBtn", tray: "toolTrayContent" },
+    { btn: "toolGroupEmpireBtn",  tray: "toolTrayEmpire" },
+    { btn: "toolGroupMapBtn",     tray: "toolTrayMap" },
+    { btn: "toolGroupSysBtn",     tray: "toolTraySys" }
+  ];
+  function closeRightToolTrays() {
+    RIGHT_TOOL_GROUPS.forEach((g) => {
+      $(g.tray)?.classList.remove("open");
+      $(g.btn)?.classList.remove("group-open");
+    });
+  }
+  function toggleRightToolTray(trayId, btnId) {
+    const tray = $(trayId);
+    const btn = $(btnId);
+    if (!tray || !btn) return;
+    const wasOpen = tray.classList.contains("open");
+    closeRightToolTrays();
+    closeBottomDockTrays();
+    if (!wasOpen) {
+      tray.classList.add("open");
+      btn.classList.add("group-open");
+      SFX.click();
+    }
+  }
+  RIGHT_TOOL_GROUPS.forEach((g) => {
+    const el = $(g.btn);
+    if (el) {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        toggleRightToolTray(g.tray, g.btn);
+      };
+    }
+  });
+  // 모달을 여는 버튼 클릭 시 트레이 자동 닫기 (토글 버튼인 3D맵/구글맵/효과음/GPS는 유지)
+  [
+    "openBossRaidBtn", "openRelayBtn", "openNightclubListBtn", "openMissionBtn", "openMarketBtn",
+    "openEmpireBtn", "openArmyBtn", "openGuildBtn", "openSeasonBtn", "openBountyBtn", "openCombatLogBtn",
+    "findMeBtn", "openGuideBtn"
+  ].forEach((id) => {
+    $(id)?.addEventListener("click", () => closeRightToolTrays());
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target?.closest?.(".tool-group")) {
+      closeRightToolTrays();
+    }
+  });
+
+
   $("cancelPlaceBtn").onclick = () => exitPlacementMode();
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.placementMode) exitPlacementMode();
