@@ -1,15 +1,23 @@
-// 마이월드 (My World) — OpenFreeMap 3D Vector Building & Road Layer (v0.315)
+// 마이월드 (My World) — OpenFreeMap 3D Vector Building & Road Layer (v0.316)
 // 100% 무료 · API 키/가입/카드 불필요 (OpenFreeMap + MapLibre GL + Leaflet Bridge)
-// Lazy-loaded on demand so default Google Maps boot speed is unaffected.
+// 기본값: "auto" (현지 경도 기반 낮=3D 주간 / 밤(19:00~06:00)=3D 다크 RPG 자동 연동)
 
 const MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
 const MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
 const LEAFLET_BRIDGE_JS = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js";
 const OPENFREEMAP_LIBERTY_URL = "https://tiles.openfreemap.org/styles/liberty";
-const STORAGE_KEY = "onetoria_myworld_map3d_mode"; // "off" | "day" | "dark"
+const STORAGE_KEY = "onetoria_myworld_map3d_v2"; // "auto" | "day" | "dark" | "off"
 
 let libsPromise = null;
 let libertyJsonCache = null;
+
+function isLocalNightAtLng(lng) {
+  const safeLng = Number.isFinite(lng) ? lng : 127;
+  const now = new Date();
+  const utcH = now.getUTCHours() + now.getUTCMinutes() / 60;
+  const localH = ((utcH + safeLng / 15) % 24 + 24) % 24;
+  return localH >= 19 || localH < 6;
+}
 
 function loadCssOnce(href) {
   if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
@@ -128,9 +136,20 @@ function buildDay3dStyle(baseJson) {
 }
 
 export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBaseLayer, restoreCurrentBaseLayer, showBanner, buttonEl }) {
-  let mode = "off"; // "off" | "day" | "dark"
+  let mode = "auto"; // "auto" | "day" | "dark" | "off"
+  let activeTheme = null; // "day" | "dark" | null
   let glLayer = null;
   let busy = false;
+
+  function resolveTheme(targetMode) {
+    if (targetMode === "day") return "day";
+    if (targetMode === "dark") return "dark";
+    if (targetMode === "auto") {
+      const center = map.getCenter?.();
+      return isLocalNightAtLng(center?.lng) ? "dark" : "day";
+    }
+    return null;
+  }
 
   function updateButtonUI() {
     if (!buttonEl) return;
@@ -138,18 +157,26 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
     if (mode === "off") {
       buttonEl.style.borderColor = "rgba(56,189,248,0.65)";
       buttonEl.style.boxShadow = "";
-      buttonEl.title = "🏙️ OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료 · 라이트 / 다크 RPG / 끄기)";
+      buttonEl.title = "🏙️ 3D 게임 맵 (자동 낮/밤 · 주간 · 다크 RPG 전환)";
       if (badge) { badge.style.display = "none"; badge.textContent = ""; }
+    } else if (mode === "auto") {
+      const isNight = activeTheme === "dark";
+      buttonEl.style.borderColor = isNight ? "#c084fc" : "#38bdf8";
+      buttonEl.style.boxShadow = isNight
+        ? "0 0 14px rgba(192,132,252,0.8)"
+        : "0 0 12px rgba(56,189,248,0.75)";
+      buttonEl.title = `🏙️ 3D 게임 맵 [자동 낮/밤: 현재 ${isNight ? "밤" : "낮"}] — 클릭하면 주간 3D 고정`;
+      if (badge) { badge.style.display = "flex"; badge.textContent = "자동"; }
     } else if (mode === "day") {
       buttonEl.style.borderColor = "#38bdf8";
       buttonEl.style.boxShadow = "0 0 12px rgba(56,189,248,0.75)";
-      buttonEl.title = "🏙️ 3D 게임 맵 (주간) 적용 중 — 클릭하면 🌃 3D 다크 RPG 맵으로 전환";
-      if (badge) { badge.style.display = "flex"; badge.textContent = "3D"; }
+      buttonEl.title = "🏙️ 3D 게임 맵 (주간 고정) — 클릭하면 🌃 3D 다크 RPG 고정";
+      if (badge) { badge.style.display = "flex"; badge.textContent = "낮3D"; }
     } else {
       buttonEl.style.borderColor = "#c084fc";
       buttonEl.style.boxShadow = "0 0 14px rgba(192,132,252,0.85)";
-      buttonEl.title = "🌃 3D 다크 RPG 맵 적용 중 — 클릭하면 기본 구글맵으로 복귀";
-      if (badge) { badge.style.display = "flex"; badge.textContent = "밤"; }
+      buttonEl.title = "🌃 3D 다크 RPG 맵 (야간 고정) — 클릭하면 기본 구글맵으로 전환";
+      if (badge) { badge.style.display = "flex"; badge.textContent = "밤3D"; }
     }
   }
 
@@ -158,9 +185,10 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
       try { map.removeLayer(glLayer); } catch (_) {}
       glLayer = null;
     }
+    activeTheme = null;
   }
 
-  async function setMode(nextMode, { silent = false } = {}) {
+  async function setMode(nextMode, { silent = false, forceReload = false } = {}) {
     if (busy) return;
     if (nextMode === "off") {
       removeGlLayer();
@@ -168,7 +196,23 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
       try { localStorage.setItem(STORAGE_KEY, "off"); } catch (_) {}
       restoreCurrentBaseLayer();
       updateButtonUI();
-      if (!silent) showBanner("🗺️ 기본 구글맵으로 복귀했습니다.");
+      if (!silent) showBanner("🗺️ 기본 구글맵으로 전환했습니다.");
+      return;
+    }
+
+    const desiredTheme = resolveTheme(nextMode);
+    if (!forceReload && glLayer && activeTheme === desiredTheme) {
+      mode = nextMode;
+      try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) {}
+      updateButtonUI();
+      if (!silent) {
+        const msg = mode === "auto"
+          ? `🏙️ 3D 게임 맵 [현지 낮/밤 자동 연동] (현재: ${desiredTheme === "dark" ? "🌃 밤" : "☀️ 낮"})`
+          : mode === "dark"
+            ? "🌃 3D 다크 RPG 맵 (야간 고정)"
+            : "🏙️ 3D 게임 맵 (주간 고정)";
+        showBanner(msg);
+      }
       return;
     }
 
@@ -177,7 +221,7 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
       if (!silent) showBanner("🏙️ 3D 건물·도로 게임 맵 로딩 중...", 2500);
       await ensureMapLibreLibs();
       const baseJson = await getLibertyStyleJson();
-      const styleObj = nextMode === "dark" ? buildDarkRpgStyle(baseJson) : buildDay3dStyle(baseJson);
+      const styleObj = desiredTheme === "dark" ? buildDarkRpgStyle(baseJson) : buildDay3dStyle(baseJson);
 
       removeCurrentBaseLayer();
       removeGlLayer();
@@ -189,7 +233,6 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
       });
       glLayer.addTo(map);
 
-      // Ensure WebGL canvas never blocks Leaflet clicks
       const glContainer = glLayer.getContainer?.();
       if (glContainer) {
         glContainer.style.pointerEvents = "none";
@@ -197,20 +240,21 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
       }
 
       mode = nextMode;
+      activeTheme = desiredTheme;
       try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) {}
       updateButtonUI();
       if (!silent) {
-        showBanner(
-          mode === "dark"
-            ? "🌃 3D 다크 RPG 맵 적용! (OpenFreeMap 무료 3D 건물·도로)"
-            : "🏙️ 3D 게임 맵 적용! (OpenFreeMap 무료 3D 건물·도로 · 한 번 더 누르면 다크 모드)"
-        );
+        const msg = mode === "auto"
+          ? `🏙️ 3D 게임 맵 [현지 낮/밤 자동 연동] (현재: ${desiredTheme === "dark" ? "🌃 밤" : "☀️ 낮"})`
+          : mode === "dark"
+            ? "🌃 3D 다크 RPG 맵 (야간 고정)"
+            : "🏙️ 3D 게임 맵 (주간 고정)";
+        showBanner(msg);
       }
     } catch (err) {
       console.warn("[Map3D] Failed to enable 3D map:", err);
       removeGlLayer();
       mode = "off";
-      try { localStorage.setItem(STORAGE_KEY, "off"); } catch (_) {}
       restoreCurrentBaseLayer();
       updateButtonUI();
       if (!silent) showBanner("⚠️ 3D 맵을 불러오지 못해 기본 구글맵을 유지합니다.");
@@ -219,8 +263,16 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
     }
   }
 
+  async function syncAutoTheme() {
+    if (mode !== "auto" || busy) return;
+    const desired = resolveTheme("auto");
+    if (desired && desired !== activeTheme) {
+      await setMode("auto", { silent: true, forceReload: true });
+    }
+  }
+
   async function cycle() {
-    const next = mode === "off" ? "day" : mode === "day" ? "dark" : "off";
+    const next = mode === "auto" ? "day" : mode === "day" ? "dark" : mode === "dark" ? "off" : "auto";
     await setMode(next);
   }
 
@@ -236,18 +288,33 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
   if (buttonEl) {
     buttonEl.onclick = () => { cycle(); };
   }
-  updateButtonUI();
 
-  // Restore user preference if they previously selected 3D mode
+  // Re-evaluate local day/night when moving to another timezone or as time passes
+  map.on("moveend", () => {
+    if (mode === "auto") syncAutoTheme();
+  });
+  setInterval(() => {
+    if (mode === "auto") syncAutoTheme();
+  }, 60 * 1000);
+
+  // Default to "auto" (3D Game Map with local day/night sync) unless user explicitly turned it off
+  let initialMode = "auto";
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "day" || saved === "dark") {
-      setTimeout(() => setMode(saved, { silent: true }), 400);
+    if (saved === "auto" || saved === "day" || saved === "dark" || saved === "off") {
+      initialMode = saved;
     }
   } catch (_) {}
 
+  mode = initialMode;
+  updateButtonUI();
+  if (initialMode !== "off") {
+    setTimeout(() => setMode(initialMode, { silent: true }), 150);
+  }
+
   return {
     getMode: () => mode,
+    getActiveTheme: () => activeTheme,
     setMode,
     cycle,
     disableForBaseLayerSwitch
