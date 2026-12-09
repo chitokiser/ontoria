@@ -8251,7 +8251,7 @@ export function initMyWorld() {
     const braveAtkSpdMult = now < (state.player.braveBuffUntil || 0) ? 0.5 : 1.0;
     state.skillCooldowns[skillId] = now + Math.round(sk.cd * braveAtkSpdMult);
     state.pos.anim = "attack";
-    state.pos.animUntil = now + 480;
+    state.pos.animUntil = now + Math.round(480 * braveAtkSpdMult);
     const fx = sk.fx || "slash";
 
     // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과
@@ -8699,6 +8699,12 @@ export function initMyWorld() {
       if (!state.isDead && state.player.mp < derived.maxMp) {
         state.player.mp = Math.min(derived.maxMp, state.player.mp + Math.round(5 * parkRegenMult));
       }
+      const bRemLive = Math.max(0, Math.ceil(((state.player.braveBuffUntil || 0) - now) / 1000));
+      const gRemLive = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - now) / 1000));
+      if ($("cntBrave")) $("cntBrave").textContent = bRemLive > 0 ? `${state.player.consumables?.bravePotion || 0}(${bRemLive}s)` : (state.player.consumables?.bravePotion || 0);
+      $("slotBrave")?.classList.toggle("brave-on", bRemLive > 0);
+      if ($("cntGreen")) $("cntGreen").textContent = gRemLive > 0 ? `${state.player.consumables?.greenPotion || 0}(${gRemLive}s)` : (state.player.consumables?.greenPotion || 0);
+      $("slotGreen")?.classList.toggle("green-on", gRemLive > 0);
     }
 
     // 3. Animate Miners, Guards, Trade Ships & Tower Auto-Defense
@@ -13231,7 +13237,8 @@ export function initMyWorld() {
     const paid = await ensureRaidEntryPaid(activeWorldBoss);
     if (!paid) return;
     const now = Date.now();
-    if (skillMult === 1.0 && now - lastWorldBossHitAt < 650) return;
+    const bossHitCd = now < (state.player?.braveBuffUntil || 0) ? 325 : 650;
+    if (skillMult === 1.0 && now - lastWorldBossHitAt < bossHitCd) return;
 
     const d = distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng);
     const weapon = getEquippedWeaponMeta(state.player);
@@ -14861,6 +14868,23 @@ export function initMyWorld() {
     updateHUD();
     saveLocal();
   };
+
+  function useBravePotion() {
+    if (!state.player || state.isDead) return;
+    const curBrave = Number(state.player.consumables?.bravePotion || 0);
+    if (curBrave <= 0) {
+      return notifyError("🟣 용기의 물약이 부족합니다! 레이드 희귀 상인 NPC에게 마정석 10개로 구매하세요.");
+    }
+    state.player.consumables.bravePotion = curBrave - 1;
+    state.player.braveBuffUntil = Date.now() + 30000;
+    SFX.heal();
+    spawnBurst(state.pos.lat, state.pos.lng, "#c084fc", 120);
+    floatText(state.pos.lat, state.pos.lng, "🟣 용기의 물약! 공속 ×2 (30초)", "#e9d5ff");
+    showBanner(`🟣 용기의 물약 1개 복용! (남은 수량: ${state.player.consumables.bravePotion}개 · 30초간 공격속도 ×2.0)`, 4200, "ok");
+    updateHUD();
+    saveLocal();
+  }
+  if ($("slotBrave")) $("slotBrave").onclick = () => useBravePotion();
 
   $("slotSoulshot").onclick = () => {
     if (!state.player) return;
