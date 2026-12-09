@@ -53,7 +53,7 @@ export const ASSETS = {
   },
   castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
   cathedral: `${IMG_ROOT}worldmap/shops/cathedral.png`,
-  nightclub: `${IMG_ROOT}worldmap/shops/colosseum_club_arena.webp?v=0.309`,
+  nightclub: `${IMG_ROOT}worldmap/shops/colosseum_club_arena.webp?v=0.314`,
   rareMerchant: `${IMG_ROOT}worldmap/shops/rare_merchant.png`,
   goldMine: `${IMG_ROOT}worldmap/shops/gold.png`,
   shop: `${IMG_ROOT}shops/shop2.png`,
