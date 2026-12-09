@@ -6,6 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.310";
+import { initMap3dController } from "./map-3d-layer.js?v=0.315";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=15";
 import {
@@ -14561,8 +14562,18 @@ export function initMyWorld() {
   };
   $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
 
+  const map3dCtrl = initMap3dController({
+    map,
+    getCurrentBaseLayer: () => mapLayers[currentLayerKey],
+    removeCurrentBaseLayer: () => { try { map.removeLayer(mapLayers[currentLayerKey]); } catch (_) {} },
+    restoreCurrentBaseLayer: () => { try { if (!map.hasLayer(mapLayers[currentLayerKey])) mapLayers[currentLayerKey].addTo(map); } catch (_) {} },
+    showBanner,
+    buttonEl: $("map3dBtn")
+  });
+
   $("layerBtn").onclick = () => {
-    map.removeLayer(mapLayers[currentLayerKey]);
+    map3dCtrl.disableForBaseLayerSwitch();
+    try { map.removeLayer(mapLayers[currentLayerKey]); } catch (_) {}
     currentLayerKey = currentLayerKey === "street" ? "sat" : currentLayerKey === "sat" ? "terrain" : "street";
     mapLayers[currentLayerKey].addTo(map);
     const lbl = { street: "일반 구글맵", sat: "위성 하이브리드맵", terrain: "지형도" }[currentLayerKey];
