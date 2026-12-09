@@ -736,8 +736,8 @@ export function initRoyalConvoy(ctx) {
     if (cur.status === "scheduled") {
       if (t < cur.departAt - 10 * 60000) announceOnce("t30", () => {
         ctx.SFX.alarm?.();
-        ctx.showBanner(`👑 [왕의 진상품 수레] ${fmtMmSs(cur.departAt - t)} 뒤 20:00 출발! 6마리 말이 끄는 진상품 마차가 경비병 17명과 ${castleTxt}으로 향합니다.`, 8000, "ok");
-        notify("👑 왕의 진상품 수레 30분 전", `오늘 20:00 출발 · 목적지 ${castleTxt}`);
+        ctx.showBanner(`👑 [왕의 진상품 수레] ${fmtMmSs(cur.departAt - t)} 뒤 출발(한국 시간 20:00)! 6마리 말이 끄는 진상품 마차가 경비병 17명과 ${castleTxt}으로 향합니다.`, 8000, "ok");
+        notify("👑 왕의 진상품 수레 30분 전", `오늘 20:00(한국 시간) 출발 · 목적지 ${castleTxt}`);
       });
       if (t >= cur.departAt - 10 * 60000) {
         announceOnce("t10", () => {
@@ -1011,7 +1011,7 @@ export function initRoyalConvoy(ctx) {
     const dist = Math.round(distToConvoy(state.pos.lat, state.pos.lng));
     let html = `<div class="rc-panel-head">👑 왕의 진상품 수레 <button data-rcp="close">✕</button></div>`;
     if (!cs || cs.status === "idle") {
-      html += `<p>매일 <b>20:00 (UTC+7, 한국 22:00)</b> 한 번 출발합니다. 다음 출발: <b>${cs?.nextDepartAt ? new Date(cs.nextDepartAt).toLocaleString() : "20:00"}</b></p>`;
+      html += `<p>매일 <b>20:00 한국 시간(KST)</b> 한 번 출발합니다. 다음 출발(내 시간): <b>${cs?.nextDepartAt ? new Date(cs.nextDepartAt).toLocaleString() : "-"}</b></p>`;
     }
     if (joined()) {
       const r = RC_ROLES[cs.me.role];

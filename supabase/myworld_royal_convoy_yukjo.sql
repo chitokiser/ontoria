@@ -2,6 +2,7 @@
 -- 왕의 진상품 수레 — 행렬 길 고정: 육조거리 (v0.320 · 2026-12-09 · 적용자: Claude)
 --  숭례문(출발) → 세종대로(육조거리) → 서울시청 → 광화문 광장 → 광화문 → 흥례문 → 근정문 → 경복궁 근정전(목적지)
 --  약 2.1km, 검문소 35%(시청 앞)·70%(광화문 광장). 더 이상 1위 영주의 본진으로 가지 않는다.
+--  출발 시각은 매일 20:00 한국 시간(KST).
 --  myworld_royal_convoy.sql 실행 뒤에 실행. 오늘 행렬이 아직 출발 전이면 오늘 것도 새 길로 바꾼다.
 -- ============================================================
 
@@ -91,9 +92,27 @@ begin
 end;
 $$;
 
+-- 출발 시각: 매일 20:00 한국 시간(KST, Asia/Seoul) — 예전 20:00 UTC+7(한국 22:00)에서 변경
+create or replace function public.rc_today()
+returns date
+language sql
+stable
+as $$
+  select (now() at time zone 'Asia/Seoul')::date
+$$;
+
+create or replace function public.rc_depart_at(p_date date)
+returns timestamptz
+language sql
+immutable
+as $$
+  select ((p_date + time '20:00')::timestamp) at time zone 'Asia/Seoul'
+$$;
+
 -- 오늘 행렬이 아직 출발 전이면 새 길로 교체
 update myworld_royal_convoys set
   castle_tile = 'gyeongbokgung', castle_owner = '', castle_lat = 37.57850, castle_lng = 126.97701,
+  depart_at = public.rc_depart_at(convoy_date),
   route = null, route_cum = null, route_len = 0, route_by = null, route_at = null,
   origin_lat = null, origin_lng = null, checkpoints = '[]'::jsonb, barricades = '[]'::jsonb
  where convoy_date = public.rc_today() and status = 'scheduled' and now() < depart_at;
