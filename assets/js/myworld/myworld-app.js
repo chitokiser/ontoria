@@ -5,7 +5,7 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.320";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.336";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";

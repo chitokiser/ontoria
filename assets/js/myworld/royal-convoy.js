@@ -54,6 +54,11 @@ function fmtMmSs(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+// 내 기기 시간 기준 HH:MM (예: 출발 18:00 → 참가 등록 17:50)
+function fmtClock(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 function fmtNum(n) { return Math.round(Number(n) || 0).toLocaleString(); }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
@@ -945,8 +950,9 @@ export function initRoyalConvoy(ctx) {
       const myBarr = (cs.barricades || []).some((b) => b.uid === state.userId);
       body = `<div class="rc-hud-title">👑 왕의 진상품 수레 <b>${fmtMmSs(left)}</b> 뒤 출발</div>
         <div class="rc-hud-sub">${isYukjo(cs) ? "🚩숭례문 → 육조거리 → 🏰경복궁 · " : cs.castle?.owner ? `목적지 🏰 ${esc(cs.castle.owner)} 영주의 왕성 · ` : ""}참가 ${cs.count || 0}/30 (최소 3명)</div>
+        ${!joined() && !open10 ? `<div class="rc-hud-sub">⏳ 참가 버튼은 <b>${fmtClock(cs.departAt - 10 * 60000)}</b>(출발 10분 전)에 활성화됩니다 · ${fmtMmSs(left - 10 * 60000)} 남음</div>` : ""}
         <div class="rc-hud-btns">
-          ${joined() ? `<span class="rc-chip">${RC_ROLES[cs.me.role]?.icon || ""} ${RC_ROLES[cs.me.role]?.name || ""} 등록 완료</span>` : `<button data-rc="join" ${open10 ? "" : "disabled"}>🙋 참가</button>`}
+          ${joined() ? `<span class="rc-chip">${RC_ROLES[cs.me.role]?.icon || ""} ${RC_ROLES[cs.me.role]?.name || ""} 등록 완료</span>` : `<button data-rc="join" ${open10 ? "" : "disabled"} title="${open10 ? "참가 등록" : `${fmtClock(cs.departAt - 10 * 60000)}부터 참가 가능`}">🙋 ${open10 ? "참가" : `참가 ${fmtClock(cs.departAt - 10 * 60000)}~`}</button>`}
           <button data-rc="warp" ${cs.origin ? "" : "disabled"}>🌀 ${originName(cs)} 워프</button>
           ${joined() && open10 && !myBarr ? `<button data-rc="barricade">🪵 바리케이드</button>` : ""}
           <button data-rc="panel">📋</button>
@@ -1022,7 +1028,7 @@ export function initRoyalConvoy(ctx) {
         <div class="rc-join-sub">Lv.${s.level} · 공격력 ${fmtNum(s.atk)} · 방어력 ${fmtNum(s.def)} · 행렬까지 ${Number.isFinite(dist) ? `${fmtNum(dist)}m` : "-"} (등록은 300m 안)</div>
         ${Object.values(RC_ROLES).map((r) => `<button class="rc-role" data-rcp="join" data-role="${r.key}" ${elig[r.key] && canRegister ? "" : "disabled"}>
           <b>${r.icon} ${r.name}</b> <small>${r.need}</small><br><span>${r.desc}</span></button>`).join("")}
-        ${canRegister ? "" : `<div class="rc-join-sub">⏳ 참가 등록은 출발 10분 전부터 열립니다.</div>`}
+        ${canRegister ? "" : `<div class="rc-join-sub">⏳ 참가 버튼은 <b>${cs.departAt ? fmtClock(cs.departAt - 10 * 60000) : "출발 10분 전"}</b>(출발 10분 전, 내 기기 시간)에 활성화됩니다.</div>`}
         <div class="rc-join-sub">계정당 하루 1회 · 등록하는 순간의 역할·공격력·방어력이 그날 고정됩니다. 사망해도 아이템은 떨어지지 않습니다.</div>
       </div>`;
     }
