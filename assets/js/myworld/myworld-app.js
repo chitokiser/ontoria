@@ -13117,12 +13117,12 @@ export function initMyWorld() {
         html: `
           <div class="wm-marker" style="cursor:pointer;">
             <div class="gps-2x-tag" style="background:linear-gradient(135deg,#7c3aed,#db2777);color:#fef08a;font-size:9.5px;">💎 마정석 희귀 상점</div>
-            <img class="wm-sprite-img alive-breathe" src="${ASSETS.rareMerchant}" style="width:66px;height:66px;filter:drop-shadow(0 0 12px #c084fc) drop-shadow(0 4px 8px rgba(0,0,0,0.85));" alt="희귀 상인 NPC" />
+            <img class="wm-sprite-img alive-breathe" src="${ASSETS.rareMerchant}" style="width:42px;height:42px;filter:drop-shadow(0 0 12px #c084fc) drop-shadow(0 4px 8px rgba(0,0,0,0.85));" alt="희귀 상인 NPC" />
             <div class="wm-name-plate player" style="font-size:10px;border-color:#c084fc;color:#f3e8ff;">🧙‍♂️ 희귀 상인 NPC</div>
           </div>
         `,
-        iconSize: [108, 102],
-        iconAnchor: [54, 72]
+        iconSize: [72, 74],
+        iconAnchor: [36, 52]
       });
       rareMerchantMarker = L.marker([b.lat - 0.00014, b.lng + 0.00024], { icon: npcIcon, zIndexOffset: 925 }).addTo(map);
       rareMerchantMarker.on("click", (ev) => {
