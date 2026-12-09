@@ -24,11 +24,14 @@ export const RC_ROLES = {
 };
 
 // 경비병 16 + 호위대장 1 + 말 6 + 마차 1 (서버 guard_hp 인덱스 순서와 동일)
+// v0.339: 혼자서도 끝날 만큼 약해서 체력 전부 ×5 (서버 기본값·호위대장 등장 기준과 함께 변경)
+export const RC_CART_HP = 12500000;
+export const RC_CAPTAIN_HP = 4000000;
 const GUARD_DEFS = [
-  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 80000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
-  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "도끼 광전사", badge: "🪓", hp: 60000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
-  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 40000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
-  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 150000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
+  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 400000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
+  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "도끼 광전사", badge: "🪓", hp: 300000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
+  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 200000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
+  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 750000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
 ];
 // 대열 오프셋 [앞(+)/뒤(-), 좌(-)/우(+)] — 마차 중심 기준, "화면 픽셀" 단위 (v0.310)
 //  스프라이트는 줌과 무관하게 같은 픽셀 크기로 그려지므로, 대열 간격도 현재 줌의 m/px 로 환산해
@@ -268,16 +271,16 @@ export function initRoyalConvoy(ctx) {
     return { name: def.name, tier: 9, size: def.size || 46, hp: def.hp, def: def.def, atk: def.atk || 0, gp: 0, gold: 0, exp: 0, isBoss: false, anims: { idle: { frames: 1, prefix: "" } }, path: "" };
   }
   function unitDefs() {
-    const list = [{ key: "cart", kind: "cart", name: "👑 왕의 진상품 마차", hp: 2500000, def: 600, size: 96 }];
-    for (let i = 0; i < 6; i++) list.push({ key: `h${i}`, kind: "horse", idx: i, name: "진상품 마차 말", hp: 50000, def: 200, size: 54 });
+    const list = [{ key: "cart", kind: "cart", name: "👑 왕의 진상품 마차", hp: RC_CART_HP, def: 600, size: 96 }];
+    for (let i = 0; i < 6; i++) list.push({ key: `h${i}`, kind: "horse", idx: i, name: "진상품 마차 말", hp: 250000, def: 200, size: 54 });
     GUARD_DEFS.forEach((g) => list.push(g));
-    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: 800000, atk: 2400, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 112 });
+    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: RC_CAPTAIN_HP, atk: 2400, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 112 });
     return list;
   }
   function serverHp(key) {
     if (!cs) return 0;
     if (key === "cart") return Number(cs.cartHp || 0);
-    if (key === "captain") return cs.captainAt ? Number(cs.captainHp || 0) : 800000; // 등장 전에는 행렬 옆에서 대기(공격 불가)
+    if (key === "captain") return cs.captainAt ? Number(cs.captainHp || 0) : RC_CAPTAIN_HP; // 등장 전에는 행렬 옆에서 대기(공격 불가)
     if (key[0] === "h") return Number(cs.horseHp?.[Number(key.slice(1))] ?? 0);
     if (key[0] === "g") return Number(cs.guardHp?.[Number(key.slice(1))] ?? 0);
     return 0;
@@ -965,9 +968,9 @@ export function initRoyalConvoy(ctx) {
       const remain = Math.max(0, Number(cs.routeLen || 0) - (f?.d || 0));
       const speed = f?.tr?.speed || 0;
       const eta = f?.tr?.moving && speed > 0 ? `약 ${fmtMmSs((remain / speed) * 1000)}` : f?.tr?.stop === "halt" ? "멈춤" : f?.tr?.stop ? `정차 중 ${Math.ceil(f.tr.stopLeft || 0)}초` : "-";
-      const cartPct = Math.max(0, Math.min(100, (Number(cs.cartHp || 0) / 2500000) * 100));
+      const cartPct = Math.max(0, Math.min(100, (Number(cs.cartHp || 0) / RC_CART_HP) * 100));
       const horses = (cs.horseHp || []).map((h) => `<span class="rc-horse-ico${Number(h) > 0 ? "" : " down"}">🐴</span>`).join("");
-      body = `<div class="rc-hud-title">👑 진상품 마차 <b>${fmtNum(cs.cartHp)}</b> / 2,500,000${cs.captainAt ? ` · 👑 호위대장 ${fmtNum(cs.captainHp)}` : ""}</div>
+      body = `<div class="rc-hud-title">👑 진상품 마차 <b>${fmtNum(cs.cartHp)}</b> / ${fmtNum(RC_CART_HP)}${cs.captainAt ? ` · 👑 호위대장 ${fmtNum(cs.captainHp)}` : ""}</div>
         <div class="rc-cart-bar"><div style="width:${cartPct}%"></div></div>
         <div class="rc-hud-sub">${horses} · ${isYukjo(cs) ? "경복궁" : "왕성"}까지 ${fmtNum(remain)}m · ${eta}</div>
         <div class="rc-hud-btns">
