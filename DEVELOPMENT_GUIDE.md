@@ -174,6 +174,11 @@ npx serve -l 8766 .
 > OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
 
 
+### 🧹 영지 시설 정상화 (v0.331 · 2026-12-09 · 적용자: Claude)
+- 원인: 브라우저에 남은 시설이 `myworld_sync_structure_state` 로 다시 올라올 때 서버에서 못 찾으면 새로 INSERT → 같은 자리 중복·영지 한도 초과(금광 10개 등). INSERT 때 영지 소유·한도 검사 없음.
+- 서버 `supabase/myworld_structures_normalize_20261209.sql`: 백업 테이블 → 같은 종류 4m 안 중복 정리 → 종류별 한도 초과 정리(금광은 매장량 많은 것 유지, 타워 합산 20) → 영지 밖·6m 안 겹침 재배치 → 동기화 RPC가 지워진 시설은 `deleted`, 남의 영지는 `NOT_OWNER`, 한도 초과는 `LIMIT` 로 거절 → INSERT 한도 트리거. 모두 `is_deleted` 소프트 삭제.
+- 클라이언트 `normalizeMyStructures()`(접속 2.2초 뒤 1회): 같은 규칙으로 내 시설 정리·재배치 후 서버 동기화. 서버가 deleted/LIMIT/NOT_OWNER 를 돌려주면 로컬에서도 제거.
+
 ### 🐟⛵ 물가 생동감 (v0.330 · 2026-12-09 · 적용자: Claude)
 - `assets/js/myworld/ambient-water.js` — 유저 반경 약 420m 강·운하·호수·바다에 물고기가 2.6~7초마다 튀어 오름(물보라·물방울), 650m 안 큰 물(강·운하·140m 이상 호수·바다)에 작은 배 최대 3척이 물길을 따라 지나감(`worldmap/boat` 4프레임).
 - 물 판정은 캐시된 OSM 수역(`getCachedWaterPaths`, 주변 3×3 타일) + `getDepthAtPoint` — 육지 위에는 나오지 않음. 개울은 물고기만, 배 없음. 줌 15 미만·탭 숨김 시 멈춤. 순수 장식(판정·보상 없음).

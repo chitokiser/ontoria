@@ -1232,6 +1232,13 @@ export function initMyWorld() {
         p_max_hp: Math.max(100, Math.round(s.maxHp || cs?.maxHp || 1200)),
         p_struct_id: s.dbId || s.id || null
       });
+      // v0.331: 서버에서 정리(삭제)된 시설이거나 영지당 한도 초과·남의 영지면 로컬에서도 제거 (다시 만들지 않음)
+      if (data && data.ok === false && (data.deleted || data.error === "LIMIT" || data.error === "NOT_OWNER")) {
+        state.structures = state.structures.filter((x) => x !== s);
+        renderAllStructures();
+        saveLocal(true);
+        return;
+      }
       if (data?.ok) {
         if (data.id) s.dbId = data.id;
         if (s.type === "TREE") {
@@ -1240,6 +1247,78 @@ export function initMyWorld() {
         }
       }
     } catch (_) {}
+  }
+
+  // ============================================================
+  // 🧹 내 영지 시설 정상화 (v0.331 · 적용자: Claude)
+  //  같은 자리 중복 제거 · 종류별 영지 한도 초과분 제거(타워는 아처+캐논 합산 20) ·
+  //  다른 시설과 겹친 시설은 근처 빈자리로 · 영지 밖으로 나간 시설은 영지 안으로
+  // ============================================================
+  function normalizeMyStructures() {
+    const mine = (s) => !s.fromDbRemote && !s.isAiDefense && !s.isWreck
+      && (s.ownerId === state.userId || state.territories[s.tileKey]?.ownerId === state.userId);
+    const byTile = new Map();
+    state.structures.forEach((s) => {
+      if (!mine(s) || !s.tileKey) return;
+      if (!byTile.has(s.tileKey)) byTile.set(s.tileKey, []);
+      byTile.get(s.tileKey).push(s);
+    });
+    const removed = new Set();
+    let moved = 0;
+    byTile.forEach((list, tileKey) => {
+      const t = state.territories[tileKey];
+      const b = t?.bounds || (() => { const p = parseTileKey(tileKey); return p ? tileToBounds(p.x, p.y, p.z || TILE_ZOOM) : null; })();
+      // 1) 같은 종류가 4m 안에 겹친 중복 → 먼저 지은 것만
+      const kept = [];
+      list.forEach((s) => {
+        if (kept.some((k) => k.type === s.type && distMeters(k.lat, k.lng, s.lat, s.lng) < 4)) removed.add(s);
+        else kept.push(s);
+      });
+      // 2) 종류별 한도 (금광 = 매장량 많이 남은 것부터 유지)
+      const cnt = {};
+      let towers = 0;
+      kept.slice().sort((a, c) => (a.type === "MINE" && c.type === "MINE" ? Number(c.reserveRemainGp || 0) - Number(a.reserveRemainGp || 0) : 0)).forEach((s) => {
+        if (removed.has(s)) return;
+        const max = STRUCTURE_SPECS[s.type]?.maxPerTile;
+        cnt[s.type] = (cnt[s.type] || 0) + 1;
+        if (s.type === "ARCHER" || s.type === "CANNON") { towers++; if (towers > MAX_TOWERS_PER_TILE) { removed.add(s); return; } }
+        if (max && cnt[s.type] > max) removed.add(s);
+      });
+      if (!b) return;
+      const alive = kept.filter((s) => !removed.has(s));
+      const inside = (p) => p.lat < b.north - (b.north - b.south) * 0.04 && p.lat > b.south + (b.north - b.south) * 0.04
+        && p.lng > b.west + (b.east - b.west) * 0.04 && p.lng < b.east - (b.east - b.west) * 0.04;
+      const placed = [];
+      alive.forEach((s, idx) => {
+        let p = { lat: s.lat, lng: s.lng };
+        if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng) || !inside(p)) p = randomPointInTile(b, 0.18);
+        const clash = (q) => placed.some((o) => distMeters(o.lat, o.lng, q.lat, q.lng) < 6);
+        if (clash(p)) {
+          // 3) 겹치면 원래 자리 주변 나선형으로 빈자리 찾기 (8m 간격)
+          const kx = 111320 * Math.cos((p.lat * Math.PI) / 180);
+          let found = null;
+          for (let k = 1; k <= 60 && !found; k++) {
+            const r = 8 * Math.ceil(k / 8), ang = k * 2.39996 + idx;
+            const q = { lat: p.lat + (Math.sin(ang) * r) / 111320, lng: p.lng + (Math.cos(ang) * r) / kx };
+            if (inside(q) && !clash(q)) found = q;
+          }
+          if (found) p = found;
+        }
+        if (p.lat !== s.lat || p.lng !== s.lng) {
+          s.lat = p.lat; s.lng = p.lng;
+          if (s.homeLat !== undefined) { s.homeLat = p.lat; s.homeLng = p.lng; }
+          moved++;
+        }
+        placed.push(p);
+      });
+    });
+    if (removed.size || moved) {
+      state.structures = state.structures.filter((s) => !removed.has(s));
+      renderAllStructures();
+      saveLocal(true);
+      console.info(`[시설 정상화] 중복·한도 초과 ${removed.size}개 정리, 겹침·영지 밖 ${moved}개 재배치`);
+    }
+    return { removed: removed.size, moved };
   }
 
   async function syncMyOwnedUpgradesToCloud() {
@@ -15204,7 +15283,10 @@ export function initMyWorld() {
       showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
     }
     setTimeout(() => announceRetentionOnLogin(), 4200);
-    setTimeout(() => syncMyOwnedUpgradesToCloud(), 2200);
+    setTimeout(() => {
+      try { normalizeMyStructures(); } catch (e) { console.warn("structure normalize failed", e); }
+      syncMyOwnedUpgradesToCloud();
+    }, 2200);
     setInterval(() => updateMissionBadge(), 60000); // 보급 상자 4시간 타이머 등 배지 갱신
     preloadCoreSprites();
     setInterval(gameTick, 90);
