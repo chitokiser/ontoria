@@ -14844,6 +14844,42 @@ export function initMyWorld() {
   }
   const findMeBtn = $("findMeBtn");
   if (findMeBtn) findMeBtn.onclick = () => focusMyCharacter();
+
+  // 🏯 내 수도(본진)로 바로 워프 (v0.340) — 수도가 없으면 내 영지 중 첫 번째, 영지가 없으면 안내만
+  let lastCapitalWarpAt = 0;
+  function warpToMyCapital() {
+    if (!state.player?.created) return notifyError("캐릭터를 먼저 만들어 주세요.");
+    if (state.isDead) return notifyError("사망 중에는 워프할 수 없습니다. 먼저 부활하세요.");
+    const myOwned = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const home = myOwned.find((t) => t.isCapital) || myOwned[0];
+    if (!home?.bounds) return notifyError("아직 수도(본진)가 없습니다. 먼저 영지를 점령하세요!");
+    const now = Date.now();
+    if (now - lastCapitalWarpAt < 3000) return; // 연타 방지
+    lastCapitalWarpAt = now;
+    const cLat = home.castleLat ?? home.bounds.centerLat;
+    const cLng = home.castleLng ?? home.bounds.centerLng;
+    const lat = cLat - 0.00018; // 성 바로 아래 안전지대 (부활 지점과 동일)
+    const lng = cLng;
+    try { clearNightclubMonsters(); } catch (_) {}
+    state.pos.lat = lat;
+    state.pos.lng = lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pendingTarget = null;
+    ensurePlayerMarker();
+    playerMarker?.setLatLng?.([lat, lng]);
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    ensureSurroundingTerritories(lat, lng);
+    syncLiveMultiplayerPresence?.(true, true);
+    try { map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true }); } catch (_) {}
+    try { SFX.conquer(); } catch (_) {}
+    spawnBurst(lat, lng, "#facc15", 110);
+    const name = home.cityName || home.tileKey;
+    showBanner(home.isCapital ? `🏯 내 수도 [${name}]로 워프했습니다!` : `🏯 수도가 없어 내 영지 [${name}]로 워프했습니다.`, 3500, "ok");
+    saveLocal();
+  }
+  const warpCapitalBtn = $("warpCapitalBtn");
+  if (warpCapitalBtn) warpCapitalBtn.onclick = () => { closeRightToolTrays(); warpToMyCapital(); };
   document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
