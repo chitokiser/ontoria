@@ -6,6 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.320";
+import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=15";
@@ -6816,6 +6817,17 @@ export function initMyWorld() {
       refreshLighting: () => weatherFx?.refresh?.()
     });
   } catch (e) { console.warn("nightclub init failed", e); }
+
+  // 🐟⛵ 물가 생동감: 근처 강·호수·바다에 물고기 점프·지나가는 배 (ambient-water.js · v0.330 · 적용자: Claude)
+  try {
+    initAmbientWater({
+      map, L, state,
+      getCachedWaterPaths, latLngToTile, tileZoom: TILE_ZOOM, distMeters,
+      getDepthAtPoint: (lat, lng) => getDepthAtPoint(lat, lng),
+      getTerrainType: (k) => state.territories[k]?.terrainType || getCachedOrDefaultTerrain(k),
+      boatImgRoot: "../assets/images/worldmap/boat/"
+    });
+  } catch (e) { console.warn("ambient water init failed", e); }
 
   // 👑 왕의 진상품 수레 레이드 (royal-convoy.js · v0.305 · 1일 1회 협동 습격)
   var royalConvoyApi = null;

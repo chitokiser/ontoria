@@ -174,6 +174,10 @@ npx serve -l 8766 .
 > OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
 
 
+### 🐟⛵ 물가 생동감 (v0.330 · 2026-12-09 · 적용자: Claude)
+- `assets/js/myworld/ambient-water.js` — 유저 반경 약 420m 강·운하·호수·바다에 물고기가 2.6~7초마다 튀어 오름(물보라·물방울), 650m 안 큰 물(강·운하·140m 이상 호수·바다)에 작은 배 최대 3척이 물길을 따라 지나감(`worldmap/boat` 4프레임).
+- 물 판정은 캐시된 OSM 수역(`getCachedWaterPaths`, 주변 3×3 타일) + `getDepthAtPoint` — 육지 위에는 나오지 않음. 개울은 물고기만, 배 없음. 줌 15 미만·탭 숨김 시 멈춤. 순수 장식(판정·보상 없음).
+
 ### 👑 왕의 진상품 수레 레이드 (v0.310 · 2026-12-08 · 적용자: Claude)
 - **v0.320 (2026-12-09) 행렬 길 고정 — 육조거리**: 매일 같은 길 🚩숭례문 → 세종대로(육조거리) → 서울시청 → 광화문 광장(세종대로 서쪽) → 광화문 → 흥례문 → 근정문 → 🏰경복궁 근정전 (약 2.1km, 검문소 = 시청 앞·광화문 광장). 1위 영주 본진으로 가던 방식 폐지.
   서버 `supabase/myworld_royal_convoy_yukjo.sql`(`rc_yukjo_route` 고정 좌표 · `rc_apply_route` · `rc_ensure` 교체, castle_tile = `gyeongbokgung`). 클라이언트는 castle.tile 로 "숭례문/경복궁" 표기.
