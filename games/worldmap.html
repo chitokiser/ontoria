@@ -655,6 +655,9 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
       max-width: calc(100vw - 20px);
     }
+        .slot-btn.brave-on { border-color: #d8b4fe !important; box-shadow: 0 0 16px rgba(192,132,252,0.9), inset 0 0 10px rgba(168,85,247,0.45) !important; }
+    .slot-btn.green-on { border-color: #4ade80 !important; box-shadow: 0 0 14px rgba(74,222,128,0.85) !important; }
+    @media (max-width: 600px) { .skill-dock { max-width: calc(100vw - 12px); overflow-x: auto; scrollbar-width: none; gap: 3px; padding: 5px 6px; } .skill-dock::-webkit-scrollbar { display: none; } .skill-dock .slot-btn { flex: 0 0 auto; width: 34px; height: 34px; } }
     .skill-dock-tray.open {
       display: flex;
       animation: trayPop 0.14s ease-out forwards;
@@ -1635,7 +1638,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.324</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.325</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1831,16 +1834,8 @@
   <!-- Bottom-Center Grouped Popover Trays (버프·이동 / 빠른 건설) -->
   <div class="skill-dock-tray" id="dockTrayBuff" role="group" aria-label="버프 및 이동">
     <div class="tray-item">
-      <button class="slot-btn" id="slotMpStone" type="button" title="💙 파란 물약 사용 (MP 200 보충 · 상점 판매) [E]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(210deg) saturate(1.45);" alt="파란 물약" /><span class="slot-badge blue" id="cntMpPotion">5</span></button>
-      <span class="tray-lbl">파란물약</span>
-    </div>
-    <div class="tray-item">
       <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
       <span class="tray-lbl">정탄</span>
-    </div>
-    <div class="tray-item">
-      <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 1.8배)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge blue" id="cntGreen">3</span></button>
-      <span class="tray-lbl">초록물약</span>
     </div>
     <div class="tray-item">
       <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
@@ -1873,7 +1868,11 @@
     <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
     <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" id="slotHeal" type="button" title="❤️ 빨간 물약 사용 (HP 2,500 회복) [6 / Q]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="HP 포션" /><span class="slot-badge" id="cntPotion">10</span><span class="slot-key">6</span></button>
+    <span class="skill-dock-sep" aria-hidden="true"></span>
+    <button class="slot-btn" id="slotHeal" type="button" title="❤️ 빨간 물약 (HP 2,500 회복) [6 / Q]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="빨간 물약" /><span class="slot-badge" id="cntPotion">10</span><span class="slot-key">6</span></button>
+    <button class="slot-btn" id="slotMpStone" type="button" title="💙 파란 물약 (MP 200 보충) [7 / E]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(210deg) saturate(1.45);" alt="파란 물약" /><span class="slot-badge blue" id="cntMpPotion">5</span><span class="slot-key">7</span></button>
+    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 ×1.8) [8 / R]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge green" id="cntGreen">3</span><span class="slot-key">8</span></button>
+    <button class="slot-btn" id="slotBrave" type="button" title="🟣 용기의 물약 (30초간 공격속도 ×2 · 희귀상인 마정석 10개) [9 / T]" style="border-color:rgba(192,132,252,0.75);"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(270deg) saturate(1.9) brightness(1.08);" alt="용기의 물약" /><span class="slot-badge" id="cntBrave" style="background:#9333ea;">0</span><span class="slot-key">9</span></button>
     <span class="skill-dock-sep" aria-hidden="true"></span>
     <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정 · 드래곤">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
     <button class="slot-btn" id="dockGroupBuildBtn" type="button" title="🏗️ 빠른 건설 (돈나무 · 금광)">🏗️</button>
@@ -2177,7 +2176,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.324";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.325";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();

@@ -688,6 +688,7 @@ export function initMyWorld() {
       const c = state.player.consumables || (state.player.consumables = {});
       if (c.magicStone === undefined) c.magicStone = 0;
       if (c.greenPotion === undefined) c.greenPotion = 3;
+      if (c.bravePotion === undefined) c.bravePotion = 0;
       if (c.weaponScroll === undefined) c.weaponScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
       if (c.armorScroll === undefined) c.armorScroll = Math.max(5, Math.floor((c.enchantStone || 10) / 2));
       if (!state.player.flagPreset) state.player.flagPreset = "🚩";
@@ -695,6 +696,7 @@ export function initMyWorld() {
       if (state.player.mounted === undefined) state.player.mounted = false;
       state.player.sailing = false; // 수심 시스템: 재접속 시 첫 이동에서 수심을 다시 판정
       if (state.player.greenBuffUntil === undefined) state.player.greenBuffUntil = 0;
+      if (state.player.braveBuffUntil === undefined) state.player.braveBuffUntil = 0;
       if (raw.missionState) state.missionState = raw.missionState;
       if (raw.pos?.lat && raw.pos?.lng) {
         state.pos.lat = raw.pos.lat;
@@ -2038,6 +2040,7 @@ export function initMyWorld() {
             hairStyle: p.hairStyle || null,
             soulshotEnabled: p.soulshotEnabled !== false,
             greenBuffUntil: p.greenBuffUntil || 0,
+            braveBuffUntil: p.braveBuffUntil || 0,
             redPotionGift1: Boolean(p.redPotionGift1),
             protectBuyDay: p.protectBuyDay || null,
             walkDay: p.walkDay || null,
@@ -2101,6 +2104,7 @@ export function initMyWorld() {
       hasHorseReins: Boolean(row.has_horse_reins),
       soulshotEnabled: extra.soulshotEnabled !== false,
       greenBuffUntil: Number(extra.greenBuffUntil || 0),
+      braveBuffUntil: Number(extra.braveBuffUntil || 0),
       redPotionGift1: Boolean(extra.redPotionGift1 || base.redPotionGift1),
       protectBuyDay: extra.protectBuyDay || base.protectBuyDay || null,
       walkDay: extra.walkDay || null,
@@ -6959,6 +6963,7 @@ export function initMyWorld() {
   var LOOT_CONS_META = {
     hpPotion:      { name: "체력 물약",   icon: "healing_potion" },
     greenPotion:   { name: "초록 물약",   icon: "green_potion" },
+    bravePotion:   { name: "용기의 물약", icon: "healing_potion" },
     magicStone:    { name: "마정석",      icon: "blackvein_crystal_shard", glow: "#38bdf8" },
     weaponScroll:  { name: "무기 마법서", icon: "scroll_of_enchant_weapon" },
     armorScroll:   { name: "갑옷 마법서", icon: "scroll_of_enchant_armor" },
@@ -8243,7 +8248,8 @@ export function initMyWorld() {
     }
 
     state.player.mp -= mpCost;
-    state.skillCooldowns[skillId] = now + sk.cd;
+    const braveAtkSpdMult = now < (state.player.braveBuffUntil || 0) ? 0.5 : 1.0;
+    state.skillCooldowns[skillId] = now + Math.round(sk.cd * braveAtkSpdMult);
     state.pos.anim = "attack";
     state.pos.animUntil = now + 480;
     const fx = sk.fx || "slash";
@@ -8531,7 +8537,7 @@ export function initMyWorld() {
             const tm = state.monsters.find((x) => x.id === pt.id && !x.dead);
             if (!tm) {
               state.pendingTarget = null;
-            } else if (now - (state.lastMeleeAutoAt || 0) >= 620) {
+            } else if (now - (state.lastMeleeAutoAt || 0) >= (now < (state.player.braveBuffUntil || 0) ? 310 : 620)) {
               state.lastMeleeAutoAt = now;
               damageMonster(tm, 1.0, false);
               if (tm.dead) state.pendingTarget = null;
@@ -9644,7 +9650,12 @@ export function initMyWorld() {
     if (mpBadge) mpBadge.textContent = state.player.consumables?.mpPotion || 0;
     const gRem = Math.max(0, Math.ceil(((state.player.greenBuffUntil || 0) - Date.now()) / 1000));
     const gCnt = state.player.consumables?.greenPotion || 0;
-    $("cntGreen").textContent = gRem > 0 ? `${gCnt}(${gRem}s)` : gCnt;
+    if ($("cntGreen")) $("cntGreen").textContent = gRem > 0 ? `${gCnt}(${gRem}s)` : gCnt;
+    $("slotGreen")?.classList.toggle("green-on", gRem > 0);
+    const bRem = Math.max(0, Math.ceil(((state.player.braveBuffUntil || 0) - Date.now()) / 1000));
+    const bCnt = state.player.consumables?.bravePotion || 0;
+    if ($("cntBrave")) $("cntBrave").textContent = bRem > 0 ? `${bCnt}(${bRem}s)` : bCnt;
+    $("slotBrave")?.classList.toggle("brave-on", bRem > 0);
     const ssCnt = state.player.consumables?.soulshot || 0;
     const ssBadge = $("cntSoulshot");
     if (ssBadge) {
@@ -12603,6 +12614,7 @@ export function initMyWorld() {
         { key: "hpPotion", icon: "❤️", name: "빨간 물약", unitSuggest: 40 },
         { key: "mpPotion", icon: "💙", name: "파란 물약", unitSuggest: 40 },
         { key: "greenPotion", icon: "🧪", name: "초록 물약", unitSuggest: 250 },
+        { key: "bravePotion", icon: "🟣", name: "용기의 물약", unitSuggest: 800 },
         { key: "soulshot", icon: "⚡", name: "정령탄", unitSuggest: 10 },
         { key: "arrow", icon: "🏹", name: "화살", unitSuggest: 10 }
       ].map((c) => ({ ...c, owned: Number(p?.consumables?.[c.key] || 0) })).filter((c) => c.owned > 0);
@@ -12918,6 +12930,25 @@ export function initMyWorld() {
           <button class="m-mini ${can ? "eq" : ""}" id="buyDragonReinsBtn" ${can ? "" : 'style="opacity:0.55;"'}>${has ? "✅ 보유 중" : `💎 ${DRAGON_REINS_STONE_COST}개 구매`}</button>
         </div>`;
       })()}
+      ${(() => {
+        const curBrave = Number(state.player?.consumables?.bravePotion || 0);
+        const can1 = myStones >= 10;
+        const can5 = myStones >= 50;
+        return `
+        <div class="gear-row" style="border-color:${can1 ? "#c084fc" : "rgba(192,132,252,0.35)"};background:linear-gradient(135deg,rgba(88,28,135,0.42),rgba(30,27,75,0.65));">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="../assets/images/openmmo/items/healing_potion.webp" alt="용기의 물약" style="width:30px;height:30px;object-fit:contain;filter:hue-rotate(270deg) saturate(1.9) brightness(1.08) drop-shadow(0 0 6px rgba(192,132,252,0.85));" />
+            <div>
+              <strong>🟣 용기의 물약</strong> <small style="color:#d8b4fe;">[희귀 소모품 · 보유 ${curBrave}개]</small><br>
+              <small style="color:#e9d5ff;">30초간 공격속도 2배 (근접·스킬 쿨타임 1/2) · 💎 <strong style="color:#67e8f9;">마정석 10개</strong></small>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button class="m-mini ${can1 ? "eq" : ""}" id="buyBravePotionBtn" data-brave-qty="1" ${can1 ? "" : 'style="opacity:0.55;"'}>💎 10</button>
+            <button class="m-mini ${can5 ? "eq" : ""}" id="buyBravePotion5Btn" data-brave-qty="5" ${can5 ? "" : 'style="opacity:0.55;"'}>×5 (💎50)</button>
+          </div>
+        </div>`;
+      })()}
       ${rowsHtml}
     `;
 
@@ -12928,6 +12959,23 @@ export function initMyWorld() {
         openRareMerchantModal(adminForce);
       };
     }
+    body.querySelectorAll("[data-brave-qty]").forEach((btn) => {
+      btn.onclick = () => {
+        const qty = Number(btn.dataset.braveQty || 1);
+        const price = qty * 10;
+        const curStones = Number(state.player?.consumables?.magicStone || 0);
+        if (curStones < price) {
+          return notifyError(`💎 마정석이 부족합니다! (필요: ${price}개 / 보유: ${curStones}개)`);
+        }
+        state.player.consumables.magicStone = curStones - price;
+        state.player.consumables.bravePotion = (state.player.consumables.bravePotion || 0) + qty;
+        SFX.enchantOk();
+        showBanner(`🟣 용기의 물약 ${qty}개 구매 완료! (💎 마정석 -${price}개 · 보유 ${state.player.consumables.bravePotion}개)`, 4200, "ok");
+        updateHUD();
+        saveLocal();
+        openRareMerchantModal(adminForce);
+      };
+    });
     body.querySelectorAll("[data-buy-rare]").forEach((btn) => {
       btn.onclick = () => {
         const gid = btn.dataset.buyRare;
@@ -13967,6 +14015,7 @@ export function initMyWorld() {
     { key: "hpPotion", label: "❤️ 빨간 물약" },
     { key: "mpPotion", label: "💙 파란 물약" },
     { key: "greenPotion", label: "🧪 초록 물약" },
+    { key: "bravePotion", label: "🟣 용기의 물약" },
     { key: "soulshot", label: "⚡ 정령탄" },
     { key: "arrow", label: "🏹 화살" },
     { key: "magicStone", label: "💎 마정석" },
@@ -14731,10 +14780,22 @@ export function initMyWorld() {
       }
       return;
     }
-    // 💙 파란 물약 MP 보충 단축키: E (한글 자판 ㄷ 포함)
-    if (e.code === "KeyE") {
+    // 💙 파란 물약 MP 보충 단축키: 7 또는 E
+    if (e.code === "Digit7" || e.code === "Numpad7" || e.code === "KeyE") {
       e.preventDefault();
       if (!e.repeat) useMpPotion();
+      return;
+    }
+    // 🧪 초록 물약 단축키: 8 또는 R
+    if (e.code === "Digit8" || e.code === "Numpad8" || e.code === "KeyR") {
+      e.preventDefault();
+      if (!e.repeat) $("slotGreen")?.click();
+      return;
+    }
+    // 🟣 용기의 물약 (공속 2배) 단축키: 9 또는 T
+    if (e.code === "Digit9" || e.code === "Numpad9" || e.code === "KeyT") {
+      e.preventDefault();
+      if (!e.repeat) $("slotBrave")?.click();
       return;
     }
     const n = /^Digit([1-5])$/.exec(e.code || "")?.[1] || /^Numpad([1-5])$/.exec(e.code || "")?.[1];
