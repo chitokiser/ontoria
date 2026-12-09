@@ -6,7 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.310";
-import { initMap3dController } from "./map-3d-layer.js?v=0.316";
+import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=15";
 import {
@@ -427,6 +427,7 @@ export function initMyWorld() {
     terrain: L.tileLayer("https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 })
   };
   let currentLayerKey = "street";
+  let map3dCtrl = null;
   mapLayers.street.addTo(map);
 
   // 수로 데이터 공유 캐시 (Supabase myworld_tile_water) — Overpass 의존 감소 · 적용자: Claude (v0.141)
@@ -7221,7 +7222,9 @@ export function initMyWorld() {
 
     // 몬스터 드롭 테이블 (물약 · 골드 토큰 · 마정석 · 강화서 · 보호 주문서 · 일반/보스 레이드 전용 장비)
     const drops = rollMonsterDrop(m.tpl.tier || 1, Boolean(m.tpl?.isBoss));
-    const totalRawGp = (m.tpl.gp || 0) + (drops.bonusGpToken || 0);
+    const urbanFx = map3dCtrl?.getTerrainFeatureAt?.(m.lat, m.lng);
+    const urbanGoldMult = urbanFx?.goldMult || 1.0;
+    const totalRawGp = Math.round(((m.tpl.gp || 0) + (drops.bonusGpToken || 0)) * urbanGoldMult);
     const huntTax = payLordTaxIfLandless(totalRawGp, "hunt_tax", m.tileKey);
     const netEarnedGp = Math.max(0, totalRawGp - huntTax.taxGp);
     creditGp(netEarnedGp);
@@ -8545,7 +8548,9 @@ export function initMyWorld() {
         // 🐉 드래곤: 시속 100 km/h (기본 20 × 5), 하늘을 날아 물·수심 영향 없음
         const horseMult = flyingDragon ? DRAGON_SPEED_MULT : (state.player.mounted && !sailingNow ? 3.0 : 1.0);
         const waterMult = flyingDragon ? 1.0 : curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
-        const stepM = baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult;
+        const terrainFx = (!flyingDragon && !sailingNow && curDepth === "land") ? map3dCtrl?.getTerrainFeatureAt?.(state.pos.lat, state.pos.lng) : null;
+        const roadMult = terrainFx?.speedMult || 1.0;
+        const stepM = baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult;
         const ratio = Math.min(1, stepM / d);
         const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
         const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
@@ -8658,11 +8663,22 @@ export function initMyWorld() {
     const derived = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
     if (now - state.lastRegenAt >= 1000) {
       state.lastRegenAt = now;
+      const regenFx = map3dCtrl?.getTerrainFeatureAt?.(state.pos.lat, state.pos.lng);
+      const parkRegenMult = regenFx?.regenMult || 1.0;
+      const tBadge = $("hudTerrainFxBadge");
+      if (tBadge) {
+        if (regenFx?.label) {
+          tBadge.textContent = regenFx.label;
+          tBadge.style.display = "inline-flex";
+        } else {
+          tBadge.style.display = "none";
+        }
+      }
       if (!state.isDead && state.player.hp > 0 && now > state.inCombatUntil && state.player.hp < derived.maxHp) {
-        state.player.hp = Math.min(derived.maxHp, state.player.hp + 12);
+        state.player.hp = Math.min(derived.maxHp, state.player.hp + Math.round(12 * parkRegenMult));
       }
       if (!state.isDead && state.player.mp < derived.maxMp) {
-        state.player.mp = Math.min(derived.maxMp, state.player.mp + 5);
+        state.player.mp = Math.min(derived.maxMp, state.player.mp + Math.round(5 * parkRegenMult));
       }
     }
 
@@ -14574,7 +14590,7 @@ export function initMyWorld() {
   };
   $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
 
-  const map3dCtrl = initMap3dController({
+  map3dCtrl = initMap3dController({
     map,
     getCurrentBaseLayer: () => mapLayers[currentLayerKey],
     removeCurrentBaseLayer: () => { try { map.removeLayer(mapLayers[currentLayerKey]); } catch (_) {} },

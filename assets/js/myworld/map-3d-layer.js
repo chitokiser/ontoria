@@ -312,8 +312,66 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
     setTimeout(() => setMode(initialMode, { silent: true }), 150);
   }
 
+
+  const PLAIN_FX = Object.freeze({ kind: "plain", label: "", speedMult: 1.0, regenMult: 1.0, goldMult: 1.0 });
+  const ROAD_FX  = Object.freeze({ kind: "road",  label: "🛣️ 도로 · 이속 +25%", speedMult: 1.25, regenMult: 1.0, goldMult: 1.0 });
+  const PARK_FX  = Object.freeze({ kind: "park",  label: "🌳 공원 · 회복 ×2",   speedMult: 1.0,  regenMult: 2.0, goldMult: 1.0 });
+  const URBAN_FX = Object.freeze({ kind: "urban", label: "🏙️ 도심 · 골드 +15%", speedMult: 1.0,  regenMult: 1.0, goldMult: 1.15 });
+  let lastFxKey = "";
+  let lastFxAt = 0;
+  let lastFxVal = PLAIN_FX;
+
+  function getTerrainFeatureAt(lat, lng) {
+    if (!glLayer || mode === "off" || !Number.isFinite(lat) || !Number.isFinite(lng)) return PLAIN_FX;
+    const now = Date.now();
+    const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    if (key === lastFxKey && now - lastFxAt < 250) return lastFxVal;
+    try {
+      const glMap = glLayer.getMaplibreMap?.();
+      if (!glMap || !glMap.isStyleLoaded?.()) return PLAIN_FX;
+      const pt = glMap.project([lng, lat]);
+      if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return PLAIN_FX;
+      const feats = glMap.queryRenderedFeatures([
+        [pt.x - 5, pt.y - 5],
+        [pt.x + 5, pt.y + 5]
+      ]);
+      let hasRoad = false;
+      let hasPark = false;
+      let hasUrban = false;
+      for (const f of feats || []) {
+        const lid = (f.layer?.id || "").toLowerCase();
+        const sl = (f.sourceLayer || "").toLowerCase();
+        if (
+          sl === "transportation" ||
+          lid.includes("road") || lid.includes("street") || lid.includes("highway") ||
+          lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary") ||
+          lid.includes("secondary") || lid.includes("tertiary") || lid.includes("bridge") || lid.includes("path")
+        ) {
+          hasRoad = true;
+          break;
+        }
+        if (
+          sl === "park" ||
+          lid.includes("park") || lid.includes("forest") || lid.includes("wood") ||
+          lid.includes("grass") || lid.includes("green") || lid.includes("garden")
+        ) {
+          hasPark = true;
+        } else if (sl === "building" || lid.includes("building")) {
+          hasUrban = true;
+        }
+      }
+      lastFxKey = key;
+      lastFxAt = now;
+      lastFxVal = hasRoad ? ROAD_FX : hasPark ? PARK_FX : hasUrban ? URBAN_FX : PLAIN_FX;
+      return lastFxVal;
+    } catch (_) {
+      return PLAIN_FX;
+    }
+  }
+
   return {
     getMode: () => mode,
+    getTerrainFeatureAt,
     getActiveTheme: () => activeTheme,
     setMode,
     cycle,
