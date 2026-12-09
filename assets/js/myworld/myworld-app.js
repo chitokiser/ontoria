@@ -13130,7 +13130,9 @@ export function initMyWorld() {
         iconSize: [72, 74],
         iconAnchor: [36, 52]
       });
-      rareMerchantMarker = L.marker([b.lat - 0.00014, b.lng + 0.00024], { icon: npcIcon, zIndexOffset: 925 }).addTo(map);
+      const npcDLat = -32 / 111320;
+      const npcDLng = 39 / (111320 * Math.max(0.2, Math.cos((b.lat * Math.PI) / 180)));
+      rareMerchantMarker = L.marker([b.lat + npcDLat, b.lng + npcDLng], { icon: npcIcon, zIndexOffset: 925 }).addTo(map);
       rareMerchantMarker.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
         openRareMerchantModal();
