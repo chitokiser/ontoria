@@ -42,8 +42,11 @@ const SLOT_PX = {
   g8: [19, -22], g9: [19, 22], g10: [-19, -22], g11: [-19, 22],     // 마차 위 궁수
   g12: [-132, -55], g13: [-132, 55], g14: [-210, -55], g15: [-210, 55] // 후미 성기사
 };
-const HORSE_W = 130;   // 말 스프라이트 폭(px) — 196×180 렌더
-const WAGON_W = 260;  // 마차 스프라이트 폭(px) — 말과 같은 m/px 로 렌더한 392×360 캔버스 (말의 2배 캔버스)
+// v0.337: 유저 캐릭터(약 42~58px) 대비 행렬이 너무 커서 전체를 0.6배로 축소 (스프라이트 + 대열 간격 모두)
+//  기사 인물 키 ≈ 43~48px · 말 폭 78px · 마차 폭 156px
+const RC_SCALE = 0.6;
+const HORSE_W = Math.round(130 * RC_SCALE);   // 말 스프라이트 폭(px) — 196×180 렌더
+const WAGON_W = Math.round(260 * RC_SCALE);  // 마차 스프라이트 폭(px) — 말과 같은 m/px 로 렌더한 392×360 캔버스 (말의 2배 캔버스)
 
 function hashStr(s) {
   let h = 2166136261;
@@ -356,7 +359,7 @@ export function initRoyalConvoy(ctx) {
   function spriteBox(def) {
     if (def.kind === "horse") return [HORSE_W, Math.round((HORSE_W * 180) / 196), 0.72];
     if (def.kind === "cart") return [WAGON_W, Math.round((WAGON_W * 360) / 392), 0.71];
-    const w = Math.round(def.size * 2); // 기사 프레임은 400×222 (인물은 가운데 40%) → 폭 2배로 그려야 인물 키가 size 의 약 60%
+    const w = Math.round(def.size * 2 * RC_SCALE); // 기사 프레임은 400×222 (인물은 가운데 40%) → 폭 2배로 그려야 인물 키가 size 의 약 60%
     return [w, Math.round((w * 222) / 400), 0.69, 0.59];
   }
   function unitHtml(m) {
@@ -413,7 +416,7 @@ export function initRoyalConvoy(ctx) {
   // 대열 자리: 길을 따라 앞뒤로 배치(굽은 도로에서도 말이 도로 위로 달림) + 진행 방향 기준 좌우 간격
   function slotFor(key, f) {
     const k = mpp(f.p.lat);
-    let [along, lat] = (SLOT_PX[key] || [0, 0]).map((v) => v * k);
+    let [along, lat] = (SLOT_PX[key] || [0, 0]).map((v) => v * k * RC_SCALE);
     const isGuard = key[0] === "g" || key === "captain";
     if (isGuard && stoppedNow(f) && f.tr.stop !== "wait") {
       // 마차가 멈추면 경비병이 마차 주변으로 모여 방진 (방어 +20%)
