@@ -296,7 +296,7 @@ export function initColosseumNightclub(ctx) {
     });
   }, 60);
 
-  const ARENA_BG_URL = "../assets/images/worldmap/shops/colosseum_club_arena.jpg";
+  const ARENA_BG_URL = "../assets/images/worldmap/shops/colosseum_club_arena.webp?v=0.309";
   const spriteCache = new Map();
   function getImg(url) {
     if (spriteCache.has(url)) return spriteCache.get(url);
