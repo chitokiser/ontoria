@@ -6,6 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.339";
+import { initAutoPlay } from "./auto-play.js?v=0.344";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
@@ -96,6 +97,7 @@ import {
   getTreeEvolution,
   getTreeHarvestValueGp,
   harvestMoneyTreeById,
+  TREE_MAX_GROWTH_GP,
   getHarborEvolution,
   getSpriteFrameUrl,
   getMinerFrameUrl,
@@ -4267,6 +4269,44 @@ export function initMyWorld() {
     }
   }
 
+  // 🌾 돈나무 수확 (수확 후 나무 삭제) — 시설 창 버튼과 🤖 자동 플레이가 함께 사용 (v0.344)
+  function harvestTreeStruct(s) {
+    const res = harvestMoneyTreeById(state, s.id, state.userId);
+    if (!res.ok) { notifyError(res.error); return false; }
+    creditGp(res.harvestGp);
+    const entry = structMarkers.get(s.id);
+    if (entry) {
+      map.removeLayer(entry.marker);
+      if (entry.extraMarker) map.removeLayer(entry.extraMarker);
+      structMarkers.delete(s.id);
+    }
+    SFX.buy();
+    spawnBurst(s.lat, s.lng, "#fde047", 110);
+    floatText(s.lat, s.lng, `🌾 수확 +${res.harvestGp.toLocaleString()} 골드!`, "#fde047");
+    showBanner(`🌾 돈나무(Lv.${res.evo.stage}) 수확 완료! +${res.harvestGp.toLocaleString()} 골드 획득 (수확된 돈나무 삭제됨)`, 4500);
+    updateHUD();
+    saveLocal();
+    if (state.authenticated && supabase) {
+      // v0.179: 서버 행 id(dbId)로 삭제 — 로컬 id로 보내면 서버에서 지워지지 않아 남의 화면에 수확한 나무가 계속 남았음
+      supabase.rpc("myworld_delete_structure", { p_struct_id: s.dbId || s.id }).then(null, () => {});
+    }
+    return true;
+  }
+
+  // ⚓ 무역항 배당 수령 — 시설 창 버튼과 🤖 자동 플레이가 함께 사용 (v0.344)
+  function claimHarborDividend(s) {
+    const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
+    if (hEvo.claimableGp <= 0) return false;
+    s.harborClaimedGp = (s.harborClaimedGp || 0) + hEvo.claimableGp;
+    creditGp(hEvo.claimableGp);
+    SFX.buy();
+    showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} 골드 수령 완료!`);
+    renderSingleStructure(s);
+    updateHUD();
+    saveLocal();
+    return true;
+  }
+
   function openStructureDetailModal(s) {
     const spec = STRUCTURE_SPECS[s.type];
     $("structDetailTitle").textContent = `${spec.icon} ${spec.name} 관리`;
@@ -4412,27 +4452,9 @@ export function initMyWorld() {
 
     const harvestTreeBtn = $("harvestTreeBtn");
     if (harvestTreeBtn) {
-      harvestTreeBtn.onclick = async () => {
-        const res = harvestMoneyTreeById(state, s.id, state.userId);
-        if (!res.ok) return notifyError(res.error);
-        creditGp(res.harvestGp);
-        const entry = structMarkers.get(s.id);
-        if (entry) {
-          map.removeLayer(entry.marker);
-          if (entry.extraMarker) map.removeLayer(entry.extraMarker);
-          structMarkers.delete(s.id);
-        }
+      harvestTreeBtn.onclick = () => {
         $("structDetailModal").classList.remove("open");
-        SFX.buy();
-        spawnBurst(s.lat, s.lng, "#fde047", 110);
-        floatText(s.lat, s.lng, `🌾 수확 +${res.harvestGp.toLocaleString()} 골드!`, "#fde047");
-        showBanner(`🌾 돈나무(Lv.${res.evo.stage}) 수확 완료! +${res.harvestGp.toLocaleString()} 골드 획득 (수확된 돈나무 삭제됨)`, 4500);
-        updateHUD();
-        saveLocal();
-        if (state.authenticated && supabase) {
-          // v0.179: 서버 행 id(dbId)로 삭제 — 로컬 id로 보내면 서버에서 지워지지 않아 남의 화면에 수확한 나무가 계속 남았음
-          try { await supabase.rpc("myworld_delete_structure", { p_struct_id: s.dbId || s.id }); } catch (_) {}
-        }
+        harvestTreeStruct(s);
       };
     }
 
@@ -4457,16 +4479,7 @@ export function initMyWorld() {
     const claimHarborBtn = $("claimHarborBtn");
     if (claimHarborBtn) {
       claimHarborBtn.onclick = () => {
-        const hEvo = getHarborEvolution(s.harborStartPoolGp || 0, state.globalHarborPoolGp, s.harborClaimedGp || 0);
-        if (hEvo.claimableGp <= 0) return;
-        s.harborClaimedGp = (s.harborClaimedGp || 0) + hEvo.claimableGp;
-        creditGp(hEvo.claimableGp);
-        SFX.buy();
-        showBanner(`⚓ 무역항 배당 수익 +${hEvo.claimableGp.toLocaleString()} 골드 수령 완료!`);
-        renderSingleStructure(s);
-        openStructureDetailModal(s);
-        updateHUD();
-        saveLocal();
+        if (claimHarborDividend(s)) openStructureDetailModal(s);
       };
     }
 
@@ -6974,6 +6987,131 @@ export function initMyWorld() {
       refreshPlayerIcon: () => { if (playerMarker) playerMarker.setIcon(buildPlayerIcon()); }
     });
   } catch (e) { console.warn("royal convoy init failed", e); }
+
+  // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
+  //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
+  var autoPlayApi = null;
+  try {
+    const myCapitalTerr = () => Object.values(state.territories).find((t) => t && t.ownerId === state.userId && t.isCapital)
+      || Object.values(state.territories).find((t) => t && t.ownerId === state.userId) || null;
+    const canReachTile = (tileKey) => {
+      const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+      return canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey());
+    };
+    const isDryPoint = (tileKey, lat, lng, bufM = 45) => {
+      const paths = getCachedWaterPaths(tileKey);
+      return !(paths.length > 0 && isPointInWater(paths, lat, lng, bufM));
+    };
+    autoPlayApi = initAutoPlay({
+      state,
+      map,
+      SFX,
+      isReady: () => Boolean(gameStarted && state.player?.created && !dupSessionBlocked),
+      distMeters,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      showBanner,
+      updateHUD,
+      saveLocal,
+      ensureMissionState,
+      todayKey: () => getTodayDateKey(),
+      isWalkModeOn: () => isWalkModeOn(),
+      moveTo: (lat, lng) => moveValkyrieTo(lat, lng),
+      // 사냥: 이동 가능한 영지의 일반 몬스터만 (진상품 행렬·클럽 내부 제외)
+      canHuntMonster: (m) => !m.royalConvoy && !isInNightclubZone(m.lat, m.lng, 6) && canReachTile(m.tileKey),
+      attackMonster: (m) => onMonsterClick(m),
+      otherPlayerNear: (radiusM) => (state.otherPlayers || []).some((op) => op.last_lat != null && op.last_lng != null
+        && distMeters(state.pos.lat, state.pos.lng, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng) <= radiusM + 8),
+      getClassSkillIds: () => CLASS_SKILLS[state.player?.charClass] || CLASS_SKILLS.valkyrie_knight,
+      getSkill: (id) => SKILLS[id],
+      skillMpCost,
+      castSkill: (id) => castSkill(id),
+      usePotion: () => $("slotHeal")?.click(),
+      randomHuntPoint: () => {
+        const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+        const terr = state.territories[curKey] && canReachTile(curKey) ? state.territories[curKey] : myCapitalTerr();
+        if (!terr?.bounds) return null;
+        for (let i = 0; i < 12; i++) {
+          const pt = randomPointInTile(terr.bounds, 0.2);
+          if (!isDryPoint(terr.tileKey, pt.lat, pt.lng, 40)) continue;
+          if (isInNightclubZone(pt.lat, pt.lng, 10) || isInStadiumZone(pt.lat, pt.lng, 10)) continue;
+          if (distMeters(state.pos.lat, state.pos.lng, pt.lat, pt.lng) > 320) continue;
+          const out = pushOutsideCastleSafeZone(pt.lat, pt.lng, terr.tileKey, CASTLE_SAFE_RADIUS_M + 15);
+          return { lat: out.lat, lng: out.lng };
+        }
+        return null;
+      },
+      getCapitalCastle: () => {
+        const t = myCapitalTerr();
+        if (!t) return null;
+        return { lat: t.castleLat ?? t.bounds?.centerLat, lng: t.castleLng ?? t.bounds?.centerLng };
+      },
+      getCapitalTile: () => myCapitalTerr(),
+      getGroundLoot: () => groundLoot,
+      getNearbyLoot: () => getNearbyGroundLoot(),
+      pickupLoot: () => pickupNearbyLoot(false),
+      allocateStat: (k) => allocateStat(state.player, k),
+      getItemMeta: (itemId) => ITEM_CATALOG[itemId],
+      getEnchantInfo,
+      // ✨ 안전 구간(100% 성공) 인챈트만 — 실패·파괴 가능 구간은 절대 시도하지 않음
+      enchantSafe: (uid) => {
+        const p = state.player;
+        const it = (p.inventory || []).find((x) => x.uid === uid);
+        if (!it) return null;
+        const risk = getEnchantInfo(it.enchant || 0, ITEM_CATALOG[it.itemId]?.slot || "weapon");
+        if (!risk || risk.max || !risk.safe || risk.rate < 1) return null;
+        const res = attemptEnchant(p, uid, state.gpBalance, false);
+        if (!res.ok) return res;
+        state.gpBalance -= res.gpSpent;
+        queueGpDelta(-res.gpSpent, "myworld_enchant", "장비 인챈트 (자동)");
+        trackMissionProgress("enchant", 1);
+        SFX[res.success ? "enchantOk" : "enchantNo"]();
+        showBanner(`🤖 [자동] ${res.msg}`, 3200, res.success ? "ok" : null);
+        updateHUD();
+        saveLocal();
+        return res;
+      },
+      getMyStructures: () => state.structures.filter((s) => s && s.ownerId === state.userId && !s.isAiDefense),
+      isTreeFullyGrown: (s) => getTreeHarvestValueGp(s, state.globalTreeCount, state.globalTreePoolPerTree || 0).harvestGp >= TREE_MAX_GROWTH_GP,
+      harvestTree: (s) => harvestTreeStruct(s),
+      claimHarbor: (s) => claimHarborDividend(s),
+      getStructureSpec: (type) => STRUCTURE_SPECS[type],
+      findBuildSpot: (tileKey, type) => {
+        const terr = state.territories[tileKey];
+        if (!terr?.bounds) return null;
+        const c = getCastleCenterOfTile(tileKey) || { lat: terr.bounds.centerLat, lng: terr.bounds.centerLng };
+        for (let i = 0; i < 30; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const pt = offsetLatLng(c.lat, c.lng, ang, 40 + Math.random() * 150);
+          if (latLngToTile(pt.lat, pt.lng, TILE_ZOOM).key !== tileKey) continue;
+          if (!isDryPoint(tileKey, pt.lat, pt.lng, 50)) continue;
+          if (isInNightclubZone(pt.lat, pt.lng, 12) || isInStadiumZone(pt.lat, pt.lng, 12)) continue;
+          const crowded = state.structures.some((s) => s && Number.isFinite(s.lat) && distMeters(s.lat, s.lng, pt.lat, pt.lng) < (type === "TREE" ? 9 : 16));
+          if (crowded) continue;
+          return pt;
+        }
+        return null;
+      },
+      // 🏗️ 수동 배치와 똑같은 경로(placeStructureAt)로 짓는다 — 서버 확인·롤백 등 기존 규칙 그대로 적용
+      buildAt: async (type, lat, lng) => {
+        if (state.placementMode) return false;
+        const before = state.structures.length;
+        state.placementMode = { type, auto: true };
+        try { await placeStructureAt(lat, lng); } catch (e) { console.warn("[autoPlay] build", e); }
+        if (state.placementMode?.auto) exitPlacementMode();
+        return state.structures.length > before;
+      },
+      getHuntTier: () => getOwnedTerritoryMonsterTier(countMyTerritories()),
+      getMonsterTemplatesOfTier: (tier) => Object.values(MONSTER_TEMPLATES).filter((t) => t && Number(t.tier) === tier && !t.isBoss),
+      grantReward: (gold, exp) => {
+        if (gold > 0) creditGp(gold, "myworld_offline_reward", "자리 비움 자동 사냥 보상");
+        const lv = exp > 0 ? gainExp(state.player, exp) : 0;
+        if (lv > 0) showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lv * 5})`, 4500);
+        updateHUD();
+        return lv;
+      }
+    });
+    window.__autoPlay = autoPlayApi;
+  } catch (e) { console.warn("auto play init failed", e); }
 
   // 🌦️ 실시간 지역 날씨 & 낮/노을/밤 효과 (weather-fx.js · v0.261 · 서버 부하 0)
   let weatherFx = null;
@@ -15457,6 +15595,8 @@ export function initMyWorld() {
     preloadCoreSprites();
     setInterval(gameTick, 90);
     setInterval(economyTick, 10000);
+    // 🤖 자동 플레이: 오프라인 보상 정산 · 자동 모드 이어하기 · 신규 유저 AI 시범 플레이 제안 (v0.344)
+    try { autoPlayApi?.onWorldStarted({ isNewPlayer: Boolean(isFreshCharCreate || justClaimedStarter) }); } catch (e) { console.warn("auto play start failed", e); }
     // T1 영지 몬스터 리스폰 속도 1/2 단축 (10초 → 5초)
     setInterval(() => {
       if (document.hidden || !state.player?.created) return;
