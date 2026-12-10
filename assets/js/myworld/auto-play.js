@@ -28,6 +28,17 @@ const OFFLINE_AUTO_BONUS = 1.5;          // 자동 모드를 켠 채로 떠났�
 const OFFLINE_EXP_RATE = 0.3;
 const SEEN_SAVE_EVERY_MS = 20000;
 const ENCHANT_GOLD_KEEP = 200;          // 강화 후에도 최소 이만큼은 남김 (물약값)
+// v0.345 자동 구매: [부족 기준, 한 번에 살 양, 최소로라도 살 양] — 상점 가격 그대로(영지 없는 유저는 영주 수수료 포함)
+const BUY_HP = { below: 3, qty: 20, minQty: 5 };          // 빨간 물약 개당 50골드
+const BUY_MP = { below: 2, qty: 10, minQty: 3 };          // 파란 물약 개당 50골드
+const BUY_ARROW = { below: 30, qty: 200, minQty: 30 };    // 화살 발당 10골드 (활을 들었을 때만)
+const BUY_SOULSHOT = { below: 20, qty: 200, minQty: 50 }; // 정령탄 개당 10골드
+const GREEN_PACK_COST = 800;                              // 초록 물약 3개 묶음
+const GREEN_GOLD_KEEP = 1000;                             // 초록 물약은 사고 나서도 이만큼 남을 때만
+const BUY_EVERY_MS = 4000;
+const GREEN_USE_DIST_M = 80;                              // 이보다 멀리 갈 때 초록 물약(이동속도 ×1.8)
+const MOUNT_DIST_M = 40;                                  // 이보다 멀리 갈 때 말 탑승
+const MOUNT_GOLD_MIN = 50;                                // 말 이동비(10m당 1골드)용 최소 골드
 
 // 자동 건설 목표 (수도 영지 기준). 골드가 "남겨둘 골드" 이상 남을 때만 짓는다.
 const BUILD_PLAN = [
@@ -53,6 +64,15 @@ const DEFAULT_SETTINGS = {
   harvest: true,
   build: true,
   revive: true,
+  buyHp: true,
+  buyArrow: true,
+  buyGreen: true,
+  buyMp: false,
+  buySoulshot: false,
+  useGreen: true,
+  useMp: true,
+  buffs: true,
+  mount: true,
   follow: true,
   buildReserve: 3000
 };
@@ -64,6 +84,7 @@ export function initAutoPlay(ctx) {
   let pausedUntil = 0;
   let retreating = false;
   let lastEnchantAt = 0, lastEconAt = 0, lastBuildAt = 0, lastWanderAt = 0, lastSkillAt = 0, lastSeenSaveAt = 0;
+  let lastBuyAt = 0, lastMpAt = 0, lastMountAt = 0, lastGreenAt = 0;
   let reviveTimer = null;
   let booted = false;
   let hiddenSince = 0;
@@ -192,7 +213,7 @@ export function initAutoPlay(ctx) {
         <h3>🤖 AI 자동 플레이 설정</h3>
         <p class="ap-note">켜두면 AI가 대신 플레이합니다. 지도를 직접 누르면 ${Math.round(MANUAL_PAUSE_MS / 1000)}초 동안 손을 뗐다가 다시 이어갑니다.</p>
         ${row("hunt", "👹 주변 몬스터 자동 사냥", "내 영지·이동 가능한 영지의 몬스터만 · 약한 몬스터 우선")}
-        ${row("skills", "⚡ 공격 스킬 자동 사용", "MP가 넉넉할 때만")}
+        ${row("skills", "⚡ 공격·회복 스킬 자동 사용", "MP가 넉넉할 때만 · 회복 스킬은 HP 55% 이하")}
         ${row("potion", "❤️ 체력 50% 이하 시 빨간 물약 사용", "물약이 없으면 HP 30%에서 성으로 후퇴")}
         ${row("loot", "🖐️ 전리품 자동 줍기", "")}
         ${row("enchant", "✨ 안전 강화만 자동 진행", "무기 +5 · 방어구 +3까지 (100% 성공 구간 — 장비 파괴 없음)")}
@@ -203,6 +224,17 @@ export function initAutoPlay(ctx) {
         <label class="ap-row ap-num"><span><b>🏦 건설에 쓰지 않고 남겨둘 골드</b><small>이 금액 아래로는 자동 건설을 하지 않음</small></span>
           <input type="number" min="0" step="500" data-ap-reserve value="${Number(s.buildReserve || 0)}"/></label>
         ${row("revive", "💫 쓰러지면 무료 부활 자동 선택", "마정석은 절대 자동으로 쓰지 않음")}
+        <div class="ap-sec">🛒 떨어지면 상점에서 자동 구매</div>
+        ${row("buyHp", "❤️ 빨간 물약", `${BUY_HP.below}개 미만이면 ${BUY_HP.qty}개 구매 (개당 50골드)`)}
+        ${row("buyArrow", "🏹 화살", `활을 들었을 때 ${BUY_ARROW.below}발 미만이면 ${BUY_ARROW.qty}발 구매 (발당 10골드)`)}
+        ${row("buyGreen", "🧪 초록 물약", `다 쓰면 3개 묶음 구매 (800골드 · 사고도 ${GREEN_GOLD_KEEP.toLocaleString()}골드 남을 때만)`)}
+        ${row("buyMp", "💙 파란 물약", `${BUY_MP.below}개 미만이면 ${BUY_MP.qty}개 구매 (개당 50골드)`)}
+        ${row("buySoulshot", "⚡ 정령탄", `정령탄 사용 중 ${BUY_SOULSHOT.below}개 미만이면 ${BUY_SOULSHOT.qty}개 구매 (개당 10골드)`)}
+        <div class="ap-sec">⚡ 스킬 · 물약 · 이동</div>
+        ${row("buffs", "📯 버프 스킬도 자동 사용", "전투 중 버프가 꺼져 있으면 사용 (공격 스킬 · 회복 스킬은 위 ⚡ 항목)")}
+        ${row("useMp", "💙 MP 20% 이하면 파란 물약 사용", "")}
+        ${row("useGreen", "🧪 먼 거리 이동 시 초록 물약 사용", `${GREEN_USE_DIST_M}m 넘게 갈 때 · 60초간 이동속도 ×1.8`)}
+        ${row("mount", "🐴 이동할 때 말 자동 탑승", "말고삐가 있을 때 · 10m당 1골드")}
         <div class="ap-safe">🛡️ 다른 유저 공격 · 성 공격 · 선전포고 · 마정석/보호 주문서 사용은 자동으로 하지 않습니다.</div>
         <div class="ap-actions">
           <button type="button" class="ap-b ${on ? "" : "gold"}" data-ap-toggle>${on ? "⏹️ 자동 플레이 끄기" : "▶️ 자동 플레이 켜기"}</button>
@@ -266,6 +298,11 @@ export function initAutoPlay(ctx) {
     const hpRatio = d.maxHp > 0 ? p.hp / d.maxHp : 1;
 
     if (S().stats && (p.statPoints || 0) > 0) autoAllocateStats();
+    if (now - lastBuyAt > BUY_EVERY_MS) { lastBuyAt = now; autoBuy(); }
+    if (S().useMp && d.maxMp > 0 && p.mp / d.maxMp <= 0.2 && (p.consumables?.mpPotion || 0) > 0 && state.pendingTarget && now - lastMpAt > 3000) {
+      lastMpAt = now;
+      ctx.useMpPotion();
+    }
 
     // 체력 관리
     if (S().potion && hpRatio <= POTION_AT && (p.consumables?.hpPotion || 0) > 0 && now - (state._apPotionAt || 0) > 1200) {
@@ -285,6 +322,7 @@ export function initAutoPlay(ctx) {
     if (S().follow || demo) followCamera();
     if (S().loot && autoLoot()) { renderStatus(); return; }
     if (S().hunt) autoHunt(now, d);
+    autoTravel(now);
     if (S().enchant && now - lastEnchantAt > ENCHANT_EVERY_MS) { lastEnchantAt = now; autoEnchant(); }
     if (S().harvest && now - lastEconAt > ECON_EVERY_MS) { lastEconAt = now; autoHarvest(); }
     if (S().build && now - lastBuildAt > BUILD_EVERY_MS) { lastBuildAt = now; autoBuild(); }
@@ -353,24 +391,68 @@ export function initAutoPlay(ctx) {
         wander();
       }
     }
-    if (target && S().skills && now - lastSkillAt > 900) {
+    if (target && (S().skills || S().buffs) && now - lastSkillAt > 900) {
       const dist = ctx.distMeters(state.pos.lat, state.pos.lng, target.lat, target.lng);
       const ids = ctx.getClassSkillIds() || [];
       for (const id of ids) {
         const sk = ctx.getSkill(id);
-        if (!sk || sk.kind === "buff") continue;
-        if (sk.kind === "heal") {
+        if (!sk) continue;
+        if (sk.kind === "buff") {
+          if (!S().buffs || dist > 35) continue;
+          if ((state.player._skillBuff?.until || 0) > now) continue; // 이미 버프 중
+        } else if (!S().skills) { continue; } else if (sk.kind === "heal") {
           const hpR = state.player.hp / Math.max(1, d.maxHp);
           if (hpR > 0.55) continue;
         } else if (dist > (sk.radiusM || 0) * 0.9) continue;
         if ((state.skillCooldowns?.[id] || 0) > now) continue;
         const cost = ctx.skillMpCost(sk, d.maxMp);
         if (state.player.mp < cost + d.maxMp * 0.15) continue;
-        if (sk.kind !== "heal" && ctx.otherPlayerNear(sk.radiusM || 0)) continue; // 광역 스킬로 다른 유저를 때리지 않도록
+        if (sk.kind !== "heal" && sk.kind !== "buff" && ctx.otherPlayerNear(sk.radiusM || 0)) continue; // 광역 스킬로 다른 유저를 때리지 않도록
         lastSkillAt = now;
         ctx.castSkill(id);
         break;
       }
+    }
+  }
+
+  // ---------------- 자동 구매 (상점 가격 그대로) ----------------
+  function buyUpTo(have, rule, unitPrice, buyFn) {
+    if (have >= rule.below) return false;
+    const affordable = Math.floor(Number(state.gpBalance || 0) / unitPrice);
+    const qty = Math.min(rule.qty, affordable);
+    if (qty < rule.minQty) {
+      if (!state._apBuyWarnAt || Date.now() - state._apBuyWarnAt > 120000) {
+        state._apBuyWarnAt = Date.now();
+        ctx.showBanner("🤖 [자동 구매] 골드가 부족해 소모품을 사지 못했습니다. 사냥으로 골드를 모으는 중…", 3500);
+      }
+      return false;
+    }
+    return buyFn(qty);
+  }
+
+  function autoBuy() {
+    const c = state.player?.consumables || {};
+    const s = S();
+    // 생존 필수품부터: 빨간 물약 → 화살 → 파란 물약 → 정령탄 → 초록 물약
+    if (s.buyHp && buyUpTo(c.hpPotion || 0, BUY_HP, 50, (q) => ctx.buyPotion("hpPotion", q))) return;
+    if (s.buyArrow && ctx.usesBow() && buyUpTo(c.arrow || 0, BUY_ARROW, 10, (q) => ctx.buyAmmo("arrow", q))) return;
+    if (s.buyMp && buyUpTo(c.mpPotion || 0, BUY_MP, 50, (q) => ctx.buyPotion("mpPotion", q))) return;
+    if (s.buySoulshot && state.player?.soulshotEnabled !== false && buyUpTo(c.soulshot || 0, BUY_SOULSHOT, 10, (q) => ctx.buyAmmo("soulshot", q))) return;
+    if (s.buyGreen && (c.greenPotion || 0) < 1 && state.gpBalance - GREEN_PACK_COST >= GREEN_GOLD_KEEP) ctx.buyPotion("greenPotion", 1);
+  }
+
+  // ---------------- 이동 보조: 말 탑승 · 초록 물약 ----------------
+  function autoTravel(now) {
+    if (state.pos.targetLat == null) return;
+    const dist = ctx.distMeters(state.pos.lat, state.pos.lng, state.pos.targetLat, state.pos.targetLng);
+    const p = state.player;
+    if (S().mount && dist > MOUNT_DIST_M && state.gpBalance >= MOUNT_GOLD_MIN && ctx.canMountHorse() && now - lastMountAt > 15000) {
+      lastMountAt = now;
+      ctx.mountHorse();
+    }
+    if (S().useGreen && dist > GREEN_USE_DIST_M && (p.greenBuffUntil || 0) < now && (p.consumables?.greenPotion || 0) > 0 && now - lastGreenAt > 5000) {
+      lastGreenAt = now;
+      ctx.useGreenPotion();
     }
   }
 
@@ -763,6 +845,7 @@ function injectStyles() {
   .ap-row small { color: #94a3b8; font-size: 11px; }
   .ap-row.ap-num { justify-content: space-between; align-items: center; cursor: default; }
   .ap-row.ap-num input { width: 96px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0b1220; color: #fde047; font-weight: 800; text-align: right; }
+  .ap-sec { margin: 12px 0 2px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); color: #7dd3fc; font-weight: 800; font-size: 12.5px; }
   .ap-safe { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.35); color: #bbf7d0; font-size: 12px; }
   .ap-actions { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
   .ap-b { padding: 10px 12px; border-radius: 11px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
