@@ -185,6 +185,12 @@ npx serve -l 8766 .
 > OpenMMO 에셋 출처: https://github.com/Julian-adv/OpenMMO (바이너리 에셋은 Hugging Face `jake-song-openmmo/onlinerpg-assets`, revision `782d1dbf`)
 
 
+### 💰 시설 배치: 서버 확인 후 골드 차감 (v0.343 · 2026-12-10 · 적용자: Claude)
+- 증상: 수도 영지에 금광을 지으면 골드만 빠지고 금광이 사라짐.
+- 원인: v0.331 부터 서버 `myworld_sync_structure_state` 가 LIMIT·NOT_OWNER 로 거절하면 클라이언트가 시설을 로컬에서 지우는데, 골드는 이미 빠진 뒤였고 돌려주지 않았음. 수도는 첫 점령 때 서버(`myworld_conquer_territory`)와 클라이언트가 각자 starter 금광을 만들고(좌표 약 50m 차이), 서버 쪽 행은 내 소유라 화면 불러오기(`neq owner_id`)에서 빠져 안 보임 → 화면엔 금광 3개, 서버엔 4개 → 4번째 금광이 LIMIT 로 거절.
+- 수정: `placeStructureAt` 이 골드를 빼기 전에 서버 저장을 먼저 기다림. 거절(LIMIT·NOT_OWNER·deleted, 또는 INSERT 트리거가 조용히 버려 id 가 null)이면 시설·골드·마정석·배당 풀을 원상복구하고 이유를 알려줌. LIMIT 이면 `loadServerStructuresOnTile()` 로 화면에 안 보이던 그 종류 시설을 불러와 실제 개수를 보여줌.
+- 통신 오류로 확인을 못 하면 일단 배치하고 `pendingCostGp` 를 남겨 둠 → 나중 동기화에서 거절되면 그 금액을 환불.
+
 ### 🧹 영지 시설 정상화 (v0.331 · 2026-12-09 · 적용자: Claude)
 - 원인: 브라우저에 남은 시설이 `myworld_sync_structure_state` 로 다시 올라올 때 서버에서 못 찾으면 새로 INSERT → 같은 자리 중복·영지 한도 초과(금광 10개 등). INSERT 때 영지 소유·한도 검사 없음.
 - 서버 `supabase/myworld_structures_normalize_20261209.sql`: 백업 테이블 → 같은 종류 4m 안 중복 정리 → 종류별 한도 초과 정리(금광은 매장량 많은 것 유지, 타워 합산 20) → 영지 밖·6m 안 겹침 재배치 → 동기화 RPC가 지워진 시설은 `deleted`, 남의 영지는 `NOT_OWNER`, 한도 초과는 `LIMIT` 로 거절 → INSERT 한도 트리거. 모두 `is_deleted` 소프트 삭제.
