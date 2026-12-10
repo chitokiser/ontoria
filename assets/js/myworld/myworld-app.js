@@ -9397,6 +9397,19 @@ export function initMyWorld() {
               }
             });
           }
+          if (!unitSiegeMode) {
+            // 🛡️ 평시 방어: 내 영지(또는 소환되어 서 있는 자리)에서 공격 태세(aggro)인 몬스터를 요격
+            state.monsters.forEach((m) => {
+              if (m.dead || !m.aggro || m.royalConvoy) return;
+              const mTileKey = latLngToTile(m.lat, m.lng, TILE_ZOOM).key;
+              if (mTileKey !== unitHomeTileKey && !(s.summoned && mTileKey === unitCurTileKey)) return;
+              const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
+              if (dm <= bestEnemyDist) {
+                bestEnemyDist = dm;
+                nearEnemy = { kind: "monster", target: m, lat: m.lat, lng: m.lng, dist: dm };
+              }
+            });
+          }
           state.structures.forEach((es) => {
             if (es.id === s.id || isFriendlyUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
@@ -9417,6 +9430,16 @@ export function initMyWorld() {
               nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
             }
           });
+          // ⚔️ 반격: 최근 10초 내 나를 때린 몬스터는 영지 경계와 상관없이 최우선 반격 (맞고만 있지 않음)
+          if (s.lastMonsterAttackerId && now - (s.lastMonsterHitAt || 0) < 10000) {
+            const am = state.monsters.find((m) => m && !m.dead && m.id === s.lastMonsterAttackerId);
+            const da = am ? distMeters(s.lat, s.lng, am.lat, am.lng) : Infinity;
+            if (am && da <= Math.max(200, detectRange)) {
+              nearEnemy = { kind: "monster", target: am, lat: am.lat, lng: am.lng, dist: da, isRetaliation: true };
+            } else {
+              s.lastMonsterAttackerId = null;
+            }
+          }
           // 🔥 화력 집중: 공성장비(이동식 대포·투석기) 및 소환 병력은 유저가 현재 공격 중인 대상을 최우선으로 함께 타격!
           let focusCastleTerr = null;
           const pFocus = (isSiegeEngine || s.summoned) && state.playerFocusTarget && now < state.playerFocusTarget.until
@@ -9504,7 +9527,7 @@ export function initMyWorld() {
               const ratio = Math.min(1, marchStep / nearEnemy.dist);
               const nextLat = s.lat + (nearEnemy.lat - s.lat) * ratio;
               const nextLng = s.lng + (nearEnemy.lng - s.lng) * ratio;
-              if (!unitSiegeMode && !nearEnemy.isPlayerFocus && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
+              if (!unitSiegeMode && !nearEnemy.isPlayerFocus && !nearEnemy.isRetaliation && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
                 // 평시 방어 모드에서는 내 영지 경계 밖으로 추격하지 않음
                 gAnim = "idle";
               } else {
@@ -9836,7 +9859,12 @@ export function initMyWorld() {
             m.animUntil = now + 450;
             spawnSlashArc(foe.lat, foe.lng);
             try { fxLunge(mk?.getElement(), m.lat, m.lng, foe.lat, foe.lng, m.tpl.isBoss ? "#f97316" : "#ef4444"); } catch (_) {}
-            if (foe.kind === "guard") hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
+            if (foe.kind === "guard") {
+              // 🛡️ 맞은 경비대가 공격한 몬스터를 기억 → 경비대 AI가 즉시 반격
+              foe.guard.lastMonsterAttackerId = m.id;
+              foe.guard.lastMonsterHitAt = now;
+              hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
+            }
             else hurtPlayer(m.tpl.atk, `👹${m.tpl.name}`, { category: "hit", lat: m.lat, lng: m.lng });
           }
         } else {
