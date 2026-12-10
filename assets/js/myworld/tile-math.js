@@ -399,6 +399,37 @@ export function isPointInWater(paths, lat, lng, bufferM = 60) {
 }
 
 /**
+ * v0.343: 좌표가 "실제로 물 위"인지 엄격하게 판정 (인공 섬 생성용)
+ *  isPointInWater 는 수면 폴리곤의 꼭짓점·강 중심선 꼭짓점에서 bufferM 안이면 물로 보므로
+ *  연못·호수 옆 육지(집)에서도 물로 판정돼 수도에 인공 섬이 생기는 일이 있었음.
+ *  여기서는 닫힌 수면 폴리곤 내부이거나, 열린 수로(강 중심선)의 선분에서 lineBufferM 안일 때만 물로 본다.
+ */
+export function isPointOnWaterSurface(paths, lat, lng, lineBufferM = 12) {
+  if (!paths || paths.length === 0) return false;
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110540;
+  for (const path of paths) {
+    if (!path || path.length < 2) continue;
+    const first = path[0], last = path[path.length - 1];
+    const isClosed = distMeters(first.lat, first.lng, last.lat, last.lng) < 40;
+    if (isClosed) {
+      if (pointInPolygon(lat, lng, path)) return true;
+      continue;
+    }
+    for (let i = 0; i < path.length - 1; i++) {
+      const ax = (path[i].lng - lng) * kx, ay = (path[i].lat - lat) * ky;
+      const bx = (path[i + 1].lng - lng) * kx, by = (path[i + 1].lat - lat) * ky;
+      const dx = bx - ax, dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+      const px = ax + dx * t, py = ay + dy * t;
+      if (Math.sqrt(px * px + py * py) <= lineBufferM) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * 타일 내에서 물이 아닌 안전한 육지 좌표 탐색 (성·타워·몬스터·육상시설용)
  */
 export function findSafeLandPoint(bounds, paths, preferLat = null, preferLng = null, bufferM = 65) {
