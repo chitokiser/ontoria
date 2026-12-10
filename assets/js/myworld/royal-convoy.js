@@ -29,7 +29,7 @@ export const RC_CART_HP = 12500000;
 export const RC_CAPTAIN_HP = 4000000;
 const GUARD_DEFS = [
   ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 400000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
-  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "도끼 광전사", badge: "🪓", hp: 300000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
+  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "광전사", badge: "🪓", hp: 300000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
   ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 200000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
   ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 750000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
 ];
