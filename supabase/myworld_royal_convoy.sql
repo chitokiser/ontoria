@@ -889,6 +889,7 @@ end;
 $$;
 
 -- 보상 수령 (정산 잠금 이후 1회): 골드는 서버 잔액에 지급, 나머지는 응답으로 전달
+--  ⚠️ v0.354: myworld_royal_convoy_claim_server_20261210.sql 이 이 함수를 대체 (모든 보상을 서버에서 지급)
 create or replace function public.myworld_royal_convoy_claim(p_date date default null)
 returns jsonb
 language plpgsql

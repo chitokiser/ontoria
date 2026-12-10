@@ -1148,8 +1148,9 @@ export function initRoyalConvoy(ctx) {
     if (!client) return;
     try {
       const { data, error } = await client.rpc("myworld_royal_convoy_claim", { p_date: date });
-      if (!error) claimedLocal.add(date);
+      // v0.354: 실패 응답(ok:false)에도 "받음"으로 표시하던 버그 수정 — 실제로 받았을 때만 기록
       if (error || !data?.ok) { poll(false); return ctx.notifyError(data?.error || "보상 수령에 실패했습니다."); }
+      claimedLocal.add(date);
       applyRewards(data);
       poll(false);
     } catch (_) { ctx.notifyError("보상 수령 중 오류가 발생했습니다."); }
@@ -1177,7 +1178,9 @@ export function initRoyalConvoy(ctx) {
       ctx.launchEnchantFireworks?.("🔱 왕실 인장 7개! 칭호 \"진상품 약탈자\" + 6두 마차 탈것 스킨 획득!! 🔱");
     }
     ctx.updateHUD();
-    ctx.saveLocal();
+    // v0.354: 서버(myworld_royal_convoy_claim)가 골드·마정석·주문서·인장·EXP를 수령과 같은 트랜잭션에서 이미 지급함.
+    //   화면에도 같은 양을 더한 뒤, 2.2초 지연 저장을 기다리지 않고 바로 서버에 저장해 서버 값과 맞춤
+    ctx.saveLocal(true);
     ctx.syncProfileToSupabase?.();
   }
   async function checkUnclaimed() {
