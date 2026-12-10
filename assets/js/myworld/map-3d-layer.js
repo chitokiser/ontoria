@@ -1,4 +1,4 @@
-// 마이월드 (My World) — OpenFreeMap 3D Vector Building & Road Layer (v0.316)
+// 마이월드 (My World) — OpenFreeMap 3D Vector Building & Road Layer (v0.347)
 // 100% 무료 · API 키/가입/카드 불필요 (OpenFreeMap + MapLibre GL + Leaflet Bridge)
 // 기본값: "auto" (현지 경도 기반 낮=3D 주간 / 밤(19:00~06:00)=3D 다크 RPG 자동 연동)
 
@@ -372,6 +372,9 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
   return {
     getMode: () => mode,
     getTerrainFeatureAt,
+    // 🏢 건물 충돌(building-collision.js)용: 3D 맵이 켜져 있을 때만 MapLibre 지도 반환 (v0.347)
+    getGlMap: () => (glLayer && mode !== "off" ? (glLayer.getMaplibreMap?.() || null) : null),
+    isActive: () => Boolean(glLayer && mode !== "off"),
     getActiveTheme: () => activeTheme,
     setMode,
     cycle,
