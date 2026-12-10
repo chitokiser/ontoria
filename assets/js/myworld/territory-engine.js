@@ -88,7 +88,7 @@ export const MONSTER_TEMPLATES = {
   // === TIER 2 (Lv.6~10) ===
   hobgoblin: {
     tier: 2, name: "T2 홉고블린 투사", hp: 9500, atk: 460, def: 140, exp: 230, gold: 155, gp: 20, size: 48,
-    path: `${IMG_ROOT}worldmap/monsters/openmmo/hobgoblin/`, pad: 3, start: 0,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/hobgoblin/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   skeleton: {

@@ -118,7 +118,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.351";
+} from "./territory-engine.js?v=0.352";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 

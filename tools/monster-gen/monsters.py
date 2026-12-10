@@ -847,6 +847,115 @@ def nebula_seraph():
     r.H = 2.25
     return r
 
+# ====================================================================== T2 (v0.351 · 홉고블린 투사 교체)
+def notched_sword(hand, L=1.0):
+    """홉고블린의 이 빠진 철검 — 검은 쇠 날, 날 끝 쪽 톱니 홈, 가죽 손잡이."""
+    w = empty("weapon", hand, (0.04, 0, 0))
+    w.rotation_euler.y = -1.35
+    iron = mat("#8d949c", rough=0.38, metal=0.85)
+    part("cube", w, (0, 0, -0.05), (0.035, 0.2, 0.035), m=mat("#4a3a2a", metal=0.5, rough=0.5))
+    part("cube", w, (0, 0, -L * 0.55), (0.025, 0.085, L * 0.48), m=iron)
+    part("cube", w, (0.0, 0, -L * 0.55), (0.03, 0.02, L * 0.44), m=mat("#5c636b", rough=0.45, metal=0.8))
+    for k, z in enumerate((0.42, 0.62, 0.8)):
+        part("cone4", w, (0, 0.085, -L * z), (0.03, 0.035, 0.045), rot=(1.57, 0, 0.78), m=mat("#2a2420", rough=0.8))
+    part("cyl", w, (0, 0, 0.08), (0.032, 0.032, 0.1), m=mat("#3b2416"))
+    part("sphere", w, (0, 0, 0.19), 0.045, m=mat("#4a3a2a", metal=0.5, rough=0.5))
+    return w
+
+def slash_arc(parent, r=0.95, w=0.16, a0=-0.3, a1=2.2, c="#fff4d6"):
+    """공격 순간에만 보이는 칼바람 궤적(초승달 띠)."""
+    me = bpy.data.meshes.new("arc")
+    bm = bmesh.new()
+    n = 18
+    verts = []
+    for i in range(n + 1):
+        t = i / n
+        a = a0 + (a1 - a0) * t
+        th = w * math.sin(math.pi * t)
+        for rr in (r - th, r + th * 0.3):
+            verts.append(bm.verts.new((rr * math.cos(a), 0, rr * math.sin(a))))
+    for i in range(n):
+        v = verts[i * 2:i * 2 + 4]
+        bm.faces.new((v[0], v[1], v[3], v[2]))
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new("arc", me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = parent
+    me.materials.append(mat(c, emit=c, estr=4.0, alpha=0.85, name="slasharc"))
+    sol = ob.modifiers.new("sol", "SOLIDIFY"); sol.thickness = 0.02
+    return ob
+
+def hobgoblin():
+    skin = "#80492e"
+    plate = mat("#34302e", metal=0.6, rough=0.42)
+    leather = mat("#4a3426", rough=0.75)
+    red = mat("#7c2620", rough=0.6)
+    rivet = mat("#a7a09a", metal=0.85, rough=0.3)
+    r = Biped(leg=0.5, legR=0.15, legSep=0.21, torso=(0.4, 0.38, 0.62), headR=0.38, headScale=(0.95, 0.9, 1.05),
+              skin=skin, cloth="#34302e", arm=0.62, armR=0.12, foot="#3a2a1e", hand=skin, bulk=1.05)
+    _set_obj_mat(r.torso, plate)
+    hr = r.headR
+    # 얼굴: 민머리 · 찌푸린 눈 · 매부리코 · 아래 엄니 · 수염
+    eyes(r.head, hr, hr * 0.72, hr * 0.34, hr * 0.12, style="angry", size=0.2, color="#f3d27a", pupil="#1a1008")
+    part("cone", r.head, (hr * 0.98, 0, -hr * 0.05), (0.07, 0.06, 0.12), rot=(0, 1.9, 0), m=mat(skin))
+    part("sphere", r.head, (hr * 0.75, 0, -hr * 0.45), (hr * 0.32, hr * 0.5, hr * 0.22), m=mat("#9c5533"))
+    for s in (-1, 1):
+        horn(r.head, (hr * 0.88, s * hr * 0.24, -hr * 0.42), 0.1, 0.03, ty=-0.2, c="#efe3c4")
+        # 길고 뾰족한 귀 (옆·뒤로)
+        ee = empty("ear", r.head, (-hr * 0.05, s * hr * 0.9, hr * 0.15))
+        ee.rotation_euler = (-s * 1.25, -0.55, 0)
+        part("cone", ee, (0, 0, 0.17), (0.085, 0.04, 0.24), m=mat(skin))
+        part("cone", ee, (0.012, 0, 0.15), (0.05, 0.02, 0.17), m=mat("#8f4a2c"))
+    part("torus", r.head, (-hr * 0.05, -hr * 0.93, hr * 0.0), 0.05, rot=(1.57, 0, 0), m=rivet)
+    part("sphere", r.head, (hr * 0.6, 0, -hr * 0.82), (hr * 0.16, hr * 0.14, hr * 0.12), m=mat("#2a1c14"))
+    # 높은 깃 · 가슴판의 붉은 문장 · 리벳
+    part("cyl", r.chest, (0.0, 0, r.torsoH * 0.95), (0.22, 0.24, 0.08), m=red)
+    part("sphere", r.chest, (0.2, 0, r.torsoH * 0.55), (0.22, 0.3, 0.3), m=plate)
+    part("cube", r.chest, (0.4, 0, r.torsoH * 0.5), (0.02, 0.09, 0.18), m=red)
+    for z in (0.75, 0.55, 0.35):
+        for s in (-1, 1):
+            part("sphere", r.chest, (0.36, s * 0.2, r.torsoH * z), 0.025, m=rivet)
+    # 허리띠 · 버클 · 가죽 앞치마(태바드) · 옆 판금 치마
+    part("cyl", r.chest, (0, 0, 0.06), (0.42, 0.4, 0.07), m=leather)
+    part("cube", r.chest, (0.41, 0, 0.06), (0.03, 0.09, 0.07), m=rivet)
+    tab = empty("tabard", r.hips, (0.3, 0, 0.0))
+    part("cube", tab, (0, 0, -0.2), (0.03, 0.15, 0.22), m=plate)
+    part("cube", tab, (0.02, 0, -0.2), (0.02, 0.06, 0.17), m=red)
+    for s in (-1, 1):
+        part("cube", r.hips, (0.05, s * 0.3, -0.12), (0.22, 0.05, 0.16), rot=(s * 0.25, 0, 0), m=plate)
+    # 어깨 판금(겹친 3장) · 팔뚝 가죽 보호대 · 무릎 보호대 · 정강이 장화
+    for side, s in (("R", -1), ("L", 1)):
+        for k in range(3):
+            part("sphere", r.sh[side], (0, s * (0.04 + k * 0.035), 0.08 - k * 0.09), (0.2 - k * 0.02, 0.17, 0.09), m=plate if k != 1 else red)
+        part("cyl", r.handE[side], (0, 0, 0.17), (0.13, 0.13, 0.13), m=leather)
+        part("torus", r.handE[side], (0, 0, 0.12), (0.13, 0.13, 0.12), m=rivet)
+        part("cube", r.hip[side], (0.16, 0, -r.leg * 0.5), (0.05, 0.12, 0.11), rot=(0, 0, 0.0), m=red)
+        part("cyl", r.hip[side], (0.02, 0, -r.leg * 0.8), (0.17, 0.17, 0.12), m=leather)
+    blade = notched_sword(r.handE["R"], L=1.0)
+    # 공격 궤적(오른쪽 어깨 높이, 몸 앞쪽 평면)
+    arcE = empty("arcE", r.root, (0.3, -0.35, r.leg + r.torsoH * 0.8))
+    arcE.rotation_euler.z = math.radians(40)  # 궤적 면을 카메라 쪽으로 틀어 작은 화면에서도 보이게
+    arc = slash_arc(arcE, r=1.45, w=0.2, a0=-0.75, a1=1.9)
+    arc2 = slash_arc(arcE, r=1.25, w=0.1, a0=-0.6, a1=1.3, c="#ffc46b")
+    r.attackStyle = "chop"
+
+    def ep(anim, p, f):
+        show = 0
+        if anim == "attack":
+            # 크게 들어 올렸다가 한 걸음 내디디며 내려찍기
+            r.root.location.x = [0, -0.05, -0.08, 0.24, 0.18, 0.04][f]
+            r.hip["R"].rotation_euler.y = [0, 0.1, 0.15, -0.55, -0.45, -0.1][f]
+            r.hip["L"].rotation_euler.y = [0, -0.05, -0.1, 0.4, 0.3, 0.05][f]
+            r.head.rotation_euler.y = [0, -0.12, -0.18, 0.2, 0.12, 0][f]
+            show = f in (3, 4)
+            arc.scale = (1, 1, 1) if f == 3 else (0.92, 1, 0.92)
+            arc.rotation_euler.y = 0.0 if f == 3 else 0.45
+            arc2.hide_render = f != 3
+        else:
+            arc2.hide_render = True
+        arc.hide_render = not show
+    r.extra_pose = ep
+    r.H += 0.25
 def feather_wing(e, side, loc, span=1.15, n=10, rise=0.35):
     """layered bird wing in the Y-Z plane: coverts (light brown) / secondaries (brown) / primaries (blue-gray)."""
     s = side
@@ -984,5 +1093,6 @@ MONSTERS = {
     "ancient_colossus": ancient_colossus, "hellhound": hellhound, "void_sorcerer": void_sorcerer,
     "storm_giant": storm_giant, "bone_drake": bone_drake, "iron_scorpion": iron_scorpion,
     "flame_phoenix": flame_phoenix, "frost_giant": frost_giant, "chimera": chimera,
+    "hobgoblin": hobgoblin,
     "abyss_knight": abyss_knight, "elder_treant": elder_treant, "nebula_seraph": nebula_seraph, "harpy_chief": harpy_chief,
 }
