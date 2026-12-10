@@ -5,8 +5,8 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.339";
-import { initAutoPlay } from "./auto-play.js?v=0.345";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
+import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
@@ -116,7 +116,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.334";
+} from "./territory-engine.js?v=0.345";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -7149,6 +7149,8 @@ export function initMyWorld() {
       getSkill: (id) => SKILLS[id],
       skillMpCost,
       castSkill: (id) => castSkill(id),
+      getCurrentTileKey: () => latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key,
+      getTileKeyAt: (lat, lng) => latLngToTile(lat, lng, TILE_ZOOM).key,
       usePotion: () => $("slotHeal")?.click(),
       // v0.345: 자동 구매 · 초록 물약 · 파란 물약 · 말 탑승
       buyPotion: (key, qty) => buyShopPotion(key, qty, true),
@@ -7162,9 +7164,9 @@ export function initMyWorld() {
       canMountHorse: () => Boolean(state.player?.hasHorseReins && !state.player.mounted && !state.player.dragonMounted
         && !state.player.sailing && !isWalkModeOn() && !isInNightclubZone(state.pos.lat, state.pos.lng, 8)),
       mountHorse: () => $("slotHorse")?.click(),
-      randomHuntPoint: () => {
-        const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-        const terr = state.territories[curKey] && canReachTile(curKey) ? state.territories[curKey] : myCapitalTerr();
+      randomHuntPoint: (forcedTileKey = null) => {
+        const curKey = forcedTileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+        const terr = state.territories[curKey] && (forcedTileKey || canReachTile(curKey)) ? state.territories[curKey] : myCapitalTerr();
         if (!terr?.bounds) return null;
         for (let i = 0; i < 12; i++) {
           const pt = randomPointInTile(terr.bounds, 0.2);

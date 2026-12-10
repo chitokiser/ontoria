@@ -56,6 +56,7 @@ const CLASS_STAT_PLAN = {
 
 const DEFAULT_SETTINGS = {
   hunt: true,
+  stayInStartTile: true,
   skills: true,
   potion: true,
   loot: true,
@@ -83,6 +84,7 @@ export function initAutoPlay(ctx) {
   let demo = null;               // 진행 중인 시범 플레이
   let pausedUntil = 0;
   let retreating = false;
+  let huntTileKey = null;
   let lastEnchantAt = 0, lastEconAt = 0, lastBuildAt = 0, lastWanderAt = 0, lastSkillAt = 0, lastSeenSaveAt = 0;
   let lastBuyAt = 0, lastMpAt = 0, lastMountAt = 0, lastGreenAt = 0;
   let reviveTimer = null;
@@ -177,6 +179,7 @@ export function initAutoPlay(ctx) {
     if (on) {
       pausedUntil = 0;
       retreating = false;
+      huntTileKey = ctx.getCurrentTileKey?.() || null;
       session.startedAt = Date.now();
       lastKills = Number(state.player?.totalKills || 0);
       lastGold = Number(state.gpBalance || 0);
@@ -186,6 +189,7 @@ export function initAutoPlay(ctx) {
         ctx.showBanner("🤖 AI 자동 플레이 시작! 주변 몬스터 사냥 · 전리품 줍기 · 안전 강화 · 영지 관리를 대신합니다. (다른 유저는 공격하지 않아요)", 4200, "ok");
       }
     } else {
+      huntTileKey = null;
       if (state.pendingTarget?.auto) state.pendingTarget = null;
       clearTimeout(reviveTimer);
       reviveTimer = null;
@@ -213,8 +217,9 @@ export function initAutoPlay(ctx) {
         <h3>🤖 AI 자동 플레이 설정</h3>
         <p class="ap-note">켜두면 AI가 대신 플레이합니다. 지도를 직접 누르면 ${Math.round(MANUAL_PAUSE_MS / 1000)}초 동안 손을 뗐다가 다시 이어갑니다.</p>
         ${row("hunt", "👹 주변 몬스터 자동 사냥", "내 영지·이동 가능한 영지의 몬스터만 · 약한 몬스터 우선")}
+        ${row("stayInStartTile", "🏰 처음 시작한 영지에서만 사냥", "자동사냥을 켠 영지 밖으로 나가지 않음")}
         ${row("skills", "⚡ 공격·회복 스킬 자동 사용", "MP가 넉넉할 때만 · 회복 스킬은 HP 55% 이하")}
-        ${row("potion", "❤️ 체력 50% 이하 시 빨간 물약 사용", "물약이 없으면 HP 30%에서 성으로 후퇴")}
+        ${row("potion", "❤️ 체력 50% 이하 시 빨간 물약 사용", "물약이 없으면 자동 구매 · 골드도 없으면 HP 30%에서 성으로 후퇴")}
         ${row("loot", "🖐️ 전리품 자동 줍기", "")}
         ${row("enchant", "✨ 안전 강화만 자동 진행", "무기 +5 · 방어구 +3까지 (100% 성공 구간 — 장비 파괴 없음)")}
         ${row("stats", "📈 스탯 포인트 자동 배분", "직업에 맞게 배분")}
@@ -304,11 +309,17 @@ export function initAutoPlay(ctx) {
       ctx.useMpPotion();
     }
 
-    // 체력 관리
-    if (S().potion && hpRatio <= POTION_AT && (p.consumables?.hpPotion || 0) > 0 && now - (state._apPotionAt || 0) > 1200) {
-      state._apPotionAt = now;
-      ctx.usePotion();
+    if (!huntTileKey) huntTileKey = ctx.getCurrentTileKey?.() || null;
+
+    // ❤️ 체력 관리 — 물약이 0개인데 위험하면 기다리지 않고 바로 자동 구매부터
+    if (S().potion && hpRatio <= POTION_AT && now - (state._apPotionAt || 0) > 1200) {
+      if ((p.consumables?.hpPotion || 0) <= 0 && S().buyHp) { lastBuyAt = now; autoBuy(); }
+      if ((p.consumables?.hpPotion || 0) > 0) {
+        state._apPotionAt = now;
+        ctx.usePotion();
+      }
     }
+
     const hpAfter = d.maxHp > 0 ? p.hp / d.maxHp : 1;
     if (!retreating && hpAfter <= RETREAT_AT && !((p.consumables?.hpPotion || 0) > 0 && S().potion)) {
       retreating = true;
@@ -363,6 +374,7 @@ export function initAutoPlay(ctx) {
     for (const m of state.monsters || []) {
       if (!m || m.dead || m.royalConvoy) continue;
       if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue;
+      if (S().stayInStartTile && huntTileKey && m.tileKey && m.tileKey !== huntTileKey) continue;
       const dist = ctx.distMeters(pos.lat, pos.lng, m.lat, m.lng);
       if (dist > HUNT_SCAN_M) continue;
       if (!ctx.canHuntMonster(m)) continue;
@@ -457,9 +469,9 @@ export function initAutoPlay(ctx) {
   }
 
   function wander() {
-    // 주변에 사냥감이 없으면 현재 영지(또는 수도) 안을 돌아다니며 몬스터를 찾는다
+    // 주변에 사냥감이 없으면 처음 시작한 영지(또는 현재 영지) 안을 돌아다니며 몬스터를 찾는다
     if (ctx.isWalkModeOn()) return;
-    const pt = ctx.randomHuntPoint();
+    const pt = ctx.randomHuntPoint(S().stayInStartTile ? huntTileKey : null);
     if (pt) ctx.moveTo(pt.lat, pt.lng);
   }
 
@@ -487,6 +499,7 @@ export function initAutoPlay(ctx) {
     if (ctx.isWalkModeOn() || state.pendingLootPick) return Boolean(state.pendingLootPick);
     let best = null, bd = Infinity;
     for (const g of loot) {
+      if (S().stayInStartTile && huntTileKey && ctx.getTileKeyAt && ctx.getTileKeyAt(g.lat, g.lng) !== huntTileKey) continue;
       const dist = ctx.distMeters(state.pos.lat, state.pos.lng, g.lat, g.lng);
       if (dist < bd && dist <= LOOT_SCAN_M) { bd = dist; best = g; }
     }
