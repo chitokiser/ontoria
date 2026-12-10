@@ -28,7 +28,7 @@ M = [
     ("ancient_colossus", 9, "고대 수호 석상", "C", 72), ("hellhound", 9, "지옥 사냥개", "A", 66), ("void_sorcerer", 9, "공허 마도사", "B", 66),
     ("storm_giant", 10, "뇌운 거인", "C", 74), ("bone_drake", 10, "뼈 비룡", "A", 72), ("iron_scorpion", 10, "강철 전갈", "B", 70),
     ("flame_phoenix", 11, "화염 불사조", "A", 72), ("frost_giant", 11, "서리 거인 검사", "C", 76), ("chimera", 11, "키메라", "B", 74),
-    ("abyss_knight", 12, "심연 기사단장", "B", 76), ("elder_treant", 12, "고대 수목왕", "C", 80), ("nebula_seraph", 12, "성운 수호령", "A", 74),
+    ("abyss_knight", 12, "심연 기사단장", "B", 76), ("elder_treant", 12, "고대 수목왕", "C", 80), ("harpy_chief", 12, "하피 족장", "A", 78),
 ]
 
 def rnd(v):

@@ -847,6 +847,130 @@ def nebula_seraph():
     r.H = 2.25
     return r
 
+def feather_wing(e, side, loc, span=1.15, n=10, rise=0.35):
+    """layered bird wing in the Y-Z plane: coverts (light brown) / secondaries (brown) / primaries (blue-gray)."""
+    s = side
+    we = empty("wing", e, loc)
+    bone = mat("#4a3322", rough=0.7)
+    cov = mat("#7a5a3c", rough=0.75)
+    mid = mat("#4e3626", rough=0.7)
+    prim = mat("#3d4c63", rough=0.55)
+    tipc = mat("#2a2f3c", rough=0.55)
+    part("sphere", we, (0, s * span * 0.5, rise * 0.5 + 0.04), (0.06, span * 0.52, 0.07), rot=(s * -math.atan2(rise, span), 0, 0), m=bone)
+    for i in range(n):
+        t = i / (n - 1)
+        y, z = s * span * t, rise * t + 0.02
+        L = 0.38 + 0.62 * t ** 1.2
+        a = s * (0.05 + 0.75 * t ** 1.6)  # fan outward toward the tip
+        for layer, (lf, wd, mm, dx) in enumerate([(1.0, 0.085, prim, -0.02), (0.68, 0.09, mid, 0.0), (0.36, 0.1, cov, 0.02)]):
+            fe = empty("f", we, (dx, y, z))
+            fe.rotation_euler = (a, -0.12, 0)
+            ll = L * lf
+            part("sphere", fe, (0, 0, -ll * 0.5), (0.018, wd, ll * 0.5), m=mm)
+            if layer == 0:
+                part("sphere", fe, (-0.004, 0, -ll * 0.86), (0.016, wd * 0.8, ll * 0.16), m=tipc)
+    # wrist claw
+    ce = empty("claw", we, (0.02, s * span * 0.42, rise * 0.42 + 0.08))
+    ce.rotation_euler = (-s * 0.6, 0.3, 0)
+    part("cone", ce, (0, 0, 0.06), (0.025, 0.025, 0.08), m=mat("#15110e", rough=0.3))
+    return we
+
+def harpy_chief():
+    skin = "#c48f68"
+    leather = mat("#5a3a24", rough=0.6)
+    leather2 = mat("#3e2818", rough=0.65)
+    gold = mat("#c9a24a", metal=0.85, rough=0.3)
+    fur = mat("#d8cbb4", rough=0.95)
+    plume = mat("#4e3626", rough=0.8)
+    r = Biped(leg=0.66, legR=0.1, legSep=0.14, torso=(0.19, 0.16, 0.58), headR=0.25, headScale=(1.0, 0.9, 1.08),
+              skin=skin, cloth=skin, arm=0.56, armR=0.07, neck=0.04, armSpread=0.38)
+    hr = r.headR
+    # legs: feathered thighs, yellow scaly shins, talons
+    for side in ("R", "L"):
+        hp = r.hip[side]
+        for ob in list(hp.children):
+            if ob.type == "MESH":
+                ob.hide_render = True
+        part("sphere", hp, (0, 0, -0.17), (0.095, 0.09, 0.2), m=plume)
+        for k in range(4):
+            part("sphere", hp, (0.02 - 0.03 * k, 0, -0.3 - 0.03 * k), (0.05, 0.08, 0.08), rot=(0, 0.3, 0), m=mat("#3d4c63", rough=0.6) if k % 2 else plume)
+        part("sphere", hp, (0, 0, -0.45), (0.055, 0.055, 0.14), m=mat("#c8a640", rough=0.45))
+        for k in range(4):
+            part("torus", hp, (0, 0, -0.38 - k * 0.05), (0.055, 0.055, 0.1), m=mat("#a8862e", rough=0.5))
+        ft = empty("foot", hp, (0.02, 0, -0.6))
+        for k, ang in enumerate((-0.45, 0.0, 0.45)):
+            te = empty("toe", ft, (0, 0, 0))
+            te.rotation_euler.z = ang
+            part("sphere", te, (0.1, 0, 0), (0.1, 0.03, 0.028), m=mat("#c8a640", rough=0.45))
+            part("cone", te, (0.21, 0, -0.01), (0.022, 0.022, 0.05), rot=(0, 2.0, 0), m=mat("#15110e", rough=0.3))
+        part("sphere", ft, (-0.07, 0, 0), (0.06, 0.025, 0.025), m=mat("#c8a640", rough=0.45))
+        part("cone", ft, (-0.13, 0, -0.01), (0.02, 0.02, 0.045), rot=(0, -2.0, 0), m=mat("#15110e", rough=0.3))
+    # torso: leather top, bare midriff, belt with gold buckle, tattered skirt
+    part("sphere", r.chest, (0.03, 0, 0.4), (0.17, 0.2, 0.1), m=leather)
+    part("sphere", r.chest, (0.07, 0, 0.33), (0.13, 0.17, 0.04), m=fur)
+    part("torus", r.chest, (0, 0, 0.06), (0.18, 0.21, 0.3), m=leather2)
+    part("cyl", r.chest, (0.19, 0, 0.06), (0.06, 0.06, 0.015), rot=(0, 1.57, 0), m=gold)
+    sk = empty("skirt", r.chest, (0, 0, 0.0))
+    part("cone", sk, (0, 0, -0.08), (0.21, 0.23, 0.12), rot=(math.pi, 0, 0), m=leather)
+    for k in range(7):
+        a = -1.4 + k * 0.47
+        part("sphere", sk, (0.2 * math.cos(a) + 0.02, 0.21 * math.sin(a), -0.2), (0.04, 0.04, 0.1), m=leather2 if k % 2 else mat("#6b5a44"))
+    part("sphere", sk, (0.21, 0, -0.2), (0.025, 0.08, 0.16), m=leather2)
+    # bone necklace
+    for k in range(5):
+        a = -0.8 + k * 0.4
+        horn(r.neck, (0.17 * math.cos(a) + 0.02, 0.17 * math.sin(a), -0.06), 0.07, 0.015, ty=math.pi, c="#efe3c4")
+    # shoulders / bracers
+    part("sphere", r.sh["R"], (0, -0.03, 0.03), (0.12, 0.11, 0.08), rot=(0.4, 0, 0), m=gold)
+    part("sphere", r.sh["R"], (0, -0.03, -0.02), (0.11, 0.1, 0.06), rot=(0.4, 0, 0), m=leather)
+    for side in ("R", "L"):
+        part("cyl", r.sh[side], (0, 0, -0.42), (0.075, 0.075, 0.08), m=leather)
+        part("torus", r.sh[side], (0, 0, -0.36), (0.075, 0.075, 0.15), m=gold)
+        for k in range(3):
+            part("cone", r.handE[side], (0.05, (k - 1) * 0.03, -0.07), (0.012, 0.012, 0.045), rot=(0, 2.8, 0), m=mat("#15110e", rough=0.3))
+    # head: dark wild hair, pointed ears, amber eyes, feathers
+    hair = mat("#1e1a1c", rough=0.6)
+    part("sphere", r.head, (-0.1, 0, 0.1), (hr * 0.95, hr * 1.0, hr * 0.98), m=hair)
+    for k in range(7):
+        a = -1.6 + k * 0.53
+        st = empty("strand", r.head, (-hr * 0.45, hr * 0.85 * math.sin(a), hr * 0.3))
+        st.rotation_euler = (math.sin(a) * -0.3, 0.25, 0)
+        part("sphere", st, (0, 0, -0.26), (0.06, 0.075, 0.32), m=hair)
+    for k in range(4):
+        horn(r.head, (hr * (0.55 - k * 0.15), (k - 1.5) * 0.06, hr * 0.95), 0.18, 0.05, ty=-0.9, m=hair)
+    for s in (-1, 1):
+        ee = empty("ear", r.head, (0, s * hr * 0.9, hr * 0.05))
+        ee.rotation_euler = (-s * 1.2, -0.5, 0)
+        part("cone", ee, (0, 0, 0.08), (0.035, 0.02, 0.11), m=mat(skin))
+    fh = empty("feathers", r.head, (-hr * 0.1, -hr * 0.75, hr * 0.5))
+    fh.rotation_euler = (0.5, -0.5, 0)
+    for k in range(2):
+        part("sphere", fh, (0, k * 0.03, 0.14 + k * 0.02), (0.02, 0.035, 0.16), m=mat("#e8dcc4") if k else plume)
+    eyes(r.head, hr, hr * 0.86, hr * 0.32, hr * 0.06, style="angry", size=0.17, color="#e8a030", pupil="#2a1408")
+    part("sphere", r.head, (hr * 0.95, 0, -hr * 0.42), (0.02, 0.07, 0.015), m=mat("#8a4a3a"))
+    for s in (-1, 1):
+        part("cube", r.head, (hr * 0.92, s * hr * 0.42, -hr * 0.1), (0.005, 0.02, 0.05), rot=(0.4 * s, 0, 0), m=mat("#3a2a2a"))
+    # wings from upper back
+    wings = []
+    for s in (-1, 1):
+        wings.append((feather_wing(r.chest, s, (-0.16, s * 0.1, 0.48), span=1.05, n=10, rise=0.4), s))
+    def ep(anim, p, f):
+        k = math.sin(p * 2 * math.pi * (2 if anim == "walk" else 1))
+        if anim == "attack":
+            k = [0, 0.8, 1, -0.8, -0.4, 0][f]
+        elif anim == "hit":
+            k = [-0.3, -0.6, -0.2][f]
+        elif anim == "death":
+            k = -0.6
+        for we, s in wings:
+            we.rotation_euler.x = s * (0.55 + 0.32 * k)
+            we.rotation_euler.z = -s * 0.25
+    r.extra_pose = ep
+    r.attackStyle = "chop"
+    r.H += 0.1
+    r.L = 2.0
+    return r
+
 MONSTERS = {
     # key: (builder, tier, folder)
     "mushling": mushling, "dew_slime": dew_slime, "horn_rabbit": horn_rabbit,
@@ -860,5 +984,5 @@ MONSTERS = {
     "ancient_colossus": ancient_colossus, "hellhound": hellhound, "void_sorcerer": void_sorcerer,
     "storm_giant": storm_giant, "bone_drake": bone_drake, "iron_scorpion": iron_scorpion,
     "flame_phoenix": flame_phoenix, "frost_giant": frost_giant, "chimera": chimera,
-    "abyss_knight": abyss_knight, "elder_treant": elder_treant, "nebula_seraph": nebula_seraph,
+    "abyss_knight": abyss_knight, "elder_treant": elder_treant, "nebula_seraph": nebula_seraph, "harpy_chief": harpy_chief,
 }
