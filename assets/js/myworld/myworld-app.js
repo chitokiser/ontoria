@@ -27,12 +27,13 @@ import {
   getCachedWaterPaths,
   findNearestWaterRoute,
   isPointInWater,
+  isPointOnWaterSurface,
   findSafeLandPoint,
   setTileTerrainOverride,
   getWaterDepthAt,
   WATER_DEPTH,
   setWaterDataStore
-} from "./tile-math.js?v=water2";
+} from "./tile-math.js?v=water3";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -1219,12 +1220,14 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
-  async function syncStructureStateToDb(s) {
-    if (!state.authenticated || !supabase || !s || s.fromDbRemote || s.isAiDefense) return;
-    if (s.ownerId !== state.userId && state.territories[s.tileKey]?.ownerId !== state.userId) return;
+  // v0.343: 결과를 돌려준다 — { ok, rejected, reason, networkError, data }
+  //   opts.isNew = true 이면 방금 지은 시설 확인용: 거절돼도 여기서 지우지 않고, 호출한 쪽이 되돌린다(골드 환불 포함).
+  async function syncStructureStateToDb(s, opts = {}) {
+    if (!state.authenticated || !supabase || !s || s.fromDbRemote || s.isAiDefense) return null;
+    if (s.ownerId !== state.userId && state.territories[s.tileKey]?.ownerId !== state.userId) return null;
     try {
       const cs = getCombatStructureStats(s);
-      const { data } = await supabase.rpc("myworld_sync_structure_state", {
+      const { data, error } = await supabase.rpc("myworld_sync_structure_state", {
         p_tile_key: s.tileKey,
         p_struct_type: s.type,
         p_lat: Number(s.lat),
@@ -1234,21 +1237,91 @@ export function initMyWorld() {
         p_max_hp: Math.max(100, Math.round(s.maxHp || cs?.maxHp || 1200)),
         p_struct_id: s.dbId || s.id || null
       });
+      if (error) return { ok: false, networkError: true, error };
       // v0.331: 서버에서 정리(삭제)된 시설이거나 영지당 한도 초과·남의 영지면 로컬에서도 제거 (다시 만들지 않음)
-      if (data && data.ok === false && (data.deleted || data.error === "LIMIT" || data.error === "NOT_OWNER")) {
-        state.structures = state.structures.filter((x) => x !== s);
-        renderAllStructures();
-        saveLocal(true);
-        return;
+      // v0.343: 새 시설인데 ok 이면서 id 가 없으면 INSERT 트리거(한도·중복)가 조용히 버린 것 → 거절로 본다
+      const rejected = Boolean(data && data.ok === false && (data.deleted || data.error === "LIMIT" || data.error === "NOT_OWNER"));
+      const dropped = Boolean(opts.isNew && data?.ok && Object.prototype.hasOwnProperty.call(data, "id") && !data.id);
+      if (rejected || dropped) {
+        const reason = data?.deleted ? "DELETED" : (data?.error || "DROPPED");
+        if (!opts.isNew) {
+          state.structures = state.structures.filter((x) => x !== s);
+          renderAllStructures();
+          // v0.343: 서버 확인 전에 골드가 빠졌던 시설이면 돌려준다
+          const refund = Math.round(Number(s.pendingCostGp || 0));
+          if (refund > 0) {
+            const nm = STRUCTURE_SPECS[s.type]?.name || s.type;
+            creditGp(refund, "myworld_build_refund", `${nm} 건설 실패 환불`);
+            showBanner(`↩️ ${nm} 배치가 서버에서 거절되어 ${refund.toLocaleString()} 골드를 돌려드렸습니다.`, 5000);
+            updateHUD();
+          }
+          saveLocal(true);
+        }
+        return { ok: false, rejected: true, reason, data };
       }
       if (data?.ok) {
-        if (data.id) s.dbId = data.id;
+        if (data.id) {
+          s.dbId = data.id;
+          delete s.pendingCostGp;
+        }
         if (s.type === "TREE") {
           if (data.plant_order) s.plantOrder = Number(data.plant_order);
           if (data.global_tree_count) applyServerGlobalTreeCount(data.global_tree_count, true);
         }
       }
-    } catch (_) {}
+      return { ok: Boolean(data?.ok), data };
+    } catch (e) {
+      return { ok: false, networkError: true, error: e };
+    }
+  }
+
+  // v0.343: 서버에는 있는데 이 기기 화면에는 없는 그 영지 시설을 불러온다
+  //   (다른 기기·이전 영주가 지은 시설은 서버 한도에는 잡히지만 화면에는 안 보여서 "자리 남음"으로 보였음)
+  async function loadServerStructuresOnTile(tileKey, structType = null) {
+    if (!state.authenticated || !supabase || !tileKey) return 0;
+    try {
+      let q = supabase
+        .from("myworld_structures")
+        .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
+        .eq("tile_key", tileKey)
+        .eq("is_deleted", false);
+      if (structType) q = structType === "ARCHER" || structType === "CANNON" ? q.in("struct_type", ["ARCHER", "CANNON"]) : q.eq("struct_type", structType);
+      const { data: rows, error } = await q.limit(400);
+      if (error || !Array.isArray(rows)) return 0;
+      const inMyTerr = state.territories[tileKey]?.ownerId === state.userId;
+      let added = 0;
+      let claim = false;
+      rows.forEach((row) => {
+        const have = state.structures.find((x) => x.id === row.id || x.dbId === row.id);
+        if (have && !have.fromDbRemote) return;
+        if (have) state.structures = state.structures.filter((x) => x !== have);
+        state.structures.push({
+          id: row.id,
+          dbId: row.id,
+          tileKey: row.tile_key,
+          ownerId: inMyTerr ? state.userId : row.owner_id,
+          type: row.struct_type,
+          lat: row.lat,
+          lng: row.lng,
+          level: row.level || 1,
+          hp: row.hp || 1200,
+          maxHp: row.max_hp || 1200,
+          plantOrder: row.plant_order,
+          reserveMaxGp: row.reserve_max_gp,
+          reserveRemainGp: row.reserve_remain_gp,
+          miners: row.miners || 1,
+          fromDbRemote: !inMyTerr
+        });
+        if (inMyTerr && row.owner_id !== state.userId) claim = true;
+        if (!have) added++;
+      });
+      if (claim) supabase.rpc("myworld_claim_territory_structures", { p_tile_key: tileKey }).then(null, () => {});
+      renderAllStructures();
+      if (added) saveLocal(true);
+      return added;
+    } catch (_) {
+      return 0;
+    }
   }
 
   // ============================================================
@@ -3038,7 +3111,17 @@ export function initMyWorld() {
     // 유저가 강이나 호수 물 위에서 "접속"한 경우에만 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
     // v0.323 (적용자: Claude): 이동 중 강을 건널 때는 섬을 만들거나 성을 옮기지 않는다 (접속 직후 첫 판정 1회만)
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    if (playerTileKey === tileKey && (bootCheck || terr.waterIsland?.boot) && isPointInWater(paths, state.pos.lat, state.pos.lng, 45)) {
+    // v0.343: "물 위" 판정을 엄격하게 — 예전 판정(수면 꼭짓점 45m 안)은 연못·호수 옆 육지에서도 참이 돼
+    //         육지 수도에 인공 섬이 생기고 성·몬스터가 섬으로 끌려왔음
+    const onWater = playerTileKey === tileKey && isPointOnWaterSurface(paths, state.pos.lat, state.pos.lng, 12);
+    if (bootCheck && playerTileKey === tileKey && terr.waterIsland?.boot && !onWater) {
+      // 접속 위치가 물 위가 아니면 예전에 잘못 생긴 접속 섬을 치우고 성도 제자리로
+      delete terr.waterIsland;
+      delete terr.castleLat;
+      delete terr.castleLng;
+      renderTerritoryTile(tileKey);
+    }
+    if (onWater && (bootCheck || terr.waterIsland?.boot)) {
       if (!terr.waterIsland) {
         terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115, boot: true };
         terr.castleLat = state.pos.lat + 0.00032;
@@ -3048,23 +3131,31 @@ export function initMyWorld() {
       }
       // 섬 위로 몬스터 및 AI 수비대 배치
       const isl = terr.waterIsland;
-      state.monsters.forEach((m, i) => {
+      // v0.343: 예전에는 몬스터를 반지름 고정·각도 5개 자리에만 놓아 여러 마리가 한 자리에 겹쳤음
+      //         → 황금각 나선으로 섬 안에 고르게 흩뿌린다
+      const kxIsl = 111320 * Math.cos((isl.lat * Math.PI) / 180);
+      const spreadOnIsland = (k, minM, maxM) => {
+        const r = minM + (maxM - minM) * Math.sqrt(((k * 0.618034) % 1));
+        const ang = k * 2.39996;
+        return { lat: isl.lat + (Math.sin(ang) * r) / 111320, lng: isl.lng + (Math.cos(ang) * r) / kxIsl };
+      };
+      let mk_i = 0;
+      state.monsters.forEach((m) => {
         if (m.tileKey !== tileKey || m.dead) return;
         if (distMeters(m.lat, m.lng, isl.lat, isl.lng) > isl.radiusM - 15) {
-          const ang = (i * Math.PI * 2) / 5;
-          m.lat = isl.lat + Math.cos(ang) * 0.00055;
-          m.lng = isl.lng + Math.sin(ang) * 0.00055;
+          const p = spreadOnIsland(++mk_i, 30, Math.max(40, isl.radiusM - 20));
+          m.lat = p.lat; m.lng = p.lng;
           m.homeLat = m.lat; m.homeLng = m.lng;
           const mk = monsterMarkers.get(m.id);
           if (mk) mk.setLatLng([m.lat, m.lng]);
         }
       });
-      state.structures.forEach((s, i) => {
+      let st_i = 0;
+      state.structures.forEach((s) => {
         if (s.tileKey !== tileKey || s.type === "HARBOR") return;
         if (distMeters(s.lat, s.lng, isl.lat, isl.lng) > isl.radiusM - 10) {
-          const ang = (i * Math.PI * 2) / 6;
-          s.lat = isl.lat + Math.cos(ang) * 0.00045;
-          s.lng = isl.lng + Math.sin(ang) * 0.00045;
+          const p = spreadOnIsland(++st_i + 0.5, 20, Math.max(30, isl.radiusM - 15));
+          s.lat = p.lat; s.lng = p.lng;
           if (s.homeLat !== undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
         }
       });
@@ -3101,6 +3192,11 @@ export function initMyWorld() {
       if (m.tileKey !== tileKey || m.dead) return;
       if (isPointInWater(paths, m.lat, m.lng, 55)) {
         const safe = findSafeLandPoint(b, paths, m.lat, m.lng, 65);
+        // v0.343: 같은 육지 격자점으로 여러 마리가 모여 겹치지 않게 주변으로 살짝 흩뿌림 (물이 아닌 자리만)
+        for (let t = 0; t < 6; t++) {
+          const q = { lat: safe.lat + (Math.random() - 0.5) * 0.0005, lng: safe.lng + (Math.random() - 0.5) * 0.0006 };
+          if (!isPointInWater(paths, q.lat, q.lng, 55)) { safe.lat = q.lat; safe.lng = q.lng; break; }
+        }
         m.lat = safe.lat; m.lng = safe.lng;
         m.homeLat = safe.lat; m.homeLng = safe.lng;
         const mk = monsterMarkers.get(m.id);
@@ -8259,23 +8355,41 @@ export function initMyWorld() {
       return;
     }
 
+    if (state.placementMode.busy) return; // v0.343: 서버 확인 중 연타 방지
+    const poolBefore = {
+      treePool: Number(state.globalTreePoolPerTree || 0),
+      treeCount: Number(state.globalTreeCount || 0),
+      harborPool: Number(state.globalHarborPoolGp || 0)
+    };
     const res = buildStructureOnTile(state, clickedTile.key, type, lat, lng, state.userId);
     if (!res.ok) {
       showBanner(`⚠️ ${res.error}`);
       return;
     }
 
+    // v0.343: 배치를 없던 일로 — 시설 제거 + 골드·마정석·배당 풀 원상복구 (서버에는 아직 아무것도 빠지지 않은 상태)
+    const rollbackBuild = () => {
+      state.structures = state.structures.filter((x) => x !== res.structure);
+      state.gpBalance += res.costGp;
+      if (res.magicStoneCost > 0 && state.player?.consumables) {
+        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + res.magicStoneCost;
+      }
+      if (type === "TREE") {
+        state.globalTreePoolPerTree = Math.max(0, Number(state.globalTreePoolPerTree || 0) - (Number(res.structure.startPoolPerTree || 0) - poolBefore.treePool));
+        state.globalTreeCount = Math.max(0, Number(state.globalTreeCount || 0) - 1);
+      } else if (type === "HARBOR") {
+        state.globalHarborPoolGp = Math.max(0, Number(state.globalHarborPoolGp || 0) - (Number(res.structure.harborStartPoolGp || 0) - poolBefore.harborPool));
+      }
+      try { renderAllStructures(); } catch (_) {}
+      updateHUD();
+    };
+
     // 육상 시설(무역항 제외)은 물 위에 배치 차단!
     if (type !== "HARBOR") {
       const paths = getCachedWaterPaths(clickedTile.key);
       if (paths.length > 0 && isPointInWater(paths, lat, lng, 45)) {
-        state.structures = state.structures.filter((x) => x.id !== res.structure.id);
-        state.gpBalance += res.costGp;
-        if (res.magicStoneCost > 0 && state.player?.consumables) {
-          state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + res.magicStoneCost;
-        }
+        rollbackBuild();
         showBanner("⛔ 물(강·바다·호수) 위에는 무역항 외의 육상 시설을 배치할 수 없습니다!", 4500);
-        updateHUD();
         return;
       }
     }
@@ -8298,11 +8412,39 @@ export function initMyWorld() {
         ];
       } else {
         // 순수 내륙(LAND) 타일이고 수변 160m 이내에도 물이 없을 때만 차단
-        state.structures = state.structures.filter((x) => x.id !== res.structure.id);
-        state.gpBalance += res.costGp;
+        rollbackBuild();
         notifyError("무역항은 바다(해안)·강·호수 영지 또는 수변 160m 이내에만 배치할 수 있습니다!");
-        updateHUD();
         return;
+      }
+    }
+
+    // v0.343: 골드를 빼기 전에 서버가 이 배치를 받아주는지 먼저 확인한다.
+    //   예전(v0.331~)에는 골드를 먼저 빼고 서버 저장은 나중에 했는데, 서버가 LIMIT(영지당 한도)·NOT_OWNER 로 거절하면
+    //   시설만 로컬에서 지워지고 골드는 돌려주지 않아 "돈만 나가고 설치가 안 되는" 문제가 생겼음.
+    const builtStruct = res?.structure || res?.struct;
+    if (state.authenticated && supabase && builtStruct) {
+      if (state.placementMode) state.placementMode.busy = true;
+      $("placeBarTxt").textContent = `⏳ ${STRUCTURE_SPECS[type]?.icon || ""} ${STRUCTURE_SPECS[type]?.name || type} 배치를 서버에 확인하는 중...`;
+      const sv = await syncStructureStateToDb(builtStruct, { isNew: true });
+      if (state.placementMode) state.placementMode.busy = false;
+      if (sv?.rejected) {
+        rollbackBuild();
+        const nm = STRUCTURE_SPECS[type]?.name || type;
+        if (sv.reason === "LIMIT" || sv.reason === "DROPPED") {
+          const added = await loadServerStructuresOnTile(clickedTile.key, type);
+          const max = Number(sv.data?.max || STRUCTURE_SPECS[type]?.maxPerTile || 0);
+          notifyError(`⚠️ 서버 기준 이 영지에는 ${nm}이(가) 이미 한도${max ? `(${max}개)` : ""}만큼 있어 배치하지 못했습니다.${added > 0 ? ` 화면에 안 보이던 시설 ${added}개를 불러왔습니다.` : ""} 골드는 빠지지 않았습니다.`);
+        } else if (sv.reason === "NOT_OWNER") {
+          notifyError(`⚠️ 서버에 이 영지의 소유 기록이 없어 ${nm}을(를) 배치하지 못했습니다. 골드는 빠지지 않았습니다. (새로고침 후 다시 시도해 주세요)`);
+        } else {
+          notifyError(`⚠️ 서버가 ${nm} 배치를 거절했습니다. 골드는 빠지지 않았습니다.`);
+        }
+        exitPlacementMode();
+        return;
+      }
+      if (!sv?.ok) {
+        // 통신 오류: 일단 배치하고, 나중 동기화에서 거절되면 그때 돌려줄 금액을 표시해 둔다
+        builtStruct.pendingCostGp = res.costGp;
       }
     }
 
@@ -8330,9 +8472,8 @@ export function initMyWorld() {
 
     // v0.179: 새 시설을 즉시 서버에 저장 — 예전 코드는 res.struct(존재하지 않는 필드)를 검사해서
     //         새로 지은 돈나무·타워 등이 서버에 올라가지 않았고, 다음 접속 때 일괄 저장될 때까지 남에게 안 보였음
-    const builtStruct = res?.structure || res?.struct;
+    //  v0.343: 서버 저장은 위에서 골드를 빼기 전에 이미 끝냄
     if (state.authenticated && supabase && builtStruct) {
-      syncStructureStateToDb(builtStruct).then(() => saveLocal()).catch(() => {});
       if (type === "NIGHTCLUB") {
         // 클럽 내부에 이미 스폰돼 있던 몬스터는 즉시 외벽 바깥으로 밀어내기
         (state.monsters || []).forEach((m) => {
