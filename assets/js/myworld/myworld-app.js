@@ -5,7 +5,7 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.354";
 import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
@@ -10039,7 +10039,8 @@ export function initMyWorld() {
     //    직전의 건물 밖 위치로 되돌리고, 처음부터 건물 안에 스폰됐다면 가장 가까운 외벽 바깥으로 밀어냄
     if (animTick % 2 === 0) {
       for (const m of state.monsters) {
-        if (!m || m.dead || m.isClubMonster) continue;
+        // 👑 진상품 행렬 유닛은 서버가 정한 길·대열 자리에 고정 → 밀어내면 다음 틱에 제자리로 돌아가며 빠르게 떨림 (v0.354)
+        if (!m || m.dead || m.isClubMonster || m.royalConvoy) continue;
         if (!bldg.isBlocked(m.lat, m.lng)) { m._freeLat = m.lat; m._freeLng = m.lng; continue; }
         let np;
         if (Number.isFinite(m._freeLat) && !bldg.isBlocked(m._freeLat, m._freeLng) && distMeters(m.lat, m.lng, m._freeLat, m._freeLng) < 25) {
