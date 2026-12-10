@@ -39,3 +39,48 @@ Composite rendered by Claude in Blender Cycles: walk 8 · idle 6 · hit 3 · dea
 | plague_rat (☣️ 역병 쥐) | Claude가 Blender 기본 도형으로 직접 만든 절차적 모델·애니메이션 (초록 역병 기운) | 프로젝트 자유 사용 |
 
 `assets/images/worldmap/crisis/rubble.png` (붕괴 잔해) — Claude가 Blender로 직접 렌더.
+
+## 티어별 신규 몬스터 36종 (v0.349)
+
+Claude가 Blender(bpy 5.3, Cycles)로 기본 도형만 써서 직접 모델링하고 절차적으로 애니메이션을 만든 오리지널 몬스터입니다 (외부 모델·텍스처 없음 · 프로젝트 자유 사용).
+기존 q3d와 같은 규격: idle 6 · walk 6 · attack 6 · hit 3 · death 6 프레임, 224×224 PNG(256색 팔레트), 3/4 시점 오른쪽 방향.
+제작 스크립트: `tools/monster-gen/` (`python3 tools/monster-gen/run.py <출력폴더> full <키...>`).
+
+| Game key | 이름 | 형태 |
+| --- | --- | --- |
+| mushling | T1 버섯 꼬마 | 이족 |
+| dew_slime | T1 이슬 슬라임 | 슬라임 |
+| horn_rabbit | T1 뿔토끼 | 사족 |
+| bog_frog | T2 늪개구리 창병 | 이족 |
+| cave_bat | T2 동굴 박쥐 | 비행 |
+| stumpling | T2 그루터기 정령 | 이족 |
+| boar_brute | T3 멧돼지 투사 | 이족 |
+| horn_beetle | T3 투구 딱정벌레 | 육족 |
+| magma_slime | T3 용암 슬라임 | 슬라임 |
+| dire_wolf | T4 그림자 늑대 | 사족 |
+| spore_shaman | T4 포자 주술사 | 이족 |
+| crystal_golem | T4 수정 골렘 | 골렘 |
+| wraith_knight | T5 망령 창기사 | 부유 |
+| lizard_guard | T5 도마뱀 방패병 | 이족 |
+| venom_spider | T5 맹독 거미 | 팔족 |
+| bull_brute | T6 황소 투사 | 이족 |
+| storm_raven | T6 폭풍 까마귀 | 비행 |
+| frost_wisp | T6 서리 정령 | 부유 |
+| lava_golem | T7 용암 골렘 | 골렘 |
+| gargoyle | T7 석상 가고일 | 이족(날개) |
+| bog_toad_king | T7 늪지 왕두꺼비 | 슬라임형 |
+| black_knight | T8 흑철 기사 | 이족 |
+| fire_wyvern | T8 화염 와이번 | 사족(날개) |
+| abyss_jelly | T8 심연 해파리 | 부유 |
+| ancient_colossus | T9 고대 수호 석상 | 골렘 |
+| hellhound | T9 지옥 사냥개 | 사족 |
+| void_sorcerer | T9 공허 마도사 | 부유 |
+| storm_giant | T10 뇌운 거인 | 이족 |
+| bone_drake | T10 뼈 비룡 | 사족(날개) |
+| iron_scorpion | T10 강철 전갈 | 팔족 |
+| flame_phoenix | T11 화염 불사조 | 비행 |
+| frost_giant | T11 서리 거인 검사 | 이족 |
+| chimera | T11 키메라 | 사족(날개) |
+| abyss_knight | T12 심연 기사단장 | 이족 |
+| elder_treant | T12 고대 수목왕 | 이족 |
+| nebula_seraph | T12 성운 수호령 | 부유 |

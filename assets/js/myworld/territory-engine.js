@@ -222,22 +222,218 @@ export const MONSTER_TEMPLATES = {
     tier: 12, name: "T12 바르칸 군주", hp: 850000, atk: 10500, def: 4400, exp: 4800, gold: 4000, gp: 500, size: 64, isBoss: true,
     path: `${IMG_ROOT}worldmap/monsters/barkan/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // === v0.348 신규 몬스터 36종 (티어별 3종 · Claude가 Blender로 직접 모델링·렌더 · assets/images/worldmap/monsters/q3d/CREDITS.md) ===
+  // role: 날렵(체력↓ 공격↑) · 균형 · 탱커(체력·방어↑ 공격↓) — 드롭은 기존과 동일하게 티어별 rollMonsterDrop(tier)
+  // T10~T12는 레이드 보스가 아닌 필드 정예(isBoss 없음): 해당 티어 레이드 보스보다 약하게 설정
+  // T1
+  mushling: {
+    tier: 1, name: "T1 버섯 꼬마", hp: 4140, atk: 340, def: 65, exp: 140, gold: 90, gp: 12, size: 42,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/mushling/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  dew_slime: {
+    tier: 1, name: "T1 이슬 슬라임", hp: 6090, atk: 270, def: 95, exp: 175, gold: 115, gp: 15, size: 42,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/dew_slime/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  horn_rabbit: {
+    tier: 1, name: "T1 뿔토끼", hp: 5150, atk: 305, def: 80, exp: 155, gold: 100, gp: 14, size: 42,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/horn_rabbit/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T2
+  bog_frog: {
+    tier: 2, name: "T2 늪개구리 창병", hp: 10500, atk: 490, def: 150, exp: 245, gold: 170, gp: 22, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/bog_frog/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  cave_bat: {
+    tier: 2, name: "T2 동굴 박쥐", hp: 8740, atk: 535, def: 125, exp: 230, gold: 155, gp: 20, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/cave_bat/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  stumpling: {
+    tier: 2, name: "T2 그루터기 정령", hp: 12000, atk: 445, def: 180, exp: 270, gold: 185, gp: 25, size: 46,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/stumpling/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T3
+  boar_brute: {
+    tier: 3, name: "T3 멧돼지 투사", hp: 22000, atk: 700, def: 310, exp: 390, gold: 280, gp: 36, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/boar_brute/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  horn_beetle: {
+    tier: 3, name: "T3 투구 딱정벌레", hp: 19500, atk: 765, def: 270, exp: 360, gold: 255, gp: 32, size: 50,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/horn_beetle/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  magma_slime: {
+    tier: 3, name: "T3 용암 슬라임", hp: 16500, atk: 835, def: 225, exp: 340, gold: 240, gp: 30, size: 48,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/magma_slime/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T4
+  dire_wolf: {
+    tier: 4, name: "T4 그림자 늑대", hp: 27500, atk: 1180, def: 350, exp: 480, gold: 340, gp: 42, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/dire_wolf/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  spore_shaman: {
+    tier: 4, name: "T4 포자 주술사", hp: 32000, atk: 1100, def: 410, exp: 505, gold: 360, gp: 45, size: 52,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/spore_shaman/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  crystal_golem: {
+    tier: 4, name: "T4 수정 골렘", hp: 35500, atk: 1020, def: 465, exp: 545, gold: 390, gp: 49, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/crystal_golem/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T5
+  wraith_knight: {
+    tier: 5, name: "T5 망령 창기사", hp: 44000, atk: 1670, def: 505, exp: 650, gold: 460, gp: 60, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/wraith_knight/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  lizard_guard: {
+    tier: 5, name: "T5 도마뱀 방패병", hp: 56500, atk: 1440, def: 670, exp: 740, gold: 535, gp: 70, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/lizard_guard/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  venom_spider: {
+    tier: 5, name: "T5 맹독 거미", hp: 51000, atk: 1550, def: 590, exp: 685, gold: 490, gp: 60, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/venom_spider/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T6
+  bull_brute: {
+    tier: 6, name: "T6 황소 투사", hp: 86000, atk: 1990, def: 930, exp: 970, gold: 710, gp: 90, size: 62,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/bull_brute/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  storm_raven: {
+    tier: 6, name: "T6 폭풍 까마귀", hp: 68000, atk: 2290, def: 710, exp: 860, gold: 620, gp: 80, size: 56,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/storm_raven/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  frost_wisp: {
+    tier: 6, name: "T6 서리 정령", hp: 78000, atk: 2140, def: 825, exp: 900, gold: 655, gp: 85, size: 54,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/frost_wisp/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T7
+  lava_golem: {
+    tier: 7, name: "T7 용암 골렘", hp: 130000, atk: 2670, def: 1250, exp: 1260, gold: 960, gp: 120, size: 64,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/lava_golem/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  gargoyle: {
+    tier: 7, name: "T7 석상 가고일", hp: 103000, atk: 3040, def: 970, exp: 1120, gold: 840, gp: 105, size: 60,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/gargoyle/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  bog_toad_king: {
+    tier: 7, name: "T7 늪지 왕두꺼비", hp: 118000, atk: 2850, def: 1120, exp: 1170, gold: 885, gp: 110, size: 62,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/bog_toad_king/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T8
+  black_knight: {
+    tier: 8, name: "T8 흑철 기사", hp: 174000, atk: 3740, def: 1500, exp: 1520, gold: 1180, gp: 150, size: 64,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/black_knight/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  fire_wyvern: {
+    tier: 8, name: "T8 화염 와이번", hp: 152000, atk: 4000, def: 1300, exp: 1450, gold: 1120, gp: 140, size: 68,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/fire_wyvern/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  abyss_jelly: {
+    tier: 8, name: "T8 심연 해파리", hp: 191000, atk: 3490, def: 1680, exp: 1630, gold: 1290, gp: 160, size: 60,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_jelly/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T9
+  ancient_colossus: {
+    tier: 9, name: "T9 고대 수호 석상", hp: 278000, atk: 4510, def: 2210, exp: 2080, gold: 1690, gp: 210, size: 72,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/ancient_colossus/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  hellhound: {
+    tier: 9, name: "T9 지옥 사냥개", hp: 221000, atk: 5130, def: 1710, exp: 1850, gold: 1480, gp: 185, size: 66,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/hellhound/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  void_sorcerer: {
+    tier: 9, name: "T9 공허 마도사", hp: 252000, atk: 4820, def: 1980, exp: 1940, gold: 1560, gp: 195, size: 66,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/void_sorcerer/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T10
+  storm_giant: {
+    tier: 10, name: "T10 뇌운 거인", hp: 341000, atk: 5090, def: 2520, exp: 2320, gold: 1910, gp: 235, size: 74,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/storm_giant/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  bone_drake: {
+    tier: 10, name: "T10 뼈 비룡", hp: 271000, atk: 5770, def: 1960, exp: 2100, gold: 1720, gp: 215, size: 72,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/bone_drake/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  iron_scorpion: {
+    tier: 10, name: "T10 강철 전갈", hp: 310000, atk: 5420, def: 2260, exp: 2180, gold: 1780, gp: 220, size: 70,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/iron_scorpion/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T11
+  flame_phoenix: {
+    tier: 11, name: "T11 화염 불사조", hp: 368000, atk: 7110, def: 2430, exp: 2650, gold: 2200, gp: 275, size: 72,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/flame_phoenix/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  frost_giant: {
+    tier: 11, name: "T11 서리 거인 검사", hp: 462000, atk: 6210, def: 3130, exp: 2940, gold: 2470, gp: 310, size: 76,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/frost_giant/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  chimera: {
+    tier: 11, name: "T11 키메라", hp: 420000, atk: 6650, def: 2800, exp: 2750, gold: 2300, gp: 290, size: 74,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/chimera/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  // T12
+  abyss_knight: {
+    tier: 12, name: "T12 심연 기사단장", hp: 570000, atk: 8200, def: 3480, exp: 3520, gold: 2980, gp: 370, size: 76,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_knight/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  elder_treant: {
+    tier: 12, name: "T12 고대 수목왕", hp: 630000, atk: 7660, def: 3890, exp: 3760, gold: 3190, gp: 395, size: 80,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/elder_treant/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  nebula_seraph: {
+    tier: 12, name: "T12 성운 수호령", hp: 497000, atk: 8760, def: 3020, exp: 3400, gold: 2850, gp: 355, size: 74,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/nebula_seraph/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
 };
 
+// v0.348: 티어별 신규 몬스터 3종 추가 (T10~T12는 필드 정예 — 레이드 보스는 isBoss 필터로 계속 필드 스폰 제외)
 export const TIER_MONSTERS = {
-  1:  ["goblin", "kobold"],
-  2:  ["hobgoblin", "skeleton"],
-  3:  ["orc", "gnoll"],
-  4:  ["floating_eye", "pirate"],
-  5:  ["forgotten_dead", "bugbear", "zombie_walker"],
-  6:  ["pirate2", "orc2"],
-  7:  ["thief_king", "cursed_miner", "zombie_miner"],
-  8:  ["ogre", "orc3"],
-  9:  ["troll_warrior", "troll", "troll_brute", "troll_giant"],
-  10: ["troll_warlord", "terraclash"],
-  11: ["dragon", "shadow_master"],
-  12: ["barkan"]
+  1:  ["goblin", "kobold", "mushling", "dew_slime", "horn_rabbit"],
+  2:  ["hobgoblin", "skeleton", "bog_frog", "cave_bat", "stumpling"],
+  3:  ["orc", "gnoll", "boar_brute", "horn_beetle", "magma_slime"],
+  4:  ["floating_eye", "pirate", "dire_wolf", "spore_shaman", "crystal_golem"],
+  5:  ["forgotten_dead", "bugbear", "zombie_walker", "wraith_knight", "lizard_guard", "venom_spider"],
+  6:  ["pirate2", "orc2", "bull_brute", "storm_raven", "frost_wisp"],
+  7:  ["thief_king", "cursed_miner", "zombie_miner", "lava_golem", "gargoyle", "bog_toad_king"],
+  8:  ["ogre", "orc3", "black_knight", "fire_wyvern", "abyss_jelly"],
+  9:  ["troll_warrior", "troll", "troll_brute", "troll_giant", "ancient_colossus", "hellhound", "void_sorcerer"],
+  10: ["troll_warlord", "terraclash", "storm_giant", "bone_drake", "iron_scorpion"],
+  11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
+  12: ["barkan", "abyss_knight", "elder_treant", "nebula_seraph"]
 };
 
 export const MAX_TOWERS_PER_TILE = 20;
