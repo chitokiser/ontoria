@@ -6,7 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
-import { initAutoPlay } from "./auto-play.js?v=0.344";
+import { initAutoPlay } from "./auto-play.js?v=0.346";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
@@ -7121,10 +7121,67 @@ export function initMyWorld() {
       getSkill: (id) => SKILLS[id],
       skillMpCost,
       castSkill: (id) => castSkill(id),
+      getCurrentTileKey: () => latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key,
+      getTileKeyAt: (lat, lng) => latLngToTile(lat, lng, TILE_ZOOM).key,
       usePotion: () => $("slotHeal")?.click(),
-      randomHuntPoint: () => {
-        const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-        const terr = state.territories[curKey] && canReachTile(curKey) ? state.territories[curKey] : myCapitalTerr();
+      useMpPotion: () => $("slotMpStone")?.click(),
+      useGreenPotion: () => $("slotGreen")?.click(),
+      autoBuyHpPotion: () => {
+        const qty = state.gpBalance >= 250 ? 5 : state.gpBalance >= 50 ? 1 : 0;
+        if (!qty) return false;
+        const cost = qty * 50;
+        state.gpBalance -= cost;
+        queueGpDelta(-cost);
+        payLordTaxIfLandless(cost, "shop_tax");
+        state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + qty;
+        updateHUD(); saveLocal();
+        showBanner(`🤖 [자동구매] ❤️ 빨간 물약 +${qty}개 (-${cost} 골드)`, 2400);
+        return true;
+      },
+      autoBuyMpPotion: () => {
+        const qty = state.gpBalance >= 250 ? 5 : state.gpBalance >= 50 ? 1 : 0;
+        if (!qty) return false;
+        const cost = qty * 50;
+        state.gpBalance -= cost;
+        queueGpDelta(-cost);
+        payLordTaxIfLandless(cost, "shop_tax");
+        state.player.consumables.mpPotion = (state.player.consumables.mpPotion || 0) + qty;
+        updateHUD(); saveLocal();
+        showBanner(`🤖 [자동구매] 💙 파란 물약 +${qty}개 (-${cost} 골드)`, 2400);
+        return true;
+      },
+      autoBuyGreenPotion: () => {
+        if (state.gpBalance < 800) return false;
+        state.gpBalance -= 800;
+        queueGpDelta(-800);
+        payLordTaxIfLandless(800, "shop_tax");
+        state.player.consumables.greenPotion = (state.player.consumables.greenPotion || 0) + 3;
+        updateHUD(); saveLocal();
+        showBanner("🤖 [자동구매] 🧪 초록 물약 +3개 (-800 골드)", 2400);
+        return true;
+      },
+      isUsingBow: () => {
+        const w = getEquippedWeaponMeta(state.player);
+        return Boolean(w && (w.weaponType === "bow" || w.isRanged || /bow/i.test(w.id || "") || Number(w.range || 0) >= 20));
+      },
+      autoBuyArrows: () => {
+        const qty = state.gpBalance >= 500 ? 50 : state.gpBalance >= 200 ? 20 : state.gpBalance >= 50 ? 5 : 0;
+        if (!qty) return false;
+        return Boolean(buyAmmo("arrow", qty));
+      },
+      autoMountHorse: () => {
+        if (!state.player?.hasHorseReins || state.player.mounted || state.player.dragonMounted || state.player.sailing) return false;
+        if (isInNightclubZone(state.pos.lat, state.pos.lng, 8)) return false;
+        if (getDepthAtPoint(state.pos.lat, state.pos.lng) !== "land") return false;
+        state.player.mounted = true;
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        updateHUD(); saveLocal();
+        showBanner("🤖 [자동] 🐴 말에 탑승했습니다! (이동속도 ×3)", 2400);
+        return true;
+      },
+      randomHuntPoint: (forcedTileKey = null) => {
+        const curKey = forcedTileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+        const terr = state.territories[curKey] && (forcedTileKey || canReachTile(curKey)) ? state.territories[curKey] : myCapitalTerr();
         if (!terr?.bounds) return null;
         for (let i = 0; i < 12; i++) {
           const pt = randomPointInTile(terr.bounds, 0.2);
