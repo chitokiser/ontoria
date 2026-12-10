@@ -413,9 +413,9 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/elder_treant/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
-  nebula_seraph: {
-    tier: 12, name: "T12 성운 수호령", hp: 497000, atk: 8760, def: 3020, exp: 3400, gold: 2850, gp: 355, size: 74,
-    path: `${IMG_ROOT}worldmap/monsters/q3d/nebula_seraph/`, pad: 3, start: 0,
+  harpy_chief: {
+    tier: 12, name: "T12 하피 족장", hp: 497000, atk: 8760, def: 3020, exp: 3400, gold: 2850, gp: 355, size: 78,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/harpy_chief/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   }
 };
@@ -433,7 +433,7 @@ export const TIER_MONSTERS = {
   9:  ["troll_warrior", "troll", "troll_brute", "troll_giant", "ancient_colossus", "hellhound", "void_sorcerer"],
   10: ["troll_warlord", "terraclash", "storm_giant", "bone_drake", "iron_scorpion"],
   11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
-  12: ["barkan", "abyss_knight", "elder_treant", "nebula_seraph"]
+  12: ["barkan", "abyss_knight", "elder_treant", "harpy_chief"]
 };
 
 // v0.350: 신규 36종은 기존 몬스터와 "섞여서" 나오도록 — 티어마다 기존 몬스터 50% · 신규 50%
@@ -444,7 +444,7 @@ export const NEW_MONSTER_KEYS = new Set([
   "wraith_knight", "lizard_guard", "venom_spider", "bull_brute", "storm_raven", "frost_wisp",
   "lava_golem", "gargoyle", "bog_toad_king", "black_knight", "fire_wyvern", "abyss_jelly",
   "ancient_colossus", "hellhound", "void_sorcerer", "storm_giant", "bone_drake", "iron_scorpion",
-  "flame_phoenix", "frost_giant", "chimera", "abyss_knight", "elder_treant", "nebula_seraph"
+  "flame_phoenix", "frost_giant", "chimera", "abyss_knight", "elder_treant", "harpy_chief"
 ]);
 
 export function pickFieldMonsterKey(tier) {

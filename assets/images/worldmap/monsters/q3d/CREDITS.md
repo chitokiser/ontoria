@@ -83,7 +83,7 @@ Claude가 Blender(bpy 5.3, Cycles)로 기본 도형만 써서 직접 모델링�
 | chimera | T11 키메라 | 사족(날개) |
 | abyss_knight | T12 심연 기사단장 | 이족 |
 | elder_treant | T12 고대 수목왕 | 이족 |
-| nebula_seraph | T12 성운 수호령 | 부유 |
+| harpy_chief | T12 하피 족장 | 이족(깃털 날개) · v0.351에서 성운 수호령 대체 |
 
 ## hobgoblin (v0.351 · T2 홉고블린 투사)
 
