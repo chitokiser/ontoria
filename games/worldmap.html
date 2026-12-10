@@ -1676,7 +1676,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.341</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.342</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1921,7 +1921,7 @@
     <div class="modal-card">
       <h3>📡 위치 정보(GPS) 허용 필수</h3>
       <div class="info-box" id="gpsGateMsg">
-        <strong>마이월드 (My World)</strong>는 실제 GPS 위치 기반 영지 전략 게임입니다.<br><br>
+        <strong>마이월드 (My World)</strong>는 처음 시작 시 내 위치를 중심으로 <strong>1km × 1km</strong>가 나만의 수도(영지)가 되는 리얼월드 전략 RPG입니다. (이미 다른 유저가 있으면 바로 옆 영지로 시작 · 처음 얻은 내 수도는 누구도 정복 불가)<br><br>주변 AI·유저 영지 사이에서 몬스터를 사냥해 레벨·장비·공성장비를 키우고, 약한 영지부터 차례대로 점령해 영토를 확장하세요!<br><br>
         <span style="color:#fde047;font-weight:900;">⚡ 초보자 핵심 꿀팁: 내가 실제 서 있는 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다!</span><br><br>
         게임을 시작하려면 반드시 브라우저의 <strong>위치 정보(GPS) 허용</strong>을 승인해 주세요.
       </div>
@@ -1934,7 +1934,7 @@
     <div class="modal-card">
       <h3>⚔️ 마이월드 — 캐릭터 · 성별 · 직업 생성</h3>
       <div class="info-box">
-        실제 GPS 위치의 <strong>Level-15 영지(약 1.22km × 1.22km)</strong> 캐슬을 정복하고 본진(수도)을 건설하세요! 현장 접속 영지에서는 <strong>전투력 2배 버프</strong>가 적용됩니다.
+        처음 시작하면 내 위치 중심 <strong>1km × 1km</strong>가 <strong>다른 유저가 절대 정복할 수 없는 내 수도(본진)</strong>가 됩니다! (이미 다른 유저가 있으면 바로 옆 영지로 배정) 몬스터 사냥으로 레벨·장비·공성장비를 키운 뒤 주변 약한 영지부터 차례대로 점령해 영토를 확장하세요. (현장 GPS 영지 전투력 2배)
       </div>
       <input type="text" id="charNameInput" class="input-box" maxlength="14" placeholder="원하는 캐릭터 이름을 입력하세요 (2~14자)" autocomplete="off" />
       <div class="gender-row" id="genderOptions">
@@ -2199,7 +2199,7 @@
         </div>
       </div>
       <div id="guideTabRules" class="info-box" style="display:none;">
-        <strong>1. 필수 GPS 접속 &amp; 본진(수도) 정복:</strong> 위치(GPS) 권한 허용 후 접속 위치의 첫 성을 점령하면 본진(수도)으로 각인되며 <strong>기본 돈나무 5그루 + 금광 1개</strong>가 자동 설치됩니다. (추가 점령 시 미지급)<br><br>
+        <strong>1. 내 위치 1km × 1km 수도 &amp; 영토 확장:</strong> 처음 시작하면 내 실제 위치 중심 <strong>1km × 1km</strong>가 내 수도(영지)가 됩니다(이미 다른 유저가 있으면 바로 옆 구역의 영주로 시작). <strong>처음 얻은 내 수도는 다른 유저가 절대 정복할 수 없으며</strong>, 주변 AI·유저 영지 사이에서 몬스터를 사냥해 레벨·장비·공성장비(대포·투석기)를 키운 뒤 약한 영지(T1)부터 차례대로 점령해 영토를 확장합니다.<br><br>
         <strong>2. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어:</strong> 내 영지·인접 8방향 영지·현재 GPS 영지에서 사냥 및 실시간 PvP 교전이 가능합니다. 칼 근접 사정거리는 <strong>2m</strong>, 방어 타워 사정거리는 <strong>30m</strong>이며, 말 탑승 시 분당 <strong>10 골드</strong>가 소모됩니다.<br><br>
         <strong>3. 2단계 파괴(수리) &amp; 전 병기 업그레이드:</strong> 타워·이동식 대포·공성 투석기·경비대는 1차 파손 시 완파 전 <strong>🔧 수리</strong>로 재사용 가능하며, 모든 생산 병기·타워는 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
         <strong>4. 돈나무 &amp; 무역항 성장 경제:</strong> 상점에서 <strong>1,000 골드</strong> 돈나무 묘목 구매·식재 시 기존 모든 돈나무가 <strong>+50 골드씩</strong> 성장(<code>1~11.png</code> · 최대 <strong>10,000 골드</strong> 수확)합니다. 무역항은 새 항구(800 골드) 개설 또는 선박(무역선 300 골드 / 고깃배 180 골드, 최대 20대) 건조 시 <strong>금액의 1/10 골드</strong>가 배당으로 누적됩니다.<br><br>
@@ -2214,7 +2214,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.341";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.342";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.183";
     initMyWorld();
     initHelpChatbot();
