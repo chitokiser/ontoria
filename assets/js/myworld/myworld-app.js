@@ -8,7 +8,8 @@ import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
 import { initAutoPlay } from "./auto-play.js?v=0.346";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
-import { initMap3dController } from "./map-3d-layer.js?v=0.318";
+import { initMap3dController } from "./map-3d-layer.js?v=0.347";
+import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=15";
 import {
@@ -433,6 +434,17 @@ export function initMyWorld() {
   let currentLayerKey = "street";
   let map3dCtrl = null;
   mapLayers.street.addTo(map);
+
+  // 🏢 3D 건물 충돌 (v0.347): 3D 게임 맵에 높이로 그려진 실제 건물 = 벽.
+  //   시설·돈나무 배치 차단, 내 캐릭터·몬스터는 건물을 가로지르거나 건물 위에 설 수 없음.
+  //   기본 구글맵(3D 끔)일 때는 건물 데이터가 없으므로 아무것도 막지 않음.
+  const bldg = createBuildingCollider({
+    getGlMap: () => map3dCtrl?.getGlMap?.() || null,
+    isActive: () => Boolean(map3dCtrl?.isActive?.()),
+    getFocus: () => state?.pos || null
+  });
+  const playerSteerMemo = {};
+  try { window.__bldg = bldg; } catch (_) {}
 
   // 수로 데이터 공유 캐시 (Supabase myworld_tile_water) — Overpass 의존 감소 · 적용자: Claude (v0.141)
   if (isConfigured && supabase) {
@@ -7187,6 +7199,7 @@ export function initMyWorld() {
           const pt = randomPointInTile(terr.bounds, 0.2);
           if (!isDryPoint(terr.tileKey, pt.lat, pt.lng, 40)) continue;
           if (isInNightclubZone(pt.lat, pt.lng, 10) || isInStadiumZone(pt.lat, pt.lng, 10)) continue;
+          if (bldg.isAreaBlocked(pt.lat, pt.lng, 4)) continue; // 🏢 건물 안 지점 제외
           if (distMeters(state.pos.lat, state.pos.lng, pt.lat, pt.lng) > 320) continue;
           const out = pushOutsideCastleSafeZone(pt.lat, pt.lng, terr.tileKey, CASTLE_SAFE_RADIUS_M + 15);
           return { lat: out.lat, lng: out.lng };
@@ -7238,6 +7251,7 @@ export function initMyWorld() {
           if (latLngToTile(pt.lat, pt.lng, TILE_ZOOM).key !== tileKey) continue;
           if (!isDryPoint(tileKey, pt.lat, pt.lng, 50)) continue;
           if (isInNightclubZone(pt.lat, pt.lng, 12) || isInStadiumZone(pt.lat, pt.lng, 12)) continue;
+          if (bldg.isAreaBlocked(pt.lat, pt.lng, getBuildingClearanceM(type) + 1)) continue; // 🏢 건물과 겹치는 자리 제외
           const crowded = state.structures.some((s) => s && Number.isFinite(s.lat) && distMeters(s.lat, s.lng, pt.lat, pt.lng) < (type === "TREE" ? 9 : 16));
           if (crowded) continue;
           return pt;
@@ -8391,6 +8405,14 @@ export function initMyWorld() {
     $("placeBar").classList.add("open");
   }
 
+  // 🏢 시설 종류별 건물과의 최소 간격(m) — 지도 아이콘 크기 기준 (v0.347)
+  function getBuildingClearanceM(type) {
+    if (type === "NIGHTCLUB") return 60;
+    if (type === "TREE" || type === "STREETLIGHT") return 3;
+    if (type === "GUARD" || type === "GUARD_AXE" || type === "GUARD_PALADIN") return 3;
+    return 6;
+  }
+
   function exitPlacementMode() {
     state.placementMode = null;
     document.body.classList.remove("placing-mode");
@@ -8409,6 +8431,11 @@ export function initMyWorld() {
     }
     if (type !== "NIGHTCLUB" && isInNightclubZone(lat, lng, 4)) {
       notifyError("🪩 콜로세움 나이트클럽 내부에는 다른 시설을 배치할 수 없습니다!");
+      return;
+    }
+    // 🏢 3D 건물과 겹치는 자리에는 시설·돈나무 배치 불가 (v0.347)
+    if (bldg.isAreaBlocked(lat, lng, getBuildingClearanceM(type))) {
+      notifyError(`🏢 3D 건물과 겹치는 자리에는 ${type === "TREE" ? "돈나무를 심을" : "시설을 지을"} 수 없습니다! 건물 바깥 빈 땅을 골라 주세요.`);
       return;
     }
 
@@ -9008,13 +9035,53 @@ export function initMyWorld() {
         const roadMult = terrainFx?.speedMult || 1.0;
         const stepM = baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult;
         const ratio = Math.min(1, stepM / d);
-        const dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
-        const dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
+        let dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
+        let dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
+        // 🏢 3D 건물 충돌 (v0.347): 드래곤 비행·항해 중이 아니면 건물을 가로지르지 못하고 외벽을 따라 돌아감
+        let blockedBldg = false;
+        if (!flyingDragon && !sailingNow) {
+          // 목적지를 건물 안에 찍었으면 가장 가까운 외벽 바깥으로 목적지 보정
+          if (bldg.isBlocked(state.pos.targetLat, state.pos.targetLng)) {
+            const tp = bldg.pushOut(state.pos.targetLat, state.pos.targetLng, 1.5);
+            if (tp.pushed) { state.pos.targetLat = tp.lat; state.pos.targetLng = tp.lng; }
+          }
+          const st = bldg.steer(state.pos.lat, state.pos.lng, dLatStep, dLngStep, playerSteerMemo);
+          if (!st) {
+            blockedBldg = true;
+          } else {
+            dLatStep = st.dLat;
+            dLngStep = st.dLng;
+            if (st.steered) {
+              // 건물을 돌아가는 중: 6초 동안 목적지에 더 가까워지지 못하면 포기하고 멈춤 (막다른 골목·안뜰)
+              if (!playerSteerMemo.bestAt || d < (playerSteerMemo.bestD ?? Infinity) - 1) {
+                playerSteerMemo.bestD = d;
+                playerSteerMemo.bestAt = now;
+              } else if (now - playerSteerMemo.bestAt > 6000) {
+                blockedBldg = true;
+              }
+            } else {
+              playerSteerMemo.bestAt = 0;
+              playerSteerMemo.bestD = Infinity;
+            }
+          }
+          if (blockedBldg) {
+            playerSteerMemo.bestAt = 0;
+            playerSteerMemo.bestD = Infinity;
+            state.pos.targetLat = null;
+            state.pos.targetLng = null;
+            state.pendingTarget = null;
+            state.pos.anim = "idle";
+            if (now - (state.lastBldgWarnAt || 0) > 4000) {
+              state.lastBldgWarnAt = now;
+              showBanner("🏢 건물에 막혀 더 갈 수 없습니다. 건물 바깥 길로 돌아가세요!", 2600);
+            }
+          }
+        }
         state.pos.dir = getMoveDirection(dLatStep, dLngStep);
         state.pos.dir8 = getMoveDir8(dLatStep, dLngStep) || state.pos.dir8;
         state.pos.flip = dLngStep < 0;
         const nextDepth = getDepthAtPoint(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
-        if (!flyingDragon && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
+        if (!blockedBldg && !flyingDragon && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
           // 깊은 물 진입 차단 (배 필요)
           state.pos.targetLat = null;
           state.pos.targetLng = null;
@@ -9793,6 +9860,8 @@ export function initMyWorld() {
         m.lat = pc.lat; m.lng = pc.lng; m.aggro = false;
         if (mk) mk.setLatLng([m.lat, m.lng]);
       }
+      // 🏢 집(스폰 지점)이 건물 안이면 외벽 바깥으로 옮김 (v0.347)
+      if (bldg.isBlocked(m.homeLat, m.homeLng)) { const hb = bldg.pushOut(m.homeLat, m.homeLng, 4); m.homeLat = hb.lat; m.homeLng = hb.lng; }
 
       if (now >= m.frozenUntil && !state.isDead) {
         let foe = findNearestHostileToEnemy(m.lat, m.lng, m.siegeAggro ? 1500 : 100);
@@ -9816,10 +9885,12 @@ export function initMyWorld() {
           if (foe.dist > MELEE_RANGE_M) {
             const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
             const ratio = Math.min(1, spd / foe.dist);
-            const nextLat = m.lat + (foe.lat - m.lat) * ratio;
-            const nextLng = m.lng + (foe.lng - m.lng) * ratio;
+            // 🏢 건물은 가로지르지 않고 외벽을 따라 돌아서 추격 (v0.347)
+            const mst = bldg.steer(m.lat, m.lng, (foe.lat - m.lat) * ratio, (foe.lng - m.lng) * ratio, m._bldgMemo || (m._bldgMemo = {}));
+            const nextLat = m.lat + (mst ? mst.dLat : 0);
+            const nextLng = m.lng + (mst ? mst.dLng : 0);
             const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
-            if (isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(nextLat, nextLng, 0) || (m.tileKey && nextTileKey !== m.tileKey)) {
+            if (!mst || isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(nextLat, nextLng, 0) || (m.tileKey && nextTileKey !== m.tileKey)) {
               // 100m 캐슬 안전지대 · 경기장 · 소속 영지 경계선에서 추격 중단!
               m.aggro = false;
               if (now > m.animUntil) m.anim = "idle";
@@ -9844,8 +9915,9 @@ export function initMyWorld() {
           const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
           if (dHome > 6) {
             const ratio = Math.min(1, MONSTER_STEP_M / dHome);
-            const rLat = m.lat + (m.homeLat - m.lat) * ratio;
-            const rLng = m.lng + (m.homeLng - m.lng) * ratio;
+            const hst = bldg.steer(m.lat, m.lng, (m.homeLat - m.lat) * ratio, (m.homeLng - m.lng) * ratio, m._bldgMemo || (m._bldgMemo = {}));
+            const rLat = m.lat + (hst ? hst.dLat : 0);
+            const rLng = m.lng + (hst ? hst.dLng : 0);
             const safeR = pushOutsideCastleSafeZone(rLat, rLng, m.tileKey, CASTLE_SAFE_RADIUS_M + 4);
             m.lat = safeR.lat;
             m.lng = safeR.lng;
@@ -9950,6 +10022,23 @@ export function initMyWorld() {
             structMarkers.get(b.id)?.marker?.setLatLng([b.lat, b.lng]);
           }
         }
+      }
+    }
+
+    // 🏢 3D 건물 겹침 최종 보정 (v0.347): 어떤 이동 로직(분산·특수 몬스터 등)으로든 건물 안에 들어간 몬스터는
+    //    직전의 건물 밖 위치로 되돌리고, 처음부터 건물 안에 스폰됐다면 가장 가까운 외벽 바깥으로 밀어냄
+    if (animTick % 2 === 0) {
+      for (const m of state.monsters) {
+        if (!m || m.dead || m.isClubMonster) continue;
+        if (!bldg.isBlocked(m.lat, m.lng)) { m._freeLat = m.lat; m._freeLng = m.lng; continue; }
+        let np;
+        if (Number.isFinite(m._freeLat) && !bldg.isBlocked(m._freeLat, m._freeLng) && distMeters(m.lat, m.lng, m._freeLat, m._freeLng) < 25) {
+          np = { lat: m._freeLat, lng: m._freeLng };
+        } else {
+          np = bldg.pushOut(m.lat, m.lng, 2);
+        }
+        m.lat = np.lat; m.lng = np.lng;
+        monsterMarkers.get(m.id)?.setLatLng([m.lat, m.lng]);
       }
     }
 
