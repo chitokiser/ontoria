@@ -1,12 +1,16 @@
 // 마이월드 (My World) — OpenFreeMap 3D Vector Building & Road Layer (v0.347)
 // 100% 무료 · API 키/가입/카드 불필요 (OpenFreeMap + MapLibre GL + Leaflet Bridge)
-// 기본값: "auto" (현지 경도 기반 낮=3D 주간 / 밤(19:00~06:00)=3D 다크 RPG 자동 연동)
+// 기본값: "dark" (🌃 3D 다크 RPG 고정 · v0.353) — 건물이 입체로 보이고 건물 충돌이 항상 적용됨
+//   (예전 기본값 "auto"는 현지 경도 기반 낮=3D 주간 / 밤(19:00~06:00)=3D 다크 RPG 자동 연동)
 
 const MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
 const MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
 const LEAFLET_BRIDGE_JS = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js";
 const OPENFREEMAP_LIBERTY_URL = "https://tiles.openfreemap.org/styles/liberty";
-const STORAGE_KEY = "onetoria_myworld_map3d_v2"; // "auto" | "day" | "dark" | "off"
+const STORAGE_KEY = "onetoria_myworld_map3d_v3"; // "auto" | "day" | "dark" | "off"
+// v0.353: 키를 v3로 올려 예전 저장값(v2: 구글맵 "off" 등)을 버리고 모든 유저를 새 기본값(3D 다크 RPG)으로 한 번 맞춤
+const LEGACY_STORAGE_KEYS = ["onetoria_myworld_map3d_v2"];
+const DEFAULT_MODE = "dark";
 
 let libsPromise = null;
 let libertyJsonCache = null;
@@ -136,7 +140,7 @@ function buildDay3dStyle(baseJson) {
 }
 
 export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBaseLayer, restoreCurrentBaseLayer, showBanner, buttonEl }) {
-  let mode = "auto"; // "auto" | "day" | "dark" | "off"
+  let mode = DEFAULT_MODE; // "auto" | "day" | "dark" | "off"
   let activeTheme = null; // "day" | "dark" | null
   let glLayer = null;
   let busy = false;
@@ -297,9 +301,10 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
     if (mode === "auto") syncAutoTheme();
   }, 60 * 1000);
 
-  // Default to "auto" (3D Game Map with local day/night sync) unless user explicitly turned it off
-  let initialMode = "auto";
+  // 기본값: 🌃 3D 다크 RPG 맵 (건물 충돌 항상 적용). v3 키에 직접 고른 값이 있으면 그 값을 따름
+  let initialMode = DEFAULT_MODE;
   try {
+    for (const k of LEGACY_STORAGE_KEYS) localStorage.removeItem(k);
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "auto" || saved === "day" || saved === "dark" || saved === "off") {
       initialMode = saved;
