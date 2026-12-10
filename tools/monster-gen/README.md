@@ -8,6 +8,7 @@
 
 ## 사용
 - 미리보기(5프레임): `python3 run.py /tmp/pv preview mushling dire_wolf`
+- T2 홉고블린 투사(v0.351): `python3 run.py /tmp/full full hobgoblin` (36종 외 추가 키)
 - 전체(27프레임): `python3 run.py /tmp/full full` (키 생략 시 36종 전부, 종당 약 35초 · CPU 4코어)
 - 팔레트 압축 후 복사: `python3 quantize.py /tmp/full ../../assets/images/worldmap/monsters/q3d`
 - 확인용 시트: `python3 sheet.py out.png /tmp/full/mushling /tmp/full/dew_slime`

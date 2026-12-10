@@ -84,3 +84,9 @@ Claude가 Blender(bpy 5.3, Cycles)로 기본 도형만 써서 직접 모델링�
 | abyss_knight | T12 심연 기사단장 | 이족 |
 | elder_treant | T12 고대 수목왕 | 이족 |
 | nebula_seraph | T12 성운 수호령 | 부유 |
+
+## hobgoblin (v0.351 · T2 홉고블린 투사)
+
+| Game key | Source | License |
+| --- | --- | --- |
+| hobgoblin (⚔️ 홉고블린 투사) | Claude가 Blender 기본 도형으로 직접 만든 절차적 모델·애니메이션 (`tools/monster-gen/monsters.py` `hobgoblin()`, 이 빠진 철검 내려찍기 + 칼바람 궤적). 이전 `openmmo/hobgoblin/` 렌더를 대체 | 프로젝트 자유 사용 |
