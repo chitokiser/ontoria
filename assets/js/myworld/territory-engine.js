@@ -436,6 +436,29 @@ export const TIER_MONSTERS = {
   12: ["barkan", "abyss_knight", "elder_treant", "nebula_seraph"]
 };
 
+// v0.350: 신규 36종은 기존 몬스터와 "섞여서" 나오도록 — 티어마다 기존 몬스터 50% · 신규 50%
+//   T10~T12 필드는 원래 순찰하던 T9 기존 몬스터(트롤·예티 계열)와 신규 정예가 반반
+export const NEW_MONSTER_KEYS = new Set([
+  "mushling", "dew_slime", "horn_rabbit", "bog_frog", "cave_bat", "stumpling",
+  "boar_brute", "horn_beetle", "magma_slime", "dire_wolf", "spore_shaman", "crystal_golem",
+  "wraith_knight", "lizard_guard", "venom_spider", "bull_brute", "storm_raven", "frost_wisp",
+  "lava_golem", "gargoyle", "bog_toad_king", "black_knight", "fire_wyvern", "abyss_jelly",
+  "ancient_colossus", "hellhound", "void_sorcerer", "storm_giant", "bone_drake", "iron_scorpion",
+  "flame_phoenix", "frost_giant", "chimera", "abyss_knight", "elder_treant", "nebula_seraph"
+]);
+
+export function pickFieldMonsterKey(tier) {
+  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+  const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss);
+  const pool = fieldOf(t);
+  let oldPool = pool.filter((k) => !NEW_MONSTER_KEYS.has(k));
+  const newPool = pool.filter((k) => NEW_MONSTER_KEYS.has(k));
+  if (oldPool.length === 0) oldPool = fieldOf(9).filter((k) => !NEW_MONSTER_KEYS.has(k)); // T10~T12: 기존 T9 순찰대
+  let usePool = (newPool.length && (oldPool.length === 0 || Math.random() < 0.5)) ? newPool : oldPool;
+  if (!usePool.length) usePool = ["goblin"];
+  return usePool[Math.floor(Math.random() * usePool.length)];
+}
+
 export const MAX_TOWERS_PER_TILE = 20;
 
 // 영지당 건설 제한 및 비용 (골드) — 전체 물가 ×10 상향 · 타워 영지당 합산 20개 이하(사거리 30m)

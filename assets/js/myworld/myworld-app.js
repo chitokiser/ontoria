@@ -65,6 +65,7 @@ import {
   ASSETS,
   MONSTER_TEMPLATES,
   TIER_MONSTERS,
+  pickFieldMonsterKey,
   STRUCTURE_SPECS,
   MAX_TOWERS_PER_TILE,
   MAX_MINERS_PER_MINE,
@@ -117,7 +118,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.349";
+} from "./territory-engine.js?v=0.350";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5001,18 +5002,14 @@ export function initMyWorld() {
     const targetCount = (terr.isCapital ? baseCount * 2 : baseCount) * (isT1Tile ? 3 : 1);
     if (existing.length >= targetCount) return;
 
-    const rawPool = TIER_MONSTERS[spawnTier] || TIER_MONSTERS[1];
     // 레이드급 보스(isBoss: true — T10~T12 5종)는 일반 필드에 상시 스폰하지 않고 정시 월드 보스 레이드(12시·20시·22시)에만 출현!
-    let pool = rawPool.filter((k) => !MONSTER_TEMPLATES[k]?.isBoss);
-    if (pool.length === 0) {
-      pool = (TIER_MONSTERS[9] || ["troll_warrior", "troll"]).filter((k) => !MONSTER_TEMPLATES[k]?.isBoss);
-    }
+    // v0.350: 기존 몬스터 50% · v0.349 신규 몬스터 50% 섞어서 스폰 (T10~T12는 기존 T9 순찰대 + 신규 정예) — pickFieldMonsterKey
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
     const cCenter = getCastleCenterOfTile(tileKey);
 
     const waterPaths = getCachedWaterPaths(tileKey);
     for (let i = existing.length; i < targetCount; i++) {
-      const tplKey = pool[Math.floor(Math.random() * pool.length)];
+      const tplKey = pickFieldMonsterKey(spawnTier);
       const tpl = MONSTER_TEMPLATES[tplKey];
       let pt = randomPointInTile(b, 0.16);
       for (let tries = 0; tries < 18; tries++) {
