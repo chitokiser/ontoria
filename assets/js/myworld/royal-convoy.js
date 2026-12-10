@@ -356,7 +356,7 @@ export function initRoyalConvoy(ctx) {
   function guardFrameUrl(m) {
     const def = m.rcDef;
     const anim = m.anim === "attack" ? "attack" : m.anim === "hit" ? "hit" : m.anim === "walk" ? "walk" : "idle";
-    return ctx.getGuardFrameUrl(def.glv || 1, anim, ctx.getAnimTick() + (Number(String(def.key).replace(/\D/g, "")) || 0), def.gtype || "GUARD");
+    return ctx.getGuardFrameUrl(def.glv || 1, anim, ctx.getAnimTick() + (Number(String(def.key).replace(/\D/g, "")) || 0), def.kind === "captain" ? "ROYAL_CAPTAIN" : (def.gtype || "GUARD"));
   }
   // 스프라이트 표시 크기 [폭, 높이, 발 위치(이미지 높이 대비)]
   function spriteBox(def) {

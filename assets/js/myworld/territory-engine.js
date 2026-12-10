@@ -47,9 +47,10 @@ export const ASSETS = {
     }
   },
   guardTiers: {
-    1: { path: `${IMG_ROOT}knight/_PNG/1_KNIGHT/`, num: "01" },
-    2: { path: `${IMG_ROOT}knight/_PNG/2_KNIGHT/`, num: "02" },
-    3: { path: `${IMG_ROOT}knight/_PNG/3_KNIGHT/`, num: "03" }
+    1: { path: `${IMG_ROOT}worldmap/guards/spearman/` },
+    2: { path: `${IMG_ROOT}worldmap/guards/berserker/` },
+    3: { path: `${IMG_ROOT}worldmap/guards/paladin/` },
+    4: { path: `${IMG_ROOT}worldmap/guards/captain/` }
   },
   castle: encodeURI(`${IMG_ROOT}towers/중세 판타지 성채 게임 아이콘.png`) + "?v=2",
   cathedral: `${IMG_ROOT}worldmap/shops/cathedral.png`,
@@ -369,11 +370,19 @@ export function getGuardStats(guardStruct) {
 }
 
 export function getGuardFrameUrl(level, animName, tick, guardType = "GUARD") {
-  const tier = guardType === "GUARD_PALADIN" ? 3 : guardType === "GUARD_AXE" ? 2 : (level >= 7 ? 3 : level >= 4 ? 2 : 1);
+  const tier = guardType === "ROYAL_CAPTAIN"
+    ? 4
+    : guardType === "GUARD_PALADIN"
+      ? 3
+      : guardType === "GUARD_AXE"
+        ? 2
+        : (level >= 7 ? 3 : level >= 4 ? 2 : 1);
   const g = ASSETS.guardTiers[tier] || ASSETS.guardTiers[1];
-  const mapAnim = { idle: "IDLE", walk: "WALK", attack: "ATTACK", hit: "HURT" }[animName] || "IDLE";
-  const n = String(tick % 10).padStart(3, "0");
-  return `${g.path}Knight_${g.num}__${mapAnim}_${n}.png`;
+  const counts = { idle: 4, walk: 8, attack: 6, hit: 4 };
+  const key = counts[animName] ? animName : "idle";
+  const count = counts[key];
+  const n = String(((tick % count) + count) % count).padStart(2, "0");
+  return `${g.path}${key}_${n}.webp`;
 }
 
 export function isUpgradeableCombatStructure(type) {

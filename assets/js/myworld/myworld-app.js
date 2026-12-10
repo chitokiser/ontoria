@@ -5,7 +5,7 @@ import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.339";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
 import { initAutoPlay } from "./auto-play.js?v=0.344";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.318";
@@ -116,7 +116,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.334";
+} from "./territory-engine.js?v=0.345";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
