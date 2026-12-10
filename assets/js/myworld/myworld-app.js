@@ -6,7 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.303";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.345";
-import { initAutoPlay } from "./auto-play.js?v=0.346";
+import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.347";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
@@ -1978,22 +1978,50 @@ export function initMyWorld() {
     arrow: { icon: "🏹", name: "화살", unit: "발", price: 10 },
     soulshot: { icon: "⚡", name: "정령탄", unit: "개", price: 10 }
   };
-  function buyAmmo(kind, qty) {
+  function buyAmmo(kind, qty, auto = false) {
     const p = state.player;
     const sp = AMMO_SPEC[kind];
     if (!p || !sp) return false;
     if (!p.consumables) p.consumables = {};
     const cost = qty * sp.price;
-    if (state.gpBalance < cost) { notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`); return false; }
+    if (state.gpBalance < cost) { if (auto) return false; notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`); return false; }
     state.gpBalance -= cost;
     queueGpDelta(-cost);
     const tax = payLordTaxIfLandless(cost, "shop_tax");
     p.consumables[kind] = (p.consumables[kind] || 0) + qty;
     if (kind === "soulshot") p.soulshotEnabled = true;
     updateHUD(); saveLocal();
-    notifySpend(`${sp.icon} ${sp.name} +${qty.toLocaleString()}${sp.unit} 구매 완료 (보유 ${p.consumables[kind].toLocaleString()}${sp.unit})${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
+    notifySpend(`${auto ? "🤖 [자동 구매] " : ""}${sp.icon} ${sp.name} +${qty.toLocaleString()}${sp.unit} 구매 완료 (보유 ${p.consumables[kind].toLocaleString()}${sp.unit})${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
     return true;
   }
+  // 🛒 상점 물약 구매 (빨간·파란 물약 개당 50 골드 · 초록 물약 3개 묶음 800 골드) — 상점 버튼과 🤖 자동 구매가 함께 사용 (v0.345)
+  //   qty: 빨간·파란 물약은 개수, 초록 물약은 묶음 수(1묶음 = 3개)
+  const SHOP_POTION_SPEC = {
+    hpPotion: { label: "❤️ HP 회복 빨간 물약", perUnit: 1, price: 50 },
+    mpPotion: { label: "💙 MP 보충 파란 물약", perUnit: 1, price: 50 },
+    greenPotion: { label: "🧪 초록 물약", perUnit: 3, price: 800 }
+  };
+  function buyShopPotion(key, qty, auto = false) {
+    const p = state.player;
+    const sp = SHOP_POTION_SPEC[key];
+    qty = Math.floor(Number(qty) || 0);
+    if (!p || !sp || qty <= 0) return false;
+    if (!p.consumables) p.consumables = {};
+    const cost = qty * sp.price;
+    if (state.gpBalance < cost) {
+      if (!auto) notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
+      return false;
+    }
+    state.gpBalance -= cost;
+    queueGpDelta(-cost);
+    const tax = payLordTaxIfLandless(cost, "shop_tax");
+    const got = qty * sp.perUnit;
+    p.consumables[key] = (p.consumables[key] || 0) + got;
+    updateHUD(); saveLocal();
+    notifySpend(`${auto ? "🤖 [자동 구매] " : ""}${sp.label} +${got.toLocaleString()}개 구매 완료 (보유 ${p.consumables[key].toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
+    return true;
+  }
+
   function updateAmmoQuickBuy(flash = false) {
     const box = $("ammoQuickBuy");
     const p = state.player;
@@ -7136,61 +7164,18 @@ export function initMyWorld() {
       getCurrentTileKey: () => latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key,
       getTileKeyAt: (lat, lng) => latLngToTile(lat, lng, TILE_ZOOM).key,
       usePotion: () => $("slotHeal")?.click(),
-      useMpPotion: () => $("slotMpStone")?.click(),
-      useGreenPotion: () => $("slotGreen")?.click(),
-      autoBuyHpPotion: () => {
-        const qty = state.gpBalance >= 250 ? 5 : state.gpBalance >= 50 ? 1 : 0;
-        if (!qty) return false;
-        const cost = qty * 50;
-        state.gpBalance -= cost;
-        queueGpDelta(-cost);
-        payLordTaxIfLandless(cost, "shop_tax");
-        state.player.consumables.hpPotion = (state.player.consumables.hpPotion || 0) + qty;
-        updateHUD(); saveLocal();
-        showBanner(`🤖 [자동구매] ❤️ 빨간 물약 +${qty}개 (-${cost} 골드)`, 2400);
-        return true;
-      },
-      autoBuyMpPotion: () => {
-        const qty = state.gpBalance >= 250 ? 5 : state.gpBalance >= 50 ? 1 : 0;
-        if (!qty) return false;
-        const cost = qty * 50;
-        state.gpBalance -= cost;
-        queueGpDelta(-cost);
-        payLordTaxIfLandless(cost, "shop_tax");
-        state.player.consumables.mpPotion = (state.player.consumables.mpPotion || 0) + qty;
-        updateHUD(); saveLocal();
-        showBanner(`🤖 [자동구매] 💙 파란 물약 +${qty}개 (-${cost} 골드)`, 2400);
-        return true;
-      },
-      autoBuyGreenPotion: () => {
-        if (state.gpBalance < 800) return false;
-        state.gpBalance -= 800;
-        queueGpDelta(-800);
-        payLordTaxIfLandless(800, "shop_tax");
-        state.player.consumables.greenPotion = (state.player.consumables.greenPotion || 0) + 3;
-        updateHUD(); saveLocal();
-        showBanner("🤖 [자동구매] 🧪 초록 물약 +3개 (-800 골드)", 2400);
-        return true;
-      },
-      isUsingBow: () => {
+      // v0.345: 자동 구매 · 초록 물약 · 파란 물약 · 말 탑승
+      buyPotion: (key, qty) => buyShopPotion(key, qty, true),
+      buyAmmo: (kind, qty) => buyAmmo(kind, qty, true),
+      usesBow: () => {
         const w = getEquippedWeaponMeta(state.player);
-        return Boolean(w && (w.weaponType === "bow" || w.isRanged || /bow/i.test(w.id || "") || Number(w.range || 0) >= 20));
+        return Boolean(w && w.weaponKind === "bow") && !state.player?.dragonMounted;
       },
-      autoBuyArrows: () => {
-        const qty = state.gpBalance >= 500 ? 50 : state.gpBalance >= 200 ? 20 : state.gpBalance >= 50 ? 5 : 0;
-        if (!qty) return false;
-        return Boolean(buyAmmo("arrow", qty));
-      },
-      autoMountHorse: () => {
-        if (!state.player?.hasHorseReins || state.player.mounted || state.player.dragonMounted || state.player.sailing) return false;
-        if (isInNightclubZone(state.pos.lat, state.pos.lng, 8)) return false;
-        if (getDepthAtPoint(state.pos.lat, state.pos.lng) !== "land") return false;
-        state.player.mounted = true;
-        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
-        updateHUD(); saveLocal();
-        showBanner("🤖 [자동] 🐴 말에 탑승했습니다! (이동속도 ×3)", 2400);
-        return true;
-      },
+      useGreenPotion: () => $("slotGreen")?.click(),
+      useMpPotion: () => useMpPotion(),
+      canMountHorse: () => Boolean(state.player?.hasHorseReins && !state.player.mounted && !state.player.dragonMounted
+        && !state.player.sailing && !isWalkModeOn() && !isInNightclubZone(state.pos.lat, state.pos.lng, 8)),
+      mountHorse: () => $("slotHorse")?.click(),
       randomHuntPoint: (forcedTileKey = null) => {
         const curKey = forcedTileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
         const terr = state.territories[curKey] && (forcedTileKey || canReachTile(curKey)) ? state.territories[curKey] : myCapitalTerr();
@@ -9464,6 +9449,19 @@ export function initMyWorld() {
               }
             });
           }
+          if (!unitSiegeMode) {
+            // 🛡️ 평시 방어: 내 영지(또는 소환되어 서 있는 자리)에서 공격 태세(aggro)인 몬스터를 요격
+            state.monsters.forEach((m) => {
+              if (m.dead || !m.aggro || m.royalConvoy) return;
+              const mTileKey = latLngToTile(m.lat, m.lng, TILE_ZOOM).key;
+              if (mTileKey !== unitHomeTileKey && !(s.summoned && mTileKey === unitCurTileKey)) return;
+              const dm = distMeters(s.lat, s.lng, m.lat, m.lng);
+              if (dm <= bestEnemyDist) {
+                bestEnemyDist = dm;
+                nearEnemy = { kind: "monster", target: m, lat: m.lat, lng: m.lng, dist: dm };
+              }
+            });
+          }
           state.structures.forEach((es) => {
             if (es.id === s.id || isFriendlyUnit(es) || es.isWreck) return;
             if (!(es.type === "GUARD" || es.type === "ARCHER" || es.type === "CANNON" || isAllyCombatUnit(es.type))) return;
@@ -9484,6 +9482,16 @@ export function initMyWorld() {
               nearEnemy = { kind: "defense", target: es, lat: es.lat, lng: es.lng, dist: de };
             }
           });
+          // ⚔️ 반격: 최근 10초 내 나를 때린 몬스터는 영지 경계와 상관없이 최우선 반격 (맞고만 있지 않음)
+          if (s.lastMonsterAttackerId && now - (s.lastMonsterHitAt || 0) < 10000) {
+            const am = state.monsters.find((m) => m && !m.dead && m.id === s.lastMonsterAttackerId);
+            const da = am ? distMeters(s.lat, s.lng, am.lat, am.lng) : Infinity;
+            if (am && da <= Math.max(200, detectRange)) {
+              nearEnemy = { kind: "monster", target: am, lat: am.lat, lng: am.lng, dist: da, isRetaliation: true };
+            } else {
+              s.lastMonsterAttackerId = null;
+            }
+          }
           // 🔥 화력 집중: 공성장비(이동식 대포·투석기) 및 소환 병력은 유저가 현재 공격 중인 대상을 최우선으로 함께 타격!
           let focusCastleTerr = null;
           const pFocus = (isSiegeEngine || s.summoned) && state.playerFocusTarget && now < state.playerFocusTarget.until
@@ -9571,7 +9579,7 @@ export function initMyWorld() {
               const ratio = Math.min(1, marchStep / nearEnemy.dist);
               const nextLat = s.lat + (nearEnemy.lat - s.lat) * ratio;
               const nextLng = s.lng + (nearEnemy.lng - s.lng) * ratio;
-              if (!unitSiegeMode && !nearEnemy.isPlayerFocus && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
+              if (!unitSiegeMode && !nearEnemy.isPlayerFocus && !nearEnemy.isRetaliation && latLngToTile(nextLat, nextLng, TILE_ZOOM).key !== unitHomeTileKey) {
                 // 평시 방어 모드에서는 내 영지 경계 밖으로 추격하지 않음
                 gAnim = "idle";
               } else {
@@ -9907,7 +9915,12 @@ export function initMyWorld() {
             m.animUntil = now + 450;
             spawnSlashArc(foe.lat, foe.lng);
             try { fxLunge(mk?.getElement(), m.lat, m.lng, foe.lat, foe.lng, m.tpl.isBoss ? "#f97316" : "#ef4444"); } catch (_) {}
-            if (foe.kind === "guard") hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
+            if (foe.kind === "guard") {
+              // 🛡️ 맞은 경비대가 공격한 몬스터를 기억 → 경비대 AI가 즉시 반격
+              foe.guard.lastMonsterAttackerId = m.id;
+              foe.guard.lastMonsterHitAt = now;
+              hurtAllyGuard(foe.guard, m.tpl.atk, "👹");
+            }
             else hurtPlayer(m.tpl.atk, `👹${m.tpl.name}`, { category: "hit", lat: m.lat, lng: m.lng });
           }
         } else {
@@ -11064,30 +11077,10 @@ export function initMyWorld() {
         };
       }
       body.querySelectorAll("[data-buy-hp]").forEach((btn) => {
-        btn.onclick = () => {
-          const qty = Number(btn.dataset.buyHp);
-          const cost = qty * 50; // HP 회복 빨간 물약 개당 50 골드 (v0.156 밸런스 정상화)
-          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
-          state.gpBalance -= cost;
-          queueGpDelta(-cost);
-          const tax = payLordTaxIfLandless(cost, "shop_tax");
-          p.consumables.hpPotion = (p.consumables.hpPotion || 0) + qty;
-          renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`❤️ HP 회복 빨간 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.hpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
-        };
+        btn.onclick = () => { if (buyShopPotion("hpPotion", Number(btn.dataset.buyHp))) renderRpgModalBody(); };
       });
       body.querySelectorAll("[data-buy-mp]").forEach((btn) => {
-        btn.onclick = () => {
-          const qty = Number(btn.dataset.buyMp);
-          const cost = qty * 50; // MP 보충 파란 물약 개당 50 골드 (1회 200 MP 회복)
-          if (state.gpBalance < cost) return notifyError(`골드가 부족합니다! (필요: ${cost.toLocaleString()} 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
-          state.gpBalance -= cost;
-          queueGpDelta(-cost);
-          const tax = payLordTaxIfLandless(cost, "shop_tax");
-          p.consumables.mpPotion = (p.consumables.mpPotion || 0) + qty;
-          renderRpgModalBody(); updateHUD(); saveLocal();
-          notifySpend(`💙 MP 보충 파란 물약 +${qty.toLocaleString()}개 구매 완료 (보유 ${(p.consumables.mpPotion).toLocaleString()}개)${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, cost, "buy");
-        };
+        btn.onclick = () => { if (buyShopPotion("mpPotion", Number(btn.dataset.buyMp))) renderRpgModalBody(); };
       });
       body.querySelectorAll("[data-buy-ss]").forEach((btn) => {
         btn.onclick = () => { if (buyAmmo("soulshot", Number(btn.dataset.buySs))) renderRpgModalBody(); }; // 정탄 개당 10 골드 (v0.227 공용 함수)
@@ -11096,15 +11089,7 @@ export function initMyWorld() {
         btn.onclick = () => { if (buyAmmo("arrow", Number(btn.dataset.buyArrow))) renderRpgModalBody(); }; // 화살 발당 10 골드
       });
 
-      $("buyGreenPotBtn").onclick = () => {
-        if (state.gpBalance < 800) return notifyError(`골드가 부족합니다! (필요: 800 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
-        state.gpBalance -= 800;
-        queueGpDelta(-800);
-        const tax = payLordTaxIfLandless(800, "shop_tax");
-        p.consumables.greenPotion = (p.consumables.greenPotion || 0) + 3;
-        renderRpgModalBody(); updateHUD(); saveLocal();
-        notifySpend(`🧪 초록 물약 +3개 구매 완료${tax.taxGp ? ` · 🏛️영주수수료 ${tax.taxGp}골드` : ""}`, 800, "buy");
-      };
+      $("buyGreenPotBtn").onclick = () => { if (buyShopPotion("greenPotion", 1)) renderRpgModalBody(); };
       $("buyHorseReinsBtn").onclick = () => {
         if (p.hasHorseReins) return;
         if (state.gpBalance < 12000) return notifyError(`골드가 부족합니다! (필요: 12,000 골드 / 보유: ${Math.floor(state.gpBalance).toLocaleString()} 골드)`);
