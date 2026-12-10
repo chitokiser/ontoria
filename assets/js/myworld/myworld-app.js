@@ -26,12 +26,13 @@ import {
   getCachedWaterPaths,
   findNearestWaterRoute,
   isPointInWater,
+  isPointOnWaterSurface,
   findSafeLandPoint,
   setTileTerrainOverride,
   getWaterDepthAt,
   WATER_DEPTH,
   setWaterDataStore
-} from "./tile-math.js?v=water2";
+} from "./tile-math.js?v=water3";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -3108,7 +3109,17 @@ export function initMyWorld() {
     // 유저가 강이나 호수 물 위에서 "접속"한 경우에만 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
     // v0.323 (적용자: Claude): 이동 중 강을 건널 때는 섬을 만들거나 성을 옮기지 않는다 (접속 직후 첫 판정 1회만)
     const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    if (playerTileKey === tileKey && (bootCheck || terr.waterIsland?.boot) && isPointInWater(paths, state.pos.lat, state.pos.lng, 45)) {
+    // v0.343: "물 위" 판정을 엄격하게 — 예전 판정(수면 꼭짓점 45m 안)은 연못·호수 옆 육지에서도 참이 돼
+    //         육지 수도에 인공 섬이 생기고 성·몬스터가 섬으로 끌려왔음
+    const onWater = playerTileKey === tileKey && isPointOnWaterSurface(paths, state.pos.lat, state.pos.lng, 12);
+    if (bootCheck && playerTileKey === tileKey && terr.waterIsland?.boot && !onWater) {
+      // 접속 위치가 물 위가 아니면 예전에 잘못 생긴 접속 섬을 치우고 성도 제자리로
+      delete terr.waterIsland;
+      delete terr.castleLat;
+      delete terr.castleLng;
+      renderTerritoryTile(tileKey);
+    }
+    if (onWater && (bootCheck || terr.waterIsland?.boot)) {
       if (!terr.waterIsland) {
         terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115, boot: true };
         terr.castleLat = state.pos.lat + 0.00032;
@@ -3118,23 +3129,31 @@ export function initMyWorld() {
       }
       // 섬 위로 몬스터 및 AI 수비대 배치
       const isl = terr.waterIsland;
-      state.monsters.forEach((m, i) => {
+      // v0.343: 예전에는 몬스터를 반지름 고정·각도 5개 자리에만 놓아 여러 마리가 한 자리에 겹쳤음
+      //         → 황금각 나선으로 섬 안에 고르게 흩뿌린다
+      const kxIsl = 111320 * Math.cos((isl.lat * Math.PI) / 180);
+      const spreadOnIsland = (k, minM, maxM) => {
+        const r = minM + (maxM - minM) * Math.sqrt(((k * 0.618034) % 1));
+        const ang = k * 2.39996;
+        return { lat: isl.lat + (Math.sin(ang) * r) / 111320, lng: isl.lng + (Math.cos(ang) * r) / kxIsl };
+      };
+      let mk_i = 0;
+      state.monsters.forEach((m) => {
         if (m.tileKey !== tileKey || m.dead) return;
         if (distMeters(m.lat, m.lng, isl.lat, isl.lng) > isl.radiusM - 15) {
-          const ang = (i * Math.PI * 2) / 5;
-          m.lat = isl.lat + Math.cos(ang) * 0.00055;
-          m.lng = isl.lng + Math.sin(ang) * 0.00055;
+          const p = spreadOnIsland(++mk_i, 30, Math.max(40, isl.radiusM - 20));
+          m.lat = p.lat; m.lng = p.lng;
           m.homeLat = m.lat; m.homeLng = m.lng;
           const mk = monsterMarkers.get(m.id);
           if (mk) mk.setLatLng([m.lat, m.lng]);
         }
       });
-      state.structures.forEach((s, i) => {
+      let st_i = 0;
+      state.structures.forEach((s) => {
         if (s.tileKey !== tileKey || s.type === "HARBOR") return;
         if (distMeters(s.lat, s.lng, isl.lat, isl.lng) > isl.radiusM - 10) {
-          const ang = (i * Math.PI * 2) / 6;
-          s.lat = isl.lat + Math.cos(ang) * 0.00045;
-          s.lng = isl.lng + Math.sin(ang) * 0.00045;
+          const p = spreadOnIsland(++st_i + 0.5, 20, Math.max(30, isl.radiusM - 15));
+          s.lat = p.lat; s.lng = p.lng;
           if (s.homeLat !== undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
         }
       });
@@ -3171,6 +3190,11 @@ export function initMyWorld() {
       if (m.tileKey !== tileKey || m.dead) return;
       if (isPointInWater(paths, m.lat, m.lng, 55)) {
         const safe = findSafeLandPoint(b, paths, m.lat, m.lng, 65);
+        // v0.343: 같은 육지 격자점으로 여러 마리가 모여 겹치지 않게 주변으로 살짝 흩뿌림 (물이 아닌 자리만)
+        for (let t = 0; t < 6; t++) {
+          const q = { lat: safe.lat + (Math.random() - 0.5) * 0.0005, lng: safe.lng + (Math.random() - 0.5) * 0.0006 };
+          if (!isPointInWater(paths, q.lat, q.lng, 55)) { safe.lat = q.lat; safe.lng = q.lng; break; }
+        }
         m.lat = safe.lat; m.lng = safe.lng;
         m.homeLat = safe.lat; m.homeLng = safe.lng;
         const mk = monsterMarkers.get(m.id);
