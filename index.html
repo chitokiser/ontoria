@@ -283,18 +283,31 @@
       </a>
 
       <ul class="nav-links" id="navLinks">
-        <li><a href="./games.html" class="nav-link-highlight">🎮 게임</a></li>
-        <li><a href="./tournaments.html">🏆 대회·잭팟</a></li>
-        <li><a href="./shop.html">🛒 아이템 상점</a></li>
-        <li><a href="#onut-bank">ONUT Bank</a></li>
-        <li><a href="#start-guide">🎯 시작·미션</a></li>
-        <li><a href="#calculator">USDT→GP 충전</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a href="#dao">커뮤니티 투표</a></li>
-        <li class="mobile-only-nav"><a href="./mypage.html" class="btn btn-cyan-outline btn-sm" style="width:100%;">👤
-            마이페이지</a></li>
-        <li class="mobile-only-nav"><a href="./tournaments.html" class="btn btn-gold btn-sm" style="width:100%;">🏆 주간
-            대회·잭팟</a></li>
+        <li class="nav-group">
+          <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="nav-group-games">게임 <span aria-hidden="true">⌄</span></button>
+          <div class="nav-group-menu" id="nav-group-games">
+            <a href="./myworld.html">마이월드</a>
+            <a href="./games.html" class="nav-link-highlight">게임 허브</a>
+            <a href="./tournaments.html">대회·잭팟</a>
+          </div>
+        </li>
+        <li class="nav-group">
+          <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="nav-group-economy">경제 <span aria-hidden="true">⌄</span></button>
+          <div class="nav-group-menu" id="nav-group-economy">
+            <a href="./shop.html">아이템 상점</a>
+            <a href="#onut-bank">ONUT Bank</a>
+            <a href="#calculator">USDT → GP 충전</a>
+          </div>
+        </li>
+        <li class="nav-group">
+          <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="nav-group-community">소통 <span aria-hidden="true">⌄</span></button>
+          <div class="nav-group-menu" id="nav-group-community">
+            <a href="#community">커뮤니티 게시판</a>
+            <a href="#dao">DAO 투표</a>
+            <a href="#start-guide">시작·미션</a>
+            <a href="#faq">FAQ</a>
+          </div>
+        </li>
       </ul>
 
       <div class="nav-actions">

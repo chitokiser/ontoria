@@ -1062,9 +1062,38 @@ function initMiscUI() {
     document.getElementById("navLinks").classList.toggle("mobile-open");
   });
 
+  const navGroups = document.querySelectorAll("#navLinks .nav-group");
+  const closeNavGroups = () => {
+    navGroups.forEach((group) => {
+      group.classList.remove("open");
+      group.querySelector(".nav-group-trigger")?.setAttribute("aria-expanded", "false");
+    });
+  };
+
+  document.querySelectorAll("#navLinks .nav-group-trigger").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      const group = button.closest(".nav-group");
+      if (!group) return;
+      const willOpen = !group.classList.contains("open");
+      closeNavGroups();
+      if (willOpen) {
+        group.classList.add("open");
+        button.setAttribute("aria-expanded", "true");
+      }
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest(".nav-group")) {
+      closeNavGroups();
+    }
+  });
+
   document.querySelectorAll("#navLinks a").forEach((a) => {
     a.addEventListener("click", () => {
       document.getElementById("navLinks").classList.remove("mobile-open");
+      closeNavGroups();
     });
   });
 
