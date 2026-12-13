@@ -11,6 +11,9 @@ export const ZONE_PUZZLE_POOLS = {
 };
 
 export const PUZZLE_TITLES = {
+  DRAGON_SUDOKU:      "드래곤 에그 스도쿠",
+  DRAGON_MINESWEEPER: "드래곤 지뢰찾기 (6×6)",
+  DRAGON_NONOGRAM:    "드래곤 네모네모 로직",
   CAULDRON_THERMAL:   "열전도 가마솥 평형",
   LIAR_STATUES:       "거짓말쟁이 용 석상 & 방위각",
   PRIME_GEARS:        "소수(Prime) 톱니바퀴 방정식",
@@ -23,6 +26,72 @@ export const PUZZLE_TITLES = {
   HEARTBEAT_MORSE:    "용의 심장 역순 모스부호",
   MAGIC_SQUARE_3X3:   "4원소 3×3 마방진 봉인"
 };
+
+const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
+// 스도쿠 심볼 9종: 7색 용의 알 + 고대 룬 문자 2종
+const SUDOKU_SYMBOLS = [
+  { id: 1, name: "보라", color: "#a855f7", img: `${SPRITE_BASE}egg_purple.png` },
+  { id: 2, name: "남색", color: "#6366f1", img: `${SPRITE_BASE}egg_indigo.png` },
+  { id: 3, name: "파랑", color: "#38bdf8", img: `${SPRITE_BASE}egg_blue.png` },
+  { id: 4, name: "초록", color: "#22c55e", img: `${SPRITE_BASE}egg_green.png` },
+  { id: 5, name: "노랑", color: "#eab308", img: `${SPRITE_BASE}egg_yellow.png` },
+  { id: 6, name: "주황", color: "#f97316", img: `${SPRITE_BASE}egg_orange.png` },
+  { id: 7, name: "빨강", color: "#ef4444", img: `${SPRITE_BASE}egg_red.png` },
+  { id: 8, name: "화염룬", color: "#fde047", text: "ᚺ" },
+  { id: 9, name: "용언룬", color: "#fca5a5", text: "ᛟ" }
+];
+
+// 4x4 (2x2), 6x6 (2x3), 9x9 (3x3) 랜덤 유효 스도쿠 생성기
+function generateSudokuBoard(size, boxR, boxC, blanksCount) {
+  // 패턴 기반 유효 스도쿠 생성 후 행/열 그룹 셔플 + 심볼 순열
+  const base = Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => ((boxC * (r % boxR) + Math.floor(r / boxR) + c) % size) + 1)
+  );
+  const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+  const rowBands = shuffle(Array.from({ length: size / boxR }, (_, i) => i));
+  const rows = [];
+  for (const b of rowBands) {
+    for (const r of shuffle(Array.from({ length: boxR }, (_, i) => b * boxR + i))) rows.push(r);
+  }
+  const colStacks = shuffle(Array.from({ length: size / boxC }, (_, i) => i));
+  const cols = [];
+  for (const s of colStacks) {
+    for (const c of shuffle(Array.from({ length: boxC }, (_, i) => s * boxC + i))) cols.push(c);
+  }
+  const symMap = shuffle(Array.from({ length: size }, (_, i) => i + 1));
+  const solution = rows.map((r) => cols.map((c) => symMap[base[r][c] - 1]));
+
+  // 빈칸 뚫기
+  const puzzle = solution.map((row) => [...row]);
+  const allCells = shuffle(Array.from({ length: size * size }, (_, idx) => [Math.floor(idx / size), idx % size]));
+  const blanks = [];
+  for (let i = 0; i < Math.min(blanksCount, allCells.length); i++) {
+    const [r, c] = allCells[i];
+    puzzle[r][c] = 0;
+    blanks.push([r, c]);
+  }
+  return { size, boxR, boxC, solution, puzzle, blanks };
+}
+
+// 5x5 네모네모 로직 패턴 풀 (용의 알 / 용의 눈 / 화염 / 왕관 / 방패)
+const NONOGRAM_PATTERNS = [
+  { name: "용의 알",   grid: [[0,1,1,1,0],[1,1,0,1,1],[1,0,1,0,1],[1,1,1,1,1],[0,1,1,1,0]] },
+  { name: "화염 불꽃", grid: [[0,0,1,0,0],[0,1,1,1,0],[1,1,0,1,1],[1,1,1,1,1],[0,1,1,1,0]] },
+  { name: "용왕의 관", grid: [[1,0,1,0,1],[1,1,1,1,1],[1,1,0,1,1],[1,1,1,1,1],[0,1,1,1,0]] },
+  { name: "용의 눈동자", grid: [[0,1,1,1,0],[1,0,1,0,1],[1,1,1,1,1],[1,0,1,0,1],[0,1,1,1,0]] },
+  { name: "드래곤 날개", grid: [[1,1,0,1,1],[1,1,1,1,1],[0,1,1,1,0],[0,0,1,0,0],[0,1,1,1,0]] }
+];
+
+function calcNonogramClues(line) {
+  const res = [];
+  let run = 0;
+  for (const v of line) {
+    if (v) run++;
+    else if (run > 0) { res.push(run); run = 0; }
+  }
+  if (run > 0) res.push(run);
+  return res.length ? res : [0];
+}
 
 function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
@@ -82,9 +151,101 @@ function buildValid5x5Tour() {
 // ---------- 1. Procedural Puzzle Instance Generator ----------
 export function generateFloorPuzzleInstance(floor, zone) {
   const pool = ZONE_PUZZLE_POOLS[zone] || ZONE_PUZZLE_POOLS[1];
-  // 12층은 반드시 용의 심장 모스부호(최종 보스방 탐욕의 시험 포함) 우선, 그 외 층은 풀에서 랜덤 출제
-  const puzzleId = floor === 12 ? "HEARTBEAT_MORSE" : pick(pool);
+  // 12층은 최종 보스방(용의 심장 모스부호 + 탐욕의 시험) 또는 9x9 스도쿠(50/50),
+  // 1~11층은 드래곤 에그 스도쿠(50%) · 지뢰찾기(15%) · 네모네모 로직(15%) · 구역 하드코어 추리(20%) 로테이션!
+  let puzzleId;
+  if (floor === 12) {
+    puzzleId = Math.random() < 0.5 ? "HEARTBEAT_MORSE" : "DRAGON_SUDOKU";
+  } else {
+    const roll = Math.random();
+    if (roll < 0.50) puzzleId = "DRAGON_SUDOKU";
+    else if (roll < 0.65) puzzleId = "DRAGON_MINESWEEPER";
+    else if (roll < 0.80) puzzleId = "DRAGON_NONOGRAM";
+    else puzzleId = pick(pool);
+  }
   const seed = randInt(10000, 99999);
+
+  if (puzzleId === "DRAGON_SUDOKU") {
+    const isEasy = floor <= 4;
+    const isMid = floor >= 5 && floor <= 8;
+    const size = isEasy ? 4 : isMid ? 6 : 9;
+    const boxR = isEasy ? 2 : isMid ? 2 : 3;
+    const boxC = isEasy ? 2 : isMid ? 3 : 3;
+    const blanksCount = isEasy ? (5 + floor) : isMid ? (12 + (floor - 4) * 2) : (28 + (floor - 8) * 4);
+    const board = generateSudokuBoard(size, boxR, boxC, blanksCount);
+    // 1티어(빈칸 1칸), 2티어(가장 빈칸 많은 가로줄), 3티어(가장 빈칸 많은 박스) 미리 계산
+    const firstBlank = board.blanks[0] || [0, 0];
+    const fbSym = SUDOKU_SYMBOLS[board.solution[firstBlank[0]][firstBlank[1]] - 1];
+    let bestRow = 0, bestRowCnt = -1;
+    for (let r = 0; r < size; r++) {
+      const cnt = board.puzzle[r].filter((v) => v === 0).length;
+      if (cnt > bestRowCnt) { bestRowCnt = cnt; bestRow = r; }
+    }
+    let bestBox = [0, 0], bestBoxCnt = -1;
+    for (let br = 0; br < size / boxR; br++) {
+      for (let bc = 0; bc < size / boxC; bc++) {
+        let cnt = 0;
+        for (let r = br * boxR; r < (br + 1) * boxR; r++) {
+          for (let c = bc * boxC; c < (bc + 1) * boxC; c++) if (board.puzzle[r][c] === 0) cnt++;
+        }
+        if (cnt > bestBoxCnt) { bestBoxCnt = cnt; bestBox = [br, bc]; }
+      }
+    }
+    return {
+      floor, zone, puzzleId, seed,
+      title: `드래곤 에그 스도쿠 (${size}×${size})`,
+      data: { ...board, firstBlank, bestRow, bestBox },
+      hints: {
+        tier1: `(${firstBlank[0] + 1}행 ${firstBlank[1] + 1}열)에는 [${fbSym?.name}] 알이 들어갑니다! (보드에 자동 채움)`,
+        tier2: `${bestRow + 1}번째 가로줄 전체 정답 해독 완료! (보드에 자동 채움)`,
+        tier3: `(${bestBox[0] + 1}, ${bestBox[1] + 1}) 박스 구역 전체 정답 해독 완료! (보드에 자동 채움)`
+      }
+    };
+  }
+
+  if (puzzleId === "DRAGON_MINESWEEPER") {
+    const size = 6;
+    const mineCount = floor <= 4 ? 6 : floor <= 8 ? 7 : 8;
+    const mines = new Set();
+    while (mines.size < mineCount) mines.add(`${randInt(0, size - 1)},${randInt(0, size - 1)}`);
+    const mineList = [...mines].map((k) => k.split(",").map(Number));
+    const counts = Array.from({ length: size }, (_, r) =>
+      Array.from({ length: size }, (_, c) => {
+        if (mines.has(`${r},${c}`)) return -1;
+        let cnt = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (mines.has(`${r + dr},${c + dc}`)) cnt++;
+        }
+        return cnt;
+      })
+    );
+    return {
+      floor, zone, puzzleId, seed,
+      title: `드래곤 지뢰찾기 (6×6 · 화염 알 ${mineCount}개)`,
+      data: { size, mineCount, mineList, counts },
+      hints: {
+        tier1: `화염 지뢰 1곳 위치 탐지 완료! (🚩 자동 표시)`,
+        tier2: `화염 지뢰 2곳 위치 탐지 완료! (🚩 자동 표시)`,
+        tier3: `화염 지뢰 3곳 위치 탐지 완료! (🚩 자동 표시)`
+      }
+    };
+  }
+
+  if (puzzleId === "DRAGON_NONOGRAM") {
+    const pat = pick(NONOGRAM_PATTERNS);
+    const rowClues = pat.grid.map((row) => calcNonogramClues(row));
+    const colClues = Array.from({ length: 5 }, (_, c) => calcNonogramClues(pat.grid.map((row) => row[c])));
+    return {
+      floor, zone, puzzleId, seed,
+      title: `드래곤 네모네모 로직 (5×5)`,
+      data: { patternName: pat.name, grid: pat.grid, rowClues, colClues },
+      hints: {
+        tier1: `1번째 가로줄 정답 배열 자동 해독 완료!`,
+        tier2: `1~2번째 가로줄 정답 배열 자동 해독 완료!`,
+        tier3: `1~3번째 가로줄 정답 배열 자동 해독 완료!`
+      }
+    };
+  }
 
   if (puzzleId === "CAULDRON_THERMAL") {
     // 역산: 목표 온도에서 3~4회 알 투입 효과를 역으로 빼서 초기 온도 생성 (100% 해 존재!)
@@ -360,18 +521,269 @@ export function generateFloorPuzzleInstance(floor, zone) {
 export function renderHardcorePuzzleModal({
   inst, unlockedTier, dlState,
   openModal, closeModal, showBanner, playTone,
-  onSolved, onPenaltyHp, onGreedTrapFail
+  onSolved, onPenaltyHp, onGreedTrapFail, onSudokuWrongRespawn
 }) {
   const { puzzleId, data, hints, floor, title } = inst;
 
   const hintBannerHtml = `
     <div class="dl-tip-list" style="margin-bottom:12px;">
       <b>📜 해독된 고대 힌트 문서 (현재 해금: ${unlockedTier}/3단계)</b><br/>
-      ${unlockedTier >= 1 ? `<div>📄 <b>[찢어진 양피지]</b> ${hints.tier1}</div>` : `<div style="opacity:0.55;">🔒 [찢어진 양피지] 이 층 몬스터 3~5마리 처치 시 해금</div>`}
-      ${unlockedTier >= 2 ? `<div>📘 <b>[봉인된 연구일지]</b> ${hints.tier2}</div>` : `<div style="opacity:0.55;">🔒 [봉인된 연구일지] 이 층 몬스터 10마리 누적 처치 시 해금</div>`}
-      ${unlockedTier >= 3 ? `<div>📕 <b>[고대 용언 해독서]</b> ${hints.tier3}</div>` : `<div style="opacity:0.55;">🔒 [고대 용언 해독서] 보스 처치 또는 25마리 누적 처치 시 해금</div>`}
+      ${unlockedTier >= 1 ? `<div>📄 <b>[찢어진 룬 쪽지]</b> ${hints.tier1}</div>` : `<div style="opacity:0.55;">🔒 [찢어진 룬 쪽지] 이 층 몬스터 2~3마리 처치 시 해금</div>`}
+      ${unlockedTier >= 2 ? `<div>📘 <b>[불탄 정찰 일지]</b> ${hints.tier2}</div>` : `<div style="opacity:0.55;">🔒 [불탄 정찰 일지] 이 층 몬스터 7마리 누적 처치 시 해금</div>`}
+      ${unlockedTier >= 3 ? `<div>📕 <b>[용언 해독 석판]</b> ${hints.tier3}</div>` : `<div style="opacity:0.55;">🔒 [용언 해독 석판] 보스 처치 또는 15마리 누적 처치 시 해금</div>`}
     </div>
   `;
+
+  // 0A. 드래곤 에그 스도쿠 (4x4 / 6x6 / 9x9)
+  if (puzzleId === "DRAGON_SUDOKU") {
+    const { size, boxR, boxC, solution, puzzle, firstBlank, bestRow, bestBox } = data;
+    // 현재 보드 (힌트 문서 자동 채움 반영!)
+    const cur = puzzle.map((row) => [...row]);
+    const fixed = puzzle.map((row) => row.map((v) => v !== 0));
+    if (unlockedTier >= 1 && firstBlank) {
+      cur[firstBlank[0]][firstBlank[1]] = solution[firstBlank[0]][firstBlank[1]];
+      fixed[firstBlank[0]][firstBlank[1]] = true;
+    }
+    if (unlockedTier >= 2) {
+      for (let c = 0; c < size; c++) { cur[bestRow][c] = solution[bestRow][c]; fixed[bestRow][c] = true; }
+    }
+    if (unlockedTier >= 3 && bestBox) {
+      const [br, bc] = bestBox;
+      for (let r = br * boxR; r < (br + 1) * boxR; r++) {
+        for (let c = bc * boxC; c < (bc + 1) * boxC; c++) {
+          cur[r][c] = solution[r][c]; fixed[r][c] = true;
+        }
+      }
+    }
+    let selectedSym = 1;
+    const cellPx = size === 9 ? 42 : size === 6 ? 54 : 66;
+    const symHtml = (val) => {
+      if (!val) return "";
+      const s = SUDOKU_SYMBOLS[val - 1];
+      if (!s) return String(val);
+      if (s.img) return `<img src="${s.img}" alt="${s.name}" style="width:${Math.round(cellPx * 0.68)}px;height:${Math.round(cellPx * 0.68)}px;object-fit:contain;pointer-events:none;" />`;
+      return `<span style="font-size:${Math.round(cellPx * 0.5)}px;color:${s.color};font-weight:900;">${s.text}</span>`;
+    };
+
+    const box = openModal(`
+      <div class="dl-modal-head">
+        <h3>🥚 ${floor}F · ${title}</h3>
+        <button type="button" class="dl-close-btn" data-dl-close>✕</button>
+      </div>
+      ${hintBannerHtml}
+      <div class="dl-puzzle-box" style="text-align:center;">
+        <p style="margin:0 0 8px;font-size:12px;color:#fed7aa;">
+          가로줄·세로줄·<b>${boxR}×${boxC} 구역</b>에 같은 용의 알이 겹치지 않게 봉인석 마킹으로 배치하세요! (인벤토리 알 소모 없음 · 오답 시 함정 발동)
+        </p>
+        <div id="dlSdkPalette" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;"></div>
+        <div id="dlSdkGrid" style="display:grid;grid-template-columns:repeat(${size},${cellPx}px);gap:2px;justify-content:center;margin-bottom:12px;"></div>
+        <div style="display:flex;gap:8px;justify-content:center;">
+          <button type="button" class="dl-btn dl-btn-gold" id="dlSdkSubmit">🔓 스도쿠 봉인 해제 검증</button>
+        </div>
+      </div>
+    `);
+
+    const renderPalette = () => {
+      const pal = box.querySelector("#dlSdkPalette");
+      pal.innerHTML = Array.from({ length: size }, (_, i) => i + 1).map((id) => {
+        const s = SUDOKU_SYMBOLS[id - 1];
+        return `<button type="button" class="dl-rune-btn ${selectedSym === id ? "active" : ""}" data-sym="${id}" style="min-width:46px;height:46px;padding:2px;display:grid;place-items:center;" title="${s.name}">${symHtml(id)}</button>`;
+      }).join("") + `<button type="button" class="dl-rune-btn ${selectedSym === 0 ? "active" : ""}" data-sym="0" style="min-width:46px;height:46px;font-size:12px;">지우기</button>`;
+      pal.querySelectorAll("[data-sym]").forEach((b) => {
+        b.addEventListener("click", () => { selectedSym = Number(b.dataset.sym); renderPalette(); });
+      });
+    };
+
+    const renderGrid = () => {
+      const grid = box.querySelector("#dlSdkGrid");
+      grid.innerHTML = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const isFix = fixed[r][c];
+          const bRight = (c + 1) % boxC === 0 && c < size - 1 ? "3px solid #f97316" : "1px solid rgba(255,255,255,0.16)";
+          const bBottom = (r + 1) % boxR === 0 && r < size - 1 ? "3px solid #f97316" : "1px solid rgba(255,255,255,0.16)";
+          const b = document.createElement("button");
+          b.type = "button";
+          b.style.cssText = `width:${cellPx}px;height:${cellPx}px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,0.16);border-right:${bRight};border-bottom:${bBottom};border-radius:6px;background:${isFix ? "rgba(251,146,60,0.2)" : "rgba(18,8,8,0.85)"};cursor:${isFix ? "default" : "pointer"};`;
+          b.innerHTML = symHtml(cur[r][c]);
+          if (!isFix) {
+            b.addEventListener("click", () => {
+              cur[r][c] = selectedSym;
+              playTone?.(420 + selectedSym * 35, 0.05, "sine", 0.07);
+              renderGrid();
+            });
+          }
+          grid.appendChild(b);
+        }
+      }
+    };
+    renderPalette();
+    renderGrid();
+
+    box.querySelector("#dlSdkSubmit").addEventListener("click", () => {
+      // 모든 칸이 채워졌고, 각 행/열/박스에 1..size가 중복 없이 들어가면 정답!
+      let valid = true;
+      for (let r = 0; r < size; r++) {
+        if (new Set(cur[r]).size !== size || cur[r].includes(0)) valid = false;
+      }
+      for (let c = 0; c < size; c++) {
+        const col = cur.map((row) => row[c]);
+        if (new Set(col).size !== size) valid = false;
+      }
+      for (let br = 0; br < size / boxR; br++) {
+        for (let bc = 0; bc < size / boxC; bc++) {
+          const vals = [];
+          for (let r = br * boxR; r < (br + 1) * boxR; r++) {
+            for (let c = bc * boxC; c < (bc + 1) * boxC; c++) vals.push(cur[r][c]);
+          }
+          if (new Set(vals).size !== size) valid = false;
+        }
+      }
+      if (valid) {
+        onSolved(floor, `🥚 ${size}×${size} 드래곤 에그 스도쿠 완벽 해독!`);
+      } else {
+        onPenaltyHp?.(0.2, "💥 스도쿠 오답! 함정이 발동해 체력 20% 감소 & 수호 몬스터가 리젠되었습니다!");
+        onSudokuWrongRespawn?.();
+      }
+    });
+    return;
+  }
+
+  // 0B. 드래곤 지뢰찾기 (6x6)
+  if (puzzleId === "DRAGON_MINESWEEPER") {
+    const { size, mineCount, mineList, counts } = data;
+    const revealed = Array.from({ length: size }, () => Array(size).fill(false));
+    const flagged = Array.from({ length: size }, () => Array(size).fill(false));
+    // 사냥 힌트 티어만큼 지뢰 1~3곳 자동 깃발 표시!
+    for (let i = 0; i < Math.min(unlockedTier, mineList.length); i++) {
+      flagged[mineList[i][0]][mineList[i][1]] = true;
+    }
+    let flagMode = false;
+    const safeTotal = size * size - mineCount;
+    const box = openModal(`
+      <div class="dl-modal-head">
+        <h3>💣 ${floor}F · ${title}</h3>
+        <button type="button" class="dl-close-btn" data-dl-close>✕</button>
+      </div>
+      ${hintBannerHtml}
+      <div class="dl-puzzle-box" style="text-align:center;">
+        <p style="margin:0 0 8px;font-size:12px;color:#fed7aa;">
+          숫자 주변 8칸의 폭발 화염 알(지뢰 ${mineCount}개)을 피해 안전한 ${safeTotal}칸을 모두 여세요! (우클릭 또는 깃발 모드로 🚩 표시)
+        </p>
+        <div style="margin-bottom:8px;">
+          <button type="button" class="dl-btn" id="dlMsModeBtn">🔍 현재 모드: 안전 칸 열기</button>
+          <span id="dlMsProg" style="margin-left:10px;font-size:12px;color:#fde047;">열린 칸: 0 / ${safeTotal}</span>
+        </div>
+        <div id="dlMineGrid" style="display:grid;grid-template-columns:repeat(6,50px);gap:4px;justify-content:center;"></div>
+      </div>
+    `);
+    const floodOpen = (r, c) => {
+      if (r < 0 || r >= size || c < 0 || c >= size || revealed[r][c] || flagged[r][c]) return;
+      revealed[r][c] = true;
+      if (counts[r][c] === 0) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) floodOpen(r + dr, c + dc);
+      }
+    };
+    const renderMine = () => {
+      let opened = 0;
+      const grid = box.querySelector("#dlMineGrid");
+      grid.innerHTML = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (revealed[r][c]) opened++;
+          const b = document.createElement("button");
+          b.type = "button";
+          const rev = revealed[r][c];
+          const flg = flagged[r][c];
+          b.style.cssText = `width:50px;height:48px;border-radius:8px;font-size:16px;font-weight:900;border:1px solid ${rev ? "rgba(74,222,128,0.45)" : "rgba(251,146,60,0.45)"};background:${rev ? "rgba(34,197,94,0.18)" : flg ? "rgba(239,68,68,0.25)" : "rgba(68,24,14,0.72)"};color:${rev ? "#fef08a" : "#fff"};cursor:pointer;`;
+          b.textContent = rev ? (counts[r][c] === 0 ? "" : String(counts[r][c])) : flg ? "🚩" : "";
+          b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!rev) { flagged[r][c] = !flagged[r][c]; renderMine(); } });
+          b.addEventListener("click", () => {
+            if (rev) return;
+            if (flagMode) { flagged[r][c] = !flagged[r][c]; renderMine(); return; }
+            if (flg) return;
+            if (counts[r][c] === -1) {
+              onPenaltyHp?.(0.25, "💥 폭발 화염 알을 밟았습니다! (체력 25% 피해 & 보드 초기화)");
+              for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) revealed[rr][cc] = false;
+              renderMine();
+              return;
+            }
+            floodOpen(r, c);
+            playTone?.(520, 0.05, "sine", 0.08);
+            renderMine();
+          });
+          grid.appendChild(b);
+        }
+      }
+      box.querySelector("#dlMsProg").textContent = `열린 칸: ${opened} / ${safeTotal}`;
+      if (opened >= safeTotal) onSolved(floor, "💣 드래곤 지뢰찾기 완벽 돌파!");
+    };
+    box.querySelector("#dlMsModeBtn").addEventListener("click", (e) => {
+      flagMode = !flagMode;
+      e.target.textContent = flagMode ? "🚩 현재 모드: 지뢰 깃발 표시" : "🔍 현재 모드: 안전 칸 열기";
+    });
+    renderMine();
+    return;
+  }
+
+  // 0C. 드래곤 네모네모 로직 (5x5 Nonogram)
+  if (puzzleId === "DRAGON_NONOGRAM") {
+    const { patternName, grid: ans, rowClues, colClues } = data;
+    const cur = Array.from({ length: 5 }, (_, r) =>
+      r < unlockedTier ? [...ans[r]] : [0, 0, 0, 0, 0]
+    );
+    const box = openModal(`
+      <div class="dl-modal-head">
+        <h3>🖼️ ${floor}F · ${title}</h3>
+        <button type="button" class="dl-close-btn" data-dl-close>✕</button>
+      </div>
+      ${hintBannerHtml}
+      <div class="dl-puzzle-box" style="text-align:center;">
+        <p style="margin:0 0 10px;font-size:12px;color:#fed7aa;">
+          가로·세로 숫자 힌트에 맞춰 용의 알을 배치해 숨겨진 고대 문양을 완성하세요! (힌트 문서 티어만큼 윗줄 자동 완성)
+        </p>
+        <div id="dlNonoWrap" style="display:inline-grid;grid-template-columns:68px repeat(5,48px);gap:4px;align-items:center;justify-items:center;margin-bottom:12px;"></div>
+        <div><button type="button" class="dl-btn dl-btn-gold" id="dlNonoSubmit">🔓 문양 완성 검증</button></div>
+      </div>
+    `);
+    const renderNono = () => {
+      const wrap = box.querySelector("#dlNonoWrap");
+      wrap.innerHTML = "";
+      wrap.appendChild(document.createElement("div"));
+      for (let c = 0; c < 5; c++) {
+        const ch = document.createElement("div");
+        ch.style.cssText = "font-size:12px;font-weight:900;color:#fde047;line-height:1.25;";
+        ch.innerHTML = colClues[c].join("<br/>");
+        wrap.appendChild(ch);
+      }
+      for (let r = 0; r < 5; r++) {
+        const rh = document.createElement("div");
+        rh.style.cssText = "font-size:12px;font-weight:900;color:#fdba74;text-align:right;width:100%;padding-right:6px;";
+        rh.textContent = rowClues[r].join(" ");
+        wrap.appendChild(rh);
+        for (let c = 0; c < 5; c++) {
+          const on = cur[r][c] === 1;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.style.cssText = `width:48px;height:48px;border-radius:8px;border:1px solid ${on ? "#fde047" : "rgba(255,255,255,0.2)"};background:${on ? "rgba(249,115,22,0.55)" : "rgba(18,8,8,0.8)"};cursor:pointer;display:grid;place-items:center;`;
+          b.innerHTML = on ? `<img src="${SPRITE_BASE}egg_red.png" style="width:32px;height:32px;object-fit:contain;" />` : "";
+          b.addEventListener("click", () => {
+            cur[r][c] = on ? 0 : 1;
+            playTone?.(on ? 320 : 520, 0.05, "sine", 0.07);
+            renderNono();
+          });
+          wrap.appendChild(b);
+        }
+      }
+    };
+    renderNono();
+    box.querySelector("#dlNonoSubmit").addEventListener("click", () => {
+      const ok = cur.every((row, r) => row.every((v, c) => v === ans[r][c]));
+      if (ok) onSolved(floor, `🖼️ 네모네모 로직 [${patternName}] 문양 완성!`);
+      else onPenaltyHp?.(0.18, "⚠️ 문양 배열이 숫자 힌트와 일치하지 않습니다! (체력 18% 피해)");
+    });
+    return;
+  }
 
   // 1. 열전도 가마솥 평형
   if (puzzleId === "CAULDRON_THERMAL") {

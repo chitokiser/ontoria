@@ -5,7 +5,7 @@
 // + 11종 절차적 하드코어 방탈출 퍼즐 & 3티어 고대 힌트 문서 드롭 시스템
 // ============================================================================
 
-import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.392";
+import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.393";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -537,7 +537,7 @@ export function initDragonLair(ctx) {
       goalEl.textContent = `${cfg.zoneName} · 🎲 ${pName}`;
       missionEl.innerHTML = puzzleSolved
         ? `<b>✅ ${currentFloor}F 봉인 해제 완료!</b><br/>처치 ${kills}마리 · 힌트 ${hTier}/3단계<br/>상단 게이트로 ${currentFloor < 12 ? `${currentFloor + 1}층 진입` : "입구 귀환"}!`
-        : `<b>🧩 ${pName}</b><br/>남은 몬스터: ${alive} · 누적처치: ${kills}<br/>📜 힌트 문서: <b>${hTier}/3단계</b> (5/10/25킬 해금)`;
+        : `<b>🧩 ${pName}</b><br/>남은 몬스터: ${alive} · 누적처치: ${kills}<br/>📜 힌트 문서: <b>${hTier}/3단계</b> (3/7/15킬 해금)`;
       if (puzzleSolved) {
         actionBtn.textContent = currentFloor < 12 ? `🚪 ${currentFloor + 1}층으로 이동` : "🌀 입구(0F) 귀환 포탈";
         actionBtn.disabled = false;
@@ -654,6 +654,9 @@ export function initDragonLair(ctx) {
         playTone?.(110, 0.35, "sawtooth", 0.14);
         showBanner("💀 함정 발동! 가짜 황금 알에 욕심을 부려 방이 봉쇄되고 1층으로 추락했습니다!", 4500);
         loadFloor(1);
+      },
+      onSudokuWrongRespawn: () => {
+        spawnFloorWave(cfg.floor);
       }
     });
   }
@@ -994,19 +997,19 @@ export function initDragonLair(ctx) {
       dl.eggs[eggId] = (dl.eggs[eggId] || 0) + dropQty;
       const eggInfo = DRAGON_EGGS.find((e) => e.id === eggId);
 
-      // 몬스터 사냥 연계: [고대 힌트 문서] 3티어 드롭 (3~5킬 양피지 / 10킬 연구일지 / 25킬·보스 해독서)
+      // 몬스터 사냥 연계: [고대 힌트 문서] 3티어 드롭 (2~3킬 룬 쪽지 / 7킬 정찰 일지 / 15킬·보스 해독 석판)
       const fk = (dl.floorKills[currentFloor] || 0) + 1;
       dl.floorKills[currentFloor] = fk;
       const prevTier = dl.floorHintTier[currentFloor] || 0;
       let nextTier = prevTier;
-      if (prevTier < 3 && (m.isBoss || fk >= 25)) nextTier = 3;
-      else if (prevTier < 2 && fk >= 10) nextTier = 2;
-      else if (prevTier < 1 && (fk >= 5 || (fk >= 3 && fk % 3 === 0 && Math.random() < 0.6))) nextTier = 1;
+      if (prevTier < 3 && (m.isBoss || fk >= 15)) nextTier = 3;
+      else if (prevTier < 2 && fk >= 7) nextTier = 2;
+      else if (prevTier < 1 && (fk >= 3 || (fk >= 2 && Math.random() < 0.6))) nextTier = 1;
       if (nextTier > prevTier) {
         dl.floorHintTier[currentFloor] = nextTier;
-        const docName = nextTier === 3 ? "📕 [고대 용언 해독서]" : nextTier === 2 ? "📘 [봉인된 연구일지]" : "📄 [찢어진 양피지]";
+        const docName = nextTier === 3 ? "📕 [용언 해독 석판]" : nextTier === 2 ? "📘 [불탄 정찰 일지]" : "📄 [찢어진 룬 쪽지]";
         addFloat(m.x, m.y - 74, `📜 ${docName} 획득!`, "#38bdf8");
-        showBanner(`📜 ${currentFloor}F 힌트 문서 ${docName} 획득! 퍼즐 창에서 해독된 단서를 확인하세요!`, 3600);
+        showBanner(`📜 ${currentFloor}F 힌트 문서 ${docName} 획득! 퍼즐 보드에 정답 단서가 자동 해독됩니다!`, 3600);
       }
 
       creditGp?.(m.gold, "dragon_lair_kill", `용의 둥지 ${m.name} 처치`);
