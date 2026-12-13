@@ -1006,6 +1006,184 @@
     .wm-name-plate.t11 { border-color: #f97316; color: #fed7aa; }
     .wm-name-plate.t12 { border-color: #f43f5e; color: #fef08a; box-shadow: 0 0 8px rgba(244,63,94,0.8); }
 
+    /* ================================================================
+       🌑 다크 판타지 몬스터 · 필드 오브젝트 비주얼 (v0.346)
+       1) 접지 그림자 + AO  2) 색보정 + 림 라이트  3) Idle 호흡/부유 + 속성 파티클  4) 메탈 글래스 네임플레이트
+       ================================================================ */
+    .wm-unit {
+      --aura: 148, 163, 184;                /* 밴드/속성별 오라 RGB */
+      --rim: 165, 190, 255;                 /* 달빛 림 라이트 */
+      position: relative; width: var(--sz); height: var(--sz);
+      isolation: isolate;
+    }
+    .wm-unit.band-gold    { --aura: 201, 162, 82; }
+    .wm-unit.band-crimson { --aura: 178, 34, 58; --rim: 186, 160, 255; }
+    .wm-unit.elem-frost   { --aura: 120, 186, 255; --rim: 190, 225, 255; }
+    .wm-unit.elem-shadow  { --aura: 128, 84, 214; --rim: 176, 150, 255; }
+    .wm-unit.elem-ember   { --aura: 230, 96, 38; }
+    .wm-unit.elem-feather { --aura: 196, 206, 226; }
+
+    /* --- 1. 접지: 바닥 레이어 (데칼 + 컨택트 섀도 + AO) --- */
+    .wm-ground { position: absolute; left: 50%; bottom: calc(var(--sz) * 0.05); width: 0; height: 0; z-index: 0; pointer-events: none; perspective: 240px; }
+    .wm-contact {
+      position: absolute; left: 50%; top: 0;
+      width: calc(var(--sz) * 0.66); height: calc(var(--sz) * 0.17);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      /* 진한 코어(접촉) → 넓은 AO 그라데이션 */
+      background: radial-gradient(closest-side, rgba(2,4,10,0.78) 0%, rgba(2,4,10,0.55) 38%, rgba(4,8,18,0.22) 70%, rgba(4,8,18,0) 100%);
+      animation: wmShadowBreath 3.2s ease-in-out infinite; animation-delay: var(--ph, 0s);
+    }
+    .wm-contact::after {                   /* 넓고 옅은 환경 차폐 */
+      content: ""; position: absolute; inset: -60% -35%; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(3,6,14,0.32), rgba(3,6,14,0) 100%);
+    }
+    .wm-decal {
+      position: absolute; left: 50%; top: 0;
+      width: calc(var(--sz) * 1.05); height: calc(var(--sz) * 1.05);
+      margin: calc(var(--sz) * -0.525) 0 0 calc(var(--sz) * -0.525);
+      border-radius: 50%; transform: rotateX(74deg); transform-style: preserve-3d;
+      opacity: 0;
+    }
+    /* T4~T8: 은은한 마법진 링 */
+    .ground-ring .wm-decal {
+      opacity: 0.62;
+      border: 1px solid rgba(var(--aura), 0.55);
+      background:
+        radial-gradient(closest-side, rgba(var(--aura), 0) 62%, rgba(var(--aura), 0.22) 78%, rgba(var(--aura), 0) 92%),
+        repeating-conic-gradient(rgba(var(--aura), 0.38) 0deg 2deg, transparent 2deg 30deg);
+      -webkit-mask: radial-gradient(closest-side, transparent 66%, #000 70%, #000 100%);
+              mask: radial-gradient(closest-side, transparent 66%, #000 70%, #000 100%);
+      box-shadow: 0 0 10px rgba(var(--aura), 0.35);
+      animation: wmRingPulse 3.6s ease-in-out infinite; animation-delay: var(--ph, 0s);
+    }
+    /* T9~T11: 지면 균열 데칼 + 링 */
+    .ground-crack .wm-decal {
+      opacity: 0.85;
+      width: calc(var(--sz) * 1.2); height: calc(var(--sz) * 1.2);
+      margin: calc(var(--sz) * -0.6) 0 0 calc(var(--sz) * -0.6);
+      background:
+        radial-gradient(closest-side, rgba(var(--aura), 0.28) 0%, rgba(var(--aura), 0.08) 40%, transparent 72%),
+        repeating-conic-gradient(from 7deg, rgba(8,10,16,0.9) 0deg 1.4deg, transparent 1.4deg 23deg, rgba(var(--aura),0.45) 23deg 24deg, transparent 24deg 47deg);
+      -webkit-mask: radial-gradient(closest-side, #000 18%, rgba(0,0,0,0.75) 55%, transparent 100%);
+              mask: radial-gradient(closest-side, #000 18%, rgba(0,0,0,0.75) 55%, transparent 100%);
+      animation: wmCrackGlow 2.8s ease-in-out infinite; animation-delay: var(--ph, 0s);
+    }
+    /* T12: 회전하는 룬 마법진 + 균열 */
+    .ground-rune .wm-decal {
+      opacity: 0.72;
+      width: calc(var(--sz) * 1.12); height: calc(var(--sz) * 1.12);
+      margin: calc(var(--sz) * -0.56) 0 0 calc(var(--sz) * -0.56);
+      border: 1.5px solid rgba(var(--aura), 0.7);
+      background:
+        radial-gradient(closest-side, transparent 47%, rgba(var(--aura),0.65) 49%, transparent 52%, transparent 70%, rgba(var(--aura),0.5) 72%, transparent 75%),
+        repeating-conic-gradient(rgba(var(--aura),0.55) 0deg 3deg, transparent 3deg 15deg),
+        radial-gradient(closest-side, rgba(var(--aura),0.3), transparent 60%);
+      -webkit-mask: radial-gradient(closest-side, #000 40%, transparent 45%, transparent 68%, #000 70%);
+              mask: radial-gradient(closest-side, #000 40%, transparent 45%, transparent 68%, #000 70%);
+      box-shadow: 0 0 10px rgba(var(--aura), 0.45), inset 0 0 8px rgba(var(--aura), 0.35);
+      animation: wmRuneSpin 16s linear infinite;
+    }
+    @keyframes wmShadowBreath { 0%,100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 50% { transform: translate(-50%,-50%) scale(0.9); opacity: 0.82; } }
+    @keyframes wmRingPulse    { 0%,100% { opacity: 0.45; } 50% { opacity: 0.72; } }
+    @keyframes wmCrackGlow    { 0%,100% { opacity: 0.8; filter: brightness(0.9); } 50% { opacity: 0.95; filter: brightness(1.25); } }
+    @keyframes wmRuneSpin     { from { transform: rotateX(74deg) rotateZ(0deg); } to { transform: rotateX(74deg) rotateZ(360deg); } }
+
+    /* --- 2. 색보정(채도↓ 대비↑) + 달빛 림 라이트 --- */
+    .wm-unit-body { position: relative; z-index: 1; width: 100%; height: 100%; transform-origin: 50% 100%;
+      animation: wmIdleHover 3.2s ease-in-out infinite; animation-delay: var(--ph, 0s); }
+    .wm-unit .wm-sprite-img:not(.gold-goblin):not(.treasure-cart) {
+      filter:
+        saturate(0.82) contrast(1.15) brightness(0.93)
+        drop-shadow(0 -1px 0 rgba(var(--rim), 0.55))
+        drop-shadow(-1px 0 0 rgba(var(--rim), 0.22))
+        drop-shadow(0 0 3px rgba(var(--rim), 0.22));
+    }
+    .wm-unit.band-crimson .wm-sprite-img:not(.gold-goblin):not(.treasure-cart) {
+      filter:
+        saturate(0.8) contrast(1.18) brightness(0.92)
+        drop-shadow(0 -1px 0 rgba(var(--rim), 0.6))
+        drop-shadow(0 0 4px rgba(var(--aura), 0.45));
+    }
+    /* 기존 호흡 애니메이션은 몸통 래퍼로 옮김 (스프라이트 좌우 반전 transform 과 충돌 방지) */
+    .wm-unit .wm-sprite-img.alive-breathe:not(.gold-goblin) { animation: none; }
+    @keyframes wmIdleHover {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50%      { transform: translateY(calc(var(--sz) * -0.035)) scale(1.012, 0.985); }
+    }
+
+    /* --- 3. 속성 파티클 (T9+) : transform/opacity 만 사용 --- */
+    .wm-vfx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .wm-vfx i {
+      position: absolute; left: calc(18% + var(--i) * 10.5%); bottom: 12%;
+      width: 3px; height: 3px; border-radius: 50%; opacity: 0;
+      animation: wmRise 2.6s ease-out infinite;
+      animation-delay: calc(var(--i) * -0.37s + var(--ph, 0s));
+    }
+    .wm-vfx i:nth-child(odd) { animation-duration: 3.1s; }
+    .vfx-ember i  { background: #ffb257; box-shadow: 0 0 4px 1px rgba(255,120,30,0.85); }
+    .vfx-frost i  { background: #e0f2ff; box-shadow: 0 0 4px 1px rgba(125,195,255,0.85); width: 2.5px; height: 2.5px; animation-name: wmDrift; }
+    .vfx-shadow i { width: calc(var(--sz) * 0.2); height: calc(var(--sz) * 0.2); left: calc(10% + var(--i) * 10%);
+                    background: radial-gradient(closest-side, rgba(40,16,70,0.55), rgba(40,16,70,0)); box-shadow: none;
+                    animation-name: wmSmoke; animation-duration: 3.8s; }
+    .vfx-feather i { width: 2px; height: 7px; border-radius: 2px 2px 50% 50%; background: linear-gradient(#e7ecf5, #8592ab);
+                     box-shadow: 0 0 2px rgba(220,228,245,0.6); animation-name: wmFeather; animation-duration: 3.4s; }
+    @keyframes wmRise    { 0% { opacity: 0; transform: translate(0,0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, calc(var(--sz) * -0.85)) scale(0.4); } }
+    @keyframes wmDrift   { 0% { opacity: 0; transform: translate(0, calc(var(--sz) * -0.7)); } 20% { opacity: 0.95; } 100% { opacity: 0; transform: translate(-6px, 0) rotate(120deg); } }
+    @keyframes wmSmoke   { 0% { opacity: 0; transform: translate(0,0) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-3px, calc(var(--sz) * -0.6)) scale(1.8); } }
+    @keyframes wmFeather { 0% { opacity: 0; transform: translate(0, calc(var(--sz) * -0.8)) rotate(0deg); } 20% { opacity: 0.9; } 60% { transform: translate(7px, calc(var(--sz) * -0.35)) rotate(140deg); } 100% { opacity: 0; transform: translate(-3px, 0) rotate(260deg); } }
+
+    /* 사망·피격 시 바닥 효과 정리 */
+    .wm-unit:has(.monster-dying) .wm-ground,
+    .wm-unit:has(.monster-dying) .wm-vfx { opacity: 0; transition: opacity 0.4s; }
+    .wm-unit:has(.hit-flash) .wm-unit-body { animation-play-state: paused; }
+
+    /* --- 4. 메탈 다크 글래스 네임플레이트 --- */
+    .wm-name-plate.mon {
+      --metal: 192, 199, 212;
+      display: inline-flex; align-items: center; gap: 3px;
+      margin-top: 1px; padding: 1px 5px 1px 2px; border-radius: 3px;
+      background: linear-gradient(180deg, rgba(24,30,44,0.88), rgba(15,20,30,0.85));
+      -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+      border: 1px solid rgba(var(--metal), 0.55);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.09), inset 0 -1px 0 rgba(0,0,0,0.5);
+      color: #e7eaf0; font-size: 8.5px; font-weight: 700; letter-spacing: 0; line-height: 1.35;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.85);
+    }
+    .wm-name-plate.mon.band-silver  { --metal: 192, 199, 212; color: #e2e6ee; }
+    .wm-name-plate.mon.band-gold    { --metal: 212, 175, 98;  color: #f1e3bf; }
+    .wm-name-plate.mon.band-crimson { --metal: 196, 48, 72;   color: #f6dcc0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.65), 0 0 6px rgba(196,48,72,0.35), inset 0 1px 0 rgba(255,255,255,0.08); }
+    .wm-tier-emblem {
+      display: inline-flex; align-items: center; gap: 1px;
+      padding: 0 2px 0 1px; height: 11px; border-radius: 2px;
+      background: linear-gradient(180deg, rgba(var(--metal),0.28), rgba(var(--metal),0.08));
+      border-right: 1px solid rgba(var(--metal), 0.4);
+      color: rgb(var(--metal)); font-size: 7.5px; font-weight: 900; line-height: 1;
+    }
+    .wm-tier-emblem svg { width: 9px; height: 9px; fill: rgb(var(--metal)); filter: drop-shadow(0 0 1.5px rgba(var(--metal),0.5)); }
+    .wm-tier-emblem svg .em-cut { fill: #0f141e; stroke: #0f141e; stroke-width: 1.2; }
+    .wm-tier-emblem b { font-weight: 900; }
+    .wm-np-name { white-space: nowrap; }
+
+    /* --- 성채/건축물 접지 + 색보정 --- */
+    .wm-struct-ground { position: relative; width: var(--sz); height: var(--sz); isolation: isolate; }
+    .wm-struct-ground .wm-contact {
+      top: auto; bottom: calc(var(--sz) * -0.02); transform: translate(-50%, 0);
+      width: calc(var(--sz) * 0.92); height: calc(var(--sz) * 0.22); z-index: 0; animation: none;
+    }
+    .wm-struct-ground > img { position: relative; z-index: 1; }
+    .castle-img {
+      filter: saturate(0.8) contrast(1.12) brightness(0.92)
+              drop-shadow(0 -1px 0 rgba(170,190,255,0.45))
+              drop-shadow(0 4px 6px rgba(0,0,0,0.55));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .wm-unit-body, .wm-contact, .wm-decal, .wm-vfx i { animation: none !important; }
+      .wm-vfx { display: none; }
+    }
+
     /* VFX & Projectiles */
     .float-txt {
       position: fixed; z-index: 1200; pointer-events: none;
@@ -1676,7 +1854,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.353</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.354</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2214,7 +2392,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.353";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.354";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     initMyWorld();
     initHelpChatbot();

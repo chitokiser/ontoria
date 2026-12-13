@@ -3384,7 +3384,10 @@ export function initMyWorld() {
         ${flagBadge}
         ${warRibbon || gpsRibbon}
         <div class="wm-hp-bar" style="width:56px;height:5px;"><div class="wm-hp-fill ${(isMine || isGuildAlly) ? "ally" : ""}" style="width:${hpPct}%"></div></div>
-        <img class="castle-img castle-lv${castleLvImg}" src="${getLevelBuildingImage("castle", castleLvImg)}" style="width:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;height:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;" alt="Castle Lv.${castleLvImg}" />
+        <div class="wm-struct-ground" style="--sz:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;">
+          <span class="wm-contact" aria-hidden="true"></span>
+          <img class="castle-img castle-lv${castleLvImg}" src="${getLevelBuildingImage("castle", castleLvImg)}" style="width:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;height:${Math.round(78 * getLevelBuildingScale(castleLvImg, 1.33))}px;" alt="Castle Lv.${castleLvImg}" />
+        </div>
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
     `;
@@ -5081,6 +5084,44 @@ export function initMyWorld() {
     hpFill.style.width = `${pct}%`;
   }
 
+  // 🌑 다크 판타지 몬스터 비주얼 (v0.346): 접지 그림자 · 티어 오라/균열 데칼 · 속성 파티클 · 엠블럼 네임플레이트
+  const MONSTER_EMBLEM_SVG = {
+    shield: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 14 3.4V8c0 3.4-2.7 5.9-6 7-3.3-1.1-6-3.6-6-7V3.4z"/><path class="em-cut" d="M8 3.2v9.6"/></svg>`,
+    skull: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5C4.4 1.5 2 4 2 7.2c0 1.9.9 3.2 2.2 4v2.3h1.6v-1.4h1.4v1.4h1.6v-1.4h1.4v1.4h1.6v-2.3c1.3-.8 2.2-2.1 2.2-4C14 4 11.6 1.5 8 1.5z"/><circle class="em-cut" cx="5.6" cy="7.4" r="1.45"/><circle class="em-cut" cx="10.4" cy="7.4" r="1.45"/></svg>`,
+    crown: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.2 4.6 4.6 7.4 8 2.2l3.4 5.2 3.4-2.8-1.1 7.2H2.3z"/><rect x="2.3" y="12.8" width="11.4" height="1.9" rx=".4"/></svg>`
+  };
+  function getMonsterElement(name, tier) {
+    const n = String(name || "");
+    if (/설원|빙결|냉기|얼음|서리|예티|프로스트/.test(n)) return "frost";
+    if (/하피|깃털|그리폰|날개|harpy/i.test(n)) return "feather";
+    if (/심연|그림자|어둠|망자|망령|해골|저주|리치|유령/.test(n)) return "shadow";
+    if (/악마|화염|불꽃|드래곤|바르칸|용암|공룡|오우거/.test(n)) return "ember";
+    return tier >= 11 ? "shadow" : "ember";
+  }
+  function getMonsterVisual(m) {
+    const tier = Number(m.tpl?.tier) || 1;
+    const special = Boolean(m.goldGoblin || m.treasureCart || m.crisisKind);
+    const band = (m.tpl?.isBoss || tier >= 10) ? "crimson" : tier >= 6 ? "gold" : "silver";
+    const emblem = band === "crimson" ? "crown" : band === "gold" ? "skull" : "shield";
+    const ground = tier >= 12 ? "rune" : tier >= 9 ? "crack" : tier >= 4 ? "ring" : "none";
+    const elem = (!special && tier >= 9) ? getMonsterElement(m.tpl?.name, tier) : "";
+    const displayName = String(m.tpl?.name || "").replace(/^T\d+\s+/, "");
+    return { tier, band, emblem, ground, elem, special, displayName };
+  }
+  // 몬스터마다 호흡·부유 위상을 어긋나게 해서 필드 전체가 같은 박자로 움직이지 않도록 함
+  function monsterAnimPhase(id) {
+    const s = String(id ?? "");
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return ((h % 3000) / 1000).toFixed(2);
+  }
+  function buildMonsterVfxHtml(elem) {
+    if (!elem) return "";
+    let dots = "";
+    for (let i = 0; i < 7; i++) dots += `<i style="--i:${i}"></i>`;
+    return `<div class="wm-vfx vfx-${elem}" aria-hidden="true">${dots}</div>`;
+  }
+
   function buildMonsterIcon(m) {
     if (m.royalConvoy && royalConvoyApi) return royalConvoyApi.buildIcon(m);
     const rawPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
@@ -5090,13 +5131,24 @@ export function initMyWorld() {
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
     const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
     const flipStyle = m.flip ? "transform:scaleX(-1);" : "";
+    const v = getMonsterVisual(m);
+    const sz = m.tpl.size;
+    const plateHtml = v.special
+      ? `<div class="wm-name-plate mon band-gold t${m.tpl.tier}${(m.goldGoblin || m.treasureCart) ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>`
+      : `<div class="wm-name-plate mon band-${v.band} t${m.tpl.tier}"><span class="wm-tier-emblem em-${v.emblem}">${MONSTER_EMBLEM_SVG[v.emblem]}<b>${v.tier}</b></span><span class="wm-np-name">${v.displayName}</span></div>`;
     return L.divIcon({
       className: "",
       html: `
-        <div class="wm-marker">
+        <div class="wm-marker mon-marker">
           <div class="wm-hp-bar"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}" src="${url}" style="width:${m.tpl.size}px;height:${m.tpl.size}px;${flipStyle}" alt="${m.tpl.name}" />
-          <div class="wm-name-plate t${m.tpl.tier}${(m.goldGoblin || m.treasureCart) ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>
+          <div class="wm-unit band-${v.band} ground-${v.ground}${v.elem ? ` elem-${v.elem}` : ""}" style="--sz:${sz}px;--ph:-${monsterAnimPhase(m.id)}s;">
+            <div class="wm-ground" aria-hidden="true"><span class="wm-decal"></span><span class="wm-contact"></span></div>
+            <div class="wm-unit-body">
+              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}" src="${url}" style="width:${sz}px;height:${sz}px;${flipStyle}" alt="${m.tpl.name}" />
+            </div>
+            ${buildMonsterVfxHtml(v.elem)}
+          </div>
+          ${plateHtml}
         </div>
       `,
       iconSize: [m.tpl.size + 24, m.tpl.size + 26],
