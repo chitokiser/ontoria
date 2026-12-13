@@ -115,11 +115,12 @@ export const TERRAIN_META = {
   SEA:     { id: "SEA",     label: "바다 (해양 구역)", icon: "🌊", color: "#0284c7", canHarbor: false, canTradeShip: false, desc: "독립 해양 탐험 구역 — 범선 항해 · 해양 몬스터/해적선 전투 전용 (육상 건설 불가)" }
 };
 
-// v3 (2026-12-08): Overpass 차단 응답({"error": ...})을 "빈 타일 = 바다"로 잘못 저장한 캐시 폐기
-const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v3";
+// v4 (2026-12-13): 해안 인접 순수 바다 타일이 220m 패딩 때문에 COASTAL로 오판되던 캐시 폐기
+const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v4";
 const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v3"; // v2: 수심 판정용 수역 종류(kind) 포함
 try {
   localStorage.removeItem("onetoria_myworld_terrain_cache_v2");
+  localStorage.removeItem("onetoria_myworld_terrain_cache_v3");
   localStorage.removeItem("onetoria_myworld_water_geom_v2");
 } catch (_) {}
 
@@ -507,7 +508,7 @@ async function drainOverpassQueue() {
   const { bounds, onUpdate, resolve } = job;
 
   try {
-    const pad = 0.002;
+    const pad = 0.0002;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
     const query = `[out:json][timeout:10];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox}););out tags 25;`;
 
