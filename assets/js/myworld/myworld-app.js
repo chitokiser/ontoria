@@ -13,6 +13,7 @@ import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.362";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.363";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -7237,6 +7238,29 @@ export function initMyWorld() {
     }
   } catch (e) { console.warn("frozen abyss init failed", e); }
 
+  // 🚂 중세 복고풍 증기 기관차 정기 이벤트 (steam-train.js · v0.363)
+  var steamTrainApi = null;
+  try {
+    steamTrainApi = initSteamTrainEvent({
+      state,
+      map,
+      L,
+      latLngToTile,
+      tileToBounds,
+      TILE_ZOOM,
+      distMeters,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      updateHUD,
+      saveLocal,
+      showBanner,
+      floatText,
+      spawnBurst,
+      hurtPlayer,
+      isSoundOn: () => soundOn,
+      isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.())
+    });
+  } catch (e) { console.warn("steam train init failed", e); }
+
   // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
   //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
   var autoPlayApi = null;
@@ -8825,6 +8849,9 @@ export function initMyWorld() {
     state.pos.anim = "attack";
     state.pos.animUntil = now + Math.round(480 * braveAtkSpdMult);
     const fx = sk.fx || "slash";
+    if (sk.kind !== "heal" && sk.kind !== "buff") {
+      try { steamTrainApi?.attackIfInRange?.(sk.mult || 1.0); } catch (_) {}
+    }
 
     // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과
     if (sk.kind === "heal" || sk.kind === "buff") {
