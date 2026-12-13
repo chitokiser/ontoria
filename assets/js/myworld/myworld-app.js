@@ -14,6 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.374";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -117,6 +118,7 @@ import {
   seedAiCastleDefenses,
   applyConquest,
   buildStructureOnTile,
+  isSeaAdjacentTerritory,
   calcIncomePerMinute,
   seedRivalTerritory,
   CATHEDRAL_DONATE_GOLD,
@@ -2352,7 +2354,8 @@ export function initMyWorld() {
             expCurveV: Number(p.expCurveV || 0),
             missionState: state.missionState || null,
             castleWarehouse: ensureCastleWarehouse(p),
-            abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 }
+            abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
+            oceanState: ensureOceanState(p)
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2430,7 +2433,8 @@ export function initMyWorld() {
             frozenSoul: Math.max(0, Math.floor(Number(extra.abyssMaterials.frozenSoul || 0))),
             abyssHeart: Math.max(0, Math.floor(Number(extra.abyssMaterials.abyssHeart || 0)))
           }
-        : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 }
+        : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
+      oceanState: (extra.oceanState && typeof extra.oceanState === "object") ? extra.oceanState : null
     };
   }
 
@@ -4649,6 +4653,9 @@ export function initMyWorld() {
         ${isLake ? `<div style="color:#fca5a5;margin-top:4px;">💧 막혀있는 호수 지형: 무역선 건조 불가 (고깃배만 가능)</div>` : ""}
       `;
       actionsHtml += `
+        <button class="m-btn" id="openOceanShipyardFromHarborBtn" type="button" style="margin-bottom:6px;background:linear-gradient(135deg,#0284c7,#0369a1);border:1px solid #38bdf8;color:#f0f9ff;">
+          ⛵ 대양 탐험 범선 조선소 (제작 💎5,000 · 출항 · 대포 강화)
+        </button>
         <button class="m-btn gold" id="claimHarborBtn" type="button" ${hEvo.claimableGp <= 0 ? "disabled" : ""}>
           💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} 골드)
         </button>
@@ -4704,6 +4711,13 @@ export function initMyWorld() {
     const donateCathedralBtn = $("donateCathedralBtn");
     if (donateCathedralBtn) {
       donateCathedralBtn.onclick = () => donateAtCathedral(s);
+    }
+    const openShipyardBtn = $("openOceanShipyardFromHarborBtn");
+    if (openShipyardBtn) {
+      openShipyardBtn.onclick = () => {
+        $("structDetailModal")?.classList.remove("open");
+        oceanVoyageApi?.openShipyardModal?.();
+      };
     }
     const openRaidFromCathedralBtn = $("openRaidFromCathedralBtn");
     if (openRaidFromCathedralBtn) {
@@ -5119,8 +5133,48 @@ export function initMyWorld() {
   function ensureTileMonsters(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr) return;
+    // 🌊 바다 타일에는 육상 몬스터 생성 원천 차단! (해양 몬스터는 ocean-voyage.js가 바다 전용으로 스폰)
+    if (terr.terrainType === "SEA") {
+      try { oceanVoyageApi?.spawnOceanMobsAround?.(terr.bounds?.centerLat, terr.bounds?.centerLng); } catch (_) {}
+      return;
+    }
     const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
+    // 🏴‍☠️ 해안 인접 영지(COASTAL) 전용 카리브 해적 (pirate1 T7 · pirate2 T8 · pirate3 T9) 출몰!
+    if (isSeaAdjacentTerritory(terr, state.territories)) {
+      const existingPirates = existing.filter((m) => m.tpl?.coastalPirate);
+      const wantPirates = OCEAN_CONFIG.COASTAL_PIRATE_SPAWN_COUNT || 2;
+      if (existingPirates.length < wantPirates) {
+        const bP = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
+        const cCenterP = getCastleCenterOfTile(tileKey);
+        const wPathsP = getCachedWaterPaths(tileKey);
+        for (let pi = existingPirates.length; pi < wantPirates; pi++) {
+          const r = Math.random();
+          const pKey = r < 0.55 ? "coastal_pirate1" : r < 0.85 ? "coastal_pirate2" : "coastal_pirate3";
+          const pTpl = MONSTER_TEMPLATES[pKey];
+          if (!pTpl) continue;
+          let pt = randomPointInTile(bP, 0.16);
+          for (let tries = 0; tries < 12; tries++) {
+            const inW = wPathsP.length > 0 && isPointInWater(wPathsP, pt.lat, pt.lng, 45);
+            const inS = cCenterP && distMeters(cCenterP.lat, cCenterP.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
+            if (!inW && !inS) break;
+            pt = randomPointInTile(bP, 0.14);
+          }
+          const safeOutP = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
+          const pm = {
+            id: `pir_${tileKey}_${Date.now()}_${pi}_${Math.random().toString(36).slice(2, 5)}`,
+            tileKey, tplKey: pKey, tpl: pTpl,
+            lat: safeOutP.lat, lng: safeOutP.lng, homeLat: safeOutP.lat, homeLng: safeOutP.lng,
+            speedMult: 0.95 + Math.random() * 0.14,
+            hp: pTpl.hp, maxHp: pTpl.hp,
+            anim: "idle", animUntil: 0, frozenUntil: 0, lastAtkAt: 0,
+            aggro: false, siegeAggro: false, dead: false
+          };
+          state.monsters.push(pm);
+          createMonsterMarker(pm);
+        }
+      }
+    }
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
     const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
     const isT1Tile = (terr.tier || 1) === 1 || spawnTier === 1;
@@ -7416,6 +7470,47 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("castle warehouse init failed", e); }
 
+  // ⛵ 항구 및 해양 탐험 · 범선 · 해양 몬스터 · 해적선 · 보물섬 (ocean-voyage.js · v0.374)
+  var oceanVoyageApi = null;
+  try {
+    oceanVoyageApi = initOceanVoyage({
+      state,
+      map,
+      L,
+      TILE_ZOOM,
+      latLngToTile,
+      tileToBounds,
+      parseTileKey,
+      distMeters,
+      randomPointInTile,
+      MONSTER_TEMPLATES,
+      ITEM_CATALOG,
+      createTerritoryData,
+      seedAiCastleDefenses,
+      ensureTileMonsters,
+      renderTerritoryTile,
+      syncTerritoryToDb,
+      isSeaAdjacentTerritory,
+      getCachedWaterPaths,
+      isPointInWater,
+      creditGp,
+      spendMagicStoneViaCloud,
+      syncProfileToSupabase,
+      updateHUD,
+      saveLocal,
+      showBanner,
+      notifyError,
+      floatText,
+      spawnBurst,
+      SFX,
+      refreshPlayerMarker: () => {
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([state.pos.lat, state.pos.lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+      }
+    });
+  } catch (e) { console.warn("ocean voyage init failed", e); }
+
   // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
   //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
   var autoPlayApi = null;
@@ -8014,6 +8109,7 @@ export function initMyWorld() {
     }
     else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.04); }
     else if (!m.isClubMonster) { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
+    try { oceanVoyageApi?.onPirateKilled?.(m); } catch (_) {}
     const lvUp = gainExp(state.player, m.tpl.exp);
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
@@ -8260,6 +8356,23 @@ export function initMyWorld() {
       });
     }
 
+    if (oceanVoyageApi?.isSailing?.()) {
+      const os = ensureOceanState(state.player);
+      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick);
+      const flipShip = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "transform:scaleX(-1);" : "";
+      return L.divIcon({
+        className: "",
+        html: `
+          <div class="wm-marker" style="pointer-events:none;">
+            <img class="wm-sprite-img" src="${shipUrl}" style="width:68px;height:68px;${flipShip}filter:drop-shadow(0 0 12px rgba(56,189,248,0.85));" alt="대양 범선" />
+            <div class="wm-name-plate" style="border-color:#38bdf8;color:#bae6fd;">⛵ Lv.${os?.shipLevel || 1} ${state.player?.charName || "영주"}</div>
+          </div>
+        `,
+        iconSize: [84, 82],
+        iconAnchor: [42, 58]
+      });
+    }
+
     const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
     const flipStyle = state.pos.flip ? "transform:scaleX(-1);" : "";
     const dirCls = `dir-${state.pos.dir || (state.pos.flip ? "left" : "right")}`;
@@ -8453,15 +8566,23 @@ export function initMyWorld() {
       const nextCls = rUrl ? getRideClass8(mDir8, isMoving, hasGreen ? "green-aura" : "") : getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
       if (img.className !== nextCls) img.className = nextCls;
     } else {
-      const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
-      if (img.getAttribute("src") !== url) img.src = url;
-      const omoBig = /^(blob|data):/.test(url); // omo-big
-      const sz = omoBig ? "58px" : "42px";
-      if (img.style.width !== sz) { img.style.width = sz; img.style.height = sz; img.style.marginTop = omoBig ? "-14px" : ""; }
-      const breatheCls = state.pos.anim === "idle" ? "alive-breathe" : "";
-      const nextCls = `wm-sprite-img ${breatheCls}`.trim();
-      if (img.className !== nextCls) img.className = nextCls;
-      img.style.transform = state.pos.flip ? "scaleX(-1)" : "";
+      if (oceanVoyageApi?.isSailing?.()) {
+        const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick);
+        if (img.getAttribute("src") !== shipUrl) img.src = shipUrl;
+        img.style.width = "68px";
+        img.style.height = "68px";
+        img.style.transform = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "scaleX(-1)" : "";
+      } else {
+        const url = getPlayerClassSpriteUrl(state.pos.anim, animTick);
+        if (img.getAttribute("src") !== url) img.src = url;
+        const omoBig = /^(blob|data):/.test(url); // omo-big
+        const sz = omoBig ? "58px" : "42px";
+        if (img.style.width !== sz) { img.style.width = sz; img.style.height = sz; img.style.marginTop = omoBig ? "-14px" : ""; }
+        const breatheCls = state.pos.anim === "idle" ? "alive-breathe" : "";
+        const nextCls = `wm-sprite-img ${breatheCls}`.trim();
+        if (img.className !== nextCls) img.className = nextCls;
+        img.style.transform = state.pos.flip ? "scaleX(-1)" : "";
+      }
     }
     if (plate) {
       const prefix = mode === "mounted" ? "🐴 " : "";
@@ -8639,7 +8760,8 @@ export function initMyWorld() {
       return;
     }
     const nearRoyalConvoy = Boolean(royalConvoyApi?.isNear?.(lat, lng, 650));
-    if (!nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.());
+    if (!isOceanSailing && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -9133,6 +9255,9 @@ export function initMyWorld() {
     if (state.player?.created && (groundLoot.length || state.pendingLootPick) && (Date.now() % 450) < 95) {
       try { groundLootTick(); } catch (_) {}
     }
+    if (state.player?.created && !frozenAbyssApi?.isActive?.()) {
+      try { oceanVoyageApi?.tick?.(0.09); } catch (_) {}
+    }
     if (walkState && state.player?.created) {
       walkLeashTick();
       if (Date.now() % 1000 < 95) renderWalkHud();
@@ -9317,13 +9442,16 @@ export function initMyWorld() {
         const curDepth = (state.pos.depthLat === state.pos.lat && state.pos.depthLng === state.pos.lng && state.pos.depth)
           || getDepthAtPoint(state.pos.lat, state.pos.lng);
         const flyingDragon = Boolean(state.player.dragonMounted);
-        const sailingNow = !flyingDragon && curDepth === "deep" && state.player.sailing;
-        // 🐉 드래곤: 시속 100 km/h (기본 20 × 5), 하늘을 날아 물·수심 영향 없음
+        const oceanSailing = Boolean(oceanVoyageApi?.isSailing?.());
+        const sailingNow = oceanSailing || (!flyingDragon && curDepth === "deep" && state.player.sailing);
+        // 🐉 드래곤: 시속 100 km/h (기본 20 × 5), 하늘을 날아 물·수심 영향 없음 · ⛵ 대양 범선: 전 해양 고속 항해
         const horseMult = flyingDragon ? DRAGON_SPEED_MULT : (state.player.mounted && !sailingNow ? 3.0 : 1.0);
-        const waterMult = flyingDragon ? 1.0 : curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
+        const waterMult = (flyingDragon || oceanSailing) ? 1.0 : curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
         const terrainFx = (!flyingDragon && !sailingNow && curDepth === "land") ? map3dCtrl?.getTerrainFeatureAt?.(state.pos.lat, state.pos.lng) : null;
         const roadMult = terrainFx?.speedMult || 1.0;
-        const stepM = baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult;
+        const stepM = oceanSailing
+          ? (OCEAN_CONFIG.SHIP_SPEED_MPS * 0.09)
+          : (baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult);
         const ratio = Math.min(1, stepM / d);
         let dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
         let dLngStep = (state.pos.targetLng - state.pos.lng) * ratio;
@@ -12247,7 +12375,8 @@ export function initMyWorld() {
       buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
         const curCnt = counts[sp.type];
         const isTower = sp.type === "ARCHER" || sp.type === "CANNON";
-        const disabledHarbor = sp.type === "HARBOR" && !tMeta.canHarbor;
+        const isSeaTile = terr.terrainType === "SEA";
+        const disabledHarbor = sp.type === "HARBOR" && !isSeaAdjacentTerritory(terr, state.territories);
         const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
         const isMax = isTower ? (towerTotal >= MAX_TOWERS_PER_TILE) : (curCnt >= sp.maxPerTile);
         const cntLabel = isTower ? `${curCnt} · 타워 ${towerTotal}/${MAX_TOWERS_PER_TILE}` : `${curCnt}/${sp.maxPerTile}`;
@@ -12255,9 +12384,9 @@ export function initMyWorld() {
           <div class="gear-row">
             <div>
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
-              <small>${disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "🌊 바다/강/호수 인접 영지 전용" : sp.desc}</small>
+              <small>${isSeaTile ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`)}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || isSeaTile || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`)}</button>
           </div>
         `;
       }).join("") + stadiumRowHtml;

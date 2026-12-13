@@ -135,6 +135,25 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/pirate2/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // === 해안 인접 영지 전용 카리브 해적 (T7~T9 · assets/images/worldmap/monsters/pirate, pirate2, pirate3) ===
+  coastal_pirate1: {
+    tier: 7, name: "T7 일반 해적", hp: 118500, atk: 2868, def: 1123, exp: 1200, gold: 940, gp: 118, size: 58,
+    coastalPirate: true, pirateRank: 1,
+    path: `${IMG_ROOT}worldmap/monsters/pirate/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "1_entity_000_IDLE_", frames: 6 }, walk: { prefix: "1_entity_000_WALK_", frames: 6 }, attack: { prefix: "1_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "1_entity_000_HURT_", frames: 6 }, death: { prefix: "1_entity_000_DIE_", frames: 6 } }
+  },
+  coastal_pirate2: {
+    tier: 8, name: "T8 정예 해적", hp: 172800, atk: 3742, def: 1498, exp: 1520, gold: 1240, gp: 155, size: 62,
+    coastalPirate: true, pirateRank: 2,
+    path: `${IMG_ROOT}worldmap/monsters/pirate2/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "2_entity_000_IDLE_", frames: 6 }, walk: { prefix: "2_entity_000_WALK_", frames: 6 }, attack: { prefix: "2_entity_000_ATTACK_", frames: 6 }, hit: { prefix: "2_entity_000_HURT_", frames: 6 }, death: { prefix: "2_entity_000_DIE_", frames: 6 } }
+  },
+  coastal_pirate3: {
+    tier: 9, name: "T9 해적 대장", hp: 251571, atk: 4817, def: 1971, exp: 1900, gold: 1580, gp: 198, size: 68,
+    coastalPirate: true, pirateRank: 3,
+    path: `${IMG_ROOT}worldmap/monsters/pirate3/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "3_3-PIRATE_IDLE_", frames: 6 }, walk: { prefix: "3_3-PIRATE_WALK_", frames: 6 }, attack: { prefix: "3_3-PIRATE_ATTACK_", frames: 6 }, hit: { prefix: "3_3-PIRATE_HURT_", frames: 6 }, death: { prefix: "3_3-PIRATE_DIE_", frames: 6 } }
+  },
   orc2: {
     tier: 6, name: "T6 오크 대장", hp: 82000, atk: 2220, def: 860, exp: 940, gold: 690, gp: 88, size: 62,
     path: `${IMG_ROOT}worldmap/monsters/q3d/orc2/`, pad: 3, start: 0,
@@ -1279,12 +1298,36 @@ export function applyConquest(state, tileKey, myOwnerId, myName) {
 }
 
 /**
+ * 바다와 인접한 해안 영지인지 판정 (강/하천/호수/내륙/바다 자체 타일은 불가!)
+ */
+export function isSeaAdjacentTerritory(terr, territories = null) {
+  if (!terr) return false;
+  if (terr.terrainType === "SEA" || terr.terrainType === "RIVER" || terr.terrainType === "LAKE") return false;
+  if (terr.terrainType === "COASTAL") return true;
+  if (territories && Number.isFinite(terr.x) && Number.isFinite(terr.y)) {
+    const z = terr.z || TILE_ZOOM;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        if (!dx && !dy) continue;
+        const nb = territories[`${z}:${terr.x + dx}:${terr.y + dy}`];
+        if (nb && nb.terrainType === "SEA") return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * 시설 건설 가능 여부 검사 및 생성
  */
 export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwnerId) {
   const terr = state.territories[tileKey];
   if (!terr || terr.ownerId !== myOwnerId) {
     return { ok: false, error: "내가 점령한 영지에서만 건설할 수 있습니다." };
+  }
+  // 🌊 바다 타일에는 모든 육상 시설물·건축물·돈나무·타워·항구 설치 원천 차단!
+  if (terr.terrainType === "SEA") {
+    return { ok: false, error: "🌊 바다 타일에는 육상 시설물·건축물·돈나무·타워를 설치할 수 없습니다!" };
   }
   const spec = STRUCTURE_SPECS[structType];
   if (!spec) return { ok: false, error: "알 수 없는 시설입니다." };
@@ -1294,9 +1337,11 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   }
 
   if (structType === "HARBOR") {
-    const tMeta = TERRAIN_META[terr.terrainType] || TERRAIN_META.LAND;
-    if (!tMeta.canHarbor) {
-      return { ok: false, error: "항구는 바다(해안) 또는 강에 인접한 영지에서만 건설할 수 있습니다." };
+    if (!isSeaAdjacentTerritory(terr, state.territories)) {
+      if (terr.terrainType === "RIVER" || terr.terrainType === "LAKE") {
+        return { ok: false, error: "⚓ 강·하천·호수에는 항구를 건설할 수 없습니다. 반드시 바다와 인접한 해안 영지에만 건설하세요!" };
+      }
+      return { ok: false, error: "⚓ 항구는 바다와 인접한 해안 영지에서만 건설할 수 있습니다. (내륙 불가)" };
     }
   }
 

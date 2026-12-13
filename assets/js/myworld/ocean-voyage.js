@@ -1,0 +1,950 @@
+// ============================================================
+// ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
+//  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
+//  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
+//  - 해양 전용 몬스터 (크라켄 · 대왕고래 · 카리브 해적선) T1~T12 바다 타일 전용 스폰
+//  - 신규 대륙/육지 하선 시 미개척 지역 AI 영지 자동 생성 (기존 영지 점령 시스템 완벽 호환)
+//  - 해안 해적(T7~T9) & 해상 해적선 격침 시 작은 섬 전용 보물지도 드롭 → 범선 탐험 → 보물 획득
+// ============================================================
+
+export const OCEAN_CONFIG = Object.freeze({
+  SHIP_CRAFT_STONES: 5000,
+  CANNON_RANGE_M: 100,
+  CANNON_RELOAD_MS: 1600,
+  SHIP_BASE_ATK: 1800,
+  SHIP_BASE_DEF: 260,
+  SHIP_BASE_HP: 18000,
+  SHIP_ATK_PER_LV: 950,
+  SHIP_DEF_PER_LV: 140,
+  SHIP_HP_PER_LV: 7500,
+  SHIP_MAX_LEVEL: 20,
+  SHIP_SPEED_MPS: 85, // 전 해양 쾌속 항해 (약 시속 300km 게임 스케일)
+  UPGRADE_COST_GOLD: (lv) => Math.round(5000 * Math.pow(1.42, Math.max(0, lv - 1))),
+  PIRATE_MAP_DROP_CHANCE: { 1: 0.25, 2: 0.38, 3: 0.55, ship: 0.35 },
+  COASTAL_PIRATE_SPAWN_COUNT: 2,
+  SEA_MOB_MAX_PER_TILE: 3,
+  OCEAN_IMG_ROOT: "../assets/images/worldmap/ocean/",
+  BOAT_IMG_ROOT: "../assets/images/worldmap/boat/"
+});
+
+export const OCEAN_MOB_SPECIES = {
+  kraken: {
+    id: "kraken", name: "크라켄", env: "깊은 바다",
+    img: `${OCEAN_CONFIG.OCEAN_IMG_ROOT}kraken.svg`,
+    hpMult: 1.25, atkMult: 1.12, defMult: 1.05, speedMps: 22,
+    rareMat: "krakenTentacle", rareMatName: "🐙 크라켄 촉수"
+  },
+  whale: {
+    id: "whale", name: "대왕고래", env: "외해",
+    img: `${OCEAN_CONFIG.OCEAN_IMG_ROOT}whale.svg`,
+    hpMult: 1.45, atkMult: 0.92, defMult: 1.22, speedMps: 26,
+    rareMat: "whaleAmbergris", rareMatName: "🐋 용연향"
+  },
+  pirate_ship: {
+    id: "pirate_ship", name: "카리브 해적선", env: "해안 및 해상",
+    img: `${OCEAN_CONFIG.OCEAN_IMG_ROOT}pirate_ship.svg`,
+    hpMult: 1.10, atkMult: 1.18, defMult: 1.00, speedMps: 30, isPirateShip: true,
+    rareMat: "pirateDoubloon", rareMatName: "🏴‍☠️ 해적 금화주화"
+  }
+};
+
+// 티어별 해양 몬스터 등급 (T1~T3 일반 / T4~T6 정예 / T7~T9 고급 / T10~T12 전설)
+export function getOceanTierGrade(tier) {
+  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+  if (t >= 10) return { key: "legend", label: "전설", color: "#f43f5e", size: 78, stoneMin: 3, stoneMax: 7 };
+  if (t >= 7)  return { key: "high",   label: "고급", color: "#c084fc", size: 68, stoneMin: 2, stoneMax: 4 };
+  if (t >= 4)  return { key: "elite",  label: "정예", color: "#38bdf8", size: 60, stoneMin: 1, stoneMax: 2 };
+  return { key: "normal", label: "일반", color: "#94a3b8", size: 52, stoneMin: 0, stoneMax: 1 };
+}
+
+// 전 세계 실제 작은 보물섬 후보지 (대륙·일반 내륙 제외, 순수 해양 소도서만 엄선)
+const SMALL_TREASURE_ISLANDS = [
+  { name: "마라도 남단 암초", lat: 33.1165, lng: 126.2678, region: "제주 남해" },
+  { name: "우도 동쪽 작은 만", lat: 33.5048, lng: 126.9552, region: "제주 동해" },
+  { name: "울릉도 관음도", lat: 37.5446, lng: 130.9228, region: "동해" },
+  { name: "독도 동도 해안", lat: 37.2400, lng: 131.8696, region: "동해 외해" },
+  { name: "거문도 백도", lat: 34.0568, lng: 127.5844, region: "남해" },
+  { name: "홍도 서쪽 소도", lat: 34.6820, lng: 125.1930, region: "서해 외해" },
+  { name: "오키나와 케라마 소도", lat: 26.1975, lng: 127.3022, region: "동중국해" },
+  { name: "미야코지마 산호섬", lat: 24.8350, lng: 125.2650, region: "류큐 해역" },
+  { name: "팔라우 록아일랜드", lat: 7.1630, lng: 134.3790, region: "서태평양" },
+  { name: "몰디브 마푸시 환초", lat: 3.9420, lng: 73.4900, region: "인도양" },
+  { name: "세이셸 라디그 소도", lat: -4.3590, lng: 55.8380, region: "인도양" },
+  { name: "보라보라 모투 섬", lat: -16.4940, lng: -151.7410, region: "남태평양" },
+  { name: "산토리니 네아 카메니", lat: 36.4040, lng: 25.3960, region: "에게해" },
+  { name: "카리브 토르투가 소도", lat: 20.0450, lng: -72.7900, region: "카리브해" },
+  { name: "바하마 엑수마 케이", lat: 24.1850, lng: -76.4500, region: "카리브해" },
+  { name: "버진아일랜드 노먼섬", lat: 18.3160, lng: -64.6100, region: "카리브해" },
+  { name: "갈라파고스 바르톨로메", lat: -0.2830, lng: -90.5480, region: "동태평양" },
+  { name: "아조레스 피코 소도", lat: 38.4700, lng: -28.4000, region: "대서양" },
+  { name: "아이슬란드 베스트만 소도", lat: 63.4380, lng: -20.2680, region: "북대서양" },
+  { name: "페로제도 미키네스 섬", lat: 62.1030, lng: -7.6440, region: "북대서양" }
+];
+
+export function ensureOceanState(player) {
+  if (!player) return null;
+  if (!player.oceanState || typeof player.oceanState !== "object") {
+    player.oceanState = {
+      hasShip: false,
+      shipLevel: 1,
+      shipHp: OCEAN_CONFIG.SHIP_BASE_HP,
+      shipMaxHp: OCEAN_CONFIG.SHIP_BASE_HP,
+      sailing: false,
+      materials: { krakenTentacle: 0, whaleAmbergris: 0, pirateDoubloon: 0 },
+      treasureMaps: []
+    };
+  }
+  const os = player.oceanState;
+  os.shipLevel = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Number(os.shipLevel || 1)));
+  if (!os.materials || typeof os.materials !== "object") {
+    os.materials = { krakenTentacle: 0, whaleAmbergris: 0, pirateDoubloon: 0 };
+  }
+  if (!Array.isArray(os.treasureMaps)) os.treasureMaps = [];
+  const st = calcShipStats(os.shipLevel);
+  os.shipMaxHp = st.maxHp;
+  if (!Number.isFinite(Number(os.shipHp)) || os.shipHp <= 0) os.shipHp = st.maxHp;
+  os.shipHp = Math.min(st.maxHp, os.shipHp);
+  return os;
+}
+
+export function calcShipStats(shipLevel = 1) {
+  const lv = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Math.floor(Number(shipLevel) || 1)));
+  return {
+    level: lv,
+    atk: OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV,
+    def: OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV,
+    maxHp: OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV,
+    rangeM: OCEAN_CONFIG.CANNON_RANGE_M,
+    reloadMs: Math.max(950, OCEAN_CONFIG.CANNON_RELOAD_MS - (lv - 1) * 30),
+    nextCostGold: lv >= OCEAN_CONFIG.SHIP_MAX_LEVEL ? 0 : OCEAN_CONFIG.UPGRADE_COST_GOLD(lv)
+  };
+}
+
+export function getShipSpriteUrl(dir = "right", tick = 0) {
+  const view = (dir === "up" || dir === "down") ? dir : "right";
+  const f = ((tick % 4) + 4) % 4;
+  return `${OCEAN_CONFIG.BOAT_IMG_ROOT}ship_${view}_${f}.webp`;
+}
+
+export function initOceanVoyage(ctx) {
+  const {
+    state, map, L,
+    TILE_ZOOM, latLngToTile, tileToBounds, parseTileKey, distMeters, randomPointInTile,
+    MONSTER_TEMPLATES, ITEM_CATALOG,
+    createTerritoryData, seedAiCastleDefenses, ensureTileMonsters, renderTerritoryTile,
+    syncTerritoryToDb, isSeaAdjacentTerritory, getCachedWaterPaths, isPointInWater,
+    creditGp, spendMagicStoneViaCloud, syncProfileToSupabase,
+    updateHUD, saveLocal, showBanner, notifyError, floatText, spawnBurst, SFX,
+    refreshPlayerMarker
+  } = ctx;
+
+  const seaMobs = new Map(); // id -> mob
+  const seaMarkers = new Map(); // id -> L.Marker
+  const islandMarkers = new Map(); // mapId -> L.Marker
+  let cannonRangeCircle = null;
+  let lastCannonAt = 0;
+  let pendingSeaTargetId = null;
+  let hudBar = null;
+
+  function getFieldTierStats(tier) {
+    const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+    if (MONSTER_TEMPLATES) {
+      const list = Object.values(MONSTER_TEMPLATES).filter((m) => m && Number(m.tier) === t);
+      if (list.length) {
+        const avg = (k) => Math.round(list.reduce((s, x) => s + (Number(x[k]) || 0), 0) / list.length);
+        return { hp: avg("hp"), atk: avg("atk"), def: avg("def"), exp: avg("exp"), gold: avg("gold") };
+      }
+    }
+    const mult = Math.pow(1.62, t - 1);
+    return { hp: Math.round(5200 * mult), atk: Math.round(310 * Math.pow(1.42, t - 1)), def: Math.round(80 * Math.pow(1.48, t - 1)), exp: Math.round(160 * Math.pow(1.38, t - 1)), gold: Math.round(120 * Math.pow(1.4, t - 1)) };
+  }
+
+  function hasOwnedHarbor() {
+    return (state.structures || []).some((s) => s && s.type === "HARBOR" && s.ownerId === state.userId);
+  }
+
+  function getOwnedHarbor() {
+    return (state.structures || []).find((s) => s && s.type === "HARBOR" && s.ownerId === state.userId) || null;
+  }
+
+  function isSailing() {
+    return Boolean(state.player?.oceanState?.hasShip && state.player?.oceanState?.sailing);
+  }
+
+  // ---------- 1. 항구 조선소 (범선 제작 💎5,000 & 골드 업그레이드 & 출항/하선) ----------
+  function ensureShipyardModal() {
+    let modal = document.getElementById("oceanShipyardModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "oceanShipyardModal";
+    modal.className = "modal-bg";
+    modal.style.zIndex = "2650";
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width:540px;width:94vw;max-height:86vh;overflow-y:auto;">
+        <button type="button" class="modal-x-btn" id="osyCloseX" aria-label="닫기">✕</button>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+          <img src="${OCEAN_CONFIG.BOAT_IMG_ROOT}ship_right_0.webp" alt="범선" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(56,189,248,0.75));" />
+          <div>
+            <h3 style="margin:0;font-size:16px;color:#7dd3fc;">⚓ 항구 조선소 · 범선 &amp; 해양 탐험</h3>
+            <div style="font-size:11px;color:#94a3b8;">전 해양 무제한 항해 · 100m 대포 무장 · 신규 대륙 진출 · 보물섬 탐험</div>
+          </div>
+        </div>
+        <div id="osyBody"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.querySelector("#osyCloseX").onclick = () => modal.classList.remove("open");
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+    return modal;
+  }
+
+  function openShipyardModal() {
+    if (!state.player?.created) return showBanner?.("캐릭터 생성 후 이용할 수 있습니다.");
+    const modal = ensureShipyardModal();
+    renderShipyardModal();
+    modal.classList.add("open");
+  }
+
+  function renderShipyardModal() {
+    const body = document.getElementById("osyBody");
+    if (!body || !state.player) return;
+    const os = ensureOceanState(state.player);
+    const st = calcShipStats(os.shipLevel);
+    const harbor = getOwnedHarbor();
+    const myStones = Math.floor(Number(state.player.consumables?.magicStone || 0));
+    const myGold = Math.floor(Number(state.gpBalance || 0));
+    const activeMaps = (os.treasureMaps || []).filter((m) => !m.claimed);
+
+    let html = "";
+    if (!os.hasShip) {
+      const canCraft = Boolean(harbor) && myStones >= OCEAN_CONFIG.SHIP_CRAFT_STONES;
+      html += `
+        <div class="info-box" style="border-color:#38bdf8;background:rgba(12,74,110,0.32);">
+          <div style="font-size:13px;font-weight:900;color:#bae6fd;margin-bottom:4px;">⛵ 대양 탐험 범선 건조</div>
+          <div style="font-size:11.5px;color:#cbd5e1;line-height:1.6;">
+            • 제작 조건: 바다 인접 해안 영지 <b>⚓ 무역 항구</b> 보유 (${harbor ? "<b style='color:#4ade80;'>충족</b>" : "<b style='color:#fb7185;'>항구 필요</b>"})<br/>
+            • 제작 비용: <b>💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개</b> (보유: 💎${myStones.toLocaleString()}개)<br/>
+            • 기본 무장: <b>100m 사거리 대포</b> (ATK ${st.atk.toLocaleString()} · DEF ${st.def.toLocaleString()} · HP ${st.maxHp.toLocaleString()})<br/>
+            • 이동 범위: <b>전 해양 지역 무제한 항해</b> · 신규 대륙 하선 시 AI 영지 생성
+          </div>
+          <button type="button" class="m-btn gold" id="osyCraftShipBtn" style="margin-top:10px;" ${canCraft ? "" : "disabled"}>
+            ⛵ 범선 제작 (💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개)
+          </button>
+        </div>
+      `;
+    } else {
+      const canUp = st.nextCostGold > 0 && myGold >= st.nextCostGold;
+      html += `
+        <div class="info-box" style="border-color:#38bdf8;background:rgba(12,74,110,0.32);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:#fde047;font-size:14px;">⛵ 내 범선 · Lv.${st.level} ${os.sailing ? "🌊 (항해 중)" : "⚓ (정박 중)"}</strong>
+            <span style="font-size:11.5px;color:#7dd3fc;">HP ${Math.round(os.shipHp).toLocaleString()} / ${st.maxHp.toLocaleString()}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;text-align:center;">
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">대포 공격력</small><br/><b style="color:#fb923c;">${st.atk.toLocaleString()}</b></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">선체 방어력</small><br/><b style="color:#60a5fa;">${st.def.toLocaleString()}</b></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">대포 사거리</small><br/><b style="color:#4ade80;">${st.rangeM}m</b></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${!os.sailing
+              ? `<button type="button" class="m-btn gold" id="osySailBtn" style="flex:1;">🌊 항구에서 출항하기</button>`
+              : `<button type="button" class="m-btn" id="osyDisembarkBtn" style="flex:1;background:linear-gradient(135deg,#059669,#10b981);color:#fff;">🏝️ 현재 육지에 하선하기</button>`}
+            ${st.nextCostGold > 0
+              ? `<button type="button" class="m-btn" id="osyUpgradeBtn" style="flex:1;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#e0f2fe;" ${canUp ? "" : "disabled"}>⬆️ 대포·선체 강화 (${st.nextCostGold.toLocaleString()}G)</button>`
+              : `<button type="button" class="m-btn" disabled style="flex:1;">🏆 최대 강화 Lv.${OCEAN_CONFIG.SHIP_MAX_LEVEL}</button>`}
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">
+            💡 범선 대포 공격력과 선체 방어력은 캐릭터 스탯과 별도로 골드로 강화됩니다. 출항 시 선체 HP가 자동 수리됩니다.
+          </div>
+        </div>
+      `;
+    }
+
+    // 해양 희귀 재료 보유 현황
+    html += `
+      <div class="info-box" style="margin-top:8px;border-color:rgba(168,85,247,0.45);background:rgba(15,23,42,0.7);">
+        <div style="font-size:12px;font-weight:800;color:#e9d5ff;margin-bottom:4px;">🌊 해양 희귀 전리품 재료</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#e2e8f0;">
+          <span>🐙 크라켄 촉수 <b>${os.materials.krakenTentacle || 0}</b></span>
+          <span>🐋 용연향 <b>${os.materials.whaleAmbergris || 0}</b></span>
+          <span>🏴‍☠️ 해적 금화주화 <b>${os.materials.pirateDoubloon || 0}</b></span>
+        </div>
+      </div>
+    `;
+
+    // 보유 보물섬 보물지도 목록
+    html += `
+      <div class="info-box" style="margin-top:8px;border-color:rgba(250,204,21,0.45);background:rgba(15,23,42,0.7);">
+        <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🗺️ 작은 섬 보물지도 (${activeMaps.length}장 보유)</div>
+        ${activeMaps.length === 0
+          ? `<div style="font-size:11px;color:#94a3b8;">해안 영지의 해적(T7~T9) 또는 해상 해적선을 격침하면 작은 섬 보물지도를 랜덤 획득합니다.</div>`
+          : activeMaps.map((m) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(30,41,59,0.75);margin-bottom:5px;">
+                <div style="font-size:11.5px;color:#fef08a;">
+                  <b>🏝️ ${m.islandName}</b> <small style="color:#94a3b8;">(${m.region} · ${m.lat.toFixed(3)}, ${m.lng.toFixed(3)})</small>
+                </div>
+                <button type="button" class="m-mini osy-focus-map" data-mid="${m.id}" style="border-color:#facc15;color:#fef08a;">📍 위치 보기</button>
+              </div>
+            `).join("")}
+      </div>
+    `;
+
+    body.innerHTML = html;
+
+    const craftBtn = body.querySelector("#osyCraftShipBtn");
+    if (craftBtn) {
+      craftBtn.onclick = async () => {
+        if (!hasOwnedHarbor()) return notifyError?.("바다 인접 해안 영지에 ⚓ 항구를 먼저 건설하세요!");
+        craftBtn.disabled = true;
+        const spent = await spendMagicStoneViaCloud(OCEAN_CONFIG.SHIP_CRAFT_STONES, "structure_build");
+        if (!spent.ok) { craftBtn.disabled = false; return notifyError?.(spent.error); }
+        os.hasShip = true;
+        os.shipLevel = 1;
+        os.shipHp = calcShipStats(1).maxHp;
+        SFX?.enchantOk?.();
+        showBanner?.("⛵ 대양 탐험 범선 건조 완료! 이제 바다로 출항해 해양 몬스터·해적선과 전투하고 신규 대륙을 개척하세요!", 6000, "ok");
+        updateHUD?.();
+        saveLocal?.();
+        syncProfileToSupabase?.();
+        renderShipyardModal();
+        updateOceanHudBar();
+      };
+    }
+
+    const upBtn = body.querySelector("#osyUpgradeBtn");
+    if (upBtn) {
+      upBtn.onclick = () => {
+        const curSt = calcShipStats(os.shipLevel);
+        if (curSt.nextCostGold <= 0) return;
+        if (Number(state.gpBalance || 0) < curSt.nextCostGold) {
+          return notifyError?.(`골드가 부족합니다! (필요: ${curSt.nextCostGold.toLocaleString()}G)`);
+        }
+        state.gpBalance -= curSt.nextCostGold;
+        os.shipLevel += 1;
+        const nextSt = calcShipStats(os.shipLevel);
+        os.shipMaxHp = nextSt.maxHp;
+        os.shipHp = nextSt.maxHp;
+        SFX?.enchantOk?.();
+        showBanner?.(`⬆️ 범선 Lv.${os.shipLevel} 강화 완료! (대포 ATK ${nextSt.atk.toLocaleString()} · 방어 ${nextSt.def.toLocaleString()} · HP ${nextSt.maxHp.toLocaleString()})`, 4500, "ok");
+        updateHUD?.();
+        saveLocal?.();
+        syncProfileToSupabase?.();
+        renderShipyardModal();
+        updateOceanHudBar();
+      };
+    }
+
+    const sailBtn = body.querySelector("#osySailBtn");
+    if (sailBtn) {
+      sailBtn.onclick = () => {
+        document.getElementById("oceanShipyardModal")?.classList.remove("open");
+        boardAndSetSail();
+      };
+    }
+
+    const disBtn = body.querySelector("#osyDisembarkBtn");
+    if (disBtn) {
+      disBtn.onclick = () => {
+        document.getElementById("oceanShipyardModal")?.classList.remove("open");
+        attemptDisembark();
+      };
+    }
+
+    body.querySelectorAll(".osy-focus-map").forEach((btn) => {
+      btn.onclick = () => {
+        const m = activeMaps.find((x) => x.id === btn.dataset.mid);
+        if (!m) return;
+        document.getElementById("oceanShipyardModal")?.classList.remove("open");
+        try { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 14), { animate: true }); } catch (_) {}
+        showBanner?.(`🗺️ [${m.islandName}] 보물섬 위치로 지도를 이동했습니다! 범선으로 항해해 하선 후 보물상자를 여세요.`, 4800, "ok");
+      };
+    });
+  }
+
+  // ---------- 2. 출항 & 하선 (신규 대륙 AI 영지 자동 생성) ----------
+  function boardAndSetSail() {
+    const p = state.player;
+    const os = ensureOceanState(p);
+    if (!os?.hasShip) return openShipyardModal();
+    const harbor = getOwnedHarbor();
+    if (!harbor && !os.sailing) return notifyError?.("출항할 ⚓ 항구가 필요합니다.");
+    os.sailing = true;
+    os.shipHp = calcShipStats(os.shipLevel).maxHp;
+    p.mounted = false;
+    p.dragonMounted = false;
+    if (harbor) {
+      // 항구 인접 바다 방향(또는 항구 위치)에서 출항
+      const curTk = harbor.tileKey;
+      const parsed = parseTileKey?.(curTk);
+      let launchLat = harbor.lat, launchLng = harbor.lng;
+      if (parsed) {
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const nb = state.territories[`${TILE_ZOOM}:${parsed.x + dx}:${parsed.y + dy}`];
+            if (nb && nb.terrainType === "SEA" && nb.bounds) {
+              launchLat = nb.bounds.centerLat;
+              launchLng = nb.bounds.centerLng;
+              break;
+            }
+          }
+        }
+      }
+      state.pos.lat = launchLat;
+      state.pos.lng = launchLng;
+      state.pos.targetLat = null;
+      state.pos.targetLng = null;
+    }
+    refreshPlayerMarker?.();
+    updateCannonRangeVisual();
+    updateOceanHudBar();
+    spawnOceanMobsAround(state.pos.lat, state.pos.lng);
+    try { map.setView([state.pos.lat, state.pos.lng], Math.max(14, Math.min(16, map.getZoom())), { animate: true }); } catch (_) {}
+    SFX?.conquer?.();
+    showBanner?.("⛵ 범선 출항! 전 해양을 자유롭게 항해하세요. 사거리 100m 내 해양 몬스터·해적선을 클릭하면 대포를 발사합니다!", 5200, "ok");
+    updateHUD?.();
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+
+  function attemptDisembark() {
+    const p = state.player;
+    const os = ensureOceanState(p);
+    if (!os?.sailing) return;
+
+    const lat = state.pos.lat;
+    const lng = state.pos.lng;
+    const tile = latLngToTile(lat, lng, TILE_ZOOM);
+    const existing = state.territories[tile.key];
+
+    // 1) 바다 타일인지 검증
+    if (existing && existing.terrainType === "SEA") {
+      return notifyError?.("🌊 깊은 바다 위에서는 하선할 수 없습니다! 육지나 섬 해안으로 범선을 이동한 뒤 하선하세요.");
+    }
+    const wPaths = getCachedWaterPaths?.(tile.key) || [];
+    if (wPaths.length > 0 && isPointInWater?.(wPaths, lat, lng, 12)) {
+      return notifyError?.("🌊 수면 위에서는 하선할 수 없습니다! 육지 쪽으로 조금 더 가까이 이동한 뒤 하선하세요.");
+    }
+
+    // 2) 하선 완료
+    os.sailing = false;
+    pendingSeaTargetId = null;
+    updateCannonRangeVisual();
+    refreshPlayerMarker?.();
+    updateOceanHudBar();
+
+    // 3) 보물섬 근처 하선 시 자동 보물 발견 체크!
+    checkTreasureIslandClaim(lat, lng);
+
+    // 4) 아직 개척되지 않은 신규 대륙/섬 육지라면 → 독립 AI 영지 자동 생성!
+    if (!existing) {
+      const b = tileToBounds(tile.x, tile.y, TILE_ZOOM);
+      const ownedCnt = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId).length;
+      const newTier = Math.min(12, Math.max(1, ownedCnt + 1));
+      const aiTerr = createTerritoryData(b, {
+        ownerId: null,
+        ownerName: `신대륙 AI T${newTier} 수비군`,
+        terrainType: "COASTAL",
+        tier: newTier,
+        cityName: `신대륙 해안 (${tile.x % 100}-${tile.y % 100})`
+      });
+      state.territories[tile.key] = aiTerr;
+      try { seedAiCastleDefenses?.(state, aiTerr, [], 0); } catch (_) {}
+      try { ensureTileMonsters?.(tile.key); } catch (_) {}
+      try { renderTerritoryTile?.(tile.key); } catch (_) {}
+      try { syncTerritoryToDb?.(tile.key); } catch (_) {}
+      SFX?.enchantOk?.();
+      showBanner?.(`🗺️ 신규 대륙 상륙! 미개척 영지 [${aiTerr.cityName} · T${newTier}]에 AI 영지가 생성되었습니다. 공격하여 점령할 수 있습니다!`, 6200, "ok");
+    } else {
+      showBanner?.(`⚓ [${existing.cityName || existing.tileKey}] 육지에 하선했습니다!`, 3600, "ok");
+    }
+
+    updateHUD?.();
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+
+  // ---------- 3. 해양 전용 몬스터 & 해적선 스폰 (바다 전용 · T1~T12) ----------
+  function rollOceanTier(lat, lng) {
+    // 원해/외해로 나갈수록(위도/경도 해시 + 유저 레벨 기반) 고티어 확률 상승, T10+ 전설은 희귀 출현
+    const r = Math.random();
+    if (r < 0.05) return 10 + Math.floor(Math.random() * 3); // T10~T12 전설 (5%)
+    if (r < 0.22) return 7 + Math.floor(Math.random() * 3);  // T7~T9 고급 (17%)
+    if (r < 0.55) return 4 + Math.floor(Math.random() * 3);  // T4~T6 정예 (33%)
+    return 1 + Math.floor(Math.random() * 3);                // T1~T3 일반 (45%)
+  }
+
+  function spawnOceanMobsForTile(tileKey, bounds) {
+    const existingCount = [...seaMobs.values()].filter((m) => !m.dead && m.tileKey === tileKey).length;
+    if (existingCount >= OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE) return;
+
+    const speciesKeys = ["kraken", "whale", "pirate_ship"];
+    for (let i = existingCount; i < OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE; i++) {
+      const spKey = speciesKeys[Math.floor(Math.random() * speciesKeys.length)];
+      const sp = OCEAN_MOB_SPECIES[spKey];
+      const tier = rollOceanTier(bounds.centerLat, bounds.centerLng);
+      const base = getFieldTierStats(tier);
+      const grade = getOceanTierGrade(tier);
+      const pt = randomPointInTile(bounds, 0.16);
+      const maxHp = Math.round(base.hp * sp.hpMult);
+      const mob = {
+        id: `sea_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        tileKey,
+        species: spKey,
+        name: `T${tier} ${grade.label} ${sp.name}`,
+        tier,
+        grade,
+        isPirateShip: Boolean(sp.isPirateShip),
+        lat: pt.lat,
+        lng: pt.lng,
+        homeLat: pt.lat,
+        homeLng: pt.lng,
+        hp: maxHp,
+        maxHp,
+        atk: Math.round(base.atk * sp.atkMult),
+        def: Math.round(base.def * sp.defMult),
+        goldReward: Math.round(base.gold * (tier >= 10 ? 3.5 : tier >= 7 ? 2.4 : 1.6)),
+        speedMps: sp.speedMps,
+        lastAtkAt: 0,
+        aggro: false,
+        dead: false
+      };
+      seaMobs.set(mob.id, mob);
+      createSeaMobMarker(mob);
+    }
+  }
+
+  function spawnOceanMobsAround(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const center = latLngToTile(lat, lng, TILE_ZOOM);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const tk = `${TILE_ZOOM}:${center.x + dx}:${center.y + dy}`;
+        const terr = state.territories[tk];
+        // 오직 SEA(바다) 타일에서만 해양 몬스터 & 해적선 스폰!
+        if (terr && terr.terrainType === "SEA") {
+          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM));
+        }
+      }
+    }
+  }
+
+  function buildSeaMobIcon(m) {
+    const sp = OCEAN_MOB_SPECIES[m.species] || OCEAN_MOB_SPECIES.kraken;
+    const pct = Math.max(4, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+    const sz = m.grade.size;
+    return L.divIcon({
+      className: "ocean-mob-wrap",
+      html: `
+        <div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;">
+          <div style="width:${Math.max(54, sz)}px;height:5px;background:rgba(2,6,23,0.85);border-radius:99px;overflow:hidden;margin-bottom:2px;border:1px solid rgba(125,211,252,0.4);">
+            <div class="om-hp" style="width:${pct}%;height:100%;background:${m.grade.color};"></div>
+          </div>
+          <img src="${sp.img}" alt="${m.name}" style="width:${sz}px;height:${sz}px;object-fit:contain;filter:drop-shadow(0 0 10px ${m.grade.color});" />
+          <div style="margin-top:-2px;padding:2px 6px;border-radius:6px;background:rgba(2,6,23,0.88);border:1px solid ${m.grade.color};color:#f8fafc;font-size:10px;font-weight:900;white-space:nowrap;">
+            ${m.name}
+          </div>
+        </div>
+      `,
+      iconSize: [sz + 24, sz + 26],
+      iconAnchor: [(sz + 24) / 2, sz / 2 + 10]
+    });
+  }
+
+  function createSeaMobMarker(m) {
+    if (!map || !L) return;
+    const mk = L.marker([m.lat, m.lng], { icon: buildSeaMobIcon(m), zIndexOffset: 520 }).addTo(map);
+    mk.on("click", (e) => {
+      try { L.DomEvent.stopPropagation(e); } catch (_) {}
+      onSeaMobClick(m);
+    });
+    seaMarkers.set(m.id, mk);
+  }
+
+  function removeSeaMob(id) {
+    seaMobs.delete(id);
+    const mk = seaMarkers.get(id);
+    if (mk) { try { map.removeLayer(mk); } catch (_) {} seaMarkers.delete(id); }
+  }
+
+  // ---------- 4. 범선 대포 전투 (100m 사거리 엄격 검증) ----------
+  function onSeaMobClick(m) {
+    if (!m || m.dead) return;
+    if (!isSailing()) {
+      return notifyError?.("⛵ 해양 몬스터와 해적선은 범선을 타고 출항한 상태에서만 대포로 공격할 수 있습니다!");
+    }
+    const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+    if (d > OCEAN_CONFIG.CANNON_RANGE_M) {
+      pendingSeaTargetId = m.id;
+      state.pos.targetLat = m.lat;
+      state.pos.targetLng = m.lng;
+      showBanner?.(`⛵ 사거리 밖 (${Math.round(d)}m / 대포 사거리 ${OCEAN_CONFIG.CANNON_RANGE_M}m) — 범선이 사거리 내로 접근합니다!`, 2400);
+      return;
+    }
+    fireShipCannonAt(m);
+  }
+
+  function fireCannonballVisual(fromLat, fromLng, toLat, toLng, color = "#f97316") {
+    try {
+      const a = map.latLngToContainerPoint([fromLat, fromLng]);
+      const b = map.latLngToContainerPoint([toLat, toLng]);
+      const el = document.createElement("img");
+      el.src = `${OCEAN_CONFIG.OCEAN_IMG_ROOT}cannonball.svg`;
+      el.style.cssText = `position:fixed;z-index:1500;width:22px;height:22px;pointer-events:none;left:${a.x}px;top:${a.y}px;transform:translate(-50%,-50%);transition:left 0.28s linear, top 0.28s linear;filter:drop-shadow(0 0 8px ${color});`;
+      map.getContainer().appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.left = `${b.x}px`;
+        el.style.top = `${b.y}px`;
+      }));
+      setTimeout(() => { el.remove(); spawnBurst?.(toLat, toLng, color, 65); }, 290);
+    } catch (_) {}
+  }
+
+  function fireShipCannonAt(m) {
+    if (!m || m.dead || !isSailing()) return;
+    const os = ensureOceanState(state.player);
+    const st = calcShipStats(os.shipLevel);
+    const now = Date.now();
+    if (now - lastCannonAt < st.reloadMs) return;
+
+    const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+    if (d > st.rangeM) {
+      showBanner?.(`⛔ 대포 사거리(${st.rangeM}m) 밖입니다! (현재 ${Math.round(d)}m)`);
+      return;
+    }
+
+    lastCannonAt = now;
+    const isCrit = Math.random() < 0.18;
+    const raw = st.atk * (isCrit ? 1.65 : 1.0);
+    const dmg = Math.max(40, Math.round((raw - m.def * 0.4) * (0.92 + Math.random() * 0.16)));
+    m.hp = Math.max(0, m.hp - dmg);
+    m.aggro = true;
+
+    fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316");
+    if (SFX?.fire) SFX.fire();
+    floatText?.(m.lat, m.lng, `${isCrit ? "💥CRIT " : "💣"}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c");
+
+    if (m.hp <= 0) {
+      handleSeaMobKilled(m);
+    } else {
+      const mk = seaMarkers.get(m.id);
+      if (mk) {
+        const hpEl = mk.getElement()?.querySelector(".om-hp");
+        if (hpEl) hpEl.style.width = `${Math.max(4, Math.round((m.hp / m.maxHp) * 100))}%`;
+      }
+    }
+  }
+
+  function handleSeaMobKilled(m) {
+    m.dead = true;
+    if (pendingSeaTargetId === m.id) pendingSeaTargetId = null;
+    const sp = OCEAN_MOB_SPECIES[m.species] || OCEAN_MOB_SPECIES.kraken;
+    const os = ensureOceanState(state.player);
+    const rewards = [];
+
+    // 1) 골드 지급
+    creditGp?.(m.goldReward, "ocean_hunt", `${m.name} 격파`);
+    rewards.push(`🪙+${m.goldReward.toLocaleString()}G`);
+
+    // 2) 마정석 드롭
+    const stMin = m.grade.stoneMin, stMax = m.grade.stoneMax;
+    const stones = stMax > 0 ? (stMin + Math.floor(Math.random() * (stMax - stMin + 1))) : 0;
+    if (stones > 0) {
+      if (!state.player.consumables) state.player.consumables = {};
+      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stones;
+      rewards.push(`💎마정석+${stones}`);
+    }
+
+    // 3) 해양 희귀 재료
+    if (sp.rareMat && Math.random() < 0.65) {
+      os.materials[sp.rareMat] = (os.materials[sp.rareMat] || 0) + 1;
+      rewards.push(`${sp.rareMatName}+1`);
+    }
+
+    // 4) 해적선 격침 시 해적 장비 & 작은 섬 보물지도 드롭!
+    if (m.isPirateShip) {
+      const gearPool = Object.keys(ITEM_CATALOG || {}).filter((k) => {
+        const g = ITEM_CATALOG[k];
+        return g && (m.tier >= 7 ? (g.grade === "epic" || g.grade === "rare") : (g.grade === "rare" || g.grade === "common"));
+      });
+      if (gearPool.length && Math.random() < 0.25 && (state.player.inventory || []).length < 24) {
+        const gid = gearPool[Math.floor(Math.random() * gearPool.length)];
+        state.player.inventory.push({ uid: `sea_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, itemId: gid, enchant: 0 });
+        rewards.push(`${ITEM_CATALOG[gid].icon}${ITEM_CATALOG[gid].name}`);
+      }
+      if (Math.random() < OCEAN_CONFIG.PIRATE_MAP_DROP_CHANCE.ship) {
+        const tm = grantRandomSmallIslandTreasureMap("해상 해적선 격침");
+        if (tm) rewards.push(`🗺️보물지도(${tm.islandName})`);
+      }
+    }
+
+    spawnBurst?.(m.lat, m.lng, m.isPirateShip ? "#f43f5e" : "#38bdf8", 110);
+    if (SFX?.kill) SFX.kill();
+    showBanner?.(`🌊 [${m.name}] ${m.isPirateShip ? "격침!" : "토벌!"} ${rewards.join(" · ")}`, 5200, "ok");
+    removeSeaMob(m.id);
+    updateHUD?.();
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+
+  // ---------- 5. 작은 섬 보물지도 시스템 (해안 해적 T7~T9 & 해적선 드롭) ----------
+  function grantRandomSmallIslandTreasureMap(sourceLabel = "해적 처치") {
+    const os = ensureOceanState(state.player);
+    if (!os) return null;
+    const existingKeys = new Set([
+      ...Object.keys(state.territories || {}),
+      ...(os.treasureMaps || []).filter((x) => !x.claimed).map((x) => x.tileKey)
+    ]);
+    const candidates = SMALL_TREASURE_ISLANDS.filter((isl) => {
+      const tk = latLngToTile(isl.lat, isl.lng, TILE_ZOOM).key;
+      return !existingKeys.has(tk);
+    });
+    const pool = candidates.length ? candidates : SMALL_TREASURE_ISLANDS;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const tk = latLngToTile(pick.lat, pick.lng, TILE_ZOOM).key;
+    const mapEntry = {
+      id: `tmap_isl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      islandName: pick.name,
+      region: pick.region,
+      lat: pick.lat,
+      lng: pick.lng,
+      tileKey: tk,
+      claimed: false,
+      foundAt: Date.now(),
+      source: sourceLabel
+    };
+    os.treasureMaps.push(mapEntry);
+    renderTreasureIslandMarkers();
+    showBanner?.(`🗺️ [보물지도 획득!] ${sourceLabel}에서 작은 섬 [${pick.name} (${pick.region})] 보물지도를 얻었습니다! 범선으로 탐험하세요!`, 6000, "ok");
+    saveLocal?.();
+    syncProfileToSupabase?.();
+    return mapEntry;
+  }
+
+  function onPirateKilled(m) {
+    if (!m?.tpl?.coastalPirate) return;
+    const rank = m.tpl.pirateRank || 1;
+    const chance = OCEAN_CONFIG.PIRATE_MAP_DROP_CHANCE[rank] || 0.25;
+    if (Math.random() < chance) {
+      grantRandomSmallIslandTreasureMap(m.tpl.name || "해안 해적");
+    }
+  }
+
+  function renderTreasureIslandMarkers() {
+    if (!map || !L || !state.player) return;
+    const os = ensureOceanState(state.player);
+    const activeIds = new Set();
+    for (const tm of (os.treasureMaps || [])) {
+      if (tm.claimed) continue;
+      activeIds.add(tm.id);
+      if (islandMarkers.has(tm.id)) continue;
+      const icon = L.divIcon({
+        className: "ocean-isl-wrap",
+        html: `
+          <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
+            <img src="${OCEAN_CONFIG.OCEAN_IMG_ROOT}treasure_island.svg" alt="보물섬" style="width:46px;height:46px;filter:drop-shadow(0 0 12px #facc15);" />
+            <div style="padding:2px 6px;border-radius:6px;background:rgba(15,23,42,0.92);border:1px solid #facc15;color:#fef08a;font-size:10px;font-weight:900;white-space:nowrap;">
+              🏝️ 보물섬: ${tm.islandName}
+            </div>
+          </div>
+        `,
+        iconSize: [110, 68],
+        iconAnchor: [55, 34]
+      });
+      const mk = L.marker([tm.lat, tm.lng], { icon, zIndexOffset: 650 }).addTo(map);
+      mk.on("click", (e) => {
+        try { L.DomEvent.stopPropagation(e); } catch (_) {}
+        claimTreasureIsland(tm);
+      });
+      islandMarkers.set(tm.id, mk);
+    }
+    for (const [id, mk] of islandMarkers.entries()) {
+      if (!activeIds.has(id)) {
+        try { map.removeLayer(mk); } catch (_) {}
+        islandMarkers.delete(id);
+      }
+    }
+  }
+
+  function claimTreasureIsland(tm) {
+    if (!tm || tm.claimed) return;
+    const d = distMeters(state.pos.lat, state.pos.lng, tm.lat, tm.lng);
+    if (d > 220) {
+      return showBanner?.(`🏝️ [${tm.islandName}] 보물섬까지 ${Math.round(d)}m 남았습니다. 범선으로 가까이 접근해 하선 후 클릭하세요!`, 3600);
+    }
+    if (isSailing()) {
+      return showBanner?.("🏝️ 보물섬에 도착했습니다! 먼저 [하선하기]를 눌러 섬에 상륙한 뒤 보물상자를 여세요.", 3800);
+    }
+    tm.claimed = true;
+    const goldGain = 15000 + Math.floor(Math.random() * 15000);
+    const stoneGain = 3 + Math.floor(Math.random() * 6);
+    creditGp?.(goldGain, "treasure_island", `보물섬 ${tm.islandName} 보물`);
+    if (!state.player.consumables) state.player.consumables = {};
+    state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stoneGain;
+    const os = ensureOceanState(state.player);
+    os.materials.pirateDoubloon = (os.materials.pirateDoubloon || 0) + 3;
+
+    // 희귀 장비 1종 보너스
+    let gearTxt = "";
+    const epicPool = Object.keys(ITEM_CATALOG || {}).filter((k) => ITEM_CATALOG[k]?.grade === "epic" || ITEM_CATALOG[k]?.grade === "rare");
+    if (epicPool.length && (state.player.inventory || []).length < 24) {
+      const gid = epicPool[Math.floor(Math.random() * epicPool.length)];
+      state.player.inventory.push({ uid: `tisl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, itemId: gid, enchant: 0 });
+      gearTxt = ` · ${ITEM_CATALOG[gid].icon}${ITEM_CATALOG[gid].name}`;
+    }
+
+    renderTreasureIslandMarkers();
+    spawnBurst?.(tm.lat, tm.lng, "#facc15", 130);
+    SFX?.enchantOk?.();
+    showBanner?.(`🏴‍☠️✨ [${tm.islandName}] 숨겨진 보물 발견! 🪙+${goldGain.toLocaleString()}G · 💎마정석+${stoneGain}${gearTxt} (보물지도 사용 완료)`, 7000, "ok");
+    updateHUD?.();
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+
+  function checkTreasureIslandClaim(lat, lng) {
+    const os = ensureOceanState(state.player);
+    if (!os) return;
+    for (const tm of (os.treasureMaps || [])) {
+      if (!tm.claimed && distMeters(lat, lng, tm.lat, tm.lng) <= 220) {
+        claimTreasureIsland(tm);
+        break;
+      }
+    }
+  }
+
+  // ---------- 6. HUD 바 & 실시간 해양 시뮬레이션 틱 ----------
+  function updateCannonRangeVisual() {
+    if (!map || !L) return;
+    if (isSailing()) {
+      if (!cannonRangeCircle) {
+        cannonRangeCircle = L.circle([state.pos.lat, state.pos.lng], {
+          radius: OCEAN_CONFIG.CANNON_RANGE_M,
+          color: "#38bdf8",
+          weight: 1.8,
+          dashArray: "5 5",
+          fillColor: "#0ea5e9",
+          fillOpacity: 0.06,
+          interactive: false
+        }).addTo(map);
+      } else {
+        cannonRangeCircle.setLatLng([state.pos.lat, state.pos.lng]);
+      }
+    } else if (cannonRangeCircle) {
+      try { map.removeLayer(cannonRangeCircle); } catch (_) {}
+      cannonRangeCircle = null;
+    }
+  }
+
+  function updateOceanHudBar() {
+    if (!state.player?.created) return;
+    const os = ensureOceanState(state.player);
+    if (!hudBar) {
+      hudBar = document.createElement("div");
+      hudBar.id = "oceanVoyageHud";
+      hudBar.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:1120;display:none;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:rgba(7,20,38,0.92);border:1.5px solid rgba(56,189,248,0.65);box-shadow:0 8px 22px rgba(0,0,0,0.55);font-size:11.5px;color:#e0f2fe;backdrop-filter:blur(6px);";
+      document.body.appendChild(hudBar);
+    }
+    if (!os.sailing) {
+      hudBar.style.display = "none";
+      return;
+    }
+    const st = calcShipStats(os.shipLevel);
+    hudBar.style.display = "flex";
+    hudBar.innerHTML = `
+      <span style="font-weight:900;color:#7dd3fc;">⛵ Lv.${st.level}</span>
+      <span>HP <b style="color:#4ade80;">${Math.round(os.shipHp).toLocaleString()}</b>/${st.maxHp.toLocaleString()}</span>
+      <span>💣 ${st.atk.toLocaleString()} (${st.rangeM}m)</span>
+      <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
+      <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
+      <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
+    `;
+    hudBar.querySelector("#ovHudFireBtn").onclick = () => {
+      let best = null, bestD = OCEAN_CONFIG.CANNON_RANGE_M + 1;
+      for (const m of seaMobs.values()) {
+        if (m.dead) continue;
+        const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      if (best) fireShipCannonAt(best);
+      else showBanner?.(`💣 사거리 ${OCEAN_CONFIG.CANNON_RANGE_M}m 이내에 해양 몬스터·해적선이 없습니다.`, 2200);
+    };
+    hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => attemptDisembark();
+    hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();
+  }
+
+  let lastSpawnCheckAt = 0;
+  function tick(dtSec) {
+    if (!state.player?.created) return;
+    const now = Date.now();
+    renderTreasureIslandMarkers();
+
+    if (now - lastSpawnCheckAt > 4000) {
+      lastSpawnCheckAt = now;
+      spawnOceanMobsAround(state.pos.lat, state.pos.lng);
+    }
+
+    updateCannonRangeVisual();
+    if (!isSailing()) return;
+
+    const os = ensureOceanState(state.player);
+    const st = calcShipStats(os.shipLevel);
+
+    // 자동 사거리 진입 시 대포 발사
+    if (pendingSeaTargetId) {
+      const tm = seaMobs.get(pendingSeaTargetId);
+      if (!tm || tm.dead) pendingSeaTargetId = null;
+      else if (distMeters(state.pos.lat, state.pos.lng, tm.lat, tm.lng) <= OCEAN_CONFIG.CANNON_RANGE_M) {
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        fireShipCannonAt(tm);
+      }
+    }
+
+    // 해양 몬스터 & 해적선 AI (항해 중인 범선과 교전)
+    for (const m of seaMobs.values()) {
+      if (m.dead) continue;
+      const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+      if (m.isPirateShip && d < 220) m.aggro = true;
+      if (m.aggro && d > 85 && d < 450) {
+        const stepM = m.speedMps * dtSec;
+        const ratio = Math.min(1, stepM / Math.max(1, d));
+        m.lat += (state.pos.lat - m.lat) * ratio;
+        m.lng += (state.pos.lng - m.lng) * ratio;
+        seaMarkers.get(m.id)?.setLatLng?.([m.lat, m.lng]);
+      }
+      if (m.aggro && d <= 120 && now - m.lastAtkAt > 2200) {
+        m.lastAtkAt = now;
+        const dmg = Math.max(25, Math.round(m.atk - st.def * 0.45));
+        os.shipHp = Math.max(0, os.shipHp - dmg);
+        fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
+        floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
+        updateOceanHudBar();
+        if (os.shipHp <= 0) {
+          // 범선 대파 → 항구로 긴급 귀환 (범선 자체는 유지, 선체 HP 수리 필요)
+          os.sailing = false;
+          os.shipHp = Math.round(st.maxHp * 0.5);
+          const hb = getOwnedHarbor();
+          if (hb) { state.pos.lat = hb.lat; state.pos.lng = hb.lng; }
+          updateCannonRangeVisual();
+          refreshPlayerMarker?.();
+          updateOceanHudBar();
+          showBanner?.(`💥 [${m.name}]의 공격으로 범선이 대파되어 항구로 긴급 귀환했습니다!`, 5200);
+          saveLocal?.();
+        }
+      }
+    }
+  }
+
+  return {
+    openShipyardModal,
+    boardAndSetSail,
+    attemptDisembark,
+    isSailing,
+    hasShip: () => Boolean(state.player?.oceanState?.hasShip),
+    onPirateKilled,
+    spawnOceanMobsAround,
+    renderTreasureIslandMarkers,
+    updateOceanHudBar,
+    tick
+  };
+}
