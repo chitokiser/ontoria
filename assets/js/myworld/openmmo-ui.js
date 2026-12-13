@@ -129,8 +129,8 @@ export function getItemIconUrl(itemId) {
 
 // 가방에 함께 보여줄 소모품
 const CONSUMABLES = [
-  { key: "hpPotion", name: "체력 물약", icon: "healing_potion", desc: "HP를 회복합니다." },
-  { key: "mpPotion", name: "파란 물약", icon: "healing_potion", desc: "MP 200을 즉시 보충합니다. (상점 판매)" },
+  { key: "hpPotion", name: "빨간 물약 (HP)", icon: "healing_potion", desc: "HP를 회복합니다." },
+  { key: "mpPotion", name: "파란 물약 (MP)", icon: "healing_potion", tint: "hue-rotate(210deg) saturate(1.45)", desc: "MP 200을 즉시 보충합니다. (상점 판매)" },
   { key: "greenPotion", name: "신속의 초록 물약", icon: "green_potion", desc: "60초 동안 이동 속도 ×1.8." },
   { key: "magicStone", name: "마정석", icon: "blackvein_crystal_shard", desc: "T3↑ 필드 사냥 전용 · 사망 시 10개 제자리 부활 · 공성병기·길드 창설(500개)." },
   { key: "weaponScroll", name: "무기 마법서", icon: "scroll_of_enchant_weapon", desc: "무기 인챈트에 사용합니다." },
@@ -457,7 +457,7 @@ export function renderBagHTML({ p, catalog, getStats, getSellPrice, sort = "slot
     const n = p.consumables[c.key];
     cells.push(`
       <div class="omo-cell-item cons" title="${esc(c.name)} — ${esc(c.desc)}">
-        <img src="${ITEM_ROOT}${c.icon}.webp" alt="${esc(c.name)}" loading="lazy" />
+        <img src="${ITEM_ROOT}${c.icon}.webp" alt="${esc(c.name)}" loading="lazy"${c.tint ? ` style="filter:${c.tint};"` : ""} />
         <span class="qty">${n >= 10000 ? `${Math.floor(n / 1000)}k` : n.toLocaleString()}</span>
       </div>`);
   });

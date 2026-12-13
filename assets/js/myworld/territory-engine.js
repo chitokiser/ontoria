@@ -420,6 +420,38 @@ export const MONSTER_TEMPLATES = {
   }
 };
 
+// 📈 v0.355 몬스터 난이도 상향 — 완만한 다항식 곡선: 기준 스탯(T1 평균) × T^1.45
+//   단, 어떤 티어·스탯도 지금보다 약해지지 않도록 max(현재값, 곡선값)을 적용한다.
+//   곡선이 현재 티어 평균보다 높을 때만 그 티어 몬스터 전체를 같은 배율로 올려 개체별 역할(날렵·균형·탱커) 차이는 유지.
+//   결과(티어 평균): 공격력 T2 490→833 · T6 2,138→4,098 · T12 8,780→11,197 / 방어력 T2~T5 상승 / HP T2~T5 상승, 고티어 HP는 현재 유지.
+export const MONSTER_STAT_CURVE_EXP = 1.45;
+(function applyMonsterStatCurve(templates) {
+  const STATS = ["hp", "atk", "def"];
+  const byTier = {};
+  Object.values(templates).forEach((tpl) => {
+    if (!tpl || tpl.isBoss || !Number.isFinite(Number(tpl.tier))) return;
+    (byTier[tpl.tier] ||= []).push(tpl);
+  });
+  const avgOf = (list, k) => list.reduce((s, t) => s + (Number(t[k]) || 0), 0) / Math.max(1, list.length);
+  const base = Object.fromEntries(STATS.map((k) => [k, avgOf(byTier[1] || [], k)]));
+  const tierMult = {};
+  Object.entries(byTier).forEach(([tier, list]) => {
+    const curve = Math.pow(Number(tier), MONSTER_STAT_CURVE_EXP);
+    tierMult[tier] = Object.fromEntries(STATS.map((k) => {
+      const avg = avgOf(list, k);
+      return [k, avg > 0 ? Math.max(1, (base[k] * curve) / avg) : 1];
+    }));
+  });
+  Object.values(templates).forEach((tpl) => {
+    if (!tpl || tpl.isBoss) return; // 레이드 보스는 별도 체력(서버) 기준 — 손대지 않음
+    const mult = tierMult[tpl.tier];
+    if (!mult) return;
+    STATS.forEach((k) => {
+      if (Number(tpl[k]) > 0 && mult[k] > 1) tpl[k] = Math.round((tpl[k] * mult[k]) / 10) * 10;
+    });
+  });
+})(MONSTER_TEMPLATES);
+
 // v0.348: 티어별 신규 몬스터 3종 추가 (T10~T12는 필드 정예 — 레이드 보스는 isBoss 필터로 계속 필드 스폰 제외)
 export const TIER_MONSTERS = {
   1:  ["goblin", "kobold", "mushling", "dew_slime", "horn_rabbit"],
@@ -723,13 +755,20 @@ const DROP_GEAR_BY_TIER = {
   4:  ["hunter_bow", "silver_halberd", "iron_leggings"],
   5:  ["hunter_bow", "silver_halberd", "raven_shield"],
   6:  ["paladin_plate", "raven_shield", "plate_greaves"],
-  7:  ["paladin_plate", "plate_greaves", "wool_cape", "cross_belt"],
-  8:  ["rune_earring", "plate_gauntlets", "ruby_ring", "cross_belt"],
-  9:  ["valkyrie_boots", "shadow_cloak", "earth_amulet", "flame_lance"],
-  10: ["flame_lance", "elven_longbow", "valhalla_crown", "shadow_cloak", "earth_amulet"],
-  11: ["dragon_slayer", "valhalla_bow", "aegis_armor", "mirror_shield"],
-  12: ["dragon_slayer", "valhalla_bow", "aegis_armor", "mirror_shield", "imperial_signet"]
+  // v0.355: 💎 희귀 상인(마정석 NPC) 판매 16종은 필드 드랍에서 제외 → T7 이상은 상점 판매품이 아닌 희귀 장비로 교체
+  7:  ["paladin_plate", "plate_greaves", "raven_shield", "iron_mail"],
+  8:  ["paladin_plate", "plate_greaves", "raven_shield", "silver_halberd", "hunter_bow"],
+  9:  ["paladin_plate", "plate_greaves", "raven_shield", "silver_halberd", "hunter_bow", "iron_mail"],
+  10: ["paladin_plate", "plate_greaves", "raven_shield", "silver_halberd", "hunter_bow", "iron_mail"],
+  11: ["paladin_plate", "plate_greaves", "raven_shield", "silver_halberd", "hunter_bow", "iron_mail"],
+  12: ["paladin_plate", "plate_greaves", "raven_shield", "silver_halberd", "hunter_bow", "iron_mail"]
 };
+// 안전장치: 나중에 표를 고치다 상인 판매품이 섞여 들어와도 필드 드랍에서는 빠지도록 걸러 둠
+Object.keys(DROP_GEAR_BY_TIER).forEach((t) => {
+  DROP_GEAR_BY_TIER[t] = DROP_GEAR_BY_TIER[t].filter((gid) => !(gid in RARE_MERCHANT_STONE_PRICES));
+});
+// v0.355: 필드 완제품(장비) 드랍률 1/4 축소
+const FIELD_GEAR_DROP_SCALE = 0.25;
 
 const BONUS_GOLD_TOKEN_BY_TIER = [0, 20, 34, 52, 74, 102, 138, 185, 245, 325, 430, 580, 850];
 
@@ -765,15 +804,12 @@ export function rollMonsterDrop(tier = 1, isBoss = false) {
   }
   // 6) 장비 드롭 (v0.252): 상위 티어(희귀·영웅·전설)일수록 드롭 확률을 대폭 낮춰 희소성·경제 밸런스 유지
   //    T1~T3(일반): 8%/8%/7%, T4~T8(희귀): 6%/5%/4.5%/4%/3.5%, T9~T10(영웅): 2.0%/1.5%, T11~T12(전설): 1.0%/0.8%
+  //    v0.355: 위 확률 전체 ×1/4 (T1 2% → T12 0.2%) · 보스 처치 시 희귀 상인 판매품(BOSS_RAID_DROP_GEAR) 바닥 드랍 폐지
+  //    (상인 판매품은 💎 희귀 상인 구매 · 월드보스 보상 추첨으로만 획득)
   const GEAR_DROP_CHANCE_BY_TIER = [0, 0.08, 0.08, 0.07, 0.06, 0.05, 0.045, 0.04, 0.035, 0.02, 0.015, 0.01, 0.008];
-  const bossRareChance = t >= 12 ? 0.06 : t >= 11 ? 0.045 : 0.03;
-  if (isBoss && Math.random() < bossRareChance) {
-    drops.gearId = BOSS_RAID_DROP_GEAR[Math.floor(Math.random() * BOSS_RAID_DROP_GEAR.length)];
-    drops.isBossRare = true;
-  } else if (Math.random() < (GEAR_DROP_CHANCE_BY_TIER[t] || 0.05)) {
+  if (Math.random() < (GEAR_DROP_CHANCE_BY_TIER[t] || 0.05) * FIELD_GEAR_DROP_SCALE) {
     const pool = DROP_GEAR_BY_TIER[t] || DROP_GEAR_BY_TIER[1];
-    drops.gearId = pool[Math.floor(Math.random() * pool.length)];
-    if (t >= 9) drops.isBossRare = true;
+    if (pool.length) drops.gearId = pool[Math.floor(Math.random() * pool.length)];
   }
   return drops;
 }

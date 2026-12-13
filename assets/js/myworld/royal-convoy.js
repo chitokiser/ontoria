@@ -25,13 +25,14 @@ export const RC_ROLES = {
 
 // 경비병 16 + 호위대장 1 + 말 6 + 마차 1 (서버 guard_hp 인덱스 순서와 동일)
 // v0.339: 혼자서도 끝날 만큼 약해서 체력 전부 ×5 (서버 기본값·호위대장 등장 기준과 함께 변경)
-export const RC_CART_HP = 12500000;
-export const RC_CAPTAIN_HP = 4000000;
+// v0.355: 난이도 ×3 — 전 유닛 체력 ×3 (서버 supabase/myworld_royal_convoy_x3_20261213.sql 과 같은 값) + 공격력 ×3
+export const RC_CART_HP = 37500000;
+export const RC_CAPTAIN_HP = 12000000;
 const GUARD_DEFS = [
-  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 400000, atk: 1100, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
-  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "광전사", badge: "🪓", hp: 300000, atk: 1600, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
-  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 200000, atk: 1200, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
-  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 750000, atk: 900, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
+  ...[0, 1, 2, 3].map((i) => ({ key: `g${i}`, kind: "lancer", name: "창기병 경비대", badge: "🗡️", hp: 1200000, atk: 3300, def: 400, cd: 1400, engage: 25, gtype: "GUARD", glv: 1, size: 120 })),
+  ...[4, 5, 6, 7].map((i) => ({ key: `g${i}`, kind: "axe", name: "광전사", badge: "🪓", hp: 900000, atk: 4800, def: 250, cd: 1450, engage: 20, gtype: "GUARD_AXE", glv: 4, size: 120 })),
+  ...[8, 9, 10, 11].map((i) => ({ key: `g${i}`, kind: "archer", name: "마차 궁수", badge: "🏹", hp: 600000, atk: 3600, def: 150, cd: 1800, engage: 60, gtype: "GUARD", glv: 1, size: 72 })),
+  ...[12, 13, 14, 15].map((i) => ({ key: `g${i}`, kind: "paladin", name: "성기사 근위대", badge: "🛡️", hp: 2250000, atk: 2700, def: 900, cd: 1350, engage: 25, gtype: "GUARD_PALADIN", glv: 7, size: 132 }))
 ];
 // 대열 오프셋 [앞(+)/뒤(-), 좌(-)/우(+)] — 마차 중심 기준, "화면 픽셀" 단위 (v0.310)
 //  스프라이트는 줌과 무관하게 같은 픽셀 크기로 그려지므로, 대열 간격도 현재 줌의 m/px 로 환산해
@@ -272,9 +273,9 @@ export function initRoyalConvoy(ctx) {
   }
   function unitDefs() {
     const list = [{ key: "cart", kind: "cart", name: "👑 왕의 진상품 마차", hp: RC_CART_HP, def: 600, size: 96 }];
-    for (let i = 0; i < 6; i++) list.push({ key: `h${i}`, kind: "horse", idx: i, name: "진상품 마차 말", hp: 250000, def: 200, size: 54 });
+    for (let i = 0; i < 6; i++) list.push({ key: `h${i}`, kind: "horse", idx: i, name: "진상품 마차 말", hp: 750000, def: 200, size: 54 });
     GUARD_DEFS.forEach((g) => list.push(g));
-    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: RC_CAPTAIN_HP, atk: 2400, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 112 });
+    list.push({ key: "captain", kind: "captain", name: "👑 호위대장", hp: RC_CAPTAIN_HP, atk: 7200, def: 700, cd: 1600, engage: 30, gtype: "GUARD_PALADIN", glv: 7, size: 112 });
     return list;
   }
   function serverHp(key) {
