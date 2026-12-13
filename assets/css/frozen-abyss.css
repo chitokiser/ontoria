@@ -4,6 +4,29 @@
    ========================================================================== */
 
 /* ---------- 1. Worldmap Giant Landmark (Iceland · Abyss Gate) ---------- */
+#faBetModal.fa-modal-backdrop {
+  position: fixed; inset: 0; z-index: 4200; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px);
+  font-family: 'Noto Sans KR', system-ui, sans-serif; color: #e0f2fe;
+}
+#faBetModal.fa-modal-backdrop.open { display: flex; }
+#faBetModal .fa-modal {
+  width: min(440px, 94vw); border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, #0f172a 0%, #090d1a 100%);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), inset 0 0 24px rgba(56, 189, 248, 0.14);
+}
+#faBetModal .fa-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 16px; border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(14, 165, 233, 0.12);
+}
+#faBetModal .fa-modal-head h3 { margin: 0; font-size: 16px; font-weight: 900; color: #e0f2fe; }
+#faBetModal .fa-close {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.08); color: #fff; font-size: 15px; cursor: pointer;
+}
 .fa-landmark-wrap {
   background: transparent !important;
   border: 0 !important;
