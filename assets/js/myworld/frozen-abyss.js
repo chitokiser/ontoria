@@ -1,9 +1,9 @@
-// PRISON ABYSS (프리즌 어비스) — 독립 실내 던전 엔진 v3 (v0.360)
+// PRISON ABYSS (프리즌 어비스) — 독립 실내 던전 엔진 v4 (v0.368 · 필드 완전 동기화)
 // ESCAPE THE DUNGEON. DEFEAT THE BOSS. CLAIM THE POT.
 // - 위치: Iceland · Henry5 영주의 프리즌어비스 영지 (15:14728:8489) · 입구 반경 100m 이동 제한
-// - 10개 방 랜덤 카드 수집 (6/6 완성 시 최종 보스 방 개방) + 자금풀(Pot) / 아이템 보관함(Loot Vault) 분리
-// - 최종 보스 처치 → 보스 7장(5공개+2비공개) vs 플레이어 6장 포커 대결 & 세 가지 운명 선택 (A 안전보상 / B 운명의 포커 / C 적립 후 다음 층)
-// - 중도 포기 · 사망 · 포커 패배 시 미확정 자금풀 전액 → 프리즌 어비스 잭팟 적립
+// - 몬스터 티어 필드 동기화: 1F = T1, 2F = T2 (NF = TN · MONSTER_TEMPLATES 기준 스탯/방어/경험치/티어 배지)
+// - 보물상자·금화·마정석·물약·강화서·장비 필드 완전 동기화 (creditGp + syncProfileToSupabase 마정석 클라우드 동기화)
+// - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
 
@@ -26,6 +26,40 @@ export const FROZEN_ABYSS_LANDMARK = Object.freeze({
 
 const JACKPOT_STORAGE_KEY = "onetoria_prison_abyss_jackpot_v1";
 
+// 무료 CC BY 3.0 던전 오브젝트 에셋 (Game-icons.net) + 필드 보물상자/아이템 스프라이트
+const ABYSS_IMG_ROOT = "../assets/images/worldmap/dungeons/abyss/";
+const ABYSS_PROP_SPRITES = {
+  ice_pillar:     `${ABYSS_IMG_ROOT}ice_pillar.svg`,
+  frozen_altar:   `${ABYSS_IMG_ROOT}frozen_altar.svg`,
+  abyss_portal:   `${ABYSS_IMG_ROOT}abyss_portal.svg`,
+  blue_brazier:   `${ABYSS_IMG_ROOT}blue_brazier.svg`,
+  prison_cage:    `${ABYSS_IMG_ROOT}prison_cage.svg`,
+  ice_statue:     `${ABYSS_IMG_ROOT}ice_statue.svg`,
+  hanging_chains: `${ABYSS_IMG_ROOT}hanging_chains.svg`,
+  frost_trap:     `${ABYSS_IMG_ROOT}frost_trap.svg`,
+  frozen_skull:   `${ABYSS_IMG_ROOT}frozen_skull.svg`,
+  gothic_gate:    `${ABYSS_IMG_ROOT}gothic_gate.svg`
+};
+
+const FIELD_CHEST_FRAMES = Array.from({ length: 8 }, (_, i) => `../assets/images/worldmap/treasure/chest_00${i}.png`);
+const FIELD_ITEM_ROOT = "../assets/images/worldmap/item/";
+const FIELD_ITEM_SPRITES = {
+  gold:          `${FIELD_ITEM_ROOT}coins.png`,
+  magicStone:    `${FIELD_ITEM_ROOT}gem.png`,
+  hpPotion:      `${FIELD_ITEM_ROOT}hp.png`,
+  mpPotion:      `${FIELD_ITEM_ROOT}mp.png`,
+  weaponScroll:  `${FIELD_ITEM_ROOT}scroll.png`,
+  armorScroll:   `${FIELD_ITEM_ROOT}scroll.png`,
+  protectScroll: `${FIELD_ITEM_ROOT}scroll.png`,
+  weapon:        `${FIELD_ITEM_ROOT}sword.png`,
+  armor:         `${FIELD_ITEM_ROOT}armor.png`,
+  helmet:        `${FIELD_ITEM_ROOT}helmets.png`,
+  shield:        `${FIELD_ITEM_ROOT}shield.png`,
+  ring:          `${FIELD_ITEM_ROOT}rings.PNG`,
+  boots:         `${FIELD_ITEM_ROOT}boots.png`,
+  gear:          `${FIELD_ITEM_ROOT}box.png`
+};
+
 const MONSTER_SPRITES = {
   yeti:      { dir: "q3d/frost_giant",   size: 86 },
   yeti_lord: { dir: "q3d/frost_giant",   size: 120 },
@@ -37,20 +71,49 @@ const MONSTER_SPRITES = {
   boss:      { dir: "q3d/wraith_knight", size: 126 }
 };
 
+// 몬스터 종족별 역할 배율 (필드 티어 기준 스탯에 곱해 개성 유지)
+const ARCHETYPE_MULT = {
+  wolf:      { hp: 0.85, atk: 1.04, def: 0.85, pot: 1.0,  exp: 0.95 },
+  wisp:      { hp: 0.88, atk: 1.08, def: 0.88, pot: 1.1,  exp: 1.05 },
+  skeleton:  { hp: 0.95, atk: 0.96, def: 1.0,  pot: 1.0,  exp: 1.0  },
+  yeti:      { hp: 1.12, atk: 1.05, def: 1.05, pot: 1.25, exp: 1.15 },
+  golem:     { hp: 1.22, atk: 0.96, def: 1.25, pot: 1.35, exp: 1.22 },
+  knight:    { hp: 1.52, atk: 1.16, def: 1.20, pot: 1.9,  exp: 1.6  },
+  yeti_lord: { hp: 2.35, atk: 1.24, def: 1.22, pot: 4.5,  exp: 3.5  },
+  boss:      { hp: 2.55, atk: 1.28, def: 1.28, pot: 5.5,  exp: 4.2  }
+};
+
 const FLOOR_THEMES = {
   1: {
-    floor: 1, code: "1F", title: "얼어붙은 대미궁", subtitle: "청회색 · 차가운 고성 (10구역 + 보스방)",
+    floor: 1, tier: 1, code: "1F", tierCode: "T1", title: "얼어붙은 대미궁", subtitle: "T1 · 청회색 차가운 고성 (10구역 + 보스방)",
     bg: "#09121e", floorBase: "#162334", floorAlt: "#1c2c40",
     wallTop: "#2f4157", wallFace: "#1c2a3c", wallEdge: "#60a5fa",
     roomW: 1080, roomH: 740
   },
   2: {
-    floor: 2, code: "2F", title: "빙결의 대성당 심층", subtitle: "아이스 블루 · 수정과 빙하의 전초 (10구역 + 보스방)",
+    floor: 2, tier: 2, code: "2F", tierCode: "T2", title: "빙결의 대성당 심층", subtitle: "T2 · 아이스 블루 수정과 빙하 (10구역 + 보스방)",
     bg: "#071426", floorBase: "#12263f", floorAlt: "#183354",
     wallTop: "#2a4768", wallFace: "#162d48", wallEdge: "#7dd3fc",
     roomW: 1120, roomH: 760
   }
 };
+
+// 필드 MONSTER_TEMPLATES에서 해당 티어(T1, T2, ...)의 평균 스탯을 동적으로 추출해 완전 동기화
+function getFieldTierBaseline(tier, templates) {
+  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+  if (templates && typeof templates === "object") {
+    const list = Object.values(templates).filter((m) => m && Number(m.tier) === t && !m.isBoss);
+    if (list.length > 0) {
+      const avg = (k) => Math.round(list.reduce((s, x) => s + (Number(x[k]) || 0), 0) / list.length);
+      return { tier: t, hp: avg("hp"), atk: avg("atk"), def: avg("def"), exp: avg("exp"), gp: avg("gp"), gold: avg("gold") };
+    }
+  }
+  // Fallback (territory-engine.js T1/T2 기준치)
+  if (t === 1) return { tier: 1, hp: 5100, atk: 305, def: 80, exp: 155, gp: 14, gold: 100 };
+  if (t === 2) return { tier: 2, hp: 10450, atk: 490, def: 152, exp: 247, gp: 22, gold: 170 };
+  const mult = Math.pow(1.75, t - 1);
+  return { tier: t, hp: Math.round(5100 * mult), atk: Math.round(305 * Math.pow(1.5, t - 1)), def: Math.round(80 * Math.pow(1.6, t - 1)), exp: Math.round(155 * Math.pow(1.45, t - 1)), gp: Math.round(14 * Math.pow(1.4, t - 1)), gold: Math.round(100 * Math.pow(1.45, t - 1)) };
+}
 
 function loadJackpot() {
   try {
@@ -62,17 +125,75 @@ function saveJackpot(val) {
   try { localStorage.setItem(JACKPOT_STORAGE_KEY, String(Math.max(5000, Math.floor(val)))); } catch (_) {}
 }
 
-function makeMob(id, name, kind, x, y, baseHp, baseAtk, potGold, exp, scale, extra = {}) {
-  const maxHp = Math.round(baseHp * scale);
+function emptyLootVault() {
+  return {
+    iceCrystal: 0, frozenSoul: 0, abyssHeart: 0,
+    magicStone: 0, hpPotion: 0, mpPotion: 0,
+    weaponScroll: 0, armorScroll: 0, protectScroll: 0,
+    gears: []
+  };
+}
+function mergeLootVaults(a, b) {
+  return {
+    iceCrystal:    (a.iceCrystal || 0) + (b.iceCrystal || 0),
+    frozenSoul:    (a.frozenSoul || 0) + (b.frozenSoul || 0),
+    abyssHeart:    (a.abyssHeart || 0) + (b.abyssHeart || 0),
+    magicStone:    (a.magicStone || 0) + (b.magicStone || 0),
+    hpPotion:      (a.hpPotion || 0) + (b.hpPotion || 0),
+    mpPotion:      (a.mpPotion || 0) + (b.mpPotion || 0),
+    weaponScroll:  (a.weaponScroll || 0) + (b.weaponScroll || 0),
+    armorScroll:   (a.armorScroll || 0) + (b.armorScroll || 0),
+    protectScroll: (a.protectScroll || 0) + (b.protectScroll || 0),
+    gears: [...(a.gears || []), ...(b.gears || [])]
+  };
+}
+function halfLootVault(v) {
+  const gears = v.gears || [];
+  return {
+    iceCrystal:    Math.ceil((v.iceCrystal || 0) * 0.5),
+    frozenSoul:    Math.ceil((v.frozenSoul || 0) * 0.5),
+    abyssHeart:    Math.ceil((v.abyssHeart || 0) * 0.5),
+    magicStone:    Math.ceil((v.magicStone || 0) * 0.5),
+    hpPotion:      Math.ceil((v.hpPotion || 0) * 0.5),
+    mpPotion:      Math.ceil((v.mpPotion || 0) * 0.5),
+    weaponScroll:  Math.ceil((v.weaponScroll || 0) * 0.5),
+    armorScroll:   Math.ceil((v.armorScroll || 0) * 0.5),
+    protectScroll: Math.ceil((v.protectScroll || 0) * 0.5),
+    gears: gears.slice(0, Math.ceil(gears.length * 0.5))
+  };
+}
+function formatLootVaultText(v) {
+  const parts = [];
+  if (v.magicStone) parts.push(`💎마정석 ${v.magicStone}`);
+  if (v.hpPotion) parts.push(`❤️물약 ${v.hpPotion}`);
+  if (v.mpPotion) parts.push(`💙MP ${v.mpPotion}`);
+  const scr = (v.weaponScroll || 0) + (v.armorScroll || 0) + (v.protectScroll || 0);
+  if (scr) parts.push(`📜주문서 ${scr}`);
+  if (v.gears?.length) parts.push(`🎒장비 ${v.gears.length}`);
+  if (v.iceCrystal) parts.push(`❄️IC ${v.iceCrystal}`);
+  if (v.frozenSoul) parts.push(`👻FS ${v.frozenSoul}`);
+  if (v.abyssHeart) parts.push(`💜AH ${v.abyssHeart}`);
+  return parts.length ? parts.join(" · ") : "없음";
+}
+
+function makeMob(id, name, kind, x, y, tierBase, extra = {}) {
+  const mult = ARCHETYPE_MULT[kind] || ARCHETYPE_MULT.yeti;
+  const maxHp = Math.round(tierBase.hp * mult.hp);
+  const atk = Math.round(tierBase.atk * mult.atk);
+  const def = Math.round(tierBase.def * mult.def);
+  const exp = Math.round(tierBase.exp * mult.exp);
+  // 던전 자금풀(Pot): 필드 골드 보상보다 고위험 고보상 배율 적용
+  const potGold = Math.round(Math.max(180, (tierBase.gold || 100) * 3.2) * mult.pot);
   return {
     id, name, kind, x, y,
+    tier: tierBase.tier,
     hp: maxHp, maxHp,
-    atk: Math.round(baseAtk * (0.85 + scale * 0.15)),
-    potGold, exp,
+    atk, def, potGold, exp,
     r: kind === "boss" || kind === "yeti_lord" ? 36 : kind === "knight" || kind === "golem" ? 28 : 22,
     speed: kind === "wolf" ? 132 : kind === "wisp" ? 116 : kind === "boss" ? 98 : 88,
     facing: 1, anim: "idle", animUntil: 0,
     dead: false, hitFlash: 0, frozenUntil: 0,
+    knockX: 0, knockY: 0,
     lastAtkAt: 0, lastSkillAt: 0, telegraph: null,
     ...extra
   };
@@ -87,6 +208,7 @@ function createRoomDef(id, gx, gy, name, doors, opts = {}) {
       { x: 260, y: 530, r: 24, kind: "crystal" },
       { x: 820, y: 530, r: 24, kind: "crystal" }
     ],
+    decors: opts.decors || [],
     traps: opts.traps || [],
     props: opts.props || [],
     monsters: opts.monsters || [],
@@ -99,30 +221,40 @@ function createRoomDef(id, gx, gy, name, doors, opts = {}) {
   };
 }
 
-function buildFloorLabyrinth(floorNum, playerLevel = 1) {
-  const s = Math.max(1, 1 + (playerLevel - 1) * 0.12) * (floorNum === 2 ? 1.38 : 1.0);
+function buildFloorLabyrinth(floorNum, templates) {
+  const floorTier = Math.min(12, Math.max(1, Number(floorNum) || 1));
+  const tierBase = getFieldTierBaseline(floorTier, templates);
   const deck = createShuffledDeck();
   const rooms = {};
   const add = (r) => { rooms[r.id] = r; };
 
-  // 입구 전실 (안전) + 10개 탐험 방 + 숨겨진 최종 보스 방 (카드 6장 완성 시 북쪽 문 개방!)
-  const fPfx = floorNum === 1 ? "f1" : "f2";
-  add(createRoomDef(`${fPfx}_gate`, 0, 0, `${floorNum}F Abyss Gate 전실`, { N: `${fPfx}_r1` }, {
+  // 입구 전실 (안전) + 10개 탐험 방 + 숨겨진 최종 보스 방 (카드 7장 완성 시 북쪽 문 개방!)
+  const fPfx = `f${floorNum}`;
+  const tTag = `T${floorTier}`;
+  add(createRoomDef(`${fPfx}_gate`, 0, 0, `${floorNum}F (${tTag}) Abyss Gate 전실`, { N: `${fPfx}_r1` }, {
     roomType: "start", cleared: true, tag: "start",
+    decors: [
+      { kind: "blue_brazier", x: 430, y: 120, size: 48, light: true },
+      { kind: "blue_brazier", x: 650, y: 120, size: 48, light: true },
+      { kind: "ice_statue", x: 150, y: 170, size: 64 },
+      { kind: "ice_statue", x: 930, y: 170, size: 64, flip: true },
+      { kind: "hanging_chains", x: 150, y: 590, size: 46 },
+      { kind: "hanging_chains", x: 930, y: 590, size: 46 }
+    ],
     props: [{ id: `${fPfx}_portal`, kind: "portal", x: 540, y: 615, r: 38, label: "중도 포기 포털 (자금풀→잭팟)" }]
   }));
 
   const roomSpecs = [
-    { key: "r1", gx: 0, gy: -1, name: "얼어붙은 중앙 회랑", doors: { S: `${fPfx}_gate`, W: `${fPfx}_r2`, E: `${fPfx}_r5`, N: `${fPfx}_r8` }, mobs: [["skeleton", "서리 해골 병사", 950, 56, 320], ["wolf", "설원 서리 늑대", 900, 62, 340]] },
-    { key: "r2", gx: -1, gy: -1, name: "설원 예티 소굴", doors: { E: `${fPfx}_r1`, W: `${fPfx}_r3`, N: `${fPfx}_r4` }, mobs: [["yeti", "설원 예티", 1550, 78, 520], ["yeti", "설원 예티", 1550, 78, 520]] },
-    { key: "r3", gx: -2, gy: -1, name: "버려진 얼음 무기고", doors: { E: `${fPfx}_r2` }, mobs: [["golem", "빙결 수정 골렘", 1950, 84, 650], ["skeleton", "서리 해골 병사", 950, 58, 320]], chest: true },
-    { key: "r4", gx: -1, gy: -2, name: "깨진 빙하 회랑", doors: { S: `${fPfx}_r2`, E: `${fPfx}_r8`, N: `${fPfx}_r9` }, traps: [{ x: 540, y: 370, r: 44 }], mobs: [["wisp", "블리자드 정령", 1200, 76, 440], ["yeti", "설원 예티", 1600, 80, 540]] },
-    { key: "r5", gx: 1, gy: -1, name: "서리 늑대 사냥터", doors: { W: `${fPfx}_r1`, E: `${fPfx}_r6`, N: `${fPfx}_r7` }, mobs: [["wolf", "설원 서리 늑대", 920, 64, 350], ["wolf", "설원 서리 늑대", 920, 64, 350], ["wolf", "설원 서리 늑대", 920, 64, 350]] },
-    { key: "r6", gx: 2, gy: -1, name: "고대 빙결 제단실", doors: { W: `${fPfx}_r5`, N: `${fPfx}_r10` }, altar: true, mobs: [["golem", "빙결 수정 골렘", 1900, 82, 620]] },
-    { key: "r7", gx: 1, gy: -2, name: "망령의 서리 묘실", doors: { S: `${fPfx}_r5`, W: `${fPfx}_r8` }, traps: [{ x: 540, y: 290, r: 40 }], mobs: [["wisp", "블리자드 정령", 1250, 78, 460], ["skeleton", "서리 해골 병사", 1020, 60, 350]] },
-    { key: "r8", gx: 0, gy: -2, name: "심연의 교차로", doors: { S: `${fPfx}_r1`, W: `${fPfx}_r4`, E: `${fPfx}_r7`, N: `${fPfx}_boss` }, mobs: [["yeti", "설원 예티", 1650, 82, 560], ["golem", "빙결 수정 골렘", 2000, 86, 680]] },
-    { key: "r9", gx: -1, gy: -3, name: "얼어붙은 감옥", doors: { S: `${fPfx}_r4` }, danger: true, mobs: [["knight", "서리 기사단장", 2800, 108, 1250], ["yeti", "설원 예티", 1700, 84, 780]], chest: true },
-    { key: "r10", gx: 2, gy: -2, name: "수정 보물고", doors: { S: `${fPfx}_r6` }, mobs: [["wisp", "블리자드 정령", 1300, 80, 480], ["yeti", "설원 예티", 1650, 82, 560]], chest: true }
+    { key: "r1", gx: 0, gy: -1, name: "얼어붙은 중앙 회랑", doors: { S: `${fPfx}_gate`, W: `${fPfx}_r2`, E: `${fPfx}_r5`, N: `${fPfx}_r8` }, mobs: [["skeleton", "서리 해골 병사"], ["wolf", "설원 서리 늑대"]], decors: [{ kind: "blue_brazier", x: 140, y: 120, size: 46, light: true }, { kind: "blue_brazier", x: 940, y: 120, size: 46, light: true }, { kind: "frozen_skull", x: 160, y: 610, size: 40 }] },
+    { key: "r2", gx: -1, gy: -1, name: "설원 예티 소굴", doors: { E: `${fPfx}_r1`, W: `${fPfx}_r3`, N: `${fPfx}_r4` }, mobs: [["yeti", "설원 예티"], ["yeti", "설원 예티"]], decors: [{ kind: "frozen_skull", x: 170, y: 150, size: 44 }, { kind: "frozen_skull", x: 900, y: 580, size: 42 }, { kind: "hanging_chains", x: 920, y: 140, size: 44 }] },
+    { key: "r3", gx: -2, gy: -1, name: "버려진 얼음 무기고", doors: { E: `${fPfx}_r2` }, mobs: [["golem", "빙결 수정 골렘"], ["skeleton", "서리 해골 병사"]], chest: true, decors: [{ kind: "prison_cage", x: 155, y: 165, size: 58 }, { kind: "blue_brazier", x: 740, y: 140, size: 46, light: true }, { kind: "hanging_chains", x: 155, y: 575, size: 46 }] },
+    { key: "r4", gx: -1, gy: -2, name: "깨진 빙하 회랑", doors: { S: `${fPfx}_r2`, E: `${fPfx}_r8`, N: `${fPfx}_r9` }, traps: [{ x: 540, y: 370, r: 44 }], mobs: [["wisp", "블리자드 정령"], ["yeti", "설원 예티"]], decors: [{ kind: "blue_brazier", x: 150, y: 140, size: 46, light: true }, { kind: "frozen_skull", x: 920, y: 600, size: 42 }] },
+    { key: "r5", gx: 1, gy: -1, name: "서리 늑대 사냥터", doors: { W: `${fPfx}_r1`, E: `${fPfx}_r6`, N: `${fPfx}_r7` }, mobs: [["wolf", "설원 서리 늑대"], ["wolf", "설원 서리 늑대"], ["wolf", "설원 서리 늑대"]], decors: [{ kind: "frozen_skull", x: 180, y: 580, size: 44 }, { kind: "frozen_skull", x: 890, y: 160, size: 40 }] },
+    { key: "r6", gx: 2, gy: -1, name: "고대 빙결 제단실", doors: { W: `${fPfx}_r5`, N: `${fPfx}_r10` }, altar: true, mobs: [["golem", "빙결 수정 골렘"]], decors: [{ kind: "ice_statue", x: 380, y: 260, size: 62 }, { kind: "ice_statue", x: 700, y: 260, size: 62, flip: true }, { kind: "blue_brazier", x: 380, y: 470, size: 46, light: true }, { kind: "blue_brazier", x: 700, y: 470, size: 46, light: true }] },
+    { key: "r7", gx: 1, gy: -2, name: "망령의 서리 묘실", doors: { S: `${fPfx}_r5`, W: `${fPfx}_r8` }, traps: [{ x: 540, y: 290, r: 40 }], mobs: [["wisp", "블리자드 정령"], ["skeleton", "서리 해골 병사"]], decors: [{ kind: "prison_cage", x: 910, y: 170, size: 58 }, { kind: "frozen_skull", x: 170, y: 170, size: 44 }, { kind: "hanging_chains", x: 910, y: 570, size: 46 }] },
+    { key: "r8", gx: 0, gy: -2, name: "심연의 교차로", doors: { S: `${fPfx}_r1`, W: `${fPfx}_r4`, E: `${fPfx}_r7`, N: `${fPfx}_boss` }, mobs: [["yeti", "설원 예티"], ["golem", "빙결 수정 골렘"]], decors: [{ kind: "ice_statue", x: 410, y: 115, size: 64 }, { kind: "ice_statue", x: 670, y: 115, size: 64, flip: true }, { kind: "blue_brazier", x: 340, y: 120, size: 46, light: true }, { kind: "blue_brazier", x: 740, y: 120, size: 46, light: true }] },
+    { key: "r9", gx: -1, gy: -3, name: "얼어붙은 감옥", doors: { S: `${fPfx}_r4` }, danger: true, mobs: [["knight", "서리 기사단장"], ["yeti", "설원 예티"]], chest: true, decors: [{ kind: "prison_cage", x: 155, y: 160, size: 62 }, { kind: "prison_cage", x: 155, y: 560, size: 62 }, { kind: "hanging_chains", x: 540, y: 120, size: 50 }, { kind: "blue_brazier", x: 920, y: 560, size: 48, light: true }, { kind: "frozen_skull", x: 320, y: 590, size: 42 }] },
+    { key: "r10", gx: 2, gy: -2, name: "수정 보물고", doors: { S: `${fPfx}_r6` }, mobs: [["wisp", "블리자드 정령"], ["yeti", "설원 예티"]], chest: true, decors: [{ kind: "blue_brazier", x: 740, y: 145, size: 46, light: true }, { kind: "ice_statue", x: 165, y: 165, size: 62 }, { kind: "hanging_chains", x: 920, y: 565, size: 46 }] }
   ];
 
   // 10개 방 중 무작위 7개 방에 포커 카드 1장씩 배치!
@@ -138,15 +270,27 @@ function buildFloorLabyrinth(floorNum, playerLevel = 1) {
     const props = [];
     if (sp.altar) props.push({ id: `${id}_altar`, kind: "altar", x: 540, y: 370, r: 36, usedAt: 0, label: "얼음 제단 (한기 제거 · HP/MP 회복)" });
     if (sp.chest) props.push({
-      id: `${id}_chest`, kind: "chest", x: 840, y: 210, r: 26, opened: false,
-      label: sp.danger ? "위험 방 황금 상자" : "얼음 보물 상자",
-      reward: { potGold: sp.danger ? 1400 : 750, iceCrystal: sp.danger ? 3 : 2, frozenSoul: 1, abyssHeart: 0, bonusTool: sp.danger ? "clairvoyance" : null }
+      id: `${id}_chest`, kind: "chest", isDangerChest: Boolean(sp.danger), x: 840, y: 210, r: 28, opened: false, openedAt: 0,
+      label: sp.danger ? `위험 방 황금 보물상자 (${tTag})` : `얼음 보물상자 (${tTag})`,
+      reward: {
+        potGold: Math.round((sp.danger ? 1400 : 750) * (floorNum === 2 ? 1.55 : 1)),
+        iceCrystal: sp.danger ? 3 : 2,
+        frozenSoul: 1,
+        abyssHeart: 0,
+        magicStoneChance: sp.danger ? (floorNum >= 2 ? 0.8 : 0.5) : (floorNum >= 2 ? 0.45 : 0.25),
+        magicStoneMax: sp.danger && floorNum >= 2 ? 2 : 1,
+        hpPotion: sp.danger ? 2 : 1,
+        mpPotion: 1,
+        scrollChance: sp.danger ? 0.45 : 0.18,
+        bonusTool: sp.danger ? "clairvoyance" : null
+      }
     });
-    const mobs = sp.mobs.map(([kind, nm, hp, atk, pg], mi) =>
-      makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, hp, atk, Math.round(pg * (floorNum === 2 ? 1.5 : 1)), Math.round(pg * 0.45), s)
+    const mobs = sp.mobs.map(([kind, nm], mi) =>
+      makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, tierBase)
     );
     const hasCard = cardRoomSet.has(idx);
     const rm = createRoomDef(id, sp.gx, sp.gy, sp.name, sp.doors, {
+      decors: sp.decors || [],
       traps: sp.traps || [],
       props,
       monsters: mobs,
@@ -157,13 +301,23 @@ function buildFloorLabyrinth(floorNum, playerLevel = 1) {
     add(rm);
   });
 
-  // 최종 보스 방 (카드 6장 수집 전까지 잠김!)
+  // 최종 보스 방 (카드 7장 수집 전까지 잠김!)
   const bossMob = floorNum === 1
-    ? makeMob(`${fPfx}_boss_m`, "고대 설원 예티 군주 (1F 최종 보스)", "yeti_lord", 540, 310, 5200, 128, 3200, 1200, s, { isBoss: true })
-    : makeMob(`${fPfx}_boss_m`, "빙결의 감시자 (2F 최종 보스)", "boss", 560, 310, 9200, 172, 6500, 2400, s, { isBoss: true });
+    ? makeMob(`${fPfx}_boss_m`, "고대 설원 예티 군주 (1F 최종 보스)", "yeti_lord", 540, 310, tierBase, { isBoss: true })
+    : makeMob(`${fPfx}_boss_m`, "빙결의 감시자 (2F 최종 보스)", "boss", 560, 310, tierBase, { isBoss: true });
 
-  add(createRoomDef(`${fPfx}_boss`, 0, -3, `${floorNum}F 최종 보스 성소`, { S: `${fPfx}_r8` }, {
+  add(createRoomDef(`${fPfx}_boss`, 0, -3, `${floorNum}F (${tTag}) 최종 보스 성소`, { S: `${fPfx}_r8` }, {
     roomType: "boss", tag: "boss",
+    decors: [
+      { kind: "ice_statue", x: 180, y: 170, size: 74 },
+      { kind: "ice_statue", x: 900, y: 170, size: 74, flip: true },
+      { kind: "blue_brazier", x: 350, y: 140, size: 52, light: true },
+      { kind: "blue_brazier", x: 730, y: 140, size: 52, light: true },
+      { kind: "prison_cage", x: 170, y: 560, size: 64 },
+      { kind: "prison_cage", x: 910, y: 560, size: 64 },
+      { kind: "frozen_skull", x: 350, y: 580, size: 46 },
+      { kind: "frozen_skull", x: 730, y: 580, size: 46 }
+    ],
     monsters: [bossMob]
   }));
 
@@ -171,7 +325,8 @@ function buildFloorLabyrinth(floorNum, playerLevel = 1) {
   const bossCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
 
   return {
-    theme: FLOOR_THEMES[floorNum],
+    theme: FLOOR_THEMES[floorNum] || FLOOR_THEMES[2],
+    tier: floorTier,
     startRoomId: `${fPfx}_gate`,
     bossRoomId: `${fPfx}_boss`,
     rooms,
@@ -184,7 +339,10 @@ function buildFloorLabyrinth(floorNum, playerLevel = 1) {
 export function initFrozenAbyss(ctx) {
   const {
     state, map, L, SKILLS, CLASS_SKILLS, skillMpCost,
-    calcStats, gainExp, updateHUD, saveLocal, showBanner,
+    ITEM_CATALOG, MONSTER_TEMPLATES, rollMonsterDrop, getEquippedWeaponMeta,
+    calcStats, gainExp, creditGp, syncProfileToSupabase,
+    trackMissionProgress, addCombatLog,
+    updateHUD, saveLocal, showBanner,
     SFX, playTone, distMeters, getPlayerSpriteUrl, getPlayerAnimUrl, onWarpToGate
   } = ctx;
 
@@ -197,15 +355,16 @@ export function initFrozenAbyss(ctx) {
   let targetMobId = null;
   let rafId = null;
   let lastFrameTs = 0;
-  let particles = [], vfxList = [], floatNums = [], projectiles = [], footsteps = [];
+  let particles = [], vfxList = [], floatNums = [], projectiles = [], footsteps = [], lootFlies = [];
+  let shakeUntil = 0, shakeAmp = 0;
   let keysDown = new Set();
 
-  // PRISON ABYSS 핵심 런 상태: 자금풀(Pot) + 임시 아이템 보관함(Loot Vault) + 포커 카드 6장 + 탐험 소모품
+  // PRISON ABYSS 핵심 런 상태: 자금풀(Pot) + 임시 아이템 보관함(Loot Vault: 필드 아이템+마정석+장비+어비스 재료) + 포커 카드 7장
   let abyssJackpot = loadJackpot();
   let floorPot = 0;
   let carryPot = 0;
-  let pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
-  let carryLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+  let pendingLoot = emptyLootVault();
+  let carryLoot = emptyLootVault();
   let collectedCards = [];
   let tools = { detector: 2, clairvoyance: 2, sealScroll: 2 };
   let pokerResolved = false;
@@ -221,6 +380,20 @@ export function initFrozenAbyss(ctx) {
     let img = imgCache.get(url);
     if (!img) { img = new Image(); img.src = url; imgCache.set(url, img); }
     return img;
+  }
+
+  function spawnLootFly(x, y, iconKey, count = 1) {
+    const url = FIELD_ITEM_SPRITES[iconKey] || FIELD_ITEM_SPRITES.gear;
+    const now = performance.now();
+    for (let i = 0; i < Math.min(4, count); i++) {
+      lootFlies.push({
+        sx: x + (Math.random() - 0.5) * 34,
+        sy: y + (Math.random() - 0.5) * 24,
+        url,
+        born: now + i * 70,
+        ttl: 620
+      });
+    }
   }
 
   let landmarkMarker = null;
@@ -532,9 +705,9 @@ export function initFrozenAbyss(ctx) {
 
   function loadFloor(floorNum) {
     currentFloor = floorNum;
-    floorLab = buildFloorLabyrinth(floorNum, state.player?.level || 1);
+    floorLab = buildFloorLabyrinth(floorNum, MONSTER_TEMPLATES);
     floorPot = 0;
-    pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+    pendingLoot = emptyLootVault();
     collectedCards = [];
     pokerResolved = false;
     frostbite = 0;
@@ -570,7 +743,7 @@ export function initFrozenAbyss(ctx) {
       towerPos = { x: sx, y: sy, floor: currentFloor, roomId, facing: 1, vx: 0 };
       moveTarget = null;
       targetMobId = null;
-      vfxList = []; floatNums = []; projectiles = []; footsteps = [];
+      vfxList = []; floatNums = []; projectiles = []; footsteps = []; lootFlies = [];
       particles = [];
       for (let i = 0; i < 55; i++) {
         particles.push({ x: Math.random() * th.roomW, y: Math.random() * th.roomH, vx: -16 - Math.random() * 24, vy: 18 + Math.random() * 28, sz: 1.5 + Math.random() * 2.5, a: 0.22 + Math.random() * 0.55 });
@@ -597,16 +770,16 @@ export function initFrozenAbyss(ctx) {
     if (state.isDead || state.player.hp <= 0) { showBanner("부활 후 입장할 수 있습니다."); return; }
     ensureDom();
     carryPot = 0;
-    carryLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+    carryLoot = emptyLootVault();
     tools = { detector: 2, clairvoyance: 2, sealScroll: 2 };
-    showLoading("PRISON ABYSS · 1F", "10개 방 랜덤 배치 · 포커 덱 셔플 중...", 780, () => {
+    showLoading(`PRISON ABYSS · ${startFloor}F (T${startFloor})`, "10개 방 랜덤 배치 · 포커 덱 셔플 중...", 780, () => {
       mode = "tower_interior";
       document.body.classList.add("tower-interior-mode");
       document.getElementById("towerStage")?.classList.add("open");
       loadFloor(startFloor);
       startLoop();
       if (playTone) playTone(260, 0.22, "sine", 0.12, 0, 520);
-      showBanner("PRISON ABYSS 1F 입장! 10개 방을 탐험해 포커 카드 7장을 모으세요.", 4200, "ok");
+      showBanner(`PRISON ABYSS ${startFloor}F (T${startFloor}) 입장! 10개 방을 탐험해 포커 카드 7장을 모으세요.`, 4200, "ok");
     });
   }
 
@@ -618,8 +791,8 @@ export function initFrozenAbyss(ctx) {
       saveJackpot(abyssJackpot);
     }
     floorPot = 0; carryPot = 0;
-    pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
-    carryLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+    pendingLoot = emptyLootVault();
+    carryLoot = emptyLootVault();
     exitTowerCore(reason || (lostPot > 0
       ? `중도 포기! 미확정 자금풀 ${lostPot.toLocaleString()}G가 프리즌 어비스 잭팟(총 ${abyssJackpot.toLocaleString()}G)에 적립되었습니다.`
       : "Abyss Gate 입구로 복귀했습니다."));
@@ -649,17 +822,13 @@ export function initFrozenAbyss(ctx) {
     const modal = document.getElementById("faPokerModal");
     if (!modal) return;
     const totalPot = floorPot + carryPot;
-    const totalLoot = {
-      iceCrystal: pendingLoot.iceCrystal + carryLoot.iceCrystal,
-      frozenSoul: pendingLoot.frozenSoul + carryLoot.frozenSoul,
-      abyssHeart: pendingLoot.abyssHeart + carryLoot.abyssHeart
-    };
+    const totalLoot = mergeLootVaults(pendingLoot, carryLoot);
     const pBest = evaluateBestHand(collectedCards);
 
-    document.getElementById("faPokerTitle").textContent = `${currentFloor}F 최종 보스 격파 · 세 가지 운명`;
+    document.getElementById("faPokerTitle").textContent = `${currentFloor}F (T${floorLab.tier}) 최종 보스 격파 · 세 가지 운명`;
     document.getElementById("faPokerPotBox").innerHTML = `
       <div><span>누적 자금풀 (POT)</span><b>${totalPot.toLocaleString()} G</b></div>
-      <div><span>보관 아이템</span><b>IC ${totalLoot.iceCrystal} · FS ${totalLoot.frozenSoul} · AH ${totalLoot.abyssHeart}</b></div>
+      <div><span>보관 아이템</span><b>${formatLootVaultText(totalLoot)}</b></div>
       <div><span>어비스 잭팟</span><b>${abyssJackpot.toLocaleString()} G</b></div>
     `;
     document.getElementById("faBossHandLbl").textContent = "(앞면 5장 공개 · 뒷면 2장 비공개)";
@@ -678,24 +847,48 @@ export function initFrozenAbyss(ctx) {
   }
 
   function grantLootToPlayer(goldAmt, lootObj) {
-    if (goldAmt > 0) state.player.gold = (state.player.gold || 0) + goldAmt;
+    // 1) 필드 골드 완전 동기화 (creditGp -> state.gpBalance + gpJournal -> DB)
+    if (goldAmt > 0) {
+      try { creditGp?.(goldAmt, "prison_abyss_reward", `프리즌 어비스 ${currentFloor}F 보상`); } catch (_) {}
+      state.player.gold = (state.player.gold || 0) + goldAmt;
+    }
+    // 2) 필드 소모품 & 마정석 완전 동기화 (state.player.consumables)
+    if (!state.player.consumables) state.player.consumables = {};
+    const c = state.player.consumables;
+    for (const k of ["magicStone", "hpPotion", "mpPotion", "weaponScroll", "armorScroll", "protectScroll"]) {
+      const add = Number(lootObj?.[k] || 0);
+      if (add > 0) c[k] = (c[k] || 0) + add;
+    }
+    // 3) 필드 장비 인벤토리 완전 동기화 (state.player.inventory)
+    if (Array.isArray(lootObj?.gears) && lootObj.gears.length > 0) {
+      if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
+      const usedUids = new Set([...state.player.inventory.map((x) => x?.uid), ...Object.values(state.player.equipment || {})].filter(Boolean));
+      for (const g of lootObj.gears) {
+        if (!g?.itemId || (ITEM_CATALOG && !ITEM_CATALOG[g.itemId])) continue;
+        if (state.player.inventory.length >= 40) break;
+        let uid = `abyss_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        while (usedUids.has(uid)) uid = `abyss_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        usedUids.add(uid);
+        state.player.inventory.push({ uid, itemId: g.itemId, enchant: g.enchant || 0 });
+      }
+    }
+    // 4) 어비스 특수 재료
     const bag = ensureAbyssBag();
     bag.iceCrystal += lootObj.iceCrystal || 0;
     bag.frozenSoul += lootObj.frozenSoul || 0;
     bag.abyssHeart += lootObj.abyssHeart || 0;
+
     updateHUD?.();
     saveLocal?.();
+    // 5) 마정석·골드·인벤토리 즉시 클라우드 동기화 (마이페이지 마정석 반영!)
+    try { syncProfileToSupabase?.(); } catch (_) {}
   }
 
   function resolveFate(choice) {
     if (pokerResolved || !floorLab) return;
     pokerResolved = true;
     const totalPot = floorPot + carryPot;
-    const totalLoot = {
-      iceCrystal: pendingLoot.iceCrystal + carryLoot.iceCrystal,
-      frozenSoul: pendingLoot.frozenSoul + carryLoot.frozenSoul,
-      abyssHeart: pendingLoot.abyssHeart + carryLoot.abyssHeart
-    };
+    const totalLoot = mergeLootVaults(pendingLoot, carryLoot);
     const resEl = document.getElementById("faPokerResult");
     const contBtn = document.getElementById("faPokerContinueBtn");
     document.getElementById("faFateBtns").style.display = "none";
@@ -704,9 +897,9 @@ export function initFrozenAbyss(ctx) {
       document.getElementById("faPokerModal")?.classList.remove("open");
       if (currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) {
         const nf = currentFloor + 1;
-        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F`, `${nf}F 빙결의 대성당 심층 진입 중...`, 780, () => {
+        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F (T${nf})`, `${nf}F 빙결의 대성당 심층 진입 중...`, 780, () => {
           loadFloor(nf);
-          showBanner(`PRISON ABYSS ${nf}F 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
+          showBanner(`PRISON ABYSS ${nf}F (T${nf}) 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
         });
       } else {
         exitTowerCore("PRISON ABYSS 2F 정복 완료! Abyss Gate 입구로 귀환했습니다.");
@@ -716,29 +909,25 @@ export function initFrozenAbyss(ctx) {
     if (choice === "safe") {
       // A. 안전 보상: 50% 확보, 나머지 50% 잭팟 귀속
       const halfPot = Math.floor(totalPot * 0.5);
-      const halfLoot = {
-        iceCrystal: Math.ceil(totalLoot.iceCrystal * 0.5),
-        frozenSoul: Math.ceil(totalLoot.frozenSoul * 0.5),
-        abyssHeart: Math.ceil(totalLoot.abyssHeart * 0.5)
-      };
+      const halfLoot = halfLootVault(totalLoot);
       abyssJackpot += (totalPot - halfPot);
       saveJackpot(abyssJackpot);
       grantLootToPlayer(halfPot, halfLoot);
       floorPot = 0; carryPot = 0;
-      pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
-      carryLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+      pendingLoot = emptyLootVault();
+      carryLoot = emptyLootVault();
 
       resEl.className = "fa-poker-result safe";
-      resEl.innerHTML = `<strong>안전한 보상 확정!</strong><span>+${halfPot.toLocaleString()} G · IC +${halfLoot.iceCrystal} · FS +${halfLoot.frozenSoul} · AH +${halfLoot.abyssHeart} 획득 (나머지 50% 잭팟 적립)</span>`;
+      resEl.innerHTML = `<strong>안전한 보상 확정!</strong><span>+${halfPot.toLocaleString()} G · ${formatLootVaultText(halfLoot)} 획득 (나머지 50% 잭팟 적립)</span>`;
       if (SFX?.drop) SFX.drop();
     } else if (choice === "bank" && currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) {
       // C. 전부 보관 후 2F 진입
       carryPot = totalPot;
-      carryLoot = { ...totalLoot };
+      carryLoot = totalLoot;
       floorPot = 0;
-      pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+      pendingLoot = emptyLootVault();
       resEl.className = "fa-poker-result safe";
-      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G와 아이템을 적립한 상태로 2F 대성당에 도전합니다!</span>`;
+      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G 및 [${formatLootVaultText(carryLoot)}]을 적립한 상태로 2F (T2)에 도전합니다!</span>`;
       if (playTone) playTone(440, 0.2, "triangle", 0.12, 0, 660);
     } else {
       // B. 운명의 포커 승부! 보스 뒷면 2장 공개!
@@ -754,7 +943,7 @@ export function initFrozenAbyss(ctx) {
         saveJackpot(abyssJackpot);
         grantLootToPlayer(totalPot + jpBonus, totalLoot);
         resEl.className = "fa-poker-result win";
-        resEl.innerHTML = `<strong>운명의 포커 승리! (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G + 잭팟 보너스 ${jpBonus.toLocaleString()}G & 보관 아이템 100% 획득!</span>`;
+        resEl.innerHTML = `<strong>운명의 포커 승리! (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G + 잭팟 보너스 ${jpBonus.toLocaleString()}G & [${formatLootVaultText(totalLoot)}] 100% 획득!</span>`;
         if (SFX?.drop) SFX.drop();
       } else if (cmp === 0) {
         const drawPot = Math.floor(totalPot * 0.75);
@@ -762,7 +951,7 @@ export function initFrozenAbyss(ctx) {
         abyssJackpot += (totalPot - drawPot);
         saveJackpot(abyssJackpot);
         resEl.className = "fa-poker-result safe";
-        resEl.innerHTML = `<strong>무승부! (${pBest.name} = ${bBest.name})</strong><span>자금풀 75%(${drawPot.toLocaleString()}G) 및 보관 아이템 확보!</span>`;
+        resEl.innerHTML = `<strong>무승부! (${pBest.name} = ${bBest.name})</strong><span>자금풀 75%(${drawPot.toLocaleString()}G) 및 [${formatLootVaultText(totalLoot)}] 확보!</span>`;
       } else {
         abyssJackpot += totalPot;
         saveJackpot(abyssJackpot);
@@ -771,21 +960,21 @@ export function initFrozenAbyss(ctx) {
         if (playTone) playTone(150, 0.35, "sawtooth", 0.12, 0, 75);
       }
       floorPot = 0; carryPot = 0;
-      pendingLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
-      carryLoot = { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 };
+      pendingLoot = emptyLootVault();
+      carryLoot = emptyLootVault();
     }
 
     resEl.style.display = "block";
     contBtn.style.display = "block";
-    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? "2F 빙결의 대성당으로 이동 →" : "Abyss Gate 입구로 귀환";
+    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? "2F (T2) 빙결의 대성당으로 이동 →" : "Abyss Gate 입구로 귀환";
     contBtn.onclick = nextAction;
   }
 
   // ---------- 6. HUD & Minimap ----------
   function refreshFloorHud() {
     if (!floorLab || !currentRoom) return;
-    document.getElementById("faFloorCode").textContent = floorLab.theme.code;
-    document.getElementById("faFloorTitle").textContent = `${floorLab.theme.code} · ${currentRoom.name}`;
+    document.getElementById("faFloorCode").textContent = `${floorLab.theme.code}·T${floorLab.tier}`;
+    document.getElementById("faFloorTitle").textContent = `${floorLab.theme.code} (T${floorLab.tier}) · ${currentRoom.name}`;
     const goalEl = document.getElementById("faFloorGoal");
     const bossOpen = collectedCards.length >= 7;
     goalEl.textContent = bossOpen
@@ -924,30 +1113,78 @@ export function initFrozenAbyss(ctx) {
     floatNums.push({ x, y, text, color, big, born: performance.now(), ttl: 920 });
   }
   function addVfx(kind, x, y, color, radius = 72, angle = 0) {
-    vfxList.push({ kind, x, y, color, radius, angle, born: performance.now(), ttl: kind === "meteor" ? 560 : kind === "slash_arc" ? 280 : 420 });
+    const ttl = kind === "meteor" ? 760 : kind === "lightning" ? 420 : kind === "ice" ? 600 : kind === "fire" ? 620 : kind === "slash_arc" ? 280 : kind === "buff_circle" ? 750 : 420;
+    vfxList.push({ kind, x, y, color, radius, angle, born: performance.now(), ttl });
+  }
+  function triggerShake(amp = 6, ms = 240) {
+    shakeAmp = Math.max(shakeAmp, amp);
+    shakeUntil = Math.max(shakeUntil, performance.now() + ms);
   }
 
   function handleMonsterKilled(m) {
     m.dead = true;
     // 핵심 규칙: 골드를 직접 지급하지 않고 층 자금풀(floorPot)에 적립!
     const potMult = currentRoom?.roomType === "danger" ? 2.0 : 1.0;
-    const addPot = Math.round(m.potGold * potMult);
+    const fieldDrops = typeof rollMonsterDrop === "function" ? rollMonsterDrop(m.tier || currentFloor, Boolean(m.isBoss)) : {};
+    const addPot = Math.round((m.potGold + (fieldDrops.bonusGpToken || 0)) * potMult);
     floorPot += addPot;
-    try { gainExp?.(m.exp); } catch (_) {}
+    state.player.totalKills = (state.player.totalKills || 0) + 1;
+
+    // 필드 드롭 테이블 결과 → 임시 보관함(Loot Vault)에 적립 (포커/안전보상 확정 시 실제 인벤/마정석 동기화!)
+    const lootTags = [];
+    spawnLootFly(m.x, m.y, "gold", m.isBoss ? 4 : 2);
+    if (fieldDrops.potions > 0) { pendingLoot.hpPotion += fieldDrops.potions; lootTags.push(`❤️물약+${fieldDrops.potions}`); spawnLootFly(m.x, m.y, "hpPotion", 1); }
+    if (fieldDrops.magicStones > 0) { pendingLoot.magicStone += fieldDrops.magicStones; lootTags.push(`💎마정석+${fieldDrops.magicStones}`); spawnLootFly(m.x, m.y, "magicStone", 1); }
+    if (fieldDrops.weaponScrolls > 0) { pendingLoot.weaponScroll += fieldDrops.weaponScrolls; lootTags.push(`📜무기서+${fieldDrops.weaponScrolls}`); spawnLootFly(m.x, m.y, "weaponScroll", 1); }
+    if (fieldDrops.armorScrolls > 0) { pendingLoot.armorScroll += fieldDrops.armorScrolls; lootTags.push(`🛡️갑옷서+${fieldDrops.armorScrolls}`); spawnLootFly(m.x, m.y, "armorScroll", 1); }
+    if (fieldDrops.protectScrolls > 0) { pendingLoot.protectScroll += fieldDrops.protectScrolls; lootTags.push(`✨보호서+${fieldDrops.protectScrolls}`); spawnLootFly(m.x, m.y, "protectScroll", 1); }
+    if (fieldDrops.gearId && (!ITEM_CATALOG || ITEM_CATALOG[fieldDrops.gearId])) {
+      pendingLoot.gears.push({ itemId: fieldDrops.gearId, enchant: 0 });
+      const meta = ITEM_CATALOG?.[fieldDrops.gearId];
+      lootTags.push(`${meta?.icon || "🎒"}${meta?.name || "장비"}`);
+      spawnLootFly(m.x, m.y, meta?.slot || "gear", 1);
+    }
+    // 위험 방 정예(knight) 처치 시 마정석 추가 확률 (1F 35% / 2F 55%)
+    if (m.kind === "knight" && Math.random() < (currentFloor >= 2 ? 0.55 : 0.35)) {
+      pendingLoot.magicStone += 1;
+      lootTags.push("💎마정석+1");
+      spawnLootFly(m.x, m.y, "magicStone", 1);
+    }
+
+    let lvUp = 0;
+    try { lvUp = gainExp?.(m.exp) || 0; } catch (_) {}
+    if (lvUp > 0) showBanner(`🎉 레벨업! LV.${state.player.level} 달성! (자유 스탯 포인트 +${lvUp * 5})`, 4200, "ok");
+
+    try { trackMissionProgress?.("kill", 1); trackMissionProgress?.("loot", 1); } catch (_) {}
+    try {
+      addCombatLog?.({
+        category: "kill", icon: "❄️",
+        title: `[어비스 T${m.tier || currentFloor}] ${m.name} 처치`,
+        detail: `자금풀 +${addPot.toLocaleString()}G · +${m.exp} EXP${lootTags.length ? ` · ${lootTags.join(" ")}` : ""}`
+      });
+    } catch (_) {}
 
     addFloat(m.x, m.y - 26, `+${addPot.toLocaleString()}G → 자금풀`, "#fde047", true);
-    if (SFX?.drop) SFX.drop();
+    if (lootTags.length) addFloat(m.x, m.y - 46, lootTags.slice(0, 2).join(" "), "#67e8f9", false);
+    if (SFX?.kill) SFX.kill(); else if (SFX?.drop) SFX.drop();
 
     // 방 클리어 체크
     const allDead = currentRoom.monsters.every((x) => x.dead);
     if (allDead && !currentRoom.cleared) {
       currentRoom.cleared = true;
       if (currentRoom.roomType === "boss") {
-        pendingLoot.iceCrystal += currentFloor === 2 ? 5 : 3;
-        pendingLoot.frozenSoul += currentFloor === 2 ? 3 : 1;
-        if (currentFloor === 2) pendingLoot.abyssHeart += 1;
+        // 최종 보스 확정 마정석 & 필드 물약 + 어비스 재료 보관
+        const bossStones = currentFloor >= 2 ? 2 : 1;
+        pendingLoot.magicStone += bossStones;
+        pendingLoot.hpPotion += 2;
+        pendingLoot.mpPotion += 1;
+        pendingLoot.iceCrystal += currentFloor >= 2 ? 5 : 3;
+        pendingLoot.frozenSoul += currentFloor >= 2 ? 3 : 1;
+        if (currentFloor >= 2) pendingLoot.abyssHeart += 1;
+        spawnLootFly(m.x, m.y, "magicStone", bossStones);
+        addFloat(m.x, m.y - 64, `보스 전리품! 💎마정석 +${bossStones}`, "#c084fc", true);
         refreshFloorHud();
-        setTimeout(() => openBossPokerTable(), 520);
+        setTimeout(() => openBossPokerTable(), 620);
         return;
       }
       if (currentRoom.cardReward) {
@@ -984,31 +1221,45 @@ export function initFrozenAbyss(ctx) {
     if ((state.skillCooldowns[skillId] || 0) > now) return true;
     const dNow = calcStats();
     const mpCost = skillMpCost(sk, dNow.maxMp);
-    if (state.player.mp < mpCost) { showBanner(`MP가 부족합니다! (${sk.name}: MP ${mpCost} 필요)`); return true; }
+    if (state.player.mp < mpCost) { showBanner(`💧 MP가 부족합니다! (${sk.name}: MP ${mpCost.toLocaleString()} 필요)`); return true; }
+
+    const isMagicSkill = Boolean(sk.magic || sk.mpPct > 0);
+    // 활 장착 시 화살 소모 동기화 (비마법 공격일 때 필드와 동일)
+    const wepMeta = typeof getEquippedWeaponMeta === "function" ? getEquippedWeaponMeta(state.player) : null;
+    if (sk.kind !== "heal" && sk.kind !== "buff" && !isMagicSkill && wepMeta?.weaponKind === "bow") {
+      if ((state.player.consumables?.arrow || 0) <= 0) {
+        showBanner("🏹 화살이 부족합니다! 상점에서 화살을 보충하거나 근접 무기로 교체하세요.");
+        return true;
+      }
+      state.player.consumables.arrow -= 1;
+    }
 
     state.player.mp -= mpCost;
     const braveMult = now < (state.player.braveBuffUntil || 0) ? 0.5 : 1.0;
     state.skillCooldowns[skillId] = now + Math.round(sk.cd * braveMult);
 
     const perfNow = performance.now();
+    // 💖 회복 / 📯 버프 스킬 — 필드와 동일하게 state.player._skillBuff 사용!
     if (sk.kind === "heal" || sk.kind === "buff") {
-      playerAnim.castUntil = perfNow + 460;
+      playerAnim.castUntil = perfNow + 480;
       playerAnim.castColor = sk.color || "#4ade80";
       if (sk.kind === "heal") {
-        const healAmt = Math.round(dNow.maxHp * (sk.healPct || 0.3));
+        const healAmt = Math.round(dNow.maxHp * (sk.healPct || 0.25));
         state.player.hp = Math.min(dNow.maxHp, state.player.hp + healAmt);
         addFloat(towerPos.x, towerPos.y - 34, `+${healAmt.toLocaleString()} HP`, "#4ade80", true);
       } else if (sk.buff) {
-        state.player.skillBuff = { ...sk.buff, until: now + (sk.buff.ms || 8000) };
-        addFloat(towerPos.x, towerPos.y - 34, sk.name, "#fde047", true);
+        state.player._skillBuff = { id: sk.id, atk: sk.buff.atk || 1, def: sk.buff.def || 1, until: now + (sk.buff.ms || 8000) };
+        addFloat(towerPos.x, towerPos.y - 34, `${sk.icon || "📯"} ${sk.name}!`, sk.color || "#fde047", true);
+        showBanner(`${sk.icon || "📯"} ${sk.name} — ${sk.desc || "버프 발동"}`, 2600, "ok");
       }
-      addVfx("ring", towerPos.x, towerPos.y, sk.color || "#4ade80", 80);
+      addVfx("buff_circle", towerPos.x, towerPos.y, sk.color || "#4ade80", 88);
       if (SFX?.heal) SFX.heal();
       updateHUD?.();
       return true;
     }
 
-    const rangePx = Math.max(135, (sk.radiusM || 30) * 5.2);
+    const fx = sk.fx || "slash";
+    const rangePx = Math.max(145, (sk.radiusM || 30) * 5.2);
     let target = currentRoom.monsters.find((m) => m.id === targetMobId && !m.dead);
     if (!target || Math.hypot(target.x - towerPos.x, target.y - towerPos.y) > rangePx + 140) {
       let best = null, bestD = rangePx + 130;
@@ -1022,35 +1273,58 @@ export function initFrozenAbyss(ctx) {
 
     const ang = target ? Math.atan2(target.y - towerPos.y, target.x - towerPos.x) : (towerPos.facing >= 0 ? 0 : Math.PI);
     towerPos.facing = Math.cos(ang) >= 0 ? 1 : -1;
-    playerAnim.attackUntil = perfNow + 320;
+    playerAnim.attackUntil = perfNow + Math.round(340 * braveMult);
     playerAnim.attackAngle = ang;
     playerAnim.attackColor = sk.color || "#fde047";
     playerAnim.lungeX = Math.cos(ang) * 18;
     playerAnim.lungeY = Math.sin(ang) * 18;
-    if (sk.fx !== "slash") { playerAnim.castUntil = perfNow + 380; playerAnim.castColor = sk.color || "#38bdf8"; }
+    if (fx !== "slash") { playerAnim.castUntil = perfNow + 420; playerAnim.castColor = sk.color || "#38bdf8"; }
 
-    const cx = target ? target.x : towerPos.x + Math.cos(ang) * 74;
-    const cy = target ? target.y : towerPos.y + Math.sin(ang) * 74;
-    addVfx("slash_arc", towerPos.x + Math.cos(ang) * 28, towerPos.y + Math.sin(ang) * 28, sk.color || "#fde047", 54, ang);
+    const cx = target ? target.x : towerPos.x + Math.cos(ang) * 78;
+    const cy = target ? target.y : towerPos.y + Math.sin(ang) * 78;
+    const hitRadius = Math.max(92, (sk.radiusM || 25) * 3.3);
 
+    // 필드와 동일한 스킬 사운드 & 스킬별 VFX 재생
+    if (SFX && typeof SFX[fx] === "function") SFX[fx]();
+    else if (playTone) playTone(fx === "meteor" ? 130 : 340, 0.13, "sawtooth", 0.1, 0, 95);
+
+    if (fx === "slash") {
+      addVfx("slash_arc", towerPos.x + Math.cos(ang) * 28, towerPos.y + Math.sin(ang) * 28, sk.color || "#fde047", 58, ang);
+    } else {
+      addVfx("buff_circle", towerPos.x, towerPos.y, sk.color || "#38bdf8", 68);
+      addVfx(fx, cx, cy, sk.color || "#38bdf8", hitRadius, ang);
+      if (fx === "meteor") triggerShake(10, 420);
+      else if (fx === "fire") triggerShake(6, 240);
+    }
+
+    // 정령탄(Soulshot) ×1.5 동기화
     let ssMult = 1.0;
     if (state.player.soulshotEnabled !== false && (state.player.consumables?.soulshot || 0) > 0) {
-      state.player.consumables.soulshot -= 1; ssMult = 1.5;
+      state.player.consumables.soulshot -= 1;
+      ssMult = 1.5;
     }
-    const buffAtk = (state.player.skillBuff && state.player.skillBuff.until > now && state.player.skillBuff.atk) ? state.player.skillBuff.atk : 1;
-    const hitRadius = Math.max(88, (sk.radiusM || 25) * 3.2);
-    if (sk.fx !== "slash") addVfx(sk.fx || "ring", cx, cy, sk.color || "#38bdf8", hitRadius);
-    if (playTone) playTone(sk.fx === "meteor" ? 130 : 340, 0.13, "sawtooth", 0.1, 0, 95);
 
     let hitCount = 0;
     for (const m of currentRoom.monsters) {
       if (m.dead) continue;
       if (Math.hypot(m.x - cx, m.y - cy) <= hitRadius + m.r) {
-        const isCrit = Math.random() < Math.min(0.45, (dNow.crit || 10) / 100);
-        const dmg = Math.max(12, Math.round(dNow.atk * (sk.mult || 1) * ssMult * buffAtk * (isCrit ? 1.65 : 1) * (0.92 + Math.random() * 0.16)));
-        m.hp -= dmg; m.hitFlash = perfNow + 150;
+        const isCrit = Math.random() < (dNow.critChance || 0.12);
+        // 필드 damageMonster()와 완전히 동일한 데미지 공식!
+        const raw = dNow.atk * (sk.mult || 1) * ssMult * (isMagicSkill ? (dNow.spellPower || 1) : 1.0) * (isCrit ? 1.65 : 1.0);
+        const dmg = Math.max(15, Math.round((raw - (m.def || 0) * 0.45) * (0.92 + Math.random() * 0.16)));
+        m.hp -= dmg;
+        m.hitFlash = perfNow + 160;
+        // 넉백 & 타격 스파크
+        const kLen = Math.max(1, Math.hypot(m.x - towerPos.x, m.y - towerPos.y));
+        m.knockX = ((m.x - towerPos.x) / kLen) * (isCrit ? 14 : 8);
+        m.knockY = ((m.y - towerPos.y) / kLen) * (isCrit ? 14 : 8);
+        addVfx("impact", m.x, m.y, isMagicSkill ? "#a5b4fc" : (isCrit ? "#fde047" : "#fecaca"), isCrit ? 48 : 30);
+        if (isCrit) {
+          if (SFX?.crit) SFX.crit();
+          triggerShake(4, 150);
+        }
         if (sk.freezeMs) m.frozenUntil = now + sk.freezeMs;
-        addFloat(m.x + (Math.random() - 0.5) * 20, m.y - 26, isCrit ? `CRIT ${dmg}` : `${dmg}`, isCrit ? "#fde047" : "#f8fafc", isCrit);
+        addFloat(m.x + (Math.random() - 0.5) * 20, m.y - 26, isCrit ? `CRITICAL! -${dmg.toLocaleString()}` : `-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#f8fafc", isCrit);
         hitCount += 1;
         if (m.hp <= 0) handleMonsterKilled(m);
       }
@@ -1072,7 +1346,7 @@ export function initFrozenAbyss(ctx) {
       const d = calcStats();
       state.player.mp = Math.min(d.maxMp, state.player.mp + Math.round(d.maxMp * 0.7));
       state.player.hp = Math.min(d.maxHp, state.player.hp + Math.round(d.maxHp * 0.5));
-      addVfx("ring", p.x, p.y, "#7dd3fc", 95);
+      addVfx("buff_circle", p.x, p.y, "#7dd3fc", 95);
       addFloat(towerPos.x, towerPos.y - 34, "한기 제거 · HP/MP 회복!", "#7dd3fc", true);
       if (SFX?.heal) SFX.heal();
       updateHUD?.(); refreshFloorHud();
@@ -1080,14 +1354,50 @@ export function initFrozenAbyss(ctx) {
     }
     if (p.kind === "chest" && !p.opened) {
       p.opened = true;
+      p.openedAt = performance.now();
       const r = p.reward || {};
-      if (r.potGold) floorPot += r.potGold;
+      const gotParts = [];
+      if (r.potGold) {
+        floorPot += r.potGold;
+        gotParts.push(`🪙+${r.potGold.toLocaleString()}G`);
+        spawnLootFly(p.x, p.y, "gold", 3);
+      }
+      // 마정석 드롭 판정 (필드 동기화)
+      if (r.magicStoneChance && Math.random() < r.magicStoneChance) {
+        const msCnt = r.magicStoneMax > 1 && Math.random() < 0.45 ? 2 : 1;
+        pendingLoot.magicStone += msCnt;
+        gotParts.push(`💎마정석+${msCnt}`);
+        spawnLootFly(p.x, p.y, "magicStone", msCnt);
+      }
+      // 필드 물약 & 강화 주문서
+      if (r.hpPotion) { pendingLoot.hpPotion += r.hpPotion; gotParts.push(`❤️물약+${r.hpPotion}`); spawnLootFly(p.x, p.y, "hpPotion", 1); }
+      if (r.mpPotion) { pendingLoot.mpPotion += r.mpPotion; spawnLootFly(p.x, p.y, "mpPotion", 1); }
+      if (r.scrollChance && Math.random() < r.scrollChance) {
+        if (Math.random() < 0.5) { pendingLoot.weaponScroll += 1; gotParts.push("📜무기서+1"); }
+        else { pendingLoot.armorScroll += 1; gotParts.push("🛡️갑옷서+1"); }
+        spawnLootFly(p.x, p.y, "weaponScroll", 1);
+      }
+      // 필드 장비 드롭 판정 (보물상자는 티어 드롭 2회 굴림!)
+      if (typeof rollMonsterDrop === "function") {
+        const d1 = rollMonsterDrop(floorLab?.tier || currentFloor, false);
+        const d2 = rollMonsterDrop(floorLab?.tier || currentFloor, false);
+        const gearId = d1?.gearId || d2?.gearId;
+        if (gearId && (!ITEM_CATALOG || ITEM_CATALOG[gearId])) {
+          pendingLoot.gears.push({ itemId: gearId, enchant: 0 });
+          const meta = ITEM_CATALOG?.[gearId];
+          gotParts.push(`${meta?.icon || "🎒"}${meta?.name || "장비"}`);
+          spawnLootFly(p.x, p.y, meta?.slot || "gear", 1);
+        }
+      }
+      // 어비스 특수 재료 + 탐험 도구
       pendingLoot.iceCrystal += r.iceCrystal || 0;
       pendingLoot.frozenSoul += r.frozenSoul || 0;
       pendingLoot.abyssHeart += r.abyssHeart || 0;
       if (r.bonusTool && tools[r.bonusTool] !== undefined) tools[r.bonusTool] += 1;
-      addVfx("ring", p.x, p.y, "#fde047", 95);
-      addFloat(p.x, p.y - 28, `자금풀 +${(r.potGold || 0).toLocaleString()}G · 보관함 +${r.iceCrystal || 0} IC`, "#fde047", true);
+
+      addVfx("buff_circle", p.x, p.y, p.isDangerChest ? "#fde047" : "#38bdf8", 95);
+      addFloat(p.x, p.y - 30, gotParts.slice(0, 3).join(" · ") || "보물상자 개봉!", "#fde047", true);
+      showBanner(`🎁 ${p.label} 개봉! [${gotParts.join(" · ")}] → 보관함 적립`, 3800, "ok");
       if (SFX?.drop) SFX.drop();
       refreshFloorHud();
     }
@@ -1126,6 +1436,9 @@ export function initFrozenAbyss(ctx) {
       if (tag === "input" || tag === "textarea") return;
       if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
         keysDown.add(e.code); moveTarget = null;
+      } else if (e.code === "KeyF" && currentRoom) {
+        const nearProp = currentRoom.props.find((p) => Math.hypot(towerPos.x - p.x, towerPos.y - p.y) <= p.r + 75);
+        if (nearProp) { e.preventDefault(); interactProp(nearProp); }
       }
     });
     window.addEventListener("keyup", (e) => { keysDown.delete(e.code); });
@@ -1184,7 +1497,8 @@ export function initFrozenAbyss(ctx) {
     playerAnim.lungeY *= Math.pow(0.001, dt);
 
     let nearWarmth = currentRoom.pillars.some((pl) => pl.kind === "crystal" && Math.hypot(towerPos.x - pl.x, towerPos.y - pl.y) < 110)
-      || currentRoom.props.some((pr) => pr.kind === "altar" && Math.hypot(towerPos.x - pr.x, towerPos.y - pr.y) < 110);
+      || currentRoom.props.some((pr) => pr.kind === "altar" && Math.hypot(towerPos.x - pr.x, towerPos.y - pr.y) < 110)
+      || (currentRoom.decors || []).some((dc) => dc.light && Math.hypot(towerPos.x - dc.x, towerPos.y - dc.y) < 105);
     frostbite = nearWarmth ? Math.max(0, frostbite - 24 * dt) : Math.min(100, frostbite + (currentFloor === 2 ? 3.0 : 2.0) * dt);
 
     for (const tr of currentRoom.traps || []) {
@@ -1200,6 +1514,10 @@ export function initFrozenAbyss(ctx) {
     const dStats = calcStats();
     const dangerMult = 1 + (floorLab.dangerLevel - 1) * 0.1;
     for (const m of currentRoom.monsters) {
+      if (m.knockX || m.knockY) {
+        m.knockX *= Math.pow(0.0005, dt);
+        m.knockY *= Math.pow(0.0005, dt);
+      }
       if (m.dead || m.frozenUntil > now) continue;
       const dx = towerPos.x - m.x, dy = towerPos.y - m.y, dist = Math.hypot(dx, dy);
       if (dx !== 0) m.facing = dx >= 0 ? 1 : -1;
@@ -1257,11 +1575,12 @@ export function initFrozenAbyss(ctx) {
   }
 
   function applyPlayerDamage(rawAtk, def, srcName) {
-    const buffDef = (state.player.skillBuff && state.player.skillBuff.until > Date.now() && state.player.skillBuff.def) ? state.player.skillBuff.def : 1;
-    const dmg = Math.max(8, Math.round(rawAtk - def * buffDef * 0.45));
+    // calcStats()가 이미 _skillBuff.def 및 성당 축복을 반영하므로 필드와 동일하게 def * 0.45 적용
+    const dmg = Math.max(8, Math.round(rawAtk - def * 0.45));
     state.player.hp = Math.max(0, state.player.hp - dmg);
     playerAnim.hurtUntil = performance.now() + 220;
-    addFloat(towerPos.x, towerPos.y - 36, `-${dmg}`, "#fb7185", false);
+    triggerShake(4, 150);
+    addFloat(towerPos.x, towerPos.y - 36, `-${dmg.toLocaleString()}`, "#fb7185", false);
     if (playTone) playTone(160, 0.09, "square", 0.09, 0, 80);
     updateHUD?.();
     if (state.player.hp <= 0) {
@@ -1287,7 +1606,15 @@ export function initFrozenAbyss(ctx) {
     const th = floorLab.theme;
     g.fillStyle = th.bg; g.fillRect(0, 0, w, h);
     g.save();
-    g.translate(-(towerPos.x - w / 2), -(towerPos.y - h / 2));
+    let shkX = 0, shkY = 0;
+    if (shakeUntil > ts) {
+      const rem = (shakeUntil - ts) / 300;
+      shkX = (Math.random() - 0.5) * shakeAmp * Math.min(1.5, rem + 0.3);
+      shkY = (Math.random() - 0.5) * shakeAmp * Math.min(1.5, rem + 0.3);
+    } else {
+      shakeAmp = 0;
+    }
+    g.translate(-(towerPos.x - w / 2) + shkX, -(towerPos.y - h / 2) + shkY);
 
     g.fillStyle = th.wallFace; g.fillRect(14, 14, th.roomW - 28, th.roomH - 28);
     g.fillStyle = th.wallTop; g.fillRect(14, 14, th.roomW - 28, 38);
@@ -1305,8 +1632,9 @@ export function initFrozenAbyss(ctx) {
     g.strokeStyle = "rgba(125,211,252,0.22)"; g.lineWidth = 2;
     g.strokeRect(pad, pad, th.roomW - pad * 2, th.roomH - pad * 2);
 
-    // Doorways
+    // Doorways + Gothic Gate Sprite
     const cx = th.roomW / 2, cy = th.roomH / 2, glow = 0.65 + 0.35 * Math.sin(ts * 0.004);
+    const gateImg = getCachedImg(ABYSS_PROP_SPRITES.gothic_gate);
     const drawDoor = (x, y, dw, dh, nextId, lp) => {
       const isBossDoor = nextId === floorLab.bossRoomId;
       const locked = isBossDoor && collectedCards.length < 7;
@@ -1316,9 +1644,16 @@ export function initFrozenAbyss(ctx) {
       g.strokeStyle = isBossDoor ? (locked ? "#f43f5e" : "#fde047") : "#7dd3fc";
       g.lineWidth = isBossDoor ? 3.5 : 2.5;
       g.fillRect(x, y, dw, dh); g.strokeRect(x, y, dw, dh);
+      if (gateImg && gateImg.complete && gateImg.naturalWidth > 0) {
+        g.save();
+        g.globalAlpha = locked ? 0.55 : 0.88;
+        const gs = Math.min(dw, dh) * 1.15;
+        g.drawImage(gateImg, x + dw / 2 - gs / 2, y + dh / 2 - gs / 2, gs, gs);
+        g.restore();
+      }
       g.font = "900 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
       g.fillStyle = isBossDoor ? (locked ? "#fda4af" : "#fef08a") : "#bae6fd";
-      g.fillText(isBossDoor ? (locked ? `최종 보스 방 (카드 ${collectedCards.length}/7)` : "최종 보스 성소 입장!") : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로"), lp.x, lp.y);
+      g.fillText(isBossDoor ? (locked ? `🔒 최종 보스 방 (카드 ${collectedCards.length}/7)` : "👑 최종 보스 성소 입장!") : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로"), lp.x, lp.y);
       g.restore();
     };
     if (currentRoom.doors.N) drawDoor(cx - 58, 22, 116, 34, currentRoom.doors.N, { x: cx, y: 74 });
@@ -1326,10 +1661,46 @@ export function initFrozenAbyss(ctx) {
     if (currentRoom.doors.W) drawDoor(22, cy - 58, 34, 116, currentRoom.doors.W, { x: 112, y: cy + 4 });
     if (currentRoom.doors.E) drawDoor(th.roomW - 56, cy - 58, 34, 116, currentRoom.doors.E, { x: th.roomW - 112, y: cy + 4 });
 
+    // Frost Rune Traps (free frost_trap.svg)
+    const trapImg = getCachedImg(ABYSS_PROP_SPRITES.frost_trap);
     for (const tr of currentRoom.traps || []) {
-      g.save(); g.strokeStyle = "rgba(125,211,252,0.5)"; g.fillStyle = "rgba(56,189,248,0.12)"; g.lineWidth = 1.6;
-      g.beginPath(); g.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); g.fill(); g.stroke(); g.restore();
+      g.save();
+      g.translate(tr.x, tr.y);
+      g.strokeStyle = "rgba(125,211,252,0.5)"; g.fillStyle = "rgba(56,189,248,0.12)"; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(0, 0, tr.r, 0, Math.PI * 2); g.fill(); g.stroke();
+      if (trapImg && trapImg.complete && trapImg.naturalWidth > 0) {
+        g.rotate(ts * 0.0008);
+        g.globalAlpha = 0.72;
+        g.drawImage(trapImg, -tr.r * 0.72, -tr.r * 0.72, tr.r * 1.44, tr.r * 1.44);
+      }
+      g.restore();
     }
+
+    // Room Atmospheric Decors (free CC BY 3.0 Abyss assets: braziers, prison cages, statues, chains, skulls)
+    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.004);
+    for (const dc of currentRoom.decors || []) {
+      const sz = dc.size || 48;
+      if (dc.light) {
+        const flicker = 0.88 + 0.12 * Math.sin(ts * 0.012 + dc.x);
+        const rg = g.createRadialGradient(dc.x, dc.y, 4, dc.x, dc.y, 92 * flicker);
+        rg.addColorStop(0, "rgba(96,165,250,0.34)");
+        rg.addColorStop(0.6, "rgba(56,189,248,0.12)");
+        rg.addColorStop(1, "rgba(56,189,248,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(dc.x, dc.y, 92, 0, Math.PI * 2); g.fill();
+      }
+      g.save();
+      g.fillStyle = "rgba(2,6,18,0.5)";
+      g.beginPath(); g.ellipse(dc.x, dc.y + sz * 0.34, sz * 0.42, sz * 0.18, 0, 0, Math.PI * 2); g.fill();
+      const dImg = getCachedImg(ABYSS_PROP_SPRITES[dc.kind]);
+      if (dImg && dImg.complete && dImg.naturalWidth > 0) {
+        g.translate(dc.x, dc.y);
+        if (dc.flip) g.scale(-1, 1);
+        g.globalAlpha = dc.kind === "hanging_chains" ? 0.78 : 0.92;
+        g.drawImage(dImg, -sz / 2, -sz / 2, sz, sz);
+      }
+      g.restore();
+    }
+
     for (let i = footsteps.length - 1; i >= 0; i--) {
       const f = footsteps[i], p = (ts - f.born) / f.ttl;
       if (p >= 1) { footsteps.splice(i, 1); continue; }
@@ -1338,17 +1709,19 @@ export function initFrozenAbyss(ctx) {
     }
     for (const p of currentRoom.props) drawProp(g, p, ts);
 
-    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.004);
+    // Crystal Pillars (free ice_pillar.svg + warm glow)
+    const pillarImg = getCachedImg(ABYSS_PROP_SPRITES.ice_pillar);
     for (const pl of currentRoom.pillars) {
       const rg = g.createRadialGradient(pl.x, pl.y, 6, pl.x, pl.y, 125 * pulse);
-      rg.addColorStop(0, "rgba(56,189,248,0.3)"); rg.addColorStop(1, "rgba(56,189,248,0)");
+      rg.addColorStop(0, "rgba(56,189,248,0.32)"); rg.addColorStop(1, "rgba(56,189,248,0)");
       g.fillStyle = rg; g.beginPath(); g.arc(pl.x, pl.y, 125, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "rgba(2,6,18,0.65)"; g.beginPath(); g.ellipse(pl.x, pl.y + 9, pl.r + 4, pl.r * 0.55, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#1e3a5f"; g.strokeStyle = "#7dd3fc"; g.lineWidth = 2;
-      g.beginPath(); g.arc(pl.x, pl.y - 6, pl.r * 0.78, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = "#bae6fd"; g.beginPath();
-      g.moveTo(pl.x, pl.y - 28); g.lineTo(pl.x + 9, pl.y - 10); g.lineTo(pl.x, pl.y - 2); g.lineTo(pl.x - 9, pl.y - 10);
-      g.closePath(); g.fill();
+      g.fillStyle = "rgba(2,6,18,0.65)"; g.beginPath(); g.ellipse(pl.x, pl.y + 12, pl.r + 5, pl.r * 0.55, 0, 0, Math.PI * 2); g.fill();
+      if (pillarImg && pillarImg.complete && pillarImg.naturalWidth > 0) {
+        g.drawImage(pillarImg, pl.x - 30, pl.y - 38, 60, 60);
+      } else {
+        g.fillStyle = "#1e3a5f"; g.strokeStyle = "#7dd3fc"; g.lineWidth = 2;
+        g.beginPath(); g.arc(pl.x, pl.y - 6, pl.r * 0.78, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
     }
 
     for (const m of currentRoom.monsters) {
@@ -1365,6 +1738,26 @@ export function initFrozenAbyss(ctx) {
     }
     drawPlayer(g, ts);
 
+    // Flying field item drops (coins, magicStone gem, potions, scrolls, gear)
+    for (let i = lootFlies.length - 1; i >= 0; i--) {
+      const lf = lootFlies[i];
+      if (ts < lf.born) continue;
+      const p = (ts - lf.born) / lf.ttl;
+      if (p >= 1) { lootFlies.splice(i, 1); continue; }
+      const ease = p * p;
+      const lx = lf.sx + (towerPos.x - lf.sx) * ease;
+      const ly = lf.sy + (towerPos.y - 18 - lf.sy) * ease - Math.sin(p * Math.PI) * 44;
+      const lImg = getCachedImg(lf.url);
+      if (lImg && lImg.complete && lImg.naturalWidth > 0) {
+        g.save();
+        g.globalAlpha = 1 - p * 0.35;
+        const lsz = 26 * (1 - p * 0.35);
+        g.drawImage(lImg, lx - lsz / 2, ly - lsz / 2, lsz, lsz);
+        g.restore();
+      }
+    }
+
+    // Field-synced Skill VFX (slash_arc, lightning, ice, fire, meteor, buff_circle, impact)
     for (let i = vfxList.length - 1; i >= 0; i--) {
       const v = vfxList[i], p = (ts - v.born) / v.ttl;
       if (p >= 1) { vfxList.splice(i, 1); continue; }
@@ -1377,8 +1770,90 @@ export function initFrozenAbyss(ctx) {
         g.beginPath(); g.arc(0, 0, v.radius * (0.7 + p * 0.35), sweep - 0.75, sweep + 0.45); g.stroke();
         g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
         g.beginPath(); g.arc(0, 0, v.radius * (0.7 + p * 0.35), sweep - 0.45, sweep + 0.35); g.stroke();
+      } else if (v.kind === "lightning") {
+        // 다중 낙뢰 + 충격파 링 (필드 fxSkillCast lightning 동기화)
+        g.strokeStyle = "#ffffff"; g.shadowColor = v.color || "#38bdf8"; g.shadowBlur = 18;
+        for (let b = 0; b < 3; b++) {
+          const ox = (b - 1) * v.radius * 0.38;
+          g.lineWidth = b === 1 ? 4.5 : 2.5;
+          g.beginPath();
+          let bx = v.x + ox, by = v.y - 190;
+          g.moveTo(bx, by);
+          for (let s = 1; s <= 5; s++) {
+            bx = v.x + ox + (Math.sin(s * 9.7 + b * 4 + v.born) * 20);
+            by = v.y - 190 + (190 * s) / 5;
+            g.lineTo(bx, by);
+          }
+          g.stroke();
+        }
+        g.strokeStyle = v.color || "#38bdf8"; g.lineWidth = 3.5;
+        g.beginPath(); g.arc(v.x, v.y, v.radius * (0.35 + p * 0.75), 0, Math.PI * 2); g.stroke();
+      } else if (v.kind === "ice") {
+        // 12방향 빙결 파편 + 서리 노바 링 (필드 fxSkillCast ice 동기화)
+        g.strokeStyle = v.color || "#67e8f9"; g.lineWidth = 3.5;
+        g.beginPath(); g.arc(v.x, v.y, v.radius * (0.25 + p * 0.85), 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "rgba(103,232,249,0.22)"; g.fill();
+        g.fillStyle = "#e0f2fe";
+        for (let s = 0; s < 12; s++) {
+          const a = (s / 12) * Math.PI * 2 + p * 0.4;
+          const dist = v.radius * (0.2 + p * 0.85);
+          const sx = v.x + Math.cos(a) * dist, sy = v.y + Math.sin(a) * dist;
+          g.save(); g.translate(sx, sy); g.rotate(a);
+          g.beginPath(); g.moveTo(10, 0); g.lineTo(-4, 4); g.lineTo(-4, -4); g.closePath(); g.fill();
+          g.restore();
+        }
+      } else if (v.kind === "fire") {
+        // 화염 노바 + 상승 잔불 (필드 fxSkillCast fire 동기화)
+        const rg = g.createRadialGradient(v.x, v.y, 4, v.x, v.y, v.radius * (0.35 + p * 0.8));
+        rg.addColorStop(0, "rgba(254,240,138,0.7)"); rg.addColorStop(0.5, "rgba(249,115,22,0.45)"); rg.addColorStop(1, "rgba(239,68,68,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(v.x, v.y, v.radius * (0.35 + p * 0.8), 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fde047";
+        for (let e = 0; e < 10; e++) {
+          const a = (e / 10) * Math.PI * 2 + v.born;
+          const ex = v.x + Math.cos(a) * v.radius * 0.65 * p;
+          const ey = v.y + Math.sin(a) * v.radius * 0.45 * p - p * 48;
+          g.beginPath(); g.arc(ex, ey, 3.5 * (1 - p * 0.5), 0, Math.PI * 2); g.fill();
+        }
+      } else if (v.kind === "meteor") {
+        // 낙하 운석 → 폭발 균열 + 파편 (필드 fxSkillCast meteor 동기화)
+        if (p < 0.35) {
+          const mp = p / 0.35;
+          const mx = v.x + (1 - mp) * 140, my = v.y - (1 - mp) * 240;
+          g.strokeStyle = "#fb923c"; g.lineWidth = 10; g.lineCap = "round";
+          g.beginPath(); g.moveTo(mx + 45, my - 75); g.lineTo(mx, my); g.stroke();
+          g.fillStyle = "#fef08a"; g.shadowColor = "#f43f5e"; g.shadowBlur = 22;
+          g.beginPath(); g.arc(mx, my, 18, 0, Math.PI * 2); g.fill();
+        } else {
+          const ep = (p - 0.35) / 0.65;
+          g.globalAlpha = 1 - ep;
+          const rg = g.createRadialGradient(v.x, v.y, 8, v.x, v.y, v.radius * (0.4 + ep * 0.8));
+          rg.addColorStop(0, "rgba(254,240,138,0.85)"); rg.addColorStop(0.5, "rgba(244,63,94,0.5)"); rg.addColorStop(1, "rgba(244,63,94,0)");
+          g.fillStyle = rg; g.beginPath(); g.arc(v.x, v.y, v.radius * (0.4 + ep * 0.8), 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "#fde047"; g.lineWidth = 4;
+          g.beginPath(); g.arc(v.x, v.y, v.radius * (0.3 + ep * 0.85), 0, Math.PI * 2); g.stroke();
+          g.fillStyle = "#fb923c";
+          for (let d = 0; d < 14; d++) {
+            const a = (d / 14) * Math.PI * 2;
+            g.beginPath(); g.arc(v.x + Math.cos(a) * v.radius * ep * 1.05, v.y + Math.sin(a) * v.radius * ep * 0.9, 4 * (1 - ep * 0.6), 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else if (v.kind === "buff_circle") {
+        // 발밑 시전 마법진 (회전 룬 링)
+        g.translate(v.x, v.y + 10);
+        g.strokeStyle = v.color || "#4ade80"; g.lineWidth = 2.6; g.setLineDash([10, 6]);
+        g.rotate(p * 2.5);
+        g.beginPath(); g.arc(0, 0, v.radius * (0.55 + p * 0.45), 0, Math.PI * 2); g.stroke();
+        g.setLineDash([]);
+      } else if (v.kind === "impact") {
+        // 타격 방사형 스파크 (필드 fxImpact 동기화)
+        g.strokeStyle = v.color || "#fde047"; g.lineWidth = 2.4;
+        for (let s = 0; s < 7; s++) {
+          const a = (s / 7) * Math.PI * 2 + v.born;
+          const r1 = v.radius * 0.25, r2 = v.radius * (0.4 + p * 0.8);
+          g.beginPath(); g.moveTo(v.x + Math.cos(a) * r1, v.y + Math.sin(a) * r1); g.lineTo(v.x + Math.cos(a) * r2, v.y + Math.sin(a) * r2); g.stroke();
+        }
       } else {
-        g.strokeStyle = v.color; g.lineWidth = v.kind === "meteor" ? 6 : 3.5;
+        g.strokeStyle = v.color; g.lineWidth = 3.5;
         g.beginPath(); g.arc(v.x, v.y, v.radius * (0.3 + p * 0.85), 0, Math.PI * 2); g.stroke();
         g.fillStyle = v.color; g.globalAlpha = (1 - p) * 0.22; g.fill();
       }
@@ -1406,24 +1881,56 @@ export function initFrozenAbyss(ctx) {
   function drawProp(g, p, ts) {
     g.save();
     if (p.kind === "portal") {
-      const ang = ts * 0.003;
-      const rg = g.createRadialGradient(p.x, p.y, 6, p.x, p.y, 44);
-      rg.addColorStop(0, "rgba(224,242,254,0.92)"); rg.addColorStop(0.55, "rgba(56,189,248,0.5)"); rg.addColorStop(1, "rgba(14,116,144,0)");
-      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 44, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.5; g.setLineDash([8, 6]);
-      g.beginPath(); g.arc(p.x, p.y, 28, ang, ang + Math.PI * 2); g.stroke(); g.setLineDash([]);
+      const ang = ts * 0.0025;
+      const rg = g.createRadialGradient(p.x, p.y, 6, p.x, p.y, 50);
+      rg.addColorStop(0, "rgba(224,242,254,0.88)"); rg.addColorStop(0.55, "rgba(56,189,248,0.42)"); rg.addColorStop(1, "rgba(14,116,144,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 50, 0, Math.PI * 2); g.fill();
+      const img = getCachedImg(ABYSS_PROP_SPRITES.abyss_portal);
+      if (img && img.complete && img.naturalWidth > 0) {
+        g.save(); g.translate(p.x, p.y); g.rotate(ang);
+        g.drawImage(img, -34, -34, 68, 68);
+        g.restore();
+      } else {
+        g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.5; g.setLineDash([8, 6]);
+        g.beginPath(); g.arc(p.x, p.y, 28, ang, ang + Math.PI * 2); g.stroke(); g.setLineDash([]);
+      }
     } else if (p.kind === "altar") {
-      g.strokeStyle = "#38bdf8"; g.lineWidth = 1.8; g.beginPath(); g.arc(p.x, p.y, 34, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = "#1e3a5f"; g.fillRect(p.x - 18, p.y - 12, 36, 24);
-      g.fillStyle = "#bae6fd"; g.beginPath(); g.arc(p.x, p.y - 2, 7, 0, Math.PI * 2); g.fill();
+      const rg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 56);
+      rg.addColorStop(0, "rgba(125,211,252,0.45)"); rg.addColorStop(1, "rgba(56,189,248,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 56, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(125,211,252,0.65)"; g.lineWidth = 1.8; g.setLineDash([6, 5]);
+      g.beginPath(); g.arc(p.x, p.y, 38, ts * 0.001, ts * 0.001 + Math.PI * 2); g.stroke(); g.setLineDash([]);
+      const img = getCachedImg(ABYSS_PROP_SPRITES.frozen_altar);
+      if (img && img.complete && img.naturalWidth > 0) {
+        g.drawImage(img, p.x - 32, p.y - 34, 64, 64);
+      } else {
+        g.fillStyle = "#1e3a5f"; g.fillRect(p.x - 18, p.y - 12, 36, 24);
+      }
     } else if (p.kind === "chest") {
-      g.fillStyle = p.opened ? "#334155" : "#0284c7";
-      g.strokeStyle = p.opened ? "#64748b" : "#fde047"; g.lineWidth = 2.2;
-      g.fillRect(p.x - 18, p.y - 13, 36, 26); g.strokeRect(p.x - 18, p.y - 13, 36, 26);
-      g.fillStyle = p.opened ? "#475569" : "#fde047"; g.fillRect(p.x - 4, p.y - 3, 8, 7);
+      // 필드 보물상자 애니메이션 스프라이트(chest_000..007.png) 완전 동기화!
+      const glowCol = p.isDangerChest ? "rgba(250,204,21,0.42)" : "rgba(56,189,248,0.42)";
+      if (!p.opened) {
+        const rg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 46);
+        rg.addColorStop(0, glowCol); rg.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 46, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = "rgba(2,6,18,0.6)"; g.beginPath(); g.ellipse(p.x, p.y + 18, 24, 9, 0, 0, Math.PI * 2); g.fill();
+      const frame = p.opened ? Math.min(7, Math.floor(((ts - (p.openedAt || 0)) / 450) * 7)) : 0;
+      const cImg = getCachedImg(FIELD_CHEST_FRAMES[frame]);
+      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+        g.save();
+        if (!p.opened && !p.isDangerChest) g.filter = "hue-rotate(170deg) saturate(1.15) brightness(1.08)";
+        else if (p.opened) g.filter = "brightness(0.75) saturate(0.7)";
+        g.drawImage(cImg, p.x - 28, p.y - 30, 56, 56);
+        g.restore();
+      } else {
+        g.fillStyle = p.opened ? "#334155" : "#0284c7";
+        g.strokeStyle = p.opened ? "#64748b" : "#fde047"; g.lineWidth = 2.2;
+        g.fillRect(p.x - 18, p.y - 13, 36, 26); g.strokeRect(p.x - 18, p.y - 13, 36, 26);
+      }
     }
     g.font = "800 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center"; g.fillStyle = "#e0f2fe";
-    g.fillText(p.opened ? `${p.label} (완료)` : p.label, p.x, p.y + p.r + 15);
+    g.fillText(p.opened ? `${p.label} (완료)` : p.label, p.x, p.y + p.r + 18);
     g.restore();
   }
 
@@ -1433,11 +1940,13 @@ export function initFrozenAbyss(ctx) {
     const frameIdx = Math.floor(ts / 140) % 6;
     const animKey = m.anim === "attack" ? "attack" : m.anim === "walk" ? "walk" : "idle";
     const img = getCachedImg(`../assets/images/worldmap/monsters/${spec.dir}/${animKey}_00${frameIdx}.png`);
+    const mx = m.x + (m.knockX || 0);
+    const my = m.y + (m.knockY || 0);
     g.save();
-    g.fillStyle = "rgba(0,0,0,0.62)"; g.beginPath(); g.ellipse(m.x, m.y + m.r * 0.72, m.r * 0.95, m.r * 0.36, 0, 0, Math.PI * 2); g.fill();
-    if (m.id === targetMobId) { g.strokeStyle = "#fde047"; g.lineWidth = 2; g.beginPath(); g.ellipse(m.x, m.y + m.r * 0.65, m.r + 8, m.r * 0.45 + 4, 0, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = "rgba(0,0,0,0.62)"; g.beginPath(); g.ellipse(mx, my + m.r * 0.72, m.r * 0.95, m.r * 0.36, 0, 0, Math.PI * 2); g.fill();
+    if (m.id === targetMobId) { g.strokeStyle = "#fde047"; g.lineWidth = 2; g.beginPath(); g.ellipse(mx, my + m.r * 0.65, m.r + 8, m.r * 0.45 + 4, 0, 0, Math.PI * 2); g.stroke(); }
     if (img && img.complete && img.naturalWidth > 0) {
-      g.save(); g.translate(m.x, m.y);
+      g.save(); g.translate(mx, my);
       if (m.facing < 0) g.scale(-1, 1);
       if (isHit) g.filter = "brightness(2.4)";
       else if (isFrozen) g.filter = "hue-rotate(170deg) brightness(1.3)";
@@ -1445,14 +1954,24 @@ export function initFrozenAbyss(ctx) {
       g.drawImage(img, -spec.size / 2, -spec.size * 0.62, spec.size, spec.size);
       g.restore();
     } else {
-      g.fillStyle = isHit ? "#fff" : "#38bdf8"; g.beginPath(); g.arc(m.x, m.y, m.r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = isHit ? "#fff" : "#38bdf8"; g.beginPath(); g.arc(mx, my, m.r, 0, Math.PI * 2); g.fill();
     }
-    const bw = Math.max(48, m.r * 2.2), bx = m.x - bw / 2, by = m.y - m.r - 22;
+    const bw = Math.max(52, m.r * 2.2), bx = mx - bw / 2, by = my - m.r - 22;
     g.fillStyle = "rgba(2,6,18,0.85)"; g.fillRect(bx, by, bw, 5);
     g.fillStyle = m.isBoss ? "#f43f5e" : "#38bdf8"; g.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);
+
+    // 필드 동기화 티어 배지(T1 / T2 / BOSS) + 네임플레이트
+    const tierTxt = `T${m.tier || currentFloor}`;
+    const label = `${tierTxt} ${m.name}`;
     g.font = m.isBoss ? "900 12px 'Noto Sans KR', sans-serif" : "800 10.5px 'Noto Sans KR', sans-serif";
-    g.textAlign = "center"; g.fillStyle = m.isBoss ? "#fde047" : "#e2e8f0";
-    g.fillText(m.name, m.x, by - 4);
+    const tw = g.measureText(label).width;
+    const pillX = mx - tw / 2 - 8, pillY = by - 18, pillW = tw + 16, pillH = 15;
+    g.fillStyle = m.isBoss ? "rgba(159,18,57,0.86)" : (m.tier >= 2 ? "rgba(30,58,138,0.84)" : "rgba(15,23,42,0.84)");
+    g.strokeStyle = m.isBoss ? "#fde047" : (m.tier >= 2 ? "#7dd3fc" : "#94a3b8");
+    g.lineWidth = 1;
+    g.fillRect(pillX, pillY, pillW, pillH); g.strokeRect(pillX, pillY, pillW, pillH);
+    g.textAlign = "center"; g.fillStyle = m.isBoss ? "#fde047" : "#f1f5f9";
+    g.fillText(label, mx, by - 6.5);
     g.restore();
   }
 

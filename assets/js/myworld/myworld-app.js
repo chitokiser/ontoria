@@ -12,7 +12,7 @@ import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.362";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.368";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -7227,7 +7227,7 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("royal convoy init failed", e); }
 
-  // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · 1차 1F~2F 대미궁 · v0.359)
+  // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · v0.368 필드 완전 동기화)
   var frozenAbyssApi = null;
   try {
     frozenAbyssApi = initFrozenAbyss({
@@ -7237,8 +7237,16 @@ export function initMyWorld() {
       SKILLS,
       CLASS_SKILLS,
       skillMpCost,
-      calcStats: () => calcDerivedStats(state.player, false, 1.0),
+      ITEM_CATALOG,
+      MONSTER_TEMPLATES,
+      rollMonsterDrop,
+      getEquippedWeaponMeta,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
       gainExp: (amt) => gainExp(state.player, amt),
+      creditGp: (amt, reason, memo) => creditGp(amt, reason, memo),
+      syncProfileToSupabase: () => syncProfileToSupabase(),
+      trackMissionProgress: (kind, cnt) => { try { trackMissionProgress(kind, cnt); } catch (_) {} },
+      addCombatLog: (entry) => { try { addCombatLog(entry); } catch (_) {} },
       updateHUD,
       saveLocal,
       showBanner,
