@@ -1,8 +1,11 @@
 // ============================================================================
 // ONETORIA MyWorld — [방탈출형 12층 화염 던전] 용의 둥지와 불의 무기 제작소
 // 위치: 인도네시아 브로모 화산 (Mount Bromo, East Java · -7.9425, 112.9530)
-// 독립 실내 던전 모드 (mode: "dragon_lair_interior") · 필드 스탯/스킬/장비 완전 동기화
+// 독립 실내 던전 모드 (mode: "tower_interior") · 필드 스탯/스킬/장비 완전 동기화
+// + 11종 절차적 하드코어 방탈출 퍼즐 & 3티어 고대 힌트 문서 드롭 시스템
 // ============================================================================
+
+import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.392";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -176,6 +179,8 @@ export function initDragonLair(ctx) {
     if (typeof dl.maxUnlockedFloor !== "number" || dl.maxUnlockedFloor < 1) dl.maxUnlockedFloor = 1;
     if (!Array.isArray(dl.clearedFloors)) dl.clearedFloors = [];
     if (typeof dl.unlockedHints !== "number") dl.unlockedHints = 0;
+    if (!dl.floorKills || typeof dl.floorKills !== "object") dl.floorKills = {};
+    if (!dl.floorHintTier || typeof dl.floorHintTier !== "object") dl.floorHintTier = {};
     return dl;
   }
 
@@ -186,8 +191,9 @@ export function initDragonLair(ctx) {
   let playerPos = { x: ROOM_W / 2, y: ROOM_H - 130, tx: null, ty: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
   let monsters = [];
   let cluesCollected = 0;
-  let cluesRequired = 2;
+  let cluesRequired = 1;
   let puzzleSolved = false;
+  let activePuzzleInstance = null;
   let particles = [];
   let floatTexts = [];
   let fxRings = [];
@@ -311,9 +317,10 @@ export function initDragonLair(ctx) {
           <div class="dl-floor-grid" id="dlFloorGrid"></div>
           <div class="dl-mission-box" id="dlMissionBox"></div>
           <button type="button" class="dl-btn dl-btn-gold" id="dlActionBtn" style="width:100%;">🔥 퍼즐 장치 작동</button>
+          <button type="button" class="dl-btn" id="dlRespawnBtn" style="width:100%;display:none;">⚔️ 몬스터 추가 소환 (힌트 파밍)</button>
         </div>
 
-        <div class="dl-hint-bar" id="dlHintBar">클릭 또는 WASD로 이동 · 1~5 스킬 사용 · 몬스터 처치 후 방탈출 퍼즐을 풀어 상층으로!</div>
+        <div class="dl-hint-bar" id="dlHintBar">클릭/WASD 이동 · 1~5 스킬 · 두뇌파는 1마리 처치 후 바로 도전 / 파밍파는 사냥으로 3티어 힌트 문서 해금!</div>
       `;
       document.body.appendChild(stage);
 
@@ -322,6 +329,7 @@ export function initDragonLair(ctx) {
       stage.querySelector("#dlBtnBasecamp").addEventListener("click", () => loadFloor(0));
       stage.querySelector("#dlBtnExit").addEventListener("click", () => exitLair());
       stage.querySelector("#dlActionBtn").addEventListener("click", () => handleContextualAction());
+      stage.querySelector("#dlRespawnBtn").addEventListener("click", () => spawnFloorWave(currentFloor));
       bindCanvasEvents(stage.querySelector("#dragonLairCanvas"));
     }
 
@@ -428,6 +436,42 @@ export function initDragonLair(ctx) {
   }
 
   // ---------- 4. Floor Loading & Monster Spawning ----------
+  function spawnFloorWave(floorNum) {
+    if (floorNum <= 0) return;
+    const cfg = FLOOR_CONFIGS[floorNum];
+    const base = getFieldTierStats(MONSTER_TEMPLATES, cfg.tier);
+    monsters = [];
+    for (let i = 0; i < cfg.mobCount; i++) {
+      const isBoss = Boolean(cfg.isFinalBoss || (cfg.isZoneBoss && i === 0));
+      // 필드 몬스터 티어 시스템(T1~T12)의 HP·ATK·DEF 100% 동일 동기화 (보스만 HP 배율)
+      const multHp = cfg.isFinalBoss ? 1.8 : isBoss ? 1.4 : 1.0;
+      const angle = (Math.PI * 2 * i) / Math.max(1, cfg.mobCount);
+      const mx = cfg.isFinalBoss ? ROOM_W / 2 : ROOM_W / 2 + Math.cos(angle) * (170 + (i % 2) * 85);
+      const my = cfg.isFinalBoss ? 245 : 275 + Math.sin(angle) * 110;
+      monsters.push({
+        id: `dl_m_${floorNum}_${Date.now()}_${i}`,
+        name: isBoss && !cfg.isFinalBoss ? `[정예] ${cfg.mobName}` : cfg.mobName,
+        tier: cfg.tier,
+        isBoss,
+        isDragon: Boolean(cfg.isDragon),
+        x: mx, y: my,
+        hp: Math.round(base.hp * multHp),
+        maxHp: Math.round(base.hp * multHp),
+        atk: Math.round(base.atk),
+        def: Math.round(base.def),
+        exp: Math.round(base.exp * (isBoss ? 2.0 : 1.0)),
+        gold: Math.round(base.gold * (isBoss ? 2.2 : 1.0)),
+        eggDrops: cfg.eggDrops,
+        spriteUrl: base.sampleSprite,
+        atkCd: 0,
+        hitFlash: 0,
+        freezeUntil: 0,
+        dead: false
+      });
+    }
+    renderHud();
+  }
+
   function loadFloor(floorNum) {
     const dl = ensurePlayerLairState();
     if (floorNum > 0 && floorNum > dl.maxUnlockedFloor) {
@@ -442,41 +486,13 @@ export function initDragonLair(ctx) {
     fxRings = [];
     cluesCollected = 0;
     puzzleSolved = floorNum === 0 || dl.clearedFloors.includes(floorNum);
+    activePuzzleInstance = floorNum > 0 ? generateFloorPuzzleInstance(floorNum, FLOOR_CONFIGS[floorNum].zone) : null;
 
     if (floorNum > 0) {
-      const cfg = FLOOR_CONFIGS[floorNum];
-      const base = getFieldTierStats(MONSTER_TEMPLATES, cfg.tier);
-      cluesRequired = cfg.isFinalBoss ? 1 : Math.min(3, cfg.mobCount);
-      for (let i = 0; i < cfg.mobCount; i++) {
-        const isBoss = Boolean(cfg.isFinalBoss || (cfg.isZoneBoss && i === 0));
-        // 필드 몬스터 티어 시스템(T1~T12)의 HP·ATK·DEF 100% 동일 동기화 (보스만 HP 배율)
-        const multHp = cfg.isFinalBoss ? 1.8 : isBoss ? 1.4 : 1.0;
-        const angle = (Math.PI * 2 * i) / Math.max(1, cfg.mobCount);
-        const mx = cfg.isFinalBoss ? ROOM_W / 2 : ROOM_W / 2 + Math.cos(angle) * (170 + (i % 2) * 85);
-        const my = cfg.isFinalBoss ? 245 : 275 + Math.sin(angle) * 110;
-        monsters.push({
-          id: `dl_m_${floorNum}_${i}`,
-          name: isBoss && !cfg.isFinalBoss ? `[정예] ${cfg.mobName}` : cfg.mobName,
-          tier: cfg.tier,
-          isBoss,
-          isDragon: Boolean(cfg.isDragon),
-          x: mx, y: my,
-          hp: Math.round(base.hp * multHp),
-          maxHp: Math.round(base.hp * multHp),
-          atk: Math.round(base.atk),
-          def: Math.round(base.def),
-          exp: Math.round(base.exp * (isBoss ? 2.0 : 1.0)),
-          gold: Math.round(base.gold * (isBoss ? 2.2 : 1.0)),
-          eggDrops: cfg.eggDrops,
-          spriteUrl: base.sampleSprite,
-          atkCd: 0,
-          hitFlash: 0,
-          freezeUntil: 0,
-          dead: false
-        });
-      }
-      if (!dl.metVargas && floorNum === 1) {
-        showBanner("💡 팁: 몬스터를 처치해 [단서]와 [용의 알]을 얻고 중앙 퍼즐 장치를 작동하세요!", 3600);
+      cluesRequired = 1; // 두뇌파는 1마리 처치 후 즉시 하드코어 퍼즐 도전 가능!
+      spawnFloorWave(floorNum);
+      if (!puzzleSolved && activePuzzleInstance) {
+        showBanner(`🎲 ${floorNum}F 랜덤 퍼즐 출제: [${activePuzzleInstance.title}] (시드 #${activePuzzleInstance.seed})`, 3400);
       }
     }
     renderHud();
@@ -500,6 +516,7 @@ export function initDragonLair(ctx) {
     stoneEl.textContent = Number(state.player?.consumables?.magicStone || 0).toLocaleString();
     unlockedEl.textContent = `${dl.maxUnlockedFloor}/12F`;
 
+    const respawnBtn = document.getElementById("dlRespawnBtn");
     if (currentFloor === 0) {
       codeEl.textContent = "입구";
       titleEl.textContent = "용의 둥지 · 브로모 화산 입구 (0F)";
@@ -507,23 +524,28 @@ export function initDragonLair(ctx) {
       missionEl.innerHTML = `<b>🏕️ 베이스캠프</b><br/>좌측 바르가스에게 알을 비늘로 교환하고, 우측 카인에게서 불의 무기를 제작해 하단 [화염 결계]를 돌파하세요!`;
       actionBtn.textContent = "🔥 최종 화염 결계 돌파 시도";
       actionBtn.disabled = false;
+      if (respawnBtn) respawnBtn.style.display = "none";
       bossBar.style.display = "none";
     } else {
       const cfg = FLOOR_CONFIGS[currentFloor];
       const alive = monsters.filter((m) => !m.dead).length;
+      const kills = dl.floorKills[currentFloor] || 0;
+      const hTier = dl.floorHintTier[currentFloor] || 0;
+      const pName = activePuzzleInstance?.title || cfg.puzzleName;
       codeEl.textContent = `${currentFloor}F`;
       titleEl.textContent = `${cfg.title} (T${cfg.tier})`;
-      goalEl.textContent = `${cfg.zoneName} · ${cfg.puzzleName}`;
+      goalEl.textContent = `${cfg.zoneName} · 🎲 ${pName}`;
       missionEl.innerHTML = puzzleSolved
-        ? `<b>✅ ${currentFloor}F 봉인 해제 완료!</b><br/>상단 게이트로 이동하거나 버튼을 눌러 ${currentFloor < 12 ? `${currentFloor + 1}층으로 진입` : "입구로 귀환"}하세요.`
-        : `<b>🧩 ${cfg.puzzleName}</b><br/>남은 몬스터: ${alive}마리 · 단서: ${cluesCollected}/${cluesRequired}<br/>단서를 모아 중앙 퍼즐 장치를 작동하세요.`;
+        ? `<b>✅ ${currentFloor}F 봉인 해제 완료!</b><br/>처치 ${kills}마리 · 힌트 ${hTier}/3단계<br/>상단 게이트로 ${currentFloor < 12 ? `${currentFloor + 1}층 진입` : "입구 귀환"}!`
+        : `<b>🧩 ${pName}</b><br/>남은 몬스터: ${alive} · 누적처치: ${kills}<br/>📜 힌트 문서: <b>${hTier}/3단계</b> (5/10/25킬 해금)`;
       if (puzzleSolved) {
         actionBtn.textContent = currentFloor < 12 ? `🚪 ${currentFloor + 1}층으로 이동` : "🌀 입구(0F) 귀환 포탈";
         actionBtn.disabled = false;
       } else {
-        actionBtn.textContent = cluesCollected >= cluesRequired ? `🧩 [${cfg.puzzleName}] 풀기` : `🔒 단서 수집 필요 (${cluesCollected}/${cluesRequired})`;
+        actionBtn.textContent = cluesCollected >= cluesRequired ? `🧩 [${pName}] 도전` : `🔒 몬스터 1마리 처치 후 도전`;
         actionBtn.disabled = cluesCollected < cluesRequired;
       }
+      if (respawnBtn) respawnBtn.style.display = alive === 0 ? "block" : "none";
       const boss = monsters.find((m) => m.isBoss && !m.dead);
       if (boss) {
         bossBar.style.display = "block";
@@ -605,281 +627,35 @@ export function initDragonLair(ctx) {
   }
 
   function openFloorPuzzle(cfg) {
-    const f = cfg.floor;
-    if (cfg.puzzle === "brazier") {
-      // 1~2F: 꺼진 화로의 암호 — 열기로 떠오른 룬 순서 맞추기
-      const pool = ["ᚺ", "ᚱ", "ᛟ", "ᚦ", "ᛉ", "ᛞ"];
-      const len = f === 1 ? 3 : 4;
-      const seq = [];
-      for (let i = 0; i < len; i++) seq.push(pool[(f * 2 + i * 3 + Math.floor(Math.random() * 6)) % pool.length]);
-      let input = [];
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>🔥 ${f}F 퍼즐 · 꺼진 화로의 암호</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 10px;font-size:13px;color:#fed7aa;">보라·남색 용의 알을 화로에 올리자 껍질에서 붉은 룬 문자가 떠올랐습니다.<br/>아래 열기 룬 순서대로 화로의 문양을 누르세요!</p>
-          <div style="text-align:center;font-size:28px;letter-spacing:14px;color:#fde047;text-shadow:0 0 14px #f97316;padding:10px;background:rgba(249,115,22,0.14);border-radius:10px;">
-            ${seq.join(" ")}
-          </div>
-          <div id="dlRuneProg" style="text-align:center;margin-top:8px;font-size:13px;color:#86efac;">입력: (0 / ${len})</div>
-          <div class="dl-rune-row" id="dlRuneBtns"></div>
-        </div>
-      `);
-      const btnsEl = box.querySelector("#dlRuneBtns");
-      const shuffled = [...pool].sort(() => Math.random() - 0.5);
-      shuffled.forEach((sym) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "dl-rune-btn";
-        b.textContent = sym;
-        b.addEventListener("click", () => {
-          if (sym === seq[input.length]) {
-            input.push(sym);
-            playTone?.(440 + input.length * 80, 0.08, "triangle", 0.09);
-            box.querySelector("#dlRuneProg").textContent = `입력: ${input.join(" ")} (${input.length} / ${len})`;
-            if (input.length === len) onPuzzleCleared(f);
-          } else {
-            input = [];
-            playTone?.(160, 0.14, "sawtooth", 0.08);
-            box.querySelector("#dlRuneProg").textContent = "⚠️ 룬 순서가 틀렸습니다! 처음부터 다시 입력하세요.";
-          }
-        });
-        btnsEl.appendChild(b);
-      });
-    } else if (cfg.puzzle === "steam") {
-      // 3~5F: 수증기 파이프 연결 — 목표 압력 구간 맞추기
-      const targetMin = 60 + (f - 3) * 5;
-      const targetMax = targetMin + 12;
-      let psi = 25;
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>💨 ${f}F 퍼즐 · 수증기 파이프 연결</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 8px;font-size:13px;color:#fed7aa;">파란색 알의 냉기와 용암 열기 밸브를 조절해 증기 압력을 <b>${targetMin}~${targetMax} PSI</b> 녹색 구간에 맞추고 철문을 개방하세요!</p>
-          <div style="font-size:20px;font-weight:900;text-align:center;color:#fde047;" id="dlPsiTxt">현재 압력: ${psi} PSI</div>
-          <div class="dl-gauge-track">
-            <div class="dl-gauge-zone" style="left:${targetMin}%;width:${targetMax - targetMin}%;"></div>
-            <div class="dl-gauge-fill" id="dlPsiFill" style="width:${psi}%;"></div>
-          </div>
-          <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;">
-            <button type="button" class="dl-btn dl-btn-cyan" id="dlColdBtn">❄️ 파란 알 냉기 (-15 PSI)</button>
-            <button type="button" class="dl-btn" id="dlHeatBtn">🔥 용암 열기 (+22 PSI)</button>
-            <button type="button" class="dl-btn dl-btn-gold" id="dlValveOpenBtn">🔓 파이프 연결 & 개방</button>
-          </div>
-        </div>
-      `);
-      const syncPsi = () => {
-        psi = Math.max(0, Math.min(100, psi));
-        box.querySelector("#dlPsiTxt").textContent = `현재 압력: ${psi} PSI (목표 ${targetMin}~${targetMax})`;
-        box.querySelector("#dlPsiFill").style.width = `${psi}%`;
-      };
-      box.querySelector("#dlColdBtn").addEventListener("click", () => { psi -= 15; playTone?.(320, 0.08, "sine", 0.08); syncPsi(); });
-      box.querySelector("#dlHeatBtn").addEventListener("click", () => { psi += 22; playTone?.(520, 0.08, "sawtooth", 0.07); syncPsi(); });
-      box.querySelector("#dlValveOpenBtn").addEventListener("click", () => {
-        if (psi >= targetMin && psi <= targetMax) onPuzzleCleared(f);
-        else showBanner(`압력이 맞지 않습니다! (${targetMin}~${targetMax} PSI 필요)`, 2000);
-      });
-    } else if (cfg.puzzle === "scale") {
-      // 6~8F: 부식산과 용암 저울 — 녹슨 자물쇠 부식 + 천칭 무게 균형
-      const targetWeight = 13 + (f - 6) * 4;
-      let acidDone = false;
-      let curWeight = 0;
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>⚖️ ${f}F 퍼즐 · 부식산과 용암 저울</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 10px;font-size:13px;color:#fed7aa;">1단계: 초록색 알의 유황 부식산으로 녹슨 자물쇠를 녹이세요.<br/>2단계: 용암 천칭에 무게를 올려 정확히 <b>${targetWeight} kg</b> 균형을 맞추세요!</p>
-          <div style="text-align:center;margin-bottom:12px;">
-            <button type="button" class="dl-btn dl-btn-gold" id="dlAcidBtn">🧪 1단계: 유황 부식산 붓기</button>
-          </div>
-          <div id="dlScaleArea" style="opacity:0.4;pointer-events:none;text-align:center;">
-            <div style="font-size:18px;font-weight:900;color:#86efac;margin-bottom:10px;" id="dlWeightTxt">현재 무게: 0 kg / 목표: ${targetWeight} kg</div>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="dl-btn" data-w="2">+2 kg (유황석)</button>
-              <button type="button" class="dl-btn" data-w="5">+5 kg (초록 알)</button>
-              <button type="button" class="dl-btn" data-w="7">+7 kg (용암괴)</button>
-              <button type="button" class="dl-btn dl-btn-exit" id="dlResetW">초기화</button>
-            </div>
-          </div>
-        </div>
-      `);
-      box.querySelector("#dlAcidBtn").addEventListener("click", (e) => {
-        acidDone = true;
-        e.target.textContent = "✅ 녹슨 자물쇠 부식 완료!";
-        e.target.disabled = true;
-        const area = box.querySelector("#dlScaleArea");
-        area.style.opacity = "1";
-        area.style.pointerEvents = "auto";
-        playTone?.(420, 0.12, "triangle", 0.08);
-      });
-      box.querySelectorAll("[data-w]").forEach((b) => {
-        b.addEventListener("click", () => {
-          if (!acidDone) return;
-          curWeight += Number(b.dataset.w);
-          box.querySelector("#dlWeightTxt").textContent = `현재 무게: ${curWeight} kg / 목표: ${targetWeight} kg`;
-          if (curWeight === targetWeight) onPuzzleCleared(f);
-          else if (curWeight > targetWeight) {
-            curWeight = 0;
-            playTone?.(160, 0.12, "sawtooth", 0.08);
-            box.querySelector("#dlWeightTxt").textContent = `⚠️ 무게 초과! 초기화됨 (목표: ${targetWeight} kg)`;
-          }
-        });
-      });
-      box.querySelector("#dlResetW").addEventListener("click", () => {
-        curWeight = 0;
-        box.querySelector("#dlWeightTxt").textContent = `현재 무게: 0 kg / 목표: ${targetWeight} kg`;
-      });
-    } else if (cfg.puzzle === "prism") {
-      // 9~10F: 빛의 굴절 프리즘 — 3개 거울 각도를 목표 각도에 맞추기
-      const targets = f === 9 ? [90, 180, 270] : [135, 225, 315];
-      const angles = [0, 45, 90];
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>✨ ${f}F 퍼즐 · 빛의 굴절 프리즘</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 12px;font-size:13px;color:#fed7aa;">노란색 알의 강렬한 황금빛을 3개의 거울 장치로 굴절시켜 숨겨진 전송 마법진을 밝히세요!<br/>각 거울을 클릭해 목표 각도(<b>${targets.join("° / ")}°</b>)에 맞추세요.</p>
-          <div class="dl-rune-row" id="dlMirrorRow"></div>
-          <div style="text-align:center;font-size:12px;color:#fde047;" id="dlPrismHint">거울 3개를 모두 황금빛으로 정렬하세요!</div>
-        </div>
-      `);
-      const renderMirrors = () => {
-        const row = box.querySelector("#dlMirrorRow");
-        row.innerHTML = "";
-        let matched = 0;
-        angles.forEach((ang, idx) => {
-          const ok = ang === targets[idx];
-          if (ok) matched++;
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = `dl-rune-btn ${ok ? "active" : ""}`;
-          b.style.width = "110px";
-          b.style.fontSize = "15px";
-          b.innerHTML = `거울 ${idx + 1}<br/><b>${ang}°</b>`;
-          b.addEventListener("click", () => {
-            angles[idx] = (angles[idx] + 45) % 360;
-            playTone?.(500 + idx * 90, 0.07, "sine", 0.08);
-            renderMirrors();
-          });
-          row.appendChild(b);
-        });
-        if (matched === 3) onPuzzleCleared(f);
-      };
-      renderMirrors();
-    } else if (cfg.puzzle === "lava") {
-      // 11F: 용암 수위 조절과 징검다리
-      let cooled = false;
-      const order = [2, 5, 1, 4, 3];
-      let step = 0;
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>🌋 11F 퍼즐 · 용암 수위 조절과 징검다리</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 10px;font-size:13px;color:#fed7aa;">주황색 알을 냉각 제단에 꽂아 용암 수위를 낮춘 뒤, 안전하게 식은 징검다리를 <b>${order.join(" → ")}</b> 순서대로 건너 열쇠를 획득하세요!</p>
-          <div style="text-align:center;margin-bottom:12px;">
-            <button type="button" class="dl-btn dl-btn-gold" id="dlCoolLavaBtn">🔥 냉각 제단에 주황 알 꽂기</button>
-          </div>
-          <div class="dl-rune-row" id="dlStepRow" style="opacity:0.38;pointer-events:none;"></div>
-        </div>
-      `);
-      const row = box.querySelector("#dlStepRow");
-      const renderSteps = () => {
-        row.innerHTML = "";
-        for (let i = 1; i <= 5; i++) {
-          const done = order.indexOf(i) < step;
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = `dl-rune-btn ${done ? "active" : ""}`;
-          b.textContent = `${i}`;
-          b.addEventListener("click", () => {
-            if (!cooled) return;
-            if (i === order[step]) {
-              step++;
-              playTone?.(440 + step * 70, 0.08, "triangle", 0.09);
-              renderSteps();
-              if (step === order.length) onPuzzleCleared(11);
-            } else {
-              step = 0;
-              playTone?.(150, 0.14, "sawtooth", 0.09);
-              showBanner("용암이 솟구쳤습니다! 징검다리 순서를 다시 확인하세요.", 2000);
-              renderSteps();
-            }
-          });
-          row.appendChild(b);
-        }
-      };
-      renderSteps();
-      box.querySelector("#dlCoolLavaBtn").addEventListener("click", (e) => {
-        cooled = true;
-        e.target.textContent = "✅ 용암 수위 하강 완료! 징검다리 출현";
-        e.target.disabled = true;
-        row.style.opacity = "1";
-        row.style.pointerEvents = "auto";
-      });
-    } else {
-      // 12F: 심장 박동 동기화 봉인 — 4개의 용 석상 순서 타격
-      const pattern = [0, 2, 1, 3, 2];
-      let curIdx = 0;
-      const names = ["북쪽 용 석상", "동쪽 용 석상", "남쪽 용 석상", "서쪽 용 석상"];
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>💓 12F 최종 퍼즐 · 심장 박동 동기화 봉인</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-puzzle-box">
-          <p style="margin:0 0 10px;font-size:13px;color:#fed7aa;">빨간색 알이 뛰는 심장 박동 리듬에 맞춰 4개의 용 석상을 순서대로 타격하세요!<br/>
-          <b style="color:#fde047;">박동 순서: ${pattern.map((i) => names[i]).join(" → ")}</b></p>
-          <div style="text-align:center;margin-bottom:10px;">
-            <button type="button" class="dl-btn dl-btn-cyan" id="dlPlayPulseBtn">💓 심장 박동 리듬 재생</button>
-            <span id="dlPulseStatus" style="margin-left:10px;font-size:12px;color:#86efac;">진행: 0 / ${pattern.length}</span>
-          </div>
-          <div class="dl-rune-row" id="dlStatueRow"></div>
-        </div>
-      `);
-      const row = box.querySelector("#dlStatueRow");
-      const btns = names.map((nm, idx) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "dl-rune-btn";
-        b.style.width = "140px";
-        b.style.fontSize = "13px";
-        b.innerHTML = `🐉<br/>${nm}`;
-        b.addEventListener("click", () => {
-          if (idx === pattern[curIdx]) {
-            curIdx++;
-            playTone?.(360 + curIdx * 90, 0.1, "triangle", 0.11);
-            box.querySelector("#dlPulseStatus").textContent = `진행: ${curIdx} / ${pattern.length}`;
-            b.classList.add("active");
-            setTimeout(() => b.classList.remove("active"), 260);
-            if (curIdx === pattern.length) onPuzzleCleared(12);
-          } else {
-            curIdx = 0;
-            playTone?.(130, 0.18, "sawtooth", 0.1);
-            box.querySelector("#dlPulseStatus").textContent = "⚠️ 박동 불일치! 처음부터 다시 타격하세요.";
-          }
-        });
-        row.appendChild(b);
-        return b;
-      });
-      box.querySelector("#dlPlayPulseBtn").addEventListener("click", () => {
-        pattern.forEach((statueIdx, stepI) => {
-          setTimeout(() => {
-            btns[statueIdx]?.classList.add("active");
-            playTone?.(260 + statueIdx * 70, 0.12, "sine", 0.12);
-            setTimeout(() => btns[statueIdx]?.classList.remove("active"), 320);
-          }, stepI * 460);
-        });
-      });
-    }
+    const dl = ensurePlayerLairState();
+    if (!activePuzzleInstance) activePuzzleInstance = generateFloorPuzzleInstance(cfg.floor, cfg.zone);
+    const unlockedTier = dl.floorHintTier[cfg.floor] || 0;
+    renderHardcorePuzzleModal({
+      inst: activePuzzleInstance,
+      unlockedTier,
+      dlState: dl,
+      openModal,
+      closeModal,
+      showBanner,
+      playTone,
+      onSolved: (floor, msg) => {
+        if (msg) showBanner(`🎉 ${msg}`, 3400);
+        onPuzzleCleared(floor);
+      },
+      onPenaltyHp: (pct, msg) => {
+        const st = calcStats ? calcStats() : { maxHp: 1000 };
+        const loss = Math.max(10, Math.round((st.maxHp || 1000) * pct));
+        state.player.hp = Math.max(1, (state.player.hp || 100) - loss);
+        playTone?.(140, 0.18, "sawtooth", 0.11);
+        showBanner(msg, 3000);
+        updateHUD?.();
+      },
+      onGreedTrapFail: () => {
+        playTone?.(110, 0.35, "sawtooth", 0.14);
+        showBanner("💀 함정 발동! 가짜 황금 알에 욕심을 부려 방이 봉쇄되고 1층으로 추락했습니다!", 4500);
+        loadFloor(1);
+      }
+    });
   }
 
   // ---------- 7. NPC 1: 알 감정사 바르가스 ----------
@@ -1217,6 +993,22 @@ export function initDragonLair(ctx) {
       const dropQty = m.isBoss ? 2 : 1;
       dl.eggs[eggId] = (dl.eggs[eggId] || 0) + dropQty;
       const eggInfo = DRAGON_EGGS.find((e) => e.id === eggId);
+
+      // 몬스터 사냥 연계: [고대 힌트 문서] 3티어 드롭 (3~5킬 양피지 / 10킬 연구일지 / 25킬·보스 해독서)
+      const fk = (dl.floorKills[currentFloor] || 0) + 1;
+      dl.floorKills[currentFloor] = fk;
+      const prevTier = dl.floorHintTier[currentFloor] || 0;
+      let nextTier = prevTier;
+      if (prevTier < 3 && (m.isBoss || fk >= 25)) nextTier = 3;
+      else if (prevTier < 2 && fk >= 10) nextTier = 2;
+      else if (prevTier < 1 && (fk >= 5 || (fk >= 3 && fk % 3 === 0 && Math.random() < 0.6))) nextTier = 1;
+      if (nextTier > prevTier) {
+        dl.floorHintTier[currentFloor] = nextTier;
+        const docName = nextTier === 3 ? "📕 [고대 용언 해독서]" : nextTier === 2 ? "📘 [봉인된 연구일지]" : "📄 [찢어진 양피지]";
+        addFloat(m.x, m.y - 74, `📜 ${docName} 획득!`, "#38bdf8");
+        showBanner(`📜 ${currentFloor}F 힌트 문서 ${docName} 획득! 퍼즐 창에서 해독된 단서를 확인하세요!`, 3600);
+      }
+
       creditGp?.(m.gold, "dragon_lair_kill", `용의 둥지 ${m.name} 처치`);
       gainExp?.(m.exp);
       trackMissionProgress?.("kill", 1);
@@ -1497,7 +1289,7 @@ export function initDragonLair(ctx) {
         : cfg.puzzle === "lava" ? spriteImgs.stepping
         : spriteImgs.altar;
       if (devImg?.complete) g.drawImage(devImg, ROOM_W / 2 - 58, 312, 116, 94);
-      drawLabel(g, ROOM_W / 2, 418, puzzleSolved ? "✅ 퍼즐 해제됨" : `🧩 ${cfg.puzzleName}`, puzzleSolved ? "#86efac" : "#fde047");
+      drawLabel(g, ROOM_W / 2, 418, puzzleSolved ? "✅ 퍼즐 해제됨" : `🧩 ${activePuzzleInstance?.title || cfg.puzzleName}`, puzzleSolved ? "#86efac" : "#fde047");
     }
 
     // Monsters
