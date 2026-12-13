@@ -697,13 +697,13 @@ export function initFrozenAbyss(ctx) {
               <div>현재 층 배팅액: <b id="faBetCurVal" style="color:#fde047;">0</b> 💎 → 포커 승리 시 <b id="faBetWinVal" style="color:#4ade80;">0</b> 💎 (×2배)</div>
             </div>
             <div style="font-size:12px;color:#fca5a5;margin-bottom:12px;">
-              ⚠️ <b>규칙 안내:</b> 카드 <b>3장~5장</b> 구간에서만 <b>10 / 50 / 100 마정석</b> 배팅이 가능합니다.<br/>
+              ⚠️ <b>규칙 안내:</b> 카드 <b>3장~5장</b> 구간에서만 배팅 가능 (층수 상승마다 배팅 금액 <b>×2배</b>).<br/>
               <b>[B. 운명의 포커] 승리 시 2배 수익</b> · <b>[A. 안전한 보상] / 패배 / 포기 시 배팅 마정석 소멸</b>!
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
-              <button type="button" class="fa-btn" data-fa-bet-now="10" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;padding:11px 0;">💎 +10 배팅</button>
-              <button type="button" class="fa-btn" data-fa-bet-now="50" style="background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:900;padding:11px 0;">💎 +50 배팅</button>
-              <button type="button" class="fa-btn" data-fa-bet-now="100" style="background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:900;padding:11px 0;">💎 +100 배팅</button>
+            <div id="faBetPresetsRow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
+              <button type="button" class="fa-btn" data-fa-bet-idx="0" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;padding:11px 0;">💎 +10</button>
+              <button type="button" class="fa-btn" data-fa-bet-idx="1" style="background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:900;padding:11px 0;">💎 +50</button>
+              <button type="button" class="fa-btn" data-fa-bet-idx="2" style="background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:900;padding:11px 0;">💎 +100</button>
             </div>
             <div id="faBetMsg" style="min-height:18px;margin-top:8px;font-size:12px;font-weight:800;color:#fca5a5;"></div>
           </div>
@@ -712,8 +712,11 @@ export function initFrozenAbyss(ctx) {
       document.body.appendChild(bm);
       bm.addEventListener("click", (e) => { if (e.target === bm) bm.classList.remove("open"); });
       bm.querySelector("#faBetCloseBtn").addEventListener("click", () => bm.classList.remove("open"));
-      bm.querySelectorAll("[data-fa-bet-now]").forEach((btn) => {
-        btn.addEventListener("click", () => placeStoneBet(Number(btn.dataset.faBetNow)));
+      bm.querySelectorAll("[data-fa-bet-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const presets = getFloorBetPresets(currentFloor);
+          placeStoneBet(presets[Number(btn.dataset.faBetIdx)]);
+        });
       });
     }
 
@@ -933,6 +936,11 @@ export function initFrozenAbyss(ctx) {
     enterRoom(floorLab.startRoomId, "center", false);
   }
 
+  function getFloorBetPresets(floorNum = currentFloor) {
+    const mult = Math.pow(2, Math.max(0, Math.min(11, Math.floor(Number(floorNum) || 1) - 1)));
+    return [10 * mult, 50 * mult, 100 * mult];
+  }
+
   function openStoneBetModal() {
     if (mode !== "tower_interior" || !floorLab) return;
     if (collectedCards.length < 3) {
@@ -946,7 +954,11 @@ export function initFrozenAbyss(ctx) {
     const bm = document.getElementById("faBetModal");
     if (!bm) return;
     const myStones = Math.max(0, Math.floor(Number(state.player?.consumables?.magicStone || 0)));
-    bm.querySelector("#faBetCardCnt").textContent = `${collectedCards.length} / 7`;
+    const presets = getFloorBetPresets(currentFloor);
+    bm.querySelectorAll("[data-fa-bet-idx]").forEach((btn, idx) => {
+      btn.textContent = `💎 +${presets[idx].toLocaleString()}`;
+    });
+    bm.querySelector("#faBetCardCnt").textContent = `${collectedCards.length} / 7 (${currentFloor}F ×${Math.pow(2, Math.max(0, currentFloor - 1)).toLocaleString()}배)`;
     bm.querySelector("#faBetMyStone").textContent = myStones.toLocaleString();
     bm.querySelector("#faBetCurVal").textContent = floorBetStone.toLocaleString();
     bm.querySelector("#faBetWinVal").textContent = (floorBetStone * 2).toLocaleString();
@@ -964,12 +976,13 @@ export function initFrozenAbyss(ctx) {
       return;
     }
     const amt = Number(presetAmt);
-    if (![10, 50, 100].includes(amt)) {
+    const allowed = getFloorBetPresets(currentFloor);
+    if (!allowed.includes(amt)) {
       msgEl.style.color = "#fca5a5";
-      msgEl.textContent = "⚠️ 10 / 50 / 100 마정석 프리셋만 배팅할 수 있습니다.";
+      msgEl.textContent = `⚠️ ${currentFloor}F 프리셋(${allowed.map((v) => v.toLocaleString()).join(" / ")})만 배팅할 수 있습니다.`;
       return;
     }
-    const btns = bm.querySelectorAll("[data-fa-bet-now]");
+    const btns = bm.querySelectorAll("[data-fa-bet-idx]");
     btns.forEach((b) => { b.disabled = true; });
     msgEl.style.color = "#7dd3fc";
     msgEl.textContent = "⏳ 서버에서 마정석 배팅 처리 중...";
