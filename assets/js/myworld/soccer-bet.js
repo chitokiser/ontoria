@@ -1178,7 +1178,11 @@ export function initSoccerLeague(ctx, bridge) {
         const taxS = items.filter((i) => i.kind === "tax").reduce((a, b) => a + Number(b.amount || 0), 0);
         if (state.player) {
           if (!state.player.consumables) state.player.consumables = {};
-          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + total;
+          const nextStones = Number.isFinite(Number(data.stoneBalance))
+            ? Number(data.stoneBalance)
+            : Number(state.player.consumables.magicStone || 0) + total;
+          state.player.consumables.magicStone = nextStones;
+          state.cloudMagicStone = nextStones;
           ctx.syncProfile?.();
         }
         ctx.SFX.enchantOk();
@@ -1200,6 +1204,7 @@ export function initSoccerLeague(ctx, bridge) {
     if (stones < amt) return ctx.notifyError(`💎 마정석이 부족합니다 (보유 ${stones.toLocaleString()}개)`);
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
+    try { await ctx.syncProfile?.(); } catch (_) {} // 사냥 등으로 획득한 마정석을 서버에 최신 반영 후 응원
     const { data, error } = await s.rpc("myworld_soccer_bet_stone", {
       p_stadium: st.id, p_match: matchNo, p_pick: pick, p_amount: amt
     });
@@ -1207,7 +1212,11 @@ export function initSoccerLeague(ctx, bridge) {
       return ctx.notifyError(`⚽ 응원 실패: ${data?.error || error?.message || "서버 오류"}`);
     }
     participatedMatches.add(`${st.id}:${matchNo}`);
-    state.player.consumables.magicStone = Math.max(0, stones - amt);
+    const nextStones = Number.isFinite(Number(data.stoneBalance))
+      ? Number(data.stoneBalance)
+      : Math.max(0, stones - amt);
+    state.player.consumables.magicStone = nextStones;
+    state.cloudMagicStone = nextStones;
     ctx.syncProfile?.();
     ctx.SFX.coin();
     const pickLabel = ["🏠 홈 승", "🤝 무승부", "✈️ 원정 승"][pick];

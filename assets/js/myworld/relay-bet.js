@@ -6,7 +6,7 @@
 //  - 우승팀은 서버 SQL(myworld_relay_winner)과 이 파일의 relayWinner()가 같은 공식으로 계산 → 연출만 브라우저
 //  - 서버: supabase/myworld_relay.sql
 // ============================================================
-import { initSoccerLeague } from "./soccer-bet.js?v=0.303";
+import { initSoccerLeague } from "./soccer-bet.js?v=0.373";
 
 const STADIUM_HOST_STONE_COST = 500000; // 신규 경기장 개설 비용: 💎 마정석 500,000개 (v0.235)
 
@@ -564,7 +564,11 @@ export function initRelayStadium(ctx) {
         const stones = winS + taxS + refS;
         if (stones > 0 && state.player) {
           if (!state.player.consumables) state.player.consumables = {};
-          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + stones;
+          const nextStones = Number.isFinite(Number(data.stoneBalance))
+            ? Number(data.stoneBalance)
+            : Number(state.player.consumables.magicStone || 0) + stones;
+          state.player.consumables.magicStone = nextStones;
+          state.cloudMagicStone = nextStones;
           ctx.syncProfile?.();
         }
         // 골드 (마정석 전환 전 경기 정산분 · 전환 때 환불)
@@ -914,13 +918,23 @@ export function initRelayStadium(ctx) {
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
     try { await ctx.syncProfile?.(); } catch (_) {} // 서버 마정석 보유량을 최신으로 맞춘 뒤 응원
-    const { data, error } = await s.rpc("myworld_relay_bet_stone", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt });
+    const reqId = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+      ? crypto.randomUUID()
+      : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+        });
+    const { data, error } = await s.rpc("myworld_relay_bet_stone", { p_stadium: st.id, p_race: raceNo, p_team: team, p_amount: amt, p_request_id: reqId });
     if (error || !data?.ok) {
       const missing = error && /myworld_relay_bet_stone|schema cache|does not exist/i.test(String(error.message || ""));
       const map2 = { betting_closed: "응원이 마감되었습니다.", stone: "서버에 저장된 💎 마정석이 부족합니다. 잠시 후 다시 시도해 주세요.", limit: "경기당 최대 💎 3,000개까지 응원할 수 있습니다.", closed: "휴업 중인 경기장입니다.", too_early: "아직 응원을 받지 않는 경기입니다.", race_running: "경기가 진행 중입니다. 결승 후 다음 경기 응원이 열립니다.", bad_amount: "응원은 💎 1 ~ 1,000개입니다." };
       return ctx.notifyError(`🏟️ 응원 실패: ${missing ? "마정석 응원 서버 준비 중입니다." : (map2[data?.error] || error?.message || data?.error || "서버 오류")}`);
     }
-    state.player.consumables.magicStone = Math.max(0, Number(state.player.consumables.magicStone || 0) - amt);
+    const nextStones = Number.isFinite(Number(data.stoneBalance))
+      ? Number(data.stoneBalance)
+      : Math.max(0, Number(state.player.consumables.magicStone || 0) - amt);
+    state.player.consumables.magicStone = nextStones;
+    state.cloudMagicStone = nextStones;
     myBetRaces.add(`${st.id}:${raceNo}`); wantSettleCard(st, raceNo); // 📺 이 경기 정산 중계 받기
     ctx.syncProfile?.();
     ctx.SFX.coin();
@@ -946,7 +960,11 @@ export function initRelayStadium(ctx) {
       const m = { not_lord: "이 영지의 영주가 아닙니다(서버 기준).", already: "이미 경기장을 갖고 있습니다." };
       return ctx.notifyError(`🏟️ 개최 실패: ${m[data?.error] || error?.message || "서버 오류"}`);
     }
-    state.player.consumables.magicStone = Math.max(0, curStones - STADIUM_HOST_STONE_COST);
+    const nextStones = Number.isFinite(Number(data.stoneBalance))
+      ? Number(data.stoneBalance)
+      : Math.max(0, curStones - STADIUM_HOST_STONE_COST);
+    state.player.consumables.magicStone = nextStones;
+    state.cloudMagicStone = nextStones;
     ctx.syncProfile?.();
     ctx.SFX.enchantOk();
     ctx.launchEnchantFireworks("🏟️ 종합 스타디움 (이어달리기 · 사커) 개설!");

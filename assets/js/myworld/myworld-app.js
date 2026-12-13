@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.303";
+import { initRelayStadium } from "./relay-bet.js?v=0.373";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
@@ -2223,34 +2223,90 @@ export function initMyWorld() {
     }
   }
 
+  function makeClientUuid() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
   let _stoneSyncInFlight = false;
   async function syncEarnedMagicStonesToCloud() {
     if (_stoneSyncInFlight || dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
     const localStones = Math.max(0, Math.floor(Number(state.player?.consumables?.magicStone || 0)));
     const knownCloud = Math.max(0, Math.floor(Number(state.cloudMagicStone ?? localStones)));
     const delta = localStones - knownCloud;
-    if (delta <= 0) return;
-    const batch = Math.min(200, delta);
+    if (delta === 0) return;
     _stoneSyncInFlight = true;
     try {
-      const reqId = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
-        ? crypto.randomUUID()
-        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-            const r = (Math.random() * 16) | 0;
-            return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-          });
-      const { data, error } = await supabase.rpc("myworld_earn_magic_stone", {
-        p_amount: batch,
-        p_reason: "ingame_drop",
-        p_request_id: reqId
-      });
-      if (!error && data?.ok && Number.isFinite(Number(data.stoneBalance))) {
-        state.cloudMagicStone = Number(data.stoneBalance);
+      const reqId = makeClientUuid();
+      if (delta > 0) {
+        const batch = Math.min(200, delta);
+        const { data, error } = await supabase.rpc("myworld_earn_magic_stone", {
+          p_amount: batch,
+          p_reason: "ingame_drop",
+          p_request_id: reqId
+        });
+        if (!error && data?.ok && Number.isFinite(Number(data.stoneBalance))) {
+          state.cloudMagicStone = Number(data.stoneBalance);
+        }
+      } else {
+        // 클라이언트에서 차감된 마정석(건물 건설·부활·보스 소환·클럽 입장 등)을 서버 원장에 안전하게 동기화
+        const spendAmt = Math.min(1000000, Math.abs(delta));
+        const { data, error } = await supabase.rpc("myworld_spend_magic_stone", {
+          p_amount: spendAmt,
+          p_reason: "structure_build",
+          p_request_id: reqId
+        });
+        if (!error && data?.ok && Number.isFinite(Number(data.stoneBalance))) {
+          state.cloudMagicStone = Number(data.stoneBalance);
+        }
       }
     } catch (_) {
     } finally {
       _stoneSyncInFlight = false;
     }
+  }
+
+  async function spendMagicStoneViaCloud(amount, reason = "rare_item_purchase") {
+    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (cost <= 0) return { ok: true };
+    const curStones = Math.max(0, Math.floor(Number(state.player?.consumables?.magicStone || 0)));
+    if (curStones < cost) {
+      return { ok: false, error: `💎 마정석이 부족합니다! (필요: ${cost.toLocaleString()}개 / 보유: ${curStones.toLocaleString()}개)` };
+    }
+    if (state.authenticated && supabase && !dupSessionBlocked) {
+      // 직전에 사냥 등으로 획득한 마정석이 있으면 먼저 서버에 반영
+      await syncEarnedMagicStonesToCloud();
+      try {
+        const { data, error } = await supabase.rpc("myworld_spend_magic_stone", {
+          p_amount: cost,
+          p_reason: reason,
+          p_request_id: makeClientUuid()
+        });
+        if (error || !data?.ok) {
+          const code = data?.error || error?.message || "SERVER_ERROR";
+          if (code === "INSUFFICIENT_STONES") {
+            const srvBal = Number(data?.stoneBalance ?? 0);
+            state.cloudMagicStone = srvBal;
+            return { ok: false, error: `💎 서버 보유 마정석이 부족합니다! (필요: ${cost.toLocaleString()}개 / 서버 보유: ${srvBal.toLocaleString()}개)` };
+          }
+          return { ok: false, error: `💎 마정석 차감 실패: ${code}` };
+        }
+        const afterBal = Number.isFinite(Number(data.stoneBalance)) ? Number(data.stoneBalance) : Math.max(0, curStones - cost);
+        state.player.consumables.magicStone = afterBal;
+        state.cloudMagicStone = afterBal;
+        return { ok: true, stoneBalance: afterBal };
+      } catch (err) {
+        return { ok: false, error: `💎 마정석 차감 오류: ${err?.message || "네트워크 오류"}` };
+      }
+    }
+    // 비로그인 로컬 모드 폴백
+    state.player.consumables.magicStone = Math.max(0, curStones - cost);
+    return { ok: true, stoneBalance: state.player.consumables.magicStone };
   }
 
   async function syncProfileToSupabase() {
@@ -2964,7 +3020,7 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
-  function buyDragonReins() {
+  async function buyDragonReins() {
     const p = state.player;
     if (!p) return;
     if (p.hasDragonReins) return showBanner("🐉 이미 드래곤 고삐를 보유하고 있습니다! 하단 🐉 버튼으로 탑승하세요.");
@@ -2972,16 +3028,14 @@ export function initMyWorld() {
     if (owned < DRAGON_MIN_TERRITORIES) {
       return notifyError(`🐉 드래곤 고삐는 영지 ${DRAGON_MIN_TERRITORIES}개 이상을 보유한 영주만 구매할 수 있습니다! (현재 ${owned}개)`);
     }
-    const stones = Number(p.consumables?.magicStone || 0);
-    if (stones < DRAGON_REINS_STONE_COST) {
-      return notifyError(`💎 마정석이 부족합니다! (필요: ${DRAGON_REINS_STONE_COST}개 / 보유: ${stones}개)`);
-    }
-    p.consumables.magicStone = stones - DRAGON_REINS_STONE_COST;
+    const spent = await spendMagicStoneViaCloud(DRAGON_REINS_STONE_COST, "dragon_reins");
+    if (!spent.ok) return notifyError(spent.error);
     p.hasDragonReins = true;
     SFX.enchantOk();
     showBanner(`🐉 드래곤 고삐 구매 완료! (💎 마정석 -${DRAGON_REINS_STONE_COST}개) 하단 🐉 버튼으로 탑승하세요 — 시속 100km · 화염 공격 · 공성 가능 · 10m당 ${DRAGON_GOLD_PER_10M} 골드`, 7000, "ok");
     updateHUD();
     saveLocal();
+    syncProfileToSupabase();
   }
 
   function walkBlocksTarget(lat, lng) {
@@ -13873,39 +13927,43 @@ export function initMyWorld() {
 
     const dragonBtn = body.querySelector("#buyDragonReinsBtn");
     if (dragonBtn) {
-      dragonBtn.onclick = () => {
-        buyDragonReins();
+      dragonBtn.onclick = async () => {
+        dragonBtn.disabled = true;
+        await buyDragonReins();
         openRareMerchantModal(adminForce);
       };
     }
     body.querySelectorAll("[data-brave-qty]").forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const qty = Number(btn.dataset.braveQty || 1);
         const price = qty * 10;
-        const curStones = Number(state.player?.consumables?.magicStone || 0);
-        if (curStones < price) {
-          return notifyError(`💎 마정석이 부족합니다! (필요: ${price}개 / 보유: ${curStones}개)`);
+        btn.disabled = true;
+        const spent = await spendMagicStoneViaCloud(price, "brave_potion_purchase");
+        if (!spent.ok) {
+          btn.disabled = false;
+          return notifyError(spent.error);
         }
-        state.player.consumables.magicStone = curStones - price;
         state.player.consumables.bravePotion = (state.player.consumables.bravePotion || 0) + qty;
         SFX.enchantOk();
         showBanner(`🟣 용기의 물약 ${qty}개 구매 완료! (💎 마정석 -${price}개 · 보유 ${state.player.consumables.bravePotion}개)`, 4200, "ok");
         updateHUD();
         saveLocal();
+        syncProfileToSupabase();
         openRareMerchantModal(adminForce);
       };
     });
     body.querySelectorAll("[data-buy-rare]").forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const gid = btn.dataset.buyRare;
         const price = Number(btn.dataset.stonePrice || 0);
-        const curStones = Number(state.player?.consumables?.magicStone || 0);
-        if (curStones < price) {
-          return notifyError(`💎 마정석이 부족합니다! (필요: ${price}개 / 보유: ${curStones}개)`);
-        }
         const meta = ITEM_CATALOG[gid];
         if (!meta) return;
-        state.player.consumables.magicStone = curStones - price;
+        btn.disabled = true;
+        const spent = await spendMagicStoneViaCloud(price, "rare_item_purchase");
+        if (!spent.ok) {
+          btn.disabled = false;
+          return notifyError(spent.error);
+        }
         state.player.inventory.push({
           uid: `npc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           itemId: meta.id,
@@ -13915,7 +13973,8 @@ export function initMyWorld() {
         showBanner(`🧙‍♂️ 희귀 상인에게 [${meta.icon} ${meta.name}] 구매 완료! (💎 마정석 -${price}개)`, 5000, "ok");
         updateHUD();
         saveLocal();
-        openRareMerchantModal();
+        syncProfileToSupabase();
+        openRareMerchantModal(adminForce);
       };
     });
     modal.classList.add("open");
