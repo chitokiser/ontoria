@@ -576,12 +576,15 @@ export function renderHardcorePuzzleModal({
           가로줄·세로줄·<b>${boxR}×${boxC} 구역</b>에 같은 용의 알이 겹치지 않게 봉인석 마킹으로 배치하세요! (인벤토리 알 소모 없음 · 오답 시 함정 발동)
         </p>
         <div id="dlSdkPalette" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;"></div>
-        <div id="dlSdkGrid" style="display:grid;grid-template-columns:repeat(${size},${cellPx}px);gap:2px;justify-content:center;margin-bottom:12px;"></div>
+        <div id="dlSdkGrid" style="display:grid;grid-template-columns:repeat(${size},${cellPx}px);gap:2px;justify-content:center;margin-bottom:10px;"></div>
+        <div id="dlSdkMsg" style="min-height:20px;font-size:12.5px;font-weight:800;color:#fca5a5;margin-bottom:8px;"></div>
         <div style="display:flex;gap:8px;justify-content:center;">
           <button type="button" class="dl-btn dl-btn-gold" id="dlSdkSubmit">🔓 스도쿠 봉인 해제 검증</button>
         </div>
       </div>
     `);
+
+    const conflictCells = new Set();
 
     const renderPalette = () => {
       const pal = box.querySelector("#dlSdkPalette");
@@ -600,15 +603,19 @@ export function renderHardcorePuzzleModal({
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
           const isFix = fixed[r][c];
+          const isConflict = conflictCells.has(`${r},${c}`);
           const bRight = (c + 1) % boxC === 0 && c < size - 1 ? "3px solid #f97316" : "1px solid rgba(255,255,255,0.16)";
           const bBottom = (r + 1) % boxR === 0 && r < size - 1 ? "3px solid #f97316" : "1px solid rgba(255,255,255,0.16)";
           const b = document.createElement("button");
           b.type = "button";
-          b.style.cssText = `width:${cellPx}px;height:${cellPx}px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,0.16);border-right:${bRight};border-bottom:${bBottom};border-radius:6px;background:${isFix ? "rgba(251,146,60,0.2)" : "rgba(18,8,8,0.85)"};cursor:${isFix ? "default" : "pointer"};`;
+          b.style.cssText = `width:${cellPx}px;height:${cellPx}px;padding:0;display:grid;place-items:center;border:${isConflict ? "2px solid #ef4444" : "1px solid rgba(255,255,255,0.16)"};border-right:${bRight};border-bottom:${bBottom};border-radius:6px;background:${isConflict ? "rgba(239,68,68,0.32)" : isFix ? "rgba(251,146,60,0.2)" : "rgba(18,8,8,0.85)"};cursor:${isFix ? "default" : "pointer"};`;
           b.innerHTML = symHtml(cur[r][c]);
           if (!isFix) {
             b.addEventListener("click", () => {
               cur[r][c] = selectedSym;
+              conflictCells.clear();
+              const msgEl = box.querySelector("#dlSdkMsg");
+              if (msgEl) msgEl.textContent = "";
               playTone?.(420 + selectedSym * 35, 0.05, "sine", 0.07);
               renderGrid();
             });
@@ -621,28 +628,58 @@ export function renderHardcorePuzzleModal({
     renderGrid();
 
     box.querySelector("#dlSdkSubmit").addEventListener("click", () => {
-      // 모든 칸이 채워졌고, 각 행/열/박스에 1..size가 중복 없이 들어가면 정답!
-      let valid = true;
+      conflictCells.clear();
+      const reasons = [];
+      let emptyCnt = 0;
       for (let r = 0; r < size; r++) {
-        if (new Set(cur[r]).size !== size || cur[r].includes(0)) valid = false;
+        const seen = new Map();
+        for (let c = 0; c < size; c++) {
+          const v = cur[r][c];
+          if (!v) { emptyCnt++; conflictCells.add(`${r},${c}`); continue; }
+          if (seen.has(v)) {
+            conflictCells.add(`${r},${c}`);
+            conflictCells.add(`${r},${seen.get(v)}`);
+            reasons.push(`${r + 1}행 중복`);
+          } else seen.set(v, c);
+        }
       }
       for (let c = 0; c < size; c++) {
-        const col = cur.map((row) => row[c]);
-        if (new Set(col).size !== size) valid = false;
+        const seen = new Map();
+        for (let r = 0; r < size; r++) {
+          const v = cur[r][c];
+          if (!v) continue;
+          if (seen.has(v)) {
+            conflictCells.add(`${r},${c}`);
+            conflictCells.add(`${seen.get(v)},${c}`);
+            reasons.push(`${c + 1}열 중복`);
+          } else seen.set(v, r);
+        }
       }
       for (let br = 0; br < size / boxR; br++) {
         for (let bc = 0; bc < size / boxC; bc++) {
-          const vals = [];
+          const seen = new Map();
           for (let r = br * boxR; r < (br + 1) * boxR; r++) {
-            for (let c = bc * boxC; c < (bc + 1) * boxC; c++) vals.push(cur[r][c]);
+            for (let c = bc * boxC; c < (bc + 1) * boxC; c++) {
+              const v = cur[r][c];
+              if (!v) continue;
+              if (seen.has(v)) {
+                conflictCells.add(`${r},${c}`);
+                conflictCells.add(seen.get(v));
+                reasons.push(`(${br + 1},${bc + 1}) 구역 중복`);
+              } else seen.set(v, `${r},${c}`);
+            }
           }
-          if (new Set(vals).size !== size) valid = false;
         }
       }
-      if (valid) {
+      if (emptyCnt === 0 && conflictCells.size === 0) {
         onSolved(floor, `🥚 ${size}×${size} 드래곤 에그 스도쿠 완벽 해독!`);
       } else {
-        onPenaltyHp?.(0.2, "💥 스도쿠 오답! 함정이 발동해 체력 20% 감소 & 수호 몬스터가 리젠되었습니다!");
+        const uniqReasons = [...new Set(reasons)].slice(0, 3);
+        const detail = emptyCnt > 0 ? `빈칸 ${emptyCnt}개가 남아 있습니다.` : `중복 발견: ${uniqReasons.join(", ")} (빨간 칸을 수정하세요!)`;
+        const msgEl = box.querySelector("#dlSdkMsg");
+        if (msgEl) msgEl.textContent = `💥 오답! ${detail} (체력 -20% & 몬스터 리젠)`;
+        renderGrid();
+        onPenaltyHp?.(0.2, `💥 스도쿠 오답! ${detail}`);
         onSudokuWrongRespawn?.();
       }
     });
