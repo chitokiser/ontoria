@@ -12,7 +12,7 @@ import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.358";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.359";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -7194,7 +7194,7 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("royal convoy init failed", e); }
 
-  // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · 1차 1F~2F · v0.358)
+  // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · 1차 1F~2F 대미궁 · v0.359)
   var frozenAbyssApi = null;
   try {
     frozenAbyssApi = initFrozenAbyss({
@@ -7211,8 +7211,10 @@ export function initMyWorld() {
       showBanner,
       SFX,
       playTone,
+      distMeters,
       getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
-      onReturnToGate: (lat, lng) => {
+      getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
+      onWarpToGate: (lat, lng, lookLat, lookLng) => {
         state.pos.lat = lat;
         state.pos.lng = lng;
         state.pos.targetLat = null;
@@ -7222,7 +7224,7 @@ export function initMyWorld() {
         playerMarker?.setLatLng?.([lat, lng]);
         if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
         ensureSurroundingTerritories(lat, lng);
-        try { map.setView([lat, lng], 16, { animate: true }); } catch (_) {}
+        try { map.setView([lookLat ?? lat, lookLng ?? lng], 17, { animate: true }); } catch (_) {}
       }
     });
     const faBtn = $("openFrozenAbyssBtn");
@@ -8679,6 +8681,7 @@ export function initMyWorld() {
   map.on("click", (e) => {
     if (frozenAbyssApi?.isActive()) return;
     if (dupSessionBlocked || !state.player?.created || state.isDead || state.player.hp <= 0) return;
+    if (frozenAbyssApi && !frozenAbyssApi.checkOutdoorMoveAllowed(e.latlng.lat, e.latlng.lng)) return;
     if (state.placementMode) {
       placeStructureAt(e.latlng.lat, e.latlng.lng);
       return;
@@ -15529,7 +15532,7 @@ export function initMyWorld() {
     saveLocal();
   }
   const warpCapitalBtn = $("warpCapitalBtn");
-  if (warpCapitalBtn) warpCapitalBtn.onclick = () => { closeRightToolTrays(); warpToMyCapital(); };
+  if (warpCapitalBtn) warpCapitalBtn.onclick = () => { frozenAbyssApi?.clearGateLeash?.(); closeRightToolTrays(); warpToMyCapital(); };
   document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
