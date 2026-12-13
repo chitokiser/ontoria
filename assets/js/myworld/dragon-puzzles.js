@@ -654,10 +654,34 @@ export function renderHardcorePuzzleModal({
     const { size, mineCount, mineList, counts } = data;
     const revealed = Array.from({ length: size }, () => Array(size).fill(false));
     const flagged = Array.from({ length: size }, () => Array(size).fill(false));
+    const autoFlagged = new Set();
     // 사냥 힌트 티어만큼 지뢰 1~3곳 자동 깃발 표시!
     for (let i = 0; i < Math.min(unlockedTier, mineList.length); i++) {
       flagged[mineList[i][0]][mineList[i][1]] = true;
+      autoFlagged.add(`${mineList[i][0]},${mineList[i][1]}`);
     }
+    const floodOpen = (r, c) => {
+      if (r < 0 || r >= size || c < 0 || c >= size || revealed[r][c] || flagged[r][c]) return;
+      revealed[r][c] = true;
+      if (counts[r][c] === 0) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) floodOpen(r + dr, c + dc);
+      }
+    };
+    // 시작 시 안전 구역(0칸 우선, 없으면 첫 안전칸) 1곳을 자동 개방해 바로 숫자 추리 가능!
+    let startOpened = false;
+    for (let r = 0; r < size && !startOpened; r++) {
+      for (let c = 0; c < size && !startOpened; c++) {
+        if (counts[r][c] === 0) { floodOpen(r, c); startOpened = true; }
+      }
+    }
+    if (!startOpened) {
+      for (let r = 0; r < size && !startOpened; r++) {
+        for (let c = 0; c < size && !startOpened; c++) {
+          if (counts[r][c] > 0) { floodOpen(r, c); startOpened = true; }
+        }
+      }
+    }
+
     let flagMode = false;
     const safeTotal = size * size - mineCount;
     const box = openModal(`
@@ -668,21 +692,25 @@ export function renderHardcorePuzzleModal({
       ${hintBannerHtml}
       <div class="dl-puzzle-box" style="text-align:center;">
         <p style="margin:0 0 8px;font-size:12px;color:#fed7aa;">
-          숫자 주변 8칸의 폭발 화염 알(지뢰 ${mineCount}개)을 피해 안전한 ${safeTotal}칸을 모두 여세요! (우클릭 또는 깃발 모드로 🚩 표시)
+          숫자 주변 8칸의 폭발 화염 알(<b>지뢰 ${mineCount}개</b>)을 피해 안전한 <b>${safeTotal}칸</b>을 모두 여세요!<br/>
+          💡 <b>[🔍 칸 열기]</b>로 안전 칸을 클릭해 열고, 지뢰로 의심되는 칸만 우클릭 또는 <b>[🚩 깃발 표시]</b>로 표시하세요.
         </p>
-        <div style="margin-bottom:8px;">
-          <button type="button" class="dl-btn" id="dlMsModeBtn">🔍 현재 모드: 안전 칸 열기</button>
-          <span id="dlMsProg" style="margin-left:10px;font-size:12px;color:#fde047;">열린 칸: 0 / ${safeTotal}</span>
+        <div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="dl-btn dl-btn-gold" id="dlMsOpenTab">🔍 칸 열기 (선택됨)</button>
+          <button type="button" class="dl-btn" id="dlMsFlagTab">🚩 깃발 꽂기</button>
+          <button type="button" class="dl-btn dl-btn-exit" id="dlMsClearFlags">깃발 초기화</button>
+          <span id="dlMsProg" style="font-size:12px;font-weight:800;color:#fde047;">열린 칸: 0 / ${safeTotal}</span>
         </div>
         <div id="dlMineGrid" style="display:grid;grid-template-columns:repeat(6,50px);gap:4px;justify-content:center;"></div>
       </div>
     `);
-    const floodOpen = (r, c) => {
-      if (r < 0 || r >= size || c < 0 || c >= size || revealed[r][c] || flagged[r][c]) return;
-      revealed[r][c] = true;
-      if (counts[r][c] === 0) {
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) floodOpen(r + dr, c + dc);
-      }
+    const syncTabs = () => {
+      const openTab = box.querySelector("#dlMsOpenTab");
+      const flagTab = box.querySelector("#dlMsFlagTab");
+      openTab.className = `dl-btn ${!flagMode ? "dl-btn-gold" : ""}`;
+      openTab.textContent = !flagMode ? "🔍 칸 열기 (선택됨)" : "🔍 칸 열기";
+      flagTab.className = `dl-btn ${flagMode ? "dl-btn-gold" : ""}`;
+      flagTab.textContent = flagMode ? "🚩 깃발 꽂기 (선택됨)" : "🚩 깃발 꽂기";
     };
     const renderMine = () => {
       let opened = 0;
@@ -695,13 +723,13 @@ export function renderHardcorePuzzleModal({
           b.type = "button";
           const rev = revealed[r][c];
           const flg = flagged[r][c];
-          b.style.cssText = `width:50px;height:48px;border-radius:8px;font-size:16px;font-weight:900;border:1px solid ${rev ? "rgba(74,222,128,0.45)" : "rgba(251,146,60,0.45)"};background:${rev ? "rgba(34,197,94,0.18)" : flg ? "rgba(239,68,68,0.25)" : "rgba(68,24,14,0.72)"};color:${rev ? "#fef08a" : "#fff"};cursor:pointer;`;
-          b.textContent = rev ? (counts[r][c] === 0 ? "" : String(counts[r][c])) : flg ? "🚩" : "";
+          b.style.cssText = `width:50px;height:48px;border-radius:8px;font-size:16px;font-weight:900;border:1px solid ${rev ? "rgba(74,222,128,0.5)" : "rgba(251,146,60,0.45)"};background:${rev ? "rgba(34,197,94,0.22)" : flg ? "rgba(239,68,68,0.28)" : "rgba(68,24,14,0.72)"};color:${rev ? "#fef08a" : "#fff"};cursor:pointer;`;
+          b.textContent = rev ? (counts[r][c] === 0 ? "·" : String(counts[r][c])) : flg ? "🚩" : "";
           b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!rev) { flagged[r][c] = !flagged[r][c]; renderMine(); } });
           b.addEventListener("click", () => {
             if (rev) return;
             if (flagMode) { flagged[r][c] = !flagged[r][c]; renderMine(); return; }
-            if (flg) return;
+            if (flg) { showBanner("🚩 깃발이 꽂힌 칸입니다. 열려면 먼저 우클릭 또는 [깃발 초기화]로 깃발을 해제하세요.", 2200); return; }
             if (counts[r][c] === -1) {
               onPenaltyHp?.(0.25, "💥 폭발 화염 알을 밟았습니다! (체력 25% 피해 & 보드 초기화)");
               for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) revealed[rr][cc] = false;
@@ -718,9 +746,15 @@ export function renderHardcorePuzzleModal({
       box.querySelector("#dlMsProg").textContent = `열린 칸: ${opened} / ${safeTotal}`;
       if (opened >= safeTotal) onSolved(floor, "💣 드래곤 지뢰찾기 완벽 돌파!");
     };
-    box.querySelector("#dlMsModeBtn").addEventListener("click", (e) => {
-      flagMode = !flagMode;
-      e.target.textContent = flagMode ? "🚩 현재 모드: 지뢰 깃발 표시" : "🔍 현재 모드: 안전 칸 열기";
+    box.querySelector("#dlMsOpenTab").addEventListener("click", () => { flagMode = false; syncTabs(); });
+    box.querySelector("#dlMsFlagTab").addEventListener("click", () => { flagMode = true; syncTabs(); });
+    box.querySelector("#dlMsClearFlags").addEventListener("click", () => {
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        if (!autoFlagged.has(`${r},${c}`)) flagged[r][c] = false;
+      }
+      flagMode = false;
+      syncTabs();
+      renderMine();
     });
     renderMine();
     return;
