@@ -15,6 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.375";
+import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -5219,8 +5220,10 @@ export function initMyWorld() {
     const cCenter = getCastleCenterOfTile(tileKey);
 
     for (let i = existing.length; i < targetCount; i++) {
-      const tplKey = pickFieldMonsterKey(spawnTier);
-      const tpl = MONSTER_TEMPLATES[tplKey];
+      // 🌍 바이옴(호수·강/공동묘지/아이슬란드 설원/몽골 사막/숲/화산) DB 출현 규칙 우선 적용
+      const biomePick = biomeSpawnApi?.pickForTerritory?.(terr, spawnTier);
+      const tplKey = biomePick ? biomePick.tplKey : pickFieldMonsterKey(spawnTier);
+      const tpl = biomePick ? biomePick.tpl : MONSTER_TEMPLATES[tplKey];
       let pt = null;
       for (let tries = 0; tries < 45; tries++) {
         const cand = randomPointInTile(b, 0.05);
@@ -7547,6 +7550,12 @@ export function initMyWorld() {
       }
     });
   } catch (e) { console.warn("ocean voyage init failed", e); }
+
+  // 🌍 지형·기후·OSM 바이옴 기반 몬스터 출현 엔진 (biome-spawn.js · Supabase DB 연동 · v0.376)
+  var biomeSpawnApi = null;
+  try {
+    biomeSpawnApi = initBiomeSpawn({ supabase, MONSTER_TEMPLATES });
+  } catch (e) { console.warn("biome spawn init failed", e); }
 
   // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
   //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
