@@ -213,8 +213,53 @@ export function equipItem(player, uid, preferKey = null) {
   return key;
 }
 
+// v0.356: 레벨업 곡선 상향 — 하루 만에 Lv.100 도달 방지
+//   이전: 350 × Lv^1.45  →  현재: 35 × Lv^2.7
+//   Lv.5 0.7배 · Lv.10 1.8배 · Lv.40 10배 · Lv.64 18배 · Lv.99 31배 (Lv.100까지 누적 약 21배)
+export const EXP_CURVE_VERSION = 2;
 export function expForLevel(level) {
-  return Math.floor(350 * Math.pow(level, 1.45));
+  return Math.floor(35 * Math.pow(Math.max(1, level), 2.7));
+}
+function legacyExpForLevel(level) {
+  return Math.floor(350 * Math.pow(Math.max(1, level), 1.45));
+}
+
+/**
+ * 구 곡선으로 쌓은 레벨을 누적 경험치 기준으로 새 곡선에 맞춰 다시 계산 (1회).
+ * - 누적 EXP = Σ 구곡선(1..level-1) + 현재 exp
+ * - 레벨이 내려가면 스탯 분배를 직업 기본값으로 초기화하고 포인트(레벨×5)를 돌려줌
+ * @returns {{changed:boolean, oldLevel:number, newLevel:number}}
+ */
+export function migrateExpCurve(player) {
+  const res = { changed: false, oldLevel: 0, newLevel: 0 };
+  if (!player || !player.created) return res;
+  if (Number(player.expCurveV || 0) >= EXP_CURVE_VERSION) return res;
+  const oldLevel = Math.max(1, Math.floor(Number(player.level) || 1));
+  let total = Math.max(0, Number(player.exp) || 0);
+  for (let L = 1; L < oldLevel; L++) total += legacyExpForLevel(L);
+  let level = 1;
+  while (level < 9999 && total >= expForLevel(level)) {
+    total -= expForLevel(level);
+    level += 1;
+  }
+  player.expCurveV = EXP_CURVE_VERSION;
+  res.oldLevel = oldLevel;
+  res.newLevel = level;
+  if (level === oldLevel) { player.exp = Math.floor(total); return res; }
+  player.level = level;
+  player.exp = Math.floor(total);
+  if (level < oldLevel) {
+    const cls = VALKYRIE_CLASSES[player.charClass] || VALKYRIE_CLASSES.valkyrie_knight;
+    player.stats = { ...cls.baseStats };
+    player.statPoints = 5 * level; // 생성 5 + 레벨업마다 5
+  } else {
+    player.statPoints = (Number(player.statPoints) || 0) + 5 * (level - oldLevel); // 저레벨은 새 곡선이 더 빨라 오를 수 있음
+  }
+  const d = calcDerivedStats(player, false);
+  player.hp = Math.min(Number(player.hp) || d.maxHp, d.maxHp);
+  player.mp = Math.min(Number(player.mp) || d.maxMp, d.maxMp);
+  res.changed = true;
+  return res;
 }
 
 /**
@@ -232,6 +277,7 @@ export function createNewCharacter(charName, classId = "valkyrie_knight", gender
     gender: gender === "male" ? "male" : "female",
     level: 1,
     exp: 0,
+    expCurveV: EXP_CURVE_VERSION,
     statPoints: 5,
     stats: { ...cls.baseStats },
     hp: 1200,

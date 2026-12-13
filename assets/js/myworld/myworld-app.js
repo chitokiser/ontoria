@@ -45,6 +45,7 @@ import {
   HP_POTION_HEAL,
   MP_POTION_HEAL,
   expForLevel,
+  migrateExpCurve,
   createNewCharacter,
   calcDerivedStats,
   getEquippedWeaponMeta,
@@ -60,7 +61,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=0.234";
+} from "./rpg-system.js?v=0.356";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -670,6 +671,18 @@ export function initMyWorld() {
     }, 2200);
   }
 
+  // v0.356: 레벨업 곡선 변경(350×Lv^1.45 → 35×Lv^2.7)에 맞춰 기존 캐릭터 레벨을 누적 EXP 기준으로 1회 재계산
+  function applyExpCurveMigration() {
+    let r = null;
+    try { r = migrateExpCurve(state.player); } catch (err) { console.warn("[MyWorld] EXP 곡선 마이그레이션 오류:", err); }
+    if (!r?.changed) return false;
+    const msg = r.newLevel < r.oldLevel
+      ? `📘 레벨업 곡선 개편: 누적 경험치 기준으로 Lv.${r.oldLevel} → Lv.${r.newLevel} 재계산 · 스탯 포인트 ${state.player.statPoints}개 반환(다시 분배해 주세요)`
+      : `📘 레벨업 곡선 개편: 누적 경험치 기준으로 Lv.${r.oldLevel} → Lv.${r.newLevel} 재계산`;
+    setTimeout(() => { try { showBanner(msg, 9000); } catch (_) {} }, 2500);
+    return true;
+  }
+
   function saveLocal(skipCloud = false) {
     try {
       const payload = {
@@ -714,6 +727,7 @@ export function initMyWorld() {
       state.player.sailing = false; // 수심 시스템: 재접속 시 첫 이동에서 수심을 다시 판정
       if (state.player.greenBuffUntil === undefined) state.player.greenBuffUntil = 0;
       if (state.player.braveBuffUntil === undefined) state.player.braveBuffUntil = 0;
+      applyExpCurveMigration();
       if (raw.missionState) state.missionState = raw.missionState;
       if (raw.pos?.lat && raw.pos?.lng) {
         state.pos.lat = raw.pos.lat;
@@ -2243,6 +2257,7 @@ export function initMyWorld() {
             walkDayM: Math.round(p.walkDayM || 0),
             hasDragonReins: Boolean(p.hasDragonReins),
             dragonMounted: Boolean(p.dragonMounted),
+            expCurveV: Number(p.expCurveV || 0),
             missionState: state.missionState || null
           },
           lastLat: state.pos?.lat || null,
@@ -2306,7 +2321,8 @@ export function initMyWorld() {
       walkDay: extra.walkDay || null,
       walkDayM: Math.max(0, Number(extra.walkDayM || 0)),
       hasDragonReins: Boolean(extra.hasDragonReins),
-      dragonMounted: Boolean(extra.hasDragonReins && extra.dragonMounted)
+      dragonMounted: Boolean(extra.hasDragonReins && extra.dragonMounted),
+      expCurveV: Number(extra.expCurveV || 0)
     };
   }
 
@@ -2399,6 +2415,7 @@ export function initMyWorld() {
         } else {
           // 로컬에 다른 계정 또는 다른 이름의 옛날 캐릭터가 남아있으면 즉시 폐기하고 서버 캐릭터로 통일!
           state.player = hydratePlayerFromCloudRow(cloudRow);
+          if (applyExpCurveMigration()) scheduleCloudPlayerSave();
           if (cloudRow.extra_state?.missionState) {
             state.missionState = cloudRow.extra_state.missionState;
           }
