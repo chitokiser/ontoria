@@ -8,7 +8,8 @@
 
 const OVERPASS_URLS = [
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter"
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
 const RAIL_CACHE_PREFIX = "onetoria_rail_v1_";
 const RAIL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -161,13 +162,13 @@ export function initSteamTrainEvent(ctx) {
     const s = (b.south - padLat).toFixed(5), w = (b.west - padLng).toFixed(5);
     const n = (b.north + padLat).toFixed(5), e = (b.east + padLng).toFixed(5);
 
-    const q = `[out:json][timeout:10];(way["railway"~"^(rail|light_rail|subway|narrow_gauge|tram|monorail)$"](${s},${w},${n},${e});node["railway"~"^(station|halt|tram_stop)$"](${s},${w},${n},${e}););out body;>;out skel qt;`;
+    const q = `[out:json][timeout:10];(way["railway"~"^(rail|light_rail|subway|narrow_gauge|tram|monorail)$"](${s},${w},${n},${e});node["railway"~"^(station|halt|tram_stop)$"](${s},${w},${n},${e});way["railway"="station"](${s},${w},${n},${e});node["public_transport"="station"](${s},${w},${n},${e}););out center body;>;out skel qt;`;
 
     for (const baseUrl of OVERPASS_URLS) {
       try {
         const res = await fetch(baseUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" },
           body: "data=" + encodeURIComponent(q)
         });
         if (!res.ok) continue;
@@ -178,11 +179,18 @@ export function initSteamTrainEvent(ctx) {
         for (const el of json.elements || []) {
           if (el.type === "node") {
             nodes.set(el.id, [el.lat, el.lon]);
-            if (el.tags?.railway && ["station", "halt", "tram_stop"].includes(el.tags.railway)) {
-              stations.push({ lat: el.lat, lng: el.lon, name: el.tags.name || "기차역" });
+            if (
+              (el.tags?.railway && ["station", "halt", "tram_stop"].includes(el.tags.railway)) ||
+              el.tags?.public_transport === "station"
+            ) {
+              stations.push({ lat: el.lat, lng: el.lon, name: el.tags.name || el.tags["name:ko"] || "기차역" });
             }
-          } else if (el.type === "way" && Array.isArray(el.nodes) && el.nodes.length >= 2) {
-            ways.push(el.nodes);
+          } else if (el.type === "way") {
+            if (el.tags?.railway === "station" && el.center) {
+              stations.push({ lat: el.center.lat, lng: el.center.lon, name: el.tags.name || el.tags["name:ko"] || "기차역" });
+            } else if (Array.isArray(el.nodes) && el.nodes.length >= 2) {
+              ways.push(el.nodes);
+            }
           }
         }
         const tracks = [];
