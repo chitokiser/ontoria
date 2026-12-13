@@ -13,6 +13,7 @@ import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.369";
+import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -2293,7 +2294,8 @@ export function initMyWorld() {
             hasDragonReins: Boolean(p.hasDragonReins),
             dragonMounted: Boolean(p.dragonMounted),
             expCurveV: Number(p.expCurveV || 0),
-            missionState: state.missionState || null
+            missionState: state.missionState || null,
+            castleWarehouse: ensureCastleWarehouse(p)
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2358,7 +2360,13 @@ export function initMyWorld() {
       walkDayM: Math.max(0, Number(extra.walkDayM || 0)),
       hasDragonReins: Boolean(extra.hasDragonReins),
       dragonMounted: Boolean(extra.hasDragonReins && extra.dragonMounted),
-      expCurveV: Number(extra.expCurveV || 0)
+      expCurveV: Number(extra.expCurveV || 0),
+      castleWarehouse: (extra.castleWarehouse && typeof extra.castleWarehouse === "object")
+        ? {
+            gears: Array.isArray(extra.castleWarehouse.gears) ? extra.castleWarehouse.gears : [],
+            consumables: (extra.castleWarehouse.consumables && typeof extra.castleWarehouse.consumables === "object") ? extra.castleWarehouse.consumables : {}
+          }
+        : { gears: [], consumables: {} }
     };
   }
 
@@ -7301,6 +7309,50 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("steam train init failed", e); }
 
+  // 🏦 수도 영지 캐슬 창고 시스템 (castle-warehouse.js · v0.370)
+  var castleWarehouseApi = null;
+  try {
+    castleWarehouseApi = initCastleWarehouse({
+      state,
+      ITEM_CATALOG,
+      isEquipped,
+      getBagLimit: () => GROUND_LOOT_BAG_LIMIT,
+      latLngToTile,
+      TILE_ZOOM,
+      updateHUD,
+      saveLocal,
+      syncProfileToSupabase,
+      showBanner,
+      notifyError,
+      SFX,
+      warpToCapital: (cap) => {
+        if (!cap) return;
+        const cLat = cap.castleLat ?? cap.bounds?.centerLat;
+        const cLng = cap.castleLng ?? cap.bounds?.centerLng;
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
+        const dstLat = cLat - 0.00018;
+        const dstLng = cLng;
+        state.pos.lat = dstLat;
+        state.pos.lng = dstLng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        dismountInNightclubIfNeeded(false);
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([dstLat, dstLng]);
+        ensureSurroundingTerritories(dstLat, dstLng);
+        try { map.setView([dstLat, dstLng], Math.max(map.getZoom(), 16), { animate: true }); } catch (_) {}
+        updateBannerDefault();
+        syncLiveMultiplayerPresence(true);
+        SFX.conquer();
+        spawnBurst(dstLat, dstLng, "#facc15", 105);
+        showBanner(`⚡ [수도 캐슬 워프] ${cap.cityName || "본진(수도)"} 창고 앞으로 이동했습니다!`, 3600, "ok");
+        saveLocal();
+        setTimeout(() => castleWarehouseApi?.open?.(), 260);
+      }
+    });
+  } catch (e) { console.warn("castle warehouse init failed", e); }
+
   // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
   //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
   var autoPlayApi = null;
@@ -11712,6 +11764,11 @@ export function initMyWorld() {
           <button class="m-mini" id="saveCityNameBtn" type="button" style="min-height:40px;padding:0 12px;">🏙️ 저장</button>
         </div>
         <button class="m-btn gold" id="lordWarpToOwnCastleBtn" type="button" style="margin-top:8px;">⚡ 내 성으로 즉시 워프 이동</button>
+        ${terr.isCapital ? `
+          <button class="m-btn" id="openCastleWarehouseBtn" type="button" style="margin-top:6px;background:linear-gradient(135deg,#0284c7,#1d4ed8);border-color:#38bdf8;color:#f0f9ff;">
+            🏦 수도 캐슬 창고 열기 (${getWarehouseUsedSlots(ensureCastleWarehouse(state.player))} / ${getWarehouseCapacity(terr.castleLevel || 1)}칸 · Lv.${terr.castleLevel || 1})
+          </button>
+        ` : ""}
       ` : ""}
       ${state.isAdmin ? `
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(250,204,21,0.35);align-items:center;">
@@ -11791,6 +11848,13 @@ export function initMyWorld() {
         spawnBurst(dstLat, dstLng, "#facc15", 105);
         showBanner(`⚡ [내 성 워프] ${terr.cityName || (terr.isCapital ? "본진(수도)" : curKey)} 앞으로 즉시 이동했습니다!`, 4200, "ok");
         saveLocal();
+      };
+    }
+    const openWhBtn = $("openCastleWarehouseBtn");
+    if (openWhBtn && isMine && terr.isCapital) {
+      openWhBtn.onclick = () => {
+        $("terrModal").classList.remove("open");
+        castleWarehouseApi?.open?.();
       };
     }
 
