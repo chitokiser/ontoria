@@ -69,8 +69,11 @@ export default async (req) => {
 
     return json(200, {
       ok: true,
+      refundedAsset: rpcData.refundedAsset || "MAGIC_STONE",
+      refundedAmount: rpcData.refundedAmount ?? rpcData.refundedStones,
       refundedStones: rpcData.refundedStones,
-      stoneBalance: rpcData.stoneBalance
+      stoneBalance: rpcData.stoneBalance,
+      onutPoints: rpcData.onutPoints
     });
   } catch (err) {
     return json(500, { ok: false, error: err?.message || "취소 검증 오류" });

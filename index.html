@@ -2061,15 +2061,8 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
             <div class="onut-wallet-stats" style="margin-bottom:14px;">
               <div><span>내 지갑 ONUT</span><strong id="osbMyOnut" class="is-gold">조회 중…</strong></div>
               <div><span>내 마이월드 마정석</span><strong id="osbMyStone" style="color:#38bdf8;">조회 중…</strong></div>
+              <div><span>내 ONUT 포인트</span><strong id="osbMyOnutPoint" style="color:#c4b5fd;">조회 중…</strong></div>
               <div><span>브리지 금고 ONUT 잔고</span><strong id="osbVaultBalance">조회 중…</strong></div>
-              <div>
-                <span>공개 스마트 컨트랙트</span>
-                <strong style="font-size:0.78rem;">
-                  <a href="https://opbnbscan.com/address/0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:underline;">0x16Ee...F21A ↗</a>
-                  ·
-                  <a href="https://github.com/chitokiser/ontoria/blob/main/contracts/OnutMagicStoneBridge.sol" target="_blank" rel="noopener" style="color:#fde68a; text-decoration:underline;">소스 공개 ↗</a>
-                </strong>
-              </div>
             </div>
 
             <div class="mp-swap-grid">
@@ -2091,17 +2084,17 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
 
               <div class="mp-swap-pane gold-edge">
                 <div>
-                  <strong style="display:block; font-size:0.95rem; color:#f8fafc; margin-bottom:6px;">💎 마정석 → 🪙 ONUT 교환 (수수료 3%)</strong>
-                  <p style="font-size:0.76rem; color:#94a3b8; margin:0 0 8px;">보유한 마이월드 마정석을 차감하고 <strong>현재 연결된 지갑</strong>으로 ONUT를 수령합니다. (수수료 3% 차감 · 다른 지갑으로 받으려면 지갑에서 계정을 전환하세요)</p>
+                  <strong style="display:block; font-size:0.95rem; color:#f8fafc; margin-bottom:6px;">💠 ONUT 포인트 → 🪙 ONUT 토큰 교환 (수수료 3%)</strong>
+                  <p style="font-size:0.76rem; color:#94a3b8; margin:0 0 8px;">먼저 게임을 완전히 종료하고 <a href="./mypage.html#onutStoneBridgePanel" class="text-cyan" style="text-decoration:underline; font-weight:700;">마이페이지에서 마정석 → ONUT 포인트 1:1 전환</a> 후, 여기서 게임 중에도 안전하게 ONUT 토큰으로 온체인 교환하세요. (웹3 지갑 필요)</p>
                   <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;">
                     <button type="button" class="flow-chip-btn" data-osb-swap="100">100</button>
                     <button type="button" class="flow-chip-btn" data-osb-swap="500">500</button>
                     <button type="button" class="flow-chip-btn" data-osb-swap="1000">1,000</button>
                     <button type="button" class="flow-chip-btn" data-osb-swap="MAX">MAX</button>
                   </div>
-                  <input id="osbSwapAmount" class="form-control font-mono" type="number" min="100" step="1" value="100" placeholder="마정석 수량 (최소 100개)" style="margin-bottom:6px;" />
-                  <div id="osbSwapPreview" style="font-size:0.76rem; color:#fde68a; font-family:var(--font-mono); margin-bottom:10px;">예상 수령: 97 ONUT (수수료 3 ONUT · 3%)</div>
-                  <button id="osbSwapBtn" type="button" class="btn btn-gold" style="width:100%;">🪙 마정석으로 ONUT 교환 (수수료 3%)</button>
+                  <input id="osbSwapAmount" class="form-control font-mono" type="number" min="100" step="1" value="100" placeholder="ONUT 포인트 수량 (최소 100)" style="margin-bottom:6px;" />
+                  <div id="osbSwapPreview" style="font-size:0.76rem; color:#fde68a; font-family:var(--font-mono); margin-bottom:10px;">예상 수령: 97 ONUT 토큰 (수수료 3 · 3%)</div>
+                  <button id="osbSwapBtn" type="button" class="btn btn-gold" style="width:100%;">🪙 ONUT 포인트 → ONUT 토큰 교환 (수수료 3%)</button>
                   <div id="osbSwapStatus" style="font-size:0.76rem; margin-top:8px; min-height:18px; color:#94a3b8;"></div>
                 </div>
               </div>
@@ -2375,9 +2368,13 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
       <!-- Guest View -->
       <div id="authGuestView">
         <h3 style="font-size: 1.35rem; margin-bottom: 4px;">ONETORIA 통합 계정</h3>
-        <p style="font-size: 0.84rem; color: var(--text-secondary);">
-          ONETORIA 전용 Supabase 인증으로 로그인하세요.
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 10px;">
+          웹3 지갑 없이도 이메일 또는 Google 계정으로 간편하게 가입하고 모든 게임을 즐길 수 있습니다.
         </p>
+        <div style="padding: 9px 12px; border-radius: 10px; background: rgba(56,189,248,0.09); border: 1px solid rgba(56,189,248,0.3); font-size: 0.76rem; color: #bae6fd; line-height: 1.5; margin-bottom: 14px;">
+          🔓 <strong>웹3 지갑 없이 바로 가입 · 게임 가능</strong><br />
+          웹3 지갑은 추후 <strong>ONUT 토큰 온체인 교환</strong> 및 <strong>USDT 입·출금</strong> 시에만 필요합니다.
+        </div>
 
         <div class="auth-tabs">
           <button class="auth-tab active" id="tabLogin" type="button">로그인</button>
@@ -2426,9 +2423,12 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
       <div id="authReferrerView" style="display: none;">
         <span class="section-badge gold" style="margin-bottom: 10px;">필수 가입 절차</span>
         <h3 style="font-size: 1.3rem; margin-bottom: 6px;">추천인 등록을 완료해 주세요</h3>
-        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 18px;">
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 12px;">
           ONETORIA는 <strong>추천인 필수 가입제</strong>로 운영됩니다. 추천인 확인 시 <strong>웰컴 +500 GP</strong>가 즉시 지급됩니다.
         </p>
+        <div style="padding: 8px 11px; border-radius: 10px; background: rgba(56,189,248,0.09); border: 1px solid rgba(56,189,248,0.28); font-size: 0.75rem; color: #bae6fd; line-height: 1.45; margin-bottom: 16px;">
+          💡 웹3 지갑 연결 없이 바로 가입·게임할 수 있으며, 지갑은 ONUT 토큰 온체인 교환 및 USDT 입·출금 시에만 필요합니다.
+        </div>
         <form id="completeRefForm">
           <div class="form-group">
             <label for="onboardNickname">닉네임 *</label>
@@ -2497,7 +2497,7 @@ console.<span class="fn">log</span>(<span class="str">`Earned ${reward.ugp} GP &
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
   <script type="module" src="./assets/js/onut-bank-dashboard.js?v=9"></script>
-  <script type="module" src="./assets/js/onut-stone-bridge.js?v=3"></script>
+  <script type="module" src="./assets/js/onut-stone-bridge.js?v=0.366"></script>
   <script type="module" src="./assets/js/onut-burn-panel.js"></script>
   <script type="module" src="./assets/js/dao-staking.js?v=2"></script>
   <script type="module" src="./assets/js/community-board.js?v=1"></script>

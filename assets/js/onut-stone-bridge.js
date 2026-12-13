@@ -1,4 +1,4 @@
-// ONETORIA 1:1 ONUT <-> Magic Stone (마정석) On-Chain Bridge Controller
+// ONETORIA Safe 2-Step Magic Stone <-> ONUT Point (1:1) <-> ONUT Token (3% fee) Bridge Controller
 // Open-Source Contract (opBNB Mainnet): 0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A
 import { supabase, isConfigured } from "./supabase-init.js";
 
@@ -6,6 +6,7 @@ const BRIDGE_ADDRESS = "0x16Ee0f5e258e2CbE79d1A79d2d4EA50F5c63F21A";
 const ONUT_TOKEN = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
 const OPBNB_RPC = "https://opbnb-mainnet-rpc.bnbchain.org";
 const OPBNB_CHAIN_ID = "0xcc";
+const TAB_LOCK_KEY = "onetoria_myworld_tab_lock_v1";
 
 const ERC20_ABI = [
   "function balanceOf(address owner) view returns (uint256)",
@@ -28,10 +29,36 @@ async function getEthers() {
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
 let myStoneBalance = 0;
+let myOnutPoints = 0;
 let myOnutBalance = 0n;
 let vaultOnutBal = 0n;
+let serverGameActive = false;
 let pendingOrders = [];
 let busy = false;
+
+function isLocalMyWorldRunning() {
+  try {
+    const lock = JSON.parse(localStorage.getItem(TAB_LOCK_KEY) || "null");
+    if (lock && lock.tabId && (Date.now() - Number(lock.at || 0)) < 6500) {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function isGameActiveNow() {
+  return serverGameActive || isLocalMyWorldRunning();
+}
+
+function makeRequestId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
 
 function setStatus(elId, msg, isError = false, txHash = "") {
   const el = $(elId);
@@ -65,7 +92,9 @@ async function rpcWaitReceipt(txHash) {
 async function getWalletSigner() {
   const wallet = window.OnetoriaWallet;
   let providerObj = wallet?.provider || window.ethereum;
-  if (!providerObj) throw new Error("지갑(Rabby / MetaMask)을 먼저 연결해 주세요.");
+  if (!providerObj) {
+    throw new Error("웹3 지갑(MetaMask / Rabby 등)이 필요합니다. ONUT 토큰 온체인 교환은 지갑 연결 후 이용할 수 있습니다.");
+  }
   await providerObj.request({ method: "eth_requestAccounts" });
   const chainId = String(await providerObj.request({ method: "eth_chainId" })).toLowerCase();
   if (chainId !== OPBNB_CHAIN_ID) {
@@ -84,6 +113,28 @@ async function getJwt() {
   return data?.session?.access_token || "";
 }
 
+function updateGameStatusBadge() {
+  const badge = $("osbGameStateBadge");
+  const btn = $("osbPointConvertBtn");
+  const active = isGameActiveNow();
+  if (badge) {
+    if (active) {
+      badge.style.background = "rgba(239,68,68,0.16)";
+      badge.style.borderColor = "rgba(248,113,113,0.45)";
+      badge.style.color = "#fca5a5";
+      badge.textContent = "🔴 마이월드 실행 중 · 게임을 완전히 종료해야 1단계 전환 가능";
+    } else {
+      badge.style.background = "rgba(16,185,129,0.14)";
+      badge.style.borderColor = "rgba(52,211,153,0.4)";
+      badge.style.color = "#6ee7b7";
+      badge.textContent = "🟢 게임 종료 확인됨 · 마정석 → ONUT 포인트 1:1 전환 가능";
+    }
+  }
+  if (btn && !busy) {
+    btn.disabled = active;
+  }
+}
+
 async function refreshVaultAndBalances() {
   try {
     const ethers = await getEthers();
@@ -100,9 +151,13 @@ async function refreshVaultAndBalances() {
       myOnutBalance = await onut.balanceOf(walletAddr);
       const onutEl = $("osbMyOnut");
       if (onutEl) onutEl.textContent = `${Number(myOnutBalance).toLocaleString()} ONUT`;
+      const warnEl = $("osbWalletNeedNotice");
+      if (warnEl) warnEl.style.display = "none";
     } else {
       const onutEl = $("osbMyOnut");
-      if (onutEl) onutEl.textContent = "지갑 연결 필요";
+      if (onutEl) onutEl.textContent = "지갑 미연결";
+      const warnEl = $("osbWalletNeedNotice");
+      if (warnEl) warnEl.style.display = "block";
     }
   } catch (e) {
     console.warn("[ONUT-Stone Bridge] 온체인 잔고 조회 실패:", e);
@@ -115,17 +170,28 @@ async function refreshVaultAndBalances() {
       const { data, error } = await supabase.rpc("get_my_onut_stone_bridge_status");
       if (!error && data?.ok) {
         myStoneBalance = Number(data.stoneBalance || 0);
-        pendingOrders = Array.isArray(data.orders) ? data.orders.filter((o) => o.status === "PENDING") : [];
+        myOnutPoints = Number(data.onutPoints || 0);
+        serverGameActive = Boolean(data.gameActive);
+        pendingOrders = Array.isArray(data.orders)
+          ? data.orders.filter((o) => o.status === "APPROVED" || o.status === "PENDING" || o.status === "PENDING_REVIEW")
+          : [];
         const stEl = $("osbMyStone");
         if (stEl) stEl.textContent = `${myStoneBalance.toLocaleString()} 💎`;
+        const ptEl = $("osbMyOnutPoint");
+        if (ptEl) ptEl.textContent = `${myOnutPoints.toLocaleString()} P`;
+        updateGameStatusBadge();
         renderPendingOrders();
       } else {
         const stEl = $("osbMyStone");
-        if (stEl) stEl.textContent = data?.error === "PROFILE_MISSING" ? "마이월드 캐릭터 필요" : "SQL 설치 대기";
+        if (stEl) stEl.textContent = "조회 대기";
+        const ptEl = $("osbMyOnutPoint");
+        if (ptEl) ptEl.textContent = "0 P";
       }
     } else {
       const stEl = $("osbMyStone");
       if (stEl) stEl.textContent = "로그인 필요";
+      const ptEl = $("osbMyOnutPoint");
+      if (ptEl) ptEl.textContent = "로그인 필요";
     }
   }
 }
@@ -139,26 +205,32 @@ function renderPendingOrders() {
     return;
   }
   wrap.hidden = false;
-  list.innerHTML = pendingOrders.map((o) => `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(4,10,24,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.78rem;">
-      <span>💎 <strong>${Number(o.stone_amount).toLocaleString()}</strong> → 🪙 <strong>${Number(o.onut_amount).toLocaleString()} ONUT</strong> (수취지갑: ${String(o.wallet_address).slice(0, 10)}…)</span>
-      <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-gold btn-sm js-osb-claim" data-oid="${o.id}" style="padding:4px 10px;font-size:0.72rem;">⚡ 미수령 ONUT 받기</button>
-        <button type="button" class="btn btn-ghost btn-sm js-osb-cancel" data-oid="${o.id}" style="padding:4px 9px;font-size:0.72rem;">↩️ 취소·환불</button>
-      </span>
-    </div>
-  `).join("");
+  list.innerHTML = pendingOrders.map((o) => {
+    const isPoint = o.source_asset === "ONUT_POINT";
+    const srcIcon = isPoint ? "💠 ONUT 포인트" : "💎 마정석";
+    const canClaim = o.status === "APPROVED" || o.status === "PENDING";
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(4,10,24,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.78rem;">
+        <span>${srcIcon} <strong>${Number(o.stone_amount).toLocaleString()}</strong> → 🪙 <strong>${Number(o.onut_amount).toLocaleString()} ONUT</strong> (수취지갑: ${String(o.wallet_address).slice(0, 10)}…)</span>
+        <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+          ${canClaim ? `<button type="button" class="btn btn-gold btn-sm js-osb-claim" data-oid="${o.id}" style="padding:4px 10px;font-size:0.72rem;">⚡ 미수령 ONUT 받기</button>` : `<span style="color:#fde68a;font-size:0.72rem;">승인 대기 중</span>`}
+          <button type="button" class="btn btn-ghost btn-sm js-osb-cancel" data-oid="${o.id}" data-src="${isPoint ? "ONUT_POINT" : "MAGIC_STONE"}" style="padding:4px 9px;font-size:0.72rem;">↩️ 취소·환불</button>
+        </span>
+      </div>
+    `;
+  }).join("");
   list.querySelectorAll(".js-osb-claim").forEach((btn) => {
     btn.addEventListener("click", () => claimPendingOrder(btn.dataset.oid, btn));
   });
   list.querySelectorAll(".js-osb-cancel").forEach((btn) => {
-    btn.addEventListener("click", () => cancelPendingOrder(btn.dataset.oid, btn));
+    btn.addEventListener("click", () => cancelPendingOrder(btn.dataset.oid, btn, btn.dataset.src));
   });
 }
 
-async function cancelPendingOrder(orderId, btnEl) {
+async function cancelPendingOrder(orderId, btnEl, sourceAsset) {
   if (busy) return;
-  if (!window.confirm("아직 지갑으로 수령하지 않은 교환 주문을 취소하고 마정석을 전액 환불받을까요?")) return;
+  const targetLabel = sourceAsset === "ONUT_POINT" ? "ONUT 포인트" : "마정석";
+  if (!window.confirm(`아직 지갑으로 수령하지 않은 교환 주문을 취소하고 ${targetLabel}를 전액 환불받을까요?`)) return;
   const jwt = await getJwt();
   if (!jwt) {
     setStatus("osbSwapStatus", "로그인 후 이용해 주세요.", true);
@@ -167,7 +239,7 @@ async function cancelPendingOrder(orderId, btnEl) {
   busy = true;
   if (btnEl) btnEl.disabled = true;
   try {
-    setStatus("osbSwapStatus", "온체인 미수령 여부 확인 및 마정석 환불 처리 중…");
+    setStatus("osbSwapStatus", `온체인 미수령 여부 확인 및 ${targetLabel} 환불 처리 중…`);
     const res = await fetch("/.netlify/functions/cancel-onut-stone-order", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
@@ -175,7 +247,9 @@ async function cancelPendingOrder(orderId, btnEl) {
     });
     const data = await res.json();
     if (!res.ok || !data?.ok) throw new Error(data?.error || "주문 취소에 실패했습니다.");
-    setStatus("osbSwapStatus", `↩️ 주문 취소 완료! 💎 ${Number(data.refundedStones).toLocaleString()} 마정석이 환불되었습니다. 다른 지갑으로 전환 후 다시 신청하실 수 있습니다.`);
+    const refundedAmt = Number(data.refundedAmount ?? data.refundedStones ?? 0);
+    const label = data.refundedAsset === "ONUT_POINT" ? "💠 ONUT 포인트" : "💎 마정석";
+    setStatus("osbSwapStatus", `↩️ 주문 취소 완료! ${label} ${refundedAmt.toLocaleString()}가 환불되었습니다.`);
     await refreshVaultAndBalances();
   } catch (err) {
     setStatus("osbSwapStatus", err?.message || "주문 취소 중 오류가 발생했습니다.", true);
@@ -190,12 +264,67 @@ function updateSwapPreview() {
   if (!el) return;
   const amt = Math.floor(Number($("osbSwapAmount")?.value || 0));
   if (!Number.isSafeInteger(amt) || amt < 100) {
-    el.textContent = "최소 100 마정석 이상 입력해 주세요 (ONUT 정수 · 수수료 3%)";
+    el.textContent = "최소 100 ONUT 포인트 이상 입력해 주세요 (ONUT 정수 · 수수료 3%)";
     return;
   }
   const onutOut = Math.floor((amt * 97) / 100);
   const fee = amt - onutOut;
-  el.textContent = `예상 수령: ${onutOut.toLocaleString()} ONUT (수수료 ${fee.toLocaleString()} ONUT · 3%)`;
+  el.textContent = `예상 수령: ${onutOut.toLocaleString()} ONUT 토큰 (수수료 ${fee.toLocaleString()} · 3%)`;
+}
+
+// Step 1: Magic Stone -> ONUT Point (1:1, requires MyWorld game closed, NO Web3 wallet needed)
+async function handleConvertStoneToPoint() {
+  if (busy) return;
+  const amount = Math.floor(Number($("osbPointConvertAmount")?.value || 0));
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    setStatus("osbPointConvertStatus", "전환할 마정석 수량을 1 이상 정수로 입력해 주세요.", true);
+    return;
+  }
+  if (isGameActiveNow()) {
+    updateGameStatusBadge();
+    setStatus("osbPointConvertStatus", "⛔ 마이월드 게임이 실행 중입니다. 게임 창을 완전히 종료한 뒤 전환해 주세요.", true);
+    return;
+  }
+  const jwt = await getJwt();
+  if (!jwt || !currentUser?.id) {
+    setStatus("osbPointConvertStatus", "ONETORIA 계정 로그인 후 이용할 수 있습니다.", true);
+    return;
+  }
+  if (amount > myStoneBalance) {
+    setStatus("osbPointConvertStatus", `보유 마정석(${myStoneBalance.toLocaleString()} 💎)이 부족합니다.`, true);
+    return;
+  }
+  if (!window.confirm(`💎 마정석 ${amount.toLocaleString()}개를 💠 ONUT 포인트 ${amount.toLocaleString()} P로 1:1 전환할까요?\n(전환된 ONUT 포인트는 게임 플레이 중에도 안전하게 ONUT 토큰으로 온체인 교환할 수 있습니다.)`)) {
+    return;
+  }
+
+  busy = true;
+  const btn = $("osbPointConvertBtn");
+  if (btn) btn.disabled = true;
+  try {
+    setStatus("osbPointConvertStatus", "게임 종료 상태 확인 및 1:1 ONUT 포인트 전환 중…");
+    const { data, error } = await supabase.rpc("convert_magic_stone_to_onut_point", {
+      p_amount: amount,
+      p_request_id: makeRequestId()
+    });
+    if (error || !data?.ok) {
+      if (data?.error === "GAME_RUNNING") {
+        serverGameActive = true;
+        updateGameStatusBadge();
+      }
+      throw new Error(data?.message || data?.error || error?.message || "마정석 전환에 실패했습니다.");
+    }
+    setStatus(
+      "osbPointConvertStatus",
+      `✅ 💎 ${amount.toLocaleString()} 마정석 → 💠 +${amount.toLocaleString()} ONUT 포인트 전환 완료! (보유 ONUT 포인트: ${Number(data.onutPoints).toLocaleString()} P)`
+    );
+    await refreshVaultAndBalances();
+  } catch (err) {
+    setStatus("osbPointConvertStatus", err?.message || "마정석 전환 중 오류가 발생했습니다.", true);
+  } finally {
+    busy = false;
+    updateGameStatusBadge();
+  }
 }
 
 async function handleBuyMagicStone() {
@@ -307,7 +436,7 @@ async function claimPendingOrder(orderId, btnEl) {
     const confData = await confRes.json();
     if (!confRes.ok || !confData?.ok) throw new Error(confData?.error || "상태 동기화 실패");
 
-    setStatus("osbSwapStatus", `✅ 💎 ${Number(v.amount).toLocaleString()} 마정석 → 🪙 ${Number(v.amount).toLocaleString()} ONUT 지갑 수령 완료!`, false, claimTx.hash);
+    setStatus("osbSwapStatus", `✅ 🪙 ${Number(v.amount).toLocaleString()} ONUT 토큰 지갑 수령 완료!`, false, claimTx.hash);
     await refreshVaultAndBalances();
   } catch (err) {
     setStatus("osbSwapStatus", err?.shortMessage || err?.message || "ONUT 수령 중 오류가 발생했습니다.", true);
@@ -317,11 +446,12 @@ async function claimPendingOrder(orderId, btnEl) {
   }
 }
 
-async function handleSwapStoneToOnut() {
+// Step 2: ONUT Point -> ONUT Token (3% fee, Web3 wallet required, SAFE even while playing MyWorld!)
+async function handleSwapPointToOnut() {
   if (busy) return;
   const amount = Math.floor(Number($("osbSwapAmount")?.value || 0));
   if (!Number.isSafeInteger(amount) || amount < 100) {
-    setStatus("osbSwapStatus", "ONUT은 정수 토큰이므로 3% 수수료 적용 시 최소 100개 이상의 마정석을 입력해 주세요.", true);
+    setStatus("osbSwapStatus", "ONUT은 정수 토큰이므로 3% 수수료 적용 시 최소 100 ONUT 포인트 이상 입력해 주세요.", true);
     return;
   }
   const onutOut = Math.floor((amount * 97) / 100);
@@ -329,6 +459,10 @@ async function handleSwapStoneToOnut() {
   const jwt = await getJwt();
   if (!jwt || !currentUser?.id) {
     setStatus("osbSwapStatus", "ONETORIA 계정 로그인 후 이용할 수 있습니다.", true);
+    return;
+  }
+  if (amount > myOnutPoints) {
+    setStatus("osbSwapStatus", `보유 ONUT 포인트(${myOnutPoints.toLocaleString()} P)가 부족합니다. 먼저 게임을 종료하고 1단계에서 마정석을 ONUT 포인트로 전환해 주세요.`, true);
     return;
   }
   if (BigInt(onutOut) > vaultOnutBal) {
@@ -339,16 +473,17 @@ async function handleSwapStoneToOnut() {
   const btn = $("osbSwapBtn");
   try {
     const { address } = await getWalletSigner();
-    if (!window.confirm(`💎 마정석 ${amount.toLocaleString()}개를 차감하고 수수료 3%(${fee.toLocaleString()} ONUT) 제외 후\n현재 연결된 지갑(${address})으로 🪙 ${onutOut.toLocaleString()} ONUT을 수령할까요?`)) {
+    if (!window.confirm(`💠 ONUT 포인트 ${amount.toLocaleString()} P를 차감하고 수수료 3%(${fee.toLocaleString()} ONUT) 제외 후\n현재 연결된 웹3 지갑(${address})으로 🪙 ${onutOut.toLocaleString()} ONUT 토큰을 온체인 수령할까요?`)) {
       return;
     }
-    setStatus("osbSwapStatus", "0/3 · 마정석 차감 및 교환 주문 생성 중…");
-    const { data, error } = await supabase.rpc("request_magic_stone_to_onut", {
+    setStatus("osbSwapStatus", "0/3 · ONUT 포인트 차감 및 교환 주문 생성 중…");
+    const { data, error } = await supabase.rpc("request_onut_point_to_token_order", {
       p_amount: amount,
-      p_wallet_address: address
+      p_wallet_address: address,
+      p_request_id: makeRequestId()
     });
     if (error || !data?.ok) {
-      throw new Error(data?.error || error?.message || "마정석 차감에 실패했습니다.");
+      throw new Error(data?.message || data?.error || error?.message || "ONUT 포인트 차감에 실패했습니다.");
     }
     await claimPendingOrder(data.orderId, btn);
   } catch (err) {
@@ -358,10 +493,17 @@ async function handleSwapStoneToOnut() {
 
 function initBridgeUi() {
   if (!$("onutStoneBridgePanel")) return;
+  $("osbPointConvertBtn")?.addEventListener("click", handleConvertStoneToPoint);
   $("osbBuyBtn")?.addEventListener("click", handleBuyMagicStone);
-  $("osbSwapBtn")?.addEventListener("click", handleSwapStoneToOnut);
+  $("osbSwapBtn")?.addEventListener("click", handleSwapPointToOnut);
   $("osbRefreshBtn")?.addEventListener("click", refreshVaultAndBalances);
 
+  document.querySelectorAll("[data-osb-point]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const v = b.dataset.osbPoint === "MAX" ? myStoneBalance : Number(b.dataset.osbPoint);
+      if ($("osbPointConvertAmount")) $("osbPointConvertAmount").value = String(Math.max(0, Math.floor(v)));
+    });
+  });
   document.querySelectorAll("[data-osb-buy]").forEach((b) => {
     b.addEventListener("click", () => {
       const v = b.dataset.osbBuy === "MAX" ? Number(myOnutBalance) : Number(b.dataset.osbBuy);
@@ -371,14 +513,20 @@ function initBridgeUi() {
   $("osbSwapAmount")?.addEventListener("input", updateSwapPreview);
   document.querySelectorAll("[data-osb-swap]").forEach((b) => {
     b.addEventListener("click", () => {
-      const v = b.dataset.osbSwap === "MAX" ? myStoneBalance : Number(b.dataset.osbSwap);
+      const v = b.dataset.osbSwap === "MAX" ? myOnutPoints : Number(b.dataset.osbSwap);
       if ($("osbSwapAmount")) $("osbSwapAmount").value = String(Math.max(0, Math.floor(v)));
       updateSwapPreview();
     });
   });
 
   window.addEventListener("onetoria:wallet", () => refreshVaultAndBalances());
+  window.addEventListener("storage", (e) => {
+    if (e.key === TAB_LOCK_KEY) updateGameStatusBadge();
+  });
+  setInterval(updateGameStatusBadge, 4000);
+
   updateSwapPreview();
+  updateGameStatusBadge();
   refreshVaultAndBalances();
 }
 

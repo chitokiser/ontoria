@@ -195,8 +195,12 @@
       <!-- 1.4. Connected Web3 Wallet (opBNB) -->
       <section class="mp-card cyan" id="walletCard">
         <div class="mp-sec-title">
-          <span>🔗 연결된 지갑 (opBNB Mainnet)</span>
+          <span>🔗 웹3 지갑 연결 (opBNB Mainnet · 선택 사항)</span>
           <span class="wl-badge" id="wlStatusBadge">미연결</span>
+        </div>
+        <div style="padding:10px 12px; border-radius:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.28); font-size:0.78rem; color:#bae6fd; line-height:1.5; margin-bottom:12px;">
+          🔓 <strong>웹3 지갑 없이도 회원가입과 모든 게임 플레이가 가능합니다.</strong><br />
+          웹3 지갑은 <strong>ONUT 포인트 → ONUT 토큰 온체인 교환</strong> 및 <strong>USDT 입·출금</strong> 시에만 연결하시면 됩니다.
         </div>
         <div class="wl-grid">
           <div class="wl-box">
@@ -260,7 +264,7 @@
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; color:var(--text-secondary);">
             <div>💳 <strong>금고 충전 (USDT → GP)</strong>: <span class="font-mono text-emerald" id="guideUsdtToGp">1 USDT = 1,000,000 GP + 100 EXP</span></div>
             <div>🗺️ <strong>마이월드 골드 ↔ GP</strong>: <span class="font-mono text-gold">1 골드 = 1 GP (양방향)</span></div>
-            <div>💎 <strong>마이월드 마정석 ↔ ONUT</strong>: <a href="./index.html#onutStoneBridgePanel" class="font-mono text-cyan" style="text-decoration:underline;">1 ONUT = 1 마정석</a></div>
+            <div>💎 <strong>마이월드 마정석 → ONUT</strong>: <a href="#onutStoneBridgePanel" class="font-mono text-cyan" style="text-decoration:underline;">1단계 1:1 포인트 → 2단계 온체인 교환(3%)</a></div>
             <div>⛔ <strong>GP → USDT 출금</strong>: <span class="font-mono" style="color:#fca5a5;">지원하지 않음</span></div>
           </div>
         </div>
@@ -295,6 +299,89 @@
           </div>
         </div>
         <div class="form-feedback" id="mwGoldFeedback" style="margin-top:8px;"></div>
+      </section>
+
+      <!-- 2.6. Safe 2-Step Magic Stone -> ONUT Point (1:1) -> ONUT Token (3% fee) -->
+      <section class="mp-card cyan" id="onutStoneBridgePanel">
+        <div class="mp-sec-title">
+          <span>💎 마정석 → 💠 ONUT 포인트 → 🪙 ONUT 토큰 안전 교환</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="font-mono text-cyan" style="font-size:0.74rem;">1단계 1:1 · 2단계 수수료 3%</span>
+            <button type="button" id="osbRefreshBtn" class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:0.74rem;">↻ 새로고침</button>
+          </div>
+        </div>
+        <p style="font-size:0.78rem; color:var(--text-secondary); line-height:1.55; margin:0 0 12px;">
+          게임 데이터 충돌 없이 안전하게 교환하기 위해 <strong>2단계 분리 교환 방식</strong>을 사용합니다.<br />
+          <strong>1단계</strong>: 마이월드 게임을 완전히 종료한 뒤 마정석을 <strong>ONUT 포인트로 1:1 전환</strong> (지갑 불필요)<br />
+          <strong>2단계</strong>: 전환된 ONUT 포인트를 <strong>ONUT 토큰으로 온체인 교환(수수료 3%)</strong> (게임 플레이 중에도 가능 · 웹3 지갑 필요)
+        </p>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div class="mp-stat-box">
+            <small>내 마이월드 마정석</small>
+            <strong id="osbMyStone" style="color:#38bdf8;">조회 중…</strong>
+          </div>
+          <div class="mp-stat-box" style="border-color:rgba(167,139,250,0.45);">
+            <small>내 ONUT 포인트</small>
+            <strong id="osbMyOnutPoint" style="color:#c4b5fd;">조회 중…</strong>
+          </div>
+          <div class="mp-stat-box">
+            <small>내 지갑 ONUT 토큰</small>
+            <strong class="text-gold" id="osbMyOnut">지갑 미연결</strong>
+          </div>
+          <div class="mp-stat-box">
+            <small>브리지 금고 ONUT</small>
+            <strong id="osbVaultBalance">조회 중…</strong>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+          <!-- Step 1: Magic Stone -> ONUT Point (1:1) -->
+          <div style="padding:14px; border-radius:14px; background:rgba(4,10,24,0.68); border:1px solid rgba(56,189,248,0.34); display:flex; flex-direction:column; gap:8px;">
+            <strong style="font-size:0.92rem; color:#f8fafc;">1단계 · 💎 마정석 → 💠 ONUT 포인트 (1:1)</strong>
+            <div id="osbGameStateBadge" style="padding:6px 10px; border-radius:8px; border:1px solid rgba(52,211,153,0.4); background:rgba(16,185,129,0.14); color:#6ee7b7; font-size:0.74rem; font-weight:700;">
+              🟢 게임 상태 확인 중…
+            </div>
+            <p style="font-size:0.74rem; color:var(--text-muted); margin:0; line-height:1.45;">
+              웹3 지갑 없이 전환 가능 · 마이월드 게임 창을 완전히 닫은 뒤 실행해 주세요.
+            </p>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-point="100" style="padding:3px 8px; font-size:0.72rem;">100</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-point="500" style="padding:3px 8px; font-size:0.72rem;">500</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-point="1000" style="padding:3px 8px; font-size:0.72rem;">1,000</button>
+              <button type="button" class="btn btn-cyan-outline btn-sm" data-osb-point="MAX" style="padding:3px 8px; font-size:0.72rem;">MAX</button>
+            </div>
+            <input id="osbPointConvertAmount" class="form-control font-mono" type="number" min="1" step="1" value="100" placeholder="전환할 마정석 수량" />
+            <button id="osbPointConvertBtn" type="button" class="btn btn-cyan-outline" style="width:100%;">💠 마정석 → ONUT 포인트 1:1 전환</button>
+            <div id="osbPointConvertStatus" style="font-size:0.76rem; min-height:18px; color:var(--text-secondary);"></div>
+          </div>
+
+          <!-- Step 2: ONUT Point -> ONUT Token (3% fee, on-chain) -->
+          <div style="padding:14px; border-radius:14px; background:rgba(4,10,24,0.68); border:1px solid rgba(250,204,21,0.34); display:flex; flex-direction:column; gap:8px;">
+            <strong style="font-size:0.92rem; color:#f8fafc;">2단계 · 💠 ONUT 포인트 → 🪙 ONUT 토큰 (수수료 3%)</strong>
+            <div id="osbWalletNeedNotice" style="padding:6px 10px; border-radius:8px; border:1px solid rgba(250,204,21,0.4); background:rgba(250,204,21,0.1); color:#fde68a; font-size:0.74rem; line-height:1.4;">
+              🦊 <strong>웹3 지갑 연결 필요</strong> · ONUT 토큰 온체인 수령 및 USDT 출금 시에만 웹3 지갑이 필요합니다.
+            </div>
+            <p style="font-size:0.74rem; color:var(--text-muted); margin:0; line-height:1.45;">
+              게임 중에도 안전하게 교환 가능 · 연결된 opBNB 지갑으로 ONUT 토큰을 즉시 수령합니다.
+            </p>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-swap="100" style="padding:3px 8px; font-size:0.72rem;">100</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-swap="500" style="padding:3px 8px; font-size:0.72rem;">500</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-osb-swap="1000" style="padding:3px 8px; font-size:0.72rem;">1,000</button>
+              <button type="button" class="btn btn-gold btn-sm" data-osb-swap="MAX" style="padding:3px 8px; font-size:0.72rem;">MAX</button>
+            </div>
+            <input id="osbSwapAmount" class="form-control font-mono" type="number" min="100" step="1" value="100" placeholder="ONUT 포인트 수량 (최소 100)" />
+            <div id="osbSwapPreview" style="font-size:0.75rem; color:#fde68a; font-family:var(--font-mono);">예상 수령: 97 ONUT 토큰 (수수료 3 · 3%)</div>
+            <button id="osbSwapBtn" type="button" class="btn btn-gold" style="width:100%;">🪙 ONUT 포인트 → ONUT 토큰 온체인 교환</button>
+            <div id="osbSwapStatus" style="font-size:0.76rem; min-height:18px; color:var(--text-secondary);"></div>
+          </div>
+        </div>
+
+        <div id="osbPendingOrdersWrap" hidden style="margin-top:12px;">
+          <div style="font-size:0.76rem; font-weight:700; color:#fde68a; margin-bottom:6px;">⏳ 미수령 ONUT 토큰 교환 대기 내역</div>
+          <div id="osbPendingOrdersList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
       </section>
 
       <!-- 2.8. On-Chain USDT -> GP Charge (opBNB Vault · 단방향) -->
@@ -1282,6 +1369,7 @@
 
   </script>
   <script type="module" src="./assets/js/wallet.js"></script>
+  <script type="module" src="./assets/js/onut-stone-bridge.js?v=0.366"></script>
   <script type="module" src="./assets/js/pwa.js"></script>
   <script type="module" src="./assets/js/mission-notifier.js"></script>
   <script src="./assets/js/app-shell.js" defer></script>

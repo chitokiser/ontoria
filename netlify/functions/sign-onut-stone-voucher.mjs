@@ -60,8 +60,10 @@ export default async (req) => {
     );
     const orders = await ordRes.json();
     const order = Array.isArray(orders) ? orders[0] : null;
-    if (!order) return json(404, { ok: false, error: "본인의 마정석 → ONUT 교환 주문을 찾을 수 없습니다." });
-    if (order.status !== "PENDING") return json(400, { ok: false, error: `이미 처리된 주문입니다. (${order.status})` });
+    if (!order) return json(404, { ok: false, error: "본인의 ONUT 교환 주문을 찾을 수 없습니다." });
+    if (order.status !== "APPROVED" && order.status !== "PENDING") {
+      return json(400, { ok: false, error: `이미 처리되었거나 승인 대기 중인 주문입니다. (${order.status})` });
+    }
     if (!ethers.isAddress(order.wallet_address)) return json(400, { ok: false, error: "유효한 지갑 주소가 아닙니다." });
 
     const recipient = ethers.getAddress(order.wallet_address);
