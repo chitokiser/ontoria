@@ -26,10 +26,13 @@
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 8px rgba(245, 158, 11, 0.45));
   transition: transform 0.08s linear;
 }
-.st-loco-svg {
+.st-loco-img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
+  image-rendering: pixelated;
+  filter: sepia(0.28) saturate(1.18) contrast(1.12) brightness(0.96);
 }
 
 .st-hp-bar {

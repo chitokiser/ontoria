@@ -26,54 +26,7 @@ export const TRAIN_STATS = Object.freeze({
   soundRangeM: 280         // 근접 사운드 가청 반경
 });
 
-const LOCO_SVG = `
-<svg class="st-loco-svg" viewBox="0 0 112 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="st-iron" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#475569"/>
-      <stop offset="50%" stop-color="#1e293b"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
-    <linearGradient id="st-brass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef08a"/>
-      <stop offset="50%" stop-color="#d97706"/>
-      <stop offset="100%" stop-color="#78350f"/>
-    </linearGradient>
-    <radialGradient id="st-fire" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fffbeb"/>
-      <stop offset="55%" stop-color="#f97316"/>
-      <stop offset="100%" stop-color="#b91c1c"/>
-    </radialGradient>
-  </defs>
-  <!-- 황금 보물 화물칸 (뒤칸) -->
-  <rect x="4" y="13" width="32" height="20" rx="3" fill="url(#st-iron)" stroke="#d97706" stroke-width="1.6"/>
-  <path d="M8 13 Q20 4 32 13 Z" fill="url(#st-brass)" stroke="#451a03" stroke-width="1"/>
-  <rect x="10" y="17" width="20" height="7" rx="1.5" fill="#78350f" stroke="#fde047" stroke-width="1"/>
-  <circle cx="13" cy="36" r="4.5" fill="#1e293b" stroke="#f59e0b" stroke-width="1.6"/>
-  <circle cx="27" cy="36" r="4.5" fill="#1e293b" stroke="#f59e0b" stroke-width="1.6"/>
-  <!-- 연결 쇠사슬 -->
-  <line x1="36" y1="25" x2="43" y2="25" stroke="#facc15" stroke-width="2.5"/>
-  <!-- 중세 복고풍 증기 기관차 본체 -->
-  <rect x="42" y="11" width="20" height="23" rx="2.5" fill="url(#st-iron)" stroke="#f59e0b" stroke-width="1.5"/>
-  <rect x="46" y="14" width="12" height="8" rx="1.5" fill="url(#st-fire)" stroke="#fef08a" stroke-width="1"/>
-  <path d="M40 11 L64 11 L61 7 L43 7 Z" fill="url(#st-brass)"/>
-  <!-- 원통 보일러 + 황동 리벳 띠 -->
-  <rect x="61" y="14" width="34" height="19" rx="4" fill="url(#st-iron)" stroke="#94a3b8" stroke-width="1.2"/>
-  <rect x="68" y="14" width="3.2" height="19" fill="url(#st-brass)"/>
-  <rect x="81" y="14" width="3.2" height="19" fill="url(#st-brass)"/>
-  <!-- 증기 돔 & 굴뚝 -->
-  <ellipse cx="75" cy="13" rx="5" ry="3.5" fill="url(#st-brass)" stroke="#451a03" stroke-width="1"/>
-  <path d="M85 14 L84 4 L93 4 L92 14 Z" fill="url(#st-iron)" stroke="#f59e0b" stroke-width="1.3"/>
-  <rect x="83" y="3" width="11" height="2.6" rx="1" fill="url(#st-brass)"/>
-  <!-- 전방 카우캐처(방어 쐐기) & 헤드라이트 -->
-  <polygon points="95,21 108,33 95,33" fill="url(#st-brass)" stroke="#271303" stroke-width="1.1"/>
-  <circle cx="96" cy="18" r="2.8" fill="#fef9c3"/>
-  <!-- 기관차 바퀴 + 커넥팅 로드 -->
-  <circle cx="52" cy="36" r="5.5" fill="#1e293b" stroke="#facc15" stroke-width="1.8"/>
-  <circle cx="71" cy="36" r="5.5" fill="#1e293b" stroke="#facc15" stroke-width="1.8"/>
-  <circle cx="88" cy="36" r="4.8" fill="#1e293b" stroke="#facc15" stroke-width="1.6"/>
-  <line x1="52" y1="36" x2="88" y2="36" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
-</svg>`;
+const LOCO_IMG_HTML = `<img class="st-loco-img" src="../assets/images/worldmap/train/steam_locomotive_cc0.png" alt="복고풍 증기 기관차" />`;
 
 export function initSteamTrainEvent(ctx) {
   const {
@@ -340,7 +293,7 @@ export function initSteamTrainEvent(ctx) {
         <div class="st-train-unit">
           <div class="st-hp-bar"><div class="st-hp-fill" style="width:100%"></div></div>
           <div class="st-steam-cloud"><i></i><i></i><i></i></div>
-          <div class="st-rot-box">${LOCO_SVG}</div>
+          <div class="st-rot-box">${LOCO_IMG_HTML}</div>
           <div class="st-name-plate">증기 기관차 (T12×10)</div>
         </div>
       `,
@@ -491,7 +444,10 @@ export function initSteamTrainEvent(ctx) {
             trainMarker.setLatLng([pt.lat, pt.lng]);
             const el = trainMarker.getElement();
             const rot = el?.querySelector(".st-rot-box");
-            if (rot) rot.style.transform = `rotate(${pt.angleDeg.toFixed(1)}deg)`;
+            if (rot) {
+              const flipY = pt.angleDeg > 90 || pt.angleDeg < -90 ? " scaleY(-1)" : "";
+              rot.style.transform = `rotate(${pt.angleDeg.toFixed(1)}deg)${flipY}`;
+            }
             if (el) el.classList.toggle("is-stopped", stopped);
 
             // 근접 사운드 (280m 이내 거리 비례 칙칙폭폭)
