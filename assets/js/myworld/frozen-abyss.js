@@ -125,13 +125,13 @@ function buildFloorLabyrinth(floorNum, playerLevel = 1) {
     { key: "r10", gx: 2, gy: -2, name: "수정 보물고", doors: { S: `${fPfx}_r6` }, mobs: [["wisp", "블리자드 정령", 1300, 80, 480], ["yeti", "설원 예티", 1650, 82, 560]], chest: true }
   ];
 
-  // 10개 방 중 무작위 6개 방에 포커 카드 1장씩 배치!
+  // 10개 방 중 무작위 7개 방에 포커 카드 1장씩 배치!
   const cardIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   for (let i = cardIndices.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [cardIndices[i], cardIndices[j]] = [cardIndices[j], cardIndices[i]];
   }
-  const cardRoomSet = new Set(cardIndices.slice(0, 6));
+  const cardRoomSet = new Set(cardIndices.slice(0, 7));
 
   roomSpecs.forEach((sp, idx) => {
     const id = `${fPfx}_${sp.key}`;
@@ -297,7 +297,7 @@ export function initFrozenAbyss(ctx) {
             <span class="fa-floor-code" id="faFloorCode">1F</span>
             <div class="fa-floor-meta">
               <strong id="faFloorTitle">PRISON ABYSS · 입구 전실</strong>
-              <small id="faFloorGoal">카드 0/6 · 위험도 Lv.1</small>
+              <small id="faFloorGoal">카드 0/7 · 위험도 Lv.1</small>
             </div>
           </div>
           <div class="fa-top-actions">
@@ -335,7 +335,7 @@ export function initFrozenAbyss(ctx) {
         </div>
 
         <div class="fa-room-banner" id="faRoomBanner"></div>
-        <div class="fa-hint-bar">10개 방 탐험 → 포커 카드 6장 수집 → 보스 처치 → 운명의 포커 승부!</div>
+        <div class="fa-hint-bar">10개 방 탐험 → 포커 카드 7장 수집 → 보스 처치 → 운명의 포커 승부!</div>
       `;
       document.body.appendChild(stage);
       stage.querySelector("#faExitBtn").addEventListener("click", () => abandonTower());
@@ -362,7 +362,7 @@ export function initFrozenAbyss(ctx) {
             <div class="fa-card-row" id="faBossCardRow"></div>
           </div>
           <div class="fa-poker-section">
-            <div class="fa-ps-lbl">내 수집 카드 (6장 중 최선 5장) <b id="faPlayerHandLbl"></b></div>
+            <div class="fa-ps-lbl">내 수집 카드 (7장 중 최선 5장) <b id="faPlayerHandLbl"></b></div>
             <div class="fa-card-row" id="faPlayerCardRow"></div>
           </div>
           <div class="fa-poker-result" id="faPokerResult" style="display:none;"></div>
@@ -408,7 +408,7 @@ export function initFrozenAbyss(ctx) {
             <div class="fa-entry-head">
               <span class="fa-entry-tag">ICELAND · ${FROZEN_ABYSS_LANDMARK.ownerName} 프리즌어비스 영지</span>
               <h3>PRISON ABYSS · Abyss Gate</h3>
-              <p>10개 방 탐험 → 사냥 자금풀 적립 → 포커 카드 6장 수집 → 최종 보스 처치 후 <b>운명의 포커</b>로 보상을 확정하세요!</p>
+              <p>10개 방 탐험 → 사냥 자금풀 적립 → 포커 카드 7장 수집 → 최종 보스 처치 후 <b>운명의 포커</b>로 보상을 확정하세요!</p>
             </div>
           </div>
           <div class="fa-jackpot-banner">
@@ -543,9 +543,9 @@ export function initFrozenAbyss(ctx) {
 
   function enterRoom(roomId, fromDir = "center", withFade = true) {
     if (!floorLab || !floorLab.rooms[roomId]) return;
-    // 보스 방은 카드 6장 완성 전 잠김!
-    if (roomId === floorLab.bossRoomId && collectedCards.length < 6) {
-      showBanner(`최종 보스 방이 봉인되어 있습니다! 포커 카드 6장을 먼저 모으세요 (${collectedCards.length}/6)`, 3200);
+    // 보스 방은 카드 7장 완성 전 잠김!
+    if (roomId === floorLab.bossRoomId && collectedCards.length < 7) {
+      showBanner(`최종 보스 방이 봉인되어 있습니다! 포커 카드 7장을 먼저 모으세요 (${collectedCards.length}/7)`, 3200);
       moveTarget = null;
       return;
     }
@@ -606,7 +606,7 @@ export function initFrozenAbyss(ctx) {
       loadFloor(startFloor);
       startLoop();
       if (playTone) playTone(260, 0.22, "sine", 0.12, 0, 520);
-      showBanner("PRISON ABYSS 1F 입장! 10개 방을 탐험해 포커 카드 6장을 모으세요.", 4200, "ok");
+      showBanner("PRISON ABYSS 1F 입장! 10개 방을 탐험해 포커 카드 7장을 모으세요.", 4200, "ok");
     });
   }
 
@@ -706,7 +706,7 @@ export function initFrozenAbyss(ctx) {
         const nf = currentFloor + 1;
         showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F`, `${nf}F 빙결의 대성당 심층 진입 중...`, 780, () => {
           loadFloor(nf);
-          showBanner(`PRISON ABYSS ${nf}F 시작! 새로운 10개 방에서 6장의 카드를 모으세요.`, 4200, "ok");
+          showBanner(`PRISON ABYSS ${nf}F 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
         });
       } else {
         exitTowerCore("PRISON ABYSS 2F 정복 완료! Abyss Gate 입구로 귀환했습니다.");
@@ -787,10 +787,10 @@ export function initFrozenAbyss(ctx) {
     document.getElementById("faFloorCode").textContent = floorLab.theme.code;
     document.getElementById("faFloorTitle").textContent = `${floorLab.theme.code} · ${currentRoom.name}`;
     const goalEl = document.getElementById("faFloorGoal");
-    const bossOpen = collectedCards.length >= 6;
+    const bossOpen = collectedCards.length >= 7;
     goalEl.textContent = bossOpen
-      ? `카드 6/6 완성! 심연의 교차로 북쪽 보스 방 개방 · 위험도 Lv.${floorLab.dangerLevel}`
-      : `카드 ${collectedCards.length}/6 수집 · 위험도 Lv.${floorLab.dangerLevel} (몬스터 ATK +${(floorLab.dangerLevel - 1) * 10}%)`;
+      ? `카드 7/7 완성! 심연의 교차로 북쪽 보스 방 개방 · 위험도 Lv.${floorLab.dangerLevel}`
+      : `카드 ${collectedCards.length}/7 수집 · 위험도 Lv.${floorLab.dangerLevel} (몬스터 ATK +${(floorLab.dangerLevel - 1) * 10}%)`;
     goalEl.classList.toggle("cleared", bossOpen);
 
     document.getElementById("faPotVal").textContent = `${(floorPot + carryPot).toLocaleString()} G`;
@@ -799,11 +799,11 @@ export function initFrozenAbyss(ctx) {
     document.getElementById("faCntDetect").textContent = tools.detector;
     document.getElementById("faCntSeal").textContent = tools.sealScroll;
 
-    // 6-slot Poker Card Tray
+    // 7-slot Poker Card Tray
     const tray = document.getElementById("faCardTray");
     if (tray) {
-      let html = `<div class="fa-ct-meta"><span>카드</span><b>${collectedCards.length}/6</b></div>`;
-      for (let i = 0; i < 6; i++) {
+      let html = `<div class="fa-ct-meta"><span>카드</span><b>${collectedCards.length}/7</b></div>`;
+      for (let i = 0; i < 7; i++) {
         html += cardHtml(collectedCards[i], !collectedCards[i]);
       }
       tray.innerHTML = html;
@@ -865,7 +865,7 @@ export function initFrozenAbyss(ctx) {
 
     for (const r of rooms) {
       const x = ox + r.gx * 26, y = oy + r.gy * 24;
-      const showBoss = r.id === floorLab.bossRoomId && collectedCards.length >= 6;
+      const showBoss = r.id === floorLab.bossRoomId && collectedCards.length >= 7;
       if (r.visited || showBoss) {
         const isCur = r.id === currentRoom.id;
         g.fillStyle = isCur ? "#facc15" : r.roomType === "boss" ? "#dc2626" : r.cleared ? "#1e3a5f" : "#334155";
@@ -954,12 +954,12 @@ export function initFrozenAbyss(ctx) {
         const card = currentRoom.cardReward;
         currentRoom.cardReward = null;
         collectedCards.push(card);
-        addFloat(towerPos.x, towerPos.y - 52, `카드 획득! ${card.label}${card.sym} (${collectedCards.length}/6)`, "#e879f9", true);
-        if (collectedCards.length >= 6) {
-          showBanner(`포커 카드 6장 완성! [심연의 교차로] 북쪽 최종 보스 방 입구가 열렸습니다!`, 5000, "ok");
+        addFloat(towerPos.x, towerPos.y - 52, `카드 획득! ${card.label}${card.sym} (${collectedCards.length}/7)`, "#e879f9", true);
+        if (collectedCards.length >= 7) {
+          showBanner(`포커 카드 7장 완성! [심연의 교차로] 북쪽 최종 보스 방 입구가 열렸습니다!`, 5000, "ok");
           if (playTone) playTone(523, 0.3, "triangle", 0.14, 0, 1046);
         } else {
-          showBanner(`방 클리어! 포커 카드 [${card.label}${card.sym}] 획득 (${collectedCards.length}/6)`, 3400, "ok");
+          showBanner(`방 클리어! 포커 카드 [${card.label}${card.sym}] 획득 (${collectedCards.length}/7)`, 3400, "ok");
         }
       } else {
         const bonusPot = currentRoom.roomType === "danger" ? 1200 : 400;
@@ -1309,7 +1309,7 @@ export function initFrozenAbyss(ctx) {
     const cx = th.roomW / 2, cy = th.roomH / 2, glow = 0.65 + 0.35 * Math.sin(ts * 0.004);
     const drawDoor = (x, y, dw, dh, nextId, lp) => {
       const isBossDoor = nextId === floorLab.bossRoomId;
-      const locked = isBossDoor && collectedCards.length < 6;
+      const locked = isBossDoor && collectedCards.length < 7;
       const nextRm = floorLab.rooms[nextId];
       g.save();
       g.fillStyle = isBossDoor ? (locked ? "rgba(244,63,94,0.25)" : `rgba(250,204,21,${0.32 * glow})`) : `rgba(56,189,248,${0.22 * glow})`;
@@ -1318,7 +1318,7 @@ export function initFrozenAbyss(ctx) {
       g.fillRect(x, y, dw, dh); g.strokeRect(x, y, dw, dh);
       g.font = "900 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
       g.fillStyle = isBossDoor ? (locked ? "#fda4af" : "#fef08a") : "#bae6fd";
-      g.fillText(isBossDoor ? (locked ? `최종 보스 방 (카드 ${collectedCards.length}/6)` : "최종 보스 성소 입장!") : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로"), lp.x, lp.y);
+      g.fillText(isBossDoor ? (locked ? `최종 보스 방 (카드 ${collectedCards.length}/7)` : "최종 보스 성소 입장!") : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로"), lp.x, lp.y);
       g.restore();
     };
     if (currentRoom.doors.N) drawDoor(cx - 58, 22, 116, 34, currentRoom.doors.N, { x: cx, y: 74 });
