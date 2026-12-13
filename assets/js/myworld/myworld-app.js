@@ -29,6 +29,7 @@ import {
   randomPointInTile,
   TERRAIN_META,
   getCachedOrDefaultTerrain,
+  hasCachedTerrain,
   classifyTileTerrain,
   fetchTileWaterPaths,
   getCachedWaterPaths,
@@ -3304,6 +3305,27 @@ export function initMyWorld() {
         const cachedTerrain = getCachedOrDefaultTerrain(b.key);
         // 🌊 이미 바다(SEA)로 판정된 타일에는 AI 영지/캐슬 생성 원천 차단!
         if (cachedTerrain === "SEA") return;
+        // 🌊 아직 지형이 판별되지 않은 미점령 주변 타일은 먼저 지형 판별(DB/OSM) 후 육지일 때만 AI 성 생성!
+        if (!hasCachedTerrain(b.key) && b.key !== state.gps?.tileKey) {
+          classifyTileTerrain(b, (detected) => {
+            if (!detected || detected === "SEA") {
+              purgeSeaAiTerritory(b.key);
+              return;
+            }
+            if (!state.territories[b.key]) {
+              state.territories[b.key] = createTerritoryData(b, {
+                ownerId: null,
+                ownerName: `AI T${tier} 수비군`,
+                terrainType: detected,
+                tier,
+                ownedCount: ownedCount === 0 ? 0 : ownedCount
+              });
+              renderTerritoryTile(b.key);
+              renderEmpireBorder();
+            }
+          });
+          return;
+        }
         state.territories[b.key] = createTerritoryData(b, {
           ownerId: null,
           ownerName: `AI T${tier} 수비군`,

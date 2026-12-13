@@ -464,6 +464,10 @@ export function findSafeLandPoint(bounds, paths, preferLat = null, preferLng = n
 /**
  * 빠른 결정론적 초기 추정 (Overpass 응답 전 즉시 표시용)
  */
+export function hasCachedTerrain(tileKey) {
+  return terrainMemCache.has(tileKey);
+}
+
 export function getCachedOrDefaultTerrain(tileKey) {
   if (terrainMemCache.has(tileKey)) return terrainMemCache.get(tileKey);
   return "LAND";
@@ -539,8 +543,8 @@ async function drainOverpassQueue() {
       }
       terrainMemCache.set(bounds.key, detected);
       saveTerrainCache();
-      // "아무것도 없음 → 바다" 추정은 공유 캐시에 올리지 않는다 (잘못된 빈 응답 하나가 모두의 지도를 바다로 만들지 않도록)
-      if (els.length > 0) putRemoteTile(bounds.key, { terrain: detected });
+      // 정상 200 응답(remark 오류 없음)이면 SEA 포함 모든 지형 판정 결과를 공유 DB에 캐시
+      putRemoteTile(bounds.key, { terrain: detected });
       if (onUpdate) onUpdate(detected);
       resolve(detected);
     } else {
