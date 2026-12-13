@@ -11,7 +11,8 @@ import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
-import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.357";
+import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.358";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -4782,6 +4783,7 @@ export function initMyWorld() {
   }
 
   function hurtPlayer(rawDmg, sourceLabel, meta = null) {
+    if (frozenAbyssApi?.isActive()) return;
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
     const isNightclubPvpHit = (meta?.category === "pvp" || meta?.isClubMonster) && isInNightclubZone(state.pos.lat, state.pos.lng, 12);
@@ -7192,6 +7194,47 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("royal convoy init failed", e); }
 
+  // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · 1차 1F~2F · v0.358)
+  var frozenAbyssApi = null;
+  try {
+    frozenAbyssApi = initFrozenAbyss({
+      state,
+      map,
+      L,
+      SKILLS,
+      CLASS_SKILLS,
+      skillMpCost,
+      calcStats: () => calcDerivedStats(state.player, false, 1.0),
+      gainExp: (amt) => gainExp(state.player, amt),
+      updateHUD,
+      saveLocal,
+      showBanner,
+      SFX,
+      playTone,
+      getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
+      onReturnToGate: (lat, lng) => {
+        state.pos.lat = lat;
+        state.pos.lng = lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([lat, lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(lat, lng);
+        try { map.setView([lat, lng], 16, { animate: true }); } catch (_) {}
+      }
+    });
+    const faBtn = $("openFrozenAbyssBtn");
+    if (faBtn) {
+      faBtn.addEventListener("click", () => {
+        document.querySelectorAll(".tool-tray.open").forEach((t) => t.classList.remove("open"));
+        document.querySelectorAll(".tool-group-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+        frozenAbyssApi?.openEntryModal();
+      });
+    }
+  } catch (e) { console.warn("frozen abyss init failed", e); }
+
   // 🤖 AI 자동 플레이 모드 (auto-play.js · v0.344) — 자동 사냥·줍기·안전 강화·영지 경영 + 오프라인 보상 + 신규 유저 시범 플레이
   //   다른 유저 공격·성 공격·마정석/보호 주문서 사용은 절대 자동으로 하지 않는다.
   var autoPlayApi = null;
@@ -7210,7 +7253,7 @@ export function initMyWorld() {
       state,
       map,
       SFX,
-      isReady: () => Boolean(gameStarted && state.player?.created && !dupSessionBlocked),
+      isReady: () => Boolean(gameStarted && state.player?.created && !dupSessionBlocked && !frozenAbyssApi?.isActive()),
       distMeters,
       calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
       showBanner,
@@ -8634,6 +8677,7 @@ export function initMyWorld() {
   }
 
   map.on("click", (e) => {
+    if (frozenAbyssApi?.isActive()) return;
     if (dupSessionBlocked || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     if (state.placementMode) {
       placeStructureAt(e.latlng.lat, e.latlng.lng);
@@ -8755,6 +8799,10 @@ export function initMyWorld() {
   }
 
   function castSkill(skillId) {
+    if (frozenAbyssApi?.isActive()) {
+      frozenAbyssApi.castSkill(skillId);
+      return;
+    }
     const sk = SKILLS[skillId];
     if (dupSessionBlocked || !sk || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     // 다른 직업의 스킬은 사용 불가

@@ -106,6 +106,13 @@ export const HUD_ICONS = {
     <circle cx="12" cy="12" r="2.3" fill="#fef9c3"/>
   `),
 
+  // 프리즌 어비스 (고딕 얼음 첨탑 던전)
+  frozen_abyss: svg(`
+    <path d="M12 2.2L15.2 9h-1.4l1.8 4.8h-1.4l2.3 6.7h-9l2.3-6.7H8.4L10.2 9H8.8L12 2.2Z" fill="url(#mw-g-frost)" stroke="#082f49" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M10.3 20.5v-3.5a1.7 1.7 0 0 1 3.4 0v3.5" fill="#0c4a6e"/>
+    <ellipse cx="12" cy="5.8" rx="6.2" ry="1.8" stroke="#7dd3fc" stroke-width="1.2" stroke-opacity="0.85"/>
+  `),
+
   // 보스 레이드 (뿔 달린 드래곤/보스 해골)
   boss_raid: svg(`
     <path d="M5 6.5C3.5 9 4 12 6.5 13.5l1.5 5 4 2 4-2 1.5-5C20 12 20.5 9 19 6.5c-1.8 2-3.5 2.5-7 2.5s-5.2-.5-7-2.5Z" fill="url(#mw-g-crimson)" stroke="#2a0710" stroke-width="1.2" stroke-linejoin="round"/>
