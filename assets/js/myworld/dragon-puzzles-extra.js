@@ -243,14 +243,14 @@ export function generateExtraPuzzleInstance(puzzleId, floor, zone, seed) {
   }
 
   if (puzzleId === "KAKURO_CROSS") {
-    // 3x3 입력칸 (1..7 중복 없는 행/열 조합) + 상단/좌측 합계 단서
-    const pool = shuffle([1, 2, 3, 4, 5, 6, 7]);
+    // 3x3 비대칭 카쿠로 정답 보드 (행·열 모두 1..7 중복 없음 + 가로/세로 합계가 다양함)
+    const p = shuffle([1, 2, 3, 4, 5, 6, 7]);
     const g = [
-      [pool[0], pool[1], pool[2]],
-      [pool[1], pool[2], pool[3]],
-      [pool[2], pool[3], pool[4]]
+      [p[0], p[1], p[2]],
+      [p[3], p[4], p[5]],
+      [p[6], p[2], p[0]]
     ];
-    // 각 행/열이 중복 없음을 보장 (0,1,2 / 1,2,3 / 2,3,4 -> 모두 서로 다름!)
+    // 각 행(0,1,2 / 3,4,5 / 6,2,0) 및 각 열(0,3,6 / 1,4,2 / 2,5,0) 모두 중복 0건 보장!
     const rowSums = g.map((r) => r.reduce((a, b) => a + b, 0));
     const colSums = [0, 1, 2].map((c) => g[0][c] + g[1][c] + g[2][c]);
     const revealOrder = shuffle([[0,0],[1,1],[2,2],[0,2],[2,0]]);
@@ -608,22 +608,43 @@ export function renderExtraPuzzleModal({
     `);
     const renderPal = () => {
       const p = box.querySelector("#dlKakPal");
-      p.innerHTML = [1,2,3,4,5,6,7].map((n) => `<button type="button" class="dl-rune-btn ${selNum === n ? "active" : ""}" data-kn="${n}" style="min-width:40px;height:40px;font-size:16px;">${n}</button>`).join("");
+      p.innerHTML = [1,2,3,4,5,6,7].map((n) => `<button type="button" class="dl-rune-btn ${selNum === n ? "active" : ""}" data-kn="${n}" style="min-width:40px;height:40px;font-size:16px;">${n}</button>`).join("")
+        + `<button type="button" class="dl-rune-btn ${selNum === 0 ? "active" : ""}" data-kn="0" style="min-width:46px;height:40px;font-size:12px;">지우기</button>`;
       p.querySelectorAll("[data-kn]").forEach((b) => b.addEventListener("click", () => { selNum = Number(b.dataset.kn); renderPal(); }));
+    };
+    const mkHeader = (txt, matched = false) => {
+      const d = document.createElement("div");
+      d.style.cssText = `background:${matched ? "#14532d" : "#431407"};border:1px solid ${matched ? "#4ade80" : "#f97316"};border-radius:8px;display:grid;place-items:center;font-weight:900;color:${matched ? "#86efac" : "#fde047"};min-height:46px;`;
+      d.textContent = txt;
+      return d;
     };
     const renderG = () => {
       const g = box.querySelector("#dlKakGrid");
-      g.innerHTML = `<div style="background:#1c1917;border-radius:8px;display:grid;place-items:center;font-size:11px;color:#fdba74;">합계</div>`;
-      colSums.forEach((s) => { g.innerHTML += `<div style="background:#431407;border:1px solid #f97316;border-radius:8px;display:grid;place-items:center;font-weight:900;color:#fde047;">↓${s}</div>`; });
+      g.innerHTML = "";
+      const corner = document.createElement("div");
+      corner.style.cssText = "background:#1c1917;border-radius:8px;display:grid;place-items:center;font-size:11px;color:#fdba74;min-height:46px;";
+      corner.textContent = "합계";
+      g.appendChild(corner);
+      colSums.forEach((s, c) => {
+        const col = [cur[0][c], cur[1][c], cur[2][c]];
+        const ok = !col.includes(0) && new Set(col).size === 3 && col.reduce((a, b) => a + b, 0) === s;
+        g.appendChild(mkHeader(`↓${s}`, ok));
+      });
       for (let r = 0; r < 3; r++) {
-        g.innerHTML += `<div style="background:#431407;border:1px solid #f97316;border-radius:8px;display:grid;place-items:center;font-weight:900;color:#fde047;">${rowSums[r]}→</div>`;
+        const ok = !cur[r].includes(0) && new Set(cur[r]).size === 3 && cur[r].reduce((a, b) => a + b, 0) === rowSums[r];
+        g.appendChild(mkHeader(`${rowSums[r]}→`, ok));
         for (let c = 0; c < 3; c++) {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.style.cssText = `width:62px;height:56px;border-radius:8px;font-size:20px;font-weight:900;border:1px solid rgba(255,255,255,0.22);background:${fixed[r][c] ? "rgba(251,146,60,0.25)" : "rgba(18,8,8,0.85)"};color:#fff;cursor:${fixed[r][c] ? "default" : "pointer"};`;
           btn.textContent = cur[r][c] || "";
           if (!fixed[r][c]) {
-            btn.addEventListener("click", () => { cur[r][c] = selNum; playTone?.(420 + selNum * 35, 0.05, "sine", 0.07); renderG(); });
+            btn.addEventListener("click", () => {
+              cur[r][c] = selNum;
+              box.querySelector("#dlKakMsg").textContent = "";
+              playTone?.(420 + selNum * 35, 0.05, "sine", 0.07);
+              renderG();
+            });
           }
           g.appendChild(btn);
         }
@@ -760,27 +781,44 @@ export function renderExtraPuzzleModal({
     `);
     const renderPal = () => {
       const p = box.querySelector("#dlSkyPal");
-      p.innerHTML = [1,2,3,4].map((n) => `<button type="button" class="dl-rune-btn ${selH === n ? "active" : ""}" data-h="${n}" style="min-width:44px;height:44px;font-size:17px;">${n}층</button>`).join("");
+      p.innerHTML = [1,2,3,4].map((n) => `<button type="button" class="dl-rune-btn ${selH === n ? "active" : ""}" data-h="${n}" style="min-width:44px;height:44px;font-size:17px;">${n}층</button>`).join("")
+        + `<button type="button" class="dl-rune-btn ${selH === 0 ? "active" : ""}" data-h="0" style="min-width:48px;height:44px;font-size:12px;">지우기</button>`;
       p.querySelectorAll("[data-h]").forEach((b) => b.addEventListener("click", () => { selH = Number(b.dataset.h); renderPal(); }));
+    };
+    const mkClue = (v) => {
+      const el = document.createElement("b");
+      el.style.color = "#fde047";
+      el.textContent = String(v);
+      return el;
     };
     const renderG = () => {
       const g = box.querySelector("#dlSkyGrid");
-      g.innerHTML = `<div></div>` + top.map((v) => `<b style="color:#fde047;">${v}</b>`).join("") + `<div></div>`;
+      g.innerHTML = "";
+      g.appendChild(document.createElement("div"));
+      top.forEach((v) => g.appendChild(mkClue(v)));
+      g.appendChild(document.createElement("div"));
       for (let r = 0; r < 4; r++) {
-        g.innerHTML += `<b style="color:#fde047;">${left[r]}</b>`;
+        g.appendChild(mkClue(left[r]));
         for (let c = 0; c < 4; c++) {
           const b = document.createElement("button");
           b.type = "button";
           b.style.cssText = `width:54px;height:52px;border-radius:8px;font-size:19px;font-weight:900;border:1px solid rgba(255,255,255,0.22);background:${fixed[r][c] ? "rgba(251,146,60,0.28)" : "rgba(18,8,8,0.85)"};color:#fff;cursor:${fixed[r][c] ? "default" : "pointer"};`;
           b.textContent = cur[r][c] || "";
           if (!fixed[r][c]) {
-            b.addEventListener("click", () => { cur[r][c] = selH; playTone?.(420 + selH * 55, 0.05, "sine", 0.07); renderG(); });
+            b.addEventListener("click", () => {
+              cur[r][c] = selH;
+              box.querySelector("#dlSkyMsg").textContent = "";
+              playTone?.(420 + selH * 55, 0.05, "sine", 0.07);
+              renderG();
+            });
           }
           g.appendChild(b);
         }
-        g.innerHTML += `<b style="color:#fde047;">${right[r]}</b>`;
+        g.appendChild(mkClue(right[r]));
       }
-      g.innerHTML += `<div></div>` + bottom.map((v) => `<b style="color:#fde047;">${v}</b>`).join("") + `<div></div>`;
+      g.appendChild(document.createElement("div"));
+      bottom.forEach((v) => g.appendChild(mkClue(v)));
+      g.appendChild(document.createElement("div"));
     };
     renderPal(); renderG();
     box.querySelector("#dlSkySubmit").addEventListener("click", () => {

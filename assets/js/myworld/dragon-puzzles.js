@@ -4,7 +4,7 @@
 // + 3티어 고대 힌트 문서 해독 + 알 희생 딜레마 + 탐욕의 시험
 // ============================================================================
 
-import { EXTRA_PUZZLE_IDS, EXTRA_PUZZLE_TITLES, generateExtraPuzzleInstance, renderExtraPuzzleModal } from "./dragon-puzzles-extra.js?v=0.397";
+import { EXTRA_PUZZLE_IDS, EXTRA_PUZZLE_TITLES, generateExtraPuzzleInstance, renderExtraPuzzleModal } from "./dragon-puzzles-extra.js?v=0.398";
 
 export const ZONE_PUZZLE_POOLS = {
   1: ["CAULDRON_THERMAL", "LIAR_STATUES", "PRIME_GEARS", "ORE_BALANCE"],

@@ -5,7 +5,7 @@
 // + 11종 절차적 하드코어 방탈출 퍼즐 & 3티어 고대 힌트 문서 드롭 시스템
 // ============================================================================
 
-import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.397";
+import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.398";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
