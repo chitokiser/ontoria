@@ -20,7 +20,7 @@ export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   lat: 65.17735,
   lng: -18.18460,
   gateRadiusM: 100,
-  maxFloor: 2,
+  maxFloor: 12,
   towerImg: "../assets/images/worldmap/dungeons/frozen_abyss_tower.png"
 });
 
@@ -57,7 +57,10 @@ const FIELD_ITEM_SPRITES = {
   shield:        `${FIELD_ITEM_ROOT}shield.png`,
   ring:          `${FIELD_ITEM_ROOT}rings.PNG`,
   boots:         `${FIELD_ITEM_ROOT}boots.png`,
-  gear:          `${FIELD_ITEM_ROOT}box.png`
+  gear:          `${FIELD_ITEM_ROOT}box.png`,
+  iceCrystal:    `${ABYSS_IMG_ROOT}ice_pillar.svg`,
+  frozenSoul:    `${ABYSS_IMG_ROOT}frozen_altar.svg`,
+  abyssHeart:    `${ABYSS_IMG_ROOT}abyss_portal.svg`
 };
 
 const MONSTER_SPRITES = {
@@ -71,48 +74,99 @@ const MONSTER_SPRITES = {
   boss:      { dir: "q3d/wraith_knight", size: 126 }
 };
 
-// 몬스터 종족별 역할 배율 (필드 티어 기준 스탯에 곱해 개성 유지)
+// 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T12 티어와 100% 동일 적용!)
 const ARCHETYPE_MULT = {
-  wolf:      { hp: 0.85, atk: 1.04, def: 0.85, pot: 1.0,  exp: 0.95 },
-  wisp:      { hp: 0.88, atk: 1.08, def: 0.88, pot: 1.1,  exp: 1.05 },
-  skeleton:  { hp: 0.95, atk: 0.96, def: 1.0,  pot: 1.0,  exp: 1.0  },
-  yeti:      { hp: 1.12, atk: 1.05, def: 1.05, pot: 1.25, exp: 1.15 },
-  golem:     { hp: 1.22, atk: 0.96, def: 1.25, pot: 1.35, exp: 1.22 },
-  knight:    { hp: 1.52, atk: 1.16, def: 1.20, pot: 1.9,  exp: 1.6  },
-  yeti_lord: { hp: 2.35, atk: 1.24, def: 1.22, pot: 4.5,  exp: 3.5  },
-  boss:      { hp: 2.55, atk: 1.28, def: 1.28, pot: 5.5,  exp: 4.2  }
+  wolf:      { hp: 0.90, pot: 1.0,  exp: 0.95 },
+  wisp:      { hp: 0.92, pot: 1.1,  exp: 1.05 },
+  skeleton:  { hp: 0.96, pot: 1.0,  exp: 1.0  },
+  yeti:      { hp: 1.06, pot: 1.2,  exp: 1.1  },
+  golem:     { hp: 1.12, pot: 1.3,  exp: 1.18 },
+  knight:    { hp: 1.35, pot: 1.8,  exp: 1.5  },
+  yeti_lord: { hp: 2.20, pot: 4.5,  exp: 3.5  },
+  boss:      { hp: 2.25, pot: 5.2,  exp: 4.0  }
 };
 
-const FLOOR_THEMES = {
-  1: {
-    floor: 1, tier: 1, code: "1F", tierCode: "T1", title: "얼어붙은 대미궁", subtitle: "T1 · 청회색 차가운 고성 (10구역 + 보스방)",
-    bg: "#09121e", floorBase: "#162334", floorAlt: "#1c2c40",
-    wallTop: "#2f4157", wallFace: "#1c2a3c", wallEdge: "#60a5fa",
-    roomW: 1080, roomH: 740
-  },
-  2: {
-    floor: 2, tier: 2, code: "2F", tierCode: "T2", title: "빙결의 대성당 심층", subtitle: "T2 · 아이스 블루 수정과 빙하 (10구역 + 보스방)",
-    bg: "#071426", floorBase: "#12263f", floorAlt: "#183354",
-    wallTop: "#2a4768", wallFace: "#162d48", wallEdge: "#7dd3fc",
-    roomW: 1120, roomH: 760
-  }
+// 1F~12F (T1~T12) 층별 비주얼 테마 & 보스 정의
+const FLOOR_BOSS_DEFS = {
+  1:  { kind: "yeti_lord", name: "고대 설원 예티 군주 (1F T1 보스)" },
+  2:  { kind: "boss",      name: "빙결의 감시자 (2F T2 보스)" },
+  3:  { kind: "golem",     name: "수정 골렘 대장군 (3F T3 보스)" },
+  4:  { kind: "knight",    name: "서리 폭풍 기사단장 (4F T4 보스)" },
+  5:  { kind: "boss",      name: "혹한의 망령 기사 (5F T5 보스)" },
+  6:  { kind: "yeti_lord", name: "어둠의 설원 군주 (6F T6 보스)" },
+  7:  { kind: "boss",      name: "빙결 대마도사 망령 (7F T7 보스)" },
+  8:  { kind: "golem",     name: "고대 빙정 수호자 (8F T8 보스)" },
+  9:  { kind: "knight",    name: "심연의 흑기사단장 (9F T9 보스)" },
+  10: { kind: "boss",      name: "심연 빙결 군주 (10F T10 보스)" },
+  11: { kind: "boss",      name: "절대 영도의 사신 (11F T11 보스)" },
+  12: { kind: "boss",      name: "아이스 킹 · 절대 지배자 (12F T12 최종 보스)" }
 };
 
-// 필드 MONSTER_TEMPLATES에서 해당 티어(T1, T2, ...)의 평균 스탯을 동적으로 추출해 완전 동기화
+const FLOOR_BAND_PALETTES = [
+  // 1~2F: 청회색 · 차가운 고성
+  { bg: "#09121e", floorBase: "#162334", floorAlt: "#1c2c40", wallTop: "#2f4157", wallFace: "#1c2a3c", wallEdge: "#60a5fa", mood: "청회색 · 차가운 고성" },
+  // 3~4F: 아이스 블루 · 수정과 빙하
+  { bg: "#071426", floorBase: "#12263f", floorAlt: "#183354", wallTop: "#2a4768", wallFace: "#162d48", wallEdge: "#7dd3fc", mood: "아이스 블루 · 수정과 빙하" },
+  // 5~6F: 다크 블루 · 위험과 공포
+  { bg: "#050b18", floorBase: "#0d1b33", floorAlt: "#132544", wallTop: "#1e3256", wallFace: "#0f1e38", wallEdge: "#3b82f6", mood: "다크 블루 · 위험과 공포" },
+  // 7~8F: 보라색 + 블루 · 고대 마법
+  { bg: "#0c081c", floorBase: "#1a1438", floorAlt: "#231b4a", wallTop: "#362869", wallFace: "#1f1742", wallEdge: "#a78bfa", mood: "보라+블루 · 고대 마법" },
+  // 9~10F: 블랙 + 빙청색 · 심연과 절대 지배
+  { bg: "#03060c", floorBase: "#0a1320", floorAlt: "#0f1c2e", wallTop: "#1a2f45", wallFace: "#0d1826", wallEdge: "#22d3ee", mood: "블랙+빙청 · 심연과 지배" },
+  // 11~12F: 칠흑 + 크림슨 빙청 · 절대 영도의 왕좌
+  { bg: "#07030b", floorBase: "#150c1f", floorAlt: "#1e112c", wallTop: "#38183c", wallFace: "#1b0d24", wallEdge: "#f43f5e", mood: "심연 크림슨 · 절대 영도" }
+];
+
+const FLOOR_TITLES = [
+  "", "얼어붙은 대미궁", "빙결의 대성당", "수정 빙하 회랑", "푸른 빙벽 요새",
+  "심연의 암흑 회랑", "공포의 동결 감옥", "고대 룬 마법 회랑", "자수정 성소 심층",
+  "칠흑의 심연 전초", "절대 지배의 회랑", "영겁의 빙결 지옥", "아이스 킹의 심연 왕좌"
+];
+
+const FLOOR_THEMES = {};
+for (let fl = 1; fl <= 12; fl++) {
+  const pal = FLOOR_BAND_PALETTES[Math.min(FLOOR_BAND_PALETTES.length - 1, Math.floor((fl - 1) / 2))];
+  FLOOR_THEMES[fl] = {
+    floor: fl,
+    tier: fl,
+    code: `${fl}F`,
+    tierCode: `T${fl}`,
+    title: FLOOR_TITLES[fl] || `${fl}F 심연 구역`,
+    subtitle: `T${fl} · ${pal.mood} (10구역 + 보스방)`,
+    ...pal,
+    roomW: fl >= 7 ? 1140 : fl >= 3 ? 1120 : 1080,
+    roomH: fl >= 7 ? 780 : fl >= 3 ? 760 : 740
+  };
+}
+
+// 필드 MONSTER_TEMPLATES에서 해당 티어(T1~T12)의 정확한 평균 스탯(HP·ATK·DEF·EXP·Gold)을 동적 추출
 function getFieldTierBaseline(tier, templates) {
   const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
   if (templates && typeof templates === "object") {
-    const list = Object.values(templates).filter((m) => m && Number(m.tier) === t && !m.isBoss);
+    const allTier = Object.values(templates).filter((m) => m && Number(m.tier) === t);
+    const nonBoss = allTier.filter((m) => !m.isBoss);
+    const list = nonBoss.length > 0 ? nonBoss : allTier;
     if (list.length > 0) {
       const avg = (k) => Math.round(list.reduce((s, x) => s + (Number(x[k]) || 0), 0) / list.length);
       return { tier: t, hp: avg("hp"), atk: avg("atk"), def: avg("def"), exp: avg("exp"), gp: avg("gp"), gold: avg("gold") };
     }
   }
-  // Fallback (territory-engine.js T1/T2 기준치)
-  if (t === 1) return { tier: 1, hp: 5100, atk: 305, def: 80, exp: 155, gp: 14, gold: 100 };
-  if (t === 2) return { tier: 2, hp: 10450, atk: 490, def: 152, exp: 247, gp: 22, gold: 170 };
-  const mult = Math.pow(1.75, t - 1);
-  return { tier: t, hp: Math.round(5100 * mult), atk: Math.round(305 * Math.pow(1.5, t - 1)), def: Math.round(80 * Math.pow(1.6, t - 1)), exp: Math.round(155 * Math.pow(1.45, t - 1)), gp: Math.round(14 * Math.pow(1.4, t - 1)), gold: Math.round(100 * Math.pow(1.45, t - 1)) };
+  const FALLBACK = [
+    null,
+    { hp: 5136, atk: 305, def: 80, exp: 155, gp: 14, gold: 100 },
+    { hp: 10448, atk: 490, def: 152, exp: 247, gp: 22, gold: 170 },
+    { hp: 19400, atk: 766, def: 268, exp: 360, gp: 32, gold: 255 },
+    { hp: 31800, atk: 1100, def: 409, exp: 510, gp: 46, gold: 370 },
+    { hp: 50250, atk: 1540, def: 584, exp: 700, gp: 65, gold: 520 },
+    { hp: 77600, atk: 2138, def: 823, exp: 920, gp: 88, gold: 700 },
+    { hp: 118500, atk: 2868, def: 1123, exp: 1200, gp: 118, gold: 940 },
+    { hp: 172800, atk: 3742, def: 1498, exp: 1520, gp: 155, gold: 1240 },
+    { hp: 251571, atk: 4817, def: 1971, exp: 1900, gp: 198, gold: 1580 },
+    { hp: 332400, atk: 5726, def: 2380, exp: 2350, gp: 245, gold: 1960 },
+    { hp: 474000, atk: 7174, def: 3016, exp: 3200, gp: 330, gold: 2650 },
+    { hp: 636750, atk: 8780, def: 3698, exp: 4500, gp: 460, gold: 3700 }
+  ];
+  return { tier: t, ...(FALLBACK[t] || FALLBACK[1]) };
 }
 
 function loadJackpot() {
@@ -179,8 +233,9 @@ function formatLootVaultText(v) {
 function makeMob(id, name, kind, x, y, tierBase, extra = {}) {
   const mult = ARCHETYPE_MULT[kind] || ARCHETYPE_MULT.yeti;
   const maxHp = Math.round(tierBase.hp * mult.hp);
-  const atk = Math.round(tierBase.atk * mult.atk);
-  const def = Math.round(tierBase.def * mult.def);
+  // 필드 몬스터 티어 시스템(T1~T12)의 공격력·방어력을 100% 동일하게 적용!
+  const atk = Math.round(tierBase.atk);
+  const def = Math.round(tierBase.def);
   const exp = Math.round(tierBase.exp * mult.exp);
   // 던전 자금풀(Pot): 필드 골드 보상보다 고위험 고보상 배율 적용
   const potGold = Math.round(Math.max(180, (tierBase.gold || 100) * 3.2) * mult.pot);
@@ -189,8 +244,8 @@ function makeMob(id, name, kind, x, y, tierBase, extra = {}) {
     tier: tierBase.tier,
     hp: maxHp, maxHp,
     atk, def, potGold, exp,
-    r: kind === "boss" || kind === "yeti_lord" ? 36 : kind === "knight" || kind === "golem" ? 28 : 22,
-    speed: kind === "wolf" ? 132 : kind === "wisp" ? 116 : kind === "boss" ? 98 : 88,
+    r: extra.isBoss || kind === "boss" || kind === "yeti_lord" ? 36 : kind === "knight" || kind === "golem" ? 28 : 22,
+    speed: kind === "wolf" ? 132 : kind === "wisp" ? 116 : (extra.isBoss || kind === "boss") ? 98 : 88,
     facing: 1, anim: "idle", animUntil: 0,
     dead: false, hitFlash: 0, frozenUntil: 0,
     knockX: 0, knockY: 0,
@@ -273,15 +328,15 @@ function buildFloorLabyrinth(floorNum, templates) {
       id: `${id}_chest`, kind: "chest", isDangerChest: Boolean(sp.danger), x: 840, y: 210, r: 28, opened: false, openedAt: 0,
       label: sp.danger ? `위험 방 황금 보물상자 (${tTag})` : `얼음 보물상자 (${tTag})`,
       reward: {
-        potGold: Math.round((sp.danger ? 1400 : 750) * (floorNum === 2 ? 1.55 : 1)),
-        iceCrystal: sp.danger ? 3 : 2,
-        frozenSoul: 1,
-        abyssHeart: 0,
-        magicStoneChance: sp.danger ? (floorNum >= 2 ? 0.8 : 0.5) : (floorNum >= 2 ? 0.45 : 0.25),
-        magicStoneMax: sp.danger && floorNum >= 2 ? 2 : 1,
+        potGold: Math.round((sp.danger ? 1400 : 750) * (1 + (floorNum - 1) * 0.45)),
+        iceCrystal: (sp.danger ? 2 : 1) + Math.floor(floorNum / 3),
+        frozenSoul: (sp.danger ? 1 : (floorNum >= 2 ? 1 : 0)) + Math.floor(floorNum / 4),
+        abyssHeart: (sp.danger && floorNum >= 3) || floorNum >= 7 ? 1 : 0,
+        magicStoneChance: Math.min(0.95, (sp.danger ? 0.5 : 0.25) + (floorNum - 1) * 0.08),
+        magicStoneMax: sp.danger && floorNum >= 2 ? Math.min(4, 1 + Math.floor(floorNum / 3)) : (floorNum >= 6 ? 2 : 1),
         hpPotion: sp.danger ? 2 : 1,
         mpPotion: 1,
-        scrollChance: sp.danger ? 0.45 : 0.18,
+        scrollChance: Math.min(0.8, (sp.danger ? 0.45 : 0.18) + (floorNum - 1) * 0.05),
         bonusTool: sp.danger ? "clairvoyance" : null
       }
     });
@@ -301,10 +356,9 @@ function buildFloorLabyrinth(floorNum, templates) {
     add(rm);
   });
 
-  // 최종 보스 방 (카드 7장 수집 전까지 잠김!)
-  const bossMob = floorNum === 1
-    ? makeMob(`${fPfx}_boss_m`, "고대 설원 예티 군주 (1F 최종 보스)", "yeti_lord", 540, 310, tierBase, { isBoss: true })
-    : makeMob(`${fPfx}_boss_m`, "빙결의 감시자 (2F 최종 보스)", "boss", 560, 310, tierBase, { isBoss: true });
+  // 최종 보스 방 (카드 7장 수집 전까지 잠김!) — 1F(T1) ~ 12F(T12) 각 층 고유 보스
+  const bDef = FLOOR_BOSS_DEFS[floorNum] || { kind: "boss", name: `심연 수호자 (${floorNum}F T${floorTier} 보스)` };
+  const bossMob = makeMob(`${fPfx}_boss_m`, bDef.name, bDef.kind, 550, 310, tierBase, { isBoss: true });
 
   add(createRoomDef(`${fPfx}_boss`, 0, -3, `${floorNum}F (${tTag}) 최종 보스 성소`, { S: `${fPfx}_r8` }, {
     roomType: "boss", tag: "boss",
@@ -325,7 +379,7 @@ function buildFloorLabyrinth(floorNum, templates) {
   const bossCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
 
   return {
-    theme: FLOOR_THEMES[floorNum] || FLOOR_THEMES[2],
+    theme: FLOOR_THEMES[floorNum] || FLOOR_THEMES[12],
     tier: floorTier,
     startRoomId: `${fPfx}_gate`,
     bossRoomId: `${fPfx}_boss`,
@@ -466,7 +520,7 @@ export function initFrozenAbyss(ctx) {
           <div class="fa-landmark-plate">
             <span class="fa-lp-region">ICELAND · ${FROZEN_ABYSS_LANDMARK.ownerName} 영지</span>
             <strong>PRISON ABYSS</strong>
-            <small>Abyss Gate · 포커 던전 1~2F</small>
+            <small>Abyss Gate · 포커 던전 1~12F (T1~T12)</small>
           </div>
         </div>
       `,
@@ -567,8 +621,8 @@ export function initFrozenAbyss(ctx) {
               <small>승리 시 100% + 잭팟 보너스 · 패배 시 전액 잭팟 몰수</small>
             </button>
             <button type="button" class="fa-fate-btn fate-bank" id="faFateBank">
-              <strong>C. 보상 적립 후 2F</strong>
-              <small>승부 없이 100% 보관한 채 다음 층 도전</small>
+              <strong id="faFateBankTitle">C. 보상 적립 후 다음 층</strong>
+              <small>승부 없이 100% 보관한 채 다음 티어 층 도전</small>
             </button>
           </div>
           <button type="button" class="m-btn gold" id="faPokerContinueBtn" style="display:none;margin-top:10px;">계속하기</button>
@@ -607,10 +661,19 @@ export function initFrozenAbyss(ctx) {
             <strong id="faEntryJackpot">25,000 G</strong>
           </div>
           <div class="fa-entry-rewards" id="faEntryRewards"></div>
+          <div style="margin:8px 0 6px;display:flex;align-items:center;gap:8px;justify-content:space-between;">
+            <label for="faFloorSelect" style="font-size:12px;font-weight:800;color:#bae6fd;white-space:nowrap;">🎯 입장 층 (필드 티어 동기화)</label>
+            <select id="faFloorSelect" style="flex:1;min-height:34px;padding:4px 8px;border-radius:8px;background:#0f172a;color:#fef08a;border:1px solid rgba(56,189,248,0.55);font-weight:800;font-size:12px;">
+              ${Array.from({ length: FROZEN_ABYSS_LANDMARK.maxFloor }, (_, i) => {
+                const fl = i + 1;
+                return `<option value="${fl}">${fl}F · T${fl} 몬스터 &amp; 보스 (${FLOOR_TITLES[fl] || `${fl}층`})</option>`;
+              }).join("")}
+            </select>
+          </div>
           <div class="fa-gate-status" id="faGateStatus"></div>
           <div class="fa-entry-btns">
             <button type="button" class="m-btn gold" id="faWarpGateBtn">Abyss Gate 입구로 워프 (반경 100m 제한)</button>
-            <button type="button" class="m-btn gold" id="faEnterBtn" style="display:none;">PRISON ABYSS 들어가기 (1F)</button>
+            <button type="button" class="m-btn gold" id="faEnterBtn" style="display:none;">PRISON ABYSS 들어가기</button>
           </div>
         </div>
       `;
@@ -618,7 +681,11 @@ export function initFrozenAbyss(ctx) {
       modal.querySelector("#faModalCloseX").onclick = () => modal.classList.remove("open");
       modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
       modal.querySelector("#faWarpGateBtn").onclick = () => { modal.classList.remove("open"); warpToAbyssGateEntrance(); };
-      modal.querySelector("#faEnterBtn").onclick = () => { modal.classList.remove("open"); enterTower(1); };
+      modal.querySelector("#faEnterBtn").onclick = () => {
+        const selFloor = Math.max(1, Math.min(FROZEN_ABYSS_LANDMARK.maxFloor, Number(document.getElementById("faFloorSelect")?.value || 1)));
+        modal.classList.remove("open");
+        enterTower(selFloor);
+      };
     }
   }
 
@@ -639,9 +706,9 @@ export function initFrozenAbyss(ctx) {
     const rewEl = document.getElementById("faEntryRewards");
     if (rewEl) {
       rewEl.innerHTML = `
-        <div class="fa-rew-chip"><span>Ice Crystal</span><b>${bag.iceCrystal || 0}</b></div>
-        <div class="fa-rew-chip"><span>Frozen Soul</span><b>${bag.frozenSoul || 0}</b></div>
-        <div class="fa-rew-chip"><span>Abyss Heart</span><b>${bag.abyssHeart || 0}</b></div>
+        <div class="fa-rew-chip"><span>❄️ 아이스 크리스탈</span><b>${bag.iceCrystal || 0}</b></div>
+        <div class="fa-rew-chip"><span>👻 Frozen Soul</span><b>${bag.frozenSoul || 0}</b></div>
+        <div class="fa-rew-chip"><span>💜 어비스 하트</span><b>${bag.abyssHeart || 0}</b></div>
       `;
     }
     const atGate = isWithinGateRadius(state.pos?.lat, state.pos?.lng);
@@ -858,7 +925,10 @@ export function initFrozenAbyss(ctx) {
     resEl.style.display = "none";
     resEl.className = "fa-poker-result";
     document.getElementById("faFateBtns").style.display = "grid";
-    document.getElementById("faFateBank").style.display = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? "block" : "none";
+    const canNext = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor;
+    document.getElementById("faFateBank").style.display = canNext ? "block" : "none";
+    const bankTitle = document.getElementById("faFateBankTitle");
+    if (bankTitle && canNext) bankTitle.textContent = `C. 보상 적립 후 ${currentFloor + 1}F (T${currentFloor + 1})`;
     document.getElementById("faPokerContinueBtn").style.display = "none";
 
     modal.classList.add("open");
@@ -915,12 +985,13 @@ export function initFrozenAbyss(ctx) {
       document.getElementById("faPokerModal")?.classList.remove("open");
       if (currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) {
         const nf = currentFloor + 1;
-        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F (T${nf})`, `${nf}F 빙결의 대성당 심층 진입 중...`, 780, () => {
+        const nTitle = FLOOR_TITLES[nf] || `${nf}층`;
+        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F (T${nf})`, `${nf}F ${nTitle} (T${nf}) 진입 중...`, 780, () => {
           loadFloor(nf);
           showBanner(`PRISON ABYSS ${nf}F (T${nf}) 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
         });
       } else {
-        exitTowerCore("PRISON ABYSS 2F 정복 완료! Abyss Gate 입구로 귀환했습니다.");
+        exitTowerCore(`PRISON ABYSS 12F (T12) 완전 정복! Abyss Gate 입구로 귀환했습니다.`);
       }
     };
 
@@ -945,7 +1016,7 @@ export function initFrozenAbyss(ctx) {
       floorPot = 0;
       pendingLoot = emptyLootVault();
       resEl.className = "fa-poker-result safe";
-      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G 및 [${formatLootVaultText(carryLoot)}]을 적립한 상태로 2F (T2)에 도전합니다!</span>`;
+      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G 및 [${formatLootVaultText(carryLoot)}]을 적립한 상태로 ${currentFloor + 1}F (T${currentFloor + 1})에 도전합니다!</span>`;
       if (playTone) playTone(440, 0.2, "triangle", 0.12, 0, 660);
     } else {
       // B. 운명의 포커 승부! 보스 뒷면 2장 공개!
@@ -984,7 +1055,8 @@ export function initFrozenAbyss(ctx) {
 
     resEl.style.display = "block";
     contBtn.style.display = "block";
-    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? "2F (T2) 빙결의 대성당으로 이동 →" : "Abyss Gate 입구로 귀환";
+    const nextFl = currentFloor + 1;
+    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? `${nextFl}F (T${nextFl}) ${FLOOR_TITLES[nextFl] || "다음 층"}으로 이동 →` : "Abyss Gate 입구로 귀환";
     contBtn.onclick = nextAction;
   }
 
@@ -996,8 +1068,8 @@ export function initFrozenAbyss(ctx) {
     const goalEl = document.getElementById("faFloorGoal");
     const bossOpen = collectedCards.length >= 7;
     goalEl.textContent = bossOpen
-      ? `카드 7/7 완성! 심연의 교차로 북쪽 보스 방 개방 · 위험도 Lv.${floorLab.dangerLevel}`
-      : `카드 ${collectedCards.length}/7 수집 · 위험도 Lv.${floorLab.dangerLevel} (몬스터 ATK +${(floorLab.dangerLevel - 1) * 10}%)`;
+      ? `카드 7/7 완성! 심연의 교차로 북쪽 T${floorLab.tier} 보스 방 개방`
+      : `카드 ${collectedCards.length}/7 수집 · 필드 T${floorLab.tier} 공·방 동기화`;
     goalEl.classList.toggle("cleared", bossOpen);
 
     document.getElementById("faPotVal").textContent = `${(floorPot + carryPot).toLocaleString()} G`;
@@ -1162,11 +1234,33 @@ export function initFrozenAbyss(ctx) {
       lootTags.push(`${meta?.icon || "🎒"}${meta?.name || "장비"}`);
       spawnLootFly(m.x, m.y, meta?.slot || "gear", 1);
     }
-    // 위험 방 정예(knight) 처치 시 마정석 추가 확률 (1F 35% / 2F 55%)
-    if (m.kind === "knight" && Math.random() < (currentFloor >= 2 ? 0.55 : 0.35)) {
+    // 위험 방 정예(knight) 처치 시 마정석 추가 확률 (층 비례)
+    if (m.kind === "knight" && Math.random() < Math.min(0.95, 0.35 + (currentFloor - 1) * 0.08)) {
       pendingLoot.magicStone += 1;
       lootTags.push("💎마정석+1");
       spawnLootFly(m.x, m.y, "magicStone", 1);
+    }
+
+    // 프리즌 어비스 특별 아이템 드롭: ❄️아이스 크리스탈 / 👻Frozen Soul / 💜어비스 하트
+    const icChance = Math.min(0.85, 0.32 + (currentFloor - 1) * 0.05);
+    if (Math.random() < icChance) {
+      const icAmt = currentFloor >= 7 ? 2 : 1;
+      pendingLoot.iceCrystal += icAmt;
+      lootTags.push(`❄️아이스 크리스탈+${icAmt}`);
+      spawnLootFly(m.x, m.y, "iceCrystal", 1);
+    }
+    const fsChance = Math.min(0.65, 0.14 + (currentFloor - 1) * 0.045 + (m.kind === "knight" ? 0.25 : 0));
+    if (Math.random() < fsChance) {
+      pendingLoot.frozenSoul += 1;
+      lootTags.push("👻Frozen Soul+1");
+      spawnLootFly(m.x, m.y, "frozenSoul", 1);
+    }
+    const ahChance = Math.min(0.35, (currentFloor >= 2 ? 0.04 + (currentFloor - 2) * 0.025 : 0.015) + (m.kind === "knight" ? 0.12 : 0));
+    if (Math.random() < ahChance) {
+      pendingLoot.abyssHeart += 1;
+      lootTags.push("💜어비스 하트+1");
+      spawnLootFly(m.x, m.y, "abyssHeart", 1);
+      showBanner(`💜 희귀 특별 아이템 [어비스 하트] 득템! (보관함 적립)`, 3600, "ok");
     }
 
     let lvUp = 0;
@@ -1191,16 +1285,22 @@ export function initFrozenAbyss(ctx) {
     if (allDead && !currentRoom.cleared) {
       currentRoom.cleared = true;
       if (currentRoom.roomType === "boss") {
-        // 최종 보스 확정 마정석 & 필드 물약 + 어비스 재료 보관
-        const bossStones = currentFloor >= 2 ? 2 : 1;
+        // 최종 보스 확정 마정석 & 특별 아이템(아이스 크리스탈 / Frozen Soul / 어비스 하트) 보관
+        const bossStones = Math.min(8, 1 + Math.floor(currentFloor * 0.6));
+        const bossIc = 2 + currentFloor;
+        const bossFs = 1 + Math.floor((currentFloor + 1) / 2);
+        const bossAh = currentFloor >= 2 ? Math.max(1, Math.floor(currentFloor / 3)) : 1;
         pendingLoot.magicStone += bossStones;
         pendingLoot.hpPotion += 2;
         pendingLoot.mpPotion += 1;
-        pendingLoot.iceCrystal += currentFloor >= 2 ? 5 : 3;
-        pendingLoot.frozenSoul += currentFloor >= 2 ? 3 : 1;
-        if (currentFloor >= 2) pendingLoot.abyssHeart += 1;
-        spawnLootFly(m.x, m.y, "magicStone", bossStones);
-        addFloat(m.x, m.y - 64, `보스 전리품! 💎마정석 +${bossStones}`, "#c084fc", true);
+        pendingLoot.iceCrystal += bossIc;
+        pendingLoot.frozenSoul += bossFs;
+        pendingLoot.abyssHeart += bossAh;
+        spawnLootFly(m.x, m.y, "magicStone", Math.min(3, bossStones));
+        spawnLootFly(m.x, m.y, "iceCrystal", 1);
+        spawnLootFly(m.x, m.y, "frozenSoul", 1);
+        spawnLootFly(m.x, m.y, "abyssHeart", 1);
+        addFloat(m.x, m.y - 64, `보스 전리품! 💎+${bossStones} ❄️+${bossIc} 👻+${bossFs} 💜+${bossAh}`, "#e879f9", true);
         refreshFloorHud();
         setTimeout(() => openBossPokerTable(), 620);
         return;
@@ -1407,10 +1507,10 @@ export function initFrozenAbyss(ctx) {
           spawnLootFly(p.x, p.y, meta?.slot || "gear", 1);
         }
       }
-      // 어비스 특수 재료 + 탐험 도구
-      pendingLoot.iceCrystal += r.iceCrystal || 0;
-      pendingLoot.frozenSoul += r.frozenSoul || 0;
-      pendingLoot.abyssHeart += r.abyssHeart || 0;
+      // 어비스 특별 아이템 (아이스 크리스탈 / Frozen Soul / 어비스 하트) + 탐험 도구
+      if (r.iceCrystal) { pendingLoot.iceCrystal += r.iceCrystal; gotParts.push(`❄️아이스 크리스탈+${r.iceCrystal}`); spawnLootFly(p.x, p.y, "iceCrystal", 1); }
+      if (r.frozenSoul) { pendingLoot.frozenSoul += r.frozenSoul; gotParts.push(`👻Frozen Soul+${r.frozenSoul}`); spawnLootFly(p.x, p.y, "frozenSoul", 1); }
+      if (r.abyssHeart) { pendingLoot.abyssHeart += r.abyssHeart; gotParts.push(`💜어비스 하트+${r.abyssHeart}`); spawnLootFly(p.x, p.y, "abyssHeart", 1); }
       if (r.bonusTool && tools[r.bonusTool] !== undefined) tools[r.bonusTool] += 1;
 
       addVfx("buff_circle", p.x, p.y, p.isDangerChest ? "#fde047" : "#38bdf8", 95);
@@ -1530,7 +1630,8 @@ export function initFrozenAbyss(ctx) {
     }
 
     const dStats = calcStats();
-    const dangerMult = 1 + (floorLab.dangerLevel - 1) * 0.1;
+    // 필드 몬스터 티어(T1~T12) 공격력·방어력 100% 동일 적용 (임의 배율 증폭 없음)
+    const dangerMult = 1.0;
     for (const m of currentRoom.monsters) {
       if (m.knockX || m.knockY) {
         m.knockX *= Math.pow(0.0005, dt);

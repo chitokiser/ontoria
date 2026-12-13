@@ -12,7 +12,7 @@ import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.369";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.371";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -2295,7 +2295,8 @@ export function initMyWorld() {
             dragonMounted: Boolean(p.dragonMounted),
             expCurveV: Number(p.expCurveV || 0),
             missionState: state.missionState || null,
-            castleWarehouse: ensureCastleWarehouse(p)
+            castleWarehouse: ensureCastleWarehouse(p),
+            abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 }
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2366,7 +2367,14 @@ export function initMyWorld() {
             gears: Array.isArray(extra.castleWarehouse.gears) ? extra.castleWarehouse.gears : [],
             consumables: (extra.castleWarehouse.consumables && typeof extra.castleWarehouse.consumables === "object") ? extra.castleWarehouse.consumables : {}
           }
-        : { gears: [], consumables: {} }
+        : { gears: [], consumables: {} },
+      abyssMaterials: (extra.abyssMaterials && typeof extra.abyssMaterials === "object")
+        ? {
+            iceCrystal: Math.max(0, Math.floor(Number(extra.abyssMaterials.iceCrystal || 0))),
+            frozenSoul: Math.max(0, Math.floor(Number(extra.abyssMaterials.frozenSoul || 0))),
+            abyssHeart: Math.max(0, Math.floor(Number(extra.abyssMaterials.abyssHeart || 0)))
+          }
+        : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 }
     };
   }
 
