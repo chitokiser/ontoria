@@ -526,3 +526,231 @@ body.tower-interior-mode #lootPickBtn {
   .fa-boss-bar { top: 114px; }
   .fa-hint-bar { display: none; }
 }
+
+/* ---------- 6. PRISON ABYSS Poker Card HUD, Pot Pill, Tools & Fate Modal (v0.360) ---------- */
+.fa-pot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(46, 32, 10, 0.94), rgba(16, 12, 8, 0.96));
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  font-size: 11px;
+  color: #fde68a;
+}
+.fa-pot-pill b {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  color: #fef08a;
+}
+.fa-pot-pill small {
+  font-size: 9.5px;
+  color: #7dd3fc;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  padding-left: 7px;
+}
+
+.fa-card-tray {
+  position: fixed;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 955;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(8, 16, 32, 0.92);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+}
+.fa-ct-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-right: 6px;
+  margin-right: 2px;
+  border-right: 1px solid rgba(125, 211, 252, 0.25);
+  font-size: 9.5px;
+  color: #93c5fd;
+  line-height: 1.2;
+}
+.fa-ct-meta b {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: #fde047;
+}
+
+.fa-pcard {
+  width: 34px;
+  height: 46px;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: "JetBrains Mono", monospace;
+  line-height: 1.05;
+  background: linear-gradient(160deg, #ffffff, #e2e8f0);
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+.fa-pcard.red { color: #e11d48; }
+.fa-pcard.blk { color: #0f172a; }
+.fa-pcard b { font-size: 13px; font-weight: 900; }
+.fa-pcard span { font-size: 13px; }
+.fa-pcard.back {
+  background: linear-gradient(150deg, #1e3a5f, #0f172a);
+  border-color: rgba(125, 211, 252, 0.65);
+  color: #7dd3fc;
+  font-weight: 900;
+}
+
+.fa-tools-bar {
+  position: fixed;
+  top: 204px;
+  right: 12px;
+  z-index: 955;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fa-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 96px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(12, 24, 46, 0.92);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.fa-tool-btn:hover { border-color: #fde047; }
+.fa-tool-btn b { color: #fde047; font-family: "JetBrains Mono", monospace; }
+
+.fa-jackpot-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 11px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.45), rgba(30, 27, 75, 0.72));
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  font-size: 11.5px;
+  color: #fde68a;
+}
+.fa-jackpot-banner strong {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 15px;
+  color: #fef08a;
+}
+
+/* Final Boss Poker Showdown Modal */
+.fa-poker-card {
+  max-width: 520px !important;
+  border-color: rgba(250, 204, 21, 0.72) !important;
+  background: linear-gradient(160deg, #0b162a, #171230) !important;
+}
+.fa-poker-head { text-align: center; margin-bottom: 10px; }
+.fa-poker-tag {
+  font-family: "Orbitron", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #7dd3fc;
+}
+.fa-poker-head h3 {
+  margin: 4px 0 0 !important;
+  padding-right: 0 !important;
+  color: #fef08a !important;
+  font-size: 1.15rem !important;
+}
+.fa-poker-pot-box {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.fa-poker-pot-box > div {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(6, 12, 26, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  text-align: center;
+}
+.fa-poker-pot-box span { display: block; font-size: 9.5px; color: #94a3b8; }
+.fa-poker-pot-box b { font-size: 11.5px; color: #fde047; font-family: "JetBrains Mono", monospace; }
+.fa-poker-section { margin-bottom: 10px; }
+.fa-ps-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-bottom: 6px;
+}
+.fa-ps-lbl b { color: #fde047; margin-left: 4px; }
+.fa-ps-lbl small { color: #94a3b8; font-weight: 600; }
+.fa-card-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fa-poker-card .fa-pcard {
+  width: 44px;
+  height: 60px;
+  border-radius: 8px;
+}
+.fa-poker-card .fa-pcard b { font-size: 16px; }
+.fa-poker-card .fa-pcard span { font-size: 16px; }
+
+.fa-fate-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-top: 10px;
+}
+.fa-fate-btn {
+  padding: 10px 12px;
+  border-radius: 11px;
+  text-align: left;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.fa-fate-btn:active { transform: scale(0.98); }
+.fa-fate-btn strong { display: block; font-size: 13px; font-weight: 900; margin-bottom: 2px; }
+.fa-fate-btn small { display: block; font-size: 11px; opacity: 0.9; }
+.fa-fate-btn.fate-safe { background: rgba(14, 116, 144, 0.35); border-color: #38bdf8; color: #e0f2fe; }
+.fa-fate-btn.fate-poker { background: linear-gradient(135deg, rgba(180, 83, 9, 0.85), rgba(159, 18, 57, 0.85)); border-color: #fde047; color: #fef9c3; }
+.fa-fate-btn.fate-bank { background: rgba(88, 28, 135, 0.45); border-color: #c084fc; color: #f3e8ff; }
+
+.fa-poker-result {
+  padding: 10px 12px;
+  border-radius: 11px;
+  text-align: center;
+  margin-top: 8px;
+}
+.fa-poker-result strong { display: block; font-size: 14px; margin-bottom: 3px; }
+.fa-poker-result span { font-size: 11.5px; }
+.fa-poker-result.win { background: rgba(22, 163, 74, 0.32); border: 1.5px solid #4ade80; color: #dcfce7; }
+.fa-poker-result.safe { background: rgba(14, 116, 144, 0.35); border: 1.5px solid #38bdf8; color: #e0f2fe; }
+.fa-poker-result.lose { background: rgba(159, 18, 57, 0.38); border: 1.5px solid #fb7185; color: #ffe4e6; }
+
+@media (max-width: 640px) {
+  .fa-card-tray { bottom: calc(64px + env(safe-area-inset-bottom)); padding: 4px 7px; gap: 3px; }
+  .fa-pcard { width: 28px; height: 38px; }
+  .fa-pcard b, .fa-pcard span { font-size: 11px; }
+  .fa-tools-bar { top: auto; bottom: calc(114px + env(safe-area-inset-bottom)); right: 8px; flex-direction: row; }
+  .fa-tool-btn { min-width: 0; padding: 5px 8px; font-size: 10px; }
+  .fa-pot-pill small { display: none; }
+}
