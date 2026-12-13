@@ -75,9 +75,9 @@ export const ITEM_CATALOG = {
   valkyrie_spear:   { id: "valkyrie_spear",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "발키리 강철 창",   grade: "common",   atk: 75,  def: 0,  hp: 0,    mp: 0,   costGp: 0,     icon: "🔱" },
   hunter_bow:       { id: "hunter_bow",       slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "사냥꾼의 장궁 (30m)", grade: "rare",  atk: 145, def: 5,  hp: 80,   mp: 0,   costGp: 3000,  icon: "🏹" },
   silver_halberd:   { id: "silver_halberd",   slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "은빛 할버드",      grade: "rare",     atk: 165, def: 10, hp: 100,  mp: 0,   costGp: 3500,  icon: "⚔️" },
-  flame_lance:      { id: "flame_lance",      slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "화염의 룬 랜스",   grade: "epic",     atk: 310, def: 20, hp: 250,  mp: 80,  costGp: 9000,  bossDropOnly: true, icon: "🔥" },
+  flame_lance:      { id: "flame_lance",      slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "화염의 룬 랜스",   grade: "legend",   atk: 360, def: 25, hp: 320,  mp: 100, costGp: 9000,  bossDropOnly: true, armorPenPct: 50, icon: "🔥", desc: "찌르기 특화 · 방어 관통 50% · 용의 둥지 화염 수정 결계 돌파" },
   elven_longbow:    { id: "elven_longbow",    slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "엘프의 명궁 (30m)", grade: "epic",    atk: 295, def: 15, hp: 200,  mp: 60,  costGp: 9500,  bossDropOnly: true, icon: "🏹" },
-  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "드래곤 슬레이어",  grade: "legend",   atk: 540, def: 35, hp: 500,  mp: 150, costGp: 22000, bossDropOnly: true, icon: "🐉" },
+  dragon_slayer:    { id: "dragon_slayer",    slot: "weapon", weaponKind: "melee", rangeM: 2,  name: "드래곤 슬레이어",  grade: "mythic",   atk: 640, def: 45, hp: 650,  mp: 180, costGp: 22000, bossDropOnly: true, aoeSlash: true, dragonDmgMult: 3.0, icon: "🐉", desc: "광역 참격 · 용족 추가 피해 200% · 진정한 화염룡 일격 처치(S랭크)" },
   valhalla_bow:     { id: "valhalla_bow",     slot: "weapon", weaponKind: "bow",   rangeM: 30, name: "발할라 신궁 (30m)", grade: "legend",  atk: 520, def: 28, hp: 420,  mp: 140, costGp: 23000, bossDropOnly: true, icon: "🏹" },
   // Armors
   iron_mail:        { id: "iron_mail",        slot: "armor",  name: "강철 흉갑",        grade: "common",   atk: 0,   def: 22, hp: 150,  mp: 0,   costGp: 0,     icon: "🦺" },

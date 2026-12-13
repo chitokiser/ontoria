@@ -113,6 +113,13 @@ export const HUD_ICONS = {
     <ellipse cx="12" cy="5.8" rx="6.2" ry="1.8" stroke="#7dd3fc" stroke-width="1.2" stroke-opacity="0.85"/>
   `),
 
+  // 용의 둥지 (브로모 화산 & 화염룡 던전)
+  dragon_lair: svg(`
+    <path d="M3.5 20.5L9.5 7.5l2.5 2.4 2.5-2.4 6 13H3.5Z" fill="url(#mw-g-crimson)" stroke="#450a0a" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M9.5 7.5C9.5 4.8 11.2 3 12 2.2c.8.8 2.5 2.6 2.5 5.3 0 1.3-.9 2.4-2.5 2.4s-2.5-1.1-2.5-2.4Z" fill="#fde047" stroke="#f97316" stroke-width="1"/>
+    <path d="M9.8 20.5v-4.2a2.2 2.2 0 0 1 4.4 0v4.2" fill="#450a0a"/>
+  `),
+
   // 보스 레이드 (뿔 달린 드래곤/보스 해골)
   boss_raid: svg(`
     <path d="M5 6.5C3.5 9 4 12 6.5 13.5l1.5 5 4 2 4-2 1.5-5C20 12 20.5 9 19 6.5c-1.8 2-3.5 2.5-7 2.5s-5.2-.5-7-2.5Z" fill="url(#mw-g-crimson)" stroke="#2a0710" stroke-width="1.2" stroke-linejoin="round"/>

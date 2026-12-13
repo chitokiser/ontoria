@@ -1,0 +1,284 @@
+/* ==========================================================================
+   ONETORIA MyWorld — Dragon's Lair & Flame Forge (브로모 화산 12F 화염 던전)
+   ========================================================================== */
+
+/* 1. Worldmap Giant Volcano Landmark (Mount Bromo, Indonesia) */
+.dl-landmark-wrap { background: transparent !important; border: 0 !important; }
+.dl-landmark {
+  position: relative; width: 168px; height: 218px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  cursor: pointer; user-select: none; pointer-events: auto;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.72));
+  transition: transform 0.22s ease;
+}
+.dl-landmark:hover { transform: translateY(-4px) scale(1.04); }
+.dl-landmark-halo {
+  position: absolute; bottom: 26px; left: 50%; width: 158px; height: 54px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(249, 115, 22, 0.55) 0%, rgba(220, 38, 38, 0.25) 48%, rgba(0, 0, 0, 0) 76%);
+  border-radius: 50%; pointer-events: none;
+  animation: dlLavaPulse 2.8s ease-in-out infinite;
+}
+.dl-landmark-img {
+  position: relative; z-index: 2; width: 162px; height: auto;
+  object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(249, 115, 22, 0.52));
+}
+.dl-peak-smoke {
+  position: absolute; top: -6px; left: 50%; width: 120px; height: 96px;
+  transform: translateX(-50%); z-index: 3; pointer-events: none; overflow: visible;
+}
+.dl-smoke-wisp {
+  position: absolute; bottom: 18px; left: 50%;
+  width: 34px; height: 34px; margin-left: -17px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.52) 0%, rgba(71, 85, 105, 0.24) 55%, rgba(0, 0, 0, 0) 75%);
+  animation: dlSmokeRise 4.2s ease-out infinite;
+}
+.dl-smoke-wisp.w2 { width: 42px; height: 42px; margin-left: -28px; animation-delay: -1.4s; animation-duration: 4.8s; }
+.dl-smoke-wisp.w3 { width: 28px; height: 28px; margin-left: 2px; animation-delay: -2.7s; animation-duration: 3.9s; }
+.dl-ember-p {
+  position: absolute; bottom: 24px; left: calc(50% + var(--dx, 0px));
+  width: var(--sz, 3.5px); height: var(--sz, 3.5px); border-radius: 50%;
+  background: #fde047; box-shadow: 0 0 8px #f97316, 0 0 14px #ef4444;
+  animation: dlEmberRise var(--dur, 2.8s) ease-out infinite;
+  animation-delay: var(--del, 0s);
+}
+.dl-landmark-plate {
+  position: relative; z-index: 4; margin-top: -12px;
+  padding: 5px 11px 6px; border-radius: 10px; text-align: center;
+  background: linear-gradient(180deg, rgba(28, 12, 10, 0.94), rgba(15, 7, 8, 0.96));
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(249, 115, 22, 0.18);
+  white-space: nowrap;
+}
+.dl-lp-region {
+  display: block; font-size: 9px; font-weight: 800; letter-spacing: 0.6px;
+  color: #fdba74; text-transform: uppercase;
+}
+.dl-landmark-plate strong {
+  display: block; font-size: 12px; font-weight: 900; color: #fff7ed;
+  text-shadow: 0 0 10px rgba(249, 115, 22, 0.8);
+}
+.dl-landmark-plate small { display: block; font-size: 9.5px; color: #fca5a5; font-weight: 700; }
+
+@keyframes dlLavaPulse {
+  0%, 100% { transform: translateX(-50%) scale(0.95); opacity: 0.72; }
+  50% { transform: translateX(-50%) scale(1.08); opacity: 1; }
+}
+@keyframes dlSmokeRise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.65; }
+  100% { transform: translateY(-68px) translateX(12px) scale(1.9); opacity: 0; }
+}
+@keyframes dlEmberRise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-82px) translateX(8px) scale(0.35); opacity: 0; }
+}
+
+/* 2. Fullscreen Indoor Stage (#dragonLairStage) */
+#dragonLairStage {
+  position: fixed; inset: 0; z-index: 3400; display: none;
+  background: radial-gradient(circle at 50% 40%, #2a120d 0%, #120706 72%, #070303 100%);
+  font-family: 'Noto Sans KR', system-ui, sans-serif; color: #fff7ed;
+  overflow: hidden;
+}
+#dragonLairStage.active { display: block; }
+#dragonLairCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+/* Top HUD */
+.dl-top-hud {
+  position: absolute; top: 12px; left: 12px; right: 12px; z-index: 12;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  pointer-events: none;
+}
+.dl-floor-badge {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(30, 13, 10, 0.92), rgba(15, 7, 8, 0.94));
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.dl-floor-code {
+  min-width: 44px; height: 44px; border-radius: 11px;
+  display: grid; place-items: center; font-size: 16px; font-weight: 900;
+  background: linear-gradient(135deg, #f97316, #dc2626); color: #fff;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.55);
+}
+.dl-floor-meta strong { display: block; font-size: 14px; font-weight: 900; color: #ffedd5; }
+.dl-floor-meta small { display: block; font-size: 11px; color: #fdba74; margin-top: 2px; }
+
+.dl-top-actions {
+  pointer-events: auto; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end;
+}
+.dl-stat-pill {
+  display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 11px;
+  background: rgba(20, 10, 10, 0.9); border: 1px solid rgba(251, 146, 60, 0.42);
+  font-size: 12px; font-weight: 800; color: #ffedd5;
+}
+.dl-stat-pill img { width: 20px; height: 20px; object-fit: contain; }
+.dl-btn {
+  border: 1px solid rgba(251, 146, 60, 0.55); border-radius: 10px;
+  padding: 7px 12px; font-size: 12px; font-weight: 800; color: #fff7ed;
+  background: linear-gradient(180deg, rgba(154, 52, 18, 0.9), rgba(124, 45, 18, 0.95));
+  cursor: pointer; transition: transform 0.14s, filter 0.14s;
+}
+.dl-btn:hover { filter: brightness(1.14); transform: translateY(-1px); }
+.dl-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; transform: none; }
+.dl-btn-gold {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: linear-gradient(180deg, #d97706, #b45309);
+}
+.dl-btn-cyan {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: linear-gradient(180deg, #0369a1, #075985);
+}
+.dl-btn-exit {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.92), rgba(127, 29, 29, 0.96));
+}
+
+/* Rainbow 7-Egg Tray */
+.dl-egg-tray {
+  position: absolute; top: 76px; left: 12px; z-index: 12;
+  display: flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 12px;
+  background: rgba(18, 8, 8, 0.88); border: 1px solid rgba(251, 146, 60, 0.36);
+}
+.dl-egg-slot {
+  display: flex; flex-direction: column; align-items: center; min-width: 38px;
+  padding: 3px 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08); font-size: 10px; font-weight: 800;
+}
+.dl-egg-slot.has { border-color: rgba(250, 204, 21, 0.65); background: rgba(251, 146, 60, 0.16); }
+.dl-egg-slot img { width: 24px; height: 24px; object-fit: contain; }
+.dl-egg-slot span { color: #fde68a; line-height: 1.1; margin-top: 1px; }
+
+/* Right Floor Selector & Quick Actions */
+.dl-side-panel {
+  position: absolute; top: 76px; right: 12px; z-index: 12;
+  width: 216px; padding: 10px; border-radius: 13px;
+  background: rgba(18, 8, 8, 0.88); border: 1px solid rgba(251, 146, 60, 0.36);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.dl-side-title { font-size: 11px; font-weight: 900; color: #fdba74; display: flex; justify-content: space-between; }
+.dl-floor-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.dl-fl-btn {
+  padding: 5px 0; border-radius: 7px; font-size: 11px; font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1; cursor: pointer;
+}
+.dl-fl-btn.unlocked { color: #ffedd5; border-color: rgba(251, 146, 60, 0.48); background: rgba(194, 65, 12, 0.25); }
+.dl-fl-btn.current { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; border-color: #fde047; }
+.dl-fl-btn.cleared::after { content: "✓"; font-size: 9px; margin-left: 2px; color: #86efac; }
+.dl-fl-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+
+.dl-mission-box {
+  padding: 8px 9px; border-radius: 9px; background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(251, 146, 60, 0.24); font-size: 11px; line-height: 1.45; color: #fed7aa;
+}
+.dl-mission-box b { color: #fde047; }
+
+/* Boss HP Bar */
+.dl-boss-bar {
+  position: absolute; top: 76px; left: 50%; transform: translateX(-50%); z-index: 12;
+  width: min(420px, 52vw); padding: 8px 12px; border-radius: 12px;
+  background: rgba(24, 6, 6, 0.92); border: 1px solid rgba(239, 68, 68, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.dl-boss-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: #fecaca; margin-bottom: 5px; }
+.dl-boss-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.dl-boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f97316, #facc15); transition: width 0.18s; }
+
+/* Bottom Hint / Skill Bar Spacer */
+.dl-hint-bar {
+  position: absolute; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 11;
+  padding: 6px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+  background: rgba(15, 6, 6, 0.84); border: 1px solid rgba(251, 146, 60, 0.4); color: #fed7aa;
+  white-space: nowrap; pointer-events: none;
+}
+
+/* 3. Modals (Entry / Puzzle / Vargas / Kain / Barrier Ending) */
+.dl-modal-backdrop {
+  position: fixed; inset: 0; z-index: 4200; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(5, 2, 2, 0.78); backdrop-filter: blur(6px);
+  font-family: 'Noto Sans KR', system-ui, sans-serif; color: #fff7ed;
+}
+.dl-modal-backdrop.open { display: flex; }
+.dl-modal {
+  width: min(740px, 95vw); max-height: 88vh; overflow-y: auto;
+  border-radius: 18px; padding: 20px 22px;
+  background: linear-gradient(180deg, #210e0a 0%, #130706 100%);
+  border: 1px solid rgba(251, 146, 60, 0.58);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), inset 0 0 28px rgba(249, 115, 22, 0.12);
+}
+.dl-modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 12px; border-bottom: 1px solid rgba(251, 146, 60, 0.25); margin-bottom: 14px;
+}
+.dl-modal-head h3 { margin: 0; font-size: 18px; font-weight: 900; color: #ffedd5; }
+.dl-close-btn {
+  width: 32px; height: 32px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 16px; cursor: pointer;
+}
+.dl-npc-hero {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(251, 146, 60, 0.28);
+  margin-bottom: 14px;
+}
+.dl-npc-hero img { width: 96px; height: 96px; object-fit: contain; flex-shrink: 0; }
+.dl-npc-quote { font-size: 13px; line-height: 1.55; color: #ffedd5; margin: 4px 0 0; }
+
+.dl-egg-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.dl-egg-card {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.dl-egg-card img { width: 42px; height: 42px; object-fit: contain; }
+.dl-egg-card-info { flex: 1; min-width: 0; }
+.dl-egg-card-info strong { display: block; font-size: 12.5px; color: #fff7ed; }
+.dl-egg-card-info small { display: block; font-size: 11px; color: #fdba74; }
+
+.dl-weapon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.dl-weapon-card {
+  padding: 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px;
+  background: linear-gradient(160deg, rgba(45, 16, 10, 0.9), rgba(22, 9, 8, 0.95));
+  border: 1px solid rgba(251, 146, 60, 0.5);
+}
+.dl-weapon-card.mythic { border-color: rgba(250, 204, 21, 0.78); box-shadow: 0 0 22px rgba(245, 158, 11, 0.22); }
+.dl-weapon-top { display: flex; align-items: center; gap: 12px; }
+.dl-weapon-top img { width: 72px; height: 72px; object-fit: contain; }
+.dl-weapon-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.dl-tag {
+  font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  background: rgba(249, 115, 22, 0.2); border: 1px solid rgba(251, 146, 60, 0.5); color: #fed7aa;
+}
+.dl-tag.gold { background: rgba(234, 179, 8, 0.22); border-color: rgba(250, 204, 21, 0.65); color: #fef08a; }
+
+/* Puzzle Interactive Controls */
+.dl-puzzle-box {
+  padding: 16px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(251, 146, 60, 0.35);
+  margin-bottom: 14px;
+}
+.dl-rune-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.dl-rune-btn {
+  min-width: 66px; height: 66px; border-radius: 14px; font-size: 24px; font-weight: 900;
+  border: 2px solid rgba(251, 146, 60, 0.55); background: rgba(124, 45, 18, 0.45);
+  color: #fef08a; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s;
+}
+.dl-rune-btn:hover { transform: scale(1.06); box-shadow: 0 0 16px rgba(249, 115, 22, 0.65); }
+.dl-rune-btn.active { background: #ea580c; border-color: #fde047; color: #fff; }
+.dl-gauge-track { height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); position: relative; overflow: hidden; margin: 10px 0; }
+.dl-gauge-zone { position: absolute; top: 0; bottom: 0; background: rgba(74, 222, 128, 0.38); border-left: 2px solid #4ade80; border-right: 2px solid #4ade80; }
+.dl-gauge-fill { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, #38bdf8, #f97316, #ef4444); transition: width 0.2s; }
+.dl-tip-list {
+  margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(250, 204, 21, 0.08); border: 1px solid rgba(250, 204, 21, 0.3);
+  font-size: 12px; line-height: 1.55; color: #fef08a;
+}
+
+@media (max-width: 820px) {
+  .dl-side-panel { width: 176px; top: auto; bottom: 118px; }
+  .dl-egg-tray { flex-wrap: wrap; max-width: 62vw; }
+}

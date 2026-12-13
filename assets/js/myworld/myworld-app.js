@@ -13,6 +13,7 @@ import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
+import { initDragonLair } from "./dragon-lair.js?v=0.388";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.379";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
@@ -5054,7 +5055,7 @@ export function initMyWorld() {
   }
 
   function hurtPlayer(rawDmg, sourceLabel, meta = null) {
-    if (frozenAbyssApi?.isActive()) return;
+    if (frozenAbyssApi?.isActive() || dragonLairApi?.isActive()) return;
     if (!state.player || state.isDead) return;
     if (Date.now() < (state.reviveShieldUntil || 0)) return; // 부활 직후 5초 무적 보호막!
     const isNightclubPvpHit = (meta?.category === "pvp" || meta?.isClubMonster) && isInNightclubZone(state.pos.lat, state.pos.lng, 12);
@@ -7620,6 +7621,58 @@ export function initMyWorld() {
     }
   } catch (e) { console.warn("frozen abyss init failed", e); }
 
+  // 🌋 Dragon's Lair & Flame Forge (브로모 화산 12F 방탈출 화염 던전 · v0.388)
+  var dragonLairApi = null;
+  try {
+    dragonLairApi = initDragonLair({
+      state,
+      map,
+      L,
+      SKILLS,
+      CLASS_SKILLS,
+      skillMpCost,
+      ITEM_CATALOG,
+      MONSTER_TEMPLATES,
+      getEquippedWeaponMeta,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      gainExp: (amt) => gainExp(state.player, amt),
+      creditGp: (amt, reason, memo) => creditGp(amt, reason, memo),
+      spendMagicStoneViaCloud,
+      syncProfileToSupabase: () => syncProfileToSupabase(),
+      trackMissionProgress: (kind, cnt) => { try { trackMissionProgress(kind, cnt); } catch (_) {} },
+      addCombatLog: (entry) => { try { addCombatLog(entry); } catch (_) {} },
+      updateHUD,
+      saveLocal,
+      showBanner,
+      SFX,
+      playTone,
+      distMeters,
+      getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
+      getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
+      onWarpToGate: (lat, lng, lookLat, lookLng) => {
+        frozenAbyssApi?.clearGateLeash?.();
+        state.pos.lat = lat;
+        state.pos.lng = lng;
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([lat, lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(lat, lng);
+        try { map.setView([lookLat ?? lat, lookLng ?? lng], 16, { animate: true }); } catch (_) {}
+      }
+    });
+    const dlBtn = $("openDragonLairBtn");
+    if (dlBtn) {
+      dlBtn.addEventListener("click", () => {
+        document.querySelectorAll(".tool-tray.open").forEach((t) => t.classList.remove("open"));
+        document.querySelectorAll(".tool-group-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+        dragonLairApi?.openEntryModal();
+      });
+    }
+  } catch (e) { console.warn("dragon lair init failed", e); }
+
   // 🚂 중세 복고풍 증기 기관차 정기 이벤트 (steam-train.js · v0.363)
   var steamTrainApi = null;
   try {
@@ -7639,7 +7692,7 @@ export function initMyWorld() {
       spawnBurst,
       hurtPlayer,
       isSoundOn: () => soundOn,
-      isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.())
+      isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.())
     });
   } catch (e) { console.warn("steam train init failed", e); }
 
@@ -7754,7 +7807,7 @@ export function initMyWorld() {
       state,
       map,
       SFX,
-      isReady: () => Boolean(gameStarted && state.player?.created && !dupSessionBlocked && !frozenAbyssApi?.isActive()),
+      isReady: () => Boolean(gameStarted && state.player?.created && !dupSessionBlocked && !frozenAbyssApi?.isActive() && !dragonLairApi?.isActive()),
       distMeters,
       calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
       showBanner,
@@ -9206,9 +9259,10 @@ export function initMyWorld() {
   }
 
   map.on("click", (e) => {
-    if (frozenAbyssApi?.isActive()) return;
+    if (frozenAbyssApi?.isActive() || dragonLairApi?.isActive()) return;
     if (dupSessionBlocked || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     if (frozenAbyssApi && !frozenAbyssApi.checkOutdoorMoveAllowed(e.latlng.lat, e.latlng.lng)) return;
+    if (dragonLairApi && !dragonLairApi.checkOutdoorMoveAllowed(e.latlng.lat, e.latlng.lng)) return;
     if (state.placementMode) {
       placeStructureAt(e.latlng.lat, e.latlng.lng);
       return;
@@ -9331,6 +9385,10 @@ export function initMyWorld() {
   function castSkill(skillId) {
     if (frozenAbyssApi?.isActive()) {
       frozenAbyssApi.castSkill(skillId);
+      return;
+    }
+    if (dragonLairApi?.isActive()) {
+      dragonLairApi.castSkill(skillId);
       return;
     }
     const sk = SKILLS[skillId];
@@ -9481,7 +9539,7 @@ export function initMyWorld() {
     if (state.player?.created && (groundLoot.length || state.pendingLootPick) && (Date.now() % 450) < 95) {
       try { groundLootTick(); } catch (_) {}
     }
-    if (state.player?.created && !frozenAbyssApi?.isActive?.()) {
+    if (state.player?.created && !frozenAbyssApi?.isActive?.() && !dragonLairApi?.isActive?.()) {
       try { oceanVoyageApi?.tick?.(0.09); } catch (_) {}
     }
     if (walkState && state.player?.created) {
@@ -16146,7 +16204,7 @@ export function initMyWorld() {
     saveLocal();
   }
   const warpCapitalBtn = $("warpCapitalBtn");
-  if (warpCapitalBtn) warpCapitalBtn.onclick = () => { frozenAbyssApi?.clearGateLeash?.(); closeRightToolTrays(); warpToMyCapital(); };
+  if (warpCapitalBtn) warpCapitalBtn.onclick = () => { frozenAbyssApi?.clearGateLeash?.(); dragonLairApi?.clearGateLeash?.(); closeRightToolTrays(); warpToMyCapital(); };
   document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
