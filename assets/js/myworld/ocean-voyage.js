@@ -160,12 +160,18 @@ export function initOceanVoyage(ctx) {
     return { hp: Math.round(5200 * mult), atk: Math.round(310 * Math.pow(1.42, t - 1)), def: Math.round(80 * Math.pow(1.48, t - 1)), exp: Math.round(160 * Math.pow(1.38, t - 1)), gold: Math.round(120 * Math.pow(1.4, t - 1)) };
   }
 
+  function isMyHarbor(s) {
+    if (!s || s.type !== "HARBOR") return false;
+    if (s.ownerId === state.userId || s.ownerId === "local_player") return true;
+    return Boolean(s.tileKey && state.territories?.[s.tileKey]?.ownerId === state.userId);
+  }
+
   function hasOwnedHarbor() {
-    return (state.structures || []).some((s) => s && s.type === "HARBOR" && s.ownerId === state.userId);
+    return (state.structures || []).some(isMyHarbor);
   }
 
   function getOwnedHarbor() {
-    return (state.structures || []).find((s) => s && s.type === "HARBOR" && s.ownerId === state.userId) || null;
+    return (state.structures || []).find(isMyHarbor) || null;
   }
 
   function isSailing() {
