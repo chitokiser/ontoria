@@ -145,6 +145,7 @@ export function initOceanVoyage(ctx) {
   let cannonRangeCircle = null;
   let lastCannonAt = 0;
   let pendingSeaTargetId = null;
+  let activeHarborId = null;
   let hudBar = null;
 
   function getFieldTierStats(tier) {
@@ -171,7 +172,17 @@ export function initOceanVoyage(ctx) {
   }
 
   function getOwnedHarbor() {
-    return (state.structures || []).find(isMyHarbor) || null;
+    const mine = (state.structures || []).filter(isMyHarbor);
+    if (!mine.length) return null;
+    if (activeHarborId) {
+      const exact = mine.find((h) => h.id === activeHarborId);
+      if (exact) return exact;
+    }
+    // 클릭한 항구가 없으면 현재 유저 위치에서 가장 가까운 내 항구 선택!
+    if (state.pos && Number.isFinite(state.pos.lat) && Number.isFinite(state.pos.lng)) {
+      mine.sort((a, b) => distMeters(state.pos.lat, state.pos.lng, a.lat, a.lng) - distMeters(state.pos.lat, state.pos.lng, b.lat, b.lng));
+    }
+    return mine[0];
   }
 
   function isSailing() {
@@ -205,8 +216,9 @@ export function initOceanVoyage(ctx) {
     return modal;
   }
 
-  function openShipyardModal() {
+  function openShipyardModal(harborStruct = null) {
     if (!state.player?.created) return showBanner?.("캐릭터 생성 후 이용할 수 있습니다.");
+    if (harborStruct && harborStruct.id) activeHarborId = harborStruct.id;
     const modal = ensureShipyardModal();
     renderShipyardModal();
     modal.classList.add("open");
@@ -380,24 +392,9 @@ export function initOceanVoyage(ctx) {
     p.mounted = false;
     p.dragonMounted = false;
     if (harbor) {
-      // 항구 인접 바다 방향(또는 항구 위치)에서 출항
-      const curTk = harbor.tileKey;
-      const parsed = parseTileKey?.(curTk);
-      let launchLat = harbor.lat, launchLng = harbor.lng;
-      if (parsed) {
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dy = -1; dy <= 1; dy++) {
-            const nb = state.territories[`${TILE_ZOOM}:${parsed.x + dx}:${parsed.y + dy}`];
-            if (nb && nb.terrainType === "SEA" && nb.bounds) {
-              launchLat = nb.bounds.centerLat;
-              launchLng = nb.bounds.centerLng;
-              break;
-            }
-          }
-        }
-      }
-      state.pos.lat = launchLat;
-      state.pos.lng = launchLng;
+      // 반드시 클릭한(또는 가장 가까운) 바로 그 항구 앞바다에서 출항! (다른 영지로 점프 금지)
+      state.pos.lat = harbor.lat;
+      state.pos.lng = harbor.lng;
       state.pos.targetLat = null;
       state.pos.targetLng = null;
     }
@@ -531,18 +528,23 @@ export function initOceanVoyage(ctx) {
   function spawnOceanMobsAround(lat, lng) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const center = latLngToTile(lat, lng, TILE_ZOOM);
+    const sailing = isSailing();
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const tk = `${TILE_ZOOM}:${center.x + dx}:${center.y + dy}`;
         const terr = state.territories[tk];
-        if (!terr) continue;
-        // 수심 데이터 로드 직후 물 위에 잘못 남아있던 육상 몬스터 즉시 제거!
-        try { purgeWaterStrandedLandMonsters?.(tk); } catch (_) {}
-        // 바다(SEA) 타일 및 해안(COASTAL) 타일의 깊은 바다("deep") 구역에 해양 몬스터·해적선 스폰!
-        if (terr.terrainType === "SEA") {
-          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM), false);
-        } else if (terr.terrainType === "COASTAL") {
-          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM), true);
+        const b = terr?.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM);
+        if (terr) {
+          // 수심 데이터 로드 직후 물 위에 잘못 남아있던 육상 몬스터 즉시 제거!
+          try { purgeWaterStrandedLandMonsters?.(tk); } catch (_) {}
+          if (terr.terrainType === "SEA") {
+            spawnOceanMobsForTile(tk, b, false);
+          } else if (terr.terrainType === "COASTAL") {
+            spawnOceanMobsForTile(tk, b, true);
+          }
+        } else if (sailing) {
+          // AI 영지·캐슬이 없는 순수 공해(외해) 타일에도 해양 몬스터·해적선 스폰!
+          spawnOceanMobsForTile(tk, b, false);
         }
       }
     }

@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.377";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.378";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -3126,7 +3126,62 @@ export function initMyWorld() {
     });
   }
 
+  function purgeSeaAiTerritory(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr) return;
+    // 바다 타일의 AI 수비 타워/경비병 및 육상 몬스터 전부 삭제
+    state.structures = state.structures.filter((s) => {
+      if (s.tileKey !== tileKey) return true;
+      if (terr.ownerId === null || s.isAiDefense) {
+        const ent = structMarkers.get(s.id);
+        if (ent) {
+          try { map.removeLayer(ent.marker); } catch (_) {}
+          if (ent.extraMarker) try { map.removeLayer(ent.extraMarker); } catch (_) {}
+          structMarkers.delete(s.id);
+        }
+        return false;
+      }
+      return true;
+    });
+    state.monsters = state.monsters.filter((m) => {
+      if (m.tileKey !== tileKey) return true;
+      const mk = monsterMarkers.get(m.id);
+      if (mk) try { map.removeLayer(mk); } catch (_) {}
+      monsterMarkers.delete(m.id);
+      return false;
+    });
+    // 미점령(AI) 바다 영지는 캐슬·영지 자체를 완전히 삭제!
+    if (terr.ownerId === null) {
+      const layer = tileLayers.get(tileKey);
+      if (layer) {
+        try { map.removeLayer(layer.rect); } catch (_) {}
+        if (layer.castleMarker) try { map.removeLayer(layer.castleMarker); } catch (_) {}
+        tileLayers.delete(tileKey);
+      }
+      delete state.territories[tileKey];
+    } else {
+      renderTerritoryTile(tileKey);
+    }
+  }
+
+  function purgeAllSeaAiTerritories() {
+    for (const tk of Object.keys(state.territories)) {
+      const t = state.territories[tk];
+      if (!t) continue;
+      if (t.terrainType === "SEA" && t.ownerId === null) {
+        purgeSeaAiTerritory(tk);
+      }
+    }
+  }
+
   function ensureSurroundingTerritories(centerLat, centerLng) {
+    // 기존에 바다(SEA)에 잘못 생성돼 남아있던 AI 캐슬·영지 즉시 일괄 삭제!
+    purgeAllSeaAiTerritories();
+    // ⛵ 범선 항해 중에는 바다에 AI 캐슬·영지를 절대 자동 생성하지 않음! (해양 몬스터만 스폰)
+    if (oceanVoyageApi?.isSailing?.()) {
+      try { oceanVoyageApi.spawnOceanMobsAround(centerLat, centerLng); } catch (_) {}
+      return;
+    }
     const playerTile = latLngToTile(centerLat, centerLng, TILE_ZOOM);
     const ownedList = state.userId
       ? Object.values(state.territories).filter((t) => t && t.ownerId && t.ownerId === state.userId)
@@ -3185,6 +3240,8 @@ export function initMyWorld() {
         // 초보자(보유 영지 0개) 및 관리자가 새로 생성하는 AI 영지는 T1, 일반 유저는 보유 영지 수+1 티어로 생성!
         const tier = state.isAdmin ? 1 : expectedAiTier;
         const cachedTerrain = getCachedOrDefaultTerrain(b.key);
+        // 🌊 이미 바다(SEA)로 판정된 타일에는 AI 영지/캐슬 생성 원천 차단!
+        if (cachedTerrain === "SEA") return;
         state.territories[b.key] = createTerritoryData(b, {
           ownerId: null,
           ownerName: `AI T${tier} 수비군`,
@@ -3230,7 +3287,17 @@ export function initMyWorld() {
 
       // Overpass API 수역 판별 + 실제 물 위 스폰 방지(성·타워·경비병·몬스터를 안전한 육지로 자동 보정)
       const terr = state.territories[b.key];
+      if (!terr) return;
       classifyTileTerrain(b, (detected) => {
+        if (detected === "SEA") {
+          if (terr) terr.terrainType = "SEA";
+          if (terr && terr.ownerId === null) {
+            // 바다로 판명된 AI 영지/캐슬/타워/육상 몬스터 즉시 완전 삭제!
+            purgeSeaAiTerritory(b.key);
+            saveLocal();
+            return;
+          }
+        }
         // v0.312: 잘못 "바다"로 판정돼 자동 생성된 인공 섬(반경 175m)은 바다가 아니면 치운다
         if (terr && detected !== "SEA" && terr.waterIsland?.radiusM === 175) {
           delete terr.waterIsland;
@@ -3258,9 +3325,9 @@ export function initMyWorld() {
     const activeKeys = getActiveTileKeys();
     cullInactiveMapEntities(activeKeys, playerTile.key);
 
-    // 현재 진입한 미점령 AI 영지에는 기본 수비 타워/경비병 및 몬스터를 지연 스폰 (Lazy Spawn)
+    // 현재 진입한 미점령 AI 영지에는 기본 수비 타워/경비병 및 몬스터를 지연 스폰 (Lazy Spawn · 바다 제외!)
     const curTerr = state.territories[playerTile.key];
-    if (curTerr && curTerr.ownerId === null) {
+    if (curTerr && curTerr.ownerId === null && curTerr.terrainType !== "SEA") {
       seedAiCastleDefenses(state, curTerr, [], ownedCount);
     }
     ensureTileMonsters(playerTile.key);
@@ -4717,7 +4784,7 @@ export function initMyWorld() {
     if (openShipyardBtn) {
       openShipyardBtn.onclick = () => {
         $("structDetailModal")?.classList.remove("open");
-        oceanVoyageApi?.openShipyardModal?.();
+        oceanVoyageApi?.openShipyardModal?.(s);
       };
     }
     const openRaidFromCathedralBtn = $("openRaidFromCathedralBtn");
