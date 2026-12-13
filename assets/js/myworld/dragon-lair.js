@@ -64,34 +64,37 @@ const FLOOR_CONFIGS = [
 ];
 
 const FALLBACK_TIER_STATS = {
-  1:  { hp: 180,     atk: 16,   def: 4,   exp: 42,    gold: 60 },
-  2:  { hp: 420,     atk: 30,   def: 9,   exp: 90,    gold: 110 },
-  3:  { hp: 920,     atk: 54,   def: 16,  exp: 185,   gold: 200 },
-  4:  { hp: 1900,    atk: 92,   def: 28,  exp: 340,   gold: 350 },
-  5:  { hp: 3800,    atk: 150,  def: 46,  exp: 620,   gold: 600 },
-  6:  { hp: 7600,    atk: 245,  def: 76,  exp: 1150,  gold: 1050 },
-  7:  { hp: 15000,   atk: 390,  def: 120, exp: 2100,  gold: 1800 },
-  8:  { hp: 30000,   atk: 620,  def: 190, exp: 3800,  gold: 3200 },
-  9:  { hp: 60000,   atk: 980,  def: 300, exp: 6800,  gold: 5600 },
-  10: { hp: 120000,  atk: 1550, def: 480, exp: 12000, gold: 9800 },
-  11: { hp: 240000,  atk: 2450, def: 760, exp: 22000, gold: 17000 },
-  12: { hp: 480000,  atk: 3800, def: 1200, exp: 42000, gold: 32000 }
+  1:  { hp: 5136,   atk: 305,  def: 80,   exp: 155,  gold: 100 },
+  2:  { hp: 10448,  atk: 490,  def: 152,  exp: 247,  gold: 170 },
+  3:  { hp: 19400,  atk: 766,  def: 268,  exp: 360,  gold: 255 },
+  4:  { hp: 31800,  atk: 1100, def: 409,  exp: 510,  gold: 370 },
+  5:  { hp: 50250,  atk: 1540, def: 584,  exp: 700,  gold: 520 },
+  6:  { hp: 77600,  atk: 2138, def: 823,  exp: 920,  gold: 700 },
+  7:  { hp: 118500, atk: 2868, def: 1123, exp: 1200, gold: 940 },
+  8:  { hp: 172800, atk: 3742, def: 1498, exp: 1520, gold: 1240 },
+  9:  { hp: 251571, atk: 4817, def: 1971, exp: 1900, gold: 1580 },
+  10: { hp: 332400, atk: 5726, def: 2380, exp: 2350, gold: 1960 },
+  11: { hp: 474000, atk: 7174, def: 3016, exp: 3200, gold: 2650 },
+  12: { hp: 636750, atk: 8780, def: 3698, exp: 4500, gold: 3700 }
 };
 
+// 필드 MONSTER_TEMPLATES(객체)에서 해당 티어(T1~T12)의 정확한 평균 HP·ATK·DEF·EXP·Gold 추출 (프리즌 어비스와 100% 동일)
 function getFieldTierStats(MONSTER_TEMPLATES, tier) {
-  const t = Math.max(1, Math.min(12, Number(tier) || 1));
-  if (Array.isArray(MONSTER_TEMPLATES) && MONSTER_TEMPLATES.length) {
-    const matches = MONSTER_TEMPLATES.filter((m) => Number(m.tier) === t);
-    if (matches.length) {
-      const avg = (k) => Math.round(matches.reduce((s, m) => s + (Number(m[k]) || 0), 0) / matches.length);
+  const t = Math.max(1, Math.min(12, Math.round(Number(tier) || 1)));
+  if (MONSTER_TEMPLATES && typeof MONSTER_TEMPLATES === "object") {
+    const allTier = Object.values(MONSTER_TEMPLATES).filter((m) => m && Number(m.tier) === t);
+    const nonBoss = allTier.filter((m) => !m.isBoss);
+    const list = nonBoss.length > 0 ? nonBoss : allTier;
+    if (list.length > 0) {
+      const avg = (k) => Math.round(list.reduce((s, m) => s + (Number(m[k]) || 0), 0) / list.length);
       return {
         tier: t,
-        hp: Math.max(120, avg("hp")),
-        atk: Math.max(10, avg("atk")),
-        def: Math.max(2, avg("def")),
-        exp: Math.max(30, avg("exp")),
-        gold: Math.max(40, avg("gold") || avg("gp") || FALLBACK_TIER_STATS[t].gold),
-        sampleSprite: matches[0]?.sprite || matches[0]?.img || null
+        hp: avg("hp") || FALLBACK_TIER_STATS[t].hp,
+        atk: avg("atk") || FALLBACK_TIER_STATS[t].atk,
+        def: avg("def") || FALLBACK_TIER_STATS[t].def,
+        exp: avg("exp") || FALLBACK_TIER_STATS[t].exp,
+        gold: avg("gold") || avg("gp") || FALLBACK_TIER_STATS[t].gold,
+        sampleSprite: list[0]?.sprite || list[0]?.img || null
       };
     }
   }
@@ -109,10 +112,18 @@ export function initDragonLair(ctx) {
     getPlayerSpriteUrl, getPlayerAnimUrl, onWarpToGate
   } = ctx;
 
-  let mode = "outdoor"; // "outdoor" | "dragon_lair_interior"
+  let mode = "overworld"; // "overworld" | "tower_interior" (완전 독립 실내 던전 모드)
   let landmarkMarker = null;
   let gateLeashActive = false;
   let gateLeashCircle = null;
+
+  // 실내 층 기둥(장애물 충돌 판정용)
+  const ROOM_PILLARS = [
+    { x: 255, y: 215, r: 28 },
+    { x: 845, y: 215, r: 28 },
+    { x: 255, y: 475, r: 28 },
+    { x: 845, y: 475, r: 28 }
+  ];
 
   // Image cache
   const imgCache = new Map();
@@ -390,9 +401,8 @@ export function initDragonLair(ctx) {
       return;
     }
     ensureDom();
-    mode = "dragon_lair_interior";
-    const mapEl = document.getElementById("map");
-    if (mapEl) mapEl.style.visibility = "hidden";
+    mode = "tower_interior";
+    document.body.classList.add("tower-interior-mode");
     const stage = document.getElementById("dragonLairStage");
     stage.classList.add("active");
     loadFloor(0);
@@ -401,16 +411,15 @@ export function initDragonLair(ctx) {
       rafId = requestAnimationFrame(loop);
     }
     playTone?.(220, 0.14, "sawtooth", 0.08);
-    showBanner("🌋 브로모 화산 [용의 둥지와 불의 무기 제작소]에 입장했습니다!", 2800);
+    showBanner("🌋 브로모 화산 [용의 둥지와 불의 무기 제작소] 실내 던전에 입장했습니다!", 2800);
   }
 
   function exitLair() {
-    mode = "outdoor";
+    mode = "overworld";
     closeModal();
+    document.body.classList.remove("tower-interior-mode");
     const stage = document.getElementById("dragonLairStage");
     if (stage) stage.classList.remove("active");
-    const mapEl = document.getElementById("map");
-    if (mapEl) mapEl.style.visibility = "visible";
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     warpToBromoGate();
     updateHUD?.();
@@ -440,8 +449,8 @@ export function initDragonLair(ctx) {
       cluesRequired = cfg.isFinalBoss ? 1 : Math.min(3, cfg.mobCount);
       for (let i = 0; i < cfg.mobCount; i++) {
         const isBoss = Boolean(cfg.isFinalBoss || (cfg.isZoneBoss && i === 0));
-        const multHp = cfg.isFinalBoss ? 1.8 : isBoss ? 1.45 : 1.0;
-        const multAtk = cfg.isFinalBoss ? 1.25 : isBoss ? 1.15 : 1.0;
+        // 필드 몬스터 티어 시스템(T1~T12)의 HP·ATK·DEF 100% 동일 동기화 (보스만 HP 배율)
+        const multHp = cfg.isFinalBoss ? 1.8 : isBoss ? 1.4 : 1.0;
         const angle = (Math.PI * 2 * i) / Math.max(1, cfg.mobCount);
         const mx = cfg.isFinalBoss ? ROOM_W / 2 : ROOM_W / 2 + Math.cos(angle) * (170 + (i % 2) * 85);
         const my = cfg.isFinalBoss ? 245 : 275 + Math.sin(angle) * 110;
@@ -454,10 +463,10 @@ export function initDragonLair(ctx) {
           x: mx, y: my,
           hp: Math.round(base.hp * multHp),
           maxHp: Math.round(base.hp * multHp),
-          atk: Math.round(base.atk * multAtk),
-          def: base.def,
-          exp: Math.round(base.exp * (isBoss ? 2.2 : 1.15)),
-          gold: Math.round(base.gold * (isBoss ? 2.5 : 1.2)),
+          atk: Math.round(base.atk),
+          def: Math.round(base.def),
+          exp: Math.round(base.exp * (isBoss ? 2.0 : 1.0)),
+          gold: Math.round(base.gold * (isBoss ? 2.2 : 1.0)),
           eggDrops: cfg.eggDrops,
           spriteUrl: base.sampleSprite,
           atkCd: 0,
@@ -969,24 +978,35 @@ export function initDragonLair(ctx) {
   }
 
   // ---------- 8. NPC 2: 마정석 상인 카인 (불의 무기 제작소) ----------
+  function getEquippedWeaponId() {
+    if (typeof getEquippedWeaponMeta === "function") {
+      const m = getEquippedWeaponMeta(state.player);
+      if (m?.id) return m.id;
+    }
+    const wVal = state.player?.equipment?.weapon;
+    if (!wVal) return "";
+    if (typeof wVal === "string") {
+      const found = (state.player?.inventory || []).find((it) => it && it.uid === wVal);
+      return found?.itemId || found?.id || "";
+    }
+    return wVal.itemId || wVal.id || "";
+  }
+
   function hasWeapon(itemId) {
     if (!state.player) return false;
-    if (state.player.equipment?.weapon?.id === itemId) return true;
-    return Array.isArray(state.player.inventory) && state.player.inventory.some((it) => it && it.id === itemId);
+    if (getEquippedWeaponId() === itemId) return true;
+    return Array.isArray(state.player.inventory) && state.player.inventory.some((it) => it && (it.itemId === itemId || it.id === itemId));
   }
 
   function equipWeaponById(itemId) {
     if (!state.player) return false;
-    if (state.player.equipment?.weapon?.id === itemId) return true;
+    if (getEquippedWeaponId() === itemId) return true;
     const inv = state.player.inventory || [];
-    const idx = inv.findIndex((it) => it && it.id === itemId);
-    if (idx < 0) return false;
-    const nextItem = inv[idx];
-    const prev = state.player.equipment?.weapon || null;
+    const found = inv.find((it) => it && (it.itemId === itemId || it.id === itemId));
+    if (!found) return false;
+    if (!found.uid) found.uid = `${itemId}_${Date.now()}`;
     if (!state.player.equipment) state.player.equipment = {};
-    state.player.equipment.weapon = nextItem;
-    inv.splice(idx, 1);
-    if (prev) inv.push(prev);
+    state.player.equipment.weapon = found.uid;
     updateHUD?.(); saveLocal?.(); syncProfileToSupabase?.();
     return true;
   }
@@ -996,7 +1016,7 @@ export function initDragonLair(ctx) {
     const stones = Number(state.player?.consumables?.magicStone || 0);
     const hasLance = hasWeapon("flame_lance");
     const hasSlayer = hasWeapon("dragon_slayer");
-    const eqId = state.player?.equipment?.weapon?.id || "";
+    const eqId = getEquippedWeaponId();
 
     const box = openModal(`
       <div class="dl-modal-head">
@@ -1081,13 +1101,9 @@ export function initDragonLair(ctx) {
         state.player.consumables.magicStone = Math.max(0, (state.player.consumables.magicStone || 0) - stoneCost);
       }
       dl.scales -= scaleCost;
-      const tpl = ITEM_CATALOG?.[itemId] || {
-        id: itemId, slot: "weapon", weaponKind: "melee", rangeM: 2,
-        name: label, grade: itemId === "dragon_slayer" ? "mythic" : "legend",
-        atk: itemId === "dragon_slayer" ? 540 : 310, def: 30, hp: 350, mp: 100
-      };
       if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
-      state.player.inventory.push({ ...tpl, enchant: 0, uid: `${itemId}_${Date.now()}` });
+      const uid = `${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      state.player.inventory.push({ uid, itemId, enchant: 0 });
       equipWeaponById(itemId);
       renderHud();
       playTone?.(720, 0.22, "triangle", 0.13);
@@ -1102,7 +1118,7 @@ export function initDragonLair(ctx) {
   // ---------- 9. Final Exit Barrier & A/S-Rank Endings ----------
   function openBarrierModal() {
     const dl = ensurePlayerLairState();
-    const eqId = state.player?.equipment?.weapon?.id || "";
+    const eqId = getEquippedWeaponId();
     const isSlayer = eqId === "dragon_slayer";
     const isLance = eqId === "flame_lance";
 
@@ -1183,7 +1199,7 @@ export function initDragonLair(ctx) {
 
   function dealDamageToMonster(m, rawDmg, isSkill = false, color = "#fb923c") {
     if (!m || m.dead) return;
-    const eqId = state.player?.equipment?.weapon?.id || "";
+    const eqId = getEquippedWeaponId();
     const armorPen = eqId === "flame_lance" ? 0.5 : 0;
     const dragonMult = (eqId === "dragon_slayer" && m.isDragon) ? 3.0 : 1.0;
     const effDef = Math.round((m.def || 0) * (1 - armorPen));
@@ -1215,7 +1231,7 @@ export function initDragonLair(ctx) {
   }
 
   function castSkill(skillId) {
-    if (mode !== "dragon_lair_interior") return false;
+    if (mode !== "tower_interior") return false;
     const now = performance.now();
     const sk = SKILLS?.[skillId];
     const st = calcStats ? calcStats() : { atk: 120, maxMp: 200, maxHp: 1000 };
@@ -1239,7 +1255,7 @@ export function initDragonLair(ctx) {
       return true;
     }
 
-    const eqId = state.player?.equipment?.weapon?.id || "";
+    const eqId = getEquippedWeaponId();
     const mult = sk?.mult || 1.0;
     const rangePx = eqId === "dragon_slayer" ? 240 : Math.max(130, (sk?.radiusM || 25) * 6);
     const alive = monsters.filter((m) => !m.dead);
@@ -1261,7 +1277,7 @@ export function initDragonLair(ctx) {
   // ---------- 11. Canvas Input & Render Loop ----------
   function bindCanvasEvents(canvas) {
     canvas.addEventListener("pointerdown", (e) => {
-      if (mode !== "dragon_lair_interior") return;
+      if (mode !== "tower_interior") return;
       const rect = canvas.getBoundingClientRect();
       const sx = ((e.clientX - rect.left) / rect.width) * ROOM_W;
       const sy = ((e.clientY - rect.top) / rect.height) * ROOM_H;
@@ -1305,12 +1321,26 @@ export function initDragonLair(ctx) {
     });
 
     window.addEventListener("keydown", (e) => {
-      if (mode !== "dragon_lair_interior") return;
+      if (mode !== "tower_interior") return;
       keysDown[e.key.toLowerCase()] = true;
     });
     window.addEventListener("keyup", (e) => {
       keysDown[e.key.toLowerCase()] = false;
     });
+  }
+
+  function resolvePillarCollision(pos) {
+    if (currentFloor === 0) return;
+    for (const p of ROOM_PILLARS) {
+      const dx = pos.x - p.x;
+      const dy = pos.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      const minD = p.r + 18;
+      if (dist > 0 && dist < minD) {
+        pos.x = p.x + (dx / dist) * minD;
+        pos.y = p.y + (dy / dist) * minD;
+      }
+    }
   }
 
   function update(dt, now) {
@@ -1345,6 +1375,7 @@ export function initDragonLair(ctx) {
     } else if (now > playerPos.attackUntil) {
       playerPos.anim = "idle";
     }
+    resolvePillarCollision(playerPos);
 
     // Monster AI
     const st = calcStats ? calcStats() : { def: 50, maxHp: 1000 };
@@ -1439,6 +1470,19 @@ export function initDragonLair(ctx) {
       if (spriteImgs.gate3?.complete) g.drawImage(spriteImgs.gate3, ROOM_W / 2 - 78, ROOM_H - 150, 156, 118);
       drawLabel(g, ROOM_W / 2, ROOM_H - 22, "🔥 최종 출구 [화염 결계]", "#fca5a5");
     } else {
+      // 화산암·용암 기둥 (충돌 장애물)
+      for (const p of ROOM_PILLARS) {
+        g.save();
+        const pg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r + 6);
+        pg.addColorStop(0, cfg.accent);
+        pg.addColorStop(0.55, "#44403c");
+        pg.addColorStop(1, "#1c1917");
+        g.fillStyle = pg;
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = cfg.accent; g.lineWidth = 2; g.stroke();
+        g.restore();
+      }
+
       // Top Gate (locked until puzzleSolved)
       const gImg = cfg.zone === 1 ? spriteImgs.gate1 : cfg.zone === 2 ? spriteImgs.gate2 : spriteImgs.gate3;
       g.save();
@@ -1536,7 +1580,7 @@ export function initDragonLair(ctx) {
   }
 
   function loop(ts) {
-    if (mode !== "dragon_lair_interior") { rafId = 0; return; }
+    if (mode !== "tower_interior") { rafId = 0; return; }
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     update(dt, ts);
@@ -1548,8 +1592,9 @@ export function initDragonLair(ctx) {
   mountWorldLandmark();
 
   return {
-    isActive: () => mode === "dragon_lair_interior",
+    isActive: () => mode === "tower_interior",
     getMode: () => mode,
+    getTowerPos: () => ({ x: playerPos.x, y: playerPos.y, floor: currentFloor }),
     isGateLeashActive: () => gateLeashActive,
     clearGateLeash: () => setGateLeash(false),
     checkOutdoorMoveAllowed,
