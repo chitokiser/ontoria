@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.378";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.379";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -5040,6 +5040,7 @@ export function initMyWorld() {
 
   // 💀 사망 모달 표시 (v0.152: 사망 처리 중 오류가 나도, 새로고침 없이 항상 부활 버튼이 뜨도록 분리)
   function showDeathModal(pen = null) {
+    try { oceanVoyageApi?.forceDisembark?.(true); } catch (_) {}
     try {
       const stones = state.player?.consumables?.magicStone || 0;
       if ($("deathInfo")) {
@@ -13448,6 +13449,7 @@ export function initMyWorld() {
 
   function clearCombatOnRevive() {
     state.isDead = false;
+    try { oceanVoyageApi?.forceDisembark?.(true); } catch (_) {}
     state.reviveShieldUntil = Date.now() + 5000; // 5초 부활 무적 보호막
     state.inCombatUntil = 0;
     state.activeSiegeTileKey = null;

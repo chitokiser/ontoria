@@ -894,11 +894,35 @@ export function initOceanVoyage(ctx) {
     hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();
   }
 
+  function forceDisembark(silent = true) {
+    const p = state.player;
+    const os = p?.oceanState;
+    if (!os || !os.sailing) return;
+    os.sailing = false;
+    pendingSeaTargetId = null;
+    updateCannonRangeVisual();
+    updateOceanHudBar();
+    refreshPlayerMarker?.();
+    if (!silent) showBanner?.("⚓ 범선에서 하선했습니다.", 2600);
+    saveLocal?.();
+  }
+
   let lastSpawnCheckAt = 0;
   function tick(dtSec) {
     if (!state.player?.created) return;
     const now = Date.now();
     renderTreasureIslandMarkers();
+
+    // 🛡️ 안전 가드: 사망 상태이거나 내륙/도심/강/호수 타일로 이동(워프·부활 등)했으면 즉시 범선 자동 하선!
+    if (isSailing()) {
+      const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      const curTerr = state.territories[curTk];
+      const isInland = Boolean(curTerr && (curTerr.terrainType === "LAND" || curTerr.terrainType === "RIVER" || curTerr.terrainType === "LAKE"));
+      if (state.isDead || (state.player.hp || 0) <= 0 || isInland) {
+        forceDisembark(true);
+        return;
+      }
+    }
 
     if (now - lastSpawnCheckAt > 4000) {
       lastSpawnCheckAt = now;
@@ -961,6 +985,7 @@ export function initOceanVoyage(ctx) {
     openShipyardModal,
     boardAndSetSail,
     attemptDisembark,
+    forceDisembark,
     isSailing,
     hasShip: () => Boolean(state.player?.oceanState?.hasShip),
     onPirateKilled,
