@@ -135,35 +135,9 @@ function updateGameStatusBadge() {
   }
 }
 
-async function refreshVaultAndBalances() {
+async function refreshSupabaseStatus() {
+  if (!isConfigured || !supabase) return;
   try {
-    const ethers = await getEthers();
-    const rpc = new ethers.JsonRpcProvider(OPBNB_RPC);
-    const bridge = new ethers.Contract(BRIDGE_ADDRESS, BRIDGE_ABI, rpc);
-    const onut = new ethers.Contract(ONUT_TOKEN, ERC20_ABI, rpc);
-
-    vaultOnutBal = await bridge.vaultOnutBalance();
-    const vaultEl = $("osbVaultBalance");
-    if (vaultEl) vaultEl.textContent = `${Number(vaultOnutBal).toLocaleString()} ONUT`;
-
-    const walletAddr = window.OnetoriaWallet?.address || "";
-    if (walletAddr && ethers.isAddress(walletAddr)) {
-      myOnutBalance = await onut.balanceOf(walletAddr);
-      const onutEl = $("osbMyOnut");
-      if (onutEl) onutEl.textContent = `${Number(myOnutBalance).toLocaleString()} ONUT`;
-      const warnEl = $("osbWalletNeedNotice");
-      if (warnEl) warnEl.style.display = "none";
-    } else {
-      const onutEl = $("osbMyOnut");
-      if (onutEl) onutEl.textContent = "지갑 미연결";
-      const warnEl = $("osbWalletNeedNotice");
-      if (warnEl) warnEl.style.display = "block";
-    }
-  } catch (e) {
-    console.warn("[ONUT-Stone Bridge] 온체인 잔고 조회 실패:", e);
-  }
-
-  if (isConfigured && supabase) {
     const { data: sess } = await supabase.auth.getSession();
     currentUser = sess?.session?.user || null;
     if (currentUser) {
@@ -193,7 +167,42 @@ async function refreshVaultAndBalances() {
       const ptEl = $("osbMyOnutPoint");
       if (ptEl) ptEl.textContent = "로그인 필요";
     }
+  } catch (e) {
+    console.warn("[ONUT-Stone Bridge] Supabase 잔고 조회 실패:", e);
   }
+}
+
+async function refreshOnchainBalances() {
+  try {
+    const ethers = await getEthers();
+    const rpc = new ethers.JsonRpcProvider(OPBNB_RPC);
+    const bridge = new ethers.Contract(BRIDGE_ADDRESS, BRIDGE_ABI, rpc);
+    const onut = new ethers.Contract(ONUT_TOKEN, ERC20_ABI, rpc);
+
+    vaultOnutBal = await bridge.vaultOnutBalance();
+    const vaultEl = $("osbVaultBalance");
+    if (vaultEl) vaultEl.textContent = `${Number(vaultOnutBal).toLocaleString()} ONUT`;
+
+    const walletAddr = window.OnetoriaWallet?.address || "";
+    if (walletAddr && ethers.isAddress(walletAddr)) {
+      myOnutBalance = await onut.balanceOf(walletAddr);
+      const onutEl = $("osbMyOnut");
+      if (onutEl) onutEl.textContent = `${Number(myOnutBalance).toLocaleString()} ONUT`;
+      const warnEl = $("osbWalletNeedNotice");
+      if (warnEl) warnEl.style.display = "none";
+    } else {
+      const onutEl = $("osbMyOnut");
+      if (onutEl) onutEl.textContent = "지갑 미연결";
+      const warnEl = $("osbWalletNeedNotice");
+      if (warnEl) warnEl.style.display = "block";
+    }
+  } catch (e) {
+    console.warn("[ONUT-Stone Bridge] 온체인 잔고 조회 실패:", e);
+  }
+}
+
+async function refreshVaultAndBalances() {
+  await Promise.all([refreshSupabaseStatus(), refreshOnchainBalances()]);
 }
 
 function renderPendingOrders() {
@@ -523,6 +532,11 @@ function initBridgeUi() {
   window.addEventListener("storage", (e) => {
     if (e.key === TAB_LOCK_KEY) updateGameStatusBadge();
   });
+  if (isConfigured && supabase) {
+    supabase.auth.onAuthStateChange(() => {
+      refreshSupabaseStatus();
+    });
+  }
   setInterval(updateGameStatusBadge, 4000);
 
   updateSwapPreview();

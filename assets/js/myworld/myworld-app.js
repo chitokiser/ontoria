@@ -2222,8 +2222,39 @@ export function initMyWorld() {
     }
   }
 
+  let _stoneSyncInFlight = false;
+  async function syncEarnedMagicStonesToCloud() {
+    if (_stoneSyncInFlight || dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
+    const localStones = Math.max(0, Math.floor(Number(state.player?.consumables?.magicStone || 0)));
+    const knownCloud = Math.max(0, Math.floor(Number(state.cloudMagicStone ?? localStones)));
+    const delta = localStones - knownCloud;
+    if (delta <= 0) return;
+    const batch = Math.min(200, delta);
+    _stoneSyncInFlight = true;
+    try {
+      const reqId = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+        ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+            const r = (Math.random() * 16) | 0;
+            return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+          });
+      const { data, error } = await supabase.rpc("myworld_earn_magic_stone", {
+        p_amount: batch,
+        p_reason: "ingame_drop",
+        p_request_id: reqId
+      });
+      if (!error && data?.ok && Number.isFinite(Number(data.stoneBalance))) {
+        state.cloudMagicStone = Number(data.stoneBalance);
+      }
+    } catch (_) {
+    } finally {
+      _stoneSyncInFlight = false;
+    }
+  }
+
   async function syncProfileToSupabase() {
     if (dupSessionBlocked || !state.authenticated || !supabase || !state.player?.created) return;
+    await syncEarnedMagicStonesToCloud();
     try {
       const p = state.player;
       const d = calcDerivedStats(p, isInGpsLocalBuff(), getWalkBuffMult());
@@ -2293,6 +2324,7 @@ export function initMyWorld() {
     const hasCloudEquip = row.equipment && typeof row.equipment === "object" && Object.keys(row.equipment).length > 0;
     const hasCloudStats = row.stats && typeof row.stats === "object" && Object.keys(row.stats).length > 0;
     const hasCloudCons = row.consumables && typeof row.consumables === "object" && Object.keys(row.consumables).length > 0;
+    state.cloudMagicStone = Math.max(0, Math.floor(Number((hasCloudCons ? row.consumables?.magicStone : 0) || 0)));
 
     return {
       ...base,

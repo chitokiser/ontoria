@@ -57,6 +57,7 @@ ONETORIA는 **웹 플랫폼(Web)**과 **마이월드 게임(My World)**의 릴�
 | 날짜 | 웹 버전 | 주요 변경 요약 | 관련 파일 |
 | --- | --- | --- | --- |
 | 2026-12-13 | `v0.05` | 웹 버전 별도 관리 시작(`v0.05`~), 웹3 지갑 없이 회원가입·게임 가능 안내 추가, 마이페이지 마정석→ONUT 포인트(1:1·게임종료 필수)→ONUT 토큰(수수료 3%·게임중 가능) 2단계 안전 교환 도입 | `index.html`, `mypage.html`, `assets/js/onut-stone-bridge.js`, `netlify/functions/sign-onut-stone-voucher.mjs`, `netlify/functions/cancel-onut-stone-order.mjs`, `DEVELOPMENT_GUIDE.md` |
+| 2026-12-13 | `v0.06` | 마이페이지 마정석/ONUT 포인트 잔액 즉시 병렬 로딩 및 세션 복구 자동 갱신 (`onAuthStateChange`), 마이월드(`v0.366`) 인게임 드롭 마정석 서버 동기화 RPC(`myworld_earn_magic_stone`) 연동 | `assets/js/onut-stone-bridge.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `mypage.html`, `index.html` |
 
 ---
 
