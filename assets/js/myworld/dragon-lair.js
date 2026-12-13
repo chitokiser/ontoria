@@ -1072,8 +1072,11 @@ export function initDragonLair(ctx) {
         return;
       }
       if (typeof spendMagicStoneViaCloud === "function") {
-        const ok = await spendMagicStoneViaCloud(stoneCost, `dragon_lair_craft_${itemId}`);
-        if (!ok) return;
+        const spent = await spendMagicStoneViaCloud(stoneCost, "rare_item_purchase");
+        if (!spent?.ok) {
+          showBanner(spent?.error || "마정석 차감에 실패했습니다.", 2800);
+          return;
+        }
       } else {
         state.player.consumables.magicStone = Math.max(0, (state.player.consumables.magicStone || 0) - stoneCost);
       }

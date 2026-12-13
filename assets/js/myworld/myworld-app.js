@@ -13,9 +13,9 @@ import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
-import { initDragonLair } from "./dragon-lair.js?v=0.388";
+import { initDragonLair } from "./dragon-lair.js?v=0.389";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.379";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.389";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -2295,7 +2295,10 @@ export function initMyWorld() {
     if (curStones < cost) {
       return { ok: false, error: `💎 마정석이 부족합니다! (필요: ${cost.toLocaleString()}개 / 보유: ${curStones.toLocaleString()}개)` };
     }
-    if (state.authenticated && supabase && !dupSessionBlocked) {
+    if (dupSessionBlocked) {
+      return { ok: false, error: "⚠️ 다른 창/기기에서 중복 접속 중이라 마정석을 사용할 수 없습니다. 새로고침 후 다시 시도해 주세요." };
+    }
+    if (supabase && (state.authenticated || state.userId)) {
       // 직전에 사냥 등으로 획득한 마정석이 있으면 먼저 서버에 반영
       await syncEarnedMagicStonesToCloud();
       try {
@@ -2309,6 +2312,9 @@ export function initMyWorld() {
           if (code === "INSUFFICIENT_STONES") {
             const srvBal = Number(data?.stoneBalance ?? 0);
             state.cloudMagicStone = srvBal;
+            state.player.consumables.magicStone = srvBal;
+            updateHUD();
+            saveLocal();
             return { ok: false, error: `💎 서버 보유 마정석이 부족합니다! (필요: ${cost.toLocaleString()}개 / 서버 보유: ${srvBal.toLocaleString()}개)` };
           }
           return { ok: false, error: `💎 마정석 차감 실패: ${code}` };
@@ -2316,13 +2322,17 @@ export function initMyWorld() {
         const afterBal = Number.isFinite(Number(data.stoneBalance)) ? Number(data.stoneBalance) : Math.max(0, curStones - cost);
         state.player.consumables.magicStone = afterBal;
         state.cloudMagicStone = afterBal;
+        updateHUD();
+        saveLocal();
         return { ok: true, stoneBalance: afterBal };
       } catch (err) {
         return { ok: false, error: `💎 마정석 차감 오류: ${err?.message || "네트워크 오류"}` };
       }
     }
-    // 비로그인 로컬 모드 폴백
+    // 비로그인 로컬 모드 폴백 (로그인 기록이 전혀 없는 순수 게스트 전용)
     state.player.consumables.magicStone = Math.max(0, curStones - cost);
+    updateHUD();
+    saveLocal();
     return { ok: true, stoneBalance: state.player.consumables.magicStone };
   }
 
