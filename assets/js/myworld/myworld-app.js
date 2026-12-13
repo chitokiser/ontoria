@@ -10771,7 +10771,7 @@ export function initMyWorld() {
       // v0.341: 첫 30초 안에 첫 보상이 나오도록 쉬운 사냥을 1단계로 (기존: 성 점령이 1단계라 초보자가 막힘)
       //  short/hint/act = 화면 왼쪽 "첫 목표" 가이드 카드용 (act: 👉 방법 보기 버튼이 하는 일)
       { id: "b_step1", icon: "👹", title: "STEP 1. 몬스터 3마리 처치하기",       short: "몬스터 3마리 처치",   hint: "가까운 몬스터를 눌러 공격하세요", act: "monster", desc: "지도 위 몬스터를 눌러 공격하세요. 3마리를 잡으면 첫 보상!", cur: b.kills || 0,    goal: 3, unlocked: true,              rewardTxt: "+200 골드 · ❤️물약×10 · +150 EXP", gp: 200, exp: 150, items: { hpPotion: 10 } },
-      { id: "b_step2", icon: "🏰", title: "STEP 2. AI 성 공략 · 첫 영지 점령",   short: "첫 영지 점령",        hint: "가까운 AI 성을 부수면 내 영지가 돼요", act: "castle", desc: "STEP 1 보상을 받은 뒤 가까운 AI 성(T1)을 공략해 내 첫 영지(수도)로 만드세요.", cur: b.conquers || 0, goal: 1, unlocked: Boolean(c.b_step1), rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
+      { id: "b_step2", icon: "🏰", title: "STEP 2. AI 점령 영지 함락 · 몬스터 등급↑", short: "AI 영지 함락 (몬스터 등급↑)", hint: "AI 성을 함락해야 더 높은 등급 몬스터가 등장해요!", act: "castle", desc: "몬스터 등급(T1→T2→T3…)을 올리려면 주변 AI가 점령하고 있는 영지(성)를 함락해 내 영지를 늘려야 합니다!", cur: b.conquers || 0, goal: 1, unlocked: Boolean(c.b_step1), rewardTxt: "+300 골드 · +400 EXP", gp: 300, exp: 400, items: {} },
       { id: "b_step3", icon: "🌳", title: "STEP 3. 내 영지에 시설 1개 건설",     short: "돈나무 등 시설 1개 건설", hint: "돈나무는 자리를 비워도 골드가 쌓여요", act: "build", desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
       { id: "b_step4", icon: "✨", title: "STEP 4. 장비 인챈트 1회 시도",        short: "장비 강화 1회",       hint: "인챈트 탭에서 무기나 갑옷을 강화", act: "enchant", desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
       { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   short: "내 도시 이름·깃발 정하기", hint: "영지 관리에서 이름이나 🚩 깃발 저장", act: "build", desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
@@ -10817,6 +10817,7 @@ export function initMyWorld() {
 
   function claimBeginnerStep(id) {
     const { ms, steps } = nextBeginnerStep();
+    if (!ms.beginner.claimed) ms.beginner.claimed = {};
     const m = steps.find((x) => x.id === id);
     if (!m || !m.unlocked || m.cur < m.goal || ms.beginner.claimed[m.id]) return;
     ms.beginner.claimed[m.id] = true;
@@ -10826,6 +10827,7 @@ export function initMyWorld() {
     if (nx) setTimeout(() => showBanner(`🎯 다음 목표: ${nx.icon} ${nx.short} — ${nx.hint}`, 4500), 1200);
     else setTimeout(() => showBanner("🎉 초보자 가이드 완료! 매일 저녁 👑 진상품 수레 습격에도 도전해 보세요!", 6000, "ok"), 1200);
     updateMissionBadge();
+    renderBeginnerGuideCard();
   }
 
   function beginnerGuideAction(act) {
@@ -10875,9 +10877,13 @@ export function initMyWorld() {
       el.id = "begGuideCard";
       el.className = "beg-guide";
       document.body.appendChild(el);
+      ["mousedown", "pointerdown", "touchstart", "dblclick"].forEach((ev) => {
+        el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      });
       el.addEventListener("click", (e) => {
         const b = e.target.closest("[data-bg]");
         if (!b) return;
+        e.preventDefault();
         e.stopPropagation();
         const k = b.dataset.bg;
         const s = nextBeginnerStep().step;
@@ -10894,6 +10900,9 @@ export function initMyWorld() {
     el.style.display = "block";
     const done = step.cur >= step.goal;
     const pct = Math.round((Math.min(step.cur, step.goal) / step.goal) * 100);
+    const sig = `${ms.beginner.guideMin ? 1 : 0}|${idx}|${steps.length}|${step.id}|${Math.min(step.cur, step.goal)}|${step.goal}|${done ? 1 : 0}`;
+    if (el.dataset.renderSig === sig) return;
+    el.dataset.renderSig = sig;
     if (ms.beginner.guideMin) {
       el.classList.add("min");
       el.innerHTML = `<button type="button" class="beg-pill${done ? " ready" : ""}" data-bg="max">🎯 첫 목표 ${idx + 1}/${steps.length}${done ? " 🎁" : ""}</button>`;
@@ -11022,11 +11031,21 @@ export function initMyWorld() {
             • <strong>시속 20km를 넘으면</strong>(차·오토바이) 그 구간은 거리·골드가 인정되지 않고 1분간 버프가 멈춰요.
           </small>
         </div>
-        <div class="info-box" style="border-color:rgba(56,189,248,0.45);">
-          <strong>🌱 마이월드 초보자 핵심 조작법 (완료 ${doneCnt}/${steps.length})</strong><br>
-          • <strong>무기 사거리:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 (화살·정탄 개당 1 골드)<br>
-          • <strong>시설 건설 &amp; 수리:</strong> 내 영지(🏰)에서 자유 배치 · 1차 파손 시 완파 전 <strong>🔧 수리</strong> 가능<br>
-          • <strong>타 유저 영지 시작 시:</strong> 해당 영주의 <strong>수도(T1 사냥터)</strong>로 이동해 사냥·성장하세요!
+        <div class="info-box" style="border-color:rgba(56,189,248,0.45);line-height:1.6;">
+          <strong style="color:#7dd3fc;font-size:0.86rem;">🌱 마이월드 초보자 핵심 튜토리얼 (완료 ${doneCnt}/${steps.length})</strong><br>
+          • <strong>🏰 몬스터 등급(티어) 올리기:</strong> 더 강한 몬스터와 높은 보상·장비를 얻으려면 <strong>AI가 점령하고 있는 영지(성)를 함락</strong>해 내 영지 수를 늘려야 합니다!<br>
+          • <strong>🎒 내 인벤토리 보기 &amp; 바닥에 버리기:</strong> 우측 <strong>⚔️ RPG → 🎒 장비/매각</strong> 탭에서 보유 장비·물약을 확인하고 장착·매각하거나 <strong>⬇️ 바닥에 버리기</strong>로 내려놓을 수 있습니다. 바닥 아이템은 <strong>F 키</strong> 또는 <strong>🖐️ 줍기</strong>로 20m 안을 한 번에 줍습니다.<br>
+          • <strong>🐎 말 구매 &amp; 탑승 (12,000 골드 이상):</strong> <strong>12,000 골드</strong>를 모으면 <strong>🏪 상점</strong>에서 <strong>🐎 말고삐</strong>를 구매한 뒤, 하단 <strong>버프(탈것) → 🐎 말 타기</strong>로 탑승하세요! (이동 속도 대폭 상승 · 분당 10 골드)<br>
+          • <strong>⚡ 자기 영지 워프(순간이동):</strong> 우측 <strong>🏰 영지 관리</strong>를 열어 내 영지 목록에서 원하는 영지의 <strong>⚡ 워프</strong> 버튼을 누르면 즉시 이동합니다.<br>
+          • <strong>⚔️ 무기 사거리 &amp; 버프:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 · 하단 퀵슬롯에서 ❤️빨간물약·⚡정탄·💚초록물약(공속/이속 버프)을 적극 활용하세요.<br>
+          • <strong>❄️ 던전 &amp; 🚂 기차 이벤트:</strong> 아이슬란드 <strong>프리즌 어비스</strong>(7카드 수집 → 보스 포커·잭팟)와 철도 노선 <strong>증기기관차</strong>(공격 시 금화 · 협동 파괴 시 마정석 100개)에도 도전해 보세요!
+        </div>
+        <div class="info-box" style="border-color:rgba(167,139,250,0.48);background:rgba(139,92,246,0.11);line-height:1.6;">
+          <strong style="color:#ddd6fe;font-size:0.86rem;">🪙 마정석 → ONUT 토큰 · 스테이킹 · 커뮤니티 · USDT 교환 안내</strong><br>
+          • <strong>💎 마정석 → ONUT 토큰 교환 (안전 2단계):</strong> 먼저 <strong>게임을 완전히 종료</strong>한 뒤 <a href="https://onetoria.netlify.app/mypage.html#onutStoneBridgePanel" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;font-weight:700;">마이페이지 ↗</a>에서 <strong>1단계: 마정석 → ONUT 포인트(1:1, 지갑 불필요)</strong> 전환 → <strong>2단계: ONUT 포인트 → ONUT 토큰 온체인 교환(수수료 3%, 게임 중에도 가능 · 웹3 지갑 필요)</strong>.<br>
+          • <strong>🏦 ONUT 스테이킹 &amp; 커뮤니티 참여:</strong> <a href="https://onetoria.netlify.app/#onutStakePanel" target="_blank" rel="noopener" style="color:#fde047;text-decoration:underline;font-weight:700;">ONUT 스테이킹 ↗</a>으로 주간 USDT 배당과 DAO 투표권을 얻고, <a href="https://onetoria.netlify.app/#community" target="_blank" rel="noopener" style="color:#6ee7b7;text-decoration:underline;font-weight:700;">커뮤니티 게시판 ↗</a> · <a href="https://onetoria.netlify.app/#dao" target="_blank" rel="noopener" style="color:#c4b5fd;text-decoration:underline;font-weight:700;">DAO 거버넌스 ↗</a>에 참여하세요.<br>
+          • <strong>💵 ONUT → USDT 교환:</strong> 보유한 ONUT 토큰은 <a href="https://onetoria.netlify.app/#onut-bank" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;font-weight:700;">ONUT Bank ↗</a>에서 웹3 지갑 연결 후 USDT로 교환할 수 있습니다.<br>
+          • <strong>💰 골드 ↔ GP 환전:</strong> 게임 종료 후 <a href="https://onetoria.netlify.app/mypage.html#myworldGoldCard" target="_blank" rel="noopener" style="color:#fde68a;text-decoration:underline;font-weight:700;">마이페이지 골드 환전 ↗</a>에서 1:1 전환 가능합니다.
         </div>
         ${steps.map((m) => {
           const done = m.unlocked && m.cur >= m.goal;
