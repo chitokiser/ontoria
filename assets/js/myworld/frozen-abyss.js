@@ -611,7 +611,7 @@ export function initFrozenAbyss(ctx) {
           </div>
         </div>
       `,
-      iconSize: [154, 210], iconAnchor: [77, 182]
+      iconSize: [210, 270], iconAnchor: [105, 236]
     });
     landmarkMarker = L.marker([FROZEN_ABYSS_LANDMARK.lat, FROZEN_ABYSS_LANDMARK.lng], { icon, zIndexOffset: 900 }).addTo(map);
     landmarkMarker.on("click", (e) => { try { L.DomEvent.stopPropagation(e); } catch (_) {} openEntryModal(); });
