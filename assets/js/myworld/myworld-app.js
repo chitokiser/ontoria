@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.372";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.374";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.375";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -5130,41 +5130,71 @@ export function initMyWorld() {
     return false;
   }
 
+  function isStrictDryLandForMob(lat, lng, waterPaths, terr) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    if (terr?.terrainType === "SEA") return false;
+    const isl = terr?.waterIsland;
+    if (isl && distMeters(lat, lng, isl.lat, isl.lng) <= (isl.radiusM || 115)) return true;
+    const depth = getWaterDepthAt(waterPaths, lat, lng, terr?.terrainType || "LAND");
+    if (depth !== "land") return false;
+    if (waterPaths.length > 0 && isPointInWater(waterPaths, lat, lng, 32)) return false;
+    return true;
+  }
+
+  function purgeWaterStrandedLandMonsters(tileKey) {
+    const terr = state.territories[tileKey];
+    if (!terr) return;
+    const wPaths = getCachedWaterPaths(tileKey);
+    if (terr.terrainType !== "SEA" && (!wPaths || wPaths.length === 0)) return;
+    for (let i = state.monsters.length - 1; i >= 0; i--) {
+      const m = state.monsters[i];
+      if (!m || m.dead || m.tileKey !== tileKey || m.royalConvoy) continue;
+      if (!isStrictDryLandForMob(m.lat, m.lng, wPaths, terr)) {
+        const mk = monsterMarkers.get(m.id);
+        if (mk) { try { map.removeLayer(mk); } catch (_) {} monsterMarkers.delete(m.id); }
+        state.monsters.splice(i, 1);
+      }
+    }
+  }
+
   function ensureTileMonsters(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr) return;
     // 🌊 바다 타일에는 육상 몬스터 생성 원천 차단! (해양 몬스터는 ocean-voyage.js가 바다 전용으로 스폰)
+    purgeWaterStrandedLandMonsters(tileKey);
     if (terr.terrainType === "SEA") {
       try { oceanVoyageApi?.spawnOceanMobsAround?.(terr.bounds?.centerLat, terr.bounds?.centerLng); } catch (_) {}
       return;
     }
     const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
-    // 🏴‍☠️ 해안 인접 영지(COASTAL) 전용 카리브 해적 (pirate1 T7 · pirate2 T8 · pirate3 T9) 출몰!
+    const waterPaths = getCachedWaterPaths(tileKey);
+    // 🏴‍☠️ 해안 인접 영지(COASTAL) 전용 카리브 해적 (pirate1 T7 · pirate2 T8 · pirate3 T9) 출몰! (반드시 육지 위에서만!)
     if (isSeaAdjacentTerritory(terr, state.territories)) {
       const existingPirates = existing.filter((m) => m.tpl?.coastalPirate);
       const wantPirates = OCEAN_CONFIG.COASTAL_PIRATE_SPAWN_COUNT || 2;
       if (existingPirates.length < wantPirates) {
         const bP = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
         const cCenterP = getCastleCenterOfTile(tileKey);
-        const wPathsP = getCachedWaterPaths(tileKey);
         for (let pi = existingPirates.length; pi < wantPirates; pi++) {
           const r = Math.random();
           const pKey = r < 0.55 ? "coastal_pirate1" : r < 0.85 ? "coastal_pirate2" : "coastal_pirate3";
           const pTpl = MONSTER_TEMPLATES[pKey];
           if (!pTpl) continue;
-          let pt = randomPointInTile(bP, 0.16);
-          for (let tries = 0; tries < 12; tries++) {
-            const inW = wPathsP.length > 0 && isPointInWater(wPathsP, pt.lat, pt.lng, 45);
-            const inS = cCenterP && distMeters(cCenterP.lat, cCenterP.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
-            if (!inW && !inS) break;
-            pt = randomPointInTile(bP, 0.14);
+          let foundPt = null;
+          for (let tries = 0; tries < 40; tries++) {
+            const cand = randomPointInTile(bP, 0.05);
+            if (!isStrictDryLandForMob(cand.lat, cand.lng, waterPaths, terr)) continue;
+            const inS = cCenterP && distMeters(cCenterP.lat, cCenterP.lng, cand.lat, cand.lng) < CASTLE_SAFE_RADIUS_M + 15;
+            if (inS) continue;
+            foundPt = cand;
+            break;
           }
-          const safeOutP = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
+          if (!foundPt) continue; // 육지 좌표 못 찾으면 바다에 절대 스폰하지 않음!
           const pm = {
             id: `pir_${tileKey}_${Date.now()}_${pi}_${Math.random().toString(36).slice(2, 5)}`,
             tileKey, tplKey: pKey, tpl: pTpl,
-            lat: safeOutP.lat, lng: safeOutP.lng, homeLat: safeOutP.lat, homeLng: safeOutP.lng,
+            lat: foundPt.lat, lng: foundPt.lng, homeLat: foundPt.lat, homeLng: foundPt.lng,
             speedMult: 0.95 + Math.random() * 0.14,
             hp: pTpl.hp, maxHp: pTpl.hp,
             anim: "idle", animUntil: 0, frozenUntil: 0, lastAtkAt: 0,
@@ -5188,22 +5218,27 @@ export function initMyWorld() {
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
     const cCenter = getCastleCenterOfTile(tileKey);
 
-    const waterPaths = getCachedWaterPaths(tileKey);
     for (let i = existing.length; i < targetCount; i++) {
       const tplKey = pickFieldMonsterKey(spawnTier);
       const tpl = MONSTER_TEMPLATES[tplKey];
-      let pt = randomPointInTile(b, 0.16);
-      for (let tries = 0; tries < 18; tries++) {
-        const inWater = waterPaths.length > 0 && isPointInWater(waterPaths, pt.lat, pt.lng, 55);
-        const inSafe = cCenter && distMeters(cCenter.lat, cCenter.lng, pt.lat, pt.lng) < CASTLE_SAFE_RADIUS_M + 15;
-        const inStadium = isInStadiumZone(pt.lat, pt.lng, 20); // 🏟️ 이어달리기 경기장 주변에는 사냥 몬스터 스폰 금지
-        const tooCloseMonster = state.monsters.some((om) => om && !om.dead && om.tileKey === tileKey && distMeters(om.lat, om.lng, pt.lat, pt.lng) < 24);
-        if (!inWater && !inSafe && !inStadium && !tooCloseMonster) break;
-        pt = randomPointInTile(b, 0.14);
+      let pt = null;
+      for (let tries = 0; tries < 45; tries++) {
+        const cand = randomPointInTile(b, 0.05);
+        if (!isStrictDryLandForMob(cand.lat, cand.lng, waterPaths, terr)) continue;
+        const inSafe = cCenter && distMeters(cCenter.lat, cCenter.lng, cand.lat, cand.lng) < CASTLE_SAFE_RADIUS_M + 15;
+        const inStadium = isInStadiumZone(cand.lat, cand.lng, 20); // 🏟️ 이어달리기 경기장 주변에는 사냥 몬스터 스폰 금지
+        const tooCloseMonster = state.monsters.some((om) => om && !om.dead && om.tileKey === tileKey && distMeters(om.lat, om.lng, cand.lat, cand.lng) < 24);
+        if (!inSafe && !inStadium && !tooCloseMonster) { pt = cand; break; }
       }
+      if (!pt) continue; // 유효한 육지 좌표를 찾지 못하면 물 위에 절대 스폰하지 않음!
       const safeOut = pushOutsideCastleSafeZone(pt.lat, pt.lng, tileKey, CASTLE_SAFE_RADIUS_M + 15);
       pt = { lat: safeOut.lat, lng: safeOut.lng };
-      if (isInStadiumZone(pt.lat, pt.lng, 20)) { const po = pushOutsideStadiumZone(pt.lat, pt.lng, 25); pt = { lat: po.lat, lng: po.lng }; }
+      if (!isStrictDryLandForMob(pt.lat, pt.lng, waterPaths, terr)) continue;
+      if (isInStadiumZone(pt.lat, pt.lng, 20)) {
+        const po = pushOutsideStadiumZone(pt.lat, pt.lng, 25);
+        pt = { lat: po.lat, lng: po.lng };
+        if (!isStrictDryLandForMob(pt.lat, pt.lng, waterPaths, terr)) continue;
+      }
       const m = {
         id: `m_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
         tileKey,
@@ -7493,6 +7528,8 @@ export function initMyWorld() {
       isSeaAdjacentTerritory,
       getCachedWaterPaths,
       isPointInWater,
+      getDepthAtPoint,
+      purgeWaterStrandedLandMonsters,
       creditGp,
       spendMagicStoneViaCloud,
       syncProfileToSupabase,

@@ -133,6 +133,7 @@ export function initOceanVoyage(ctx) {
     MONSTER_TEMPLATES, ITEM_CATALOG,
     createTerritoryData, seedAiCastleDefenses, ensureTileMonsters, renderTerritoryTile,
     syncTerritoryToDb, isSeaAdjacentTerritory, getCachedWaterPaths, isPointInWater,
+    getDepthAtPoint, purgeWaterStrandedLandMonsters,
     creditGp, spendMagicStoneViaCloud, syncProfileToSupabase,
     updateHUD, saveLocal, showBanner, notifyError, floatText, spawnBurst, SFX,
     refreshPlayerMarker
@@ -473,7 +474,7 @@ export function initOceanVoyage(ctx) {
     return 1 + Math.floor(Math.random() * 3);                // T1~T3 일반 (45%)
   }
 
-  function spawnOceanMobsForTile(tileKey, bounds) {
+  function spawnOceanMobsForTile(tileKey, bounds, isCoastal = false) {
     const existingCount = [...seaMobs.values()].filter((m) => !m.dead && m.tileKey === tileKey).length;
     if (existingCount >= OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE) return;
 
@@ -484,7 +485,15 @@ export function initOceanVoyage(ctx) {
       const tier = rollOceanTier(bounds.centerLat, bounds.centerLng);
       const base = getFieldTierStats(tier);
       const grade = getOceanTierGrade(tier);
-      const pt = randomPointInTile(bounds, 0.16);
+      let pt = null;
+      for (let tries = 0; tries < 28; tries++) {
+        const cand = randomPointInTile(bounds, 0.08);
+        if (!isCoastal || (typeof getDepthAtPoint === "function" && getDepthAtPoint(cand.lat, cand.lng) === "deep")) {
+          pt = cand;
+          break;
+        }
+      }
+      if (!pt) continue;
       const maxHp = Math.round(base.hp * sp.hpMult);
       const mob = {
         id: `sea_${tileKey}_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
@@ -520,9 +529,14 @@ export function initOceanVoyage(ctx) {
       for (let dy = -1; dy <= 1; dy++) {
         const tk = `${TILE_ZOOM}:${center.x + dx}:${center.y + dy}`;
         const terr = state.territories[tk];
-        // 오직 SEA(바다) 타일에서만 해양 몬스터 & 해적선 스폰!
-        if (terr && terr.terrainType === "SEA") {
-          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM));
+        if (!terr) continue;
+        // 수심 데이터 로드 직후 물 위에 잘못 남아있던 육상 몬스터 즉시 제거!
+        try { purgeWaterStrandedLandMonsters?.(tk); } catch (_) {}
+        // 바다(SEA) 타일 및 해안(COASTAL) 타일의 깊은 바다("deep") 구역에 해양 몬스터·해적선 스폰!
+        if (terr.terrainType === "SEA") {
+          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM), false);
+        } else if (terr.terrainType === "COASTAL") {
+          spawnOceanMobsForTile(tk, terr.bounds || tileToBounds(center.x + dx, center.y + dy, TILE_ZOOM), true);
         }
       }
     }
