@@ -439,12 +439,30 @@ export function initFrozenAbyss(ctx) {
   // ---------- 1. Worldmap Giant Landmark ----------
   function mountWorldLandmark() {
     if (!map || !L || landmarkMarker) return;
+    let mistParticlesHtml = "";
+    for (let i = 0; i < 12; i++) {
+      const dx = Math.round(((i % 6) - 2.5) * 14 + (i % 2 ? 5 : -5));
+      const delay = (-(i * 0.42)).toFixed(2);
+      const dur = (2.8 + (i % 4) * 0.55).toFixed(2);
+      const sz = (2.5 + (i % 3) * 1.4).toFixed(1);
+      mistParticlesHtml += `<i class="fa-mist-p" style="--dx:${dx}px;--del:${delay}s;--dur:${dur}s;--sz:${sz}px;"></i>`;
+    }
     const icon = L.divIcon({
       className: "fa-landmark-wrap",
       html: `
         <div class="fa-landmark" title="Iceland Henry5 영지 · PRISON ABYSS (Abyss Gate)">
           <div class="fa-landmark-halo"></div>
           <img class="fa-landmark-img" src="${FROZEN_ABYSS_LANDMARK.towerImg}" alt="Prison Abyss" />
+          <div class="fa-peak-mist" aria-hidden="true">
+            <span class="fa-peak-glow"></span>
+            <span class="fa-mist-ring r1"></span>
+            <span class="fa-mist-ring r2"></span>
+            <span class="fa-mist-wisp w1"></span>
+            <span class="fa-mist-wisp w2"></span>
+            <span class="fa-mist-wisp w3"></span>
+            <span class="fa-mist-wisp w4"></span>
+            ${mistParticlesHtml}
+          </div>
           <div class="fa-landmark-plate">
             <span class="fa-lp-region">ICELAND · ${FROZEN_ABYSS_LANDMARK.ownerName} 영지</span>
             <strong>PRISON ABYSS</strong>
