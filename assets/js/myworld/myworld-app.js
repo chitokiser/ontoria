@@ -12369,18 +12369,21 @@ export function initMyWorld() {
     const adminDeleteTerrBtn = $("adminDeleteTerrBtn");
     if (adminDeleteTerrBtn && state.isAdmin) {
       adminDeleteTerrBtn.onclick = async () => {
-        if (!confirm(`🗑️ [ADMIN] 영지 [${curKey}]를 지도와 서버에서 완전히 삭제할까요?\n(바다 위 실수 영지 제거용 · 육지에서 실수로 삭제했다면 '지도 중앙 T1 AI 영지 복원'으로 되살릴 수 있습니다)`)) return;
+        if (!confirm(`🗑️ [ADMIN] 영지 [${curKey}]를 지도와 서버에서 완전히 삭제하고 바다(SEA)로 영구 차단할까요?\n(바다 위 실수 영지 제거용 · 육지에서 실수로 삭제했다면 '지도 중앙 T1 AI 영지 복원'으로 되살릴 수 있습니다)`)) return;
         if (state.authenticated && supabase) {
-          try { await supabase.rpc("myworld_admin_reset_territory", { p_tile_key: curKey }); } catch (_) {}
+          try { await supabase.rpc("myworld_admin_delete_territory", { p_tile_key: curKey }); } catch (_) {}
         }
+        setTileTerrainOverride(curKey, "SEA");
+        purgeSeaAiTerritory(curKey);
         clearTileLocalEntities(curKey);
         delete state.territories[curKey];
+        renderEmpireBorder();
         $("terrModal").classList.remove("open");
         updateHUD();
         updateBannerDefault();
         saveLocal();
         SFX.click();
-        showBanner(`🗑️ [ADMIN] 영지 [${curKey}]를 완전히 삭제했습니다! (복원이 필요하면 👑 내 영지 목록 → ♻️ 지도 중앙 T1 AI 영지 복원)`, 5000, "ok");
+        showBanner(`🗑️ [ADMIN] 영지 [${curKey}]를 완전 삭제하고 바다(SEA)로 영구 차단했습니다! (재생성 방지 완료)`, 5000, "ok");
       };
     }
     if (state.isAdmin && state.authenticated && supabase) {
@@ -13075,10 +13078,15 @@ export function initMyWorld() {
         const c = map.getCenter();
         const t = latLngToTile(c.lat, c.lng, TILE_ZOOM);
         const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+        let restoredTerrain = getCachedOrDefaultTerrain(b.key);
+        if (restoredTerrain === "SEA") {
+          restoredTerrain = "LAND";
+          setTileTerrainOverride(b.key, "LAND");
+        }
         const freshAi = createTerritoryData(b, {
           ownerId: null,
           ownerName: "AI T1 수비군",
-          terrainType: getCachedOrDefaultTerrain(b.key),
+          terrainType: restoredTerrain,
           tier: 1,
           ownedCount: 0
         });

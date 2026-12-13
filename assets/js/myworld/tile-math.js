@@ -116,7 +116,7 @@ export const TERRAIN_META = {
 };
 
 // v4 (2026-12-13): 해안 인접 순수 바다 타일이 220m 패딩 때문에 COASTAL로 오판되던 캐시 폐기
-const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v4";
+const TERRAIN_CACHE_KEY = "onetoria_myworld_terrain_cache_v5";
 const WATER_GEOM_CACHE_KEY = "onetoria_myworld_water_geom_v3"; // v2: 수심 판정용 수역 종류(kind) 포함
 try {
   localStorage.removeItem("onetoria_myworld_terrain_cache_v2");
@@ -566,6 +566,12 @@ async function drainOverpassQueue() {
 export function setTileTerrainOverride(tileKey, terrainType) {
   if (!TERRAIN_META[terrainType]) return;
   terrainMemCache.set(tileKey, terrainType);
+  const prevRemote = remoteRows.get(tileKey);
+  if (prevRemote) {
+    remoteRows.set(tileKey, { ...prevRemote, terrain: terrainType });
+  } else {
+    remoteRows.set(tileKey, { tile_key: tileKey, terrain: terrainType, paths: null });
+  }
   saveTerrainCache();
 }
 
