@@ -642,7 +642,7 @@ export function initFrozenAbyss(ctx) {
               <span>혹한</span>
               <div class="fa-cold-track"><div class="fa-cold-fill" id="faColdFill"></div></div>
             </div>
-            <button type="button" class="fa-btn" id="faBetBtn" style="background:linear-gradient(135deg,#0284c7,#7c3aed);border-color:rgba(125,211,252,0.7);color:#fff;font-weight:900;" title="카드 5장 받기 전까지 마정석 배팅 (운명의 포커 승리 시 2배 / 안전 보상 시 소멸)">💎 배팅 0</button>
+            <button type="button" class="fa-btn" id="faBetBtn" style="background:linear-gradient(135deg,#0284c7,#7c3aed);border-color:rgba(125,211,252,0.7);color:#fff;font-weight:900;" title="포커 카드 3~5장일 때 마정석 배팅 (10/50/100💎 · 운명의 포커 승리 시 2배 / 안전 보상 시 소멸)">⏳ 배팅대기 (3장~)</button>
             <button type="button" class="fa-btn fa-btn-exit" id="faExitBtn">포기/나가기</button>
           </div>
         </div>
@@ -692,24 +692,18 @@ export function initFrozenAbyss(ctx) {
           </div>
           <div style="padding:14px 16px;font-size:13px;line-height:1.55;color:#e0f2fe;">
             <div style="padding:10px 12px;border-radius:10px;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.4);margin-bottom:12px;">
-              <div>현재 카드 진행도: <b id="faBetCardCnt" style="color:#fde047;">0 / 7</b> (<b>5장 미만일 때만</b> 배팅 가능)</div>
+              <div>현재 카드 진행도: <b id="faBetCardCnt" style="color:#fde047;">0 / 7</b> (<b>3장~5장일 때만</b> 배팅 가능)</div>
               <div>보유 마정석: <b id="faBetMyStone" style="color:#7dd3fc;">0</b> 💎</div>
               <div>현재 층 배팅액: <b id="faBetCurVal" style="color:#fde047;">0</b> 💎 → 포커 승리 시 <b id="faBetWinVal" style="color:#4ade80;">0</b> 💎 (×2배)</div>
             </div>
-            <div style="font-size:12px;color:#fca5a5;margin-bottom:10px;">
-              ⚠️ <b>규칙 안내:</b> 최종 보스 격파 후 <b>[B. 운명의 포커]에서 승리하면 배팅 마정석의 2배</b>를 획득합니다.<br/>
-              <b>[A. 안전한 보상] 선택 · 포커 패배 · 중도 포기/사망 시 배팅한 마정석은 전액 소멸</b>됩니다!
+            <div style="font-size:12px;color:#fca5a5;margin-bottom:12px;">
+              ⚠️ <b>규칙 안내:</b> 카드 <b>3장~5장</b> 구간에서만 <b>10 / 50 / 100 마정석</b> 배팅이 가능합니다.<br/>
+              <b>[B. 운명의 포커] 승리 시 2배 수익</b> · <b>[A. 안전한 보상] / 패배 / 포기 시 배팅 마정석 소멸</b>!
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-              <button type="button" class="fa-btn" data-fa-bet-add="10">+10💎</button>
-              <button type="button" class="fa-btn" data-fa-bet-add="50">+50💎</button>
-              <button type="button" class="fa-btn" data-fa-bet-add="100">+100💎</button>
-              <button type="button" class="fa-btn" data-fa-bet-add="500">+500💎</button>
-              <button type="button" class="fa-btn" data-fa-bet-add="1000">+1,000💎</button>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input type="number" id="faBetInput" min="1" max="100000" value="50" style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid rgba(56,189,248,0.5);background:rgba(15,23,42,0.9);color:#fff;font-size:14px;font-weight:800;" />
-              <button type="button" class="fa-btn" id="faBetConfirmBtn" style="background:linear-gradient(135deg,#0284c7,#7c3aed);color:#fff;font-weight:900;padding:9px 16px;">💎 배팅 확정</button>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
+              <button type="button" class="fa-btn" data-fa-bet-now="10" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;padding:11px 0;">💎 +10 배팅</button>
+              <button type="button" class="fa-btn" data-fa-bet-now="50" style="background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:900;padding:11px 0;">💎 +50 배팅</button>
+              <button type="button" class="fa-btn" data-fa-bet-now="100" style="background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:900;padding:11px 0;">💎 +100 배팅</button>
             </div>
             <div id="faBetMsg" style="min-height:18px;margin-top:8px;font-size:12px;font-weight:800;color:#fca5a5;"></div>
           </div>
@@ -718,13 +712,9 @@ export function initFrozenAbyss(ctx) {
       document.body.appendChild(bm);
       bm.addEventListener("click", (e) => { if (e.target === bm) bm.classList.remove("open"); });
       bm.querySelector("#faBetCloseBtn").addEventListener("click", () => bm.classList.remove("open"));
-      bm.querySelectorAll("[data-fa-bet-add]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const inp = bm.querySelector("#faBetInput");
-          inp.value = String(Number(btn.dataset.faBetAdd));
-        });
+      bm.querySelectorAll("[data-fa-bet-now]").forEach((btn) => {
+        btn.addEventListener("click", () => placeStoneBet(Number(btn.dataset.faBetNow)));
       });
-      bm.querySelector("#faBetConfirmBtn").addEventListener("click", () => placeStoneBet());
     }
 
     if (!document.getElementById("faPokerModal")) {
@@ -945,8 +935,12 @@ export function initFrozenAbyss(ctx) {
 
   function openStoneBetModal() {
     if (mode !== "tower_interior" || !floorLab) return;
-    if (collectedCards.length >= 5) {
-      showBanner(`🔒 포커 카드를 이미 5장 이상(${collectedCards.length}/7) 받아 마정석 배팅이 마감되었습니다! (현재 배팅: ${floorBetStone.toLocaleString()}💎)`, 3400);
+    if (collectedCards.length < 3) {
+      showBanner(`⏳ 포커 카드를 3장 이상 모아야 배팅할 수 있습니다! (현재 ${collectedCards.length}/7장 · 3~5장 구간 배팅 가능)`, 3200);
+      return;
+    }
+    if (collectedCards.length > 5) {
+      showBanner(`🔒 포커 카드 5장까지 마정석 배팅이 마감되었습니다! (현재 ${collectedCards.length}/7장 · 배팅액: ${floorBetStone.toLocaleString()}💎)`, 3400);
       return;
     }
     const bm = document.getElementById("faBetModal");
@@ -960,21 +954,23 @@ export function initFrozenAbyss(ctx) {
     bm.classList.add("open");
   }
 
-  async function placeStoneBet() {
+  async function placeStoneBet(presetAmt) {
     const bm = document.getElementById("faBetModal");
     if (!bm) return;
     const msgEl = bm.querySelector("#faBetMsg");
-    if (collectedCards.length >= 5) {
-      msgEl.textContent = "🔒 카드 5장 이상 수집되어 더 이상 배팅할 수 없습니다.";
+    if (collectedCards.length < 3 || collectedCards.length > 5) {
+      msgEl.style.color = "#fca5a5";
+      msgEl.textContent = "🔒 포커 카드가 3장~5장일 때만 배팅할 수 있습니다.";
       return;
     }
-    const amt = Math.floor(Number(bm.querySelector("#faBetInput")?.value || 0));
-    if (!Number.isFinite(amt) || amt < 1 || amt > 100000) {
-      msgEl.textContent = "⚠️ 1 ~ 100,000 사이의 마정석을 입력해 주세요.";
+    const amt = Number(presetAmt);
+    if (![10, 50, 100].includes(amt)) {
+      msgEl.style.color = "#fca5a5";
+      msgEl.textContent = "⚠️ 10 / 50 / 100 마정석 프리셋만 배팅할 수 있습니다.";
       return;
     }
-    const btn = bm.querySelector("#faBetConfirmBtn");
-    btn.disabled = true;
+    const btns = bm.querySelectorAll("[data-fa-bet-now]");
+    btns.forEach((b) => { b.disabled = true; });
     msgEl.style.color = "#7dd3fc";
     msgEl.textContent = "⏳ 서버에서 마정석 배팅 처리 중...";
     try {
@@ -984,13 +980,12 @@ export function initFrozenAbyss(ctx) {
         if (!spent?.ok) {
           msgEl.style.color = "#fca5a5";
           msgEl.textContent = spent?.error || "마정석 배팅 실패";
-          btn.disabled = false;
           return;
         }
         ok = true;
       } else {
         const cur = Math.max(0, Math.floor(Number(state.player?.consumables?.magicStone || 0)));
-        if (cur < amt) { msgEl.style.color = "#fca5a5"; msgEl.textContent = "보유 마정석이 부족합니다."; btn.disabled = false; return; }
+        if (cur < amt) { msgEl.style.color = "#fca5a5"; msgEl.textContent = "보유 마정석이 부족합니다."; return; }
         state.player.consumables.magicStone = cur - amt;
         ok = true;
       }
@@ -1008,7 +1003,7 @@ export function initFrozenAbyss(ctx) {
         showBanner(`💎 프리즌 어비스 ${currentFloor}F에 마정석 ${amt.toLocaleString()}개 배팅! (총 ${floorBetStone.toLocaleString()}💎 · 포커 승리 시 2배!)`, 3600, "ok");
       }
     } finally {
-      btn.disabled = false;
+      btns.forEach((b) => { b.disabled = false; });
     }
   }
 
@@ -1358,11 +1353,14 @@ export function initFrozenAbyss(ctx) {
     document.getElementById("faJackpotMini").textContent = `잭팟 ${abyssJackpot.toLocaleString()}G`;
     const betBtn = document.getElementById("faBetBtn");
     if (betBtn) {
-      const locked = collectedCards.length >= 5;
-      betBtn.textContent = locked
-        ? `🔒 배팅마감 (${floorBetStone.toLocaleString()}💎)`
-        : (floorBetStone > 0 ? `💎 배팅 ${floorBetStone.toLocaleString()} (+)` : "💎 마정석 배팅");
-      betBtn.style.opacity = locked ? "0.68" : "1";
+      const cLen = collectedCards.length;
+      const canBet = cLen >= 3 && cLen <= 5;
+      betBtn.textContent = cLen < 3
+        ? `⏳ 배팅대기 (${cLen}/3장~)`
+        : cLen > 5
+          ? `🔒 배팅마감 (${floorBetStone.toLocaleString()}💎)`
+          : (floorBetStone > 0 ? `💎 배팅 ${floorBetStone.toLocaleString()} (+)` : "💎 마정석 배팅 (3~5장)");
+      betBtn.style.opacity = canBet ? "1" : "0.68";
     }
     document.getElementById("faCntClair").textContent = tools.clairvoyance;
     document.getElementById("faCntDetect").textContent = tools.detector;
