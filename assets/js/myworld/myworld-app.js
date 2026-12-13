@@ -3172,6 +3172,36 @@ export function initMyWorld() {
         purgeSeaAiTerritory(tk);
       }
     }
+    // 고아 AI 수비 타워(영지가 이미 삭제됐거나 바다/물 위에 있는 AI 타워) 전부 즉시 제거!
+    for (let i = state.structures.length - 1; i >= 0; i--) {
+      const s = state.structures[i];
+      if (!s || !s.isAiDefense) continue;
+      const t = state.territories[s.tileKey];
+      const onWater = (t && t.terrainType === "SEA") || !t || (getCachedWaterPaths(s.tileKey).length > 0 && getDepthAtPoint(s.lat, s.lng) !== "land");
+      if (onWater) {
+        const ent = structMarkers.get(s.id);
+        if (ent) {
+          try { map.removeLayer(ent.marker); } catch (_) {}
+          if (ent.extraMarker) try { map.removeLayer(ent.extraMarker); } catch (_) {}
+          structMarkers.delete(s.id);
+        }
+        state.structures.splice(i, 1);
+      }
+    }
+    // 고아 육상 몬스터(영지가 삭제됐거나 바다/물 위에 있는 육상 몬스터) 전부 즉시 제거!
+    for (let i = state.monsters.length - 1; i >= 0; i--) {
+      const m = state.monsters[i];
+      if (!m || m.royalConvoy) continue;
+      const t = state.territories[m.tileKey];
+      const wPaths = getCachedWaterPaths(m.tileKey);
+      const onWater = !t || t.terrainType === "SEA" || (wPaths.length > 0 && !isStrictDryLandForMob(m.lat, m.lng, wPaths, t));
+      if (onWater) {
+        const mk = monsterMarkers.get(m.id);
+        if (mk) try { map.removeLayer(mk); } catch (_) {}
+        monsterMarkers.delete(m.id);
+        state.monsters.splice(i, 1);
+      }
+    }
   }
 
   function ensureSurroundingTerritories(centerLat, centerLng) {
@@ -3316,6 +3346,8 @@ export function initMyWorld() {
           renderDepthOverlay(b.key, paths || []);
           if (!paths || paths.length === 0) return;
           relocateWaterEntitiesToDryLand(b.key, paths, bootCheck);
+          purgeAllSeaAiTerritories();
+          ensureTileMonsters(b.key);
         });
       }
 
@@ -5212,13 +5244,26 @@ export function initMyWorld() {
 
   function purgeWaterStrandedLandMonsters(tileKey) {
     const terr = state.territories[tileKey];
-    if (!terr) return;
     const wPaths = getCachedWaterPaths(tileKey);
-    if (terr.terrainType !== "SEA" && (!wPaths || wPaths.length === 0)) return;
+    // AI 수비 타워가 물 위에 있거나 영지가 사라졌으면 함께 제거!
+    for (let i = state.structures.length - 1; i >= 0; i--) {
+      const s = state.structures[i];
+      if (!s || !s.isAiDefense || s.tileKey !== tileKey) continue;
+      if (!terr || terr.terrainType === "SEA" || (wPaths && wPaths.length > 0 && getDepthAtPoint(s.lat, s.lng) !== "land")) {
+        const ent = structMarkers.get(s.id);
+        if (ent) {
+          try { map.removeLayer(ent.marker); } catch (_) {}
+          if (ent.extraMarker) try { map.removeLayer(ent.extraMarker); } catch (_) {}
+          structMarkers.delete(s.id);
+        }
+        state.structures.splice(i, 1);
+      }
+    }
+    if (terr && terr.terrainType !== "SEA" && (!wPaths || wPaths.length === 0)) return;
     for (let i = state.monsters.length - 1; i >= 0; i--) {
       const m = state.monsters[i];
       if (!m || m.dead || m.tileKey !== tileKey || m.royalConvoy) continue;
-      if (!isStrictDryLandForMob(m.lat, m.lng, wPaths, terr)) {
+      if (!terr || !isStrictDryLandForMob(m.lat, m.lng, wPaths, terr)) {
         const mk = monsterMarkers.get(m.id);
         if (mk) { try { map.removeLayer(mk); } catch (_) {} monsterMarkers.delete(m.id); }
         state.monsters.splice(i, 1);
@@ -5238,6 +5283,18 @@ export function initMyWorld() {
     const isMine = terr.ownerId === state.userId;
     const existing = state.monsters.filter((m) => m.tileKey === tileKey && !m.dead);
     const waterPaths = getCachedWaterPaths(tileKey);
+    // 🌊 해안(COASTAL) 타일은 해안선 수심 데이터가 로드되기 전에는 육지/바다 경계를 모르므로 스폰을 보류하고 먼저 수심 로드!
+    if (terr.terrainType === "COASTAL" && (!waterPaths || waterPaths.length === 0)) {
+      if (terr.bounds && !terr._waterFetchQueued) {
+        terr._waterFetchQueued = true;
+        fetchTileWaterPaths(terr.bounds).then(() => {
+          terr._waterFetchQueued = false;
+          purgeAllSeaAiTerritories();
+          ensureTileMonsters(tileKey);
+        }).catch(() => { terr._waterFetchQueued = false; });
+      }
+      return;
+    }
     // 🏴‍☠️ 해안 인접 영지(COASTAL) 전용 카리브 해적 (pirate1 T7 · pirate2 T8 · pirate3 T9) 출몰! (반드시 육지 위에서만!)
     if (isSeaAdjacentTerritory(terr, state.territories)) {
       const existingPirates = existing.filter((m) => m.tpl?.coastalPirate);
