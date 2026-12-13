@@ -36,6 +36,30 @@
 
 ---
 
+## 2.5. 버전 관리 정책 (웹 vs. 마이월드 분리 관리 — 모든 개발자 필수 준수)
+
+ONETORIA는 **웹 플랫폼(Web)**과 **마이월드 게임(My World)**의 릴리스 주기가 다르므로, **두 버전을 반드시 별도로 관리**합니다.
+
+| 구분 | 버전 체계 | 기준 시작 버전 | 증가 규칙 | 적용 범위 |
+| --- | --- | --- | --- | --- |
+| **ONETORIA 웹 (Web)** | `v0.05` ~ | **`v0.05`** (2026-12-13부터 분리 관리) | 웹 배포마다 `+0.01` 증가 (`v0.05` → `v0.06` → …) | `index.html`, `mypage.html`, `games.html`, `tournaments.html`, `admin.html`, `assets/js/*` (`myworld/` 제외), `netlify/functions/*` |
+| **마이월드 (My World)** | `v0.101` ~ | `v0.101` (현재 `v0.365`) | 게임 배포마다 `+0.001` 증가 (`v0.365` → `v0.366` → …) | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql` |
+
+### 웹 버전 관리 필수 규칙
+1. **버전 분리 준수**: 웹 수정 시 마이월드 게임 버전(`v0.3xx`)을 사용하지 말고, 반드시 **웹 전용 버전(`v0.05`부터 시작)**을 올립니다.
+2. **캐시 버스터 및 커밋 메시지 통일**:
+   - 수정한 웹 스크립트/스타일의 쿼리 파라미터를 현재 웹 버전으로 맞춥니다 (예: `assets/js/onut-stone-bridge.js?v=0.05`).
+   - Git 커밋 메시지에 웹 버전을 명시합니다 (예: `web v0.05: ...`).
+3. **변경 이력 기록**: 웹 버전을 올릴 때마다 아래 **웹 버전 변경 이력** 표에 날짜, 버전, 주요 변경 요약, 관련 파일을 1줄 추가합니다.
+
+### 웹 버전 변경 이력 (Web Changelog)
+
+| 날짜 | 웹 버전 | 주요 변경 요약 | 관련 파일 |
+| --- | --- | --- | --- |
+| 2026-12-13 | `v0.05` | 웹 버전 별도 관리 시작(`v0.05`~), 웹3 지갑 없이 회원가입·게임 가능 안내 추가, 마이페이지 마정석→ONUT 포인트(1:1·게임종료 필수)→ONUT 토큰(수수료 3%·게임중 가능) 2단계 안전 교환 도입 | `index.html`, `mypage.html`, `assets/js/onut-stone-bridge.js`, `netlify/functions/sign-onut-stone-voucher.mjs`, `netlify/functions/cancel-onut-stone-order.mjs`, `DEVELOPMENT_GUIDE.md` |
+
+---
+
 ## 3. Supabase SQL 스키마 적용 순서
 
 Supabase SQL Editor에서 아래 순서대로 실행합니다.
