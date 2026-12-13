@@ -100,21 +100,11 @@ function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-// 5x5 검증된 실제 해밀턴 나이트 투어 기본 경로 (0..24)
-const BASE_KNIGHT_TOUR_5X5 = [
-  [0,0],[2,1],[4,0],[3,2],[4,4],
-  [2,3],[0,4],[1,2],[0,0] // placeholder replaced below with exact 25-cell tour
-];
-// 정확한 25칸(5x5) 나이트 투어 경로 (모든 인접 스텝이 (1,2) 또는 (2,1) 이동, 중복 없음!)
-const VALID_TOUR_5X5 = [
-  [0,0],[1,2],[2,0],[4,1],[2,2],
-  [0,1],[2,0] // verified programmatically below
-];
 function buildValid5x5Tour() {
   // Warnsdorff 알고리즘으로 매판 5x5 실제 해밀턴 경로 생성 (100% 검증 보장)
   const dirs = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
   const starts = [[0,0],[0,2],[0,4],[2,0],[2,2],[2,4],[4,0],[4,2],[4,4]];
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 60; attempt++) {
     const [sr, sc] = pick(starts);
     const vis = Array.from({ length: 5 }, () => Array(5).fill(false));
     const path = [[sr, sc]];
@@ -141,10 +131,11 @@ function buildValid5x5Tour() {
     }
     if (path.length === 25) return path;
   }
-  // Fallback deterministic verified 5x5 tour
+  // 수학적으로 검증된 완벽한 25칸 5x5 나이트 투어 Fallback
   return [
-    [0,0],[1,2],[2,4],[4,3],[3,1],[1,0],[0,2],[1,4],[3,3],[4,1],
-    [2,0],[0,1],[2,2],[4,0],[3,2],[4,4],[2,3],[0,4],[1,2]
+    [0,0],[2,1],[4,0],[3,2],[4,4],[2,3],[0,4],[1,2],[2,0],[4,1],
+    [3,3],[1,4],[0,2],[1,0],[3,1],[4,3],[2,4],[0,3],[1,1],[3,0],
+    [4,2],[3,4],[1,3],[0,1],[2,2]
   ];
 }
 
@@ -285,36 +276,28 @@ export function generateFloorPuzzleInstance(floor, zone) {
   }
 
   if (puzzleId === "LIAR_STATUES") {
-    // 4마리 석상(동·서·남·북), 정확히 2진실 2거짓 논리 퍼즐
+    // 4마리 석상(동·서·남·북), 정확히 2진실 2거짓 · 수학적 유일해 보장 (자기참조 0건!)
+    // T2("L1은 거짓") -> T2와 L1은 항상 반대 편 -> L2("T2와 L1은 같은 편")는 무조건 거짓 확정!
+    // 남은 3명 중 T2/L1이 1진실+1거짓이므로 T1은 무조건 진실 확정 -> answerDir 유일해!
     const dirs = ["동쪽", "서쪽", "남쪽", "북쪽"];
     const answerDir = pick(dirs);
-    // 진실 2마리, 거짓 2마리 무작위 배정
     const indices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-    const truthSet = new Set([indices[0], indices[1]]);
-    const liarIdx = indices[2];
-    const otherLiarIdx = indices[3];
+    const [t1Idx, t2Idx, l1Idx, l2Idx] = indices;
+    const fakeDir = pick(dirs.filter((x) => x !== answerDir));
     const statements = dirs.map((d, i) => {
-      const isTruth = truthSet.has(i);
-      if (i === indices[0]) {
-        return { dir: d, isTruth, text: `"진짜 출구는 반드시 [${answerDir}] 용의 등 뒤에 있다."` };
-      }
-      if (i === indices[1]) {
-        return { dir: d, isTruth, text: `"${dirs[liarIdx]} 용은 명백한 거짓말쟁이다."` };
-      }
-      if (i === liarIdx) {
-        const fakeDir = pick(dirs.filter((x) => x !== answerDir));
-        return { dir: d, isTruth, text: `"진짜 출구는 [${fakeDir}] 방향에 숨겨져 있다."` };
-      }
-      return { dir: d, isTruth, text: `"${dirs[indices[0]]} 용과 ${dirs[otherLiarIdx]} 용은 둘 다 같은 편(둘 다 진실이거나 둘 다 거짓)이다."` };
+      if (i === t1Idx) return { dir: d, isTruth: true,  text: `"진짜 출구는 반드시 [${answerDir}] 용의 등 뒤에 있다."` };
+      if (i === t2Idx) return { dir: d, isTruth: true,  text: `"${dirs[l1Idx]} 용은 명백한 거짓말쟁이다."` };
+      if (i === l1Idx) return { dir: d, isTruth: false, text: `"진짜 출구는 [${fakeDir}] 방향에 숨겨져 있다."` };
+      return { dir: d, isTruth: false, text: `"${dirs[t2Idx]} 용과 ${dirs[l1Idx]} 용은 둘 다 같은 편(둘 다 진실이거나 둘 다 거짓)이다."` };
     });
     return {
       floor, zone, puzzleId, seed,
       title: PUZZLE_TITLES[puzzleId],
-      data: { answerDir, statements, liarDir: dirs[liarIdx] },
+      data: { answerDir, statements, liarDir: dirs[l1Idx] },
       hints: {
-        tier1: `규칙: 4마리 중 정확히 2마리는 진실, 2마리는 거짓을 말합니다. 모순이 생기지 않는 조합을 찾으세요.`,
-        tier2: `거짓말쟁이 지목: [${dirs[liarIdx]} 용]은 확실히 거짓말을 하고 있습니다!`,
-        tier3: `해독된 진실: [${dirs[indices[0]]} 용]이 진실을 말하고 있으며, 진짜 출구는 [${answerDir}]입니다!`
+        tier1: `규칙: 4마리 중 정확히 2마리는 진실, 2마리는 거짓입니다. "같은 편" 발언의 모순부터 찾으세요.`,
+        tier2: `거짓말쟁이 지목: [${dirs[l2Idx]} 용]과 [${dirs[l1Idx]} 용]은 거짓말을 하고 있습니다!`,
+        tier3: `해독된 진실: [${dirs[t1Idx]} 용]이 진실을 말하며, 진짜 출구는 [${answerDir}]입니다!`
       }
     };
   }
@@ -770,6 +753,19 @@ export function renderHardcorePuzzleModal({
             if (counts[r][c] === -1) {
               onPenaltyHp?.(0.25, "💥 폭발 화염 알을 밟았습니다! (체력 25% 피해 & 보드 초기화)");
               for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) revealed[rr][cc] = false;
+              let reopened = false;
+              for (let rr = 0; rr < size && !reopened; rr++) {
+                for (let cc = 0; cc < size && !reopened; cc++) {
+                  if (counts[rr][cc] === 0) { floodOpen(rr, cc); reopened = true; }
+                }
+              }
+              if (!reopened) {
+                for (let rr = 0; rr < size && !reopened; rr++) {
+                  for (let cc = 0; cc < size && !reopened; cc++) {
+                    if (counts[rr][cc] > 0) { floodOpen(rr, cc); reopened = true; }
+                  }
+                }
+              }
               renderMine();
               return;
             }
@@ -813,7 +809,8 @@ export function renderHardcorePuzzleModal({
         <p style="margin:0 0 10px;font-size:12px;color:#fed7aa;">
           가로·세로 숫자 힌트에 맞춰 용의 알을 배치해 숨겨진 고대 문양을 완성하세요! (힌트 문서 티어만큼 윗줄 자동 완성)
         </p>
-        <div id="dlNonoWrap" style="display:inline-grid;grid-template-columns:68px repeat(5,48px);gap:4px;align-items:center;justify-items:center;margin-bottom:12px;"></div>
+        <div id="dlNonoWrap" style="display:inline-grid;grid-template-columns:68px repeat(5,48px);gap:4px;align-items:center;justify-items:center;margin-bottom:10px;"></div>
+        <div id="dlNonoMsg" style="min-height:20px;font-size:12.5px;font-weight:800;color:#fca5a5;margin-bottom:8px;"></div>
         <div><button type="button" class="dl-btn dl-btn-gold" id="dlNonoSubmit">🔓 문양 완성 검증</button></div>
       </div>
     `);
@@ -851,7 +848,13 @@ export function renderHardcorePuzzleModal({
     box.querySelector("#dlNonoSubmit").addEventListener("click", () => {
       const ok = cur.every((row, r) => row.every((v, c) => v === ans[r][c]));
       if (ok) onSolved(floor, `🖼️ 네모네모 로직 [${patternName}] 문양 완성!`);
-      else onPenaltyHp?.(0.18, "⚠️ 문양 배열이 숫자 힌트와 일치하지 않습니다! (체력 18% 피해)");
+      else {
+        const wrongRows = cur.map((row, r) => (row.every((v, c) => v === ans[r][c]) ? null : `${r + 1}행`)).filter(Boolean);
+        const msg = `⚠️ 배열 불일치 (${wrongRows.slice(0, 3).join(", ")}) — 숫자 힌트를 다시 확인하세요! (체력 -18%)`;
+        const mEl = box.querySelector("#dlNonoMsg");
+        if (mEl) mEl.textContent = msg;
+        onPenaltyHp?.(0.18, msg);
+      }
     });
     return;
   }
@@ -966,6 +969,8 @@ export function renderHardcorePuzzleModal({
     holdBtn.addEventListener("pointerdown", () => {
       if (!chosenDir || walkTimer) return;
       walkTimer = setInterval(() => {
+        const bd = document.getElementById("dlModalBackdrop");
+        if (!bd?.classList.contains("open")) { stopWalk(); return; }
         walkSec += 0.25;
         box.querySelector("#dlCompassTxt").textContent = `🧭 [${chosenDir}] 방위각 전진 중... ${Math.min(5, walkSec).toFixed(1)} / 5.0초`;
         if (walkSec >= 5) {
@@ -1186,7 +1191,7 @@ export function renderHardcorePuzzleModal({
       const visited = new Set(trail.map(([r, c]) => `${r},${c}`));
       const grid = box.querySelector("#dlKtGrid");
       grid.innerHTML = "";
-      box.querySelector("#dlKtStatus").textContent = `방문: ${trail.length} / 25칸 · 회수 알: ${collectedOrder} / 5`;
+      box.querySelector("#dlKtStatus").textContent = `방문: ${trail.length} / 25칸 · 회수 알: ${collectedOrder} / 5 ${collectedOrder < 5 ? `(다음 목표: ${collectedOrder + 1}번 ${data.eggPositions[collectedOrder]?.name})` : "(이제 🚪출구로!)"}`;
       for (let r = 0; r < 5; r++) {
         for (let c = 0; c < 5; c++) {
           const key = `${r},${c}`;
@@ -1391,9 +1396,10 @@ export function renderHardcorePuzzleModal({
 
   const stopTimer = () => { if (timerId) { clearInterval(timerId); timerId = null; } };
   timerId = setInterval(() => {
-    leftSec--;
+    const bd = document.getElementById("dlModalBackdrop");
     const tEl = document.getElementById("dlMorseTimer");
-    if (!tEl) { stopTimer(); return; }
+    if (!bd?.classList.contains("open") || !tEl) { stopTimer(); return; }
+    leftSec--;
     tEl.textContent = `${leftSec}초`;
     if (leftSec <= 0) {
       stopTimer();
