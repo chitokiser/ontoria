@@ -3165,10 +3165,30 @@ export function initMyWorld() {
   }
 
   function purgeAllSeaAiTerritories() {
+    // 소유된 영지(유저 영지) 8방향 인접 집합 계산 — 바다에 둥둥 떠있는 고아 AI 영지(예전 항해 중 생성된 캐시) 일괄 삭제!
+    const ownedTiles = Object.values(state.territories).filter((t) => t && t.ownerId !== null);
+    const keepAiKeys = new Set();
+    for (const ot of ownedTiles) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          keepAiKeys.add(`${ot.z || TILE_ZOOM}:${ot.x + dx}:${ot.y + dy}`);
+        }
+      }
+    }
+    if (ownedTiles.length === 0 && state.gps?.tileKey) {
+      const gp = parseTileKey(state.gps.tileKey);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          keepAiKeys.add(`${TILE_ZOOM}:${gp.x + dx}:${gp.y + dy}`);
+        }
+      }
+    }
+
     for (const tk of Object.keys(state.territories)) {
       const t = state.territories[tk];
       if (!t) continue;
-      if (t.terrainType === "SEA" && t.ownerId === null) {
+      const isDetachedAi = t.ownerId === null && !t.fromDbRemote && !keepAiKeys.has(tk);
+      if ((t.terrainType === "SEA" && t.ownerId === null) || isDetachedAi) {
         purgeSeaAiTerritory(tk);
       }
     }
