@@ -12,7 +12,7 @@ import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.391";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.399";
 import { initDragonLair } from "./dragon-lair.js?v=0.398";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.389";
@@ -7597,6 +7597,7 @@ export function initMyWorld() {
       calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
       gainExp: (amt) => gainExp(state.player, amt),
       creditGp: (amt, reason, memo) => creditGp(amt, reason, memo),
+      spendMagicStoneViaCloud,
       syncProfileToSupabase: () => syncProfileToSupabase(),
       trackMissionProgress: (kind, cnt) => { try { trackMissionProgress(kind, cnt); } catch (_) {} },
       addCombatLog: (entry) => { try { addCombatLog(entry); } catch (_) {} },
