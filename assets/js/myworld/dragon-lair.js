@@ -5,7 +5,7 @@
 // + 11종 절차적 하드코어 방탈출 퍼즐 & 3티어 고대 힌트 문서 드롭 시스템
 // ============================================================================
 
-import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.396";
+import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.397";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -49,21 +49,28 @@ const VARGAS_HINTS = [
   "💡 [최종 비결] 7가지 무지개 알을 세트로 모으면 비늘 80개를 한 번에 얻는다네. 드래곤 슬레이어로 진정한 화염룡을 베어 보게!"
 ];
 
-// 12층 설계 데이터 (3개 구역 · 6종 방탈출 퍼즐 · T1~T12 불속성 몬스터)
+// 18층 설계 데이터 (3개 구역 × 6층 · 20종 랜덤 방탈출 퍼즐 · T1~T12 불속성 몬스터)
+const MAX_LAIR_FLOOR = 18;
 const FLOOR_CONFIGS = [
   null, // 0F = 베이스캠프
-  { floor: 1,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "1F · 재의 입구 회랑",       tier: 1,  mobName: "불씨 슬라임",       mobCount: 4, eggDrops: ["purple"],         puzzle: "brazier",  puzzleName: "꺼진 화로의 암호",        bg: ["#1c1917", "#292524"], accent: "#a855f7", gateImg: "gate_zone1.png", isDragon: false, baseSpriteIdx: 0 },
-  { floor: 2,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "2F · 잠든 화로의 방",       tier: 2,  mobName: "화염 고블린",       mobCount: 4, eggDrops: ["purple","indigo"], puzzle: "brazier",  puzzleName: "꺼진 화로의 암호",        bg: ["#1e1b2e", "#2b1d2e"], accent: "#6366f1", gateImg: "gate_zone1.png", isDragon: false, baseSpriteIdx: 1 },
-  { floor: 3,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "3F · 증기 배관 통로",       tier: 3,  mobName: "화염 임프",         mobCount: 5, eggDrops: ["indigo","blue"],   puzzle: "steam",    puzzleName: "수증기 파이프 연결",      bg: ["#17202a", "#1e293b"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false, baseSpriteIdx: 2 },
-  { floor: 4,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "4F · 냉각 증기실",          tier: 4,  mobName: "잿빛 화염박쥐",     mobCount: 5, eggDrops: ["blue"],           puzzle: "steam",    puzzleName: "수증기 파이프 연결",      bg: ["#132330", "#1e293b"], accent: "#0ea5e9", gateImg: "gate_zone1.png", isDragon: false, baseSpriteIdx: 3 },
-  { floor: 5,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "5F · 회랑의 수호자실",      tier: 5,  mobName: "재의 하운드",       mobCount: 4, eggDrops: ["blue"],           puzzle: "steam",    puzzleName: "수증기 파이프 연결",      bg: ["#1f1722", "#2d1a28"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false, baseSpriteIdx: 4, isZoneBoss: true },
-  { floor: 6,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "6F · 유황 침전 용광로", tier: 6,  mobName: "마그마 골렘",       mobCount: 4, eggDrops: ["green"],          puzzle: "scale",    puzzleName: "부식산과 용암 저울",      bg: ["#132219", "#1d3123"], accent: "#22c55e", gateImg: "gate_zone2.png", isDragon: false, baseSpriteIdx: 5 },
-  { floor: 7,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "7F · 녹염 부식 저장고", tier: 7,  mobName: "유황 오크 전사",    mobCount: 5, eggDrops: ["green"],          puzzle: "scale",    puzzleName: "부식산과 용암 저울",      bg: ["#162518", "#24341e"], accent: "#4ade80", gateImg: "gate_zone2.png", isDragon: false, baseSpriteIdx: 6 },
-  { floor: 8,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "8F · 천칭의 화염관",    tier: 8,  mobName: "화염 리자드맨",     mobCount: 5, eggDrops: ["green"],          puzzle: "scale",    puzzleName: "부식산과 용암 저울",      bg: ["#1b2615", "#2c3419"], accent: "#84cc16", gateImg: "gate_zone2.png", isDragon: false, baseSpriteIdx: 7 },
-  { floor: 9,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "9F · 황금빛 굴절의 회랑", tier: 9, mobName: "녹염 와이번",       mobCount: 4, eggDrops: ["yellow"],         puzzle: "prism",    puzzleName: "빛의 굴절 프리즘",        bg: ["#241f0e", "#352a12"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: true,  baseSpriteIdx: 8 },
-  { floor: 10, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "10F · 용광로 군주의 방", tier: 10, mobName: "헬하운드 로드",     mobCount: 4, eggDrops: ["yellow"],         puzzle: "prism",    puzzleName: "빛의 굴절 프리즘",        bg: ["#2a1c0c", "#3b230f"], accent: "#facc15", gateImg: "gate_zone2.png", isDragon: false, baseSpriteIdx: 9, isZoneBoss: true },
-  { floor: 11, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "11F · 용암 심연의 다리",    tier: 11, mobName: "이그니스 와이번",   mobCount: 3, eggDrops: ["orange"],         puzzle: "lava",     puzzleName: "용암 수위 조절과 징검다리", bg: ["#2b1109", "#431407"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true,  baseSpriteIdx: 10, isZoneBoss: true },
-  { floor: 12, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "12F · 고대 화염룡의 둥지",  tier: 12, mobName: "고대 화염룡의 분신", mobCount: 1, eggDrops: ["red"],            puzzle: "heartbeat", puzzleName: "심장 박동 동기화 봉인",   bg: ["#260707", "#450a0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true,  baseSpriteIdx: 11, isFinalBoss: true }
+  { floor: 1,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "1F · 재의 입구 회랑",       tier: 1,  mobName: "불씨 슬라임",       mobCount: 4, eggDrops: ["purple"],          puzzle: "brazier",  puzzleName: "방탈출 퍼즐", bg: ["#1c1917", "#292524"], accent: "#a855f7", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 2,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "2F · 잠든 화로의 방",       tier: 2,  mobName: "화염 고블린",       mobCount: 4, eggDrops: ["purple","indigo"], puzzle: "brazier",  puzzleName: "방탈출 퍼즐", bg: ["#1e1b2e", "#2b1d2e"], accent: "#6366f1", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 3,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "3F · 증기 배관 통로",       tier: 3,  mobName: "화염 임프",         mobCount: 5, eggDrops: ["indigo","blue"],   puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#17202a", "#1e293b"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 4,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "4F · 냉각 증기실",          tier: 4,  mobName: "잿빛 화염박쥐",     mobCount: 5, eggDrops: ["blue"],            puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#132330", "#1e293b"], accent: "#0ea5e9", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 5,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "5F · 화염 마력관 통로",     tier: 5,  mobName: "재의 하운드",       mobCount: 4, eggDrops: ["blue"],            puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#1f1722", "#2d1a28"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 6,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "6F · 제1구역 수호자실",     tier: 6,  mobName: "재의 하운드 로드",  mobCount: 4, eggDrops: ["blue","green"],    puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#241724", "#331a2c"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false, isZoneBoss: true },
+  { floor: 7,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "7F · 유황 침전 용광로", tier: 6,  mobName: "마그마 골렘",       mobCount: 4, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#132219", "#1d3123"], accent: "#22c55e", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 8,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "8F · 녹염 부식 저장고", tier: 7,  mobName: "유황 오크 전사",    mobCount: 5, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#162518", "#24341e"], accent: "#4ade80", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 9,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "9F · 천칭의 화염관",    tier: 8,  mobName: "화염 리자드맨",     mobCount: 5, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#1b2615", "#2c3419"], accent: "#84cc16", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 10, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "10F · 황금빛 굴절의 회랑", tier: 9, mobName: "녹염 와이번",       mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#241f0e", "#352a12"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: true  },
+  { floor: 11, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "11F · 연금술 첨탑 회랑",  tier: 9,  mobName: "황금 화염 리자드",  mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#281e0c", "#3a2810"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 12, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "12F · 용광로 군주의 방",  tier: 10, mobName: "헬하운드 로드",     mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#2a1c0c", "#3b230f"], accent: "#facc15", gateImg: "gate_zone2.png", isDragon: false, isZoneBoss: true },
+  { floor: 13, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "13F · 용암 징검다리 입구",  tier: 10, mobName: "심연 화염 골렘",    mobCount: 4, eggDrops: ["orange"],          puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2b130a", "#411608"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: false },
+  { floor: 14, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "14F · 이그니스 둥지 회랑",  tier: 11, mobName: "이그니스 와이번",   mobCount: 3, eggDrops: ["orange"],          puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2b1109", "#431407"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 15, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "15F · 용언 석판의 방",      tier: 11, mobName: "고대 이그니스 드래곤", mobCount: 3, eggDrops: ["orange"],        puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2d0e08", "#451208"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true,  isZoneBoss: true },
+  { floor: 16, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "16F · 붉은 알의 봉인실",    tier: 12, mobName: "화염룡 친위대",     mobCount: 3, eggDrops: ["orange","red"],    puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#2a0908", "#440d0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 17, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "17F · 용왕의 전초 관문",    tier: 12, mobName: "심연의 비룡",       mobCount: 2, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#280807", "#450b0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 18, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "18F · 고대 화염룡의 둥지",  tier: 12, mobName: "고대 화염룡의 분신", mobCount: 1, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "심장 박동 동기화 봉인", bg: ["#260707", "#450a0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true,  isFinalBoss: true }
 ];
 
 const FALLBACK_TIER_STATS = {
@@ -257,7 +264,7 @@ export function initDragonLair(ctx) {
           <div class="dl-landmark-plate">
             <span class="dl-lp-region">${DRAGON_LAIR_LANDMARK.region}</span>
             <strong>용의 둥지 · 불의 제작소</strong>
-            <small>12F 방탈출 화염 던전 (T1~T12)</small>
+            <small>18F 방탈출 화염 던전 (20종 퍼즐)</small>
           </div>
         </div>
       `,
@@ -313,7 +320,7 @@ export function initDragonLair(ctx) {
         </div>
 
         <div class="dl-side-panel">
-          <div class="dl-side-title"><span>🔥 층 이동 (1~12F)</span><span id="dlUnlockedLbl">1/12F</span></div>
+          <div class="dl-side-title"><span>🔥 층 이동 (1~18F)</span><span id="dlUnlockedLbl">1/18F</span></div>
           <div class="dl-floor-grid" id="dlFloorGrid"></div>
           <div class="dl-mission-box" id="dlMissionBox"></div>
           <button type="button" class="dl-btn dl-btn-gold" id="dlActionBtn" style="width:100%;">🔥 퍼즐 장치 작동</button>
@@ -390,7 +397,7 @@ export function initDragonLair(ctx) {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;font-size:12px;">
-        <div class="dl-mission-box"><b>최고 도달 층</b><br/>${dl.maxUnlockedFloor}F / 12F (클리어 ${dl.clearCount || 0}회 ${dl.bestRank ? `· 최고 ${dl.bestRank}` : ""})</div>
+        <div class="dl-mission-box"><b>최고 도달 층</b><br/>${dl.maxUnlockedFloor}F / ${MAX_LAIR_FLOOR}F (클리어 ${dl.clearCount || 0}회 ${dl.bestRank ? `· 최고 ${dl.bestRank}` : ""})</div>
         <div class="dl-mission-box"><b>보유 알 / 용의 비늘</b><br/>🥚 ${totalEggs}개 · 🐉 비늘 ${dl.scales}개</div>
         <div class="dl-mission-box"><b>전설 불의 무기</b><br/>${hasSlayer ? "🐉 드래곤 슬레이어 보유" : hasLance ? "🔥 화염의 룬랜스 보유" : "미보유 (카인 대장간 제작)"}</div>
       </div>
@@ -514,7 +521,7 @@ export function initDragonLair(ctx) {
     if (!codeEl) return;
     scaleEl.textContent = dl.scales.toLocaleString();
     stoneEl.textContent = Number(state.player?.consumables?.magicStone || 0).toLocaleString();
-    unlockedEl.textContent = `${dl.maxUnlockedFloor}/12F`;
+    unlockedEl.textContent = `${dl.maxUnlockedFloor}/${MAX_LAIR_FLOOR}F`;
 
     const respawnBtn = document.getElementById("dlRespawnBtn");
     if (currentFloor === 0) {
@@ -536,10 +543,10 @@ export function initDragonLair(ctx) {
       titleEl.textContent = `${cfg.title} (T${cfg.tier})`;
       goalEl.textContent = `${cfg.zoneName} · 🎲 ${pName}`;
       missionEl.innerHTML = puzzleSolved
-        ? `<b>✅ ${currentFloor}F 봉인 해제 완료!</b><br/>처치 ${kills}마리 · 힌트 ${hTier}/3단계<br/>상단 게이트로 ${currentFloor < 12 ? `${currentFloor + 1}층 진입` : "입구 귀환"}!`
+        ? `<b>✅ ${currentFloor}F 봉인 해제 완료!</b><br/>처치 ${kills}마리 · 힌트 ${hTier}/3단계<br/>상단 게이트로 ${currentFloor < MAX_LAIR_FLOOR ? `${currentFloor + 1}층 진입` : "입구 귀환"}!`
         : `<b>🧩 ${pName}</b><br/>남은 몬스터: ${alive} · 누적처치: ${kills}<br/>📜 힌트 문서: <b>${hTier}/3단계</b> (3/7/15킬 해금)`;
       if (puzzleSolved) {
-        actionBtn.textContent = currentFloor < 12 ? `🚪 ${currentFloor + 1}층으로 이동` : "🌀 입구(0F) 귀환 포탈";
+        actionBtn.textContent = currentFloor < MAX_LAIR_FLOOR ? `🚪 ${currentFloor + 1}층으로 이동` : "🌀 입구(0F) 귀환 포탈";
         actionBtn.disabled = false;
       } else {
         actionBtn.textContent = cluesCollected >= cluesRequired ? `🧩 [${pName}] 도전` : `🔒 몬스터 1마리 처치 후 도전`;
@@ -569,10 +576,10 @@ export function initDragonLair(ctx) {
       `;
     }).join("");
 
-    // 1..12F Grid
+    // 1..18F Grid
     const grid = document.getElementById("dlFloorGrid");
     grid.innerHTML = "";
-    for (let f = 1; f <= 12; f++) {
+    for (let f = 1; f <= MAX_LAIR_FLOOR; f++) {
       const b = document.createElement("button");
       b.type = "button";
       const unlocked = f <= dl.maxUnlockedFloor;
@@ -591,7 +598,7 @@ export function initDragonLair(ctx) {
       return;
     }
     if (puzzleSolved) {
-      if (currentFloor < 12) loadFloor(currentFloor + 1);
+      if (currentFloor < MAX_LAIR_FLOOR) loadFloor(currentFloor + 1);
       else loadFloor(0);
       return;
     }
@@ -607,7 +614,7 @@ export function initDragonLair(ctx) {
     const dl = ensurePlayerLairState();
     puzzleSolved = true;
     if (!dl.clearedFloors.includes(floor)) dl.clearedFloors.push(floor);
-    if (floor < 12 && dl.maxUnlockedFloor < floor + 1) dl.maxUnlockedFloor = floor + 1;
+    if (floor < MAX_LAIR_FLOOR && dl.maxUnlockedFloor < floor + 1) dl.maxUnlockedFloor = floor + 1;
     // Bonus egg for solving puzzle
     const cfg = FLOOR_CONFIGS[floor];
     const bonusEggId = cfg.eggDrops[cfg.eggDrops.length - 1];
@@ -619,8 +626,8 @@ export function initDragonLair(ctx) {
     renderHud();
     playTone?.(660, 0.16, "triangle", 0.12);
     setTimeout(() => playTone?.(880, 0.22, "triangle", 0.12), 140);
-    if (floor === 12) {
-      showBanner(`🎉 12층 최상층 봉인 해제! 보물고 보너스 [${eggInfo?.name}] 획득 & 입구 귀환 포탈 개방!`, 4500);
+    if (floor === MAX_LAIR_FLOOR) {
+      showBanner(`🎉 ${MAX_LAIR_FLOOR}층 최상층 봉인 해제! 보물고 보너스 [${eggInfo?.name}] 획득 & 입구 귀환 포탈 개방!`, 4500);
     } else {
       showBanner(`🔓 ${floor}층 퍼즐 해제! 보너스 [${eggInfo?.name}] 획득 · ${floor + 1}층 개방!`, 3600);
     }
@@ -1083,7 +1090,7 @@ export function initDragonLair(ctx) {
         if (Math.hypot(sx - 840, sy - 330) < 78) { openKainModal(); return; }
         if (Math.hypot(sx - ROOM_W / 2, sy - 165) < 88) {
           const dl = ensurePlayerLairState();
-          loadFloor(Math.min(12, dl.maxUnlockedFloor));
+          loadFloor(Math.min(MAX_LAIR_FLOOR, dl.maxUnlockedFloor));
           return;
         }
         if (Math.hypot(sx - ROOM_W / 2, sy - (ROOM_H - 72)) < 85) { openBarrierModal(); return; }
@@ -1284,7 +1291,7 @@ export function initDragonLair(ctx) {
       if (!puzzleSolved) g.filter = "grayscale(0.75) brightness(0.65)";
       if (gImg?.complete) g.drawImage(gImg, ROOM_W / 2 - 74, 46, 148, 118);
       g.restore();
-      drawLabel(g, ROOM_W / 2, 174, puzzleSolved ? `🚪 ${currentFloor < 12 ? `${currentFloor + 1}F 개방됨` : "입구 귀환 포탈"}` : "🔒 봉인된 출구", puzzleSolved ? "#86efac" : "#fca5a5");
+      drawLabel(g, ROOM_W / 2, 174, puzzleSolved ? `🚪 ${currentFloor < MAX_LAIR_FLOOR ? `${currentFloor + 1}F 개방됨` : "입구 귀환 포탈"}` : "🔒 봉인된 출구", puzzleSolved ? "#86efac" : "#fca5a5");
 
       // Center Puzzle Device
       const devImg = cfg.puzzle === "brazier" ? spriteImgs.brazier

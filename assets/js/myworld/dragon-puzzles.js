@@ -4,6 +4,8 @@
 // + 3티어 고대 힌트 문서 해독 + 알 희생 딜레마 + 탐욕의 시험
 // ============================================================================
 
+import { EXTRA_PUZZLE_IDS, EXTRA_PUZZLE_TITLES, generateExtraPuzzleInstance, renderExtraPuzzleModal } from "./dragon-puzzles-extra.js?v=0.397";
+
 export const ZONE_PUZZLE_POOLS = {
   1: ["CAULDRON_THERMAL", "LIAR_STATUES", "PRIME_GEARS", "ORE_BALANCE"],
   2: ["PH_TITRATION", "PRISM_REFRACTION", "KNIGHTS_TOUR_5X5", "PIPE_PRESSURE_GRID"],
@@ -142,27 +144,30 @@ function buildValid5x5Tour() {
 // ---------- 1. Procedural Puzzle Instance Generator ----------
 export function generateFloorPuzzleInstance(floor, zone) {
   const pool = ZONE_PUZZLE_POOLS[zone] || ZONE_PUZZLE_POOLS[1];
-  // 12층은 최종 보스방(용의 심장 모스부호 + 탐욕의 시험) 또는 9x9 스도쿠(50/50),
-  // 1~11층은 드래곤 에그 스도쿠(50%) · 지뢰찾기(15%) · 네모네모 로직(15%) · 구역 하드코어 추리(20%) 로테이션!
+  const seed = randInt(10000, 99999);
+  // 18층(최종 보스방)은 용의 심장 모스부호(탐욕의 시험 포함) 또는 9x9 스도쿠,
+  // 1~17층은 신규 6종 명작 로직 퍼즐(50%) · 스도쿠/지뢰/네모로직(35%) · 하드코어 추리(15%) 로테이션!
   let puzzleId;
-  if (floor === 12) {
-    puzzleId = Math.random() < 0.5 ? "HEARTBEAT_MORSE" : "DRAGON_SUDOKU";
+  if (floor >= 18) {
+    puzzleId = Math.random() < 0.65 ? "HEARTBEAT_MORSE" : "DRAGON_SUDOKU";
   } else {
     const roll = Math.random();
-    if (roll < 0.50) puzzleId = "DRAGON_SUDOKU";
-    else if (roll < 0.65) puzzleId = "DRAGON_MINESWEEPER";
-    else if (roll < 0.80) puzzleId = "DRAGON_NONOGRAM";
+    if (roll < 0.50) {
+      puzzleId = pick(EXTRA_PUZZLE_IDS);
+      return generateExtraPuzzleInstance(puzzleId, floor, zone, seed);
+    } else if (roll < 0.72) puzzleId = "DRAGON_SUDOKU";
+    else if (roll < 0.80) puzzleId = "DRAGON_MINESWEEPER";
+    else if (roll < 0.88) puzzleId = "DRAGON_NONOGRAM";
     else puzzleId = pick(pool);
   }
-  const seed = randInt(10000, 99999);
 
   if (puzzleId === "DRAGON_SUDOKU") {
-    const isEasy = floor <= 4;
-    const isMid = floor >= 5 && floor <= 8;
+    const isEasy = floor <= 6;
+    const isMid = floor >= 7 && floor <= 12;
     const size = isEasy ? 4 : isMid ? 6 : 9;
     const boxR = isEasy ? 2 : isMid ? 2 : 3;
     const boxC = isEasy ? 2 : isMid ? 3 : 3;
-    const blanksCount = isEasy ? (5 + floor) : isMid ? (12 + (floor - 4) * 2) : (28 + (floor - 8) * 4);
+    const blanksCount = isEasy ? (5 + Math.min(4, floor)) : isMid ? (12 + Math.min(8, (floor - 6) * 2)) : (28 + Math.min(16, (floor - 12) * 3));
     const board = generateSudokuBoard(size, boxR, boxC, blanksCount);
     // 1티어(빈칸 1칸), 2티어(가장 빈칸 많은 가로줄), 3티어(가장 빈칸 많은 박스) 미리 계산
     const firstBlank = board.blanks[0] || [0, 0];
@@ -491,7 +496,7 @@ export function generateFloorPuzzleInstance(floor, zone) {
   return {
     floor, zone, puzzleId: "HEARTBEAT_MORSE", seed,
     title: PUZZLE_TITLES.HEARTBEAT_MORSE,
-    data: { dirMode, stages, expected, timeLimitSec: 60, hasGreedTrap: floor === 12 },
+    data: { dirMode, stages, expected, timeLimitSec: 60, hasGreedTrap: floor >= 18 },
     hints: {
       tier1: `규칙: 60초 안에 3단계 모스부호(· 단음 / — 장음)를 [${dirMode}]으로 입력하세요. 봉인 해제 후 '황금 알'은 함정입니다!`,
       tier2: `1단계 정답: ${expected[0].join(" ")} · 2단계 시작 3음: ${expected[1].slice(0, 3).join(" ")}`,
@@ -507,6 +512,9 @@ export function renderHardcorePuzzleModal({
   onSolved, onPenaltyHp, onGreedTrapFail, onSudokuWrongRespawn
 }) {
   const { puzzleId, data, hints, floor, title } = inst;
+  if (EXTRA_PUZZLE_IDS.includes(puzzleId)) {
+    return renderExtraPuzzleModal({ inst, unlockedTier, openModal, showBanner, playTone, onSolved, onPenaltyHp });
+  }
 
   const hintBannerHtml = `
     <div class="dl-tip-list" style="margin-bottom:12px;">
