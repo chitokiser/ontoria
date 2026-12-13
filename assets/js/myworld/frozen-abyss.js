@@ -16,8 +16,9 @@ export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   name: "Prison Abyss",
   nameKo: "프리즌 어비스",
   entranceName: "Abyss Gate",
-  lat: 65.176112,
-  lng: -18.187866,
+  // Henry5 프리즌어비스 영지(15:14728:8489) 내 중앙 캐슬과 겹치지 않도록 북동쪽 약 206m 지점에 배치
+  lat: 65.17735,
+  lng: -18.18460,
   gateRadiusM: 100,
   maxFloor: 2,
   towerImg: "../assets/images/worldmap/dungeons/frozen_abyss_tower.png"
