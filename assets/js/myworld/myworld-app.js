@@ -12783,9 +12783,19 @@ export function initMyWorld() {
       adminGrantBtn.onclick = async () => {
         creditGp(10000000, "admin_test_grant", "관리자 테스트용 골드 지급");
         if (!state.player.consumables) state.player.consumables = {};
-        state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + 5000;
+        if (state.authenticated && supabase) {
+          const { data: sr } = await supabase.rpc("myworld_admin_grant_magic_stone", { p_amount: 5000, p_reason: "admin_test_grant" });
+          if (sr?.ok && Number.isFinite(Number(sr.stoneBalance))) {
+            state.player.consumables.magicStone = Number(sr.stoneBalance);
+            state.cloudMagicStone = Number(sr.stoneBalance);
+          } else {
+            state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + 5000;
+          }
+        } else {
+          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + 5000;
+        }
         SFX.enchantOk();
-        showBanner("👑 [ADMIN] 테스트용 +10,000,000 골드 · 💎마정석 +5,000개 즉시 지급 완료!", 5500, "ok");
+        showBanner("👑 [ADMIN] 테스트용 +10,000,000 골드 · 💎마정석 +5,000개 서버 즉시 지급 완료!", 5500, "ok");
         updateHUD();
         saveLocal();
         await flushGpDeltaToDb(true);
@@ -12808,10 +12818,17 @@ export function initMyWorld() {
         }
         if (state.player) {
           if (!state.player.consumables) state.player.consumables = {};
-          state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + raw;
+          if (state.authenticated && supabase) {
+            const { data: sr, error: se } = await supabase.rpc("myworld_admin_grant_magic_stone", { p_amount: raw, p_reason: "admin_custom_grant" });
+            if (se || !sr?.ok) return notifyError(`마정석 서버 지급 실패: ${se?.message || sr?.error || "오류"}`);
+            state.player.consumables.magicStone = Number(sr.stoneBalance);
+            state.cloudMagicStone = Number(sr.stoneBalance);
+          } else {
+            state.player.consumables.magicStone = Number(state.player.consumables.magicStone || 0) + raw;
+          }
         }
         SFX.enchantOk();
-        showBanner(`💎 [ADMIN] 마정석 +${raw.toLocaleString()}개 생성 완료! (총 보유: 💎${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)`, 4500, "ok");
+        showBanner(`💎 [ADMIN] 마정석 +${raw.toLocaleString()}개 서버 지급 완료! (총 보유: 💎${Number(state.player?.consumables?.magicStone || 0).toLocaleString()}개)`, 4500, "ok");
         updateHUD();
         saveLocal();
         await syncProfileToSupabase();
@@ -15464,7 +15481,12 @@ export function initMyWorld() {
       queueGpDelta(-gold, "myworld_guild_parcel_send", `길드 택배 발송 → ${data.parcel?.recipient_name || "길드원"}`);
     }
     if (itemKind === "cons" && sendKey) {
-      state.player.consumables[sendKey] = Math.max(0, Number(state.player.consumables[sendKey] || 0) - sendQty);
+      if (sendKey === "magicStone" && Number.isFinite(Number(data.stoneBalance))) {
+        state.player.consumables.magicStone = Number(data.stoneBalance);
+        state.cloudMagicStone = Number(data.stoneBalance);
+      } else {
+        state.player.consumables[sendKey] = Math.max(0, Number(state.player.consumables[sendKey] || 0) - sendQty);
+      }
     } else if (itemKind === "gear" && gearIdx >= 0) {
       state.player.inventory.splice(gearIdx, 1);
     }
@@ -15491,7 +15513,12 @@ export function initMyWorld() {
       creditGp(gold, "myworld_guild_parcel_claim", `길드 택배 수령 ← ${p.sender_name || "길드원"}`);
     }
     if (p.item_kind === "cons" && p.item_key && Number(p.item_qty || 0) > 0) {
-      state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+      if (p.item_key === "magicStone" && Number.isFinite(Number(data.stoneBalance))) {
+        state.player.consumables.magicStone = Number(data.stoneBalance);
+        state.cloudMagicStone = Number(data.stoneBalance);
+      } else {
+        state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+      }
     } else if (p.item_kind === "gear" && p.item_payload?.itemId) {
       state.player.inventory = state.player.inventory || [];
       state.player.inventory.push({
@@ -15523,7 +15550,12 @@ export function initMyWorld() {
       creditGp(gold, "myworld_guild_parcel_cancel", "길드 택배 발송 회수");
     }
     if (p.item_kind === "cons" && p.item_key && Number(p.item_qty || 0) > 0) {
-      state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+      if (p.item_key === "magicStone" && Number.isFinite(Number(data.stoneBalance))) {
+        state.player.consumables.magicStone = Number(data.stoneBalance);
+        state.cloudMagicStone = Number(data.stoneBalance);
+      } else {
+        state.player.consumables[p.item_key] = Number(state.player.consumables?.[p.item_key] || 0) + Number(p.item_qty);
+      }
     } else if (p.item_kind === "gear" && p.item_payload?.itemId) {
       state.player.inventory = state.player.inventory || [];
       state.player.inventory.push({
