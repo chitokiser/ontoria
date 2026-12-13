@@ -8414,6 +8414,7 @@ export function initMyWorld() {
   }
 
   function playerHasBoat() {
+    if (oceanVoyageApi?.isSailing?.() || state.player?.oceanState?.hasShip) return true;
     return state.structures.some((s) => s.type === "HARBOR" && s.ownerId === state.userId
       && ((s.tradeShips || 0) + (s.fishingBoats || 0)) > 0);
   }
@@ -9724,7 +9725,7 @@ export function initMyWorld() {
         state.pos.dir8 = getMoveDir8(dLatStep, dLngStep) || state.pos.dir8;
         state.pos.flip = dLngStep < 0;
         const nextDepth = getDepthAtPoint(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
-        if (!blockedBldg && !flyingDragon && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
+        if (!blockedBldg && !flyingDragon && !oceanSailing && nextDepth === "deep" && curDepth !== "deep" && !playerHasBoat()) {
           // 깊은 물 진입 차단 (배 필요)
           state.pos.targetLat = null;
           state.pos.targetLng = null;
@@ -9751,8 +9752,8 @@ export function initMyWorld() {
           state.pos.depthLat = state.pos.lat;
           state.pos.depthLng = state.pos.lng;
         }
-        if (blockedDeep || flyingDragon) {
-          // 이동 취소 (깊은 물 앞에서 정지) / 드래곤 비행 중에는 승선·하선·얕은 물 처리 없음
+        if (blockedDeep || flyingDragon || oceanSailing) {
+          // 이동 취소 (깊은 물 앞에서 정지) / 드래곤 비행·대양 범선 항해 중에는 기존 소형 배 자동 승선·하선 처리 없음
         } else if (nextDepth === "deep" && !state.player.sailing && playerHasBoat()) {
           state.player.sailing = true;
           if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }

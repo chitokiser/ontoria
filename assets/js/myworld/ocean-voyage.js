@@ -913,12 +913,10 @@ export function initOceanVoyage(ctx) {
     const now = Date.now();
     renderTreasureIslandMarkers();
 
-    // 🛡️ 안전 가드: 사망 상태이거나 내륙/도심/강/호수 타일로 이동(워프·부활 등)했으면 즉시 범선 자동 하선!
+    // 🛡️ 안전 가드: 사망 상태(HP <= 0)이면 즉시 범선 자동 하선!
+    // (항해 중 해안/인접 타일의 임시 LAND 판정으로 범선이 사라지던 버그 제거 — 육지 하선은 '⚓ 하선' 버튼 또는 수도 워프/부활 시에만 실행)
     if (isSailing()) {
-      const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-      const curTerr = state.territories[curTk];
-      const isInland = Boolean(curTerr && (curTerr.terrainType === "LAND" || curTerr.terrainType === "RIVER" || curTerr.terrainType === "LAKE"));
-      if (state.isDead || (state.player.hp || 0) <= 0 || isInland) {
+      if (state.isDead || (state.player.hp || 0) <= 0) {
         forceDisembark(true);
         return;
       }
