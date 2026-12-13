@@ -937,11 +937,23 @@ export function initMyWorld() {
             };
             if (changed) changedTerrKeys.push(row.tile_key);
           } else if (existing && row.owner_id === state.userId) {
+            const wasNotMine = existing.ownerId !== state.userId;
+            const capChanged = Boolean(existing.isCapital) !== Boolean(row.is_capital);
+            const cityChanged = Boolean(row.city_name) && existing.cityName !== row.city_name;
+            const terrChanged = Boolean(row.terrain_type) && existing.terrainType !== row.terrain_type;
+            existing.ownerId = row.owner_id;
+            existing.ownerName = row.owner_name || state.player?.charName || existing.ownerName || "영주";
+            existing.isRivalPlayer = false;
+            existing.isCapital = Boolean(row.is_capital);
+            if (row.city_name) existing.cityName = row.city_name;
+            if (row.terrain_type) existing.terrainType = row.terrain_type;
             existing.flagPreset = row.flag_preset || existing.flagPreset;
             existing.flagImage = row.flag_image || existing.flagImage;
             if (Number(row.castle_level) > (existing.castleLevel || 1)) {
               existing.castleLevel = Number(row.castle_level);
               existing.castleMaxHp = Math.max(existing.castleMaxHp || 12000, Number(row.castle_max_hp) || 12000);
+              changedTerrKeys.push(row.tile_key);
+            } else if (wasNotMine || capChanged || cityChanged || terrChanged) {
               changedTerrKeys.push(row.tile_key);
             }
           }
