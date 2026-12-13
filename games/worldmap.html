@@ -1843,6 +1843,7 @@
     .rc-mh4 { left: 50px; bottom: 16px; } .rc-mh5 { left: 52px; bottom: 4px; }
   </style>
   <link rel="stylesheet" href="../assets/css/openmmo-ui.css?v=4" />
+  <link rel="stylesheet" href="../assets/css/myworld-hud-buttons.css?v=0.357" />
 </head>
 <body>
   <div id="realMap"></div>
@@ -1854,7 +1855,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.356</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.357</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1911,8 +1912,9 @@
 
   <!-- Always-Visible Global Nightclub Warp Pill (모든 유저 · 오픈 시 상시 표시, v0.269) -->
   <button id="nightclubLivePill" type="button" title="클릭하면 오픈 중인 콜로세움 나이트클럽으로 즉시 글로벌 워프합니다">
-    <span>🎵 클럽 OPEN</span>
-    <span class="ncp-go">⚡ 클럽 워프</span>
+    <span class="mw-ic-host" data-hud-icon="nightclub"></span>
+    <span>클럽 OPEN</span>
+    <span class="ncp-go">바로 워프</span>
   </button>
 
   <!-- Interactive Structure Placement Mode Bar -->
@@ -1943,38 +1945,38 @@
       <span>🪙 <span id="myGpVal">0</span> 골드</span>
       <small id="incomeRateVal">+0 골드/분 · 🌳0 ⛏️0 ⚓0</small>
     </div>
-    <div style="display:flex;align-items:center;gap:5px;">
-      <a href="../mypage.html" id="topMypageBtn" title="골드 정산 후 마이페이지로 이동" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:rgba(10,15,28,0.92);border:1px solid rgba(56,189,248,0.65);color:#7dd3fc;font-size:11px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">👤 마이페이지</a>
-      <a href="../games.html" id="exitHubBtn" title="골드 정산 후 게임 허브로 나가기" style="display:inline-flex;align-items:center;gap:3px;padding:4px 9px;border-radius:999px;background:rgba(10,15,28,0.92);border:1px solid rgba(248,113,113,0.65);color:#fca5a5;font-size:11px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">✕ 나가기</a>
+    <div class="hud-nav-row">
+      <a href="../mypage.html" id="topMypageBtn" class="hud-pill-btn pill-cyan" title="골드 정산 후 마이페이지로 이동"><span class="mw-ic-host" data-hud-icon="mypage"></span><span>마이페이지</span></a>
+      <a href="../games.html" id="exitHubBtn" class="hud-pill-btn pill-rose" title="골드 정산 후 게임 허브로 나가기"><span class="mw-ic-host" data-hud-icon="exit"></span><span>나가기</span></a>
     </div>
     <div class="tool-dock">
-      <button class="round-btn gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설">🏰</button>
-      <button class="round-btn cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트">⚔️</button>
-      <button class="round-btn gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기">📍</button>
-      <button class="round-btn gold" id="warpCapitalBtn" type="button" title="내 수도(본진)로 바로 워프" style="border-color:rgba(250,204,21,0.95);">🏯</button>
+      <button class="round-btn btn-accent-gold" id="openTerrBtn" type="button" title="현재 영지 관리 &amp; 건설" aria-label="영지 관리"><span class="mw-ic-host" data-hud-icon="territory"></span><span class="btn-lbl">영지</span></button>
+      <button class="round-btn btn-accent-cyan" id="openRpgBtn" type="button" title="캐릭터 · 인벤토리 · 인챈트" aria-label="캐릭터"><span class="mw-ic-host" data-hud-icon="rpg"></span><span class="btn-lbl">캐릭터</span></button>
+      <button class="round-btn btn-accent-gold" id="findMeBtn" type="button" title="내 캐릭터 위치 확인 &amp; 바로가기" aria-label="내 위치"><span class="mw-ic-host" data-hud-icon="locate"></span><span class="btn-lbl">내위치</span></button>
+      <button class="round-btn btn-accent-gold" id="warpCapitalBtn" type="button" title="내 수도(본진)로 바로 워프" aria-label="내 수도"><span class="mw-ic-host" data-hud-icon="capital"></span><span class="btn-lbl">수도</span></button>
 
       <!-- 그룹 1: 콘텐츠 · 이벤트 -->
       <div class="tool-group">
-        <button class="round-btn tool-group-btn" id="toolGroupContentBtn" type="button" title="콘텐츠 · 이벤트 (보스레이드 · 경기장 · 나이트클럽 · 미션 · 거래소)" style="border-color:rgba(232,121,249,0.75);">🎯</button>
+        <button class="round-btn tool-group-btn btn-accent-violet" id="toolGroupContentBtn" type="button" title="콘텐츠 · 이벤트 (보스레이드 · 경기장 · 나이트클럽 · 미션 · 거래소)" aria-label="콘텐츠 및 이벤트"><span class="mw-ic-host" data-hud-icon="group_content"></span><span class="btn-lbl">이벤트</span></button>
         <div class="tool-tray" id="toolTrayContent" role="group" aria-label="콘텐츠 및 이벤트">
           <div class="tool-tray-item">
-            <button class="round-btn" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" style="position:relative;border-color:rgba(248,113,113,0.7);">🐉<span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
+            <button class="round-btn btn-accent-crimson" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" aria-label="보스레이드"><span class="mw-ic-host" data-hud-icon="boss_raid"></span><span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
             <span class="tool-tray-lbl">보스레이드</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" style="border-color:rgba(234,179,8,0.85);">🏟️</button>
+            <button class="round-btn btn-accent-gold" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" aria-label="경기장"><span class="mw-ic-host" data-hud-icon="relay"></span></button>
             <span class="tool-tray-lbl">경기장</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openNightclubListBtn" type="button" title="글로벌 콜로세움 나이트클럽 목록 &amp; 바로 워프 (22:00~06:00)" style="border-color:rgba(232,121,249,0.9);background:linear-gradient(135deg,rgba(112,26,117,0.92),rgba(30,27,75,0.95));box-shadow:0 0 12px rgba(232,121,249,0.55);font-size:15px;">🎵</button>
+            <button class="round-btn btn-accent-violet" id="openNightclubListBtn" type="button" title="글로벌 콜로세움 나이트클럽 목록 &amp; 바로 워프 (22:00~06:00)" aria-label="나이트클럽"><span class="mw-ic-host" data-hud-icon="nightclub"></span></button>
             <span class="tool-tray-lbl">나이트클럽</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" style="position:relative;">🎯<span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
+            <button class="round-btn btn-accent-gold" id="openMissionBtn" type="button" title="일일 미션 &amp; 초보자 6단계 가이드" aria-label="미션"><span class="mw-ic-host" data-hud-icon="mission"></span><span class="slot-badge" id="missionBadge" style="display:none;">0</span></button>
             <span class="tool-tray-lbl">미션</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" style="position:relative;">🏪<span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
+            <button class="round-btn btn-accent-cyan" id="openMarketBtn" type="button" title="글로벌 장비 거래소 · 내 장비 광고 매각" aria-label="거래소"><span class="mw-ic-host" data-hud-icon="market"></span><span class="slot-badge blue" id="marketBadge" style="display:none;">0</span></button>
             <span class="tool-tray-lbl">거래소</span>
           </div>
         </div>
@@ -1982,30 +1984,30 @@
 
       <!-- 그룹 2: 제국 · 전투 -->
       <div class="tool-group">
-        <button class="round-btn tool-group-btn" id="toolGroupEmpireBtn" type="button" title="제국 · 전투 (내 영지 · 군대소환 · 길드 · 시즌랭킹 · 현상수배 · 전투로그)" style="border-color:rgba(250,204,21,0.75);">👑</button>
+        <button class="round-btn tool-group-btn btn-accent-gold" id="toolGroupEmpireBtn" type="button" title="제국 · 전투 (내 영지 · 군대소환 · 길드 · 시즌랭킹 · 현상수배 · 전투로그)" aria-label="제국 및 전투"><span class="mw-ic-host" data-hud-icon="group_empire"></span><span class="btn-lbl">제국</span></button>
         <div class="tool-tray" id="toolTrayEmpire" role="group" aria-label="제국 및 전투">
           <div class="tool-tray-item">
-            <button class="round-btn" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동">👑</button>
+            <button class="round-btn btn-accent-gold" id="openEmpireBtn" type="button" title="내 영지 목록 &amp; 빠른 이동" aria-label="내 영지"><span class="mw-ic-host" data-hud-icon="empire"></span></button>
             <span class="tool-tray-lbl">내 영지</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환">🪖</button>
+            <button class="round-btn" id="openArmyBtn" type="button" title="경비병 · 대포 · 투석기 즉시 소환 / 본진 귀환" aria-label="군대소환"><span class="mw-ic-host" data-hud-icon="army"></span></button>
             <span class="tool-tray-lbl">군대소환</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openGuildBtn" type="button" title="길드(연맹) · 동맹 영지 무료 이동 · 합동 공성 방어" style="position:relative;border-color:rgba(16,185,129,0.75);">🤝<span class="slot-badge" id="guildAlertBadge" style="display:none;">!</span></button>
+            <button class="round-btn btn-accent-emerald" id="openGuildBtn" type="button" title="길드(연맹) · 동맹 영지 무료 이동 · 합동 공성 방어" aria-label="길드"><span class="mw-ic-host" data-hud-icon="guild"></span><span class="slot-badge" id="guildAlertBadge" style="display:none;">!</span></button>
             <span class="tool-tray-lbl">길드</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openSeasonBtn" type="button" title="주간 시즌 랭킹 &amp; 패권 칭호 (매주 일요일 24시 결산)" style="position:relative;border-color:rgba(250,204,21,0.8);">🏆<span class="slot-badge" id="seasonBadge" style="display:none;">!</span></button>
+            <button class="round-btn btn-accent-gold" id="openSeasonBtn" type="button" title="주간 시즌 랭킹 &amp; 패권 칭호 (매주 일요일 24시 결산)" aria-label="랭킹"><span class="mw-ic-host" data-hud-icon="season"></span><span class="slot-badge" id="seasonBadge" style="display:none;">!</span></button>
             <span class="tool-tray-lbl">랭킹</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openBountyBtn" type="button" title="현상수배 게시판 · 복수 현상금 걸기" style="position:relative;border-color:rgba(239,68,68,0.85);">💀<span class="slot-badge" id="bountyBadge" style="display:none;">!</span></button>
+            <button class="round-btn btn-accent-crimson" id="openBountyBtn" type="button" title="현상수배 게시판 · 복수 현상금 걸기" aria-label="현상수배"><span class="mw-ic-host" data-hud-icon="bounty"></span><span class="slot-badge" id="bountyBadge" style="display:none;">!</span></button>
             <span class="tool-tray-lbl">현상수배</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)">📜</button>
+            <button class="round-btn" id="openCombatLogBtn" type="button" title="전투 히스토리 (피격 · 공격 · PvP 로그)" aria-label="전투로그"><span class="mw-ic-host" data-hud-icon="combat_log"></span></button>
             <span class="tool-tray-lbl">전투로그</span>
           </div>
         </div>
@@ -2013,33 +2015,33 @@
 
       <!-- 그룹 3: 지도 · 위치 -->
       <div class="tool-group">
-        <button class="round-btn tool-group-btn" id="toolGroupMapBtn" type="button" title="지도 · 위치 (GPS · 3D 맵 · 구글맵 전환)" style="border-color:rgba(56,189,248,0.75);">🗺️</button>
+        <button class="round-btn tool-group-btn btn-accent-cyan" id="toolGroupMapBtn" type="button" title="지도 · 위치 (GPS · 3D 맵 · 구글맵 전환)" aria-label="지도 및 위치"><span class="mw-ic-host" data-hud-icon="group_map"></span><span class="btn-lbl">지도</span></button>
         <div class="tool-tray" id="toolTrayMap" role="group" aria-label="지도 및 위치">
           <div class="tool-tray-item">
-            <button class="round-btn" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)">📡</button>
+            <button class="round-btn btn-accent-cyan" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)" aria-label="GPS"><span class="mw-ic-host" data-hud-icon="gps"></span></button>
             <span class="tool-tray-lbl">GPS</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="map3dBtn" type="button" title="🏙️ OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료)" style="position:relative;border-color:rgba(56,189,248,0.65);">🏙️<span class="slot-badge blue" style="display:none;font-size:9px;">3D</span></button>
+            <button class="round-btn btn-accent-cyan" id="map3dBtn" type="button" title="OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료)" aria-label="3D맵"><span class="mw-ic-host" data-hud-icon="map3d"></span><span class="slot-badge blue" style="display:none;font-size:9px;">3D</span></button>
             <span class="tool-tray-lbl">3D맵</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환">🛰️</button>
+            <button class="round-btn btn-accent-emerald" id="layerBtn" type="button" title="구글맵 일반 / 위성 / 지형 전환" aria-label="구글맵"><span class="mw-ic-host" data-hud-icon="map_layer"></span></button>
             <span class="tool-tray-lbl">구글맵</span>
           </div>
         </div>
       </div>
 
-      <!-- 그룹 4: 설정 · 나가기 -->
+      <!-- 그룹 4: 설정 · 가이드 -->
       <div class="tool-group">
-        <button class="round-btn tool-group-btn" id="toolGroupSysBtn" type="button" title="설정 · 가이드">⚙️</button>
+        <button class="round-btn tool-group-btn" id="toolGroupSysBtn" type="button" title="설정 · 가이드" aria-label="설정"><span class="mw-ic-host" data-hud-icon="group_sys"></span><span class="btn-lbl">설정</span></button>
         <div class="tool-tray" id="toolTraySys" role="group" aria-label="설정 및 가이드">
           <div class="tool-tray-item">
-            <button class="round-btn" id="soundBtn" type="button" title="효과음 ON/OFF">🔊</button>
+            <button class="round-btn btn-accent-cyan" id="soundBtn" type="button" title="효과음 ON/OFF" aria-label="효과음"><span class="mw-ic-host" data-hud-icon="sound_on"></span></button>
             <span class="tool-tray-lbl">효과음</span>
           </div>
           <div class="tool-tray-item">
-            <button class="round-btn" id="openGuideBtn" type="button" title="게임 규칙 &amp; 개발 가이드">📘</button>
+            <button class="round-btn btn-accent-cyan" id="openGuideBtn" type="button" title="게임 규칙 &amp; 개발 가이드" aria-label="가이드"><span class="mw-ic-host" data-hud-icon="guide"></span></button>
             <span class="tool-tray-lbl">가이드</span>
           </div>
         </div>
@@ -2050,48 +2052,48 @@
   <!-- Bottom-Center Grouped Popover Trays (버프·이동 / 빠른 건설) -->
   <div class="skill-dock-tray" id="dockTrayBuff" role="group" aria-label="버프 및 이동">
     <div class="tray-item">
-      <button class="slot-btn" id="slotSoulshot" type="button" title="⚡ 정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
+      <button class="slot-btn sk-cyan" id="slotSoulshot" type="button" title="정탄 자동사용 ON/OFF (공격 시 1개 소모 · 피해 ×1.5)"><img class="omo-slot-ic" src="../assets/images/openmmo/items/terraclash_token.webp" alt="정탄" /><span class="slot-badge blue" id="cntSoulshot">50</span></button>
       <span class="tray-lbl">정탄</span>
     </div>
     <div class="tray-item">
-      <button class="slot-btn" id="slotHorse" type="button" title="🐴 말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
+      <button class="slot-btn sk-gold" id="slotHorse" type="button" title="말고삐 탑승/하차 (이동속도 ×3)"><img src="../assets/images/worldmap/mounts/horse_reins.png" style="width:28px;height:28px;object-fit:contain;" alt="말고삐" /><span class="slot-badge blue" id="horseBadge">OFF</span></button>
       <span class="tray-lbl">말고삐</span>
     </div>
     <div class="tray-item">
-      <button class="slot-btn" id="slotWalk" type="button" title="🚶 도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span style="font-size:24px;line-height:1;">🚶</span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
+      <button class="slot-btn sk-emerald" id="slotWalk" type="button" title="도보 원정 모드 (실제로 걸어서 사냥 · 공격력·방어력 최대 ×4 · 100m당 100 골드)"><span class="mw-ic-host" data-hud-icon="walk"></span><span class="slot-badge blue" id="walkBadge">OFF</span></button>
       <span class="tray-lbl">도보원정</span>
     </div>
     <div class="tray-item">
-      <button class="slot-btn" id="slotDragon" type="button" title="🐉 드래곤 탑승/하차 (시속 100km · 화염 공격 · 공성 가능 · 10m당 10 골드)"><span style="font-size:24px;line-height:1;">🐉</span><span class="slot-badge blue" id="dragonBadge">🔒</span></button>
+      <button class="slot-btn sk-fire" id="slotDragon" type="button" title="드래곤 탑승/하차 (시속 100km · 화염 공격 · 공성 가능 · 10m당 10 골드)"><span class="mw-ic-host" data-hud-icon="dragon"></span><span class="slot-badge blue" id="dragonBadge">잠금</span></button>
       <span class="tray-lbl">드래곤</span>
     </div>
   </div>
   <div class="skill-dock-tray" id="dockTrayBuild" role="group" aria-label="빠른 건설">
     <div class="tray-item">
-      <button class="slot-btn" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 골드 / 기존 나무 +50 골드 성장 · 최대 10,000 골드)">🌳<span class="slot-badge blue">50</span></button>
+      <button class="slot-btn sk-emerald" id="quickBuildTree" type="button" title="현재 내 영지에 돈나무 묘목 구매·식재 (1,000 골드 / 기존 나무 +50 골드 성장 · 최대 10,000 골드)"><span class="mw-ic-host" data-hud-icon="tree"></span><span class="slot-badge blue">50</span></button>
       <span class="tray-lbl">돈나무</span>
     </div>
     <div class="tray-item">
-      <button class="slot-btn" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 골드)">⛏️<span class="slot-badge blue">4</span></button>
+      <button class="slot-btn sk-gold" id="quickBuildMine" type="button" title="현재 내 영지에 금광 건설 (500 골드)"><span class="mw-ic-host" data-hud-icon="mine"></span><span class="slot-badge blue">4</span></button>
       <span class="tray-lbl">금광</span>
     </div>
   </div>
 
-  <!-- Bottom-Center Combat Dock (급하게 쓰는 전투 스킬 5 + HP 물약 + 그룹 2개) -->
+  <!-- Bottom-Center Combat Dock (급하게 쓰는 전투 스킬 5 + 물약 4 + 그룹 2개) -->
   <div class="skill-dock">
-    <button class="slot-btn" data-skill="slash" type="button" title="1번 스킬">⚔️<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" data-skill="lightning" type="button" title="⚡ 천둥 창격 (MP 35)">⚡<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" data-skill="ice" type="button" title="❄️ 빙결 폭풍 (MP 45)">❄️<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" data-skill="fire" type="button" title="🔥 화염 폭발 (MP 60)">🔥<span class="slot-cd-txt"></span></button>
-    <button class="slot-btn" data-skill="meteor" type="button" title="☄️ 발할라 메테오 (MP 95)">☄️<span class="slot-cd-txt"></span></button>
+    <button class="slot-btn sk-gold" data-skill="slash" type="button" title="1번 스킬"><span class="slot-cd-txt"></span><span class="slot-key">1</span></button>
+    <button class="slot-btn sk-cyan" data-skill="lightning" type="button" title="천둥 창격"><span class="slot-cd-txt"></span><span class="slot-key">2</span></button>
+    <button class="slot-btn sk-frost" data-skill="ice" type="button" title="빙결 폭풍"><span class="slot-cd-txt"></span><span class="slot-key">3</span></button>
+    <button class="slot-btn sk-fire" data-skill="fire" type="button" title="화염 폭발"><span class="slot-cd-txt"></span><span class="slot-key">4</span></button>
+    <button class="slot-btn sk-crimson" data-skill="meteor" type="button" title="발할라 메테오"><span class="slot-cd-txt"></span><span class="slot-key">5</span></button>
     <span class="skill-dock-sep" aria-hidden="true"></span>
-    <button class="slot-btn" id="slotHeal" type="button" title="❤️ 빨간 물약 (HP 2,500 회복) [6 / Q]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="빨간 물약" /><span class="slot-badge" id="cntPotion">10</span><span class="slot-key">6</span></button>
-    <button class="slot-btn" id="slotMpStone" type="button" title="💙 파란 물약 (MP 200 보충) [7 / E]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(210deg) saturate(1.45);" alt="파란 물약" /><span class="slot-badge blue" id="cntMpPotion">5</span><span class="slot-key">7</span></button>
-    <button class="slot-btn" id="slotGreen" type="button" title="🧪 초록 물약 (60초간 이동속도 ×1.8) [8 / R]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge green" id="cntGreen">3</span><span class="slot-key">8</span></button>
-    <button class="slot-btn" id="slotBrave" type="button" title="🟣 용기의 물약 (30초간 공격속도 ×2 · 희귀상인 마정석 10개) [9 / T]" style="border-color:rgba(192,132,252,0.75);"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(270deg) saturate(1.9) brightness(1.08);" alt="용기의 물약" /><span class="slot-badge" id="cntBrave" style="background:#9333ea;">0</span><span class="slot-key">9</span></button>
+    <button class="slot-btn sk-crimson" id="slotHeal" type="button" title="빨간 물약 (HP 2,500 회복) [6 / Q]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" alt="빨간 물약" /><span class="slot-badge" id="cntPotion">10</span><span class="slot-key">6</span></button>
+    <button class="slot-btn sk-cyan" id="slotMpStone" type="button" title="파란 물약 (MP 200 보충) [7 / E]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(210deg) saturate(1.45);" alt="파란 물약" /><span class="slot-badge blue" id="cntMpPotion">5</span><span class="slot-key">7</span></button>
+    <button class="slot-btn sk-emerald" id="slotGreen" type="button" title="초록 물약 (60초간 이동속도 ×1.8) [8 / R]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/green_potion.webp" alt="초록 물약" /><span class="slot-badge green" id="cntGreen">3</span><span class="slot-key">8</span></button>
+    <button class="slot-btn sk-violet" id="slotBrave" type="button" title="용기의 물약 (30초간 공격속도 ×2 · 희귀상인 마정석 10개) [9 / T]"><img class="omo-slot-ic" src="../assets/images/openmmo/items/healing_potion.webp" style="filter:hue-rotate(270deg) saturate(1.9) brightness(1.08);" alt="용기의 물약" /><span class="slot-badge" id="cntBrave" style="background:#9333ea;">0</span><span class="slot-key">9</span></button>
     <span class="skill-dock-sep" aria-hidden="true"></span>
-    <button class="slot-btn" id="dockGroupBuffBtn" type="button" title="🎒 버프 · 정탄 · 말고삐 · 도보 원정 · 드래곤">🎒<span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
-    <button class="slot-btn" id="dockGroupBuildBtn" type="button" title="🏗️ 빠른 건설 (돈나무 · 금광)">🏗️</button>
+    <button class="slot-btn sk-cyan" id="dockGroupBuffBtn" type="button" title="버프 · 정탄 · 말고삐 · 도보 원정 · 드래곤" aria-label="버프 및 탈것"><span class="mw-ic-host" data-hud-icon="group_buff"></span><span class="btn-lbl">버프</span><span class="slot-badge green" id="buffGroupBadge" style="display:none;">ON</span></button>
+    <button class="slot-btn sk-gold" id="dockGroupBuildBtn" type="button" title="빠른 건설 (돈나무 · 금광)" aria-label="빠른 건설"><span class="mw-ic-host" data-hud-icon="group_build"></span><span class="btn-lbl">건설</span></button>
   </div>
 
   <!-- Mandatory GPS Permission Gate Modal -->
@@ -2340,7 +2342,7 @@
     </div>
   </div>
   <!-- 🛡️ 영지 위기 이벤트 (적용자: Claude · v0.205) -->
-  <button id="crisisBtn" type="button" title="영지 위기 상황 보기"><span class="crisis-txt">영지 위기</span></button>
+  <button id="crisisBtn" type="button" title="영지 위기 상황 보기"><span class="mw-ic-host" data-hud-icon="crisis"></span><span class="crisis-txt">영지 위기</span></button>
   <div class="modal-bg" id="crisisModal">
     <div class="modal-card">
       <h3>🛡️ 영지 위기 상황</h3>
@@ -2358,7 +2360,7 @@
       <button class="m-btn ghost" id="tmapCloseBtn" type="button">닫기</button>
     </div>
   </div>
-  <button id="lootPickBtn" type="button" title="주변 20m 안의 바닥 아이템 모두 줍기 (단축키 F)">🖐️ 줍기 <kbd>F</kbd> <span class="gl-count">0</span></button>
+  <button id="lootPickBtn" type="button" title="주변 20m 안의 바닥 아이템 모두 줍기 (단축키 F)"><span class="mw-ic-host" data-hud-icon="pickup"></span><span>줍기</span> <kbd>F</kbd> <span class="gl-count">0</span></button>
 
   <!-- Rules & Interactive Help Chatbot Modal -->
   <div class="modal-bg" id="guideModal">
@@ -2392,7 +2394,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.356";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.357";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     initMyWorld();
     initHelpChatbot();

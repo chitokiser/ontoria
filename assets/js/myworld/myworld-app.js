@@ -11,6 +11,7 @@ import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.347";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
+import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.357";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -270,6 +271,7 @@ const SFX = {
 
 export function initMyWorld() {
   const $ = (id) => document.getElementById(id);
+  applyHudIcons();
 
   // ============================================================
   // ⛔ 웹 진입 즉시 이중 접속(중복 탭/창) 원천 차단 (v0.145)
@@ -8731,6 +8733,7 @@ export function initMyWorld() {
 
   // ⚔️ 직업별 스킬 슬롯 (v0.166): 하단 5칸을 내 직업 스킬로 채움 · 키보드 1~5 단축키
   let skillDockClass = null;
+  const SKILL_THEME_CLASSES = ["sk-gold", "sk-cyan", "sk-frost", "sk-fire", "sk-crimson", "sk-emerald", "sk-violet", "sk-holy", "sk-steel"];
   function applyClassSkillDock(force = false) {
     const cls = state.player?.charClass || "valkyrie_knight";
     if (!force && skillDockClass === cls) return;
@@ -8742,9 +8745,12 @@ export function initMyWorld() {
       if (!sk) { btn.style.display = "none"; return; }
       btn.style.display = "";
       btn.dataset.skill = sk.id;
-      btn.innerHTML = `${sk.icon}<span class="slot-cd-txt"></span><span class="slot-key">${i + 1}</span>`;
+      const meta = getSkillIconMeta(sk.id);
+      btn.classList.remove(...SKILL_THEME_CLASSES);
+      btn.classList.add(meta.theme);
+      btn.innerHTML = `${meta.svg}<span class="slot-cd-txt"></span><span class="slot-key">${i + 1}</span>`;
       const cost = sk.mpPct ? `MP ${sk.mpPct}%` : "MP 0";
-      btn.title = `${sk.icon} ${sk.name} (${cost} · 재사용 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초)${sk.desc ? " — " + sk.desc : ""} [${i + 1}]`;
+      btn.title = `${sk.name} (${cost} · 재사용 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초)${sk.desc ? " — " + sk.desc : ""} [${i + 1}]`;
     });
   }
 
@@ -10275,7 +10281,7 @@ export function initMyWorld() {
     }
     $("horseBadge").textContent = state.player.hasHorseReins ? (state.player.mounted ? "ON" : "OFF") : "구매";
     if ($("dragonBadge")) {
-      $("dragonBadge").textContent = state.player.hasDragonReins ? (state.player.dragonMounted ? "ON" : "OFF") : "🔒";
+      $("dragonBadge").textContent = state.player.hasDragonReins ? (state.player.dragonMounted ? "ON" : "OFF") : "잠금";
       $("dragonBadge").className = `slot-badge ${state.player.dragonMounted ? "green" : "blue"}`;
     }
     const buffGrpBadge = $("buffGroupBadge");
@@ -10284,7 +10290,7 @@ export function initMyWorld() {
       const activeCnt = (ssOn ? 1 : 0) + (gRem > 0 ? 1 : 0) + (state.player.mounted ? 1 : 0) + (isWalkModeOn() ? 1 : 0) + (state.player.dragonMounted ? 1 : 0);
       if (activeCnt > 0) {
         buffGrpBadge.style.display = "grid";
-        buffGrpBadge.textContent = activeCnt === 1 && ssOn ? "⚡" : `${activeCnt}`;
+        buffGrpBadge.textContent = activeCnt === 1 && ssOn ? "ON" : `${activeCnt}`;
       } else {
         buffGrpBadge.style.display = "none";
       }
@@ -15479,12 +15485,22 @@ export function initMyWorld() {
   document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
+  const renderSoundBtnIcon = () => {
+    const sb = $("soundBtn");
+    if (!sb) return;
+    const host = sb.querySelector(".mw-ic-host");
+    const svgHtml = getHudIconSvg(soundOn ? "sound_on" : "sound_off");
+    if (host) host.innerHTML = svgHtml;
+    else sb.innerHTML = svgHtml;
+    sb.classList.toggle("btn-accent-crimson", !soundOn);
+    sb.classList.toggle("btn-accent-cyan", soundOn);
+  };
   $("soundBtn").onclick = () => {
     soundOn = !soundOn;
     localStorage.setItem("onetoria_myworld_sound", soundOn ? "on" : "off");
-    $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+    renderSoundBtnIcon();
   };
-  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+  renderSoundBtnIcon();
 
   map3dCtrl = initMap3dController({
     map,
