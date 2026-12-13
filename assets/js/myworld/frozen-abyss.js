@@ -392,13 +392,22 @@ function buildFloorLabyrinth(floorNum, templates) {
 
 export function initFrozenAbyss(ctx) {
   const {
-    state, map, L, SKILLS, CLASS_SKILLS, skillMpCost,
+    state, supabase, map, L, SKILLS, CLASS_SKILLS, skillMpCost,
     ITEM_CATALOG, MONSTER_TEMPLATES, rollMonsterDrop, getEquippedWeaponMeta,
     calcStats, gainExp, creditGp, syncProfileToSupabase,
     trackMissionProgress, addCombatLog,
     updateHUD, saveLocal, showBanner,
     SFX, playTone, distMeters, getPlayerSpriteUrl, getPlayerAnimUrl, onWarpToGate
   } = ctx;
+
+  // 족보별 글로벌 공유 잭팟 지급 비율 (다른 유저들도 함께 적립한 공용 자금풀)
+  const JACKPOT_PAYOUT_TIERS = {
+    5: { pct: 10,  name: "플러쉬" },
+    6: { pct: 20,  name: "풀하우스" },
+    7: { pct: 30,  name: "포카드" },
+    8: { pct: 50,  name: "스트레이트 플러쉬" },
+    9: { pct: 100, name: "로얄 스트레이트 플러쉬" }
+  };
 
   let mode = "overworld";
   let currentFloor = 1;
@@ -413,8 +422,9 @@ export function initFrozenAbyss(ctx) {
   let shakeUntil = 0, shakeAmp = 0;
   let keysDown = new Set();
 
-  // PRISON ABYSS 핵심 런 상태: 자금풀(Pot) + 임시 아이템 보관함(Loot Vault: 필드 아이템+마정석+장비+어비스 재료) + 포커 카드 7장
+  // PRISON ABYSS 핵심 런 상태: 글로벌 공유 잭팟 + 층 자금풀(Pot) + 임시 아이템 보관함 + 포커 카드 7장
   let abyssJackpot = loadJackpot();
+  let lastJackpotWinner = null;
   let floorPot = 0;
   let carryPot = 0;
   let pendingLoot = emptyLootVault();
@@ -422,6 +432,83 @@ export function initFrozenAbyss(ctx) {
   let collectedCards = [];
   let tools = { detector: 2, clairvoyance: 2, sealScroll: 2 };
   let pokerResolved = false;
+
+  async function fetchGlobalJackpot() {
+    if (!supabase) return abyssJackpot;
+    try {
+      const { data, error } = await supabase.rpc("get_prison_abyss_jackpot");
+      if (!error && data?.ok && Number.isFinite(Number(data.pool_gold))) {
+        abyssJackpot = Math.max(0, Math.floor(Number(data.pool_gold)));
+        saveJackpot(abyssJackpot);
+        if (data.last_winner_name && Number(data.last_winner_payout) > 0) {
+          lastJackpotWinner = {
+            name: data.last_winner_name,
+            hand: data.last_winner_hand || "",
+            payout: Math.floor(Number(data.last_winner_payout))
+          };
+        }
+        const jpEl = document.getElementById("faEntryJackpot");
+        if (jpEl) jpEl.textContent = `${abyssJackpot.toLocaleString()} G`;
+        const winEl = document.getElementById("faEntryLastWinner");
+        if (winEl && lastJackpotWinner) {
+          winEl.textContent = `최근 당첨: ${lastJackpotWinner.name} · ${lastJackpotWinner.hand} (+${lastJackpotWinner.payout.toLocaleString()} G)`;
+          winEl.style.display = "block";
+        }
+        const miniEl = document.getElementById("faJackpotMini");
+        if (miniEl) miniEl.textContent = `글로벌 잭팟 ${abyssJackpot.toLocaleString()}G`;
+      }
+    } catch (_) {}
+    return abyssJackpot;
+  }
+
+  async function contributeGlobalJackpot(amount, reason = "forfeit") {
+    const add = Math.max(0, Math.floor(Number(amount) || 0));
+    if (add <= 0) return abyssJackpot;
+    abyssJackpot += add;
+    saveJackpot(abyssJackpot);
+    if (supabase && state.authenticated) {
+      try {
+        const { data, error } = await supabase.rpc("contribute_prison_abyss_jackpot", {
+          p_amount: add,
+          p_reason: reason,
+          p_char_name: state.player?.charName || "영주"
+        });
+        if (!error && data?.ok && Number.isFinite(Number(data.pool_gold))) {
+          abyssJackpot = Math.max(0, Math.floor(Number(data.pool_gold)));
+          saveJackpot(abyssJackpot);
+        }
+      } catch (_) {}
+    }
+    const miniEl = document.getElementById("faJackpotMini");
+    if (miniEl) miniEl.textContent = `글로벌 잭팟 ${abyssJackpot.toLocaleString()}G`;
+    return abyssJackpot;
+  }
+
+  async function claimGlobalJackpot(handCat) {
+    const tier = JACKPOT_PAYOUT_TIERS[handCat];
+    if (!tier) return { payout: 0, pct: 0, handName: "" };
+    if (supabase && state.authenticated) {
+      try {
+        const { data, error } = await supabase.rpc("claim_prison_abyss_jackpot", {
+          p_hand_cat: handCat,
+          p_char_name: state.player?.charName || "영주"
+        });
+        if (!error && data?.ok) {
+          const payout = Math.max(0, Math.floor(Number(data.payout || 0)));
+          if (Number.isFinite(Number(data.pool_gold))) {
+            abyssJackpot = Math.max(0, Math.floor(Number(data.pool_gold)));
+            saveJackpot(abyssJackpot);
+          }
+          return { payout, pct: tier.pct, handName: tier.name };
+        }
+      } catch (_) {}
+    }
+    // 오프라인/비로그인 폴백
+    const payout = Math.floor((abyssJackpot * tier.pct) / 100);
+    abyssJackpot = Math.max(0, abyssJackpot - payout);
+    saveJackpot(abyssJackpot);
+    return { payout, pct: tier.pct, handName: tier.name };
+  }
 
   let playerAnim = { attackUntil: 0, attackAngle: 0, attackColor: "#fde047", lungeX: 0, lungeY: 0, hurtUntil: 0, castUntil: 0, castColor: "#38bdf8", walkCycle: 0, lastStepAt: 0 };
   let frostbite = 0;
@@ -618,7 +705,7 @@ export function initFrozenAbyss(ctx) {
             </button>
             <button type="button" class="fa-fate-btn fate-poker" id="faFatePoker">
               <strong>B. 운명의 포커</strong>
-              <small>승리 시 100% + 잭팟 보너스 · 패배 시 전액 잭팟 몰수</small>
+              <small>승리 시 100% + 플러쉬10%~로티플100% 공유 잭팟 · 패배 시 전액 몰수</small>
             </button>
             <button type="button" class="fa-fate-btn fate-bank" id="faFateBank">
               <strong id="faFateBankTitle">C. 보상 적립 후 다음 층</strong>
@@ -657,8 +744,13 @@ export function initFrozenAbyss(ctx) {
             </div>
           </div>
           <div class="fa-jackpot-banner">
-            <span>현재 프리즌 어비스 누적 잭팟</span>
+            <span>전 유저 공유 프리즌 어비스 누적 잭팟</span>
             <strong id="faEntryJackpot">25,000 G</strong>
+          </div>
+          <div id="faEntryLastWinner" style="display:none;font-size:11px;color:#fde047;text-align:center;margin:-4px 0 6px;font-weight:700;"></div>
+          <div style="font-size:10.5px;color:#bae6fd;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:6px 8px;margin-bottom:6px;line-height:1.5;text-align:center;">
+            <b style="color:#fde047;">🎰 포커 승리 잭팟 보상표</b><br/>
+            플러쉬 <b>10%</b> · 풀하우스 <b>20%</b> · 포카드 <b>30%</b> · 스트레이트 플러쉬 <b>50%</b> · 로얄 스트레이트 플러쉬 <b style="color:#f43f5e;">100%</b>
           </div>
           <div class="fa-entry-rewards" id="faEntryRewards"></div>
           <div style="margin:8px 0 6px;display:flex;align-items:center;gap:8px;justify-content:space-between;">
@@ -700,6 +792,7 @@ export function initFrozenAbyss(ctx) {
 
   function openEntryModal() {
     ensureDom();
+    fetchGlobalJackpot();
     const bag = ensureAbyssBag();
     const jpEl = document.getElementById("faEntryJackpot");
     if (jpEl) jpEl.textContent = `${abyssJackpot.toLocaleString()} G`;
@@ -854,6 +947,7 @@ export function initFrozenAbyss(ctx) {
     if (!isWithinGateRadius(state.pos?.lat, state.pos?.lng)) { showBanner("Abyss Gate 입구 반경 100m 이내에서만 입장할 수 있습니다."); return; }
     if (state.isDead || state.player.hp <= 0) { showBanner("부활 후 입장할 수 있습니다."); return; }
     ensureDom();
+    fetchGlobalJackpot();
     carryPot = 0;
     carryLoot = emptyLootVault();
     tools = { detector: 2, clairvoyance: 2, sealScroll: 2 };
@@ -872,14 +966,13 @@ export function initFrozenAbyss(ctx) {
     if (mode !== "tower_interior") return;
     const lostPot = floorPot + carryPot;
     if (lostPot > 0) {
-      abyssJackpot += lostPot;
-      saveJackpot(abyssJackpot);
+      contributeGlobalJackpot(lostPot, reason ? "death_forfeit" : "abandon_forfeit");
     }
     floorPot = 0; carryPot = 0;
     pendingLoot = emptyLootVault();
     carryLoot = emptyLootVault();
     exitTowerCore(reason || (lostPot > 0
-      ? `중도 포기! 미확정 자금풀 ${lostPot.toLocaleString()}G가 프리즌 어비스 잭팟(총 ${abyssJackpot.toLocaleString()}G)에 적립되었습니다.`
+      ? `중도 포기! 미확정 자금풀 ${lostPot.toLocaleString()}G가 전 유저 공유 어비스 잭팟(총 ${abyssJackpot.toLocaleString()}G)에 적립되었습니다.`
       : "Abyss Gate 입구로 복귀했습니다."));
   }
 
@@ -901,24 +994,29 @@ export function initFrozenAbyss(ctx) {
   }
 
   // ---------- 5. Final Boss Defeated → Poker Table & 3 Fates ----------
-  function openBossPokerTable() {
+  async function openBossPokerTable() {
     if (!floorLab) return;
     pokerResolved = false;
     const modal = document.getElementById("faPokerModal");
     if (!modal) return;
+    await fetchGlobalJackpot();
     const totalPot = floorPot + carryPot;
     const totalLoot = mergeLootVaults(pendingLoot, carryLoot);
     const pBest = evaluateBestHand(collectedCards);
+    const jpTier = JACKPOT_PAYOUT_TIERS[pBest.cat] || null;
+    const jpHint = jpTier
+      ? ` · 🔥 ${jpTier.name} 승리 시 글로벌 잭팟 ${jpTier.pct}% (+${Math.floor(abyssJackpot * jpTier.pct / 100).toLocaleString()}G)!`
+      : " (플러쉬 10% · 풀하우스 20% · 포카드 30% · 스플 50% · 로티플 100%)";
 
     document.getElementById("faPokerTitle").textContent = `${currentFloor}F (T${floorLab.tier}) 최종 보스 격파 · 세 가지 운명`;
     document.getElementById("faPokerPotBox").innerHTML = `
       <div><span>누적 자금풀 (POT)</span><b>${totalPot.toLocaleString()} G</b></div>
       <div><span>보관 아이템</span><b>${formatLootVaultText(totalLoot)}</b></div>
-      <div><span>어비스 잭팟</span><b>${abyssJackpot.toLocaleString()} G</b></div>
+      <div><span>전 유저 공유 잭팟</span><b>${abyssJackpot.toLocaleString()} G</b></div>
     `;
     document.getElementById("faBossHandLbl").textContent = "(앞면 5장 공개 · 뒷면 2장 비공개)";
     document.getElementById("faBossCardRow").innerHTML = floorLab.bossCards.map((c, idx) => cardHtml(c, idx >= 5)).join("");
-    document.getElementById("faPlayerHandLbl").textContent = `→ ${pBest.name}`;
+    document.getElementById("faPlayerHandLbl").textContent = `→ ${pBest.name}${jpHint}`;
     document.getElementById("faPlayerCardRow").innerHTML = collectedCards.map((c) => cardHtml(c, false)).join("");
 
     const resEl = document.getElementById("faPokerResult");
@@ -972,7 +1070,7 @@ export function initFrozenAbyss(ctx) {
     try { syncProfileToSupabase?.(); } catch (_) {}
   }
 
-  function resolveFate(choice) {
+  async function resolveFate(choice) {
     if (pokerResolved || !floorLab) return;
     pokerResolved = true;
     const totalPot = floorPot + carryPot;
@@ -996,21 +1094,20 @@ export function initFrozenAbyss(ctx) {
     };
 
     if (choice === "safe") {
-      // A. 안전 보상: 50% 확보, 나머지 50% 잭팟 귀속
+      // A. 안전 보상: 50% 확보, 나머지 50% 전 유저 공유 잭팟 귀속
       const halfPot = Math.floor(totalPot * 0.5);
       const halfLoot = halfLootVault(totalLoot);
-      abyssJackpot += (totalPot - halfPot);
-      saveJackpot(abyssJackpot);
+      await contributeGlobalJackpot(totalPot - halfPot, "safe_half");
       grantLootToPlayer(halfPot, halfLoot);
       floorPot = 0; carryPot = 0;
       pendingLoot = emptyLootVault();
       carryLoot = emptyLootVault();
 
       resEl.className = "fa-poker-result safe";
-      resEl.innerHTML = `<strong>안전한 보상 확정!</strong><span>+${halfPot.toLocaleString()} G · ${formatLootVaultText(halfLoot)} 획득 (나머지 50% 잭팟 적립)</span>`;
+      resEl.innerHTML = `<strong>안전한 보상 확정!</strong><span>+${halfPot.toLocaleString()} G · ${formatLootVaultText(halfLoot)} 획득 (나머지 50% 전 유저 공유 잭팟 적립)</span>`;
       if (SFX?.drop) SFX.drop();
     } else if (choice === "bank" && currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) {
-      // C. 전부 보관 후 2F 진입
+      // C. 전부 보관 후 다음 층 진입
       carryPot = totalPot;
       carryLoot = totalLoot;
       floorPot = 0;
@@ -1027,25 +1124,28 @@ export function initFrozenAbyss(ctx) {
       const cmp = compareHands(pBest, bBest);
 
       if (cmp > 0) {
-        const jpBonus = Math.floor(abyssJackpot * 0.15);
-        abyssJackpot = Math.max(5000, abyssJackpot - jpBonus);
-        saveJackpot(abyssJackpot);
+        // 족보별 글로벌 공유 잭팟 지급: 플러쉬 10% · 풀하우스 20% · 포카드 30% · 스트레이트 플러쉬 50% · 로얄 스트레이트 플러쉬 100%
+        const jpRes = await claimGlobalJackpot(pBest.cat);
+        const jpBonus = jpRes.payout || 0;
         grantLootToPlayer(totalPot + jpBonus, totalLoot);
         resEl.className = "fa-poker-result win";
-        resEl.innerHTML = `<strong>운명의 포커 승리! (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G + 잭팟 보너스 ${jpBonus.toLocaleString()}G & [${formatLootVaultText(totalLoot)}] 100% 획득!</span>`;
+        if (jpBonus > 0) {
+          resEl.innerHTML = `<strong>🎰 잭팟 대박! 운명의 포커 승리! (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G + 글로벌 잭팟 ${jpRes.pct}% (${jpRes.handName}: +${jpBonus.toLocaleString()}G) & [${formatLootVaultText(totalLoot)}] 100% 획득!</span>`;
+          showBanner(`🎰 [PRISON ABYSS 잭팟!] ${jpRes.handName}로 글로벌 잭팟 ${jpRes.pct}% (+${jpBonus.toLocaleString()}G) 획득!!`, 6500, "ok");
+        } else {
+          resEl.innerHTML = `<strong>운명의 포커 승리! (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G & [${formatLootVaultText(totalLoot)}] 100% 획득! (플러쉬 이상 승리 시 글로벌 잭팟 10~100% 추가 지급)</span>`;
+        }
         if (SFX?.drop) SFX.drop();
       } else if (cmp === 0) {
         const drawPot = Math.floor(totalPot * 0.75);
         grantLootToPlayer(drawPot, totalLoot);
-        abyssJackpot += (totalPot - drawPot);
-        saveJackpot(abyssJackpot);
+        await contributeGlobalJackpot(totalPot - drawPot, "poker_draw");
         resEl.className = "fa-poker-result safe";
-        resEl.innerHTML = `<strong>무승부! (${pBest.name} = ${bBest.name})</strong><span>자금풀 75%(${drawPot.toLocaleString()}G) 및 [${formatLootVaultText(totalLoot)}] 확보!</span>`;
+        resEl.innerHTML = `<strong>무승부! (${pBest.name} = ${bBest.name})</strong><span>자금풀 75%(${drawPot.toLocaleString()}G) 및 [${formatLootVaultText(totalLoot)}] 확보! (25% 공유 잭팟 적립)</span>`;
       } else {
-        abyssJackpot += totalPot;
-        saveJackpot(abyssJackpot);
+        await contributeGlobalJackpot(totalPot, "poker_loss");
         resEl.className = "fa-poker-result lose";
-        resEl.innerHTML = `<strong>운명의 포커 패배... (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G와 임시 보관 아이템이 모두 어비스 잭팟으로 귀속되었습니다!</span>`;
+        resEl.innerHTML = `<strong>운명의 포커 패배... (${pBest.name} vs ${bBest.name})</strong><span>자금풀 ${totalPot.toLocaleString()}G가 전 유저 공유 어비스 잭팟으로 귀속되었습니다!</span>`;
         if (playTone) playTone(150, 0.35, "sawtooth", 0.12, 0, 75);
       }
       floorPot = 0; carryPot = 0;
@@ -2126,6 +2226,7 @@ export function initFrozenAbyss(ctx) {
 
   ensureDom();
   mountWorldLandmark();
+  fetchGlobalJackpot();
 
   return {
     isActive: () => mode === "tower_interior",
