@@ -151,8 +151,8 @@ export function initDragonLair(ctx) {
   const dragonFlyFrames  = [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${DRAGON_ANIM_BASE}fly00${i}.png`));
   const dragonAtkFrames  = [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${DRAGON_ANIM_BASE}attak00${i}.png`));
   const spriteImgs = {
-    vargas: loadImg(`${SPRITE_BASE}npc_vargas.png`),
-    kain: loadImg(`${SPRITE_BASE}npc_kain.png`),
+    vargas: loadImg(`${SPRITE_BASE}npc_vargas_shop.png`),
+    kain: loadImg(`${SPRITE_BASE}npc_kain_shop.png`),
     whelp: loadImg(`${SPRITE_BASE}npc_whelp.png`),
     gateEntrance: loadImg(`${SPRITE_BASE}gate_entrance.png`),
     gate1: loadImg(`${SPRITE_BASE}gate_zone1.png`),
@@ -194,8 +194,8 @@ export function initDragonLair(ctx) {
   // Indoor runtime state
   const ROOM_W = 1100;
   const ROOM_H = 680;
-  let currentFloor = 0; // 0 = Basecamp, 1..12 = Puzzle/Combat Floors
-  let playerPos = { x: ROOM_W / 2, y: ROOM_H - 130, tx: null, ty: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
+  let currentFloor = 0; // 0 = Basecamp, 1..18 = Puzzle/Combat Floors
+  let playerPos = { x: ROOM_W / 2, y: ROOM_H - 130, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
   let monsters = [];
   let cluesCollected = 0;
   let cluesRequired = 1;
@@ -298,18 +298,25 @@ export function initDragonLair(ctx) {
               <img src="${SPRITE_BASE}dragon_scales.png" alt="비늘" />
               <span>비늘 <b id="dlScaleCnt">0</b></span>
             </div>
-            <div class="dl-stat-pill" title="보유 마정석">
+            <div class="dl-stat-pill dl-stone-pill" title="보유 마정석">
               <img src="${SPRITE_BASE}magic_stone.png" alt="마정석" />
               <span>마정석 <b id="dlStoneCnt">0</b></span>
             </div>
             <button type="button" class="dl-btn dl-btn-gold" id="dlBtnVargas">🧙‍♂️ 바르가스</button>
-            <button type="button" class="dl-btn dl-btn-cyan" id="dlBtnKain">⚒️ 카인 대장간</button>
-            <button type="button" class="dl-btn" id="dlBtnBasecamp">🏕️ 입구 귀환</button>
-            <button type="button" class="dl-btn dl-btn-exit" id="dlBtnExit">야외로 나가기</button>
+            <button type="button" class="dl-btn dl-btn-cyan" id="dlBtnKain">⚔️ 무기상인 카인</button>
+            <button type="button" class="dl-btn" id="dlBtnBasecamp">🏕️ 입구</button>
+            <button type="button" class="dl-btn dl-btn-exit" id="dlBtnExit">나가기</button>
           </div>
         </div>
 
         <div class="dl-egg-tray" id="dlEggTray"></div>
+
+        <div class="dl-mobile-bar" id="dlMobileBar">
+          <button type="button" class="dl-btn dl-btn-gold" id="dlMobActionBtn">🔥 결계 돌파</button>
+          <button type="button" class="dl-btn" id="dlMobFloorsBtn">📋 층/미션</button>
+          <button type="button" class="dl-btn" id="dlMobVargasBtn" title="알 감정사 바르가스">🧙‍♂️</button>
+          <button type="button" class="dl-btn dl-btn-cyan" id="dlMobKainBtn" title="무기상인 카인">⚔️</button>
+        </div>
 
         <div class="dl-boss-bar" id="dlBossBar" style="display:none;">
           <div class="dl-boss-head">
@@ -319,7 +326,7 @@ export function initDragonLair(ctx) {
           <div class="dl-boss-track"><div class="dl-boss-fill" id="dlBossFill"></div></div>
         </div>
 
-        <div class="dl-side-panel">
+        <div class="dl-side-panel" id="dlSidePanel">
           <div class="dl-side-title"><span>🔥 층 이동 (1~18F)</span><span id="dlUnlockedLbl">1/18F</span></div>
           <div class="dl-floor-grid" id="dlFloorGrid"></div>
           <div class="dl-mission-box" id="dlMissionBox"></div>
@@ -337,6 +344,12 @@ export function initDragonLair(ctx) {
       stage.querySelector("#dlBtnExit").addEventListener("click", () => exitLair());
       stage.querySelector("#dlActionBtn").addEventListener("click", () => handleContextualAction());
       stage.querySelector("#dlRespawnBtn").addEventListener("click", () => spawnFloorWave(currentFloor));
+      stage.querySelector("#dlMobActionBtn").addEventListener("click", () => handleContextualAction());
+      stage.querySelector("#dlMobVargasBtn").addEventListener("click", () => openVargasModal());
+      stage.querySelector("#dlMobKainBtn").addEventListener("click", () => openKainModal());
+      stage.querySelector("#dlMobFloorsBtn").addEventListener("click", () => {
+        stage.querySelector("#dlSidePanel")?.classList.toggle("open");
+      });
       bindCanvasEvents(stage.querySelector("#dragonLairCanvas"));
     }
 
@@ -388,11 +401,11 @@ export function initDragonLair(ctx) {
       <div class="dl-npc-hero">
         <img src="${DRAGON_LAIR_LANDMARK.landmarkImg}" alt="브로모 화산" style="width:116px;height:116px;" />
         <div>
-          <strong style="color:#fde047;font-size:15px;">인도네시아 브로모 화산 · 방탈출형 12층 화염 던전</strong>
+          <strong style="color:#fde047;font-size:15px;">인도네시아 브로모 화산 · 방탈출형 18층 화염 던전</strong>
           <p class="dl-npc-quote">
-            1~12층의 불속성 몬스터(T1~T12)를 처치하고 방탈출 퍼즐을 풀어 <b>7가지 무지개 용의 알</b>을 모으세요.<br/>
-            입구의 <b>알 감정사 바르가스</b>에게 [용의 비늘]로 교환한 뒤, <b>마정석 상인 카인</b>에게서
-            <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 제작해 최종 화염 결계를 돌파하세요!
+            1~18층의 불속성 몬스터(T1~T12)를 처치하고 방탈출 퍼즐을 풀어 <b>7가지 무지개 용의 알</b>을 모으세요.<br/>
+            입구의 <b>알 감정사 바르가스</b>에게 [용의 비늘]로 교환한 뒤, 우측의 <b>무기상인 카인</b>에게서
+            <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 구매해 최종 화염 결계를 돌파하세요!
           </p>
         </div>
       </div>
@@ -486,7 +499,8 @@ export function initDragonLair(ctx) {
       return;
     }
     currentFloor = floorNum;
-    playerPos = { x: ROOM_W / 2, y: ROOM_H - 125, tx: null, ty: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
+    playerPos = { x: ROOM_W / 2, y: ROOM_H - 125, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
+    document.getElementById("dlSidePanel")?.classList.remove("open");
     monsters = [];
     particles = [];
     floatTexts = [];
@@ -524,13 +538,15 @@ export function initDragonLair(ctx) {
     unlockedEl.textContent = `${dl.maxUnlockedFloor}/${MAX_LAIR_FLOOR}F`;
 
     const respawnBtn = document.getElementById("dlRespawnBtn");
+    const mobActionBtn = document.getElementById("dlMobActionBtn");
     if (currentFloor === 0) {
       codeEl.textContent = "입구";
       titleEl.textContent = "용의 둥지 · 브로모 화산 입구 (0F)";
-      goalEl.textContent = "알 감정사 바르가스 · 마정석 상인 카인 · 최종 화염 결계";
-      missionEl.innerHTML = `<b>🏕️ 베이스캠프</b><br/>좌측 바르가스에게 알을 비늘로 교환하고, 우측 카인에게서 불의 무기를 제작해 하단 [화염 결계]를 돌파하세요!`;
+      goalEl.textContent = "알 감정사 바르가스 · 무기상인 카인 · 최종 화염 결계";
+      missionEl.innerHTML = `<b>🏕️ 베이스캠프</b><br/>좌측 바르가스에게 알을 비늘로 교환하고, 우측 <b>무기상인 카인</b>에게서 장비 구매 후 하단 [화염 결계]를 돌파하세요!`;
       actionBtn.textContent = "🔥 최종 화염 결계 돌파 시도";
       actionBtn.disabled = false;
+      if (mobActionBtn) { mobActionBtn.textContent = "🔥 결계 돌파"; mobActionBtn.disabled = false; }
       if (respawnBtn) respawnBtn.style.display = "none";
       bossBar.style.display = "none";
     } else {
@@ -548,9 +564,11 @@ export function initDragonLair(ctx) {
       if (puzzleSolved) {
         actionBtn.textContent = currentFloor < MAX_LAIR_FLOOR ? `🚪 ${currentFloor + 1}층으로 이동` : "🌀 입구(0F) 귀환 포탈";
         actionBtn.disabled = false;
+        if (mobActionBtn) { mobActionBtn.textContent = currentFloor < MAX_LAIR_FLOOR ? `🚪 ${currentFloor + 1}F 이동` : "🌀 입구 귀환"; mobActionBtn.disabled = false; }
       } else {
         actionBtn.textContent = cluesCollected >= cluesRequired ? `🧩 [${pName}] 도전` : `🔒 몬스터 1마리 처치 후 도전`;
         actionBtn.disabled = cluesCollected < cluesRequired;
+        if (mobActionBtn) { mobActionBtn.textContent = cluesCollected >= cluesRequired ? "🧩 퍼즐 도전" : "🔒 1킬 후 도전"; mobActionBtn.disabled = cluesCollected < cluesRequired; }
       }
       if (respawnBtn) respawnBtn.style.display = alive === 0 ? "block" : "none";
       const boss = monsters.find((m) => m.isBoss && !m.dead);
@@ -686,7 +704,7 @@ export function initDragonLair(ctx) {
         <button type="button" class="dl-close-btn" data-dl-close>✕</button>
       </div>
       <div class="dl-npc-hero">
-        <img src="${SPRITE_BASE}npc_vargas.png" alt="바르가스" />
+        <img src="${SPRITE_BASE}npc_vargas_shop.png" alt="바르가스" />
         <div>
           <strong style="color:#fde047;">보유 용의 비늘: ${dl.scales.toLocaleString()}개</strong>
           <p class="dl-npc-quote">${quote}</p>
@@ -763,7 +781,62 @@ export function initDragonLair(ctx) {
     });
   }
 
-  // ---------- 8. NPC 2: 마정석 상인 카인 (불의 무기 제작소) ----------
+  // ---------- 8. NPC 2: 무기상인 카인 (오른쪽 배치 · 용의 비늘 + 골드 상점) ----------
+  const KAIN_SHOP_ITEMS = [
+    {
+      itemId: "flame_lance",
+      name: "화염의 룬랜스",
+      slot: "weapon",
+      grade: "전설 (무기)",
+      isMythic: false,
+      scales: 1000,
+      gold: 8000000,
+      goldLabel: "800만 골드",
+      img: `${SPRITE_BASE}flame_rune_lance.png`,
+      tags: ["전설 (돌파형)", "방어 관통 50%"],
+      desc: "• 찌르기 특화, 방어 관통 50%<br/>• 출구의 <b>'단단한 화염 수정 결계'</b>를 단번에 꿰뚫어 탈출 가능 (A랭크)"
+    },
+    {
+      itemId: "dragon_slayer",
+      name: "드래곤 슬레이어",
+      slot: "weapon",
+      grade: "신화 (무기)",
+      isMythic: true,
+      scales: 2000,
+      gold: 25000000,
+      goldLabel: "2,500만 골드",
+      img: `${SPRITE_BASE}dragon_slayer.png`,
+      tags: ["신화 (섬멸형)", "광역 참격 · 용족 +200%"],
+      desc: "• 광역 참격, 용족 추가 피해 200% (×3.0)<br/>• <b>히든 수문장(T12 진정한 화염룡)</b>을 일격 처치하고 <b>진엔딩(S랭크)</b> 달성!"
+    },
+    {
+      itemId: "earth_amulet",
+      name: "대지의 부적",
+      slot: "necklace",
+      grade: "영웅 (목걸이)",
+      isMythic: false,
+      scales: 1000,
+      gold: 6000000,
+      goldLabel: "600만 골드",
+      emoji: "🧿",
+      tags: ["영웅 (목걸이)", "공+60 · 방+30 · HP+380 · MP+200"],
+      desc: "• 대지의 기운이 깃든 고대 수호 부적<br/>• 캐릭터 목걸이 슬롯에 장착하여 전투력 대폭 상승"
+    },
+    {
+      itemId: "rune_earring",
+      name: "룬마력 귀걸이",
+      slot: "earring",
+      grade: "희귀 (귀걸이)",
+      isMythic: false,
+      scales: 500,
+      gold: 3000000,
+      goldLabel: "300만 골드",
+      emoji: "✨",
+      tags: ["희귀 (귀걸이)", "공+30 · 방+12 · HP+140 · MP+160"],
+      desc: "• 고대 용의 룬 마력이 응축된 귀걸이<br/>• 캐릭터 귀걸이 슬롯(1/2)에 장착 가능"
+    }
+  ];
+
   function getEquippedWeaponId() {
     if (typeof getEquippedWeaponMeta === "function") {
       const m = getEquippedWeaponMeta(state.player);
@@ -784,121 +857,128 @@ export function initDragonLair(ctx) {
     return Array.isArray(state.player.inventory) && state.player.inventory.some((it) => it && (it.itemId === itemId || it.id === itemId));
   }
 
-  function equipWeaponById(itemId) {
+  function isItemEquipped(itemId) {
+    if (!state.player?.equipment) return false;
+    const inv = state.player.inventory || [];
+    for (const uid of Object.values(state.player.equipment)) {
+      if (!uid) continue;
+      if (typeof uid === "string") {
+        const found = inv.find((it) => it && it.uid === uid);
+        if (found && (found.itemId === itemId || found.id === itemId)) return true;
+      } else if (uid.itemId === itemId || uid.id === itemId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function equipItemById(itemId, slotHint = "weapon") {
     if (!state.player) return false;
-    if (getEquippedWeaponId() === itemId) return true;
     const inv = state.player.inventory || [];
     const found = inv.find((it) => it && (it.itemId === itemId || it.id === itemId));
     if (!found) return false;
     if (!found.uid) found.uid = `${itemId}_${Date.now()}`;
     if (!state.player.equipment) state.player.equipment = {};
-    state.player.equipment.weapon = found.uid;
+    const slot = ITEM_CATALOG?.[itemId]?.slot || slotHint || "weapon";
+    if (slot === "earring") {
+      const key = !state.player.equipment.earring1 ? "earring1" : (!state.player.equipment.earring2 ? "earring2" : "earring1");
+      state.player.equipment[key] = found.uid;
+    } else if (slot === "ring") {
+      const key = !state.player.equipment.ring1 ? "ring1" : (!state.player.equipment.ring2 ? "ring2" : "ring1");
+      state.player.equipment[key] = found.uid;
+    } else {
+      state.player.equipment[slot] = found.uid;
+    }
     updateHUD?.(); saveLocal?.(); syncProfileToSupabase?.();
     return true;
   }
 
   function openKainModal() {
     const dl = ensurePlayerLairState();
-    const stones = Number(state.player?.consumables?.magicStone || 0);
-    const hasLance = hasWeapon("flame_lance");
-    const hasSlayer = hasWeapon("dragon_slayer");
-    const eqId = getEquippedWeaponId();
+    const playerGold = Number(state.player?.gold || 0);
+
+    const cardsHtml = KAIN_SHOP_ITEMS.map((item) => {
+      const owned = hasWeapon(item.itemId);
+      const equipped = isItemEquipped(item.itemId);
+      const canBuy = dl.scales >= item.scales && playerGold >= item.gold;
+      const thumbHtml = item.img
+        ? `<img src="${item.img}" alt="${item.name}" />`
+        : `<div style="width:68px;height:68px;border-radius:14px;display:grid;place-items:center;font-size:36px;background:rgba(251,146,60,0.14);border:1px solid rgba(251,146,60,0.45);flex-shrink:0;">${item.emoji || "✨"}</div>`;
+      return `
+        <div class="dl-weapon-card ${item.isMythic ? "mythic" : ""}">
+          <div class="dl-weapon-top">
+            ${thumbHtml}
+            <div>
+              <strong style="font-size:15px;color:${item.isMythic ? "#fde047" : "#fdba74"};">${item.name}</strong>
+              <div class="dl-weapon-tags" style="margin-top:4px;">
+                ${item.tags.map((t) => `<span class="dl-tag ${item.isMythic ? "gold" : ""}">${t}</span>`).join("")}
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12px;line-height:1.5;color:${item.isMythic ? "#fef08a" : "#fed7aa"};">
+            ${item.desc}<br/>
+            • 구매 비용: <b>용의 비늘 ${item.scales.toLocaleString()}개 + ${item.goldLabel}</b>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:auto;">
+            ${owned && !equipped ? `<button type="button" class="dl-btn dl-btn-cyan" data-kain-equip="${item.itemId}" style="flex:1;">⚔️ 즉시 장착</button>` : ""}
+            <button type="button" class="dl-btn dl-btn-gold" data-kain-buy="${item.itemId}" style="flex:1;" ${!canBuy ? "disabled" : ""}>
+              ${equipped ? `✅ 장착 중 (추가 구매)` : `🛒 구매 (비늘 ${item.scales.toLocaleString()} + ${item.goldLabel})`}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
 
     const box = openModal(`
       <div class="dl-modal-head">
-        <h3>⚒️ 대장간 구역 · 마정석 상인 카인</h3>
+        <h3>⚔️ 무기상인 카인</h3>
         <button type="button" class="dl-close-btn" data-dl-close>✕</button>
       </div>
       <div class="dl-npc-hero">
-        <img src="${SPRITE_BASE}npc_kain.png" alt="카인" />
+        <img src="${SPRITE_BASE}npc_kain_shop.png" alt="무기상인 카인" />
         <div>
-          <strong style="color:#fde047;">보유 재료: 🐉 용의 비늘 ${dl.scales}개 · 💎 마정석 ${stones.toLocaleString()}개</strong>
-          <p class="dl-npc-quote">"바르가스 영감에게 비늘은 두둑이 챙겼나? 던전 곳곳에서 캐낸 마정석과 그 비늘을 내게 넘기면, 이 화염 결계를 단칼에 가를 최고의 무기를 벼려주지. 자, 어느 쪽을 택하겠나?"</p>
+          <strong style="color:#fde047;">보유 재화: 🐉 용의 비늘 ${dl.scales.toLocaleString()}개 · 💰 ${playerGold.toLocaleString()} 골드</strong>
+          <p class="dl-npc-quote">"바르가스 영감에게 용의 비늘은 두둑이 챙겼나? 비늘과 골드를 내게 가져오면, 화염 결계를 가를 전설의 무기와 고대 장신구를 내어주지. 자, 무엇이 필요한가?"</p>
         </div>
       </div>
-
-      <div class="dl-weapon-grid">
-        <div class="dl-weapon-card">
-          <div class="dl-weapon-top">
-            <img src="${SPRITE_BASE}flame_rune_lance.png" alt="화염의 룬랜스" />
-            <div>
-              <strong style="font-size:15px;color:#fdba74;">화염의 룬랜스</strong>
-              <div class="dl-weapon-tags" style="margin-top:4px;">
-                <span class="dl-tag">전설 (돌파형)</span>
-                <span class="dl-tag">방어 관통 50%</span>
-              </div>
-            </div>
-          </div>
-          <div style="font-size:12px;line-height:1.5;color:#fed7aa;">
-            • 찌르기 특화, 방어 관통 50%<br/>
-            • 출구의 <b>'단단한 화염 수정 결계'</b>를 단번에 꿰뚫어 탈출 가능 (A랭크)<br/>
-            • 제작 비용: <b>용의 비늘 50개 + 마정석 10개</b>
-          </div>
-          <button type="button" class="dl-btn dl-btn-gold" id="dlCraftLanceBtn">
-            ${eqId === "flame_lance" ? "✅ 현재 장착 중" : hasLance ? "⚔️ 보유 중 · 즉시 장착하기" : "⚒️ 제작하기 (비늘 50 + 마정석 10)"}
-          </button>
-        </div>
-
-        <div class="dl-weapon-card mythic">
-          <div class="dl-weapon-top">
-            <img src="${SPRITE_BASE}dragon_slayer.png" alt="드래곤 슬레이어" />
-            <div>
-              <strong style="font-size:15px;color:#fde047;">드래곤 슬레이어</strong>
-              <div class="dl-weapon-tags" style="margin-top:4px;">
-                <span class="dl-tag gold">신화 (섬멸형)</span>
-                <span class="dl-tag gold">광역 참격 · 용족 +200%</span>
-              </div>
-            </div>
-          </div>
-          <div style="font-size:12px;line-height:1.5;color:#fef08a;">
-            • 광역 참격, 용족 추가 피해 200% (×3.0)<br/>
-            • 탈출 직전 나타나는 <b>히든 수문장(T12 진정한 화염룡)</b>을 일격 처치하고 <b>진엔딩(S랭크)</b> 달성!<br/>
-            • 제작 비용: <b>용의 비늘 100개 + 마정석 25개</b>
-          </div>
-          <button type="button" class="dl-btn dl-btn-gold" id="dlCraftSlayerBtn">
-            ${eqId === "dragon_slayer" ? "✅ 현재 장착 중" : hasSlayer ? "⚔️ 보유 중 · 즉시 장착하기" : "⚒️ 제작하기 (비늘 100 + 마정석 25)"}
-          </button>
-        </div>
-      </div>
+      <div class="dl-weapon-grid">${cardsHtml}</div>
     `);
 
-    const craftOrEquip = async (itemId, scaleCost, stoneCost, label) => {
-      if (hasWeapon(itemId)) {
-        equipWeaponById(itemId);
-        showBanner(`⚔️ [${label}]을(를) 장착했습니다! 이제 최종 화염 결계를 돌파하세요!`, 3000);
+    box.querySelectorAll("[data-kain-equip]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = KAIN_SHOP_ITEMS.find((x) => x.itemId === btn.dataset.kainEquip);
+        if (!item) return;
+        equipItemById(item.itemId, item.slot);
+        showBanner(`⚔️ [${item.name}]을(를) 장착했습니다!`, 2800);
         openKainModal();
-        return;
-      }
-      if (dl.scales < scaleCost) {
-        showBanner(`용의 비늘이 부족합니다. (필요: ${scaleCost}개 / 보유: ${dl.scales}개)`, 2600);
-        return;
-      }
-      if ((state.player?.consumables?.magicStone || 0) < stoneCost) {
-        showBanner(`마정석이 부족합니다. (필요: ${stoneCost}개)`, 2600);
-        return;
-      }
-      if (typeof spendMagicStoneViaCloud === "function") {
-        const spent = await spendMagicStoneViaCloud(stoneCost, "rare_item_purchase");
-        if (!spent?.ok) {
-          showBanner(spent?.error || "마정석 차감에 실패했습니다.", 2800);
+      });
+    });
+
+    box.querySelectorAll("[data-kain-buy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = KAIN_SHOP_ITEMS.find((x) => x.itemId === btn.dataset.kainBuy);
+        if (!item) return;
+        if (dl.scales < item.scales) {
+          showBanner(`용의 비늘이 부족합니다. (필요: ${item.scales.toLocaleString()}개 / 보유: ${dl.scales.toLocaleString()}개)`, 2600);
           return;
         }
-      } else {
-        state.player.consumables.magicStone = Math.max(0, (state.player.consumables.magicStone || 0) - stoneCost);
-      }
-      dl.scales -= scaleCost;
-      if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
-      const uid = `${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      state.player.inventory.push({ uid, itemId, enchant: 0 });
-      equipWeaponById(itemId);
-      renderHud();
-      playTone?.(720, 0.22, "triangle", 0.13);
-      showBanner(`🔥 전설의 무기 [${label}] 제작 및 장착 완료! 최종 출구 [화염 결계]로 향하세요!`, 4000);
-      openKainModal();
-    };
-
-    box.querySelector("#dlCraftLanceBtn").addEventListener("click", () => craftOrEquip("flame_lance", 50, 10, "화염의 룬랜스"));
-    box.querySelector("#dlCraftSlayerBtn").addEventListener("click", () => craftOrEquip("dragon_slayer", 100, 25, "드래곤 슬레이어"));
+        const curGold = Number(state.player?.gold || 0);
+        if (curGold < item.gold) {
+          showBanner(`골드가 부족합니다. (필요: ${item.gold.toLocaleString()}G / 보유: ${curGold.toLocaleString()}G)`, 2600);
+          return;
+        }
+        dl.scales -= item.scales;
+        state.player.gold = curGold - item.gold;
+        if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
+        const uid = `${item.itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        state.player.inventory.push({ uid, itemId: item.itemId, enchant: 0 });
+        if (!isItemEquipped(item.itemId)) equipItemById(item.itemId, item.slot);
+        updateHUD?.(); saveLocal?.(); syncProfileToSupabase?.(); renderHud();
+        playTone?.(720, 0.22, "triangle", 0.13);
+        showBanner(`🔥 [${item.name}] 구매 완료! (비늘 -${item.scales.toLocaleString()}, -${item.goldLabel})`, 3600);
+        openKainModal();
+      });
+    });
   }
 
   // ---------- 9. Final Exit Barrier & A/S-Rank Endings ----------
@@ -920,12 +1000,12 @@ export function initDragonLair(ctx) {
             <strong style="color:#fca5a5;">일반 무기로는 화염 결계에 흠집조차 낼 수 없습니다!</strong>
             <p class="dl-npc-quote">
               던전에서 용의 알을 모아 <b>바르가스</b>에게 [용의 비늘]로 교환한 뒤,<br/>
-              <b>카인 대장간</b>에서 <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 제작해 장착하세요.
+              우측의 <b>무기상인 카인</b>에게서 <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 구매해 장착하세요.
             </p>
           </div>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button type="button" class="dl-btn dl-btn-gold" id="dlGoKainFromBarrier">⚒️ 카인 대장간 열기</button>
+          <button type="button" class="dl-btn dl-btn-gold" id="dlGoKainFromBarrier">⚔️ 무기상인 카인 열기</button>
           <button type="button" class="dl-btn" data-dl-close>닫기</button>
         </div>
       `);
@@ -1076,48 +1156,71 @@ export function initDragonLair(ctx) {
     return true;
   }
 
-  // ---------- 11. Canvas Input & Render Loop ----------
+  // ---------- 11. Canvas Input & Render Loop (모바일·PC 균일 비율 뷰포트) ----------
+  function getViewportTransform(canvas) {
+    const w = canvas.width || window.innerWidth;
+    const h = canvas.height || window.innerHeight;
+    const isMobile = w <= 820;
+    const padTop = isMobile ? 128 : 66;
+    const padBottom = isMobile ? 168 : 138;
+    const padX = isMobile ? 6 : 16;
+    const availW = Math.max(200, w - padX * 2);
+    const availH = Math.max(180, h - padTop - padBottom);
+    const scale = Math.min(availW / ROOM_W, availH / ROOM_H);
+    const offsetX = (w - ROOM_W * scale) * 0.5;
+    const offsetY = padTop + (availH - ROOM_H * scale) * 0.5;
+    return { scale, offsetX, offsetY, isMobile };
+  }
+
   function bindCanvasEvents(canvas) {
     canvas.addEventListener("pointerdown", (e) => {
       if (mode !== "tower_interior") return;
+      document.getElementById("dlSidePanel")?.classList.remove("open");
       const rect = canvas.getBoundingClientRect();
-      const sx = ((e.clientX - rect.left) / rect.width) * ROOM_W;
-      const sy = ((e.clientY - rect.top) / rect.height) * ROOM_H;
+      const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
+      const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
+      const vp = getViewportTransform(canvas);
+      const sx = (px - vp.offsetX) / vp.scale;
+      const sy = (py - vp.offsetY) / vp.scale;
+      const hitPad = vp.isMobile ? 22 : 0;
 
       // Basecamp NPC / Gate click checks
       if (currentFloor === 0) {
-        if (Math.hypot(sx - 260, sy - 330) < 78) { openVargasModal(); return; }
-        if (Math.hypot(sx - 840, sy - 330) < 78) { openKainModal(); return; }
-        if (Math.hypot(sx - ROOM_W / 2, sy - 165) < 88) {
+        if (Math.hypot(sx - 235, sy - 335) < 96 + hitPad) { openVargasModal(); return; }
+        if (Math.hypot(sx - 865, sy - 335) < 96 + hitPad) { openKainModal(); return; }
+        if (Math.hypot(sx - ROOM_W / 2, sy - 150) < 92 + hitPad) {
           const dl = ensurePlayerLairState();
           loadFloor(Math.min(MAX_LAIR_FLOOR, dl.maxUnlockedFloor));
           return;
         }
-        if (Math.hypot(sx - ROOM_W / 2, sy - (ROOM_H - 72)) < 85) { openBarrierModal(); return; }
+        if (Math.hypot(sx - ROOM_W / 2, sy - (ROOM_H - 72)) < 90 + hitPad) { openBarrierModal(); return; }
       } else {
-        // Click monster -> attack or move toward
-        const clickedMob = monsters.find((m) => !m.dead && Math.hypot(m.x - sx, m.y - sy) < (m.isBoss ? 68 : 48));
+        // Click monster -> attack or auto-approach & attack
+        const clickedMob = monsters.find((m) => !m.dead && Math.hypot(m.x - sx, m.y - sy) < (m.isBoss ? 74 : 54) + hitPad);
         if (clickedMob) {
-          if (Math.hypot(clickedMob.x - playerPos.x, clickedMob.y - playerPos.y) <= 185) {
+          if (Math.hypot(clickedMob.x - playerPos.x, clickedMob.y - playerPos.y) <= 195) {
+            playerPos.targetMobId = null;
             const clsSkills = CLASS_SKILLS?.[state.player?.charClass] || [];
-            castSkill(clsSkills[0] || "basic_slash");
+            castSkill(clsSkills[0] || "vk_slash");
             return;
           }
+          playerPos.targetMobId = clickedMob.id;
           playerPos.tx = clickedMob.x;
           playerPos.ty = clickedMob.y;
           return;
         }
         // Click center puzzle device
-        if (!puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 360) < 72) {
+        if (!puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 360) < 78 + hitPad) {
           handleContextualAction();
           return;
         }
         // Click top exit gate
-        if (puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 115) < 82) {
+        if (puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 115) < 86 + hitPad) {
           handleContextualAction();
           return;
         }
       }
+      playerPos.targetMobId = null;
       playerPos.tx = Math.max(70, Math.min(ROOM_W - 70, sx));
       playerPos.ty = Math.max(95, Math.min(ROOM_H - 70, sy));
     });
@@ -1158,9 +1261,29 @@ export function initDragonLair(ctx) {
       const len = Math.hypot(dx, dy);
       playerPos.x = Math.max(70, Math.min(ROOM_W - 70, playerPos.x + (dx / len) * speed * dt));
       playerPos.y = Math.max(95, Math.min(ROOM_H - 70, playerPos.y + (dy / len) * speed * dt));
-      playerPos.tx = null; playerPos.ty = null;
+      playerPos.tx = null; playerPos.ty = null; playerPos.targetMobId = null;
       if (dx !== 0) playerPos.facing = dx > 0 ? 1 : -1;
       if (now > playerPos.attackUntil) playerPos.anim = "run";
+    } else if (playerPos.targetMobId) {
+      const tm = monsters.find((m) => m.id === playerPos.targetMobId && !m.dead);
+      if (!tm) {
+        playerPos.targetMobId = null;
+      } else {
+        const mx = tm.x - playerPos.x;
+        const my = tm.y - playerPos.y;
+        const dist = Math.hypot(mx, my);
+        if (dist <= 165) {
+          playerPos.targetMobId = null;
+          playerPos.tx = null; playerPos.ty = null;
+          const clsSkills = CLASS_SKILLS?.[state.player?.charClass] || [];
+          castSkill(clsSkills[0] || "vk_slash");
+        } else {
+          playerPos.x += (mx / dist) * speed * dt;
+          playerPos.y += (my / dist) * speed * dt;
+          if (Math.abs(mx) > 2) playerPos.facing = mx > 0 ? 1 : -1;
+          if (now > playerPos.attackUntil) playerPos.anim = "run";
+        }
+      }
     } else if (playerPos.tx !== null && playerPos.ty !== null) {
       const mx = playerPos.tx - playerPos.x;
       const my = playerPos.ty - playerPos.y;
@@ -1235,10 +1358,11 @@ export function initDragonLair(ctx) {
       canvas.height = window.innerHeight;
     }
     const g = canvas.getContext("2d");
-    const scaleX = canvas.width / ROOM_W;
-    const scaleY = canvas.height / ROOM_H;
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    const vp = getViewportTransform(canvas);
     g.save();
-    g.scale(scaleX, scaleY);
+    g.translate(vp.offsetX, vp.offsetY);
+    g.scale(vp.scale, vp.scale);
 
     // Background volcanic chamber
     const cfg = currentFloor > 0 ? FLOOR_CONFIGS[currentFloor] : null;
@@ -1263,11 +1387,11 @@ export function initDragonLair(ctx) {
       if (spriteImgs.gateEntrance?.complete) g.drawImage(spriteImgs.gateEntrance, ROOM_W / 2 - 90, 68, 180, 140);
       drawLabel(g, ROOM_W / 2, 220, "🔥 던전 진입 게이트 (클릭)", "#fde047");
 
-      if (spriteImgs.vargas?.complete) g.drawImage(spriteImgs.vargas, 195, 275, 130, 105);
-      drawLabel(g, 260, 395, "🧙‍♂️ 알 감정사 바르가스", "#fed7aa");
+      if (spriteImgs.vargas?.complete) g.drawImage(spriteImgs.vargas, 150, 248, 170, 168);
+      drawLabel(g, 235, 430, "🧙‍♂️ 알 감정사 바르가스", "#fed7aa");
 
-      if (spriteImgs.kain?.complete) g.drawImage(spriteImgs.kain, 775, 275, 135, 105);
-      drawLabel(g, 840, 395, "⚒️ 마정석 상인 카인", "#7dd3fc");
+      if (spriteImgs.kain?.complete) g.drawImage(spriteImgs.kain, 780, 250, 170, 165);
+      drawLabel(g, 865, 430, "⚔️ 무기상인 카인", "#7dd3fc");
 
       if (spriteImgs.gate3?.complete) g.drawImage(spriteImgs.gate3, ROOM_W / 2 - 78, ROOM_H - 150, 156, 118);
       drawLabel(g, ROOM_W / 2, ROOM_H - 22, "🔥 최종 출구 [화염 결계]", "#fca5a5");

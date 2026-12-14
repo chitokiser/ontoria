@@ -84,11 +84,11 @@
   overflow: hidden;
 }
 #dragonLairStage.active { display: block; }
-#dragonLairCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+#dragonLairCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 
 /* Top HUD (좌상단 캐릭터 HUD를 피해 중앙~우측에 배치) */
 .dl-top-hud {
-  position: absolute; top: 12px; left: 268px; right: 12px; z-index: 12;
+  position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 244px; right: 12px; z-index: 12;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   pointer-events: none;
 }
@@ -138,20 +138,33 @@
   background: linear-gradient(180deg, rgba(153, 27, 27, 0.92), rgba(127, 29, 29, 0.96));
 }
 
-/* Rainbow 7-Egg Tray */
+/* Rainbow 7-Egg Tray (좌상단 캐릭터 HUD와 겹치지 않도록 하단 스킬바 위 중앙 배치) */
 .dl-egg-tray {
-  position: absolute; top: 132px; left: 12px; z-index: 12;
-  display: flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 12px;
-  background: rgba(18, 8, 8, 0.88); border: 1px solid rgba(251, 146, 60, 0.36);
+  position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 12;
+  display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 12px;
+  background: rgba(18, 8, 8, 0.9); border: 1px solid rgba(251, 146, 60, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  max-width: calc(100vw - 24px);
 }
 .dl-egg-slot {
-  display: flex; flex-direction: column; align-items: center; min-width: 38px;
+  display: flex; flex-direction: column; align-items: center; min-width: 36px;
   padding: 3px 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08); font-size: 10px; font-weight: 800;
 }
 .dl-egg-slot.has { border-color: rgba(250, 204, 21, 0.65); background: rgba(251, 146, 60, 0.16); }
 .dl-egg-slot img { width: 24px; height: 24px; object-fit: contain; }
 .dl-egg-slot span { color: #fde68a; line-height: 1.1; margin-top: 1px; }
+
+/* Mobile Quick Action Bar (데스크톱 숨김, 모바일에서만 하단 알 트레이 위에 표시) */
+.dl-mobile-bar {
+  display: none;
+  position: absolute; bottom: calc(120px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 13;
+  align-items: center; gap: 6px; padding: 5px 8px; border-radius: 12px;
+  background: rgba(18, 8, 8, 0.92); border: 1px solid rgba(251, 146, 60, 0.48);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  max-width: calc(100vw - 16px);
+}
+.dl-mobile-bar .dl-btn { padding: 6px 9px; font-size: 11px; white-space: nowrap; }
 
 /* Right Floor Selector & Quick Actions */
 .dl-side-panel {
@@ -191,8 +204,8 @@
 
 /* Bottom Hint / Skill Bar Spacer */
 .dl-hint-bar {
-  position: absolute; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 11;
-  padding: 6px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+  position: absolute; bottom: 146px; left: 50%; transform: translateX(-50%); z-index: 11;
+  padding: 5px 13px; border-radius: 999px; font-size: 11px; font-weight: 800;
   background: rgba(15, 6, 6, 0.84); border: 1px solid rgba(251, 146, 60, 0.4); color: #fed7aa;
   white-space: nowrap; pointer-events: none;
 }
@@ -279,6 +292,72 @@
 }
 
 @media (max-width: 820px) {
-  .dl-side-panel { width: 176px; top: auto; bottom: 118px; }
-  .dl-egg-tray { flex-wrap: wrap; max-width: 62vw; }
+  /* 모바일: 좌상단 캐릭터 상태 HUD(.hud-tl)를 완벽히 피해 우상단으로 컴팩트 정렬 */
+  .dl-top-hud {
+    left: auto; right: 8px; top: calc(8px + env(safe-area-inset-top));
+    max-width: calc(100vw - 186px);
+    flex-direction: column; align-items: flex-end; gap: 5px;
+  }
+  .dl-floor-badge { padding: 4px 8px; gap: 6px; border-radius: 10px; }
+  .dl-floor-code { min-width: 30px; height: 28px; font-size: 12px; border-radius: 7px; }
+  .dl-floor-meta strong { font-size: 11px; max-width: 126px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-floor-meta small { display: none; }
+
+  .dl-top-actions { gap: 4px; }
+  .dl-stat-pill { padding: 4px 7px; font-size: 10.5px; border-radius: 8px; gap: 4px; }
+  .dl-stat-pill img { width: 15px; height: 15px; }
+  .dl-top-actions .dl-btn { padding: 5px 8px; font-size: 10.5px; border-radius: 8px; }
+  /* 모바일에서는 바르가스/카인/마정석 버튼을 하단 퀵바/모달로 이동해 상단 겹침 제거 */
+  #dlBtnVargas, #dlBtnKain, .dl-stone-pill { display: none; }
+
+  .dl-boss-bar {
+    top: calc(146px + env(safe-area-inset-top));
+    width: min(320px, 90vw); padding: 6px 10px;
+  }
+  .dl-boss-head { font-size: 11px; }
+
+  /* 모바일 하단 알 7종 트레이 (1줄 컴팩트) */
+  .dl-egg-tray {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    padding: 4px 6px; gap: 3px; border-radius: 10px;
+  }
+  .dl-egg-slot { min-width: 32px; padding: 2px 3px; font-size: 9.5px; border-radius: 6px; }
+  .dl-egg-slot img { width: 20px; height: 20px; }
+
+  /* 모바일 퀵바 표시 & 힌트바 숨김 */
+  .dl-mobile-bar { display: flex; }
+  .dl-hint-bar { display: none; }
+
+  /* 모바일 층/미션 패널은 토글 드로어로 동작 */
+  .dl-side-panel {
+    display: none;
+    position: fixed;
+    top: auto;
+    right: 8px;
+    left: 8px;
+    bottom: calc(164px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 46dvh;
+    overflow-y: auto;
+    z-index: 25;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
+  }
+  .dl-side-panel.open { display: flex; }
+  .dl-floor-grid { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .dl-fl-btn { padding: 7px 0; font-size: 11.5px; }
+
+  /* 모달 모바일 최적화 */
+  .dl-modal-backdrop { padding: 8px; }
+  .dl-modal {
+    width: 96vw; max-height: 90dvh; padding: 14px 14px 18px;
+    border-radius: 14px; -webkit-overflow-scrolling: touch;
+  }
+  .dl-modal-head h3 { font-size: 15px; }
+  .dl-npc-hero { flex-direction: column; text-align: center; gap: 8px; padding: 10px; }
+  .dl-npc-hero img { width: 80px; height: 80px; }
+  .dl-npc-quote { font-size: 12px; }
+  .dl-weapon-grid { grid-template-columns: 1fr; gap: 10px; }
+  .dl-egg-table { grid-template-columns: 1fr; gap: 7px; }
+  .dl-puzzle-box { padding: 11px; overflow-x: auto; }
+  .dl-rune-btn { min-width: 52px; height: 52px; font-size: 20px; }
 }
