@@ -242,6 +242,7 @@ export async function mountStartGuide(container) {
                 await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
               }
             }
+            toast("⏳ 지갑 팝업에서 'ONUT 토큰 추가'를 승인해 주세요…");
             const added = await provider.request({
               method: "wallet_watchAsset",
               params: {
@@ -254,15 +255,24 @@ export async function mountStartGuide(container) {
                 }
               }
             });
-            if (added !== false) {
+            if (added === true) {
               try { localStorage.setItem(ONUT_ADDED_KEY, "1"); } catch {}
               done.addOnut = true;
-              toast("✅ 지갑에 ONUT 토큰(0x35F5…e07B) 추가 미션 완료!");
+              toast("✅ 완료! 지갑의 opBNB 자산 목록에 ONUT 토큰(0x35F5…e07B)이 추가되었습니다.");
               render();
               window.dispatchEvent(new CustomEvent("onetoria:onutAdded"));
+            } else {
+              toast("⚠️ 지갑 팝업에서 ONUT 토큰 추가를 취소하셨습니다. 다시 시도해 주세요.");
             }
           } catch (err) {
-            toast(`❌ ${err?.message || "ONUT 토큰 추가가 취소되었습니다."}`);
+            if (err?.code === 4001 || /user rejected|denied|cancel/i.test(String(err?.message || ""))) {
+              toast("⚠️ 사용자가 지갑 팝업에서 요청을 취소했습니다.");
+            } else if (err?.code === -32601 || /not supported|unsupported/i.test(String(err?.message || ""))) {
+              toast("⚠️ 현재 지갑은 자동 추가를 지원하지 않습니다. 튜토리얼에서 주소를 복사해 수동 등록해 주세요.");
+              window.OnetoriaWebTutorial?.open?.("add_onut");
+            } else {
+              toast(`❌ 실패: ${err?.message || "ONUT 토큰 추가 중 오류가 발생했습니다."}`);
+            }
           }
         }
       });

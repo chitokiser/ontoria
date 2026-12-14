@@ -60,14 +60,74 @@ function makeRequestId() {
   });
 }
 
+function showBridgeToast(msg, isError = false) {
+  const plain = String(msg || "").replace(/<[^>]+>/g, "").trim();
+  if (!plain) return;
+  const existing = document.getElementById("toast");
+  if (existing) {
+    existing.textContent = plain;
+    existing.classList.add("show");
+    clearTimeout(showBridgeToast._t);
+    showBridgeToast._t = setTimeout(() => existing.classList.remove("show"), 4600);
+    return;
+  }
+  let el = document.getElementById("osbResultToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "osbResultToast";
+    el.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2600;max-width:min(92vw,480px);padding:11px 16px;border-radius:12px;background:rgba(10,18,36,0.96);font-size:0.82rem;font-weight:700;box-shadow:0 14px 36px rgba(0,0,0,0.6);transition:opacity .2s;";
+    document.body.appendChild(el);
+  }
+  el.style.border = isError ? "1px solid rgba(248,113,113,0.75)" : "1px solid rgba(52,211,153,0.75)";
+  el.style.color = isError ? "#fecaca" : "#a7f3d0";
+  el.style.opacity = "1";
+  el.textContent = plain;
+  clearTimeout(showBridgeToast._t);
+  showBridgeToast._t = setTimeout(() => { el.style.opacity = "0"; }, 4600);
+}
+
+function normalizeBridgeError(err, fallback) {
+  const code = err?.code;
+  const raw = String(err?.shortMessage || err?.message || "");
+  if (code === 4001 || /user rejected|action_rejected|denied|cancel/i.test(raw)) {
+    return "⚠️ 사용자가 지갑 서명을 취소했습니다. (잔액 변동 없음)";
+  }
+  if (/insufficient funds for gas|insufficient funds/i.test(raw)) {
+    return "❌ opBNB 네트워크 가스비(BNB)가 부족합니다. 지갑에 소량의 opBNB BNB를 충전한 뒤 다시 시도해 주세요.";
+  }
+  if (/already pending/i.test(raw) || code === -32002) {
+    return "⏳ 지갑에 이미 대기 중인 서명 창이 있습니다. 지갑 팝업을 열어 확인해 주세요.";
+  }
+  return raw ? `❌ ${raw}` : `❌ ${fallback}`;
+}
+
 function setStatus(elId, msg, isError = false, txHash = "") {
   const el = $(elId);
   if (!el) return;
-  el.style.color = isError ? "#fda4af" : "#a7f3d0";
+  const isSuccess = !isError && (/^[✅↩️]/.test(String(msg || "").trim()));
+  el.style.padding = "8px 10px";
+  el.style.borderRadius = "9px";
+  el.style.lineHeight = "1.48";
+  if (isError) {
+    el.style.background = "rgba(239,68,68,0.14)";
+    el.style.border = "1px solid rgba(248,113,113,0.45)";
+    el.style.color = "#fecaca";
+  } else if (isSuccess) {
+    el.style.background = "rgba(16,185,129,0.14)";
+    el.style.border = "1px solid rgba(52,211,153,0.45)";
+    el.style.color = "#a7f3d0";
+  } else {
+    el.style.background = "rgba(56,189,248,0.10)";
+    el.style.border = "1px solid rgba(56,189,248,0.34)";
+    el.style.color = "#bae6fd";
+  }
   const txHtml = /^0x[0-9a-f]{64}$/i.test(txHash)
     ? ` <a href="https://opbnbscan.com/tx/${txHash}" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;">opBNBScan ↗</a>`
     : "";
   el.innerHTML = `${msg}${txHtml}`;
+  if (isError || isSuccess) {
+    showBridgeToast(msg, isError);
+  }
 }
 
 async function rpcWaitReceipt(txHash) {
@@ -398,7 +458,7 @@ async function handleBuyMagicStone() {
     setStatus("osbBuyStatus", `✅ ${amount.toLocaleString()} ONUT → 💠 +${credited.toLocaleString()} 마정석 포인트 지급 완료! (2단계에서 게임 종료 후 마정석으로 1:1 전환하세요)`, false, buyTx.hash);
     await refreshVaultAndBalances();
   } catch (err) {
-    setStatus("osbBuyStatus", err?.shortMessage || err?.message || "ONUT → 마정석 포인트 입금 중 오류가 발생했습니다.", true);
+    setStatus("osbBuyStatus", normalizeBridgeError(err, "ONUT → 마정석 포인트 입금 중 오류가 발생했습니다."), true);
   } finally {
     busy = false;
     if (btn) btn.disabled = false;
@@ -508,7 +568,7 @@ async function claimPendingOrder(orderId, btnEl) {
     setStatus("osbSwapStatus", `✅ 🪙 ${Number(v.amount).toLocaleString()} ONUT 토큰 지갑 수령 완료!`, false, claimTx.hash);
     await refreshVaultAndBalances();
   } catch (err) {
-    setStatus("osbSwapStatus", err?.shortMessage || err?.message || "ONUT 수령 중 오류가 발생했습니다.", true);
+    setStatus("osbSwapStatus", normalizeBridgeError(err, "ONUT 수령 중 오류가 발생했습니다."), true);
   } finally {
     busy = false;
     if (btnEl) btnEl.disabled = false;
@@ -556,7 +616,7 @@ async function handleSwapPointToOnut() {
     }
     await claimPendingOrder(data.orderId, btn);
   } catch (err) {
-    setStatus("osbSwapStatus", err?.shortMessage || err?.message || "교환 요청 중 오류가 발생했습니다.", true);
+    setStatus("osbSwapStatus", normalizeBridgeError(err, "교환 요청 중 오류가 발생했습니다."), true);
   }
 }
 

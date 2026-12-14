@@ -345,7 +345,38 @@
       .wt-btn.gold { background: linear-gradient(135deg, #facc15, #f59e0b); color: #1c1203; }
       .wt-btn.cyan { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.5); color: #bae6fd; }
       .wt-btn.ghost { background: rgba(15,23,42,0.8); border-color: rgba(148,163,184,0.32); color: #e2e8f0; }
-      .wt-inline-msg { margin-top: 8px; font-size: 0.76rem; color: #6ee7b7; min-height: 16px; }
+      .wt-inline-msg {
+        margin-top: 8px; font-size: 0.78rem; line-height: 1.5; min-height: 18px;
+        border-radius: 10px; transition: all 0.16s ease;
+      }
+      .wt-inline-msg.ok {
+        padding: 9px 11px; background: rgba(16,185,129,0.14);
+        border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7;
+      }
+      .wt-inline-msg.warn {
+        padding: 9px 11px; background: rgba(250,204,21,0.12);
+        border: 1px solid rgba(250,204,21,0.45); color: #fde68a;
+      }
+      .wt-inline-msg.err {
+        padding: 9px 11px; background: rgba(239,68,68,0.14);
+        border: 1px solid rgba(248,113,113,0.45); color: #fecaca;
+      }
+      .wt-inline-msg.info {
+        padding: 8px 11px; background: rgba(56,189,248,0.12);
+        border: 1px solid rgba(56,189,248,0.38); color: #bae6fd;
+      }
+      .wt-toast {
+        position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(16px);
+        z-index: 3000; max-width: min(92vw, 480px); padding: 11px 16px; border-radius: 12px;
+        background: rgba(10, 18, 36, 0.96); border: 1px solid rgba(56, 189, 248, 0.55);
+        color: #f8fafc; font-size: 0.82rem; font-weight: 700; line-height: 1.45;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+      .wt-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .wt-toast.ok { border-color: rgba(52, 211, 153, 0.7); color: #a7f3d0; }
+      .wt-toast.warn { border-color: rgba(250, 204, 21, 0.7); color: #fef08a; }
+      .wt-toast.err { border-color: rgba(248, 113, 113, 0.75); color: #fecaca; }
       .wt-foot {
         display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
         margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.18);
@@ -360,6 +391,43 @@
 
   let overlayEl = null;
   let fabEl = null;
+  let wtToastTimer = null;
+
+  function showResultToast(msg, level = "info") {
+    let el = document.getElementById("onetoriaWtToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "onetoriaWtToast";
+      el.className = "wt-toast";
+      document.body.appendChild(el);
+    }
+    el.className = `wt-toast ${level} show`;
+    el.textContent = msg;
+    clearTimeout(wtToastTimer);
+    wtToastTimer = setTimeout(() => el.classList.remove("show"), 4600);
+  }
+
+  function setInlineResult(el, level, text) {
+    if (!el) return;
+    el.className = `wt-inline-msg ${level}`;
+    el.textContent = text;
+    if (level !== "info") showResultToast(text, level);
+  }
+
+  function formatWalletError(err, fallback) {
+    const code = err?.code;
+    const raw = String(err?.shortMessage || err?.message || "");
+    if (code === 4001 || /user rejected|denied|cancel/i.test(raw)) {
+      return { level: "warn", text: "⚠️ 사용자가 지갑 팝업에서 요청을 취소(거절)했습니다." };
+    }
+    if (code === -32002 || /already pending/i.test(raw)) {
+      return { level: "warn", text: "⏳ 지갑에 이미 열려 있는 승인 창이 있습니다. 지갑 확장 프로그램(또는 앱)을 열어 확인해 주세요." };
+    }
+    if (code === -32601 || /not supported|does not exist|unsupported/i.test(raw)) {
+      return { level: "warn", text: "⚠️ 현재 지갑은 자동 추가 기능을 지원하지 않습니다. 아래 [📋 컨트랙트 주소 복사] 후 지갑에서 수동 등록해 주세요." };
+    }
+    return { level: "err", text: `❌ ${raw || fallback}` };
+  }
 
   function updateFabBadge() {
     const badge = fabEl?.querySelector(".wt-fab-badge");
@@ -400,37 +468,48 @@
         try {
           const provider = window.OnetoriaWallet?.provider || window.ethereum;
           if (!provider) {
-            if (msgEl) {
-              msgEl.style.color = "#fda4af";
-              msgEl.textContent = "설치된 웹3 지갑이 감지되지 않았습니다. 위 링크에서 MetaMask 또는 Rabby를 먼저 설치해 주세요.";
-            }
+            setInlineResult(msgEl, "err", "❌ 설치된 웹3 지갑이 감지되지 않았습니다. 위 링크에서 MetaMask 또는 Rabby를 먼저 설치해 주세요.");
             return;
           }
-          if (msgEl) { msgEl.style.color = "#fde68a"; msgEl.textContent = "지갑 연결 및 opBNB Mainnet 전환 요청 중…"; }
+          connectBtn.disabled = true;
+          setInlineResult(msgEl, "info", "⏳ 1/2 · 지갑 연결 승인 대기 중… (지갑 팝업을 확인해 주세요)");
           if (window.OnetoriaWallet?.connect) {
             await window.OnetoriaWallet.connect();
           } else {
             await provider.request({ method: "eth_requestAccounts" });
           }
-          try {
-            await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
-          } catch (swErr) {
-            if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
-              await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
-            } else {
-              throw swErr;
+          const accounts = await provider.request({ method: "eth_accounts" });
+          const addr = accounts?.[0] || window.OnetoriaWallet?.address || "";
+          const shortAddr = addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : "지갑";
+          const curChain = String(await provider.request({ method: "eth_chainId" })).toLowerCase();
+          let netNote = "opBNB Mainnet(204) 이미 연결됨";
+          if (curChain !== OPBNB_PARAMS.chainId) {
+            setInlineResult(msgEl, "info", "⏳ 2/2 · opBNB Mainnet(Chain ID 204) 네트워크 전환 승인 대기 중…");
+            try {
+              await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
+              netNote = "opBNB Mainnet(204) 전환 완료";
+            } catch (swErr) {
+              if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
+                setInlineResult(msgEl, "info", "⏳ 2/2 · opBNB Mainnet 네트워크 새로 추가 승인 대기 중…");
+                await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
+                netNote = "opBNB Mainnet(204) 신규 추가 및 전환 완료";
+              } else {
+                throw swErr;
+              }
             }
           }
           doneSteps.add("wallet");
           saveDoneSet(doneSteps);
           updateFabBadge();
-          if (msgEl) { msgEl.style.color = "#6ee7b7"; msgEl.textContent = "✅ 지갑 연결 및 opBNB Mainnet 설정 완료!"; }
-          setTimeout(renderStep, 600);
+          setInlineResult(msgEl, "ok", `✅ 지갑 연결 성공! (${shortAddr} · ${netNote})`);
+          setTimeout(() => {
+            if (overlayEl?.classList.contains("open") && activeStep === 0) renderStep();
+          }, 1600);
         } catch (err) {
-          if (msgEl) {
-            msgEl.style.color = "#fda4af";
-            msgEl.textContent = err?.message || "지갑 연결/네트워크 전환이 취소되었습니다.";
-          }
+          const f = formatWalletError(err, "지갑 연결 또는 네트워크 전환에 실패했습니다.");
+          setInlineResult(msgEl, f.level, f.text);
+        } finally {
+          connectBtn.disabled = false;
         }
       });
     }
@@ -442,23 +521,27 @@
         const msgEl = bodyEl.querySelector("#wtAddOnutMsg");
         const provider = window.OnetoriaWallet?.provider || window.ethereum;
         if (!provider) {
-          if (msgEl) {
-            msgEl.style.color = "#fda4af";
-            msgEl.textContent = "설치된 웹3 지갑이 감지되지 않았습니다. 1단계에서 MetaMask 또는 Rabby를 먼저 설치해 주세요.";
-          }
+          setInlineResult(msgEl, "err", "❌ 설치된 웹3 지갑이 감지되지 않았습니다. 1단계에서 MetaMask 또는 Rabby를 먼저 설치해 주세요.");
           return;
         }
         try {
-          if (msgEl) { msgEl.style.color = "#fde68a"; msgEl.textContent = "opBNB 네트워크 확인 및 ONUT 토큰 등록 팝업 요청 중…"; }
+          addOnutBtn.disabled = true;
+          setInlineResult(msgEl, "info", "⏳ 1/2 · 지갑 연결 및 opBNB Mainnet 네트워크 확인 중…");
           if (window.OnetoriaWallet?.connect) await window.OnetoriaWallet.connect();
           else await provider.request({ method: "eth_requestAccounts" });
-          try {
-            await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
-          } catch (swErr) {
-            if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
-              await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
+          const curChain = String(await provider.request({ method: "eth_chainId" })).toLowerCase();
+          if (curChain !== OPBNB_PARAMS.chainId) {
+            try {
+              await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
+            } catch (swErr) {
+              if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
+                await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
+              } else {
+                throw swErr;
+              }
             }
           }
+          setInlineResult(msgEl, "info", "⏳ 2/2 · 지갑 팝업에서 'ONUT 토큰 추가' 버튼을 눌러 승인해 주세요…");
           const added = await provider.request({
             method: "wallet_watchAsset",
             params: {
@@ -471,20 +554,24 @@
               }
             }
           });
-          if (added !== false) {
+          if (added === true) {
             try { localStorage.setItem(ONUT_ADDED_KEY, "1"); } catch {}
             doneSteps.add("add_onut");
             saveDoneSet(doneSteps);
             updateFabBadge();
             window.dispatchEvent(new CustomEvent("onetoria:onutAdded"));
-            if (msgEl) { msgEl.style.color = "#6ee7b7"; msgEl.textContent = "✅ 지갑에 ONUT 토큰(0x35F5…e07B)이 성공적으로 추가되었습니다!"; }
-            setTimeout(renderStep, 600);
+            setInlineResult(msgEl, "ok", "✅ ONUT 토큰 추가 완료! 지갑의 opBNB 자산 목록에서 ONUT(0x35F5…e07B)을 바로 확인할 수 있습니다.");
+            setTimeout(() => {
+              if (overlayEl?.classList.contains("open") && activeStep === 1) renderStep();
+            }, 1600);
+          } else {
+            setInlineResult(msgEl, "warn", "⚠️ ONUT 토큰 추가가 취소되었습니다. 지갑 팝업에서 '토큰 추가'를 승인하거나 아래 수동 추가 방법을 이용해 주세요.");
           }
         } catch (err) {
-          if (msgEl) {
-            msgEl.style.color = "#fda4af";
-            msgEl.textContent = err?.message || "ONUT 토큰 추가가 취소되었습니다.";
-          }
+          const f = formatWalletError(err, "ONUT 토큰 추가 중 오류가 발생했습니다.");
+          setInlineResult(msgEl, f.level, f.text);
+        } finally {
+          addOnutBtn.disabled = false;
         }
       });
     }
@@ -494,9 +581,9 @@
         const msgEl = bodyEl.querySelector("#wtAddOnutMsg");
         try {
           await navigator.clipboard.writeText(ONUT_TOKEN_ADDR);
-          if (msgEl) { msgEl.style.color = "#6ee7b7"; msgEl.textContent = `📋 복사 완료: ${ONUT_TOKEN_ADDR}`; }
+          setInlineResult(msgEl, "ok", `📋 ONUT 컨트랙트 주소가 클립보드에 복사되었습니다: ${ONUT_TOKEN_ADDR}`);
         } catch {
-          if (msgEl) { msgEl.style.color = "#fde68a"; msgEl.textContent = `컨트랙트 주소: ${ONUT_TOKEN_ADDR}`; }
+          setInlineResult(msgEl, "warn", `⚠️ 자동 복사가 차단되었습니다. 아래 주소를 직접 복사해 주세요: ${ONUT_TOKEN_ADDR}`);
         }
       });
     }
