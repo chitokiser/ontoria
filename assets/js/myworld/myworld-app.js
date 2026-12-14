@@ -15,7 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.422";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.423";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -4799,9 +4799,30 @@ export function initMyWorld() {
       const tShips = s.tradeShips || 0;
       const fBoats = s.fishingBoats || 0;
       const totalBoats = tShips + fBoats;
+      const os = state.player ? ensureOceanState(state.player) : null;
+      const pSt = state.player ? calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()) : null;
+      let oceanShipCardHtml = "";
+      if (os?.hasShip) {
+        const sst = calcShipStats(os.shipLevel, pSt);
+        const sCond = getShipCondition(os.shipHp, sst.maxHp);
+        const sImg = getShipSpriteUrl("right", 0, sst.level);
+        oceanShipCardHtml = `
+          <div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(12,74,110,0.34);border:1px solid rgba(56,189,248,0.45);display:flex;align-items:center;gap:10px;">
+            <img src="${sImg}" alt="${sst.stage.name}" style="width:52px;height:48px;filter:drop-shadow(0 0 6px ${sst.stage.aura});flex-shrink:0;" />
+            <div style="flex:1;min-width:0;font-size:11.5px;line-height:1.45;">
+              <div><strong style="color:#fde047;">${sst.stage.icon} 내 대양 범선 (${sst.stage.name}) · Lv.${sst.level}</strong> <span style="color:${sCond.color};font-weight:800;">${sCond.icon} 컨디션 ${sCond.label} (${sCond.pct}%)</span></div>
+              <div style="color:#bae6fd;">HP ${Math.round(os.shipHp).toLocaleString()} / ${sst.maxHp.toLocaleString()} · 항해 반경 <b style="color:#fde047;">${sst.maxRangeKm}km</b> · 100m당 100G</div>
+              <div style="color:#cbd5e1;">동기화 전투력: ⚔️ <b style="color:#fb923c;">${sst.atk.toLocaleString()}</b> · 🛡️ <b style="color:#60a5fa;">${sst.def.toLocaleString()}</b> · ⚡ 스킬 1~5 연동</div>
+            </div>
+          </div>
+        `;
+      } else {
+        oceanShipCardHtml = `<div style="margin-top:4px;font-size:11.5px;color:#94a3b8;">⛵ 대양 범선: <b>미보유</b> (아래 조선소에서 💎 5,000 마정석으로 건조 가능)</div>`;
+      }
       infoHtml = `
         <div>무역항은 분당 자동 수익이 없으며, 누군가 <strong>새 무역항(800 골드) 개설 또는 선박 건조 시 금액의 1/10 골드</strong>가 기존 항구 배당으로 누적 성장합니다!</div>
         <div>보유 선박: <strong style="color:#38bdf8;">⛵ 무역선 ${tShips}대 · 🎣 고깃배 ${fBoats}대 (${totalBoats}/${MAX_SHIPS_PER_HARBOR})</strong></div>
+        ${oceanShipCardHtml}
         <div>누적 무역 성장: <strong style="color:#fde047;">+${hEvo.totalGrowthGp.toLocaleString()} 골드</strong> · 수령 가능: <strong style="color:#6ee7b7;">+${hEvo.claimableGp.toLocaleString()} 골드</strong></div>
         ${isLake ? `<div style="color:#fca5a5;margin-top:4px;">💧 막혀있는 호수 지형: 무역선 건조 불가 (고깃배만 가능)</div>` : ""}
       `;
@@ -7824,6 +7845,7 @@ export function initMyWorld() {
       syncTerritoryToDb: () => scheduleTerritorySync(),
       isSeaAdjacentTerritory,
       isMap3dWaterAt: (lat, lng) => map3dCtrl?.isPointOnWater?.(lat, lng) ?? null,
+      calcPlayerStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
       getCachedWaterPaths,
       isPointInWater,
       getDepthAtPoint,
@@ -8716,18 +8738,19 @@ export function initMyWorld() {
 
     if (oceanVoyageApi?.isSailing?.()) {
       const os = ensureOceanState(state.player);
-      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick);
+      const stMeta = getShipStageMeta(os?.shipLevel || 1);
+      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick, os?.shipLevel || 1);
       const flipShip = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "transform:scaleX(-1);" : "";
       return L.divIcon({
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="wm-sprite-img" src="${shipUrl}" style="width:68px;height:68px;${flipShip}filter:drop-shadow(0 0 12px rgba(56,189,248,0.85));" alt="대양 범선" />
-            <div class="wm-name-plate" style="border-color:#38bdf8;color:#bae6fd;">⛵ Lv.${os?.shipLevel || 1} ${state.player?.charName || "영주"}</div>
+            <img class="wm-sprite-img" src="${shipUrl}" style="width:72px;height:68px;${flipShip}filter:drop-shadow(0 0 12px ${stMeta.aura});" alt="${stMeta.name}" />
+            <div class="wm-name-plate" style="border-color:${stMeta.trim};color:#bae6fd;">${stMeta.icon} Lv.${os?.shipLevel || 1} ${state.player?.charName || "영주"}</div>
           </div>
         `,
-        iconSize: [84, 82],
-        iconAnchor: [42, 58]
+        iconSize: [86, 84],
+        iconAnchor: [43, 58]
       });
     }
 
@@ -8909,13 +8932,15 @@ export function initMyWorld() {
     }
     if (mode === "ocean_ship") {
       const os = ensureOceanState(state.player);
-      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick);
+      const stMeta = getShipStageMeta(os?.shipLevel || 1);
+      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick, os?.shipLevel || 1);
       if (img.getAttribute("src") !== shipUrl) img.src = shipUrl;
-      img.style.width = "68px";
+      img.style.width = "72px";
       img.style.height = "68px";
+      img.style.filter = `drop-shadow(0 0 12px ${stMeta.aura})`;
       img.style.transform = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "scaleX(-1)" : "";
       if (plate) {
-        const txt = `⛵ Lv.${os?.shipLevel || 1} ${champPrefix}${state.player?.charName || "영주"}`;
+        const txt = `${stMeta.icon} Lv.${os?.shipLevel || 1} ${champPrefix}${state.player?.charName || "영주"}`;
         if (plate.textContent !== txt) plate.textContent = txt;
       }
       return;
@@ -9536,12 +9561,14 @@ export function initMyWorld() {
         state.player.hp = Math.min(dNow.maxHp, state.player.hp + amt);
         royalConvoyApi?.onHeal?.(Math.max(0, state.player.hp - hpBeforeHeal));
         floatText(state.pos.lat, state.pos.lng, `+${amt.toLocaleString()} HP (Lv.${sLv})`, "#4ade80");
+        if (oceanVoyageApi?.isSailing?.()) { try { oceanVoyageApi.castOceanSkill(sk, effMult, sScale, sLv); } catch (_) {} }
       } else {
         const atkB = sk.buff?.atk ? Number((1 + (sk.buff.atk - 1) * sScale).toFixed(3)) : 1;
         const defB = sk.buff?.def ? Number((1 + (sk.buff.def - 1) * sScale).toFixed(3)) : 1;
         state.player._skillBuff = { id: sk.id, atk: atkB, def: defB, until: now + (sk.buff?.ms || 8000) };
         floatText(state.pos.lat, state.pos.lng, `${sk.icon} ${sk.name} Lv.${sLv}!`, sk.color);
         showBanner(`${sk.icon} ${sk.name} Lv.${sLv} (위력 ${Math.round(sScale * 100)}%) — ${sk.desc || "버프 발동"}`, 2600, "ok");
+        if (oceanVoyageApi?.isSailing?.()) { try { oceanVoyageApi.castOceanSkill(sk, effMult, sScale, sLv); } catch (_) {} }
       }
       updateHUD();
       return;
@@ -9563,6 +9590,13 @@ export function initMyWorld() {
     if (fx === "meteor" || fx === "fire") shakeMap(true);
     const isMagicSkill = sk.magic || sk.mpPct > 0;
     const siegeMult = effMult * (sk.siegeMult || 1);
+
+    // ⛵ 대양 범선 항해 중에도 1~5번 스킬을 해양 몬스터·해적선에 완전 동기화 적용!
+    if (oceanVoyageApi?.isSailing?.()) {
+      try {
+        if (oceanVoyageApi.castOceanSkill(sk, effMult, sScale, sLv)) hits++;
+      } catch (_) {}
+    }
 
     // Hit monsters within radius
     let hits = 0;
@@ -9915,6 +9949,19 @@ export function initMyWorld() {
         }
         let blockedDeep = state.pos.targetLat === null;
         if (!blockedDeep && oceanSailing) {
+          // 🧭 범선 항해 거리 제한 (Lv.1 = 10km, Lv.2 = 20km, Lv.3 = 30km ... 가장 가까운 내 항구 기준)
+          const rngCheck = oceanVoyageApi?.checkRangeAllowed?.(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
+          if (rngCheck && !rngCheck.ok) {
+            state.pos.targetLat = null;
+            state.pos.targetLng = null;
+            blockedDeep = true;
+            if (now - (state.lastRangeWarnAt || 0) > 3500) {
+              state.lastRangeWarnAt = now;
+              showBanner(`🧭 범선 Lv.${rngCheck.shipLevel} 최대 항해 거리(${rngCheck.maxKm}km) 도달! 가장 가까운 내 항구에서 더 멀리 가려면 조선소에서 범선을 레벨업하세요.`, 4600);
+            }
+          }
+        }
+        if (!blockedDeep && oceanSailing) {
           // 🏝️ 범선 항해 중 섬/육지 내륙(도로·건물 등)으로 깊이 들어가지 못하도록 해안선에서 정지 & 하선 안내!
           const curW = map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng);
           const nxtW = map3dCtrl?.isPointOnWater?.(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
@@ -9976,6 +10023,29 @@ export function initMyWorld() {
         } else if (nextDepth === "shallow" && curDepth === "land" && now - (state.lastShallowInfoAt || 0) > 20000) {
           state.lastShallowInfoAt = now;
           showBanner("🌊 얕은 물에 들어섰습니다. 걸어서 건널 수 있지만 이동 속도가 느려집니다.", 3000);
+        }
+        // ⛵ 대양 범선 항해 연료비: 100m당 100골드 소비!
+        if (oceanSailing && !blockedDeep) {
+          const movedShipM = Math.min(d, stepM);
+          state.shipDistAccM = (state.shipDistAccM || 0) + movedShipM;
+          if (state.shipDistAccM >= 100) {
+            const units100m = Math.floor(state.shipDistAccM / 100);
+            const costG = units100m * 100;
+            if (state.gpBalance < costG) {
+              state.shipDistAccM = 0;
+              state.pos.targetLat = null;
+              state.pos.targetLng = null;
+              if (now - (state.lastShipGoldWarnAt || 0) > 4000) {
+                state.lastShipGoldWarnAt = now;
+                showBanner("🪙 범선 항해 골드가 부족합니다! (100m당 100골드 필요 · 골드를 확보한 뒤 다시 항해하세요)", 4500);
+              }
+            } else {
+              state.shipDistAccM -= units100m * 100;
+              state.gpBalance -= costG;
+              floatText(state.pos.lat, state.pos.lng, `-${costG.toLocaleString()}G ⛵`, "#fde047");
+              updateHUD();
+            }
+          }
         }
         // 말 탑승 중 이동 거리 10m당 -1 골드 차감 (골드 부족 시 자동 하차!)
         if (state.player.mounted && !blockedDeep) {

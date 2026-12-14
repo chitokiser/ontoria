@@ -107,23 +107,106 @@ export function ensureOceanState(player) {
   return os;
 }
 
-export function calcShipStats(shipLevel = 1) {
+export function getShipStageMeta(shipLevel = 1) {
   const lv = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Math.floor(Number(shipLevel) || 1)));
+  if (lv >= 15) {
+    return {
+      stage: 4, name: "고대 용/빙하 함선", icon: "🐉❄️", nextLv: null,
+      hull: "#1e3a5f", hullDark: "#0f172a", trim: "#fde047", sail: "#e0f2fe", sail2: "#38bdf8",
+      aura: "rgba(56,189,248,0.92)", figurehead: "dragon",
+      desc: "얼음·황금 장갑 선체와 고대 용 선수상이 탑재된 전설의 기함"
+    };
+  }
+  if (lv >= 10) {
+    return {
+      stage: 3, name: "마법 룬 범선", icon: "🔮", nextLv: 15,
+      hull: "#312e81", hullDark: "#1e1b4b", trim: "#38bdf8", sail: "#ddd6fe", sail2: "#a855f7",
+      aura: "rgba(168,85,247,0.88)", figurehead: "rune",
+      desc: "푸른 마력 룬이 새겨진 선체와 발광 마법 돛을 갖춘 고속 프리깃"
+    };
+  }
+  if (lv >= 5) {
+    return {
+      stage: 2, name: "철갑선", icon: "🛡️", nextLv: 10,
+      hull: "#334155", hullDark: "#0f172a", trim: "#f59e0b", sail: "#fecaca", sail2: "#dc2626",
+      aura: "rgba(245,158,11,0.78)", figurehead: "iron",
+      desc: "강철 장갑판과 붉은 전함 돛, 강철 충각으로 무장한 중장갑 전함"
+    };
+  }
+  return {
+    stage: 1, name: "목선", icon: "🪵", nextLv: 5,
+    hull: "#92400e", hullDark: "#451a03", trim: "#d97706", sail: "#fef3c7", sail2: "#fde68a",
+    aura: "rgba(56,189,248,0.65)", figurehead: "wood",
+    desc: "참나무 선체와 범포 돛을 단 기본 대양 탐험 목선"
+  };
+}
+
+export function getShipCondition(shipHp, maxHp) {
+  const pct = Math.max(0, Math.min(100, Math.round((Number(shipHp || 0) / Math.max(1, Number(maxHp || 1))) * 100)));
+  if (pct >= 85) return { pct, label: "최상", color: "#4ade80", icon: "🟢" };
+  if (pct >= 50) return { pct, label: "양호", color: "#fde047", icon: "🟡" };
+  return { pct, label: "수리 필요", color: "#fb7185", icon: "🔴" };
+}
+
+export function calcShipStats(shipLevel = 1, playerStats = null) {
+  const lv = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Math.floor(Number(shipLevel) || 1)));
+  const baseAtk = OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV;
+  const baseDef = OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV;
+  const playerAtk = Math.max(0, Math.round(Number(playerStats?.atk || 0)));
+  const playerDef = Math.max(0, Math.round(Number(playerStats?.def || 0)));
   return {
     level: lv,
-    atk: OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV,
-    def: OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV,
+    stage: getShipStageMeta(lv),
+    baseAtk,
+    baseDef,
+    playerAtk,
+    playerDef,
+    atk: baseAtk + playerAtk,
+    def: baseDef + playerDef,
     maxHp: OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV,
+    maxRangeKm: lv * 10, // Lv.1 = 10km, Lv.2 = 20km, Lv.3 = 30km ...
+    goldPer100m: 100,    // 100m당 100골드 소비
     rangeM: OCEAN_CONFIG.CANNON_RANGE_M,
     reloadMs: Math.max(950, OCEAN_CONFIG.CANNON_RELOAD_MS - (lv - 1) * 30),
     nextCostGold: lv >= OCEAN_CONFIG.SHIP_MAX_LEVEL ? 0 : OCEAN_CONFIG.UPGRADE_COST_GOLD(lv)
   };
 }
 
-export function getShipSpriteUrl(dir = "right", tick = 0) {
-  const view = (dir === "up" || dir === "down") ? dir : "right";
+const _shipSvgCache = new Map();
+export function getShipSpriteUrl(dir = "right", tick = 0, shipLevel = 1) {
+  const meta = getShipStageMeta(shipLevel);
   const f = ((tick % 4) + 4) % 4;
-  return `${OCEAN_CONFIG.BOAT_IMG_ROOT}ship_${view}_${f}.webp`;
+  const bob = f === 1 ? -1.5 : f === 3 ? 1.5 : 0;
+  const key = `${meta.stage}_${f}`;
+  if (_shipSvgCache.has(key)) return _shipSvgCache.get(key);
+  const bowOrn = meta.figurehead === "dragon"
+    ? `<path d="M58 ${36 + bob} L68 ${28 + bob} L64 ${36 + bob} L70 ${33 + bob} L61 ${42 + bob} Z" fill="#38bdf8" stroke="#fde047" stroke-width="1.2"/><circle cx="64" cy="${32 + bob}" r="1.4" fill="#ffffff"/>`
+    : meta.figurehead === "rune"
+      ? `<polygon points="64,${30 + bob} 69,${36 + bob} 64,${42 + bob} 59,${36 + bob}" fill="#38bdf8" stroke="#e9d5ff" stroke-width="1.2"/>`
+      : meta.figurehead === "iron"
+        ? `<polygon points="56,${36 + bob} 69,${39 + bob} 56,${44 + bob}" fill="#94a3b8" stroke="#f59e0b" stroke-width="1"/>`
+        : `<line x1="56" y1="${38 + bob}" x2="67" y2="${32 + bob}" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/>`;
+  const hullDetail = meta.stage === 4
+    ? `<path d="M18 ${45 + bob} L52 ${45 + bob}" stroke="#38bdf8" stroke-width="2.2" stroke-dasharray="5 3"/><circle cx="26" cy="${45 + bob}" r="2" fill="#fde047"/><circle cx="38" cy="${45 + bob}" r="2" fill="#fde047"/>`
+    : meta.stage === 3
+      ? `<path d="M18 ${45 + bob} L52 ${45 + bob}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 4"/>`
+      : meta.stage === 2
+        ? `<rect x="17" y="${42 + bob}" width="36" height="5" rx="1.5" fill="#475569" stroke="#f59e0b" stroke-width="0.9"/>`
+        : `<line x1="16" y1="${45 + bob}" x2="52" y2="${45 + bob}" stroke="#d97706" stroke-width="1.4"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 68" width="72" height="68">
+    <ellipse cx="36" cy="56" rx="24" ry="5.5" fill="rgba(56,189,248,0.28)"/>
+    <path d="M10 ${40 + bob} L58 ${40 + bob} L52 ${52 + bob} L16 ${52 + bob} Z" fill="${meta.hull}" stroke="${meta.trim}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M14 ${48 + bob} L54 ${48 + bob} L51 ${53 + bob} L17 ${53 + bob} Z" fill="${meta.hullDark}"/>
+    ${hullDetail}
+    ${bowOrn}
+    <line x1="34" y1="${10 + bob}" x2="34" y2="${40 + bob}" stroke="${meta.trim}" stroke-width="2.6"/>
+    <path d="M35 ${12 + bob} Q${52 + (f % 2)} ${24 + bob} 35 ${37 + bob} Z" fill="${meta.sail}" stroke="${meta.trim}" stroke-width="1.2"/>
+    <path d="M33 ${15 + bob} Q${20 - (f % 2)} ${25 + bob} 33 ${36 + bob} Z" fill="${meta.sail2}" stroke="${meta.trim}" stroke-width="1.1"/>
+    <polygon points="34,${8 + bob} 46,${11 + bob} 34,${14 + bob}" fill="${meta.trim}"/>
+  </svg>`;
+  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  _shipSvgCache.set(key, url);
+  return url;
 }
 
 export function initOceanVoyage(ctx) {
@@ -134,6 +217,7 @@ export function initOceanVoyage(ctx) {
     createTerritoryData, seedAiCastleDefenses, ensureTileMonsters, renderTerritoryTile,
     syncTerritoryToDb, isSeaAdjacentTerritory, getCachedWaterPaths, isPointInWater,
     getDepthAtPoint, isMap3dWaterAt, purgeWaterStrandedLandMonsters,
+    calcPlayerStats,
     creditGp, spendMagicStoneViaCloud, syncProfileToSupabase,
     updateHUD, saveLocal, showBanner, notifyError, floatText, spawnBurst, SFX,
     refreshPlayerMarker
@@ -228,7 +312,9 @@ export function initOceanVoyage(ctx) {
     const body = document.getElementById("osyBody");
     if (!body || !state.player) return;
     const os = ensureOceanState(state.player);
-    const st = calcShipStats(os.shipLevel);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats);
+    const cond = getShipCondition(os.shipHp, st.maxHp);
     const harbor = getOwnedHarbor();
     const myStones = Math.floor(Number(state.player.consumables?.magicStone || 0));
     const myGold = Math.floor(Number(state.gpBalance || 0));
@@ -243,8 +329,9 @@ export function initOceanVoyage(ctx) {
           <div style="font-size:11.5px;color:#cbd5e1;line-height:1.6;">
             • 제작 조건: 바다 인접 해안 영지 <b>⚓ 무역 항구</b> 보유 (${harbor ? "<b style='color:#4ade80;'>충족</b>" : "<b style='color:#fb7185;'>항구 필요</b>"})<br/>
             • 제작 비용: <b>💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개</b> (보유: 💎${myStones.toLocaleString()}개)<br/>
-            • 기본 무장: <b>100m 사거리 대포</b> (ATK ${st.atk.toLocaleString()} · DEF ${st.def.toLocaleString()} · HP ${st.maxHp.toLocaleString()})<br/>
-            • 이동 범위: <b>전 해양 지역 무제한 항해</b> · 신규 대륙 하선 시 AI 영지 생성
+            • 동기화 전투력: <b>범선 + 내 공격력·방어력·스킬(1~5) 완전 동기화</b><br/>
+            • 항해 거리 &amp; 연료: <b>Lv.1 = 내 항구에서 10km</b> (레벨당 +10km) · <b>100m당 100골드</b><br/>
+            • 4단계 외형 진화: <b>🪵 목선(Lv.1~4) → 🛡️ 철갑선(Lv.5~9) → 🔮 마법 룬 범선(Lv.10~14) → 🐉❄️ 고대 용/빙하 함선(Lv.15+)</b>
           </div>
           <button type="button" class="m-btn gold" id="osyCraftShipBtn" style="margin-top:10px;" ${canCraft ? "" : "disabled"}>
             ⛵ 범선 제작 (💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개)
@@ -253,27 +340,37 @@ export function initOceanVoyage(ctx) {
       `;
     } else {
       const canUp = st.nextCostGold > 0 && myGold >= st.nextCostGold;
+      const shipPreview = getShipSpriteUrl("right", 0, st.level);
       html += `
         <div class="info-box" style="border-color:#38bdf8;background:rgba(12,74,110,0.32);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="color:#fde047;font-size:14px;">⛵ 내 범선 · Lv.${st.level} ${os.sailing ? "🌊 (항해 중)" : "⚓ (정박 중)"}</strong>
-            <span style="font-size:11.5px;color:#7dd3fc;">HP ${Math.round(os.shipHp).toLocaleString()} / ${st.maxHp.toLocaleString()}</span>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <img src="${shipPreview}" alt="${st.stage.name}" style="width:62px;height:58px;filter:drop-shadow(0 0 8px ${st.stage.aura});flex-shrink:0;" />
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="color:#fde047;font-size:14px;">${st.stage.icon} ${st.stage.name} · Lv.${st.level}</strong>
+                <span style="font-size:11px;font-weight:800;color:${cond.color};">${cond.icon} 컨디션 ${cond.label} (${cond.pct}%)</span>
+              </div>
+              <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${st.stage.desc}</div>
+              <div style="font-size:11px;color:#7dd3fc;margin-top:2px;">
+                HP <b>${Math.round(os.shipHp).toLocaleString()} / ${st.maxHp.toLocaleString()}</b> · 항해 반경 <b style="color:#fde047;">${st.maxRangeKm}km</b> · 연료 <b>100m당 100G</b>
+              </div>
+            </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;text-align:center;">
-            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">대포 공격력</small><br/><b style="color:#fb923c;">${st.atk.toLocaleString()}</b></div>
-            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">선체 방어력</small><br/><b style="color:#60a5fa;">${st.def.toLocaleString()}</b></div>
-            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">대포 사거리</small><br/><b style="color:#4ade80;">${st.rangeM}m</b></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">총 공격력 (동기화)</small><br/><b style="color:#fb923c;">${st.atk.toLocaleString()}</b><br/><small style="color:#64748b;">선박 ${st.baseAtk.toLocaleString()}+캐릭 ${st.playerAtk.toLocaleString()}</small></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">총 방어력 (동기화)</small><br/><b style="color:#60a5fa;">${st.def.toLocaleString()}</b><br/><small style="color:#64748b;">선박 ${st.baseDef.toLocaleString()}+캐릭 ${st.playerDef.toLocaleString()}</small></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">최대 항해 거리</small><br/><b style="color:#4ade80;">${st.maxRangeKm} km</b><br/><small style="color:#64748b;">대포·스킬 ${st.rangeM}m</small></div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${!os.sailing
               ? `<button type="button" class="m-btn gold" id="osySailBtn" style="flex:1;">🌊 항구에서 출항하기</button>`
               : `<button type="button" class="m-btn" id="osyDisembarkBtn" style="flex:1;background:linear-gradient(135deg,#059669,#10b981);color:#fff;">🏝️ 현재 육지에 하선하기</button>`}
             ${st.nextCostGold > 0
-              ? `<button type="button" class="m-btn" id="osyUpgradeBtn" style="flex:1;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#e0f2fe;" ${canUp ? "" : "disabled"}>⬆️ 대포·선체 강화 (${st.nextCostGold.toLocaleString()}G)</button>`
+              ? `<button type="button" class="m-btn" id="osyUpgradeBtn" style="flex:1;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#e0f2fe;" ${canUp ? "" : "disabled"}>⬆️ 범선 Lv.${st.level + 1} 강화 (${st.nextCostGold.toLocaleString()}G)</button>`
               : `<button type="button" class="m-btn" disabled style="flex:1;">🏆 최대 강화 Lv.${OCEAN_CONFIG.SHIP_MAX_LEVEL}</button>`}
           </div>
           <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">
-            💡 범선 대포 공격력과 선체 방어력은 캐릭터 스탯과 별도로 골드로 강화됩니다. 출항 시 선체 HP가 자동 수리됩니다.
+            💡 레벨업 시 항해 반경 <b>+10km</b> · 대포/선체 강화 · ${st.stage.nextLv ? `<b>Lv.${st.stage.nextLv}</b> 달성 시 다음 외형 진화!` : "최종 고대 용/빙하 함선 외형 달성!"} · 해상에서도 <b>1~5번 스킬</b> 사용 가능!
           </div>
         </div>
       `;
@@ -658,10 +755,81 @@ export function initOceanVoyage(ctx) {
     } catch (_) {}
   }
 
+  function getNearestHarborDistM(lat, lng) {
+    const harbors = (state.structures || []).filter((s) => s && s.type === "HARBOR" && s.ownerId === state.userId && Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    if (!harbors.length) return 0;
+    let best = Infinity;
+    for (const h of harbors) {
+      const d = distMeters(lat, lng, h.lat, h.lng);
+      if (d < best) best = d;
+    }
+    return Number.isFinite(best) ? best : 0;
+  }
+
+  function checkRangeAllowed(targetLat, targetLng) {
+    const os = ensureOceanState(state.player);
+    const maxKm = Math.max(1, Number(os.shipLevel || 1)) * 10;
+    const curDistM = getNearestHarborDistM(state.pos.lat, state.pos.lng);
+    const nextDistM = getNearestHarborDistM(targetLat, targetLng);
+    const nextKm = nextDistM / 1000;
+    // 이미 최대 반경 밖이더라도 항구 쪽으로 돌아오는 이동은 항상 허용!
+    if (nextKm > maxKm && nextDistM > curDistM + 1) {
+      return { ok: false, distKm: nextKm, maxKm, shipLevel: os.shipLevel || 1 };
+    }
+    return { ok: true, distKm: nextKm, maxKm, shipLevel: os.shipLevel || 1 };
+  }
+
+  function castOceanSkill(sk, effMult = 1.0, sScale = 1.0, sLv = 1) {
+    if (!isSailing() || !sk) return false;
+    const os = ensureOceanState(state.player);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats);
+    const now = Date.now();
+
+    if (sk.kind === "heal") {
+      const shipHeal = Math.round(st.maxHp * (sk.healPct || 0.25) * sScale);
+      os.shipHp = Math.min(st.maxHp, os.shipHp + shipHeal);
+      floatText?.(state.pos.lat, state.pos.lng, `⛵ +${shipHeal.toLocaleString()} 선체 HP`, "#4ade80");
+      updateOceanHudBar();
+      return true;
+    }
+    if (sk.kind === "buff") {
+      updateOceanHudBar();
+      return true;
+    }
+
+    const rangeM = Math.max(sk.radiusM || 35, st.rangeM);
+    let hits = 0;
+    for (const m of seaMobs.values()) {
+      if (m.dead) continue;
+      if (m.frozenUntil && now < m.frozenUntil) continue;
+      const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+      if (d <= rangeM) {
+        const isCrit = Math.random() < (pStats?.critChance || 0.18);
+        const raw = st.atk * effMult * (isCrit ? 1.65 : 1.0);
+        const dmg = Math.max(45, Math.round((raw - m.def * 0.4) * (0.92 + Math.random() * 0.16)));
+        m.hp = Math.max(0, m.hp - dmg);
+        m.aggro = true;
+        if (sk.freezeMs) m.frozenUntil = now + sk.freezeMs;
+        fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, sk.color || "#38bdf8");
+        floatText?.(m.lat, m.lng, `${sk.icon || "⚡"}${isCrit ? "CRIT " : ""}-${dmg.toLocaleString()}`, sk.color || "#fde047");
+        if (m.hp <= 0) handleSeaMobKilled(m);
+        else {
+          const mk = seaMarkers.get(m.id);
+          const hpEl = mk?.getElement()?.querySelector(".om-hp");
+          if (hpEl) hpEl.style.width = `${Math.max(4, Math.round((m.hp / Math.max(1, m.maxHp)) * 100))}%`;
+        }
+        hits++;
+      }
+    }
+    return hits > 0;
+  }
+
   function fireShipCannonAt(m) {
     if (!m || m.dead || !isSailing()) return;
     const os = ensureOceanState(state.player);
-    const st = calcShipStats(os.shipLevel);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats);
     const now = Date.now();
     if (now - lastCannonAt < st.reloadMs) return;
 
@@ -672,7 +840,7 @@ export function initOceanVoyage(ctx) {
     }
 
     lastCannonAt = now;
-    const isCrit = Math.random() < 0.18;
+    const isCrit = Math.random() < (pStats?.critChance || 0.18);
     const raw = st.atk * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(40, Math.round((raw - m.def * 0.4) * (0.92 + Math.random() * 0.16)));
     m.hp = Math.max(0, m.hp - dmg);
@@ -907,12 +1075,16 @@ export function initOceanVoyage(ctx) {
       hudBar.style.display = "none";
       return;
     }
-    const st = calcShipStats(os.shipLevel);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats);
+    const cond = getShipCondition(os.shipHp, st.maxHp);
+    const distKm = (getNearestHarborDistM(state.pos.lat, state.pos.lng) / 1000).toFixed(1);
     hudBar.style.display = "flex";
     hudBar.innerHTML = `
-      <span style="font-weight:900;color:#7dd3fc;">⛵ Lv.${st.level}</span>
-      <span>HP <b style="color:#4ade80;">${Math.round(os.shipHp).toLocaleString()}</b>/${st.maxHp.toLocaleString()}</span>
-      <span>💣 ${st.atk.toLocaleString()} (${st.rangeM}m)</span>
+      <span style="font-weight:900;color:#7dd3fc;">${st.stage.icon} ${st.stage.name} Lv.${st.level}</span>
+      <span style="color:${cond.color};">${cond.icon} ${cond.pct}%</span>
+      <span>🧭 <b style="color:#fde047;">${distKm}</b>/${st.maxRangeKm}km</span>
+      <span>⚔️ ${st.atk.toLocaleString()} · 🛡️ ${st.def.toLocaleString()}</span>
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
       <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
       <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
@@ -971,7 +1143,8 @@ export function initOceanVoyage(ctx) {
     if (!isSailing()) return;
 
     const os = ensureOceanState(state.player);
-    const st = calcShipStats(os.shipLevel);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats);
 
     // 자동 사거리 진입 시 대포 발사
     if (pendingSeaTargetId) {
@@ -987,6 +1160,7 @@ export function initOceanVoyage(ctx) {
     // 해양 몬스터 & 해적선 AI (항해 중인 범선과 교전)
     for (const m of seaMobs.values()) {
       if (m.dead) continue;
+      if (m.frozenUntil && now < m.frozenUntil) continue;
       const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
       if (m.isPirateShip && d < 220) m.aggro = true;
       if (m.aggro && d > 85 && d < 450) {
@@ -1027,6 +1201,9 @@ export function initOceanVoyage(ctx) {
     isSailing,
     hasShip: () => Boolean(state.player?.oceanState?.hasShip),
     onPirateKilled,
+    castOceanSkill,
+    checkRangeAllowed,
+    getNearestHarborDistM,
     spawnOceanMobsAround,
     purgeOceanMobsForTile,
     renderTreasureIslandMarkers,
