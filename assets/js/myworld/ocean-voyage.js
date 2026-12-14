@@ -1250,10 +1250,14 @@ export function initOceanVoyage(ctx) {
         forceDisembark(true);
         return;
       }
-      // 🛡️ 워프 감지 가드: 수도/영지/GPS/던전 등으로 순간이동(350m 이상 점프) 시 범선은 절대 따라오지 않고 원래 위치에 정박!
+      // 🛡️ 워프 감지 가드: 수도/영지/GPS/던전 등으로 순간이동 시 범선은 절대 따라오지 않고 원래 위치에 정박!
+      // (고레벨 Lv.20 범선 고속 항해 245m/s 및 일시적 프레임 지연으로 오작동하지 않도록 선박 속도 비례 임계치 + 육지 착지 판별 적용)
       if (Number.isFinite(osNow.shipLat) && Number.isFinite(osNow.shipLng) && Number.isFinite(state.pos?.lat)) {
         const jumpM = distMeters(state.pos.lat, state.pos.lng, osNow.shipLat, osNow.shipLng);
-        if (jumpM > 350) {
+        const stGuard = calcShipStats(osNow.shipLevel);
+        const maxNormalMoveM = Math.max(1200, stGuard.speedMps * Math.max(2, dtSec || 1) * 3.5);
+        const stillOnWater = typeof isMap3dWaterAt === "function" && isMap3dWaterAt(state.pos.lat, state.pos.lng) === true;
+        if (jumpM > maxNormalMoveM && (!stillOnWater || jumpM > 2500)) {
           osNow.sailing = false;
           pendingSeaTargetId = null;
           updateCannonRangeVisual();
