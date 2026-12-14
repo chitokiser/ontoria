@@ -891,23 +891,43 @@ export function initFrozenAbyss(ctx) {
     document.getElementById("frozenAbyssModal")?.classList.add("open");
   }
 
-  // ---------- 3. Dungeon Consumables ----------
+  // ---------- 3. Dungeon Consumables (지도 봉인해제 · 투시 · 탐지 연계 정책) ----------
+  let mapPeekTimer = null;
+  function triggerTempMapPeek(ms) {
+    if (!floorLab || floorLab.mapUnsealed) return;
+    floorLab.mapPeekUntil = Date.now() + ms;
+    drawMinimap();
+    if (mapPeekTimer) clearTimeout(mapPeekTimer);
+    mapPeekTimer = setTimeout(() => {
+      if (floorLab && !floorLab.mapUnsealed) drawMinimap();
+    }, ms + 80);
+  }
+
   function useClairvoyance() {
-    if (mode !== "tower_interior" || !currentRoom || tools.clairvoyance <= 0) return;
+    if (mode !== "tower_interior" || !currentRoom || !floorLab || tools.clairvoyance <= 0) return;
     tools.clairvoyance -= 1;
     let cnt = 0;
-    for (const nextId of Object.values(currentRoom.doors || {})) {
+    const dirKo = { N: "북", S: "남", W: "서", E: "동" };
+    const summary = [];
+    for (const [dKey, nextId] of Object.entries(currentRoom.doors || {})) {
       const nr = floorLab.rooms[nextId];
-      if (nr && !nr.visited) { nr.revealedType = true; cnt += 1; }
+      if (nr && !nr.visited) {
+        nr.revealedType = true;
+        cnt += 1;
+        const tag = nr.cardReward ? "🃏카드" : nr.roomType === "danger" ? "⚠️위험" : nr.roomType === "boss" ? "👑보스" : "일반";
+        summary.push(`${dirKo[dKey] || dKey}:${tag}`);
+      }
     }
+    if (!floorLab.mapUnsealed && cnt > 0) triggerTempMapPeek(8000);
     if (playTone) playTone(520, 0.2, "sine", 0.1, 0, 780);
-    showBanner(cnt > 0 ? `투시의 수정 발동! 인접 미탐험 방 ${cnt}곳의 정체(카드/위험)를 미니맵에 공개했습니다.` : "인접한 미탐험 방이 없습니다.", 3200, "ok");
+    const peekNote = !floorLab.mapUnsealed ? " (8초 임시 투시 · 영구 개방은 [봉인해제])" : "";
+    showBanner(cnt > 0 ? `🔮 투시 발동! [${summary.join(" / ")}]${peekNote}` : "인접한 미탐험 방이 없습니다.", 3800, "ok");
     refreshFloorHud();
     drawMinimap();
   }
 
   function useDetector() {
-    if (mode !== "tower_interior" || !currentRoom || tools.detector <= 0) return;
+    if (mode !== "tower_interior" || !currentRoom || !floorLab || tools.detector <= 0) return;
     tools.detector -= 1;
     const cardRooms = Object.values(floorLab.rooms).filter((r) => r.cardReward && !r.cleared);
     if (cardRooms.length === 0) {
@@ -918,7 +938,9 @@ export function initFrozenAbyss(ctx) {
       const dx = nearest.gx - currentRoom.gx, dy = nearest.gy - currentRoom.gy;
       const dirTxt = `${dy < 0 ? "북" : dy > 0 ? "남" : ""}${dx > 0 ? "동" : dx < 0 ? "서" : ""}` || "현재 구역";
       nearest.revealedType = true;
-      showBanner(`탐지석 공명! 가장 가까운 카드 방은 [${dirTxt}쪽 · ${nearest.name}] 방향입니다!`, 3800, "ok");
+      if (!floorLab.mapUnsealed) triggerTempMapPeek(6000);
+      const peekNote = !floorLab.mapUnsealed ? " (6초 레이더 표시)" : "";
+      showBanner(`🧭 탐지석 공명! 가장 가까운 카드 방은 [${dirTxt}쪽 · ${nearest.name}] 방향입니다!${peekNote}`, 4000, "ok");
     }
     if (playTone) playTone(440, 0.18, "triangle", 0.1, 0, 660);
     refreshFloorHud();
@@ -926,15 +948,22 @@ export function initFrozenAbyss(ctx) {
   }
 
   function useSealScroll() {
-    if (mode !== "tower_interior" || !currentRoom || tools.sealScroll <= 0) return;
+    if (mode !== "tower_interior" || !currentRoom || !floorLab || tools.sealScroll <= 0) return;
     tools.sealScroll -= 1;
+    const wasSealed = !floorLab.mapUnsealed;
+    floorLab.mapUnsealed = true;
+    floorLab.mapPeekUntil = 0;
     currentRoom.traps = [];
     frostbite = 0;
     slowUntil = 0;
     addVfx("ring", towerPos.x, towerPos.y, "#c084fc", 95);
-    addFloat(towerPos.x, towerPos.y - 34, "함정 무효화 · 한기 제거!", "#e879f9", true);
+    addFloat(towerPos.x, towerPos.y - 34, wasSealed ? "탐험 지도 봉인 해제 · 한기 정화!" : "함정 무효화 · 한기 제거!", "#e879f9", true);
+    if (wasSealed) {
+      showBanner("📜 봉인해제 발동! 현재 층의 [탐험 지도]가 개방되고 함정·한기가 정화되었습니다!", 3800, "ok");
+    }
     if (SFX?.heal) SFX.heal();
     refreshFloorHud();
+    drawMinimap();
   }
 
   // ---------- 4. Floor & Zone Flow ----------
@@ -1549,6 +1578,7 @@ export function initFrozenAbyss(ctx) {
 
   function drawMinimap() {
     const cv = document.getElementById("faMinimapCanvas");
+    const lbl = document.getElementById("faMinimapLbl");
     if (!cv || !floorLab || !currentRoom) return;
     const g = cv.getContext("2d");
     const w = cv.width, h = cv.height;
@@ -1556,19 +1586,56 @@ export function initFrozenAbyss(ctx) {
     g.fillStyle = "rgba(6, 14, 28, 0.92)";
     g.fillRect(0, 0, w, h);
 
+    const isUnsealed = Boolean(floorLab.mapUnsealed);
+    const isPeeking = !isUnsealed && Number(floorLab.mapPeekUntil || 0) > Date.now();
+    if (lbl) {
+      lbl.textContent = isUnsealed
+        ? "탐험 지도 (C카드 / !위험)"
+        : isPeeking
+          ? "🔮 임시 투시·탐지 중..."
+          : "🔒 지도 봉인됨 ([봉인해제])";
+    }
+
+    // 기본 봉인 상태: [봉인해제]를 누르기 전까지 지도 숨김 (단, 투시/탐지 임시 투영 또는 카드 7장 완성 보스 핑은 예외)
+    if (!isUnsealed && !isPeeking) {
+      const grad = g.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, 68);
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+      grad.addColorStop(1, "rgba(6, 14, 28, 0.95)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(125, 211, 252, 0.35)";
+      g.lineWidth = 1.4;
+      g.setLineDash([4, 4]);
+      g.beginPath(); g.arc(w / 2, h / 2 - 8, 28, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "#bae6fd";
+      g.font = "900 18px sans-serif";
+      g.textAlign = "center";
+      g.fillText("🔒", w / 2, h / 2 - 2);
+      g.fillStyle = "#e0f2fe";
+      g.font = "800 10px 'Noto Sans KR', sans-serif";
+      g.fillText("심연의 얼음 봉인", w / 2, h / 2 + 22);
+      g.fillStyle = "#fde047";
+      g.font = "800 9.5px 'Noto Sans KR', sans-serif";
+      g.fillText(collectedCards.length >= 7 ? "👑 보스 방 개방됨!" : "[봉인해제]로 지도 개방", w / 2, h / 2 + 37);
+      return;
+    }
+
     const rooms = Object.values(floorLab.rooms);
     const cellW = 22, cellH = 18;
     const ox = w / 2 - cellW / 2, oy = h - 24;
 
-    g.strokeStyle = "rgba(125, 211, 252, 0.45)";
-    g.lineWidth = 2;
-    for (const r of rooms) {
-      if (!r.visited) continue;
-      const rx = ox + r.gx * 26 + cellW / 2, ry = oy + r.gy * 24 + cellH / 2;
-      for (const nid of Object.values(r.doors || {})) {
-        const nr = floorLab.rooms[nid];
-        if (!nr) continue;
-        g.beginPath(); g.moveTo(rx, ry); g.lineTo(ox + nr.gx * 26 + cellW / 2, oy + nr.gy * 24 + cellH / 2); g.stroke();
+    if (isUnsealed) {
+      g.strokeStyle = "rgba(125, 211, 252, 0.45)";
+      g.lineWidth = 2;
+      for (const r of rooms) {
+        if (!r.visited) continue;
+        const rx = ox + r.gx * 26 + cellW / 2, ry = oy + r.gy * 24 + cellH / 2;
+        for (const nid of Object.values(r.doors || {})) {
+          const nr = floorLab.rooms[nid];
+          if (!nr) continue;
+          g.beginPath(); g.moveTo(rx, ry); g.lineTo(ox + nr.gx * 26 + cellW / 2, oy + nr.gy * 24 + cellH / 2); g.stroke();
+        }
       }
     }
 
@@ -1584,8 +1651,11 @@ export function initFrozenAbyss(ctx) {
     for (const r of rooms) {
       const x = ox + r.gx * 26, y = oy + r.gy * 24;
       const showBoss = r.id === floorLab.bossRoomId && collectedCards.length >= 7;
-      if (r.visited || showBoss) {
-        const isCur = r.id === currentRoom.id;
+      const isCur = r.id === currentRoom.id;
+      // 임시 투시/탐지 모드일 때는 현재 위치 + 투시/탐지로 밝혀진 방 + 보스 방만 표시
+      if (isPeeking && !isCur && !r.revealedType && !showBoss) continue;
+
+      if ((isUnsealed && r.visited) || isCur || showBoss) {
         g.fillStyle = isCur ? "#facc15" : r.roomType === "boss" ? "#dc2626" : r.cleared ? "#1e3a5f" : "#334155";
         g.strokeStyle = isCur ? "#fef9c3" : showBoss ? "#fde047" : "#7dd3fc";
         g.lineWidth = isCur || showBoss ? 1.8 : 1;
@@ -1594,7 +1664,7 @@ export function initFrozenAbyss(ctx) {
           g.fillStyle = "#fef08a"; g.font = "900 9px sans-serif"; g.textAlign = "center";
           g.fillText("B", x + cellW / 2, y + 12);
         }
-      } else if (adj.has(r.id) || r.revealedType) {
+      } else if ((isUnsealed && adj.has(r.id)) || r.revealedType) {
         g.fillStyle = r.revealedType && r.cardReward ? "rgba(124, 58, 237, 0.78)" : r.revealedType && r.roomType === "danger" ? "rgba(185, 28, 28, 0.72)" : "rgba(30, 41, 59, 0.72)";
         g.strokeStyle = r.revealedType ? "#fde047" : "rgba(148, 163, 184, 0.45)";
         g.lineWidth = 1;
