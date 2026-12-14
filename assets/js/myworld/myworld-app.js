@@ -8,14 +8,14 @@ import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
 import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
-import { initMap3dController } from "./map-3d-layer.js?v=0.353";
+import { initMap3dController } from "./map-3d-layer.js?v=0.422";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack } from "./combat-fx.js?v=0.418";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.420";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.422";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -7823,6 +7823,7 @@ export function initMyWorld() {
       renderTerritoryTile,
       syncTerritoryToDb: () => scheduleTerritorySync(),
       isSeaAdjacentTerritory,
+      isMap3dWaterAt: (lat, lng) => map3dCtrl?.isPointOnWater?.(lat, lng) ?? null,
       getCachedWaterPaths,
       isPointInWater,
       getDepthAtPoint,
@@ -9912,7 +9913,22 @@ export function initMyWorld() {
             notifyError("🌊 수심이 깊어 걸어서는 들어갈 수 없습니다! 무역항에서 배(무역선·고깃배)를 건조하면 항해할 수 있습니다.");
           }
         }
-        const blockedDeep = state.pos.targetLat === null;
+        let blockedDeep = state.pos.targetLat === null;
+        if (!blockedDeep && oceanSailing) {
+          // 🏝️ 범선 항해 중 섬/육지 내륙(도로·건물 등)으로 깊이 들어가지 못하도록 해안선에서 정지 & 하선 안내!
+          const curW = map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng);
+          const nxtW = map3dCtrl?.isPointOnWater?.(state.pos.lat + dLatStep, state.pos.lng + dLngStep);
+          const hitLandObj = Boolean(bldg?.getNoObjectZoneReason?.(state.pos.lat + dLatStep, state.pos.lng + dLngStep, 4));
+          if (curW === false && (nxtW === false || hitLandObj)) {
+            state.pos.targetLat = null;
+            state.pos.targetLng = null;
+            blockedDeep = true;
+            if (now - (state.lastShoreWarnAt || 0) > 3500) {
+              state.lastShoreWarnAt = now;
+              showBanner("🏝️ 섬/육지 해안에 도착했습니다! 상단 [⚓ 하선] 버튼을 눌러 상륙하세요.", 4200, "ok");
+            }
+          }
+        }
         if (!blockedDeep) {
           let nLat = state.pos.lat + dLatStep;
           let nLng = state.pos.lng + dLngStep;

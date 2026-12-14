@@ -374,9 +374,48 @@ export function initMap3dController({ map, getCurrentBaseLayer, removeCurrentBas
     }
   }
 
+  /**
+   * 🏝️ 3D 벡터 타일 기반 픽셀 정밀 수역/섬 판별 (v0.422)
+   *  - true: 바다·호수·강 수면 위
+   *  - false: 섬·대륙 육지 위
+   *  - null: 3D 맵 비활성 또는 화면 밖 (기존 Overpass 수심으로 폴백)
+   */
+  function isPointOnWater(lat, lng) {
+    if (!glLayer || mode === "off" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    try {
+      const glMap = glLayer.getMaplibreMap?.();
+      if (!glMap || !glMap.isStyleLoaded?.()) return null;
+      const canvas = glMap.getCanvas?.();
+      const pt = glMap.project([lng, lat]);
+      if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
+      const w = canvas ? canvas.clientWidth : window.innerWidth;
+      const h = canvas ? canvas.clientHeight : window.innerHeight;
+      if (pt.x < 4 || pt.y < 4 || pt.x > w - 4 || pt.y > h - 4) return null;
+      const feats = glMap.queryRenderedFeatures([[pt.x - 3, pt.y - 3], [pt.x + 3, pt.y + 3]]) || [];
+      let hasWater = false;
+      let hasLandSolid = false;
+      for (const f of feats) {
+        const sl = (f.sourceLayer || "").toLowerCase();
+        const lid = (f.layer?.id || "").toLowerCase();
+        const ftype = (f.layer?.type || "").toLowerCase();
+        if (sl === "building" || lid.includes("building") || sl === "landuse" || sl === "park" || sl === "landcover" || sl === "poi") {
+          hasLandSolid = true;
+        }
+        if ((sl === "water" || (ftype === "fill" && (lid.includes("water") || lid.includes("ocean") || lid.includes("sea") || lid.includes("lake")))) && !lid.includes("label")) {
+          hasWater = true;
+        }
+      }
+      if (hasLandSolid) return false;
+      return hasWater;
+    } catch (_) {
+      return null;
+    }
+  }
+
   return {
     getMode: () => mode,
     getTerrainFeatureAt,
+    isPointOnWater,
     // 🏢 건물 충돌(building-collision.js)용: 3D 맵이 켜져 있을 때만 MapLibre 지도 반환 (v0.347)
     getGlMap: () => (glLayer && mode !== "off" ? (glLayer.getMaplibreMap?.() || null) : null),
     isActive: () => Boolean(glLayer && mode !== "off"),

@@ -133,7 +133,7 @@ export function initOceanVoyage(ctx) {
     MONSTER_TEMPLATES, ITEM_CATALOG,
     createTerritoryData, seedAiCastleDefenses, ensureTileMonsters, renderTerritoryTile,
     syncTerritoryToDb, isSeaAdjacentTerritory, getCachedWaterPaths, isPointInWater,
-    getDepthAtPoint, purgeWaterStrandedLandMonsters,
+    getDepthAtPoint, isMap3dWaterAt, purgeWaterStrandedLandMonsters,
     creditGp, spendMagicStoneViaCloud, syncProfileToSupabase,
     updateHUD, saveLocal, showBanner, notifyError, floatText, spawnBurst, SFX,
     refreshPlayerMarker
@@ -420,13 +420,19 @@ export function initOceanVoyage(ctx) {
     const tile = latLngToTile(lat, lng, TILE_ZOOM);
     const existing = state.territories[tile.key];
 
-    // 1) 바다 타일인지 검증
-    if (existing && existing.terrainType === "SEA") {
-      return notifyError?.("🌊 깊은 바다 위에서는 하선할 수 없습니다! 육지나 섬 해안으로 범선을 이동한 뒤 하선하세요.");
+    // 1) 3D 벡터 맵 기반 정밀 섬/바다 판별 우선 적용!
+    const vecWater = typeof isMap3dWaterAt === "function" ? isMap3dWaterAt(lat, lng) : null;
+    if (vecWater === true) {
+      return notifyError?.("🌊 바다(수면) 위에서는 하선할 수 없습니다! 섬이나 육지 해안으로 범선을 이동한 뒤 하선하세요.");
     }
-    const wPaths = getCachedWaterPaths?.(tile.key) || [];
-    if (wPaths.length > 0 && isPointInWater?.(wPaths, lat, lng, 12)) {
-      return notifyError?.("🌊 수면 위에서는 하선할 수 없습니다! 육지 쪽으로 조금 더 가까이 이동한 뒤 하선하세요.");
+    if (vecWater === null) {
+      if (existing && existing.terrainType === "SEA") {
+        return notifyError?.("🌊 깊은 바다 위에서는 하선할 수 없습니다! 육지나 섬 해안으로 범선을 이동한 뒤 하선하세요.");
+      }
+      const wPaths = getCachedWaterPaths?.(tile.key) || [];
+      if (wPaths.length > 0 && isPointInWater?.(wPaths, lat, lng, 12)) {
+        return notifyError?.("🌊 수면 위에서는 하선할 수 없습니다! 육지 쪽으로 조금 더 가까이 이동한 뒤 하선하세요.");
+      }
     }
 
     // 2) 하선 완료
@@ -491,7 +497,10 @@ export function initOceanVoyage(ctx) {
       let pt = null;
       for (let tries = 0; tries < 28; tries++) {
         const cand = randomPointInTile(bounds, 0.08);
-        if (!isCoastal || (typeof getDepthAtPoint === "function" && getDepthAtPoint(cand.lat, cand.lng) === "deep")) {
+        // 🏝️ 3D 벡터 맵 기준 섬/육지 위에는 해양 몬스터·해적선 절대 스폰 금지!
+        const vecWater = typeof isMap3dWaterAt === "function" ? isMap3dWaterAt(cand.lat, cand.lng) : null;
+        if (vecWater === false) continue;
+        if (vecWater === true || !isCoastal || (typeof getDepthAtPoint === "function" && getDepthAtPoint(cand.lat, cand.lng) === "deep")) {
           pt = cand;
           break;
         }
