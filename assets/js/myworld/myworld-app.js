@@ -15,7 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.431";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.432";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -3253,9 +3253,19 @@ export function initMyWorld() {
       }
     }
 
+    // 🏝️ 신규 섬/대륙에 하선해 서 있는 현재 타일도 고아 AI 정리 대상에서 보호!
+    if (!oceanVoyageApi?.isSailing?.() && Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+      const curDry = map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true;
+      if (curDry) {
+        const curT = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+        keepAiKeys.add(curT.key);
+      }
+    }
+
     for (const tk of Object.keys(state.territories)) {
       const t = state.territories[tk];
       if (!t) continue;
+      if (t.isOceanNewContinent) continue;
       const isDetachedAi = t.ownerId === null && !t.fromDbRemote && !keepAiKeys.has(tk);
       if ((t.terrainType === "SEA" && t.ownerId === null) || isDetachedAi) {
         purgeSeaAiTerritory(tk);
@@ -3430,6 +3440,20 @@ export function initMyWorld() {
       if (!terr) return;
       classifyTileTerrain(b, (detected) => {
         if (detected === "SEA") {
+          const castleOnDryIsland = Boolean(
+            terr && (
+              terr.isOceanNewContinent
+              || map3dCtrl?.isPointOnWater?.(terr.castleLat ?? b.centerLat, terr.castleLng ?? b.centerLng) === false
+            )
+          );
+          if (castleOnDryIsland) {
+            if (terr.terrainType === "SEA") {
+              terr.terrainType = "COASTAL";
+              renderTerritoryTile(b.key);
+              updateBannerDefault();
+            }
+            return;
+          }
           if (terr) terr.terrainType = "SEA";
           if (terr && terr.ownerId === null) {
             // 바다로 판명된 AI 영지/캐슬/타워/육상 몬스터 즉시 완전 삭제!
@@ -12492,16 +12516,27 @@ export function initMyWorld() {
   async function adminClaimTileAt(lat, lng) {
     if (!state.isAdmin) return;
     const t = latLngToTile(lat, lng, TILE_ZOOM);
+    const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+    const clickIsDry = map3dCtrl?.isPointOnWater?.(lat, lng) !== true;
+    const centerIsWater = map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true;
     if (!state.territories[t.key]) {
-      const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+      const cachedT = getCachedOrDefaultTerrain(b.key);
       state.territories[t.key] = createTerritoryData(b, {
         ownerId: null,
         ownerName: "AI T1 수비군",
-        terrainType: getCachedOrDefaultTerrain(b.key),
+        terrainType: (cachedT === "SEA" && clickIsDry) ? "COASTAL" : cachedT,
         tier: 1
       });
     }
     const terr = state.territories[t.key];
+    if (clickIsDry) {
+      if (terr.terrainType === "SEA") terr.terrainType = "COASTAL";
+      terr.isOceanNewContinent = true;
+      if (centerIsWater || map3dCtrl?.isPointOnWater?.(terr.castleLat ?? b.centerLat, terr.castleLng ?? b.centerLng) === true) {
+        terr.castleLat = lat;
+        terr.castleLng = lng;
+      }
+    }
     // 관리자 영지 생성 시 신규 유저 배려를 위해 항상 기본 T1으로 생성! (추후 영지 관리에서 T1~T12 수정 가능)
     terr.tier = 1;
     state.pos.lat = terr.castleLat ?? terr.bounds.centerLat;
@@ -12538,16 +12573,30 @@ export function initMyWorld() {
     const curKey = tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     state.selectedTileKey = curKey;
     let terr = state.territories[curKey];
-    if (!terr && state.isAdmin) {
+    if (!terr && (state.isAdmin || (!oceanVoyageApi?.isSailing?.() && map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true))) {
       const p = parseTileKey(curKey);
       const b = tileToBounds(p.x, p.y, TILE_ZOOM);
+      const cachedT = getCachedOrDefaultTerrain(b.key);
+      const playerDry = map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true;
+      const ownedCnt = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId).length;
+      const newTier = state.isAdmin ? 1 : Math.min(12, Math.max(1, ownedCnt + 1));
       terr = createTerritoryData(b, {
         ownerId: null,
-        ownerName: "미개척 지역",
-        terrainType: getCachedOrDefaultTerrain(b.key),
-        tier: 1
+        ownerName: state.isAdmin ? "미개척 지역" : `신대륙 AI T${newTier} 수비군`,
+        terrainType: (cachedT === "SEA" && playerDry) ? "COASTAL" : cachedT,
+        tier: newTier,
+        cityName: playerDry ? `신대륙 해안 (${p.x % 100}-${p.y % 100})` : undefined
       });
+      if (playerDry) {
+        terr.isOceanNewContinent = true;
+        if (map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true) {
+          terr.castleLat = state.pos.lat;
+          terr.castleLng = state.pos.lng;
+        }
+      }
       state.territories[curKey] = terr;
+      try { seedAiCastleDefenses(state, terr, [], 0); } catch (_) {}
+      try { renderTerritoryTile(curKey); } catch (_) {}
     }
     if (!terr) return;
 
@@ -12978,7 +13027,10 @@ export function initMyWorld() {
       const adminClaimBtn = $("adminClaimHereBtn");
       if (adminClaimBtn) {
         adminClaimBtn.onclick = async () => {
-          await adminClaimTileAt(terr.bounds.centerLat, terr.bounds.centerLng);
+          const curPlayerKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+          const claimLat = curPlayerKey === curKey ? state.pos.lat : (terr.castleLat ?? terr.bounds.centerLat);
+          const claimLng = curPlayerKey === curKey ? state.pos.lng : (terr.castleLng ?? terr.bounds.centerLng);
+          await adminClaimTileAt(claimLat, claimLng);
           openTerritoryModal(curKey);
         };
       }

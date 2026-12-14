@@ -625,6 +625,23 @@ export function initOceanVoyage(ctx) {
     checkTreasureIslandClaim(lat, lng);
 
     // 4) 아직 개척되지 않은 신규 대륙/섬 육지라면 → 독립 AI 영지 자동 생성! (이미 있어도 즉시 렌더링/캐슬 보정)
+    const pickDryCastlePoint = (dLat, dLng, bounds) => {
+      if (typeof isMap3dWaterAt !== "function") return { lat: bounds.centerLat, lng: bounds.centerLng };
+      if (isMap3dWaterAt(bounds.centerLat, bounds.centerLng) !== true) {
+        return { lat: bounds.centerLat, lng: bounds.centerLng };
+      }
+      const offsets = [
+        [0.00022, 0.00022], [-0.00022, 0.00022], [0.00022, -0.00022], [-0.00022, -0.00022],
+        [0.00025, 0], [-0.00025, 0], [0, 0.00025], [0, -0.00025]
+      ];
+      for (const [dl, dg] of offsets) {
+        if (isMap3dWaterAt(dLat + dl, dLng + dg) !== true) {
+          return { lat: dLat + dl, lng: dLng + dg };
+        }
+      }
+      return { lat: dLat, lng: dLng };
+    };
+
     if (!existing) {
       const b = tileToBounds(tile.x, tile.y, TILE_ZOOM);
       const ownedCnt = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId).length;
@@ -636,12 +653,11 @@ export function initOceanVoyage(ctx) {
         tier: newTier,
         cityName: `신대륙 해안 (${tile.x % 100}-${tile.y % 100})`
       });
+      aiTerr.isOceanNewContinent = true;
       // 타일 중심이 바다일 수 있으므로 실제 상륙한 육지 지점 부근에 AI 캐슬 배치
-      const centerIsWater = typeof isMap3dWaterAt === "function" && isMap3dWaterAt(b.centerLat, b.centerLng) === true;
-      if (centerIsWater) {
-        aiTerr.castleLat = lat + 0.00022;
-        aiTerr.castleLng = lng + 0.00022;
-      }
+      const dryPt = pickDryCastlePoint(lat, lng, b);
+      aiTerr.castleLat = dryPt.lat;
+      aiTerr.castleLng = dryPt.lng;
       state.territories[tile.key] = aiTerr;
       try { seedAiCastleDefenses?.(state, aiTerr, [], 0); } catch (_) {}
       try { renderTerritoryTile?.(tile.key); } catch (_) {}
@@ -651,12 +667,14 @@ export function initOceanVoyage(ctx) {
       SFX?.enchantOk?.();
       showBanner?.(`🗺️ 신규 대륙 상륙! 미개척 영지 [${aiTerr.cityName} · T${newTier}]에 AI 영지가 생성되었습니다. 공격하여 점령할 수 있습니다!`, 6200, "ok");
     } else {
+      existing.isOceanNewContinent = true;
       if (existing.terrainType === "SEA") existing.terrainType = "COASTAL";
       const cLat = existing.castleLat ?? existing.bounds?.centerLat;
       const cLng = existing.castleLng ?? existing.bounds?.centerLng;
       if (typeof isMap3dWaterAt === "function" && Number.isFinite(cLat) && isMap3dWaterAt(cLat, cLng) === true) {
-        existing.castleLat = lat + 0.00022;
-        existing.castleLng = lng + 0.00022;
+        const dryPt = pickDryCastlePoint(lat, lng, existing.bounds || tileToBounds(tile.x, tile.y, TILE_ZOOM));
+        existing.castleLat = dryPt.lat;
+        existing.castleLng = dryPt.lng;
       }
       try { renderTerritoryTile?.(tile.key); } catch (_) {}
       try { ensureSurroundingTerritories?.(lat, lng); } catch (_) {}
