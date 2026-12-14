@@ -3287,8 +3287,12 @@ export function initMyWorld() {
       const t = state.territories[tk];
       if (!t) continue;
       if (t.isOceanNewContinent) continue;
+      const cLat = t.castleLat ?? t.bounds?.centerLat;
+      const cLng = t.castleLng ?? t.bounds?.centerLng;
+      const castleOn3dWater = t.ownerId === null && Number.isFinite(cLat) && Number.isFinite(cLng)
+        && map3dCtrl?.isPointOnWater?.(cLat, cLng) === true;
       const isDetachedAi = t.ownerId === null && !t.fromDbRemote && !keepAiKeys.has(tk);
-      if ((t.terrainType === "SEA" && t.ownerId === null) || isDetachedAi) {
+      if ((t.terrainType === "SEA" && t.ownerId === null) || castleOn3dWater || isDetachedAi) {
         purgeSeaAiTerritory(tk);
       }
     }
@@ -3297,7 +3301,9 @@ export function initMyWorld() {
       const s = state.structures[i];
       if (!s || !s.isAiDefense) continue;
       const t = state.territories[s.tileKey];
-      const onWater = (t && t.terrainType === "SEA") || !t || (getCachedWaterPaths(s.tileKey).length > 0 && getDepthAtPoint(s.lat, s.lng) !== "land");
+      const onWater = (t && t.terrainType === "SEA") || !t
+        || map3dCtrl?.isPointOnWater?.(s.lat, s.lng) === true
+        || (getCachedWaterPaths(s.tileKey).length > 0 && getDepthAtPoint(s.lat, s.lng) !== "land");
       if (onWater) {
         const ent = structMarkers.get(s.id);
         if (ent) {
@@ -3314,7 +3320,9 @@ export function initMyWorld() {
       if (!m || m.royalConvoy) continue;
       const t = state.territories[m.tileKey];
       const wPaths = getCachedWaterPaths(m.tileKey);
-      const onWater = !t || t.terrainType === "SEA" || (wPaths.length > 0 && !isStrictDryLandForMob(m.lat, m.lng, wPaths, t));
+      const onWater = !t || t.terrainType === "SEA"
+        || map3dCtrl?.isPointOnWater?.(m.lat, m.lng) === true
+        || (wPaths.length > 0 && !isStrictDryLandForMob(m.lat, m.lng, wPaths, t));
       if (onWater) {
         const mk = monsterMarkers.get(m.id);
         if (mk) try { map.removeLayer(mk); } catch (_) {}
@@ -3390,12 +3398,15 @@ export function initMyWorld() {
         // 초보자(보유 영지 0개) 및 관리자가 새로 생성하는 AI 영지는 T1, 일반 유저는 보유 영지 수+1 티어로 생성!
         const tier = state.isAdmin ? 1 : expectedAiTier;
         const cachedTerrain = getCachedOrDefaultTerrain(b.key);
-        // 🌊 이미 바다(SEA)로 판정된 타일에는 AI 영지/캐슬 생성 원천 차단!
-        if (cachedTerrain === "SEA") return;
+        // 🌊 이미 바다(SEA)로 판정되었거나 3D 벡터 맵에서 수면(바다)인 타일에는 AI 영지/캐슬 생성 원천 차단!
+        if (cachedTerrain === "SEA" || map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true) {
+          purgeSeaAiTerritory(b.key);
+          return;
+        }
         // 🌊 아직 지형이 판별되지 않은 미점령 주변 타일은 먼저 지형 판별(DB/OSM) 후 육지일 때만 AI 성 생성!
         if (!hasCachedTerrain(b.key) && b.key !== state.gps?.tileKey) {
           classifyTileTerrain(b, (detected) => {
-            if (!detected || detected === "SEA") {
+            if (!detected || detected === "SEA" || map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true) {
               purgeSeaAiTerritory(b.key);
               return;
             }
@@ -3755,7 +3766,11 @@ export function initMyWorld() {
       );
     }
 
-    // 순수 바다(SEA) 미점령 타일 위에는 AI 캐슬을 띄우지 않음! (점령된 바다 타일은 위 인공 섬 위에 표시)
+    // 순수 바다(SEA) 미점령 타일 또는 3D 벡터 맵 수면 위에는 AI 캐슬을 절대 띄우지 않음!
+    if (!terr.ownerId && !terr.isOceanNewContinent && map3dCtrl?.isPointOnWater?.(castleLat, castleLng) === true) {
+      purgeSeaAiTerritory(tileKey);
+      return;
+    }
     let castleMarker = null;
     if (!(terr.terrainType === "SEA" && !terr.ownerId)) {
       const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
@@ -9875,6 +9890,10 @@ export function initMyWorld() {
       try { oceanNavApi?.tick?.(Date.now()); } catch (_) {}
       try { oceanEventsApi?.tick?.(Date.now()); } catch (_) {}
       try { oceanPvpTollApi?.tick?.(Date.now()); } catch (_) {}
+      // 🌊 3D 바다 타일이 로드될 때마다 수면 위에 잘못 남아있는 미점령 AI 성·타워·육상 몬스터 즉시 청소 (2.5초 주기)
+      if (oceanVoyageApi?.isSailing?.() && (Date.now() % 2500) < 95) {
+        try { purgeAllSeaAiTerritories(); } catch (_) {}
+      }
     }
     if (walkState && state.player?.created) {
       walkLeashTick();
