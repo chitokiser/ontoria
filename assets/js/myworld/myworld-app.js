@@ -3751,7 +3751,7 @@ export function initMyWorld() {
     setPlayerFocusTarget("castle", tileKey, tileKey);
 
     const curTileForCastle = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    const isSailingNow = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    const isSailingNow = Boolean(oceanVoyageApi?.isSailing?.());
     if (!isSailingNow && tileKey !== curTileForCastle.key && !canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, curTileForCastle.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
       return;
@@ -5588,7 +5588,7 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    const isSailingMob = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    const isSailingMob = Boolean(oceanVoyageApi?.isSailing?.());
     if (!m.royalConvoy && !isSailingMob && m.tileKey !== curTile.key && !canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
@@ -7883,7 +7883,7 @@ export function initMyWorld() {
       || Object.values(state.territories).find((t) => t && t.ownerId === state.userId) || null;
     const canReachTile = (tileKey) => {
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      if (oceanVoyageApi?.isSailing?.() || state.player?.sailing || tileKey === curTile.key) return true;
+      if (oceanVoyageApi?.isSailing?.() || tileKey === curTile.key) return true;
       return canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey());
     };
     const isDryPoint = (tileKey, lat, lng, bufM = 45) => {
@@ -8569,9 +8569,8 @@ export function initMyWorld() {
   }
 
   function playerHasBoat() {
-    if (oceanVoyageApi?.isSailing?.() || state.player?.oceanState?.hasShip) return true;
-    return state.structures.some((s) => s.type === "HARBOR" && s.ownerId === state.userId
-      && ((s.tradeShips || 0) + (s.fishingBoats || 0)) > 0);
+    // ⛵ 오직 조선소에서 제작한 대양 범선(oceanState.hasShip) 보유 유저만 바다 항해 가능! (무역선·고깃배는 항구 배당 전용)
+    return Boolean(state.player?.oceanState?.hasShip);
   }
 
   const BOAT_IMG_ROOT = "../assets/images/worldmap/boat/";
@@ -9164,7 +9163,7 @@ export function initMyWorld() {
       return;
     }
     const nearRoyalConvoy = Boolean(royalConvoyApi?.isNear?.(lat, lng, 650));
-    const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.());
     const sameLandedTile = Boolean(state.player?.oceanState?.hasShip && targetTile.key === curTile.key);
     if (!isOceanSailing && !sameLandedTile && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
