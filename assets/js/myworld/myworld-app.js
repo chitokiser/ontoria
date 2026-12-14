@@ -14273,7 +14273,11 @@ export function initMyWorld() {
           const retQty = Math.max(1, Number(data.item_qty || 1));
           if (data.slot === "cons") {
             p.consumables = p.consumables || {};
-            p.consumables[data.item_id] = Number(p.consumables[data.item_id] || 0) + retQty;
+            if (data.item_id === "magicStone" && typeof data.new_stone_balance === "number") {
+              p.consumables.magicStone = Number(data.new_stone_balance);
+            } else {
+              p.consumables[data.item_id] = Number(p.consumables[data.item_id] || 0) + retQty;
+            }
             showBanner(`↩️ [${data.item_name} ×${retQty.toLocaleString()}개] 등록을 취소하고 회수했습니다!`);
           } else {
             p.inventory.push({
@@ -14316,7 +14320,11 @@ export function initMyWorld() {
           const buyQty = Math.max(1, Number(data.item_qty || 1));
           if (data.slot === "cons") {
             p.consumables = p.consumables || {};
-            p.consumables[data.item_id] = Number(p.consumables[data.item_id] || 0) + buyQty;
+            if (data.item_id === "magicStone" && typeof data.new_stone_balance === "number") {
+              p.consumables.magicStone = Number(data.new_stone_balance);
+            } else {
+              p.consumables[data.item_id] = Number(p.consumables[data.item_id] || 0) + buyQty;
+            }
             showBanner(`🛒 [${data.item_name} ×${buyQty.toLocaleString()}개] 글로벌 거래소 구매 완료! (-${Number(data.price_gp).toLocaleString()} 골드)`, 5500, "ok");
           } else {
             p.inventory.push({
@@ -14511,7 +14519,11 @@ export function initMyWorld() {
               subBtn.disabled = false;
               return notifyError(data?.error || error?.message || "글로벌 거래소 등록에 실패했습니다.");
             }
-            p.consumables[selCons.key] = Math.max(0, curOwned - qty);
+            if (selCons.key === "magicStone" && typeof data.new_stone_balance === "number") {
+              p.consumables.magicStone = Number(data.new_stone_balance);
+            } else {
+              p.consumables[selCons.key] = Math.max(0, curOwned - qty);
+            }
             if (p.consumables[selCons.key] <= 0) marketSellSelectedUid = null;
             seenMarketIds.add(data.id);
             showGlobalTradeAd({
