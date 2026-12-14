@@ -9356,7 +9356,21 @@ export function initMyWorld() {
     }
     const nearRoyalConvoy = Boolean(royalConvoyApi?.isNear?.(lat, lng, 650));
     const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.());
-    const sameLandedTile = Boolean(state.player?.oceanState?.hasShip && targetTile.key === curTile.key);
+    const osMove = state.player?.oceanState;
+    const nearAnchoredShip = Boolean(
+      osMove?.hasShip
+      && Number.isFinite(Number(osMove.shipLat)) && Number.isFinite(Number(osMove.shipLng))
+      && distMeters(lat, lng, Number(osMove.shipLat), Number(osMove.shipLng)) <= 2500
+    );
+    const onMyDeclaredWarTile = Boolean(
+      (state.territories[targetTile.key] && isMyOrGuildWarDeclaration(state.territories[targetTile.key]))
+      || (state.territories[curTile.key] && isMyOrGuildWarDeclaration(state.territories[curTile.key]))
+    );
+    const sameLandedTile = Boolean(
+      (osMove?.hasShip && targetTile.key === curTile.key)
+      || nearAnchoredShip
+      || onMyDeclaredWarTile
+    );
     if (!isOceanSailing && !sameLandedTile && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
