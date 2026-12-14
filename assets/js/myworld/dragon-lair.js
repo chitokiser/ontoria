@@ -941,6 +941,20 @@ export function initDragonLair(ctx) {
       emoji: "✨",
       tags: ["희귀 (귀걸이)", "공+30 · 방+12 · HP+140 · MP+160"],
       desc: "• 고대 용의 룬 마력이 응축된 귀걸이<br/>• 캐릭터 귀걸이 슬롯(1/2)에 장착 가능"
+    },
+    {
+      itemId: "dragon_reins",
+      name: "용고삐",
+      slot: "mount",
+      grade: "신화 (탈것)",
+      isMythic: true,
+      isDragonReins: true,
+      scales: 5000,
+      gold: 85000000,
+      goldLabel: "8,500만 골드",
+      emoji: "🐉",
+      tags: ["신화 (탈것)", "시속 100km · 화염 공성"],
+      desc: "• 전설의 드래곤을 소환해 탑승할 수 있는 고대 용고삐<br/>• 구매 즉시 해금되며 야외 하단 🐉 버튼으로 탑승 가능"
     }
   ];
 
@@ -1005,9 +1019,10 @@ export function initDragonLair(ctx) {
     const playerGold = Number(state.player?.gold || 0);
 
     const cardsHtml = KAIN_SHOP_ITEMS.map((item) => {
-      const owned = hasWeapon(item.itemId);
-      const equipped = isItemEquipped(item.itemId);
-      const canBuy = dl.scales >= item.scales && playerGold >= item.gold;
+      const isReins = Boolean(item.isDragonReins);
+      const owned = isReins ? Boolean(state.player?.hasDragonReins) : hasWeapon(item.itemId);
+      const equipped = isReins ? owned : isItemEquipped(item.itemId);
+      const canBuy = (!isReins || !owned) && dl.scales >= item.scales && playerGold >= item.gold;
       const thumbHtml = item.img
         ? `<img src="${item.img}" alt="${item.name}" />`
         : `<div style="width:68px;height:68px;border-radius:14px;display:grid;place-items:center;font-size:36px;background:rgba(251,146,60,0.14);border:1px solid rgba(251,146,60,0.45);flex-shrink:0;">${item.emoji || "✨"}</div>`;
@@ -1027,9 +1042,9 @@ export function initDragonLair(ctx) {
             • 구매 비용: <b>용의 비늘 ${item.scales.toLocaleString()}개 + ${item.goldLabel}</b>
           </div>
           <div style="display:flex;gap:6px;margin-top:auto;">
-            ${owned && !equipped ? `<button type="button" class="dl-btn dl-btn-cyan" data-kain-equip="${item.itemId}" style="flex:1;">⚔️ 즉시 장착</button>` : ""}
+            ${!isReins && owned && !equipped ? `<button type="button" class="dl-btn dl-btn-cyan" data-kain-equip="${item.itemId}" style="flex:1;">⚔️ 즉시 장착</button>` : ""}
             <button type="button" class="dl-btn dl-btn-gold" data-kain-buy="${item.itemId}" style="flex:1;" ${!canBuy ? "disabled" : ""}>
-              ${equipped ? `✅ 장착 중 (추가 구매)` : `🛒 구매 (비늘 ${item.scales.toLocaleString()} + ${item.goldLabel})`}
+              ${isReins && owned ? `✅ 보유 중 (탑승 가능)` : equipped ? `✅ 장착 중 (추가 구매)` : `🛒 구매 (비늘 ${item.scales.toLocaleString()} + ${item.goldLabel})`}
             </button>
           </div>
         </div>
@@ -1074,8 +1089,20 @@ export function initDragonLair(ctx) {
           showBanner(`골드가 부족합니다. (필요: ${item.gold.toLocaleString()}G / 보유: ${curGold.toLocaleString()}G)`, 2600);
           return;
         }
+        if (item.isDragonReins && state.player?.hasDragonReins) {
+          showBanner("🐉 이미 용고삐를 보유하고 있습니다! 야외 하단 🐉 버튼으로 탑승하세요.", 2800);
+          return;
+        }
         dl.scales -= item.scales;
         state.player.gold = curGold - item.gold;
+        if (item.isDragonReins) {
+          state.player.hasDragonReins = true;
+          updateHUD?.(); saveLocal?.(); syncProfileToSupabase?.(); renderHud();
+          playTone?.(780, 0.28, "triangle", 0.14);
+          showBanner(`🐉 [용고삐] 구매 완료! (비늘 -${item.scales.toLocaleString()}, -${item.goldLabel}) 야외 하단 🐉 버튼으로 드래곤에 탑승하세요!`, 4500);
+          openKainModal();
+          return;
+        }
         if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
         const uid = `${item.itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         state.player.inventory.push({ uid, itemId: item.itemId, enchant: 0 });
