@@ -329,7 +329,7 @@ export function initOceanVoyage(ctx) {
       const canCraft = Boolean(harbor) && myStones >= OCEAN_CONFIG.SHIP_CRAFT_STONES;
       html += `
         <div class="info-box" style="border-color:#38bdf8;background:rgba(12,74,110,0.32);">
-          <div style="font-size:13px;font-weight:900;color:#bae6fd;margin-bottom:4px;">⛵ 대양 탐험 범선 건조</div>
+          <div style="font-size:13px;font-weight:900;color:#bae6fd;margin-bottom:4px;">⛵ 대양 탐험 범선 건조 <span style="font-size:11px;color:#fde047;">(계정당 1척 한정)</span></div>
           <div style="font-size:11.5px;color:#cbd5e1;line-height:1.6;">
             • 제작 조건: 바다 인접 해안 영지 <b>⚓ 무역 항구</b> 보유 (${harbor ? "<b style='color:#4ade80;'>충족</b>" : "<b style='color:#fb7185;'>항구 필요</b>"})<br/>
             • 제작 비용: <b>💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개</b> (보유: 💎${myStones.toLocaleString()}개)<br/>
@@ -414,6 +414,7 @@ export function initOceanVoyage(ctx) {
     const craftBtn = body.querySelector("#osyCraftShipBtn");
     if (craftBtn) {
       craftBtn.onclick = async () => {
+        if (os.hasShip) return notifyError?.("⛵ 대양 탐험 범선은 유저 계정당 1척만 보유·제작할 수 있습니다!");
         if (!hasOwnedHarbor()) return notifyError?.("바다 인접 해안 영지에 ⚓ 항구를 먼저 건설하세요!");
         craftBtn.disabled = true;
         const spent = await spendMagicStoneViaCloud(OCEAN_CONFIG.SHIP_CRAFT_STONES, "structure_build");
