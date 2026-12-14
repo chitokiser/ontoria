@@ -1198,13 +1198,20 @@ export function initFrozenAbyss(ctx) {
         floorLab.dangerLevel = Math.min(5, 1 + Math.floor(floorLab.roomMoves / 3));
       }
       const th = floorLab.theme;
-      const cx = th.roomW / 2, cy = th.roomH / 2;
-      let sx = cx, sy = cy;
-      if (fromDir === "N") { sx = cx; sy = 118; }
-      else if (fromDir === "S") { sx = cx; sy = th.roomH - 118; }
-      else if (fromDir === "W") { sx = 128; sy = cy; }
-      else if (fromDir === "E") { sx = th.roomW - 128; sy = cy; }
-      else { sx = cx; sy = th.roomH - 190; }
+      const cx = th.roomW / 2, cy = Math.round(th.roomH * 0.54);
+      let sx = cx, sy = Math.round(th.roomH * 0.78);
+      if (fromDir === "N") { sx = cx; sy = Math.round(th.roomH * 0.24); }
+      else if (fromDir === "S") { sx = cx; sy = Math.round(th.roomH * 0.83); }
+      else if (fromDir === "W") { sx = Math.round(th.roomW * 0.17); sy = cy; }
+      else if (fromDir === "E") { sx = Math.round(th.roomW * 0.83); sy = cy; }
+
+      // 방 진입 시 난간 밖이나 내부 구덩이에 놓인 몬스터가 없도록 안전한 석재 바닥으로 자동 보정
+      for (const m of currentRoom.monsters) {
+        if (!m.dead && !isWalkable(m.x, m.y, Math.max(12, m.r * 0.6), true)) {
+          const safe = snapToSafeFloor(m.x, m.y, Math.max(12, m.r * 0.6));
+          m.x = safe.x; m.y = safe.y;
+        }
+      }
 
       towerPos = { x: sx, y: sy, floor: currentFloor, roomId, facing: 1, vx: 0 };
       moveTarget = null;
@@ -1599,36 +1606,78 @@ export function initFrozenAbyss(ctx) {
   }
 
   // ---------- 7. Collision, Combat, Room Clear & Card Drop ----------
-  function isWalkable(x, y, r = 16) {
+  // 배경의 바깥 석재 난간 + 중앙 주변 4개 얼음 구덩이 난간 안쪽의 안전한 바닥만 통행 허용
+  function isWalkable(x, y, r = 16, isMonster = false) {
     if (!floorLab || !currentRoom) return false;
-    const th = floorLab.theme, pad = 54;
-    if (x < pad + r || x > th.roomW - pad - r || y < pad + r || y > th.roomH - pad - r) {
-      const cx = th.roomW / 2, cy = th.roomH / 2;
-      if (currentRoom.doors.N && Math.abs(x - cx) < 58 && y >= 24 && y < pad + r) return true;
-      if (currentRoom.doors.S && Math.abs(x - cx) < 58 && y <= th.roomH - 24 && y > th.roomH - pad - r) return true;
-      if (currentRoom.doors.W && Math.abs(y - cy) < 58 && x >= 24 && x < pad + r) return true;
-      if (currentRoom.doors.E && Math.abs(y - cy) < 58 && x <= th.roomW - 24 && x > th.roomW - pad - r) return true;
-      return false;
+    const th = floorLab.theme;
+    const rx = x / th.roomW, ry = y / th.roomH;
+
+    // 1) 동·서·남·북 개방 포털로 이어지는 석재 다리 통로 (유저 전용 통과 허용, 몬스터는 메인 바닥 유지)
+    let onDoorBridge = false;
+    if (!isMonster) {
+      if (currentRoom.doors.N && Math.abs(rx - 0.5) <= 0.058 && ry >= 0.04 && ry <= 0.34) onDoorBridge = true;
+      else if (currentRoom.doors.S && Math.abs(rx - 0.5) <= 0.058 && ry >= 0.80 && ry <= 0.96) onDoorBridge = true;
+      else if (currentRoom.doors.W && Math.abs(ry - 0.54) <= 0.072 && rx >= 0.03 && rx <= 0.22) onDoorBridge = true;
+      else if (currentRoom.doors.E && Math.abs(ry - 0.54) <= 0.072 && rx >= 0.78 && rx <= 0.97) onDoorBridge = true;
     }
+
+    if (!onDoorBridge) {
+      // 2) 바깥 팔각 석재 난간 경계
+      const minX = 0.165, maxX = 0.835, minY = 0.295, maxY = 0.845, bevel = 0.085;
+      if (rx < minX || rx > maxX || ry < minY || ry > maxY) return false;
+      if ((rx - minX) + (ry - minY) < bevel) return false;
+      if ((maxX - rx) + (ry - minY) < bevel) return false;
+      if ((rx - minX) + (maxY - ry) < bevel) return false;
+      if ((maxX - rx) + (maxY - ry) < bevel) return false;
+
+      // 3) 중앙 별빛 마법진 주변 대각선 4곳의 내부 얼음 구덩이(난간 안쪽 절벽) 차단
+      const pits = [
+        [0.365, 0.455], [0.635, 0.455],
+        [0.365, 0.655], [0.635, 0.655]
+      ];
+      for (const [px, py] of pits) {
+        const nx = (rx - px) / 0.054;
+        const ny = (ry - py) / 0.058;
+        if (nx * nx + ny * ny < 1.0) return false;
+      }
+    }
+
     for (const p of currentRoom.pillars) if (Math.hypot(x - p.x, y - p.y) < p.r + r) return false;
     return true;
   }
 
-  function tryMoveEntity(ent, dx, dy, r = 16) {
-    if (isWalkable(ent.x + dx, ent.y + dy, r)) { ent.x += dx; ent.y += dy; return true; }
+  function snapToSafeFloor(x, y, r = 16) {
+    if (!floorLab) return { x, y };
+    const th = floorLab.theme;
+    const candidates = [
+      [0.27, 0.39], [0.73, 0.39], [0.27, 0.74], [0.73, 0.74],
+      [0.50, 0.55], [0.50, 0.35], [0.50, 0.76], [0.24, 0.54], [0.76, 0.54]
+    ];
+    let best = { x: th.roomW * 0.5, y: th.roomH * 0.55 }, bestD = Infinity;
+    for (const [cx, cy] of candidates) {
+      const px = th.roomW * cx, py = th.roomH * cy;
+      if (!isWalkable(px, py, r, true)) continue;
+      const d = Math.hypot(px - x, py - y);
+      if (d < bestD) { bestD = d; best = { x: px, y: py }; }
+    }
+    return best;
+  }
+
+  function tryMoveEntity(ent, dx, dy, r = 16, isMonster = false) {
+    if (isWalkable(ent.x + dx, ent.y + dy, r, isMonster)) { ent.x += dx; ent.y += dy; return true; }
     let moved = false;
-    if (Math.abs(dx) > 0.01 && isWalkable(ent.x + dx, ent.y, r)) { ent.x += dx; moved = true; }
-    if (Math.abs(dy) > 0.01 && isWalkable(ent.x, ent.y + dy, r)) { ent.y += dy; moved = true; }
+    if (Math.abs(dx) > 0.01 && isWalkable(ent.x + dx, ent.y, r, isMonster)) { ent.x += dx; moved = true; }
+    if (Math.abs(dy) > 0.01 && isWalkable(ent.x, ent.y + dy, r, isMonster)) { ent.y += dy; moved = true; }
     return moved;
   }
 
   function checkDoorwayTransition() {
     if (roomTransitionLock || !currentRoom || !floorLab) return;
-    const th = floorLab.theme, cx = th.roomW / 2, cy = th.roomH / 2;
-    if (currentRoom.doors.N && Math.abs(towerPos.x - cx) < 62 && towerPos.y < 64) enterRoom(currentRoom.doors.N, "S", true);
-    else if (currentRoom.doors.S && Math.abs(towerPos.x - cx) < 62 && towerPos.y > th.roomH - 64) enterRoom(currentRoom.doors.S, "N", true);
-    else if (currentRoom.doors.W && Math.abs(towerPos.y - cy) < 62 && towerPos.x < 64) enterRoom(currentRoom.doors.W, "E", true);
-    else if (currentRoom.doors.E && Math.abs(towerPos.y - cy) < 62 && towerPos.x > th.roomW - 64) enterRoom(currentRoom.doors.E, "W", true);
+    const th = floorLab.theme, cx = th.roomW / 2, cy = Math.round(th.roomH * 0.54);
+    if (currentRoom.doors.N && Math.abs(towerPos.x - cx) < 62 && towerPos.y < Math.round(th.roomH * 0.14)) enterRoom(currentRoom.doors.N, "S", true);
+    else if (currentRoom.doors.S && Math.abs(towerPos.x - cx) < 62 && towerPos.y > Math.round(th.roomH * 0.90)) enterRoom(currentRoom.doors.S, "N", true);
+    else if (currentRoom.doors.W && Math.abs(towerPos.y - cy) < 62 && towerPos.x < Math.round(th.roomW * 0.08)) enterRoom(currentRoom.doors.W, "E", true);
+    else if (currentRoom.doors.E && Math.abs(towerPos.y - cy) < 62 && towerPos.x > Math.round(th.roomW * 0.92)) enterRoom(currentRoom.doors.E, "W", true);
   }
 
   function addFloat(x, y, text, color = "#fde047", big = false) {
@@ -2094,7 +2143,7 @@ export function initFrozenAbyss(ctx) {
         }
       }
       if (dist < 380 && dist > m.r + 24) {
-        m.anim = "walk"; tryMoveEntity(m, (dx / dist) * m.speed * dt, (dy / dist) * m.speed * dt, m.r * 0.65);
+        m.anim = "walk"; tryMoveEntity(m, (dx / dist) * m.speed * dt, (dy / dist) * m.speed * dt, m.r * 0.65, true);
       } else if (dist <= m.r + 30 && now - m.lastAtkAt > (m.isBoss ? 1200 : 1400)) {
         m.lastAtkAt = now; m.anim = "attack"; m.animUntil = ts + 380;
         applyPlayerDamage(Math.round(m.atk * dangerMult), dStats.def, m.name);
@@ -2362,10 +2411,11 @@ export function initFrozenAbyss(ctx) {
       g.fillText(txt, lp.x, lp.y);
       g.restore();
     };
-    if (currentRoom.doors.N) drawDoor(cx - 58, 26, 116, 44, currentRoom.doors.N, { x: cx, y: 92 });
-    if (currentRoom.doors.S) drawDoor(cx - 58, th.roomH - 70, 116, 44, currentRoom.doors.S, { x: cx, y: th.roomH - 82 });
-    if (currentRoom.doors.W) drawDoor(26, cy - 58, 44, 116, currentRoom.doors.W, { x: 118, y: cy + 4 });
-    if (currentRoom.doors.E) drawDoor(th.roomW - 70, cy - 58, 44, 116, currentRoom.doors.E, { x: th.roomW - 118, y: cy + 4 });
+    const doorCy = Math.round(th.roomH * 0.54);
+    if (currentRoom.doors.N) drawDoor(cx - 58, Math.round(th.roomH * 0.08), 116, 44, currentRoom.doors.N, { x: cx, y: Math.round(th.roomH * 0.18) });
+    if (currentRoom.doors.S) drawDoor(cx - 58, Math.round(th.roomH * 0.89), 116, 44, currentRoom.doors.S, { x: cx, y: Math.round(th.roomH * 0.86) });
+    if (currentRoom.doors.W) drawDoor(Math.round(th.roomW * 0.03), doorCy - 58, 44, 116, currentRoom.doors.W, { x: Math.round(th.roomW * 0.12), y: doorCy + 4 });
+    if (currentRoom.doors.E) drawDoor(Math.round(th.roomW * 0.93), doorCy - 58, 44, 116, currentRoom.doors.E, { x: Math.round(th.roomW * 0.88), y: doorCy + 4 });
 
     // Frost Rune Traps (free frost_trap.svg)
     const trapImg = getCachedImg(ABYSS_PROP_SPRITES.frost_trap);
