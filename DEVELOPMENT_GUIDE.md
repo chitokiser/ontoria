@@ -42,15 +42,20 @@ ONETORIA는 **웹 플랫폼(Web)**과 **마이월드 게임(My World)**의 릴�
 
 | 구분 | 버전 체계 | 기준 시작 버전 | 증가 규칙 | 적용 범위 |
 | --- | --- | --- | --- | --- |
-| **ONETORIA 웹 (Web)** | `v0.05` ~ | **`v0.05`** (2026-12-13부터 분리 관리) | 웹 배포마다 `+0.01` 증가 (`v0.05` → `v0.06` → …) | `index.html`, `mypage.html`, `games.html`, `tournaments.html`, `admin.html`, `assets/js/*` (`myworld/` 제외), `netlify/functions/*` |
-| **마이월드 (My World)** | `v0.101` ~ | `v0.101` (현재 `v0.365`) | 게임 배포마다 `+0.001` 증가 (`v0.365` → `v0.366` → …) | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql` |
+| **ONETORIA 웹 (Web)** | `v0.05` ~ | **`v0.05`** (2026-12-13부터 분리 관리 · 현재 **`v0.11`**) | 웹 배포마다 `+0.01` 증가 (`v0.05` → `v0.06` → …) | `index.html`, `mypage.html`, `games.html`, `shop.html`, `tournaments.html`, `admin.html`, `assets/js/*` (`myworld/` 제외), `netlify/functions/*` |
+| **마이월드 (My World)** | `v0.101` ~ | `v0.101` (현재 **`v0.414`**) | 게임 배포마다 `+0.001` 증가 (`v0.414` → `v0.415` → …) | `games/worldmap.html`, `assets/js/myworld/*`, `supabase/myworld_renewal.sql` |
 
-### 웹 버전 관리 필수 규칙
-1. **버전 분리 준수**: 웹 수정 시 마이월드 게임 버전(`v0.3xx`)을 사용하지 말고, 반드시 **웹 전용 버전(`v0.05`부터 시작)**을 올립니다.
-2. **캐시 버스터 및 커밋 메시지 통일**:
-   - 수정한 웹 스크립트/스타일의 쿼리 파라미터를 현재 웹 버전으로 맞춥니다 (예: `assets/js/onut-stone-bridge.js?v=0.05`).
-   - Git 커밋 메시지에 웹 버전을 명시합니다 (예: `web v0.05: ...`).
-3. **변경 이력 기록**: 웹 버전을 올릴 때마다 아래 **웹 버전 변경 이력** 표에 날짜, 버전, 주요 변경 요약, 관련 파일을 1줄 추가합니다.
+### 웹 버전 관리 필수 규칙 (모든 개발자·AI 에이전트 필독)
+1. **버전 분리 준수**: 웹 수정 시 마이월드 게임 버전(`v0.4xx`)을 절대 사용하지 말고, 반드시 **웹 전용 버전(`v0.05`부터 `+0.01` 단위)**을 올립니다.
+2. **탑 메뉴 왼쪽 버전 표시 (`assets/js/app-shell.js` 중앙 관리)**:
+   - 모든 웹 페이지의 **탑 메뉴 왼쪽(`ONETORIA` 로고 옆 `.web-ver-pill`)**에 현재 웹 버전을 표시합니다.
+   - `assets/js/app-shell.js` 상단의 `const WEB_VERSION = "v0.xx"` (`window.ONETORIA_WEB_VERSION`)를 올리면 `app-shell.js`가 로드되는 모든 웹 페이지(`index.html`, `mypage.html`, `games.html`, `shop.html`, `tournaments.html`, `myworld.html`, `admin.html`)의 상단 좌측 배지가 자동 동기화됩니다.
+   - 초기 렌더링 깜빡임 방지를 위해 `index.html`, `mypage.html`의 정적 `#webVersionTag` 텍스트도 동일 버전으로 함께 갱신합니다.
+   - 새 웹 HTML 페이지를 추가할 때는 반드시 `<script src="./assets/js/app-shell.js?v=0.xx" defer></script>`를 포함해 버전 배지가 노출되도록 합니다.
+3. **캐시 버스터 및 커밋 메시지 통일**:
+   - 수정한 웹 스크립트/스타일의 쿼리 파라미터를 현재 웹 버전으로 맞춥니다 (예: `assets/js/web-tutorial.js?v=0.11`, `assets/js/app-shell.js?v=0.11`).
+   - Git 커밋 메시지에 웹 버전을 명시합니다 (예: `web v0.11: ...`, 마이월드는 `myworld v0.414: ...`).
+4. **변경 이력 기록**: 웹 버전을 올릴 때마다 아래 **웹 버전 변경 이력** 표에 날짜, 버전, 주요 변경 요약, 관련 파일을 1줄 추가합니다.
 
 ### 웹 버전 변경 이력 (Web Changelog)
 
@@ -58,6 +63,11 @@ ONETORIA는 **웹 플랫폼(Web)**과 **마이월드 게임(My World)**의 릴�
 | --- | --- | --- | --- |
 | 2026-12-13 | `v0.05` | 웹 버전 별도 관리 시작(`v0.05`~), 웹3 지갑 없이 회원가입·게임 가능 안내 추가, 마이페이지 마정석→ONUT 포인트(1:1·게임종료 필수)→ONUT 토큰(수수료 3%·게임중 가능) 2단계 안전 교환 도입 | `index.html`, `mypage.html`, `assets/js/onut-stone-bridge.js`, `netlify/functions/sign-onut-stone-voucher.mjs`, `netlify/functions/cancel-onut-stone-order.mjs`, `DEVELOPMENT_GUIDE.md` |
 | 2026-12-13 | `v0.06` | 마이페이지 마정석/ONUT 포인트 잔액 즉시 병렬 로딩 및 세션 복구 자동 갱신 (`onAuthStateChange`), 마이월드(`v0.366`) 인게임 드롭 마정석 서버 동기화 RPC(`myworld_earn_magic_stone`) 연동 | `assets/js/onut-stone-bridge.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `mypage.html`, `index.html` |
+| 2026-12-14 | `v0.07` | 인터랙티브 웹 튜토리얼(웹3 지갑 설치·opBNB 연결·양방향 브리지·스테이킹·DAO·커뮤니티) 추가, 양방향 2단계 안전 브리지(`ONUT→마정석 포인트→마정석` RPC 및 UI) 완성 | `assets/js/web-tutorial.js`, `assets/js/onut-stone-bridge.js`, `netlify/functions/verify-onut-stone-buy.mjs`, `mypage.html`, `index.html` |
+| 2026-12-14 | `v0.08` | 웹 중앙 버전 관리(`app-shell.js` `WEB_VERSION`) 도입 및 전 웹 페이지 탑 메뉴 왼쪽(`ONETORIA` 옆) 버전 배지 자동 표시 | `assets/js/app-shell.js`, `index.html`, `mypage.html` |
+| 2026-12-14 | `v0.09` | 관리자 페이지 `admin_list_users` RPC에 `myworld_players` 조인 추가(영지골드·캐릭골드·마정석·마정석 포인트·MW 레벨·보유 영지 수 표시 복구) 및 관리자 페이지 버전 배지 연동 | `admin.html`, `assets/js/app-shell.js`, `index.html`, `mypage.html` |
+| 2026-12-14 | `v0.10` | ONUT 토큰(`0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B`) 지갑 1클릭 추가(`wallet_watchAsset`) 미션을 시작 가이드·웹 튜토리얼·마이페이지 지갑 카드에 추가 | `assets/js/missions.js`, `assets/js/web-tutorial.js`, `mypage.html`, `index.html`, `admin.html`, `assets/js/app-shell.js` |
+| 2026-12-14 | `v0.11` | 지갑 연결·opBNB 전환·ONUT 토큰 추가·양방향 브리지 전 과정의 단계별 상태 및 성공/취소/오류 결과를 색상별 결과 박스 + 하단 토스트로 명확히 안내 | `assets/js/web-tutorial.js`, `assets/js/missions.js`, `assets/js/onut-stone-bridge.js`, `assets/js/app-shell.js`, `index.html`, `mypage.html`, `admin.html` |
 
 ---
 

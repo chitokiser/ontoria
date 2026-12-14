@@ -45,6 +45,9 @@
 - **Map:** Leaflet + OpenFreeMap 3D Vector Buildings/Roads (현지 낮/밤·날씨·지형 버프 연동)
 - **Backend:** **Supabase** (PostgreSQL + Auth + RLS + Realtime)
 - **Hosting:** **Netlify** Auto-Deploy (`https://onetoria.netlify.app/`)
+- **버전 관리 규칙 (필수 준수):**
+  - **ONETORIA 웹 (`v0.05`~, `+0.01` 단위)** 과 **마이월드 게임 (`v0.101`~, `+0.001` 단위)** 은 별도 버전으로 관리합니다.
+  - 웹 배포 시 `assets/js/app-shell.js`의 `WEB_VERSION`을 올리면 모든 웹 페이지 **탑 메뉴 왼쪽(`ONETORIA` 옆)** 배지에 자동 반영되며, 커밋은 `web v0.xx: ...` 형식으로 작성하고 `DEVELOPMENT_GUIDE.md` 변경 이력에 기록합니다.
 - 개발 문서: [DEVELOPMENT_GUIDE.md](./DEVELOPMENT_GUIDE.md)
 
 `#ONETORIA` `#원토리아` `#땅따먹기` `#전략게임` `#위치기반게임` `#브라우저게임` `#shorts`
