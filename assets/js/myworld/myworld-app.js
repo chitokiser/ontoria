@@ -15,7 +15,8 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.436";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.437";
+import { initOceanNav } from "./ocean-nav.js?v=0.437";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -7924,6 +7925,29 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("ocean voyage init failed", e); }
 
+  // 🧭 요트 내비게이션 HUD · 풍향/풍속 · 항로선 · 심연 소나 · 오토파일럿 (ocean-nav.js · v0.437)
+  var oceanNavApi = null;
+  try {
+    oceanNavApi = initOceanNav({
+      state,
+      map,
+      L,
+      distMeters,
+      ensureOceanState,
+      calcShipStats,
+      oceanVoyageApi,
+      isMap3dWaterAt: (lat, lng) => map3dCtrl?.isPointOnWater?.(lat, lng) ?? null,
+      creditGp,
+      updateHUD,
+      saveLocal,
+      showBanner,
+      notifyError,
+      floatText,
+      spawnBurst,
+      SFX
+    });
+  } catch (e) { console.warn("ocean nav init failed", e); }
+
   // 🌍 지형·기후·OSM 바이옴 기반 몬스터 출현 엔진 (biome-spawn.js · Supabase DB 연동 · v0.376)
   var biomeSpawnApi = null;
   try {
@@ -9752,6 +9776,7 @@ export function initMyWorld() {
     }
     if (state.player?.created && !frozenAbyssApi?.isActive?.() && !dragonLairApi?.isActive?.()) {
       try { oceanVoyageApi?.tick?.(0.09); } catch (_) {}
+      try { oceanNavApi?.tick?.(now); } catch (_) {}
     }
     if (walkState && state.player?.created) {
       walkLeashTick();
@@ -9944,8 +9969,9 @@ export function initMyWorld() {
         const waterMult = (flyingDragon || oceanSailing) ? 1.0 : curDepth === "shallow" ? 0.6 : curDepth === "deep" ? (sailingNow ? 2.2 : 0.5) : 1.0;
         const terrainFx = (!flyingDragon && !sailingNow && curDepth === "land") ? map3dCtrl?.getTerrainFeatureAt?.(state.pos.lat, state.pos.lng) : null;
         const roadMult = terrainFx?.speedMult || 1.0;
+        const windMult = oceanSailing ? (oceanNavApi?.getWindSpeedMult?.() || 1.0) : 1.0;
         const stepM = oceanSailing
-          ? (calcShipStats(state.player?.oceanState?.shipLevel || 1).speedMps * 0.09)
+          ? (calcShipStats(state.player?.oceanState?.shipLevel || 1).speedMps * windMult * 0.09)
           : (baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult);
         const ratio = Math.min(1, stepM / d);
         let dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;

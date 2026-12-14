@@ -17,10 +17,12 @@ export const OCEAN_CONFIG = Object.freeze({
   SHIP_ATK_PER_LV: 950,
   SHIP_DEF_PER_LV: 140,
   SHIP_HP_PER_LV: 7500,
-  SHIP_MAX_LEVEL: 20,
-  SHIP_SPEED_MPS: 55,       // Lv.1 기본 항해 속도 (레벨당 +10 m/s 비례 증가 → Lv.20: 245 m/s)
+  SHIP_MAX_LEVEL: 35,
+  SHIP_SPEED_MPS: 55,       // Lv.1 기본 항해 속도 (레벨당 +10 m/s 비례 증가 → Lv.35: 395 m/s)
   SHIP_SPEED_PER_LV: 10,
-  UPGRADE_COST_GOLD: (lv) => Math.round(5000 * Math.pow(1.42, Math.max(0, lv - 1))),
+  UPGRADE_COST_GOLD: (lv) => lv <= 20
+    ? Math.round(5000 * Math.pow(1.42, Math.max(0, lv - 1)))
+    : Math.round(5000 * Math.pow(1.42, 19) * (1 + (lv - 20) * 0.18)),
   PIRATE_MAP_DROP_CHANCE: { 1: 0.25, 2: 0.38, 3: 0.55, ship: 0.35 },
   COASTAL_PIRATE_SPAWN_COUNT: 1,
   SEA_MOB_MAX_PER_TILE: 1,
@@ -334,7 +336,8 @@ export function initOceanVoyage(ctx) {
             • 제작 조건: 바다 인접 해안 영지 <b>⚓ 무역 항구</b> 보유 (${harbor ? "<b style='color:#4ade80;'>충족</b>" : "<b style='color:#fb7185;'>항구 필요</b>"})<br/>
             • 제작 비용: <b>💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개</b> (보유: 💎${myStones.toLocaleString()}개)<br/>
             • 동기화 전투력: <b>범선 + 내 공격력·방어력·스킬(1~5) 완전 동기화</b><br/>
-            • 항해 거리 &amp; 연료: <b>Lv.1 = 내 항구에서 30km</b> (레벨당 +30km · 최대 600km) · <b>100m당 100골드</b><br/>
+            • 항해 거리 &amp; 연료: <b>Lv.1 = 내 항구에서 30km</b> (레벨당 +30km · 최대 1,050km) · <b>100m당 100골드</b><br/>
+            • 요트 내비게이션 진화: <b>Lv.1 나침반 → Lv.10 레이더 → Lv.20 심연 소나 → Lv.30+ 오토파일럿</b><br/>
             • 4단계 외형 진화: <b>🪵 목선(Lv.1~4) → 🛡️ 철갑선(Lv.5~9) → 🔮 마법 룬 범선(Lv.10~14) → 🐉❄️ 고대 용/빙하 함선(Lv.15+)</b>
           </div>
           <button type="button" class="m-btn gold" id="osyCraftShipBtn" style="margin-top:10px;" ${canCraft ? "" : "disabled"}>
