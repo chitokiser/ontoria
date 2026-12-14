@@ -11991,8 +11991,9 @@ export function initMyWorld() {
           }
           btn.disabled = true;
           btn.textContent = "강화 중…";
-          const spent = await spendMagicStoneViaCloud(cost, `skill_lvup_${sid}_${curLv + 1}`);
-          if (!spent) {
+          const spent = await spendMagicStoneViaCloud(cost, "skill_level_up");
+          if (!spent?.ok) {
+            notifyError(spent?.error || "💎 마정석 차감에 실패했습니다.");
             renderRpgModalBody();
             return;
           }
