@@ -1,8 +1,50 @@
-// ONETORIA 앱 셸 — 모바일(≤900px)에서 네이티브 앱처럼 보이는 하단 탭바
-//   홈 · 게임 · 대회 · Bank · 마이 / 현재 화면 표시 / 홈에서는 스크롤 위치에 따라 홈↔Bank 전환
-//   게임 플레이 화면(/games/…)에는 붙이지 않습니다.
+// ONETORIA 앱 셸 — 모바일(≤900px) 하단 탭바 + 웹 버전 관리 (탑 메뉴 왼쪽 표시)
+//   웹 버전은 마이월드 게임 버전과 별도로 관리합니다 (v0.05부터 분리 관리).
+//   버전 업데이트 시 아래 WEB_VERSION 1곳만 올리면 모든 웹 페이지 상단 좌측에 자동 반영됩니다.
 (() => {
+  const WEB_VERSION = "v0.08";
+  window.ONETORIA_WEB_VERSION = WEB_VERSION;
+
   if (/\/games\//.test(location.pathname)) return;
+
+  // 상단 메뉴 왼쪽(.navbar .nav-brand)에 웹 버전 배지 자동 표시/동기화
+  const mountWebVersionBadge = () => {
+    if (!document.getElementById("onetoriaWebVerStyle")) {
+      const st = document.createElement("style");
+      st.id = "onetoriaWebVerStyle";
+      st.textContent = `
+        .web-ver-pill {
+          display: inline-flex; align-items: center; vertical-align: middle;
+          margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+          font-family: "JetBrains Mono", monospace; font-size: 0.64rem; font-weight: 800;
+          letter-spacing: 0.02em; line-height: 1.35;
+          color: #38bdf8; background: rgba(56, 189, 248, 0.14);
+          border: 1px solid rgba(56, 189, 248, 0.42);
+        }
+      `;
+      document.head.appendChild(st);
+    }
+    const existing = document.querySelectorAll(".web-ver-pill, #webVersionTag");
+    if (existing.length > 0) {
+      existing.forEach((el) => { el.textContent = WEB_VERSION; });
+      return;
+    }
+    const brandName = document.querySelector("header.navbar .nav-brand-name, .navbar .nav-brand-name");
+    if (brandName) {
+      const pill = document.createElement("span");
+      pill.id = "webVersionTag";
+      pill.className = "web-ver-pill";
+      pill.title = "ONETORIA 웹 버전 (마이월드 게임 버전과 별도 관리)";
+      pill.textContent = WEB_VERSION;
+      brandName.appendChild(pill);
+    }
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountWebVersionBadge);
+  } else {
+    mountWebVersionBadge();
+  }
+
   if (document.getElementById("appTabbar")) return;
 
   const ICONS = {
