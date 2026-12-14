@@ -10,7 +10,7 @@ import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
-import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow } from "./combat-fx.js?v=0.417";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack } from "./combat-fx.js?v=0.418";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
@@ -5616,6 +5616,9 @@ export function initMyWorld() {
         SFX.arrow();
         if (isCrit || Math.random() < 0.35) SFX.kiai(isCrit);
         try { fxBowArrow(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#67e8f9", isCrit); } catch (_) {}
+        if (state.player?.mounted) {
+          try { fxMountedAttack(playerEl, true, Boolean(state.pos.flip), isCrit); } catch (_) {}
+        }
         try { fxHitstop(isCrit ? 62 : 34, [mobEl]); } catch (_) {}
       } else {
         SFX[isCrit ? "crit" : "slash"]();
@@ -5623,6 +5626,9 @@ export function initMyWorld() {
         spawnSlashArc(m.lat, m.lng);
         try {
           fxLunge(playerEl, state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#7dd3fc");
+          if (state.player?.mounted) {
+            fxMountedAttack(playerEl, false, Boolean(state.pos.flip), isCrit);
+          }
           fxSwordQi(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#7dd3fc", isCrit);
           fxHitstop(isCrit ? 74 : 46, [playerEl, mobEl]);
         } catch (_) {}
@@ -8907,10 +8913,12 @@ export function initMyWorld() {
     if (mode === "mounted") {
       const mDir = state.pos.dir || (state.pos.flip ? "left" : "right");
       const mDir8 = rideDir8(state.pos.dir8, mDir, state.pos.flip);
-      const rUrl = getRiderFrameUrl(state.player, mDir8, isMoving, animTick);
-      const mUrl = rUrl || getRideFrameUrl(mDir, isMoving, animTick);
+      const isMountAttacking = state.pos.anim === "attack" && Date.now() < (state.pos.animUntil || 0);
+      const rideActive = isMoving || isMountAttacking;
+      const rUrl = getRiderFrameUrl(state.player, mDir8, rideActive, animTick);
+      const mUrl = rUrl || getRideFrameUrl(mDir, rideActive, animTick);
       if (img.getAttribute("src") !== mUrl) img.src = mUrl;
-      const nextCls = rUrl ? getRideClass8(mDir8, isMoving, hasGreen ? "green-aura" : "") : getRideClass(mDir, state.pos.flip, isMoving, hasGreen ? "green-aura" : "");
+      const nextCls = rUrl ? getRideClass8(mDir8, rideActive, hasGreen ? "green-aura" : "") : getRideClass(mDir, state.pos.flip, rideActive, hasGreen ? "green-aura" : "");
       if (img.className !== nextCls) img.className = nextCls;
     } else {
       if (oceanVoyageApi?.isSailing?.()) {
@@ -9516,6 +9524,12 @@ export function initMyWorld() {
     }
 
     if (SFX[fx]) SFX[fx]();
+    if (state.player?.mounted) {
+      try {
+        const w = getEquippedWeaponMeta(state.player);
+        fxMountedAttack(playerMarker?.getElement?.(), Boolean(w && w.weaponKind === "bow"), Boolean(state.pos.flip), fx === "meteor" || fx === "fire");
+      } catch (_) {}
+    }
     try {
       const pxPerM = Math.abs(map.latLngToContainerPoint([state.pos.lat, state.pos.lng]).y - map.latLngToContainerPoint([state.pos.lat + 1 / 111320, state.pos.lng]).y) || 0.2;
       fxSkillCast(fx, state.pos.lat, state.pos.lng, sk.color, Math.max(68, sk.radiusM * pxPerM), sLv);

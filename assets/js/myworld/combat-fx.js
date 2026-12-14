@@ -33,6 +33,53 @@ export function initCombatFx(map) {
   _layer.className = "cfx-layer";
   container.appendChild(_layer);
 
+  if (!document.getElementById("cfxMountedAtkStyle")) {
+    const st = document.createElement("style");
+    st.id = "cfxMountedAtkStyle";
+    st.textContent = `
+      @keyframes cfxMountSwordR {
+        0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+        25%  { transform: translate(-4px, -7px) rotate(-11deg) scale(1.08); }
+        55%  { transform: translate(11px, -3px) rotate(13deg) scale(1.13); filter: brightness(1.35) drop-shadow(0 0 10px rgba(250,204,21,0.85)); }
+        100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      }
+      @keyframes cfxMountSwordL {
+        0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+        25%  { transform: translate(4px, -7px) rotate(11deg) scale(1.08); }
+        55%  { transform: translate(-11px, -3px) rotate(-13deg) scale(1.13); filter: brightness(1.35) drop-shadow(0 0 10px rgba(250,204,21,0.85)); }
+        100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      }
+      @keyframes cfxMountBowR {
+        0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+        35%  { transform: translate(-7px, -4px) rotate(-8deg) scale(1.06); filter: brightness(1.25) drop-shadow(0 0 9px rgba(103,232,249,0.85)); }
+        65%  { transform: translate(5px, -1px) rotate(5deg) scale(1.04); }
+        100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      }
+      @keyframes cfxMountBowL {
+        0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+        35%  { transform: translate(7px, -4px) rotate(8deg) scale(1.06); filter: brightness(1.25) drop-shadow(0 0 9px rgba(103,232,249,0.85)); }
+        65%  { transform: translate(-5px, -1px) rotate(-5deg) scale(1.04); }
+        100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      }
+      @keyframes cfxMountSlashPop {
+        0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.45) rotate(-32deg); }
+        30%  { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(8deg); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.42) rotate(36deg); }
+      }
+      .wm-marker.mount-atk-sword-r > img { animation: cfxMountSwordR 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+      .wm-marker.mount-atk-sword-l > img { animation: cfxMountSwordL 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+      .wm-marker.mount-atk-bow-r > img   { animation: cfxMountBowR 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+      .wm-marker.mount-atk-bow-l > img   { animation: cfxMountBowL 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+      .mount-wpn-fx {
+        position: absolute; top: 38%; left: 50%; width: 76px; height: 76px;
+        pointer-events: none; z-index: 12;
+        animation: cfxMountSlashPop 0.32s ease-out forwards;
+      }
+      .mount-wpn-fx.flip { transform: translate(-50%, -50%) scaleX(-1); }
+    `;
+    document.head.appendChild(st);
+  }
+
   _canvas = document.createElement("canvas");
   _canvas.className = "cfx-pixelfx-canvas";
   _canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:690;image-rendering:pixelated;";
@@ -645,6 +692,42 @@ export function fxBowArrow(fromLat, fromLng, toLat, toLng, color = "#67e8f9", is
       spawnPfxParticle(bNow.x, bNow.y - 14, Math.cos(spread) * spd, Math.sin(spread) * spd, isCrit ? 6 : 4, i % 2 === 0 ? "#ffffff" : c, 0.24 + Math.random() * 0.18, { drag: 0.92 });
     }
   }, Math.round(dur * 850));
+}
+
+// 기마(말 탑승) 공격 모션 트리거: 말/기수 도약·베기·활당김 애니메이션 + 무기 이펙트 오버레이
+export function fxMountedAttack(markerEl, isBow = false, flipLeft = false, isCrit = false) {
+  if (!markerEl || reduceMotion()) return;
+  const wm = markerEl.querySelector?.(".wm-marker") || markerEl;
+  if (!wm) return;
+  const cls = isBow
+    ? (flipLeft ? "mount-atk-bow-l" : "mount-atk-bow-r")
+    : (flipLeft ? "mount-atk-sword-l" : "mount-atk-sword-r");
+  wm.classList.remove("mount-atk-sword-r", "mount-atk-sword-l", "mount-atk-bow-r", "mount-atk-bow-l");
+  void wm.offsetWidth;
+  wm.classList.add(cls);
+  setTimeout(() => wm.classList.remove(cls), 360);
+
+  // 기수 손 위치에 선명한 검기 베기 / 활 에너지 섬광 오버레이 추가
+  const prev = wm.querySelector(".mount-wpn-fx");
+  if (prev) prev.remove();
+  const fx = document.createElement("div");
+  fx.className = `mount-wpn-fx${flipLeft ? " flip" : ""}`;
+  const mainCol = isCrit ? "#fde047" : (isBow ? "#67e8f9" : "#7dd3fc");
+  fx.innerHTML = isBow
+    ? `<svg viewBox="0 0 80 80" width="76" height="76" style="filter:drop-shadow(0 0 6px ${mainCol});">
+         <path d="M44 12 Q64 40 44 68" fill="none" stroke="${mainCol}" stroke-width="4.5" stroke-linecap="round"/>
+         <line x1="44" y1="14" x2="36" y2="40" stroke="#ffffff" stroke-width="2" opacity="0.9"/>
+         <line x1="44" y1="66" x2="36" y2="40" stroke="#ffffff" stroke-width="2" opacity="0.9"/>
+         <line x1="34" y1="40" x2="74" y2="40" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+         <polygon points="76,40 65,34 65,46" fill="${mainCol}"/>
+       </svg>`
+    : `<svg viewBox="0 0 80 80" width="76" height="76" style="filter:drop-shadow(0 0 8px ${mainCol});">
+         <path d="M18 14 Q68 24 62 66 Q54 34 18 22 Z" fill="${mainCol}" opacity="0.92"/>
+         <path d="M22 17 Q62 26 58 60" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>
+         <circle cx="58" cy="40" r="${isCrit ? 6 : 4}" fill="#ffffff" opacity="0.9"/>
+       </svg>`;
+  wm.appendChild(fx);
+  setTimeout(() => fx.remove(), 340);
 }
 
 // 처치: 파편 폭발 + 금화 튐 + PixelFX 버스트
