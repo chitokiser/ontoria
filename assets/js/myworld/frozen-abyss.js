@@ -38,7 +38,8 @@ const ABYSS_PROP_SPRITES = {
   hanging_chains: `${ABYSS_IMG_ROOT}hanging_chains.svg`,
   frost_trap:     `${ABYSS_IMG_ROOT}frost_trap.svg`,
   frozen_skull:   `${ABYSS_IMG_ROOT}frozen_skull.svg`,
-  gothic_gate:    `${ABYSS_IMG_ROOT}gothic_gate.svg`
+  gothic_gate:    `${ABYSS_IMG_ROOT}gothic_gate.svg`,
+  abyss_merchant: "../assets/images/worldmap/abyss_merchant.png"
 };
 
 const FIELD_CHEST_FRAMES = Array.from({ length: 8 }, (_, i) => `../assets/images/worldmap/treasure/chest_00${i}.png`);
@@ -296,7 +297,10 @@ function buildFloorLabyrinth(floorNum, templates) {
       { kind: "hanging_chains", x: 150, y: 590, size: 46 },
       { kind: "hanging_chains", x: 930, y: 590, size: 46 }
     ],
-    props: [{ id: `${fPfx}_portal`, kind: "portal", x: 540, y: 615, r: 38, label: "중도 포기 포털 (자금풀→잭팟)" }]
+    props: [
+      { id: `${fPfx}_portal`, kind: "portal", x: 540, y: 615, r: 38, label: "중도 포기 포털 (자금풀→잭팟)" },
+      { id: `${fPfx}_merchant`, kind: "merchant", x: 255, y: 315, r: 58, label: "어비스 상인 (특별 장비 교환)" }
+    ]
   }));
 
   const roomSpecs = [
@@ -681,6 +685,34 @@ export function initFrozenAbyss(ctx) {
       bindCanvasInputs(stage.querySelector("#towerCanvas"));
     }
 
+    if (!document.getElementById("faMerchantModal")) {
+      const mm = document.createElement("div");
+      mm.id = "faMerchantModal";
+      mm.className = "fa-modal-backdrop";
+      mm.innerHTML = `
+        <div class="fa-modal" style="max-width:680px;max-height:88vh;display:flex;flex-direction:column;">
+          <div class="fa-modal-head">
+            <h3>🕯️ 프리즌 어비스 입구 상인 · 특별 장비 교환소</h3>
+            <button type="button" class="fa-close" id="faMerchCloseBtn">✕</button>
+          </div>
+          <div style="padding:14px 16px;overflow-y:auto;font-size:13px;color:#e0f2fe;">
+            <div style="display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;background:rgba(139,92,246,0.14);border:1px solid rgba(167,139,250,0.4);margin-bottom:12px;">
+              <img src="../assets/images/worldmap/abyss_merchant.png" alt="어비스 상인" style="width:92px;height:92px;object-fit:contain;flex-shrink:0;" />
+              <div>
+                <strong style="color:#e9d5ff;font-size:14px;">"어비스의 심연에서 모은 결정과 영혼을 가져왔군…"</strong>
+                <div id="faMerchWallet" style="margin-top:6px;font-size:12px;line-height:1.6;color:#bae6fd;"></div>
+              </div>
+            </div>
+            <div id="faMerchGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;"></div>
+            <div id="faMerchMsg" style="min-height:20px;margin-top:10px;font-size:12.5px;font-weight:800;color:#fca5a5;"></div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(mm);
+      mm.addEventListener("click", (e) => { if (e.target === mm) mm.classList.remove("open"); });
+      mm.querySelector("#faMerchCloseBtn").addEventListener("click", () => mm.classList.remove("open"));
+    }
+
     if (!document.getElementById("faBetModal")) {
       const bm = document.createElement("div");
       bm.id = "faBetModal";
@@ -919,6 +951,91 @@ export function initFrozenAbyss(ctx) {
     b.classList.add("show");
     clearTimeout(b._t);
     b._t = setTimeout(() => b.classList.remove("show"), 2000);
+  }
+
+  // ---------- 4-B. 입구 NPC 어비스 상인 (특별 재료 + 골드 → 전설 장비 6종) ----------
+  const ABYSS_MERCHANT_SHOP = [
+    { itemId: "valhalla_bow",   name: "발할라 신궁",      matKey: "abyssHeart", matLabel: "💜 어비스 하트",     matCost: 2000, goldCost: 26000000 },
+    { itemId: "aegis_armor",    name: "이지스 발키리 갑주", matKey: "iceCrystal", matLabel: "❄️ 아이스 크리스탈", matCost: 2000, goldCost: 18000000 },
+    { itemId: "valhalla_crown", name: "발할라 왕관",      matKey: "frozenSoul", matLabel: "👻 프리즌 소울",     matCost: 2000, goldCost: 1000000  },
+    { itemId: "valkyrie_boots", name: "발키리 강철 장화",  matKey: "frozenSoul", matLabel: "👻 프리즌 소울",     matCost: 1000, goldCost: 4000000  },
+    { itemId: "mirror_shield",  name: "거울 방패",        matKey: "iceCrystal", matLabel: "❄️ 아이스 크리스탈", matCost: 3000, goldCost: 4000000  },
+    { itemId: "shadow_cloak",   name: "그림자 망토",      matKey: "iceCrystal", matLabel: "❄️ 아이스 크리스탈", matCost: 1000, goldCost: 5000000  }
+  ];
+
+  function openAbyssMerchantModal() {
+    ensureDom();
+    const mm = document.getElementById("faMerchantModal");
+    if (!mm) return;
+    const bag = ensureAbyssBag();
+    const curGold = Math.max(0, Math.floor(Number(state.gpBalance ?? state.player?.gold ?? 0)));
+    mm.querySelector("#faMerchWallet").innerHTML = `
+      ❄️ 아이스 크리스탈: <b style="color:#7dd3fc;">${(bag.iceCrystal || 0).toLocaleString()}개</b> ·
+      👻 프리즌 소울: <b style="color:#c4b5fd;">${(bag.frozenSoul || 0).toLocaleString()}개</b> ·
+      💜 어비스 하트: <b style="color:#f472b6;">${(bag.abyssHeart || 0).toLocaleString()}개</b><br/>
+      💰 보유 골드: <b style="color:#fde047;">${curGold.toLocaleString()} G</b>
+    `;
+    const grid = mm.querySelector("#faMerchGrid");
+    grid.innerHTML = "";
+    const msgEl = mm.querySelector("#faMerchMsg");
+    msgEl.textContent = "";
+
+    for (const offer of ABYSS_MERCHANT_SHOP) {
+      const meta = ITEM_CATALOG?.[offer.itemId] || {};
+      const haveMat = Number(bag[offer.matKey] || 0);
+      const canBuy = haveMat >= offer.matCost && curGold >= offer.goldCost;
+      const card = document.createElement("div");
+      card.style.cssText = "padding:11px 12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(125,211,252,0.32);display:flex;flex-direction:column;gap:6px;";
+      const statsTxt = [
+        meta.atk ? `ATK +${meta.atk}` : "",
+        meta.def ? `DEF +${meta.def}` : "",
+        meta.hp ? `HP +${meta.hp}` : "",
+        meta.mp ? `MP +${meta.mp}` : ""
+      ].filter(Boolean).join(" · ");
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:14px;color:#fde047;">${meta.icon || "⚔️"} ${offer.name}</strong>
+          <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(139,92,246,0.28);color:#e9d5ff;font-weight:800;">${(meta.grade || "legend").toUpperCase()}</span>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;">${statsTxt || "어비스 특별 장비"}</div>
+        <div style="font-size:12px;color:#e0f2fe;">
+          필요: <b>${offer.matLabel} ${offer.matCost.toLocaleString()}개</b> <span style="color:${haveMat >= offer.matCost ? "#86efac" : "#fca5a5"};">(보유 ${haveMat.toLocaleString()})</span><br/>
+          골드: <b style="color:#fde047;">${offer.goldCost.toLocaleString()} G</b>
+        </div>
+      `;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fa-btn";
+      btn.style.cssText = `margin-top:4px;width:100%;padding:8px 0;font-weight:900;background:${canBuy ? "linear-gradient(135deg,#0284c7,#7c3aed)" : "rgba(51,65,85,0.65)"};color:#fff;`;
+      btn.textContent = canBuy ? `🛒 ${offer.name} 구매하기` : "재료 또는 골드 부족";
+      btn.disabled = !canBuy;
+      btn.addEventListener("click", () => {
+        const bNow = ensureAbyssBag();
+        const gNow = Math.max(0, Math.floor(Number(state.gpBalance ?? state.player?.gold ?? 0)));
+        if ((bNow[offer.matKey] || 0) < offer.matCost) { msgEl.textContent = `${offer.matLabel}이(가) 부족합니다.`; return; }
+        if (gNow < offer.goldCost) { msgEl.textContent = "보유 골드가 부족합니다."; return; }
+        if (!Array.isArray(state.player.inventory)) state.player.inventory = [];
+        if (state.player.inventory.length >= 40) { msgEl.textContent = "인벤토리가 가득 찼습니다 (최대 40칸)."; return; }
+
+        bNow[offer.matKey] -= offer.matCost;
+        if (typeof state.gpBalance === "number") state.gpBalance = Math.max(0, state.gpBalance - offer.goldCost);
+        if (typeof state.player.gold === "number") state.player.gold = Math.max(0, state.player.gold - offer.goldCost);
+        try { creditGp?.(-offer.goldCost, "abyss_merchant_buy", `어비스 상인 ${offer.name} 구매`); } catch (_) {}
+
+        const uid = `abyss_shop_${offer.itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        state.player.inventory.push({ uid, itemId: offer.itemId, enchant: 0 });
+        if (SFX?.enchantOk) SFX.enchantOk();
+        else if (playTone) playTone(680, 0.2, "triangle", 0.13, 0, 960);
+        updateHUD?.();
+        saveLocal?.();
+        try { syncProfileToSupabase?.(); } catch (_) {}
+        showBanner(`🎉 어비스 상인에게 [${offer.name}] 구매 완료! 인벤토리에 지급되었습니다.`, 4200, "ok");
+        openAbyssMerchantModal();
+      });
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+    mm.classList.add("open");
   }
 
   function loadFloor(floorNum) {
@@ -1765,6 +1882,7 @@ export function initFrozenAbyss(ctx) {
   function interactProp(p) {
     if (!p) return;
     if (p.kind === "portal") { abandonTower(); return; }
+    if (p.kind === "merchant") { openAbyssMerchantModal(); return; }
     if (p.kind === "altar") {
       frostbite = 0;
       const now = Date.now();
@@ -2322,6 +2440,21 @@ export function initFrozenAbyss(ctx) {
         g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.5; g.setLineDash([8, 6]);
         g.beginPath(); g.arc(p.x, p.y, 28, ang, ang + Math.PI * 2); g.stroke(); g.setLineDash([]);
       }
+    } else if (p.kind === "merchant") {
+      const rg = g.createRadialGradient(p.x, p.y, 8, p.x, p.y, 76);
+      rg.addColorStop(0, "rgba(192,132,252,0.45)"); rg.addColorStop(0.6, "rgba(56,189,248,0.18)"); rg.addColorStop(1, "rgba(15,23,42,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 76, 0, Math.PI * 2); g.fill();
+      const img = getCachedImg(ABYSS_PROP_SPRITES.abyss_merchant);
+      if (img && img.complete && img.naturalWidth > 0) {
+        g.drawImage(img, p.x - 62, p.y - 68, 124, 124);
+      } else {
+        g.fillStyle = "#581c87"; g.beginPath(); g.arc(p.x, p.y, 32, 0, Math.PI * 2); g.fill();
+      }
+      g.font = "900 12px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
+      g.lineWidth = 3.5; g.strokeStyle = "rgba(0,0,0,0.88)";
+      g.strokeText("🕯️ 어비스 상인 (클릭)", p.x, p.y - 72);
+      g.fillStyle = "#e9d5ff";
+      g.fillText("🕯️ 어비스 상인 (클릭)", p.x, p.y - 72);
     } else if (p.kind === "altar") {
       const rg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 56);
       rg.addColorStop(0, "rgba(125,211,252,0.45)"); rg.addColorStop(1, "rgba(56,189,248,0)");
