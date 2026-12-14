@@ -8573,10 +8573,9 @@ export function initMyWorld() {
     return Boolean(state.player?.oceanState?.hasShip);
   }
 
-  const BOAT_IMG_ROOT = "../assets/images/worldmap/boat/";
   function getBoatFrameUrl(dir, tick) {
-    const view = dir === "up" ? "up" : dir === "down" ? "down" : "right";
-    return `${BOAT_IMG_ROOT}ship_${view}_${Math.floor(tick / 2) % 4}.webp`;
+    // ⛵ 관리자·일반 유저 모두 동일한 4단계 진화 범선 에셋(getShipSpriteUrl)으로 완전 통일!
+    return getShipSpriteUrl(dir, tick, state.player?.oceanState?.shipLevel || 1);
   }
 
   // 지도 수심 표시: 물가 얕은 띠(밝은 청록) + 깊은 수면(짙은 남색)
@@ -8862,11 +8861,14 @@ export function initMyWorld() {
   let lastPlayerVisualMode = null;
   function updatePlayerMarkerInPlace() {
     if (!playerMarker) return;
+    if (!state.player?.oceanState?.hasShip && state.player?.sailing) {
+      state.player.sailing = false;
+    }
     const isOceanShip = Boolean(oceanVoyageApi?.isSailing?.());
     const mode = state.isDead ? "dead"
       : state.player?.dragonMounted ? "dragon"
       : isOceanShip ? "ocean_ship"
-      : state.player?.sailing ? "boat"
+      : (state.player?.sailing && state.player?.oceanState?.hasShip) ? "boat"
       : (state.player?.mounted ? "mounted" : "foot");
     const el = playerMarker.getElement();
     if (!el || mode !== lastPlayerVisualMode) {
