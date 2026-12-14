@@ -1,5 +1,6 @@
 // ============================================================
 // 🔧 범선 4부위 파츠 제작소 + 🚢 대항해 해상 무역 시스템 (Ocean Trade & Parts · v0.439)
+import { OCEAN_BALANCE } from "./ocean-balance.js?v=0.442";
 //  1) 범선 4부위 파츠 (돛 · 대포 · 선수상 · 선체):
 //     - 해양 희귀 재료(🐙 크라켄 촉수 · 🐋 용연향 · 🏴‍☠️ 해적 금화주화) + 골드로 제작·장착
 //     - 돛(순풍 가속/역풍 저항), 대포(ATK/사거리), 선수상(해양 피해/전리품), 선체(방어/적재량/위험해역 저항)
@@ -182,6 +183,7 @@ export function initOceanTradeAndParts(ctx) {
   let modal = null;
   let activeTab = "trade"; // "trade" | "parts"
   const portMarkers = new Map();
+  const portSellCooldowns = new Map(); // portId -> timestamp (3분 매각 쿨다운)
 
   function ensureTradeState() {
     const os = ensureOceanState(state.player);
@@ -288,8 +290,10 @@ export function initOceanTradeAndParts(ctx) {
     const good = TRADE_GOODS[cargoItem.goodId] || { basePrice: cargoItem.buyPrice || 1200 };
     const distKm = distMeters(cargoItem.originLat, cargoItem.originLng, curLat, curLng) / 1000;
     const rate = getMarketRate(cargoItem.goodId, portId);
-    // 5km 미만 같은 항구 되팔기 시 85% 환불, 원거리 항해 시 최대 5.0배 폭등!
-    const distMult = distKm < 5 ? 0.85 : Math.min(5.0, 1.0 + (distKm / 40) * 0.85);
+    // 5km 미만 같은 항구 되팔기 시 85% 환불, 원거리 항해 시 최대 3.0배 (인플레이션 방지 밸런스)
+    const distMult = distKm < 5
+      ? OCEAN_BALANCE.TRADE_SAME_PORT_REFUND
+      : Math.min(OCEAN_BALANCE.TRADE_MAX_DIST_MULT, 1.0 + (distKm / 60) * OCEAN_BALANCE.TRADE_DIST_SLOPE_PER_60KM);
     return {
       unitPrice: Math.round(good.basePrice * rate * distMult),
       distKm,
@@ -324,7 +328,7 @@ export function initOceanTradeAndParts(ctx) {
             <span style="color:#6ee7b7;">🪙 보유: ${myGold.toLocaleString()} G</span>
           </div>
           <div style="font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.5;">
-            • 특산물을 선적해 <b>먼 항구로 운반할수록 최대 5배(200km+) 시세 차익</b>을 얻습니다!<br/>
+            • 특산물을 선적해 <b>먼 항구로 운반할수록 최대 3배(185km+) 시세 차익</b>을 얻습니다! (항구당 매각 3분 쿨다운)<br/>
             • 현재 정박 항구: ${nearPort ? `<b style="color:#4ade80;">${nearPort.icon} ${nearPort.name}</b>` : `<b style="color:#fb7185;">항구 반경 450m 밖 (가까운 항구로 이동 필요)</b>`}
           </div>
         </div>
@@ -421,13 +425,20 @@ export function initOceanTradeAndParts(ctx) {
         const bm = body.querySelector("#otpBuyMaxBtn"); if (bm) bm.onclick = () => doBuy(maxBuy);
       }
 
-      // 매각 바인딩
+      // 매각 바인딩 (항구당 3분 쿨다운 적용)
       body.querySelectorAll(".otp-sell-btn").forEach((btn) => {
         btn.onclick = () => {
           if (!nearPort) return;
+          const now = Date.now();
+          const lastSell = portSellCooldowns.get(nearPort.id) || 0;
+          if (now - lastSell < OCEAN_BALANCE.TRADE_SELL_COOLDOWN_MS) {
+            const remSec = Math.ceil((OCEAN_BALANCE.TRADE_SELL_COOLDOWN_MS - (now - lastSell)) / 1000);
+            return notifyError?.(`⏳ 이 항구 시세 정산 대기 중입니다! (${remSec}초 후 다시 매각 가능)`);
+          }
           const idx = Number(btn.dataset.idx);
           const item = os.cargo[idx];
           if (!item) return;
+          portSellCooldowns.set(nearPort.id, now);
           const est = calcSellUnitPrice(item, nearPort.lat, nearPort.lng, nearPort.id);
           const revenue = est.unitPrice * item.qty;
           const profit = revenue - item.buyPrice * item.qty;

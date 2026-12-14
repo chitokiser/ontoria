@@ -1,6 +1,6 @@
 // ============================================================
 // ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
-import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.439";
+import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
 //  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
 //  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
 //  - 해양 전용 몬스터 (크라켄 · 대왕고래 · 카리브 해적선) T1~T12 바다 타일 전용 스폰
@@ -1206,20 +1206,51 @@ export function initOceanVoyage(ctx) {
     const cond = getShipCondition(os.shipHp, st.maxHp);
     const distKm = (getNearestHarborDistM(state.pos.lat, state.pos.lng) / 1000).toFixed(1);
     const cargoUsed = (os.cargo || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+    const isMobileNarrow = window.innerWidth <= 768;
+    const prevMenuOpen = Boolean(hudBar.querySelector("#ovHudMenuTray")?.dataset?.open === "1");
     hudBar.style.display = "flex";
+    hudBar.style.flexWrap = "wrap";
+    hudBar.style.justifyContent = "center";
+    hudBar.style.maxWidth = "calc(100vw - 16px)";
     hudBar.innerHTML = `
-      <span style="font-weight:900;color:#7dd3fc;">${st.stage.icon} ${st.stage.name} Lv.${st.level}</span>
-      <span style="color:${cond.color};">${cond.icon} ${cond.pct}%</span>
-      <span>💨 <b style="color:#6ee7b7;">${st.speedMps}m/s</b></span>
+      <span style="font-weight:900;color:#7dd3fc;">${st.stage.icon} ${isMobileNarrow ? `Lv.${st.level}` : `${st.stage.name} Lv.${st.level}`}</span>
+      <span style="color:${cond.color};">${cond.icon}${cond.pct}%</span>
+      ${isMobileNarrow ? "" : `<span>💨 <b style="color:#6ee7b7;">${st.speedMps}m/s</b></span>`}
       <span>🧭 <b style="color:#fde047;">${distKm}</b>/${st.maxRangeKm}km</span>
-      ${cargoUsed > 0 ? `<span style="color:#fef08a;">📦 ${cargoUsed}/${st.cargoCap}</span>` : ""}
+      ${cargoUsed > 0 ? `<span style="color:#fef08a;">📦${cargoUsed}/${st.cargoCap}</span>` : ""}
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
       <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
-      <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
-      <button type="button" class="m-mini" id="ovHudTradeBtn" style="min-height:28px;padding:0 8px;border-color:#c084fc;color:#f3e8ff;">🚢 무역/파츠</button>
-      <button type="button" class="m-mini" id="ovHudBountyBtn" style="min-height:28px;padding:0 8px;border-color:#ef4444;color:#fecaca;">🏴‍☠️ 현상수배</button>
-      <button type="button" class="m-mini" id="ovHudChartBtn" style="min-height:28px;padding:0 8px;border-color:#facc15;color:#fef08a;">🗺️ 해도</button>
+      ${isMobileNarrow ? `
+        <div style="position:relative;display:inline-flex;">
+          <button type="button" class="m-mini" id="ovHudMenuToggleBtn" style="min-height:28px;padding:0 9px;border-color:#facc15;color:#fef08a;font-weight:900;">⚓ 항해 메뉴 ${prevMenuOpen ? "▾" : "▴"}</button>
+          <div id="ovHudMenuTray" data-open="${prevMenuOpen ? "1" : "0"}" style="display:${prevMenuOpen ? "grid" : "none"};position:absolute;bottom:36px;right:0;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border-radius:12px;background:rgba(10,18,34,0.96);border:1.5px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,0.75);min-width:206px;z-index:1100;">
+            <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:36px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
+            <button type="button" class="m-mini" id="ovHudTradeBtn" style="min-height:36px;border-color:#c084fc;color:#f3e8ff;">🚢 무역/파츠</button>
+            <button type="button" class="m-mini" id="ovHudBountyBtn" style="min-height:36px;border-color:#ef4444;color:#fecaca;">🏴‍☠️ 현상수배</button>
+            <button type="button" class="m-mini" id="ovHudChartBtn" style="min-height:36px;border-color:#facc15;color:#fef08a;">🗺️ 해도</button>
+          </div>
+        </div>
+      ` : `
+        <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
+        <button type="button" class="m-mini" id="ovHudTradeBtn" style="min-height:28px;padding:0 8px;border-color:#c084fc;color:#f3e8ff;">🚢 무역/파츠</button>
+        <button type="button" class="m-mini" id="ovHudBountyBtn" style="min-height:28px;padding:0 8px;border-color:#ef4444;color:#fecaca;">🏴‍☠️ 현상수배</button>
+        <button type="button" class="m-mini" id="ovHudChartBtn" style="min-height:28px;padding:0 8px;border-color:#facc15;color:#fef08a;">🗺️ 해도</button>
+      `}
     `;
+    const menuToggle = hudBar.querySelector("#ovHudMenuToggleBtn");
+    const menuTray = hudBar.querySelector("#ovHudMenuTray");
+    if (menuToggle && menuTray) {
+      menuToggle.onclick = () => {
+        const nextOpen = menuTray.dataset.open !== "1";
+        menuTray.dataset.open = nextOpen ? "1" : "0";
+        menuTray.style.display = nextOpen ? "grid" : "none";
+        menuToggle.textContent = `⚓ 항해 메뉴 ${nextOpen ? "▾" : "▴"}`;
+      };
+    }
+    const closeTray = () => {
+      if (menuTray) { menuTray.dataset.open = "0"; menuTray.style.display = "none"; }
+      if (menuToggle) menuToggle.textContent = "⚓ 항해 메뉴 ▴";
+    };
     hudBar.querySelector("#ovHudFireBtn").onclick = () => {
       let best = null, bestD = st.rangeM + 1;
       for (const m of seaMobs.values()) {
@@ -1232,11 +1263,11 @@ export function initOceanVoyage(ctx) {
       if (window.__mwAttackWantedSeaTarget?.(1.0)) return;
       showBanner?.(`💣 사거리 ${st.rangeM}m 이내에 해양 몬스터·해적선·이벤트 보스가 없습니다.`, 2200);
     };
-    hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => attemptDisembark();
-    hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();
-    hudBar.querySelector("#ovHudTradeBtn").onclick = () => window.__mwOpenOceanTradeParts?.("trade");
-    hudBar.querySelector("#ovHudBountyBtn").onclick = () => window.__mwOpenOceanBounty?.();
-    hudBar.querySelector("#ovHudChartBtn").onclick = () => window.__mwToggleSeaChart?.();
+    hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => { closeTray(); attemptDisembark(); };
+    hudBar.querySelector("#ovHudShipyardBtn").onclick = () => { closeTray(); openShipyardModal(); };
+    hudBar.querySelector("#ovHudTradeBtn").onclick = () => { closeTray(); window.__mwOpenOceanTradeParts?.("trade"); };
+    hudBar.querySelector("#ovHudBountyBtn").onclick = () => { closeTray(); window.__mwOpenOceanBounty?.(); };
+    hudBar.querySelector("#ovHudChartBtn").onclick = () => { closeTray(); window.__mwToggleSeaChart?.(); };
   }
 
   function forceDisembark(silent = true) {

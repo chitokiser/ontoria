@@ -15,11 +15,11 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.441";
-import { initOceanNav } from "./ocean-nav.js?v=0.441";
-import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.441";
-import { initOceanEvents } from "./ocean-events.js?v=0.441";
-import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.441";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.442";
+import { initOceanNav } from "./ocean-nav.js?v=0.442";
+import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
+import { initOceanEvents } from "./ocean-events.js?v=0.442";
+import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -4880,7 +4880,7 @@ export function initMyWorld() {
           ⛵ 대양 탐험 범선 조선소 (제작 💎5,000 · 출항 · 대포 강화)
         </button>
         <button class="m-btn" id="openOceanTradeFromHarborBtn" type="button" style="margin-bottom:6px;background:linear-gradient(135deg,#7c3aed,#4f46e5);border:1px solid #c084fc;color:#f5f3ff;">
-          🚢 대항해 해상 무역소 &amp; 🔧 범선 파츠 공방 (최대 5배 시세 차익)
+          🚢 대항해 해상 무역소 &amp; 🔧 범선 파츠 공방 (최대 3배 시세 차익)
         </button>
         <button class="m-btn gold" id="claimHarborBtn" type="button" ${hEvo.claimableGp <= 0 ? "disabled" : ""}>
           💰 무역 배당 수령 (+${hEvo.claimableGp.toLocaleString()} 골드)

@@ -1,12 +1,9 @@
 // ============================================================
 // 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (Ocean Events · v0.440)
-//  - 20분 결정론적 글로벌 사이클 (15분 출현 / 5분 휴식) — 같은 해역 모든 유저 동일 시드·좌표
-//  - 요트 내비게이션 레이더(ocean-nav.js)에 실시간 펄싱 방향 핑 & Lv.20+ 심연 소나 정밀 좌표 연동
-//  - 대포(💣) 및 1~5번 해상 스킬 완전 동기화 전투 + 격침 시 대량 골드·마정석·해양 재료 3종 보상
-// ============================================================
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
 
-const CYCLE_MS = 20 * 60 * 1000;   // 20분 주기
-const ACTIVE_MS = 15 * 60 * 1000;  // 15분 출현, 5분 휴식
+const CYCLE_MS = OCEAN_BALANCE.EVENT_CYCLE_MS;   // 60분 주기
+const ACTIVE_MS = OCEAN_BALANCE.EVENT_ACTIVE_MS; // 20분 출현, 40분 휴식
 
 const EVENT_TEMPLATES = [
   {
@@ -19,9 +16,9 @@ const EVENT_TEMPLATES = [
     atk: 3600,
     def: 480,
     rangeM: 160,
-    rewardGold: 150000,
-    rewardStones: 20,
-    rewardMats: { pirateDoubloon: 8, whaleAmbergris: 4, krakenTentacle: 2 }
+    rewardGold: OCEAN_BALANCE.EVENT_REWARDS.ghost_ship.gold,
+    rewardStones: OCEAN_BALANCE.EVENT_REWARDS.ghost_ship.stones,
+    rewardMats: OCEAN_BALANCE.EVENT_REWARDS.ghost_ship.mats
   },
   {
     id: "kraken_lord",
@@ -33,9 +30,9 @@ const EVENT_TEMPLATES = [
     atk: 4200,
     def: 620,
     rangeM: 150,
-    rewardGold: 220000,
-    rewardStones: 28,
-    rewardMats: { krakenTentacle: 10, whaleAmbergris: 6, pirateDoubloon: 4 }
+    rewardGold: OCEAN_BALANCE.EVENT_REWARDS.kraken_lord.gold,
+    rewardStones: OCEAN_BALANCE.EVENT_REWARDS.kraken_lord.stones,
+    rewardMats: OCEAN_BALANCE.EVENT_REWARDS.kraken_lord.mats
   }
 ];
 
@@ -187,9 +184,7 @@ export function initOceanEvents(ctx) {
     if (os) os.clearedSeaEventBucket = b.bucket;
 
     creditGp?.(b.tpl.rewardGold, "myworld_sea_event_boss", `해상 돌발 보스 격침 (${b.tpl.name})`);
-    if (state.player?.consumables) {
-      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + b.tpl.rewardStones;
-    }
+    const stRes = grantOceanMagicStonesCapped(state.player, b.tpl.rewardStones);
     if (os?.materials) {
       for (const [k, v] of Object.entries(b.tpl.rewardMats || {})) {
         os.materials[k] = (os.materials[k] || 0) + v;
@@ -199,9 +194,9 @@ export function initOceanEvents(ctx) {
     SFX?.conquer?.();
     SFX?.enchantOk?.();
     spawnBurst?.(b.lat, b.lng, b.tpl.color, 180);
-    floatText?.(b.lat, b.lng, `🏆 +${b.tpl.rewardGold.toLocaleString()}G · 💎+${b.tpl.rewardStones}`, "#fde047");
+    floatText?.(b.lat, b.lng, `🏆 +${b.tpl.rewardGold.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""}`, "#fde047");
     showBanner?.(
-      `🎆 [해상 돌발 보스 격침!] ${b.tpl.icon} ${b.tpl.name} 토벌 성공! 🪙+${b.tpl.rewardGold.toLocaleString()}G · 💎+${b.tpl.rewardStones} · 해양 희귀 재료 대량 획득!`,
+      `🎆 [해상 돌발 보스 격침!] ${b.tpl.icon} ${b.tpl.name} 토벌 성공! 🪙+${b.tpl.rewardGold.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""} · 해양 희귀 재료 획득!${stRes.capped ? ` (오늘 해양 마정석 한도 ${stRes.dailyTotal}/${stRes.dailyCap})` : ""}`,
       7500,
       "ok"
     );

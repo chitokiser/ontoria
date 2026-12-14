@@ -628,6 +628,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-14 | `v0.439` | 🚢 대항해 해상 무역(최대 5배 수익) & 🔧 범선 4부위 파츠 공방 (`ocean-trade-parts.js`) | 신규 `ocean-trade-parts.js` 모듈 추가: ① 6대 지역 특산물·10분 실시간 시세·NPC 자유 무역항 6곳·거리 비례 최대 5배 매각 수익 ② 해양 재료 3종(크라켄 촉수·용연향·해적 금화)으로 돛·대포·선수상·선체 T1~T3 제작·장착(풍향/역풍·ATK/사거리·적재량·위험해역 저항 즉시 반영) | `assets/js/myworld/ocean-trade-parts.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
 | 2026-12-14 | `v0.440` | 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (`ocean-events.js`) | 신규 `ocean-events.js` 모듈 추가: 20분 결정론적 글로벌 사이클(15분 출현/5분 휴식)로 황금 유령선·대왕 크라켄 보스 출현 → 요트 레이더 핑·상단 추적 티커·좌표 공유·대포/스킬 전투·대량 골드/마정석/재료 보상 | `assets/js/myworld/ocean-events.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-14 | `v0.441` | ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥 (`ocean-pvp-toll.js`) | 신규 `ocean-pvp-toll.js` 모듈 추가: ① 타 영주 항구 3km 해협 통과 시 통행세 500G 납부 & 선체 +25% 보급(15분 쿨다운) / 아군 항구 400m 무료 100% 수리 ② 해적 깃발 토글(공격력 +15%·전리품 +25%·현상수배 붉은 해골 핑) & 해역 현상수배 해적선장 토벌(골드+마정석+해군 공훈) | `assets/js/myworld/ocean-pvp-toll.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-14 | `v0.442` | ⚖️ 해양 경제 인플레이션 방어(`ocean-balance.js`) & 📱 모바일 HUD 드롭업 정리 | ① 신규 `ocean-balance.js` 중앙 밸런스 모듈: 해양 일일 마정석 획득 상한 **30💎/일**(`grantOceanMagicStonesCapped`), 해상 무역 최대 배율 `5×→3×` + 항구 매각 3분 쿨다운, 글로벌 해상 보스 `20분→60분` 주기 및 보상 적정화, 현상수배 NPC 15분 쿨다운 적용 ② 모바일(`<=768px`) 하단 범선 바에 **`⚓ 항해 메뉴 ▴`** 2×2 드롭업 트레이 도입 + 모바일(`<=640px`) 요트 레이더 자동 콤팩트 접힘 시작 ③ `myworld-app.js` 비대화 방지(독립 모듈화) 개발 원칙 문서화 | `assets/js/myworld/ocean-balance.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-trade-parts.js`, `assets/js/myworld/ocean-events.js`, `assets/js/myworld/ocean-pvp-toll.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
 ---
 
@@ -641,4 +642,10 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | `assets/js/myworld/ocean-nav.js` | 요트 내비게이션 레이더 HUD, 풍향/풍속 물리(`getWindSpeedMult`), 웨이포인트 항로선/ETA, `Tab` 대형 해도, Lv.1~30+ 4단계 진화(소나 난파선/위험해역·오토파일럿·북마크) | `os.bookmarks`, `os.navTutorialSeen` |
 | `assets/js/myworld/ocean-trade-parts.js` | 대항해 해상 무역(NPC 자유 무역항 6곳, 거리 비례 최대 5배 차익) & 범선 4부위(돛/대포/선수상/선체) 파츠 제작·장착(`getShipPartBonuses`) | `os.ownedParts`, `os.equippedParts`, `os.cargo` |
 | `assets/js/myworld/ocean-events.js` | 20분 주기 글로벌 해상 돌발 보스(황금 유령선·심연의 대왕 크라켄), 레이더 핑 연동, 상단 추적 티커, 대포/스킬 교전 및 토벌 보상 | `os.clearedSeaEventBucket` |
-| `assets/js/myworld/ocean-pvp-toll.js` | 해협 항구 통행세(타 항구 3km 500G+보급 / 아군 항구 400m 무료 수리) & 해적 깃발 현상수배·해군 사냥꾼(붉은 해골 레이더 핑·현상수배 해적선장 토벌) | `os.pirateFlag`, `os.pirateInfamy`, `os.pirateBountyGold`, `os.navyHonor` |
+| `assets/js/myworld/ocean-pvp-toll.js` | 해협 항구 통행세(타 항구 3km 500G+보급 / 아군 항구 400m 무료 수리) & 해적 깃발 현상수배·해군 사냥꾼(붉은 해골 레이더 핑·현상수배 해적선장 토벌) | `os.pirateFlag`, `os.pirateInfamy`, `os.pirateBountyGold`, `os.navyHonor`, `os.lastWantedKillAt` |
+| `assets/js/myworld/ocean-balance.js` | **해양 경제 통합 밸런스 단일 진실 공급원(SSOT)**: 일일 해양 마정석 상한(`30💎/일`), 무역 배율(`최대 3배`), 보스/현상수배/소나 보상·쿨다운 중앙 관리 | `os.dailyStoneDate`, `os.dailyStoneEarned` |
+
+### 📌 신규 콘텐츠 개발 필수 원칙 (No-Bloat & Economy Rule)
+1. **독립 모듈화 (`myworld-app.js` 비대화 금지)**: `myworld-app.js`는 17,000줄 이상의 메인 오케스트레이터이므로, 신규 기능은 반드시 `assets/js/myworld/<feature>.js` 독립 모듈로 분리하고 `myworld-app.js`에는 `init...()` 연결과 `tick()` 1줄만 추가합니다.
+2. **모바일 HUD 밀도 준수**: `<= 768px` 화면에서는 핵심 액션 2개만 노출하고 부가 메뉴는 드롭업 트레이(`#ovHudMenuTray`)나 접힘 상태(`collapsed`)로 기본 시작합니다.
+3. **마정석(ONUT) 인플레이션 방어**: 마정석(💎)을 지급하는 모든 신규 반복 콘텐츠는 `ocean-balance.js`처럼 **일일 획득 상한 + 쿨다운**을 반드시 설정해야 합니다.

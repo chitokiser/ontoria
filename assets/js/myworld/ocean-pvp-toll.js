@@ -1,23 +1,17 @@
 // ============================================================
 // ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥꾼 (Ocean PvP & Toll · v0.441)
-//  1) 해협 요충지 항구 통행세:
-//     - 타 유저 항구 반경 3km 통과 시 통행세 500G 정산 + 선체 HP +25% 긴급 해상 보급 (항구당 15분 쿨다운)
-//     - 내 항구·동맹 항구 반경 400m 귀항 시 무료 선체 100% 자동 수리
-//  2) 해적왕 현상수배 vs 해군 사냥꾼:
-//     - 🏴‍☠️ 해적 깃발(선언) 토글: 해상 공격력 +15% · 전리품 +25% · 레이더 붉은 해골 현상수배 등록
-//     - 🎖️ 해군 사냥꾼: 현상수배 타 유저 해적 또는 해역 현상수배 NPC 해적선장 격침 시 현상금 골드 + 마정석 + 해군 공훈 획득
-// ============================================================
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
 
-const TOLL_RADIUS_M = 3000;
-const TOLL_AMOUNT_GP = 500;
-const TOLL_COOLDOWN_MS = 15 * 60 * 1000;
+const TOLL_RADIUS_M = OCEAN_BALANCE.TOLL_RADIUS_M;
+const TOLL_AMOUNT_GP = OCEAN_BALANCE.TOLL_AMOUNT_GP;
+const TOLL_COOLDOWN_MS = OCEAN_BALANCE.TOLL_COOLDOWN_MS;
 const HOME_REPAIR_RADIUS_M = 400;
 const HOME_REPAIR_COOLDOWN_MS = 60 * 1000;
 
 const WANTED_NPC_CAPTAINS = [
-  { id: "blackbeard", name: "검은수염 에드워드", hp: 95000, atk: 2400, def: 320, bountyGold: 55000, bountyStones: 8 },
-  { id: "red_anne",   name: "붉은 해적왕 앤 보니", hp: 120000, atk: 2800, def: 390, bountyGold: 75000, bountyStones: 12 },
-  { id: "davy_jones", name: "유령선장 데비 존스", hp: 155000, atk: 3300, def: 460, bountyGold: 105000, bountyStones: 16 }
+  { id: "blackbeard", name: "검은수염 에드워드", hp: 95000, atk: 2400, def: 320, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.stones },
+  { id: "red_anne",   name: "붉은 해적왕 앤 보니", hp: 120000, atk: 2800, def: 390, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.red_anne.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.red_anne.stones },
+  { id: "davy_jones", name: "유령선장 데비 존스", hp: 155000, atk: 3300, def: 460, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.stones }
 ];
 
 export function initOceanPvpAndToll(ctx) {
@@ -108,6 +102,12 @@ export function initOceanPvpAndToll(ctx) {
   }
 
   function refreshWantedNpcAround(lat, lng) {
+    const os = ensurePvpState();
+    // 15분 토벌 쿨다운 중에는 새 NPC 현상수배범 스폰 보류 (무한 섹터 파밍 방지)
+    if (os?.lastWantedKillAt && Date.now() - os.lastWantedKillAt < OCEAN_BALANCE.WANTED_KILL_COOLDOWN_MS) {
+      if (wantedNpc) clearWantedNpc();
+      return;
+    }
     const secKey = `${Math.floor(lat * 10)}:${Math.floor(lng * 10)}`;
     if (secKey === lastWantedSector && wantedNpc) return;
     lastWantedSector = secKey;
@@ -187,9 +187,8 @@ export function initOceanPvpAndToll(ctx) {
       const t = wantedNpc.tpl;
       const goldReward = Math.round(t.bountyGold * (os.pirateFlag ? 1.25 : 1.0));
       creditGp?.(goldReward, "myworld_sea_bounty_kill", `현상수배 해적 토벌 (${t.name})`);
-      if (state.player?.consumables) {
-        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + t.bountyStones;
-      }
+      const stRes = grantOceanMagicStonesCapped(state.player, t.bountyStones);
+      os.lastWantedKillAt = Date.now();
       if (os.pirateFlag) {
         os.pirateInfamy += 100;
         os.pirateBountyGold += 25000;
@@ -198,9 +197,9 @@ export function initOceanPvpAndToll(ctx) {
       }
       SFX?.enchantOk?.();
       spawnBurst?.(wantedNpc.lat, wantedNpc.lng, "#fde047", 140);
-      floatText?.(wantedNpc.lat, wantedNpc.lng, `🎖️ 현상금 +${goldReward.toLocaleString()}G · 💎+${t.bountyStones}`, "#fde047");
+      floatText?.(wantedNpc.lat, wantedNpc.lng, `🎖️ 현상금 +${goldReward.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""}`, "#fde047");
       showBanner?.(
-        `🎖️ [현상수배 격침!] 💀 ${t.name} 토벌 성공! 🪙+${goldReward.toLocaleString()}G · 💎+${t.bountyStones} (${os.pirateFlag ? "해적 악명 +100" : "해군 공훈 +100"})`,
+        `🎖️ [현상수배 격침!] 💀 ${t.name} 토벌 성공! 🪙+${goldReward.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""} (${os.pirateFlag ? "해적 악명 +100" : "해군 공훈 +100"}${stRes.capped ? ` · 오늘 해양 마정석 한도 ${stRes.dailyTotal}/${stRes.dailyCap}` : ""})`,
         6200,
         "ok"
       );

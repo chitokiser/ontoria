@@ -1,6 +1,7 @@
 // ============================================================
 // 🧭 요트 내비게이션 HUD · 풍향/풍속 · 항로선 · 심연 소나 · 오토파일럿 (Ocean Navigation Engine · v0.437)
-import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.439";
+import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
 //  - 4대 핵심 구성: 좌표/방위각 · 실시간 풍향/풍속(순풍 +20~40% / 역풍 감속) · 웨이포인트 항로선/ETA · 레이더 스캔 파동
 //  - 범선 레벨 연동 진화:
 //      Lv.1~9   : 기본 나침반 & 해류계 (좌표, 방위, 풍향/풍속, 항구/던전 웨이포인트)
@@ -27,9 +28,9 @@ const STATIC_WORLD_POIS = [
 ];
 
 const HIDDEN_OBJECT_TYPES = [
-  { kind: "wreckage", icon: "🚢", name: "고대 난파선", gold: 6500, stones: 3, desc: "침몰한 보물선 잔해" },
-  { kind: "crate",    icon: "📦", name: "표류 보물상자", gold: 4200, stones: 2, desc: "해류에 떠내려온 밀봉 상자" },
-  { kind: "merchant", icon: "🏮", name: "어비스 특수 상인선", gold: 9000, stones: 5, desc: "심연의 진귀한 보급품 거래" }
+  { kind: "wreckage", icon: "🚢", name: "고대 난파선", gold: OCEAN_BALANCE.SONAR_REWARDS.wreckage.gold, stones: OCEAN_BALANCE.SONAR_REWARDS.wreckage.stones, desc: "침몰한 보물선 잔해" },
+  { kind: "crate",    icon: "📦", name: "표류 보물상자", gold: OCEAN_BALANCE.SONAR_REWARDS.crate.gold, stones: OCEAN_BALANCE.SONAR_REWARDS.crate.stones, desc: "해류에 떠내려온 밀봉 상자" },
+  { kind: "merchant", icon: "🏮", name: "어비스 특수 상인선", gold: OCEAN_BALANCE.SONAR_REWARDS.merchant.gold, stones: OCEAN_BALANCE.SONAR_REWARDS.merchant.stones, desc: "심연의 진귀한 보급품 거래" }
 ];
 
 const HAZARD_TYPES = [
@@ -333,6 +334,11 @@ export function initOceanNav(ctx) {
         hudWrap.classList.toggle("collapsed");
         hudWrap.querySelector("#onavCollapseBtn").textContent = hudWrap.classList.contains("collapsed") ? "▸" : "▾";
       };
+      // 📱 모바일(<= 640px)에서는 지도 시야 확보를 위해 콤팩트 접힘 상태로 기본 시작 (터치로 즉시 펼치기)
+      if (window.innerWidth <= 640) {
+        hudWrap.classList.add("collapsed");
+        hudWrap.querySelector("#onavCollapseBtn").textContent = "▸";
+      }
       radarCanvas.onclick = () => toggleLargeChart();
       hudWrap.querySelector("#onavBtnChart").onclick = () => toggleLargeChart();
       hudWrap.querySelector("#onavBtnWp").onclick = () => openWaypointPopup();
@@ -653,13 +659,15 @@ export function initOceanNav(ctx) {
     obj.claimed = true;
     if (obj.marker) { try { map.removeLayer(obj.marker); } catch (_) {} obj.marker = null; }
     creditGp?.(obj.gold, "myworld_ocean_sonar", `심연 소나 인양 (${obj.name})`);
-    if (state.player?.consumables) {
-      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + obj.stones;
-    }
+    const stRes = grantOceanMagicStonesCapped(state.player, obj.stones);
     SFX?.enchantOk?.();
     spawnBurst?.(obj.lat, obj.lng, "#facc15", 95);
-    floatText?.(obj.lat, obj.lng, `${obj.icon} +${obj.gold.toLocaleString()}G · 💎+${obj.stones}`, "#fde047");
-    showBanner?.(`🔊 심연 소나 인양 성공! [${obj.name}]에서 🪙${obj.gold.toLocaleString()} 골드 + 💎마정석 ${obj.stones}개 획득!`, 5200, "ok");
+    floatText?.(obj.lat, obj.lng, `${obj.icon} +${obj.gold.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""}`, "#fde047");
+    showBanner?.(
+      `🔊 심연 소나 인양 성공! [${obj.name}]에서 🪙${obj.gold.toLocaleString()}G${stRes.granted > 0 ? ` + 💎마정석 ${stRes.granted}개` : ""} 획득!${stRes.capped ? ` (오늘 해양 마정석 한도 ${stRes.dailyTotal}/${stRes.dailyCap} 달성)` : ""}`,
+      5200,
+      "ok"
+    );
     if (activeWaypoint && activeWaypoint.lat === obj.lat && activeWaypoint.lng === obj.lng) {
       activeWaypoint = null;
       updateRouteVisuals();
