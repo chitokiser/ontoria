@@ -15358,13 +15358,35 @@ export function initMyWorld() {
     if (!WORLD_BOSS_HOURS.includes(h) || m > 5) return;
     const slotKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}-${h}`;
     if (lastAutoSpawnSlot === slotKey) return;
+
+    // 🌊 바다(항해 중 / 3D 수면 / SEA 타일)에는 육지 월드 보스 레이드 스폰 원천 차단!
+    let spawnLat = state.pos.lat + 0.00055;
+    let spawnLng = state.pos.lng + 0.00045;
+    const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const onOcean = Boolean(
+      oceanVoyageApi?.isSailing?.()
+      || state.territories[curTk]?.terrainType === "SEA"
+      || map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) === true
+      || map3dCtrl?.isPointOnWater?.(spawnLat, spawnLng) === true
+    );
+    if (onOcean) {
+      // 바다에 있으면 내 수도(육지 영지)로 안전 스폰 위치 보정, 육지 영지가 없으면 스폰 건너뜀
+      const dryLandTerr = Object.values(state.territories).find((t) =>
+        t && t.ownerId === state.userId && t.terrainType !== "SEA"
+        && map3dCtrl?.isPointOnWater?.(t.castleLat ?? t.bounds?.centerLat, t.castleLng ?? t.bounds?.centerLng) !== true
+      );
+      if (!dryLandTerr) return;
+      spawnLat = (dryLandTerr.castleLat ?? dryLandTerr.bounds.centerLat) + 0.00035;
+      spawnLng = (dryLandTerr.castleLng ?? dryLandTerr.bounds.centerLng) + 0.00035;
+    }
+
     lastAutoSpawnSlot = slotKey;
     const pick = WORLD_BOSS_ROSTER[(now.getDate() + h) % WORLD_BOSS_ROSTER.length];
-    const tKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    const tKey = latLngToTile(spawnLat, spawnLng, TILE_ZOOM).key;
     await supabase.rpc("myworld_spawn_world_boss", {
       p_tile_key: tKey,
-      p_lat: state.pos.lat + 0.00055,
-      p_lng: state.pos.lng + 0.00045,
+      p_lat: spawnLat,
+      p_lng: spawnLng,
       p_boss_key: pick.key,
       p_boss_name: pick.name,
       p_max_hp: pick.maxHp
@@ -15932,8 +15954,12 @@ export function initMyWorld() {
     });
 
     $("adminSpawnBossBtn")?.addEventListener("click", async () => {
+      const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      if (oceanVoyageApi?.isSailing?.() || state.territories[curTk]?.terrainType === "SEA" || map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) === true) {
+        return notifyError("🌊 바다 위에는 육지 월드 보스 레이드를 소환할 수 없습니다! 육지로 이동해 소환하세요.");
+      }
       const pick = WORLD_BOSS_ROSTER[Math.floor(Math.random() * WORLD_BOSS_ROSTER.length)];
-      const tKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+      const tKey = curTk;
       const { data, error } = await supabase.rpc("myworld_spawn_world_boss", {
         p_tile_key: tKey,
         p_lat: state.pos.lat + 0.00032,
