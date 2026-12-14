@@ -42,6 +42,12 @@ const ABYSS_PROP_SPRITES = {
   abyss_merchant: "../assets/images/worldmap/abyss_merchant.png"
 };
 
+const ABYSS_ROOM_BGS = {
+  east: "../assets/images/worldmap/abyss_rooms/room_ice_east.jpg",
+  west: "../assets/images/worldmap/abyss_rooms/room_ice_west.jpg",
+  all:  "../assets/images/worldmap/abyss_rooms/room_ice_all.jpg"
+};
+
 const FIELD_CHEST_FRAMES = Array.from({ length: 8 }, (_, i) => `../assets/images/worldmap/treasure/chest_00${i}.png`);
 const FIELD_ITEM_ROOT = "../assets/images/worldmap/item/";
 const FIELD_ITEM_SPRITES = {
@@ -2162,21 +2168,113 @@ export function initFrozenAbyss(ctx) {
     }
     g.translate(-(towerPos.x - w / 2) + shkX, -(towerPos.y - h / 2) + shkY);
 
-    g.fillStyle = th.wallFace; g.fillRect(14, 14, th.roomW - 28, th.roomH - 28);
-    g.fillStyle = th.wallTop; g.fillRect(14, 14, th.roomW - 28, 38);
-
-    const pad = 54, tile = 48;
-    g.fillStyle = th.floorBase; g.fillRect(pad, pad, th.roomW - pad * 2, th.roomH - pad * 2);
-    g.fillStyle = th.floorAlt;
-    for (let tx = pad; tx < th.roomW - pad; tx += tile) {
-      for (let ty = pad; ty < th.roomH - pad; ty += tile) {
-        if (((Math.floor(tx / tile) + Math.floor(ty / tile)) & 1) === 0) {
-          g.fillRect(tx, ty, Math.min(tile, th.roomW - pad - tx), Math.min(tile, th.roomH - pad - ty));
+    // 1. Hand-crafted Frozen Abyss Room Background (방향별 3종 배경 매핑 + 층별 심연 색감 보정)
+    const bgVariant = (currentRoom.doors.E && !currentRoom.doors.W) ? "east"
+      : (currentRoom.doors.W && !currentRoom.doors.E) ? "west"
+      : "all";
+    const bgImg = getCachedImg(ABYSS_ROOM_BGS[bgVariant]);
+    const hasBgArt = Boolean(bgImg && bgImg.complete && bgImg.naturalWidth > 0);
+    if (hasBgArt) {
+      g.drawImage(bgImg, 0, 0, th.roomW, th.roomH);
+      // 심층(3F~12F)으로 갈수록 은은한 푸른/보라 심연 색감 오버레이
+      if (currentFloor >= 3) {
+        const tint = currentFloor >= 9 ? "rgba(15, 10, 38, 0.24)"
+          : currentFloor >= 7 ? "rgba(49, 18, 92, 0.18)"
+          : currentFloor >= 5 ? "rgba(12, 32, 74, 0.16)"
+          : "rgba(14, 116, 144, 0.08)";
+        g.fillStyle = tint;
+        g.fillRect(0, 0, th.roomW, th.roomH);
+      }
+    } else {
+      g.fillStyle = th.wallFace; g.fillRect(14, 14, th.roomW - 28, th.roomH - 28);
+      g.fillStyle = th.wallTop; g.fillRect(14, 14, th.roomW - 28, 38);
+      const pad = 54, tile = 48;
+      g.fillStyle = th.floorBase; g.fillRect(pad, pad, th.roomW - pad * 2, th.roomH - pad * 2);
+      g.fillStyle = th.floorAlt;
+      for (let tx = pad; tx < th.roomW - pad; tx += tile) {
+        for (let ty = pad; ty < th.roomH - pad; ty += tile) {
+          if (((Math.floor(tx / tile) + Math.floor(ty / tile)) & 1) === 0) {
+            g.fillRect(tx, ty, Math.min(tile, th.roomW - pad - tx), Math.min(tile, th.roomH - pad - ty));
+          }
         }
       }
+      g.strokeStyle = "rgba(125,211,252,0.22)"; g.lineWidth = 2;
+      g.strokeRect(pad, pad, th.roomW - pad * 2, th.roomH - pad * 2);
     }
-    g.strokeStyle = "rgba(125,211,252,0.22)"; g.lineWidth = 2;
-    g.strokeRect(pad, pad, th.roomW - pad * 2, th.roomH - pad * 2);
+
+    // 2. 얼음 수정 반짝임(Ice Crystal Sparkle) + 중앙 서리 마법진 + 얼음 폭포 냉기 흐름
+    const drawIceStar = (sx, sy, sz, rot, col, alpha) => {
+      g.save();
+      g.translate(sx, sy); g.rotate(rot); g.globalAlpha = alpha;
+      g.fillStyle = col;
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        g.lineTo(Math.cos(a) * sz, Math.sin(a) * sz);
+        g.lineTo(Math.cos(a + Math.PI / 4) * (sz * 0.2), Math.sin(a + Math.PI / 4) * (sz * 0.2));
+      }
+      g.closePath(); g.fill();
+      g.restore();
+    };
+    if (hasBgArt) {
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      const rw = th.roomW, rh = th.roomH;
+      // 중앙 서리 별빛 마법진 맥동
+      const medPulse = 0.22 + 0.16 * Math.sin(ts * 0.003);
+      const medG = g.createRadialGradient(rw * 0.5, rh * 0.55, 8, rw * 0.5, rh * 0.55, rw * 0.16);
+      medG.addColorStop(0, `rgba(224, 242, 254, ${medPulse * 1.1})`);
+      medG.addColorStop(0.55, `rgba(56, 189, 248, ${medPulse * 0.65})`);
+      medG.addColorStop(1, "rgba(14, 165, 233, 0)");
+      g.fillStyle = medG;
+      g.beginPath(); g.ellipse(rw * 0.5, rh * 0.55, rw * 0.16, rh * 0.12, 0, 0, Math.PI * 2); g.fill();
+
+      // 얼음 수정 군집 반짝임 포인트 (방 타입별 무너진 수정·구덩이 수정·코너 수정)
+      const crystalSpots = [
+        [0.33, 0.59, 34], [0.67, 0.59, 34], [0.43, 0.42, 22], [0.57, 0.42, 22],
+        [0.45, 0.19, 20], [0.55, 0.19, 20], [0.50, 0.55, 28]
+      ];
+      if (bgVariant === "east") crystalSpots.push([0.09, 0.55, 42], [0.13, 0.58, 28]);
+      else if (bgVariant === "west") crystalSpots.push([0.90, 0.55, 42], [0.85, 0.58, 28], [0.06, 0.90, 36], [0.94, 0.90, 36]);
+      else crystalSpots.push([0.06, 0.90, 38], [0.94, 0.90, 38], [0.22, 0.78, 24], [0.78, 0.78, 24]);
+
+      for (let i = 0; i < crystalSpots.length; i++) {
+        const [rx, ry, cr] = crystalSpots[i];
+        const cxp = rw * rx, cyp = rh * ry;
+        const wave = 0.5 + 0.5 * Math.sin(ts * 0.0042 + i * 1.6);
+        const glint = Math.pow(0.5 + 0.5 * Math.sin(ts * 0.0078 + i * 2.3), 4);
+        const cg = g.createRadialGradient(cxp, cyp, 2, cxp, cyp, cr * (0.95 + wave * 0.35));
+        cg.addColorStop(0, `rgba(240, 249, 255, ${0.24 + glint * 0.58})`);
+        cg.addColorStop(0.5, `rgba(125, 211, 252, ${0.14 + wave * 0.22})`);
+        cg.addColorStop(1, "rgba(56, 189, 248, 0)");
+        g.fillStyle = cg;
+        g.beginPath(); g.arc(cxp, cyp, cr * (0.95 + wave * 0.35), 0, Math.PI * 2); g.fill();
+        drawIceStar(cxp, cyp - 4, 8 + glint * 22, ts * 0.0011 + i, "#ffffff", 0.3 + glint * 0.7);
+        drawIceStar(cxp + Math.sin(ts * 0.0028 + i) * 12, cyp - 12, 4 + wave * 8, -ts * 0.0018 + i, "#bae6fd", 0.22 + wave * 0.45);
+      }
+
+      // 얼음 폭포 흐르는 물줄기 & 냉기 물보라 파티클
+      const falls = [[0.10, 0.25, 0.43], [0.27, 0.14, 0.28], [0.73, 0.14, 0.28], [0.90, 0.25, 0.43]];
+      for (let f = 0; f < falls.length; f++) {
+        const [fx, fy1, fy2] = falls[f];
+        for (let k = 0; k < 5; k++) {
+          const prog = ((ts * 0.00055 + f * 0.23 + k * 0.2) % 1);
+          const sx = rw * fx + Math.sin(ts * 0.003 + k * 2 + f) * 7;
+          const sy = rh * (fy1 + (fy2 - fy1) * prog);
+          g.strokeStyle = `rgba(224, 242, 254, ${Math.sin(prog * Math.PI) * 0.55})`;
+          g.lineWidth = 2.2;
+          g.beginPath(); g.moveTo(sx, sy - 14); g.lineTo(sx, sy + 4); g.stroke();
+        }
+        // 폭포 하단 냉기 안개 물보라
+        const spPulse = 0.22 + 0.14 * Math.sin(ts * 0.005 + f * 1.7);
+        const mg = g.createRadialGradient(rw * fx, rh * fy2, 4, rw * fx, rh * fy2, 46);
+        mg.addColorStop(0, `rgba(224, 242, 254, ${spPulse})`);
+        mg.addColorStop(1, "rgba(125, 211, 252, 0)");
+        g.fillStyle = mg;
+        g.beginPath(); g.ellipse(rw * fx, rh * fy2, 46, 22, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
 
     // Doorways + Gothic Gate Sprite
     const cx = th.roomW / 2, cy = th.roomH / 2, glow = 0.65 + 0.35 * Math.sin(ts * 0.004);
@@ -2222,9 +2320,9 @@ export function initFrozenAbyss(ctx) {
       g.restore();
     }
 
-    // Room Atmospheric Decors (free CC BY 3.0 Abyss assets: braziers, prison cages, statues, chains, skulls)
+    // Room Atmospheric Decors (배경 아트가 없을 때만 구 SVG 장식 렌더 — 배경 아트에 이미 석상·사슬·감옥 포함)
     const pulse = 0.85 + 0.15 * Math.sin(ts * 0.004);
-    for (const dc of currentRoom.decors || []) {
+    if (!hasBgArt) for (const dc of currentRoom.decors || []) {
       const sz = dc.size || 48;
       if (dc.light) {
         const flicker = 0.88 + 0.12 * Math.sin(ts * 0.012 + dc.x);
@@ -2255,11 +2353,13 @@ export function initFrozenAbyss(ctx) {
     }
     for (const p of currentRoom.props) drawProp(g, p, ts);
 
-    // Crystal Pillars (free ice_pillar.svg + warm glow)
+    // Crystal Pillars (얼음 수정 기둥 + 반짝이는 별빛 플레어)
     const pillarImg = getCachedImg(ABYSS_PROP_SPRITES.ice_pillar);
-    for (const pl of currentRoom.pillars) {
+    for (let pi = 0; pi < currentRoom.pillars.length; pi++) {
+      const pl = currentRoom.pillars[pi];
+      const glint = Math.pow(0.5 + 0.5 * Math.sin(ts * 0.007 + pi * 1.9), 4);
       const rg = g.createRadialGradient(pl.x, pl.y, 6, pl.x, pl.y, 125 * pulse);
-      rg.addColorStop(0, "rgba(56,189,248,0.32)"); rg.addColorStop(1, "rgba(56,189,248,0)");
+      rg.addColorStop(0, `rgba(186,230,253,${0.28 + glint * 0.35})`); rg.addColorStop(1, "rgba(56,189,248,0)");
       g.fillStyle = rg; g.beginPath(); g.arc(pl.x, pl.y, 125, 0, Math.PI * 2); g.fill();
       g.fillStyle = "rgba(2,6,18,0.65)"; g.beginPath(); g.ellipse(pl.x, pl.y + 12, pl.r + 5, pl.r * 0.55, 0, 0, Math.PI * 2); g.fill();
       if (pillarImg && pillarImg.complete && pillarImg.naturalWidth > 0) {
@@ -2268,6 +2368,7 @@ export function initFrozenAbyss(ctx) {
         g.fillStyle = "#1e3a5f"; g.strokeStyle = "#7dd3fc"; g.lineWidth = 2;
         g.beginPath(); g.arc(pl.x, pl.y - 6, pl.r * 0.78, 0, Math.PI * 2); g.fill(); g.stroke();
       }
+      drawIceStar(pl.x, pl.y - 18, 7 + glint * 16, ts * 0.0014 + pi, "#ffffff", 0.35 + glint * 0.65);
     }
 
     for (const m of currentRoom.monsters) {
@@ -2414,8 +2515,32 @@ export function initFrozenAbyss(ctx) {
       g.strokeText(fn.text, fn.x, fn.y - p * 36); g.fillStyle = fn.color; g.fillText(fn.text, fn.x, fn.y - p * 36);
       g.restore();
     }
-    g.fillStyle = "#e0f2fe";
-    for (const pt of particles) { g.globalAlpha = pt.a; g.beginPath(); g.arc(pt.x, pt.y, pt.sz, 0, Math.PI * 2); g.fill(); }
+    // 실감나는 냉기 안개(Frost Mist) + 반짝이는 얼음 결정 파티클
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    for (let m = 0; m < 7; m++) {
+      const mx = ((ts * (0.018 + m * 0.003) + m * 210) % (th.roomW + 240)) - 120;
+      const my = th.roomH * (0.18 + (m % 5) * 0.17) + Math.sin(ts * 0.0012 + m * 1.7) * 26;
+      const mr = 95 + (m % 3) * 38;
+      const mg = g.createRadialGradient(mx, my, 6, mx, my, mr);
+      mg.addColorStop(0, "rgba(186, 230, 253, 0.11)");
+      mg.addColorStop(0.55, "rgba(56, 189, 248, 0.05)");
+      mg.addColorStop(1, "rgba(14, 165, 233, 0)");
+      g.fillStyle = mg;
+      g.beginPath(); g.ellipse(mx, my, mr * 1.45, mr * 0.55, 0, 0, Math.PI * 2); g.fill();
+    }
+    for (let idx = 0; idx < particles.length; idx++) {
+      const pt = particles[idx];
+      const twinkle = 0.55 + 0.45 * Math.sin(ts * 0.008 + idx * 1.3);
+      if (idx % 4 === 0) {
+        drawIceStar(pt.x, pt.y, pt.sz * 2.6, ts * 0.002 + idx, "#e0f2fe", pt.a * twinkle);
+      } else {
+        g.globalAlpha = pt.a * twinkle;
+        g.fillStyle = idx % 2 === 0 ? "#e0f2fe" : "#7dd3fc";
+        g.beginPath(); g.arc(pt.x, pt.y, pt.sz, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
     g.globalAlpha = 1; g.restore();
 
     const vig = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.26, w / 2, h / 2, Math.max(w, h) * 0.72);
