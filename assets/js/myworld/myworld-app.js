@@ -15,7 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.425";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.430";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -4811,7 +4811,7 @@ export function initMyWorld() {
             <img src="${sImg}" alt="${sst.stage.name}" style="width:52px;height:48px;filter:drop-shadow(0 0 6px ${sst.stage.aura});flex-shrink:0;" />
             <div style="flex:1;min-width:0;font-size:11.5px;line-height:1.45;">
               <div><strong style="color:#fde047;">${sst.stage.icon} 내 대양 범선 (${sst.stage.name}) · Lv.${sst.level}</strong> <span style="color:${sCond.color};font-weight:800;">${sCond.icon} 컨디션 ${sCond.label} (${sCond.pct}%)</span></div>
-              <div style="color:#bae6fd;">HP ${Math.round(os.shipHp).toLocaleString()} / ${sst.maxHp.toLocaleString()} · 항해 반경 <b style="color:#fde047;">${sst.maxRangeKm}km</b> · 100m당 100G</div>
+              <div style="color:#bae6fd;">HP ${Math.round(os.shipHp).toLocaleString()} / ${sst.maxHp.toLocaleString()} · 속도 <b style="color:#6ee7b7;">${sst.speedMps}m/s</b> · 반경 <b style="color:#fde047;">${sst.maxRangeKm}km</b> · 100m당 100G</div>
               <div style="color:#cbd5e1;">동기화 전투력: ⚔️ <b style="color:#fb923c;">${sst.atk.toLocaleString()}</b> · 🛡️ <b style="color:#60a5fa;">${sst.def.toLocaleString()}</b> · ⚡ 스킬 1~5 연동</div>
             </div>
           </div>
@@ -9889,7 +9889,7 @@ export function initMyWorld() {
         const terrainFx = (!flyingDragon && !sailingNow && curDepth === "land") ? map3dCtrl?.getTerrainFeatureAt?.(state.pos.lat, state.pos.lng) : null;
         const roadMult = terrainFx?.speedMult || 1.0;
         const stepM = oceanSailing
-          ? (OCEAN_CONFIG.SHIP_SPEED_MPS * 0.09)
+          ? (calcShipStats(state.player?.oceanState?.shipLevel || 1).speedMps * 0.09)
           : (baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult);
         const ratio = Math.min(1, stepM / d);
         let dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;

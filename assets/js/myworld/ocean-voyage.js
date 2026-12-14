@@ -18,7 +18,8 @@ export const OCEAN_CONFIG = Object.freeze({
   SHIP_DEF_PER_LV: 140,
   SHIP_HP_PER_LV: 7500,
   SHIP_MAX_LEVEL: 20,
-  SHIP_SPEED_MPS: 85, // 전 해양 쾌속 항해 (약 시속 300km 게임 스케일)
+  SHIP_SPEED_MPS: 55,       // Lv.1 기본 항해 속도 (레벨당 +10 m/s 비례 증가 → Lv.20: 245 m/s)
+  SHIP_SPEED_PER_LV: 10,
   UPGRADE_COST_GOLD: (lv) => Math.round(5000 * Math.pow(1.42, Math.max(0, lv - 1))),
   PIRATE_MAP_DROP_CHANCE: { 1: 0.25, 2: 0.38, 3: 0.55, ship: 0.35 },
   COASTAL_PIRATE_SPAWN_COUNT: 1,
@@ -164,6 +165,7 @@ export function calcShipStats(shipLevel = 1, playerStats = null) {
     atk: baseAtk + playerAtk,
     def: baseDef + playerDef,
     maxHp: OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV,
+    speedMps: OCEAN_CONFIG.SHIP_SPEED_MPS + (lv - 1) * OCEAN_CONFIG.SHIP_SPEED_PER_LV,
     maxRangeKm: lv * 10, // Lv.1 = 10km, Lv.2 = 20km, Lv.3 = 30km ...
     goldPer100m: 100,    // 100m당 100골드 소비
     rangeM: OCEAN_CONFIG.CANNON_RANGE_M,
@@ -353,7 +355,7 @@ export function initOceanVoyage(ctx) {
               </div>
               <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${st.stage.desc}</div>
               <div style="font-size:11px;color:#7dd3fc;margin-top:2px;">
-                HP <b>${Math.round(os.shipHp).toLocaleString()} / ${st.maxHp.toLocaleString()}</b> · 항해 반경 <b style="color:#fde047;">${st.maxRangeKm}km</b> · 연료 <b>100m당 100G</b>
+                HP <b>${Math.round(os.shipHp).toLocaleString()} / ${st.maxHp.toLocaleString()}</b> · 속도 <b style="color:#6ee7b7;">${st.speedMps}m/s</b> · 반경 <b style="color:#fde047;">${st.maxRangeKm}km</b> · <b>100m당 100G</b>
               </div>
             </div>
           </div>
@@ -1101,6 +1103,7 @@ export function initOceanVoyage(ctx) {
     hudBar.innerHTML = `
       <span style="font-weight:900;color:#7dd3fc;">${st.stage.icon} ${st.stage.name} Lv.${st.level}</span>
       <span style="color:${cond.color};">${cond.icon} ${cond.pct}%</span>
+      <span>💨 <b style="color:#6ee7b7;">${st.speedMps}m/s</b></span>
       <span>🧭 <b style="color:#fde047;">${distKm}</b>/${st.maxRangeKm}km</span>
       <span>⚔️ ${st.atk.toLocaleString()} · 🛡️ ${st.def.toLocaleString()}</span>
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
