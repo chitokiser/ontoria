@@ -299,7 +299,7 @@ function buildFloorLabyrinth(floorNum, templates) {
     ],
     props: [
       { id: `${fPfx}_portal`, kind: "portal", x: 540, y: 615, r: 38, label: "중도 포기 포털 (자금풀→잭팟)" },
-      { id: `${fPfx}_merchant`, kind: "merchant", x: 255, y: 315, r: 58, label: "어비스 상인 (특별 장비 교환)" }
+      { id: `${fPfx}_merchant`, kind: "merchant", x: 845, y: 370, r: 58, label: "어비스 상인 (특별 장비 교환)" }
     ]
   }));
 
