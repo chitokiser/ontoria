@@ -1117,18 +1117,26 @@ export function initOceanVoyage(ctx) {
   }
 
   let lastSpawnCheckAt = 0;
+  let lastHudSyncAt = 0;
   function tick(dtSec) {
     if (!state.player?.created) return;
     const now = Date.now();
     renderTreasureIslandMarkers();
 
     // 🛡️ 안전 가드: 사망 상태(HP <= 0)이면 즉시 범선 자동 하선!
-    // (항해 중 해안/인접 타일의 임시 LAND 판정으로 범선이 사라지던 버그 제거 — 육지 하선은 '⚓ 하선' 버튼 또는 수도 워프/부활 시에만 실행)
+    // (항해 중 해안/인접 타일의 임시 LAND 판정으로 범선이 사라지던 버그 제거 — 육지 하선은 '🏝️ 하선' 버튼 또는 수도 워프/부활 시에만 실행)
     if (isSailing()) {
       if (state.isDead || (state.player.hp || 0) <= 0) {
         forceDisembark(true);
         return;
       }
+      // 새로고침(F5) 직후나 항해 중에도 하선/대포/조선소 HUD 바가 항상 즉시 보이도록 보장 + 거리(km) 1.5초마다 갱신
+      if (!hudBar || hudBar.style.display === "none" || now - lastHudSyncAt > 1500) {
+        lastHudSyncAt = now;
+        updateOceanHudBar();
+      }
+    } else if (hudBar && hudBar.style.display !== "none") {
+      hudBar.style.display = "none";
     }
 
     const curTk = Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)
