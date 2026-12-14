@@ -1199,11 +1199,11 @@ export function initFrozenAbyss(ctx) {
       }
       const th = floorLab.theme;
       const cx = th.roomW / 2, cy = Math.round(th.roomH * 0.54);
-      let sx = cx, sy = Math.round(th.roomH * 0.78);
-      if (fromDir === "N") { sx = cx; sy = Math.round(th.roomH * 0.24); }
-      else if (fromDir === "S") { sx = cx; sy = Math.round(th.roomH * 0.83); }
-      else if (fromDir === "W") { sx = Math.round(th.roomW * 0.17); sy = cy; }
-      else if (fromDir === "E") { sx = Math.round(th.roomW * 0.83); sy = cy; }
+      let sx = cx, sy = Math.round(th.roomH * 0.73);
+      if (fromDir === "N") { sx = cx; sy = Math.round(th.roomH * 0.32); }
+      else if (fromDir === "S") { sx = cx; sy = Math.round(th.roomH * 0.76); }
+      else if (fromDir === "W") { sx = Math.round(th.roomW * 0.22); sy = cy; }
+      else if (fromDir === "E") { sx = Math.round(th.roomW * 0.78); sy = cy; }
 
       // 방 진입 시 난간 밖이나 내부 구덩이에 놓인 몬스터가 없도록 안전한 석재 바닥으로 자동 보정
       for (const m of currentRoom.monsters) {
@@ -1606,24 +1606,25 @@ export function initFrozenAbyss(ctx) {
   }
 
   // ---------- 7. Collision, Combat, Room Clear & Card Drop ----------
-  // 배경의 바깥 석재 난간 + 중앙 주변 4개 얼음 구덩이 난간 안쪽의 안전한 바닥만 통행 허용
+  // 배경의 바깥 팔각 석재 난간 + 중앙 주변 4개 얼음 구덩이 난간 안쪽의 안전한 바닥만 통행 허용 (발끝 y+12 기준)
   function isWalkable(x, y, r = 16, isMonster = false) {
     if (!floorLab || !currentRoom) return false;
     const th = floorLab.theme;
-    const rx = x / th.roomW, ry = y / th.roomH;
+    const rx = x / th.roomW;
+    const ry = (y + 12) / th.roomH;
 
-    // 1) 동·서·남·북 개방 포털로 이어지는 석재 다리 통로 (유저 전용 통과 허용, 몬스터는 메인 바닥 유지)
+    // 1) 동·서·남·북 개방 포털로 이어지는 좁은 석재 다리 통로 (유저 전용 통과 허용, 몬스터는 메인 바닥 유지)
     let onDoorBridge = false;
     if (!isMonster) {
-      if (currentRoom.doors.N && Math.abs(rx - 0.5) <= 0.058 && ry >= 0.04 && ry <= 0.34) onDoorBridge = true;
-      else if (currentRoom.doors.S && Math.abs(rx - 0.5) <= 0.058 && ry >= 0.80 && ry <= 0.96) onDoorBridge = true;
-      else if (currentRoom.doors.W && Math.abs(ry - 0.54) <= 0.072 && rx >= 0.03 && rx <= 0.22) onDoorBridge = true;
-      else if (currentRoom.doors.E && Math.abs(ry - 0.54) <= 0.072 && rx >= 0.78 && rx <= 0.97) onDoorBridge = true;
+      if (currentRoom.doors.N && Math.abs(rx - 0.5) <= 0.048 && ry >= 0.14 && ry <= 0.36) onDoorBridge = true;
+      else if (currentRoom.doors.S && Math.abs(rx - 0.5) <= 0.048 && ry >= 0.77 && ry <= 0.93) onDoorBridge = true;
+      else if (currentRoom.doors.W && Math.abs(ry - 0.555) <= 0.045 && rx >= 0.06 && rx <= 0.21) onDoorBridge = true;
+      else if (currentRoom.doors.E && Math.abs(ry - 0.555) <= 0.045 && rx >= 0.79 && rx <= 0.94) onDoorBridge = true;
     }
 
     if (!onDoorBridge) {
-      // 2) 바깥 팔각 석재 난간 경계
-      const minX = 0.165, maxX = 0.835, minY = 0.295, maxY = 0.845, bevel = 0.085;
+      // 2) 바깥 팔각 석재 난간 안쪽 경계 (4모서리 대각선 난간 포함)
+      const minX = 0.19, maxX = 0.81, minY = 0.34, maxY = 0.79, bevel = 0.14;
       if (rx < minX || rx > maxX || ry < minY || ry > maxY) return false;
       if ((rx - minX) + (ry - minY) < bevel) return false;
       if ((maxX - rx) + (ry - minY) < bevel) return false;
@@ -1636,8 +1637,8 @@ export function initFrozenAbyss(ctx) {
         [0.365, 0.655], [0.635, 0.655]
       ];
       for (const [px, py] of pits) {
-        const nx = (rx - px) / 0.054;
-        const ny = (ry - py) / 0.058;
+        const nx = (rx - px) / 0.068;
+        const ny = (ry - py) / 0.070;
         if (nx * nx + ny * ny < 1.0) return false;
       }
     }
@@ -1650,8 +1651,8 @@ export function initFrozenAbyss(ctx) {
     if (!floorLab) return { x, y };
     const th = floorLab.theme;
     const candidates = [
-      [0.27, 0.39], [0.73, 0.39], [0.27, 0.74], [0.73, 0.74],
-      [0.50, 0.55], [0.50, 0.35], [0.50, 0.76], [0.24, 0.54], [0.76, 0.54]
+      [0.29, 0.41], [0.71, 0.41], [0.29, 0.71], [0.71, 0.71],
+      [0.50, 0.55], [0.50, 0.37], [0.50, 0.74], [0.25, 0.55], [0.75, 0.55]
     ];
     let best = { x: th.roomW * 0.5, y: th.roomH * 0.55 }, bestD = Infinity;
     for (const [cx, cy] of candidates) {
@@ -1674,10 +1675,10 @@ export function initFrozenAbyss(ctx) {
   function checkDoorwayTransition() {
     if (roomTransitionLock || !currentRoom || !floorLab) return;
     const th = floorLab.theme, cx = th.roomW / 2, cy = Math.round(th.roomH * 0.54);
-    if (currentRoom.doors.N && Math.abs(towerPos.x - cx) < 62 && towerPos.y < Math.round(th.roomH * 0.14)) enterRoom(currentRoom.doors.N, "S", true);
-    else if (currentRoom.doors.S && Math.abs(towerPos.x - cx) < 62 && towerPos.y > Math.round(th.roomH * 0.90)) enterRoom(currentRoom.doors.S, "N", true);
-    else if (currentRoom.doors.W && Math.abs(towerPos.y - cy) < 62 && towerPos.x < Math.round(th.roomW * 0.08)) enterRoom(currentRoom.doors.W, "E", true);
-    else if (currentRoom.doors.E && Math.abs(towerPos.y - cy) < 62 && towerPos.x > Math.round(th.roomW * 0.92)) enterRoom(currentRoom.doors.E, "W", true);
+    if (currentRoom.doors.N && Math.abs(towerPos.x - cx) < 58 && towerPos.y < Math.round(th.roomH * 0.21)) enterRoom(currentRoom.doors.N, "S", true);
+    else if (currentRoom.doors.S && Math.abs(towerPos.x - cx) < 58 && towerPos.y > Math.round(th.roomH * 0.86)) enterRoom(currentRoom.doors.S, "N", true);
+    else if (currentRoom.doors.W && Math.abs(towerPos.y - cy) < 58 && towerPos.x < Math.round(th.roomW * 0.11)) enterRoom(currentRoom.doors.W, "E", true);
+    else if (currentRoom.doors.E && Math.abs(towerPos.y - cy) < 58 && towerPos.x > Math.round(th.roomW * 0.89)) enterRoom(currentRoom.doors.E, "W", true);
   }
 
   function addFloat(x, y, text, color = "#fde047", big = false) {
