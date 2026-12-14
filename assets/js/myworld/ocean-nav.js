@@ -1,5 +1,6 @@
 // ============================================================
 // 🧭 요트 내비게이션 HUD · 풍향/풍속 · 항로선 · 심연 소나 · 오토파일럿 (Ocean Navigation Engine · v0.437)
+import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.439";
 //  - 4대 핵심 구성: 좌표/방위각 · 실시간 풍향/풍속(순풍 +20~40% / 역풍 감속) · 웨이포인트 항로선/ETA · 레이더 스캔 파동
 //  - 범선 레벨 연동 진화:
 //      Lv.1~9   : 기본 나침반 & 해류계 (좌표, 방위, 풍향/풍속, 항구/던전 웨이포인트)
@@ -420,31 +421,35 @@ export function initOceanNav(ctx) {
   }
 
   function getWindRelation(shipHeading = headingDeg) {
+    const pb = getShipPartBonuses(state.player?.oceanState);
     const diff = angleDiffDeg(shipHeading, wind.dirDeg);
     const lvScale = wind.level === 1 ? 0.65 : wind.level === 2 ? 0.85 : 1.0;
     if (diff <= 55) {
-      // 순풍 (뒤에서 밀어주는 바람): +20% ~ +40%
-      const bonus = Math.round((20 + (1 - diff / 55) * 20) * lvScale);
+      // 순풍 (뒤에서 밀어주는 바람): +20% ~ +40% (+ 돛 파츠 보너스)
+      const bonus = Math.round((20 + (1 - diff / 55) * 20) * lvScale) + (pb.tailwindBonusPct || 0);
       return { kind: "tailwind", label: `순풍 +${bonus}%`, mult: 1 + bonus / 100, color: "#4ade80" };
     }
     if (diff <= 120) {
-      // 측풍 (옆바람): +8% ~ +18%
-      const bonus = Math.round((8 + (1 - Math.abs(diff - 85) / 35) * 10) * lvScale);
+      // 측풍 (옆바람): +8% ~ +18% (+ 돛 파츠 절반 보너스)
+      const bonus = Math.round((8 + (1 - Math.abs(diff - 85) / 35) * 10) * lvScale) + Math.round((pb.tailwindBonusPct || 0) * 0.4);
       return { kind: "beam", label: `측풍 +${bonus}%`, mult: 1 + bonus / 100, color: "#38bdf8" };
     }
-    // 역풍 (정면 바람): -10% ~ -25%
-    const pen = Math.round((10 + ((diff - 120) / 60) * 15) * lvScale);
-    return { kind: "headwind", label: `역풍 -${pen}%`, mult: Math.max(0.75, 1 - pen / 100), color: "#fb7185" };
+    // 역풍 (정면 바람): -10% ~ -25% (돛 파츠 역풍 저항 적용)
+    const rawPen = Math.round((10 + ((diff - 120) / 60) * 15) * lvScale);
+    const pen = Math.max(0, Math.round(rawPen * (1 - (pb.headwindResist || 0))));
+    return { kind: "headwind", label: pen > 0 ? `역풍 -${pen}%` : "역풍 무효", mult: Math.max(0.75, 1 - pen / 100), color: pen > 0 ? "#fb7185" : "#6ee7b7" };
   }
 
   function getWindSpeedMult() {
     if (!oceanVoyageApi?.isSailing?.()) return 1.0;
+    const pb = getShipPartBonuses(state.player?.oceanState);
     let mult = getWindRelation(headingDeg).mult;
-    // 위험 해역(소용돌이/빙산/용암 해류) 내부 진입 시 일시 감속
+    // 위험 해역(소용돌이/빙산/용암 해류) 내부 진입 시 일시 감속 (선체 파츠 저항 적용)
     if (Number.isFinite(state.pos?.lat)) {
       for (const hz of hazardZones.values()) {
         if (distMeters(state.pos.lat, state.pos.lng, hz.lat, hz.lng) <= hz.radiusM) {
-          mult *= 0.65;
+          const slow = 0.35 * (1 - (pb.hazardResist || 0));
+          mult *= (1 - slow);
           break;
         }
       }
