@@ -15,7 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.430";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.431";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -4827,6 +4827,10 @@ export function initMyWorld() {
         ${isLake ? `<div style="color:#fca5a5;margin-top:4px;">💧 막혀있는 호수 지형: 무역선 건조 불가 (고깃배만 가능)</div>` : ""}
       `;
       actionsHtml += `
+        ${os?.hasShip && !os.sailing ? `
+        <button class="m-btn" id="harborBoardMyShipBtn" type="button" style="margin-bottom:6px;background:linear-gradient(135deg,#059669,#0d9488);border:1px solid #34d399;color:#ecfdf5;font-weight:900;">
+          ⛵ 내 범선 타기 (정박 위치로 승선 · 워프 불가)
+        </button>` : ""}
         <button class="m-btn" id="openOceanShipyardFromHarborBtn" type="button" style="margin-bottom:6px;background:linear-gradient(135deg,#0284c7,#0369a1);border:1px solid #38bdf8;color:#f0f9ff;">
           ⛵ 대양 탐험 범선 조선소 (제작 💎5,000 · 출항 · 대포 강화)
         </button>
@@ -4885,6 +4889,13 @@ export function initMyWorld() {
     const donateCathedralBtn = $("donateCathedralBtn");
     if (donateCathedralBtn) {
       donateCathedralBtn.onclick = () => donateAtCathedral(s);
+    }
+    const harborBoardMyShipBtn = $("harborBoardMyShipBtn");
+    if (harborBoardMyShipBtn) {
+      harborBoardMyShipBtn.onclick = () => {
+        $("structDetailModal")?.classList.remove("open");
+        oceanVoyageApi?.boardMyShip?.();
+      };
     }
     const openShipyardBtn = $("openOceanShipyardFromHarborBtn");
     if (openShipyardBtn) {
@@ -7670,6 +7681,7 @@ export function initMyWorld() {
             updateMissionBadge();
           }
         } catch (_) {}
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = lat;
         state.pos.lng = lng;
         state.pos.targetLat = null;
@@ -7734,6 +7746,7 @@ export function initMyWorld() {
           }
         } catch (_) {}
         frozenAbyssApi?.clearGateLeash?.();
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = lat;
         state.pos.lng = lng;
         state.pos.targetLat = null;
@@ -7802,6 +7815,7 @@ export function initMyWorld() {
         if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
         const dstLat = cLat - 0.00018;
         const dstLng = cLng;
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = dstLat;
         state.pos.lng = dstLng;
         state.pos.targetLat = null;
@@ -9416,6 +9430,7 @@ export function initMyWorld() {
   // 👑 관리자 전용: 지도 아무 곳이나 우클릭(모바일 길게 누르기)하면 해당 지점으로 즉시 순간이동(워프)!
   function adminInstantWarpTo(lat, lng, label = "") {
     if (!state.isAdmin || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
     state.pos.lat = lat;
     state.pos.lng = lng;
     state.pos.targetLat = null;
@@ -9999,13 +10014,10 @@ export function initMyWorld() {
         if (blockedDeep || flyingDragon || oceanSailing) {
           // 이동 취소 (깊은 물 앞에서 정지) / 드래곤 비행·대양 범선 항해 중에는 기존 소형 배 자동 승선·하선 처리 없음
         } else if (nextDepth === "deep" && !state.player.sailing && playerHasBoat()) {
-          if (state.player?.oceanState?.hasShip && oceanVoyageApi?.boardAndSetSail) {
-            // 대양 범선 보유 유저가 깊은 물 진입 시 정식 대양 범선 항해 모드로 전환 (타일 경계 통과 시 자동 하선 방지!)
+          if (state.player?.oceanState?.hasShip && oceanVoyageApi?.boardMyShip) {
+            // 범선은 워프되지 않음: 바다에 들어가면 범선이 원래 정박해 있던 위치로 자동 승선!
             if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
-            state.player.oceanState.sailing = true;
-            oceanVoyageApi.updateOceanHudBar?.();
-            updatePlayerMarkerInPlace();
-            showBanner("⛵ 대양 범선으로 출항했습니다! 전 해양을 자유롭게 항해할 수 있습니다. (하선은 상단 '⚓ 하선' 버튼)", 4000, "ok");
+            oceanVoyageApi.boardMyShip();
           } else {
             state.player.sailing = true;
             if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
@@ -12629,6 +12641,7 @@ export function initMyWorld() {
         if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
         const dstLat = cLat - 0.00018;
         const dstLng = cLng;
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = dstLat;
         state.pos.lng = dstLng;
         state.pos.targetLat = null;

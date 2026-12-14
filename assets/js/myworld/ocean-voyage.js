@@ -230,6 +230,7 @@ export function initOceanVoyage(ctx) {
   const seaMarkers = new Map(); // id -> L.Marker
   const islandMarkers = new Map(); // mapId -> L.Marker
   let cannonRangeCircle = null;
+  let anchoredShipMarker = null;
   let lastCannonAt = 0;
   let pendingSeaTargetId = null;
   let activeHarborId = null;
@@ -366,7 +367,7 @@ export function initOceanVoyage(ctx) {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${!os.sailing
-              ? `<button type="button" class="m-btn gold" id="osySailBtn" style="flex:1;">🌊 항구에서 출항하기</button>`
+              ? `<button type="button" class="m-btn gold" id="osySailBtn" style="flex:1;">⛵ 내 범선 타기 ${Number.isFinite(os.shipLat) ? "(정박 위치 승선)" : "(항구 첫 출항)"}</button>`
               : `<button type="button" class="m-btn" id="osyDisembarkBtn" style="flex:1;background:linear-gradient(135deg,#059669,#10b981);color:#fff;">🏝️ 현재 육지에 하선하기</button>`}
             ${st.nextCostGold > 0
               ? `<button type="button" class="m-btn" id="osyUpgradeBtn" style="flex:1;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#e0f2fe;" ${canUp ? "" : "disabled"}>⬆️ 범선 Lv.${st.level + 1} 강화 (${st.nextCostGold.toLocaleString()}G)</button>`
@@ -480,34 +481,109 @@ export function initOceanVoyage(ctx) {
     });
   }
 
-  // ---------- 2. 출항 & 하선 (신규 대륙 AI 영지 자동 생성) ----------
-  function boardAndSetSail() {
+  // ---------- 2. 출항 & 정박 & 하선 (범선은 절대 워프되지 않음!) ----------
+  function renderAnchoredShipMarker() {
+    const p = state.player;
+    const os = p ? ensureOceanState(p) : null;
+    const show = Boolean(os?.hasShip && !os.sailing && Number.isFinite(os.shipLat) && Number.isFinite(os.shipLng));
+    if (!show) {
+      if (anchoredShipMarker) {
+        try { map.removeLayer(anchoredShipMarker); } catch (_) {}
+        anchoredShipMarker = null;
+      }
+      return;
+    }
+    const stMeta = getShipStageMeta(os.shipLevel || 1);
+    const shipUrl = getShipSpriteUrl("right", 0, os.shipLevel || 1);
+    const icon = L.divIcon({
+      className: "",
+      html: `
+        <div class="wm-marker" style="cursor:pointer;pointer-events:auto;">
+          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:0.95;" alt="정박 중인 내 범선" />
+          <div class="wm-name-plate" style="border-color:${stMeta.trim};color:#fde047;background:rgba(7,20,38,0.92);">⚓ ${stMeta.icon} 내 범선 Lv.${os.shipLevel || 1} (클릭 승선)</div>
+        </div>
+      `,
+      iconSize: [96, 78],
+      iconAnchor: [48, 54]
+    });
+    if (!anchoredShipMarker) {
+      anchoredShipMarker = L.marker([os.shipLat, os.shipLng], { icon, zIndexOffset: 650 }).addTo(map);
+      anchoredShipMarker.on("click", (ev) => {
+        try { L.DomEvent.stopPropagation(ev); } catch (_) {}
+        boardMyShip();
+      });
+    } else {
+      anchoredShipMarker.setLatLng([os.shipLat, os.shipLng]);
+      anchoredShipMarker.setIcon(icon);
+    }
+  }
+
+  function anchorShipBeforeWarp(silent = false) {
+    const p = state.player;
+    if (!p) return;
+    const os = ensureOceanState(p);
+    if (!os?.sailing) return;
+    if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+      os.shipLat = state.pos.lat;
+      os.shipLng = state.pos.lng;
+    }
+    os.sailing = false;
+    pendingSeaTargetId = null;
+    updateCannonRangeVisual();
+    updateOceanHudBar();
+    renderAnchoredShipMarker();
+    refreshPlayerMarker?.();
+    if (!silent) {
+      showBanner?.("⚓ 범선은 워프되지 않고 현재 바다 위치에 정박했습니다! [⛵ 내 범선 타기] 또는 바다 진입 시 원래 위치의 범선에 승선합니다.", 4800);
+    }
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+
+  function boardMyShip() {
     const p = state.player;
     const os = ensureOceanState(p);
     if (!os?.hasShip) return openShipyardModal();
+    const hasAnchored = Number.isFinite(Number(os.shipLat)) && Number.isFinite(Number(os.shipLng));
     const harbor = getOwnedHarbor();
-    if (!harbor && !os.sailing) return notifyError?.("출항할 ⚓ 항구가 필요합니다.");
+    if (!hasAnchored && !harbor && !os.sailing) return notifyError?.("첫 출항할 ⚓ 항구가 필요합니다.");
+
+    // 범선은 절대 워프되지 않음! 기존 정박 위치가 있으면 유저가 그 범선 위치로 이동해 승선
+    const targetLat = hasAnchored ? Number(os.shipLat) : harbor.lat;
+    const targetLng = hasAnchored ? Number(os.shipLng) : harbor.lng;
+    os.shipLat = targetLat;
+    os.shipLng = targetLng;
     os.sailing = true;
-    os.shipHp = calcShipStats(os.shipLevel).maxHp;
+    if (!hasAnchored) os.shipHp = calcShipStats(os.shipLevel).maxHp;
     p.mounted = false;
     p.dragonMounted = false;
-    if (harbor) {
-      // 반드시 클릭한(또는 가장 가까운) 바로 그 항구 앞바다에서 출항! (다른 영지로 점프 금지)
-      state.pos.lat = harbor.lat;
-      state.pos.lng = harbor.lng;
-      state.pos.targetLat = null;
-      state.pos.targetLng = null;
-    }
+    p.sailing = false;
+    state.pos.lat = targetLat;
+    state.pos.lng = targetLng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+
+    renderAnchoredShipMarker();
     refreshPlayerMarker?.();
     updateCannonRangeVisual();
     updateOceanHudBar();
     spawnOceanMobsAround(state.pos.lat, state.pos.lng);
     try { map.setView([state.pos.lat, state.pos.lng], Math.max(14, Math.min(16, map.getZoom())), { animate: true }); } catch (_) {}
     SFX?.conquer?.();
-    showBanner?.("⛵ 범선 출항! 전 해양을 자유롭게 항해하세요. 사거리 100m 내 해양 몬스터·해적선을 클릭하면 대포를 발사합니다!", 5200, "ok");
+    showBanner?.(
+      hasAnchored
+        ? `⛵ 정박해 있던 내 범선(Lv.${os.shipLevel})에 승선했습니다! (범선은 원래 위치 유지)`
+        : "⛵ 항구에서 첫 출항! 사거리 100m 내 해양 몬스터·해적선을 대포·스킬로 공격하세요!",
+      4800,
+      "ok"
+    );
     updateHUD?.();
     saveLocal?.();
     syncProfileToSupabase?.();
+  }
+
+  function boardAndSetSail() {
+    boardMyShip();
   }
 
   function attemptDisembark() {
@@ -535,10 +611,13 @@ export function initOceanVoyage(ctx) {
       }
     }
 
-    // 2) 하선 완료
+    // 2) 하선 완료 (범선은 하선한 현재 해안 위치에 그대로 정박 유지)
+    os.shipLat = lat;
+    os.shipLng = lng;
     os.sailing = false;
     pendingSeaTargetId = null;
     updateCannonRangeVisual();
+    renderAnchoredShipMarker();
     refreshPlayerMarker?.();
     updateOceanHudBar();
 
@@ -1147,17 +1226,38 @@ export function initOceanVoyage(ctx) {
     // 🛡️ 안전 가드: 사망 상태(HP <= 0)이면 즉시 범선 자동 하선!
     // (항해 중 해안/인접 타일의 임시 LAND 판정으로 범선이 사라지던 버그 제거 — 육지 하선은 '🏝️ 하선' 버튼 또는 수도 워프/부활 시에만 실행)
     if (isSailing()) {
+      const osNow = ensureOceanState(state.player);
       if (state.isDead || (state.player.hp || 0) <= 0) {
         forceDisembark(true);
         return;
+      }
+      // 🛡️ 워프 감지 가드: 수도/영지/GPS/던전 등으로 순간이동(350m 이상 점프) 시 범선은 절대 따라오지 않고 원래 위치에 정박!
+      if (Number.isFinite(osNow.shipLat) && Number.isFinite(osNow.shipLng) && Number.isFinite(state.pos?.lat)) {
+        const jumpM = distMeters(state.pos.lat, state.pos.lng, osNow.shipLat, osNow.shipLng);
+        if (jumpM > 350) {
+          osNow.sailing = false;
+          pendingSeaTargetId = null;
+          updateCannonRangeVisual();
+          updateOceanHudBar();
+          renderAnchoredShipMarker();
+          refreshPlayerMarker?.();
+          showBanner?.("⚓ 범선은 워프되지 않고 원래 바다 위치에 정박했습니다! 바다에 들어가거나 [⛵ 내 범선 타기]로 승선하세요.", 4800);
+          saveLocal?.();
+          return;
+        }
+      }
+      if (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)) {
+        osNow.shipLat = state.pos.lat;
+        osNow.shipLng = state.pos.lng;
       }
       // 새로고침(F5) 직후나 항해 중에도 하선/대포/조선소 HUD 바가 항상 즉시 보이도록 보장 + 거리(km) 1.5초마다 갱신
       if (!hudBar || hudBar.style.display === "none" || now - lastHudSyncAt > 1500) {
         lastHudSyncAt = now;
         updateOceanHudBar();
       }
-    } else if (hudBar && hudBar.style.display !== "none") {
-      hudBar.style.display = "none";
+    } else {
+      if (hudBar && hudBar.style.display !== "none") hudBar.style.display = "none";
+      renderAnchoredShipMarker();
     }
 
     const curTk = Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)
@@ -1225,6 +1325,8 @@ export function initOceanVoyage(ctx) {
   return {
     openShipyardModal,
     boardAndSetSail,
+    boardMyShip,
+    anchorShipBeforeWarp,
     attemptDisembark,
     forceDisembark,
     isSailing,
