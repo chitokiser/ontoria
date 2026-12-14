@@ -717,6 +717,11 @@ export function initOceanNav(ctx) {
   function collectPois() {
     const tier = getNavTierMeta(getShipLevel()).tier;
     const list = [];
+    // 🏆 활성 글로벌 해상 돌발 이벤트 보스 (항상 최상단 레이더 핑!)
+    const evBoss = window.__mwGetActiveSeaEvent?.();
+    if (evBoss && Number.isFinite(evBoss.lat)) {
+      list.push({ id: `ev_${evBoss.id}`, name: `🏆 ${evBoss.name}`, icon: evBoss.icon, kind: "sea_event", lat: evBoss.lat, lng: evBoss.lng, color: evBoss.color || "#facc15" });
+    }
     // 내 항구들 (항상 표시)
     const harbors = (state.structures || []).filter((s) => s && s.type === "HARBOR" && s.ownerId === state.userId);
     harbors.forEach((h, idx) => {

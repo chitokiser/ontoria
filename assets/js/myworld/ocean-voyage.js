@@ -946,6 +946,7 @@ export function initOceanVoyage(ctx) {
         hits++;
       }
     }
+    if (window.__mwAttackSeaEventBoss?.(effMult * sScale, sk.name || "⚡")) hits++;
     return hits > 0;
   }
 
@@ -953,7 +954,7 @@ export function initOceanVoyage(ctx) {
     if (!m || m.dead || !isSailing()) return;
     const os = ensureOceanState(state.player);
     const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
-    const st = calcShipStats(os.shipLevel, pStats);
+    const st = calcShipStats(os.shipLevel, pStats, os);
     const now = Date.now();
     if (now - lastCannonAt < st.reloadMs) return;
 
@@ -1224,8 +1225,9 @@ export function initOceanVoyage(ctx) {
         const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
         if (d < bestD) { bestD = d; best = m; }
       }
-      if (best) fireShipCannonAt(best);
-      else showBanner?.(`💣 사거리 ${st.rangeM}m 이내에 해양 몬스터·해적선이 없습니다.`, 2200);
+      if (best) { fireShipCannonAt(best); return; }
+      if (window.__mwAttackSeaEventBoss?.(1.0)) return;
+      showBanner?.(`💣 사거리 ${st.rangeM}m 이내에 해양 몬스터·해적선·이벤트 보스가 없습니다.`, 2200);
     };
     hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => attemptDisembark();
     hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();

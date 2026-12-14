@@ -618,3 +618,25 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-10 | `v0.351` | ⚔️ T2 홉고블린 투사 전투 애니메이션 | 기존 `openmmo/hobgoblin/` 스프라이트는 정지 렌더 1장을 기울인 것이라 공격 동작이 없었음. 원본 3D 모델(OpenMMO, Hugging Face 보관 · PolyForm 비상업 라이선스)은 받을 수 없어 `tools/monster-gen`에 `hobgoblin()`(민머리·뾰족귀·엄니, 검붉은 판금 갑옷, 이 빠진 철검)을 새로 만들고 Blender로 idle·walk·attack·hit·death 27프레임 렌더. **공격:** 검을 머리 위로 크게 들어 올렸다가 한 걸음 내디디며 내려찍고, 내려찍는 2프레임에 칼바람 궤적 표시. `MONSTER_TEMPLATES.hobgoblin.path` → `q3d/hobgoblin/` (클럽 홉고블린 무사도 같은 스프라이트 사용) | `assets/images/worldmap/monsters/q3d/hobgoblin/*`, `assets/js/myworld/territory-engine.js`, `tools/monster-gen/monsters.py`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-10 | `v0.353` | 🌃 기본 지도 = 3D 다크 RPG 맵 | 기본 구글맵(3D 끔)에서는 건물 데이터가 없어 캐릭터·몬스터가 건물에 끼는 현상이 잦았음. 3D 맵 기본값을 `"auto"`(현지 낮/밤 자동) → **`"dark"`(🌃 3D 다크 RPG 고정)** 으로 변경. 저장 키를 `onetoria_myworld_map3d_v2` → **`_v3`** 로 올리고 v2 값은 삭제해, 예전에 구글맵(`off`)이나 다른 모드로 저장된 유저도 한 번 새 기본값으로 시작. 이후 🏙️ 버튼(다크 → 구글맵 → 자동 → 주간 → 다크)이나 지도 전환 버튼으로 고른 값은 v3 키에 저장되어 유지 | `assets/js/myworld/map-3d-layer.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
+| 2026-12-14 | `v0.431` | ⚓ 범선 워프 완전 차단 · 원위치 정박 & `⛵ 내 범선 타기` | 수도·영지·던전·창고·관리자 워프 시 범선은 절대 워프되지 않고 마지막 해상 좌표(`os.shipLat/Lng`)에 정박 유지 + 정박 마커 클릭/항구/조선소 `⛵ 내 범선 타기` 및 바다 진입 시 원위치 자동 승선 | `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.432` | 🏝️ 신규 섬 하선 시 AI 영지·캐슬 보호 | `isOceanNewContinent` 플래그 및 `pickDryCastlePoint()`로 신규 섬 AI 영지·캐슬이 고아 AI 정리/SEA 오판으로 삭제되지 않도록 보호 | `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.433` | ⛵ 유저 계정당 대양 범선 1척 한정 하드 가드 | `craftBtn.onclick` 중복 제작 차단 + 조선소 UI `(계정당 1척 한정)` 명시 | `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.434` | 🌐 멀티플레이어 타 유저 범선 4단계 진화 외형 렌더링 | `syncLiveMultiplayerPresence`에 `ocean_state:extra_state->oceanState` 조회 추가 + `renderOtherPlayers()`에서 해상 항해 타 유저를 레벨별 4단계 범선 스프라이트로 표시 | `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.435` | 🧭 범선 레벨별 항해 거리 3배 상향 (`Lv × 30km`) | `maxRangeKm` 및 `checkRangeAllowed()`를 레벨당 10km → **30km**로 3배 확장 | `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.436` | 🐛 Lv.20 고속 범선 워프 오감지 수정 | `ocean-voyage.js` 워프 감지 임계치를 고정 `350m`에서 선박 속도·프레임 간격 비례(`Math.max(1200, speedMps * dt * 3.5)`)로 개선 | `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.437`~`v0.438` | 🧭 요트 내비게이션 HUD · 풍향/풍속 · 항로선 · 심연 소나 · 오토파일럿 (`ocean-nav.js`) | 신규 `ocean-nav.js` 모듈 추가: ① `[X, Y]` 좌표·방위각·좌표 공유 ② 실시간 풍향/풍속(`순풍 +20~40%` / `역풍 -10~25%` 실제 속도 연동 + 바다 바람결 파티클) ③ 웨이포인트 항로선·ETA·`Tab` 반투명 대형 해도 ④ 범선 Lv.1~35 연동 4단계 진화(나침반 → 레이더/태킹 항로 → 심연 소나 난파선·위험해역 → Lv.30+ 오토파일럿·북마크). 하단 범선 바 `🗺️ 해도` 버튼 추가 | `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.439` | 🚢 대항해 해상 무역(최대 5배 수익) & 🔧 범선 4부위 파츠 공방 (`ocean-trade-parts.js`) | 신규 `ocean-trade-parts.js` 모듈 추가: ① 6대 지역 특산물·10분 실시간 시세·NPC 자유 무역항 6곳·거리 비례 최대 5배 매각 수익 ② 해양 재료 3종(크라켄 촉수·용연향·해적 금화)으로 돛·대포·선수상·선체 T1~T3 제작·장착(풍향/역풍·ATK/사거리·적재량·위험해역 저항 즉시 반영) | `assets/js/myworld/ocean-trade-parts.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html` |
+| 2026-12-14 | `v0.440` | 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (`ocean-events.js`) | 신규 `ocean-events.js` 모듈 추가: 20분 결정론적 글로벌 사이클(15분 출현/5분 휴식)로 황금 유령선·대왕 크라켄 보스 출현 → 요트 레이더 핑·상단 추적 티커·좌표 공유·대포/스킬 전투·대량 골드/마정석/재료 보상 | `assets/js/myworld/ocean-events.js`, `assets/js/myworld/ocean-nav.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+
+---
+
+## ⛵ 해양 콘텐츠 모듈 아키텍처 (Ocean Systems · v0.437~v0.440)
+
+향후 해양 콘텐츠 확장 시 아래 4개 모듈로 책임이 분리되어 있습니다.
+
+| 모듈 | 역할 | 주요 상태 / 저장 위치 |
+|---|---|---|
+| `assets/js/myworld/ocean-voyage.js` | 범선 제작(계정당 1척, 💎5,000)·Lv.1~35 강화·4단계 외형 진화·해양 몬스터/해적선·보물섬·비워프 정박(`anchorShipBeforeWarp`, `boardMyShip`) | `state.player.oceanState` (`extra_state.oceanState`) |
+| `assets/js/myworld/ocean-nav.js` | 요트 내비게이션 레이더 HUD, 풍향/풍속 물리(`getWindSpeedMult`), 웨이포인트 항로선/ETA, `Tab` 대형 해도, Lv.1~30+ 4단계 진화(소나 난파선/위험해역·오토파일럿·북마크) | `os.bookmarks`, `os.navTutorialSeen` |
+| `assets/js/myworld/ocean-trade-parts.js` | 대항해 해상 무역(NPC 자유 무역항 6곳, 거리 비례 최대 5배 차익) & 범선 4부위(돛/대포/선수상/선체) 파츠 제작·장착(`getShipPartBonuses`) | `os.ownedParts`, `os.equippedParts`, `os.cargo` |
+| `assets/js/myworld/ocean-events.js` | 20분 주기 글로벌 해상 돌발 보스(황금 유령선·심연의 대왕 크라켄), 레이더 핑 연동, 상단 추적 티커, 대포/스킬 교전 및 토벌 보상 | `os.clearedSeaEventBucket` |
