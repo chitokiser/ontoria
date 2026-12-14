@@ -27,6 +27,7 @@ export const OCEAN_CONFIG = Object.freeze({
   PIRATE_MAP_DROP_CHANCE: { 1: 0.25, 2: 0.38, 3: 0.55, ship: 0.35 },
   COASTAL_PIRATE_SPAWN_COUNT: 1,
   SEA_MOB_MAX_PER_TILE: 1,
+  SEA_MOB_TILE_SPAWN_CHANCE: 0.10, // 바다 타일당 10% 확률(기존 대비 1/10 희귀 출현)
   OCEAN_IMG_ROOT: "../assets/images/worldmap/ocean/",
   BOAT_IMG_ROOT: "../assets/images/worldmap/boat/"
 });
@@ -704,9 +705,21 @@ export function initOceanVoyage(ctx) {
     return 1 + Math.floor(Math.random() * 3);                // T1~T3 일반 (45%)
   }
 
+  const seaTileRollCache = new Map(); // tileKey -> { rolledAt, allow } (타일당 3분 1회 10% 판정)
+
   function spawnOceanMobsForTile(tileKey, bounds, isCoastal = false) {
     const existingCount = [...seaMobs.values()].filter((m) => !m.dead && m.tileKey === tileKey).length;
     if (existingCount >= OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE) return;
+
+    // 🌊 희귀 출현 판정: 타일당 10% 확률(기존 대비 1/10), 3분간 동일 타일 재추첨 방지
+    const now = Date.now();
+    let rec = seaTileRollCache.get(tileKey);
+    if (!rec || now - rec.rolledAt > 180000) {
+      rec = { rolledAt: now, allow: Math.random() < (OCEAN_CONFIG.SEA_MOB_TILE_SPAWN_CHANCE ?? 0.10) };
+      seaTileRollCache.set(tileKey, rec);
+      if (seaTileRollCache.size > 300) seaTileRollCache.clear();
+    }
+    if (!rec.allow) return;
 
     const speciesKeys = ["kraken", "whale", "pirate_ship"];
     for (let i = existingCount; i < OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE; i++) {
