@@ -1210,6 +1210,7 @@ export function initOceanVoyage(ctx) {
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
       <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
       <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
+      <button type="button" class="m-mini" id="ovHudChartBtn" style="min-height:28px;padding:0 8px;border-color:#facc15;color:#fef08a;">🗺️ 해도</button>
     `;
     hudBar.querySelector("#ovHudFireBtn").onclick = () => {
       let best = null, bestD = OCEAN_CONFIG.CANNON_RANGE_M + 1;
@@ -1223,6 +1224,7 @@ export function initOceanVoyage(ctx) {
     };
     hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => attemptDisembark();
     hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();
+    hudBar.querySelector("#ovHudChartBtn").onclick = () => window.__mwToggleSeaChart?.();
   }
 
   function forceDisembark(silent = true) {
