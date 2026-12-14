@@ -9,6 +9,8 @@
   if (window.OnetoriaWebTutorial) return;
 
   const STORAGE_KEY = "onetoria_web_tutorial_done_v1";
+  const ONUT_ADDED_KEY = "onetoria_onut_token_added_v1";
+  const ONUT_TOKEN_ADDR = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
   const OPBNB_PARAMS = {
     chainId: "0xcc",
     chainName: "opBNB Mainnet",
@@ -74,8 +76,41 @@
       }
     },
     {
+      id: "add_onut",
+      short: "2. ONUT 토큰 추가",
+      icon: "🪙",
+      title: "미션 · 지갑에 ONUT 토큰 추가하기",
+      summary: "지갑에 ONUT 토큰 컨트랙트를 등록해 두면 마정석 브리지 수령·스테이킹·배당 잔액을 지갑에서 바로 확인할 수 있습니다.",
+      renderBody: () => {
+        let added = false;
+        try { added = localStorage.getItem(ONUT_ADDED_KEY) === "1"; } catch {}
+        return `
+          ${added
+            ? `<div class="wt-status ok">✅ 지갑에 ONUT 토큰 추가 미션을 완료했습니다!</div>`
+            : `<div class="wt-status warn">🎯 미션 진행 중 · 아래 버튼으로 opBNB 지갑에 ONUT 토큰을 추가해 주세요.</div>`}
+          <div class="wt-box">
+            <h4>① ONUT 토큰 컨트랙트 정보 (opBNB Mainnet)</h4>
+            <ul class="wt-list">
+              <li>네트워크: <b>opBNB Mainnet</b> (Chain ID: <code>204</code>)</li>
+              <li>컨트랙트 주소: <code>${ONUT_TOKEN_ADDR}</code></li>
+              <li>토큰 심볼: <b>ONUT</b> · 소수점(Decimals): <b>0</b> (정수 토큰)</li>
+            </ul>
+            <div class="wt-actions-inline">
+              <button type="button" class="wt-btn gold" id="wtAddOnutBtn">🪙 1클릭 지갑에 ONUT 토큰 추가</button>
+              <button type="button" class="wt-btn cyan" id="wtCopyOnutAddrBtn">📋 컨트랙트 주소 복사</button>
+            </div>
+            <div id="wtAddOnutMsg" class="wt-inline-msg"></div>
+          </div>
+          <div class="wt-box">
+            <h4>② 수동 추가 방법 (모바일 지갑 등에서 버튼이 안 열릴 때)</h4>
+            <p class="wt-note">지갑 앱 → 네트워크를 <b>opBNB</b>로 선택 → <b>토큰 가져오기(Import Token)</b> → 위 컨트랙트 주소 <code>${ONUT_TOKEN_ADDR}</code> 붙여넣기 → 심볼 <b>ONUT</b>, 소수점 <b>0</b> 확인 후 추가!</p>
+          </div>
+        `;
+      }
+    },
+    {
       id: "stone_to_onut",
-      short: "2. 마정석→ONUT",
+      short: "3. 마정석→ONUT",
       icon: "📤",
       title: "마정석 → 마정석 포인트 → ONUT 토큰 변경",
       summary: "게임 데이터 충돌을 원천 방지하기 위해 안전한 2단계 분리 교환 방식을 사용합니다.",
@@ -109,7 +144,7 @@
     },
     {
       id: "onut_to_stone",
-      short: "3. ONUT→마정석",
+      short: "4. ONUT→마정석",
       icon: "📥",
       title: "ONUT 토큰 → 마정석 포인트 → 마정석 충전",
       summary: "지갑의 ONUT 토큰을 게임 내 마정석으로 가져올 때도 동일한 2단계 안전 구조를 따릅니다.",
@@ -143,7 +178,7 @@
     },
     {
       id: "staking",
-      short: "4. 스테이킹",
+      short: "5. 스테이킹",
       icon: "🔒",
       title: "ONUT 토큰 스테이킹 & 주간 USDT 배당",
       summary: "ONUT Bank에 토큰을 스테이킹하면 주간 USDT 배당, DAO 투표권, 커뮤니티 참여 자격을 동시에 얻습니다.",
@@ -170,7 +205,7 @@
     },
     {
       id: "dao_community",
-      short: "5. DAO·커뮤니티",
+      short: "6. DAO·커뮤니티",
       icon: "🏛️",
       title: "DAO 거버넌스 투표 & 커뮤니티 참여",
       summary: "ONUT 스테이커는 가스비 0원의 지갑 서명만으로 ONETORIA의 정책과 게임 업데이트 방향을 직접 결정합니다.",
@@ -396,6 +431,72 @@
             msgEl.style.color = "#fda4af";
             msgEl.textContent = err?.message || "지갑 연결/네트워크 전환이 취소되었습니다.";
           }
+        }
+      });
+    }
+
+    // Wire Step 2: Add ONUT token (wallet_watchAsset) & copy contract address
+    const addOnutBtn = bodyEl.querySelector("#wtAddOnutBtn");
+    if (addOnutBtn) {
+      addOnutBtn.addEventListener("click", async () => {
+        const msgEl = bodyEl.querySelector("#wtAddOnutMsg");
+        const provider = window.OnetoriaWallet?.provider || window.ethereum;
+        if (!provider) {
+          if (msgEl) {
+            msgEl.style.color = "#fda4af";
+            msgEl.textContent = "설치된 웹3 지갑이 감지되지 않았습니다. 1단계에서 MetaMask 또는 Rabby를 먼저 설치해 주세요.";
+          }
+          return;
+        }
+        try {
+          if (msgEl) { msgEl.style.color = "#fde68a"; msgEl.textContent = "opBNB 네트워크 확인 및 ONUT 토큰 등록 팝업 요청 중…"; }
+          if (window.OnetoriaWallet?.connect) await window.OnetoriaWallet.connect();
+          else await provider.request({ method: "eth_requestAccounts" });
+          try {
+            await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
+          } catch (swErr) {
+            if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
+              await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
+            }
+          }
+          const added = await provider.request({
+            method: "wallet_watchAsset",
+            params: {
+              type: "ERC20",
+              options: {
+                address: ONUT_TOKEN_ADDR,
+                symbol: "ONUT",
+                decimals: 0,
+                image: "https://onetoria.netlify.app/assets/icons/icon-192.png"
+              }
+            }
+          });
+          if (added !== false) {
+            try { localStorage.setItem(ONUT_ADDED_KEY, "1"); } catch {}
+            doneSteps.add("add_onut");
+            saveDoneSet(doneSteps);
+            updateFabBadge();
+            window.dispatchEvent(new CustomEvent("onetoria:onutAdded"));
+            if (msgEl) { msgEl.style.color = "#6ee7b7"; msgEl.textContent = "✅ 지갑에 ONUT 토큰(0x35F5…e07B)이 성공적으로 추가되었습니다!"; }
+            setTimeout(renderStep, 600);
+          }
+        } catch (err) {
+          if (msgEl) {
+            msgEl.style.color = "#fda4af";
+            msgEl.textContent = err?.message || "ONUT 토큰 추가가 취소되었습니다.";
+          }
+        }
+      });
+    }
+    const copyOnutBtn = bodyEl.querySelector("#wtCopyOnutAddrBtn");
+    if (copyOnutBtn) {
+      copyOnutBtn.addEventListener("click", async () => {
+        const msgEl = bodyEl.querySelector("#wtAddOnutMsg");
+        try {
+          await navigator.clipboard.writeText(ONUT_TOKEN_ADDR);
+          if (msgEl) { msgEl.style.color = "#6ee7b7"; msgEl.textContent = `📋 복사 완료: ${ONUT_TOKEN_ADDR}`; }
+        } catch {
+          if (msgEl) { msgEl.style.color = "#fde68a"; msgEl.textContent = `컨트랙트 주소: ${ONUT_TOKEN_ADDR}`; }
         }
       });
     }

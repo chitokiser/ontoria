@@ -2,7 +2,7 @@
 //   웹 버전은 마이월드 게임 버전과 별도로 관리합니다 (v0.05부터 분리 관리).
 //   버전 업데이트 시 아래 WEB_VERSION 1곳만 올리면 모든 웹 페이지 상단 좌측에 자동 반영됩니다.
 (() => {
-  const WEB_VERSION = "v0.09";
+  const WEB_VERSION = "v0.10";
   window.ONETORIA_WEB_VERSION = WEB_VERSION;
 
   if (/\/games\//.test(location.pathname)) return;

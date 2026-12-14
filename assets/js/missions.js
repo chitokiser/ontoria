@@ -164,16 +164,27 @@ export async function mountStartGuide(container) {
   if (!container) return;
   const pol = await loadEconomyPolicy();
 
+  const ONUT_TOKEN_ADDR = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
+  const ONUT_ADDED_KEY = "onetoria_onut_token_added_v1";
+  const OPBNB_PARAMS = {
+    chainId: "0xcc",
+    chainName: "opBNB Mainnet",
+    nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+    rpcUrls: ["https://opbnb-mainnet-rpc.bnbchain.org"],
+    blockExplorerUrls: ["https://opbnbscan.com"]
+  };
+
   const steps = [
     { key: "signup", icon: "👤", title: "회원가입 · 로그인", desc: `구글 또는 이메일로 가입하면 즉시 ${pol.fmt(pol.signup_gp_bonus)} GP 지급`, cta: "로그인 / 가입", action: "login" },
     { key: "referral", icon: "🤝", title: "추천인 확인으로 가입 완료", desc: `추천인 코드 입력(없으면 기본 추천인 자동 연결 · 추천인 +${pol.fmt(pol.referral_exp_bonus)} EXP + ${pol.fmt(pol.referral_gp_bonus)} GP)`, cta: "가입 완료하기", href: "./mypage.html" },
     { key: "app", icon: "📲", title: "앱 설치 & 미션 알림 켜기", desc: "홈 화면에 설치하고 매일 09:00 · 20:00 미션 알림 받기", cta: "앱 설치", action: "install" },
+    { key: "addOnut", icon: "🪙", title: "지갑에 ONUT 토큰 추가하기", desc: `opBNB 지갑에 ONUT(${ONUT_TOKEN_ADDR.slice(0, 8)}…${ONUT_TOKEN_ADDR.slice(-6)}) 토큰을 1클릭 등록`, cta: "🪙 토큰 추가", action: "addOnut" },
     { key: "play", icon: "🎮", title: "첫 보상 게임 플레이", desc: "17종 게임 중 하나를 골라 유료 보상 모드로 1판", cta: "게임하러 가기", href: "./games.html" },
     { key: "mission", icon: "🎯", title: "오늘의 미션 보상 받기", desc: "출석 · 게임 · 대회 · 교환 미션으로 매일 GP · EXP 적립", cta: "미션 보기", href: "./mypage.html#dailyMissionCard" },
     { key: "cashout", icon: "🗺️", title: "마이월드 골드 ↔ GP 전환", desc: "마이월드에서 모은 골드를 GP로 1:1 전환 (GP가 더 필요하면 금고에서 USDT로 충전)", cta: "전환하러 가기", href: "./mypage.html#myworldGoldCard" }
   ];
 
-  const done = { signup: false, referral: false, app: false, play: false, mission: false, cashout: false };
+  const done = { signup: false, referral: false, app: false, addOnut: false, play: false, mission: false, cashout: false };
 
   const render = () => {
     const firstTodo = steps.findIndex((s) => !done[s.key]);
@@ -204,7 +215,7 @@ export async function mountStartGuide(container) {
       </ol>`;
 
     container.querySelectorAll("[data-sg-action]").forEach((b) => {
-      b.addEventListener("click", () => {
+      b.addEventListener("click", async () => {
         if (b.dataset.sgAction === "login") {
           const btn = document.getElementById("authOpenBtn");
           if (btn) btn.click();
@@ -214,6 +225,45 @@ export async function mountStartGuide(container) {
           if (!pwa) return;
           if (pwa.state.installed) pwa.enablePush();
           else pwa.install();
+        } else if (b.dataset.sgAction === "addOnut") {
+          const provider = window.OnetoriaWallet?.provider || window.ethereum;
+          if (!provider) {
+            toast("🦊 웹3 지갑이 감지되지 않았습니다. 지갑 설치 안내를 열어드릴게요.");
+            window.OnetoriaWebTutorial?.open?.("add_onut");
+            return;
+          }
+          try {
+            if (window.OnetoriaWallet?.connect) await window.OnetoriaWallet.connect();
+            else await provider.request({ method: "eth_requestAccounts" });
+            try {
+              await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: OPBNB_PARAMS.chainId }] });
+            } catch (swErr) {
+              if (swErr?.code === 4902 || /unrecognized chain|not added/i.test(String(swErr?.message || ""))) {
+                await provider.request({ method: "wallet_addEthereumChain", params: [OPBNB_PARAMS] });
+              }
+            }
+            const added = await provider.request({
+              method: "wallet_watchAsset",
+              params: {
+                type: "ERC20",
+                options: {
+                  address: ONUT_TOKEN_ADDR,
+                  symbol: "ONUT",
+                  decimals: 0,
+                  image: "https://onetoria.netlify.app/assets/icons/icon-192.png"
+                }
+              }
+            });
+            if (added !== false) {
+              try { localStorage.setItem(ONUT_ADDED_KEY, "1"); } catch {}
+              done.addOnut = true;
+              toast("✅ 지갑에 ONUT 토큰(0x35F5…e07B) 추가 미션 완료!");
+              render();
+              window.dispatchEvent(new CustomEvent("onetoria:onutAdded"));
+            }
+          } catch (err) {
+            toast(`❌ ${err?.message || "ONUT 토큰 추가가 취소되었습니다."}`);
+          }
         }
       });
     });
@@ -246,11 +296,13 @@ export async function mountStartGuide(container) {
     } else {
       done.referral = done.play = done.mission = done.cashout = false;
     }
+    try { done.addOnut = localStorage.getItem(ONUT_ADDED_KEY) === "1"; } catch { done.addOnut = false; }
     refreshPwa();
     render();
   }
 
   window.addEventListener("onetoria:pwa", () => { refreshPwa(); render(); });
+  window.addEventListener("onetoria:onutAdded", () => { done.addOnut = true; render(); });
   window.addEventListener("onetoria:missions", () => load());
   supabase?.auth.onAuthStateChange((evt) => {
     if (evt === "SIGNED_IN" || evt === "SIGNED_OUT") load();
