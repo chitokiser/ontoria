@@ -1568,7 +1568,7 @@ export function initMyWorld() {
         .gte("updated_at", cutoff)
         .not("last_lat", "is", null)
         .limit(40);
-      let { data: others, error: othersErr } = await othersQuery("user_id, char_name, char_class, gender, level, hp, max_hp, last_lat, last_lng, is_mounted, dragon_mounted:extra_state->dragonMounted, updated_at");
+      let { data: others, error: othersErr } = await othersQuery("user_id, char_name, char_class, gender, level, hp, max_hp, last_lat, last_lng, is_mounted, dragon_mounted:extra_state->dragonMounted, ocean_state:extra_state->oceanState, updated_at");
       if (othersErr) ({ data: others } = await othersQuery("user_id, char_name, level, hp, max_hp, last_lat, last_lng, is_mounted, updated_at"));
 
       if (Array.isArray(others)) mergeOtherPlayersList(others);
@@ -1597,6 +1597,15 @@ export function initMyWorld() {
       const opDir = op.rideDir || (op.flip ? "left" : "right");
       const opLook = { charClass: op.char_class || "valkyrie_knight", gender: op.gender || "female" };
       const opDragon = op.dragon_mounted === true || op.dragon_mounted === "true";
+      const opOcean = (op.ocean_state && typeof op.ocean_state === "object") ? op.ocean_state : null;
+      const opSailing = !opDragon && Boolean(
+        (opOcean?.hasShip && opOcean?.sailing)
+        || (opOcean?.hasShip && map3dCtrl?.isPointOnWater?.(lat, lng) === true)
+      );
+      const opShipLv = Math.max(1, Number(opOcean?.shipLevel || 1));
+      const opShipMeta = opSailing ? getShipStageMeta(opShipLv) : null;
+      const opShipUrl = opSailing ? getShipSpriteUrl(opDir, animTick, opShipLv) : null;
+      const opShipFlip = opSailing && (opDir === "left" || op.flip) && opDir !== "up" && opDir !== "down" ? "transform:scaleX(-1);" : "";
       // v0.175: 상대 캐릭터를 그 사람의 직업·성별 외형으로 표시 (예전에는 모두 발키리 스프라이트)
       const opDir8 = rideDir8(op.rideDir8, opDir, op.flip);
       const riderUrl = op.is_mounted ? getRiderFrameUrl(opLook, opDir8, isMoving, animTick) : null;
@@ -1619,13 +1628,19 @@ export function initMyWorld() {
           <div class="wm-name-plate boss">🐉 ${opChamp ? opChamp.title + " " : ""}${op.char_name} LV.${op.level || 1}</div>
         </div>` : "";
       const opDead = Number(op.hp ?? 1) <= 0;
-      const opInClubDance = !opDead && !opDragon && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
+      const shipHtml = (!opDead && opSailing) ? `
+        <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
+          <div class="wm-hp-bar" style="width:54px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
+          <img class="wm-sprite-img" src="${opShipUrl}" style="width:72px;height:68px;${opShipFlip}filter:drop-shadow(0 0 12px ${opShipMeta.aura});" alt="${op.char_name} 범선" />
+          <div class="wm-name-plate boss" style="border-color:#38bdf8;color:#e0f2fe;">${opShipMeta.icon} Lv.${opShipLv} ${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : ""}${op.char_name}</div>
+        </div>` : "";
+      const opInClubDance = !opDead && !opDragon && !opSailing && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
       const html = opDead ? `
         <div class="wm-marker" style="opacity:0.58;pointer-events:none;">
           <img class="wm-sprite-img" src="${footUrl || imgUrl}" style="width:42px;height:42px;transform:rotate(90deg);filter:grayscale(0.85) drop-shadow(0 0 6px #94a3b8);" alt="${op.char_name}" />
           <div class="wm-name-plate" style="border-color:#64748b;color:#cbd5e1;">💀 ${op.char_name} (전사)</div>
         </div>
-      ` : (dragonHtml || (opInClubDance ? `
+      ` : (dragonHtml || shipHtml || (opInClubDance ? `
         <div class="wm-marker nc-club-dance${opChamp ? ` champ champ-r${opChamp.rank}` : ""}">
           <div class="wm-hp-bar" style="width:48px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
           <img class="wm-sprite-img" src="/assets/images/worldmap/characters/valkyrie/club_dancer.png" style="width:52px;height:52px;object-fit:contain;${op.flip ? "transform:scaleX(-1);" : ""}filter:drop-shadow(0 0 8px rgba(232,121,249,0.9));" alt="${op.char_name}" />
@@ -1640,7 +1655,9 @@ export function initMyWorld() {
       `));
       const icon = opDragon
         ? L.divIcon({ className: "", html, iconSize: [104, 92], iconAnchor: [52, 72] })
-        : L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
+        : (!opDead && opSailing)
+          ? L.divIcon({ className: "", html, iconSize: [88, 86], iconAnchor: [44, 62] })
+          : L.divIcon({ className: "", html, iconSize: [76, 66], iconAnchor: [38, 50] });
       const existing = otherPlayerMarkers.get(op.user_id);
       if (existing) {
         existing.setLatLng([lat, lng]);
