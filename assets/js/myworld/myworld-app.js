@@ -7915,7 +7915,7 @@ export function initMyWorld() {
       useGreenPotion: () => $("slotGreen")?.click(),
       useMpPotion: () => useMpPotion(),
       canMountHorse: () => Boolean(state.player?.hasHorseReins && !state.player.mounted && !state.player.dragonMounted
-        && !state.player.sailing && !isWalkModeOn() && !isInNightclubZone(state.pos.lat, state.pos.lng, 8)),
+        && !state.player.sailing && !oceanVoyageApi?.isSailing?.() && !isWalkModeOn() && !isInNightclubZone(state.pos.lat, state.pos.lng, 8)),
       mountHorse: () => $("slotHorse")?.click(),
       randomHuntPoint: (forcedTileKey = null) => {
         const curKey = forcedTileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
@@ -8834,7 +8834,12 @@ export function initMyWorld() {
   let lastPlayerVisualMode = null;
   function updatePlayerMarkerInPlace() {
     if (!playerMarker) return;
-    const mode = state.isDead ? "dead" : state.player?.dragonMounted ? "dragon" : state.player?.sailing ? "boat" : (state.player?.mounted ? "mounted" : "foot");
+    const isOceanShip = Boolean(oceanVoyageApi?.isSailing?.());
+    const mode = state.isDead ? "dead"
+      : state.player?.dragonMounted ? "dragon"
+      : isOceanShip ? "ocean_ship"
+      : state.player?.sailing ? "boat"
+      : (state.player?.mounted ? "mounted" : "foot");
     const el = playerMarker.getElement();
     if (!el || mode !== lastPlayerVisualMode) {
       lastPlayerVisualMode = mode;
@@ -8896,6 +8901,19 @@ export function initMyWorld() {
       wm.classList.toggle("in-water-ride", wade && mode === "mounted");
       wm.classList.toggle("in-water-deep", wade && state.pos.depth === "deep");
       wm.classList.toggle("blessed-aura", Boolean(state.player?.cathedralBlessingUntil && state.player.cathedralBlessingUntil > Date.now()));
+    }
+    if (mode === "ocean_ship") {
+      const os = ensureOceanState(state.player);
+      const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick);
+      if (img.getAttribute("src") !== shipUrl) img.src = shipUrl;
+      img.style.width = "68px";
+      img.style.height = "68px";
+      img.style.transform = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "scaleX(-1)" : "";
+      if (plate) {
+        const txt = `⛵ Lv.${os?.shipLevel || 1} ${champPrefix}${state.player?.charName || "영주"}`;
+        if (plate.textContent !== txt) plate.textContent = txt;
+      }
+      return;
     }
     if (mode === "boat") {
       const bUrl = getBoatFrameUrl(state.pos.dir, animTick);
@@ -9908,12 +9926,32 @@ export function initMyWorld() {
         if (blockedDeep || flyingDragon || oceanSailing) {
           // 이동 취소 (깊은 물 앞에서 정지) / 드래곤 비행·대양 범선 항해 중에는 기존 소형 배 자동 승선·하선 처리 없음
         } else if (nextDepth === "deep" && !state.player.sailing && playerHasBoat()) {
-          state.player.sailing = true;
-          if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
-          showBanner("⛵ 배에 승선했습니다! 깊은 물을 항해합니다. (이동 속도 ×2.2)", 3500);
+          if (state.player?.oceanState?.hasShip && oceanVoyageApi?.boardAndSetSail) {
+            // 대양 범선 보유 유저가 깊은 물 진입 시 정식 대양 범선 항해 모드로 전환 (타일 경계 통과 시 자동 하선 방지!)
+            if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
+            state.player.oceanState.sailing = true;
+            oceanVoyageApi.updateOceanHudBar?.();
+            updatePlayerMarkerInPlace();
+            showBanner("⛵ 대양 범선으로 출항했습니다! 전 해양을 자유롭게 항해할 수 있습니다. (하선은 상단 '⚓ 하선' 버튼)", 4000, "ok");
+          } else {
+            state.player.sailing = true;
+            if (state.player.mounted) { state.player.mounted = false; state.horseDistAccM = 0; }
+            showBanner("⛵ 배에 승선했습니다! 깊은 물을 항해합니다. (이동 속도 ×2.2)", 3500);
+          }
         } else if (nextDepth !== "deep" && state.player.sailing) {
-          state.player.sailing = false;
-          showBanner(nextDepth === "shallow" ? "⚓ 얕은 물에 하선했습니다. (얕은 물: 이동 속도 감소)" : "⚓ 육지에 상륙했습니다!", 3000);
+          // 인접 영지 경계를 넘을 때 수심 데이터가 아직 미로드 상태이면 임시 "land" 오판으로 하선시키지 않음!
+          const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+          const curTerr = state.territories[curTk];
+          const curPaths = getCachedWaterPaths(curTk);
+          const waterLoaded = curTerr?.terrainType === "SEA" ? false : (curPaths && curPaths.length > 0);
+          if (!waterLoaded && curTerr?.bounds && !curTerr._waterFetchQueued) {
+            curTerr._waterFetchQueued = true;
+            fetchTileWaterPaths(curTerr.bounds).catch(() => {});
+          }
+          if (waterLoaded) {
+            state.player.sailing = false;
+            showBanner(nextDepth === "shallow" ? "⚓ 얕은 물에 하선했습니다. (얕은 물: 이동 속도 감소)" : "⚓ 육지에 상륙했습니다!", 3000);
+          }
         } else if (nextDepth === "shallow" && curDepth === "land" && now - (state.lastShallowInfoAt || 0) > 20000) {
           state.lastShallowInfoAt = now;
           showBanner("🌊 얕은 물에 들어섰습니다. 걸어서 건널 수 있지만 이동 속도가 느려집니다.", 3000);
