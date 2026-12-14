@@ -525,6 +525,15 @@ export function initOceanVoyage(ctx) {
     }
   }
 
+  function purgeOceanMobsForTile(tileKey) {
+    for (const [id, m] of seaMobs.entries()) {
+      if (m.tileKey !== tileKey) continue;
+      const mk = seaMarkers.get(id);
+      if (mk) { try { map.removeLayer(mk); } catch (_) {} seaMarkers.delete(id); }
+      seaMobs.delete(id);
+    }
+  }
+
   function spawnOceanMobsAround(lat, lng) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const center = latLngToTile(lat, lng, TILE_ZOOM);
@@ -538,9 +547,17 @@ export function initOceanVoyage(ctx) {
           // 수심 데이터 로드 직후 물 위에 잘못 남아있던 육상 몬스터 즉시 제거!
           try { purgeWaterStrandedLandMonsters?.(tk); } catch (_) {}
           if (terr.terrainType === "SEA") {
-            spawnOceanMobsForTile(tk, b, false);
+            // 점령된 영지(캐슬/던전 영지 등) 내부에는 해적선·해양 몬스터를 스폰하지 않고 기존 객체도 정리
+            if (terr.ownerId) {
+              purgeOceanMobsForTile(tk);
+            } else {
+              spawnOceanMobsForTile(tk, b, false);
+            }
           } else if (terr.terrainType === "COASTAL") {
             spawnOceanMobsForTile(tk, b, true);
+          } else {
+            // 육지/강/호수 타일에 잘못 남아있던 해양 몬스터·해적선 즉시 정리
+            purgeOceanMobsForTile(tk);
           }
         } else if (sailing) {
           // AI 영지·캐슬이 없는 순수 공해(외해) 타일에도 해양 몬스터·해적선 스폰!
@@ -988,6 +1005,7 @@ export function initOceanVoyage(ctx) {
     hasShip: () => Boolean(state.player?.oceanState?.hasShip),
     onPirateKilled,
     spawnOceanMobsAround,
+    purgeOceanMobsForTile,
     renderTreasureIslandMarkers,
     updateOceanHudBar,
     tick

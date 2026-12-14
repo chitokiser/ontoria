@@ -15,7 +15,7 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.413";
 import { initDragonLair } from "./dragon-lair.js?v=0.408";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.389";
+import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.414";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -42,7 +42,7 @@ import {
   getWaterDepthAt,
   WATER_DEPTH,
   setWaterDataStore
-} from "./tile-math.js?v=water3";
+} from "./tile-math.js?v=0.414";
 import {
   VALKYRIE_CLASSES,
   ITEM_CATALOG,
@@ -3393,10 +3393,13 @@ export function initMyWorld() {
             return;
           }
         }
-        // v0.312: 잘못 "바다"로 판정돼 자동 생성된 인공 섬(반경 175m)은 바다가 아니면 치운다
-        if (terr && detected !== "SEA" && terr.waterIsland?.radiusM === 175) {
+        // 구버전 인공 섬(waterIsland) 데이터는 즉시 정리
+        if (terr && terr.waterIsland) {
           delete terr.waterIsland;
           if (terr.terrainType === detected) renderTerritoryTile(b.key);
+        }
+        if (terr && detected !== "SEA") {
+          try { oceanVoyageApi?.purgeOceanMobsForTile?.(b.key); } catch (_) {}
         }
         if (terr && terr.terrainType !== detected) {
           terr.terrainType = detected;
@@ -3433,7 +3436,7 @@ export function initMyWorld() {
   }
 
   /**
-   * 물(강/호수/바다) 위 접속 시 인공 섬 자동 생성(캐슬·몬스터 배치) / 일반 육지에서는 물 위 오브젝트 육지 보정
+   * 물(강/호수) 위 오브젝트를 안전한 육지로 보정 (구버전 인공 섬 생성 코드 제거)
    */
   var waterIslandBootDone = false; // var: 선언 전에 호출돼도 TDZ 오류 없이 false
   function relocateWaterEntitiesToDryLand(tileKey, paths, bootCheck = false) {
@@ -3441,59 +3444,10 @@ export function initMyWorld() {
     if (!terr || !paths || paths.length === 0) return;
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
 
-    // 유저가 강이나 호수 물 위에서 "접속"한 경우에만 -> 인공 섬을 생성해 거기에 캐슬과 몬스터를 배치!
-    // v0.323 (적용자: Claude): 이동 중 강을 건널 때는 섬을 만들거나 성을 옮기지 않는다 (접속 직후 첫 판정 1회만)
-    const playerTileKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-    // v0.343: "물 위" 판정을 엄격하게 — 예전 판정(수면 꼭짓점 45m 안)은 연못·호수 옆 육지에서도 참이 돼
-    //         육지 수도에 인공 섬이 생기고 성·몬스터가 섬으로 끌려왔음
-    const onWater = playerTileKey === tileKey && isPointOnWaterSurface(paths, state.pos.lat, state.pos.lng, 12);
-    if (bootCheck && playerTileKey === tileKey && terr.waterIsland?.boot && !onWater) {
-      // 접속 위치가 물 위가 아니면 예전에 잘못 생긴 접속 섬을 치우고 성도 제자리로
+    // 구버전 인공 섬(waterIsland) 잔여 데이터가 남아있으면 깔끔히 제거
+    if (terr.waterIsland) {
       delete terr.waterIsland;
-      delete terr.castleLat;
-      delete terr.castleLng;
       renderTerritoryTile(tileKey);
-    }
-    if (onWater && (bootCheck || terr.waterIsland?.boot)) {
-      if (!terr.waterIsland) {
-        terr.waterIsland = { lat: state.pos.lat, lng: state.pos.lng, radiusM: 115, boot: true };
-        terr.castleLat = state.pos.lat + 0.00032;
-        terr.castleLng = state.pos.lng + 0.00022;
-        showBanner("🏝️ 강/호수 수역 접속 감지! 물 위에 인공 섬을 생성하고 캐슬과 몬스터를 배치했습니다!", 5500);
-        renderTerritoryTile(tileKey);
-      }
-      // 섬 위로 몬스터 및 AI 수비대 배치
-      const isl = terr.waterIsland;
-      // v0.343: 예전에는 몬스터를 반지름 고정·각도 5개 자리에만 놓아 여러 마리가 한 자리에 겹쳤음
-      //         → 황금각 나선으로 섬 안에 고르게 흩뿌린다
-      const kxIsl = 111320 * Math.cos((isl.lat * Math.PI) / 180);
-      const spreadOnIsland = (k, minM, maxM) => {
-        const r = minM + (maxM - minM) * Math.sqrt(((k * 0.618034) % 1));
-        const ang = k * 2.39996;
-        return { lat: isl.lat + (Math.sin(ang) * r) / 111320, lng: isl.lng + (Math.cos(ang) * r) / kxIsl };
-      };
-      let mk_i = 0;
-      state.monsters.forEach((m) => {
-        if (m.tileKey !== tileKey || m.dead) return;
-        if (distMeters(m.lat, m.lng, isl.lat, isl.lng) > isl.radiusM - 15) {
-          const p = spreadOnIsland(++mk_i, 30, Math.max(40, isl.radiusM - 20));
-          m.lat = p.lat; m.lng = p.lng;
-          m.homeLat = m.lat; m.homeLng = m.lng;
-          const mk = monsterMarkers.get(m.id);
-          if (mk) mk.setLatLng([m.lat, m.lng]);
-        }
-      });
-      let st_i = 0;
-      state.structures.forEach((s) => {
-        if (s.tileKey !== tileKey || s.type === "HARBOR") return;
-        if (distMeters(s.lat, s.lng, isl.lat, isl.lng) > isl.radiusM - 10) {
-          const p = spreadOnIsland(++st_i + 0.5, 20, Math.max(30, isl.radiusM - 15));
-          s.lat = p.lat; s.lng = p.lng;
-          if (s.homeLat !== undefined) { s.homeLat = s.lat; s.homeLng = s.lng; }
-        }
-      });
-      renderAllStructures();
-      return;
     }
 
     // 1. 성이 물 위라면 안전한 육지로 이동
@@ -3683,33 +3637,20 @@ export function initMyWorld() {
         <div class="wm-name-plate ${plateClass}">${castleLabelText}</div>
       </div>
     `;
-    // 순수 바다(SEA) 위에 점령된 성(관리자 해상 영지 생성 등)이 있으면 반드시 인공 섬을 자동 생성해 섬 위에 성을 배치!
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
-    // v0.313: 저장된 영지 데이터의 "SEA"는 예전 오판일 수 있어, 이번 세션 지형 판정(v3 캐시)이 바다일 때만 섬을 만든다
+    // 저장된 영지 데이터의 "SEA"가 캐시/고정 육지 판정과 다르면 즉시 보정하고, 구버전 인공 섬(waterIsland)은 완전 제거
     const seaVerified = getCachedOrDefaultTerrain(tileKey) === "SEA";
-    if (terr.terrainType === "SEA" && !seaVerified) terr.terrainType = getCachedOrDefaultTerrain(tileKey);
-    if (!seaVerified && terr.waterIsland?.radiusM === 175) delete terr.waterIsland;
-    // v0.323: 예전에 강을 건너다 생긴 인공 섬(115m, 이번 접속에서 만든 것이 아님)은 지우고 성도 제자리로
-    if (terr.waterIsland?.radiusM === 115 && !terr.waterIsland.boot) {
-      delete terr.waterIsland;
-      delete terr.castleLat;
-      delete terr.castleLng;
+    if (terr.terrainType === "SEA" && !seaVerified) {
+      terr.terrainType = getCachedOrDefaultTerrain(tileKey);
+      try { oceanVoyageApi?.purgeOceanMobsForTile?.(tileKey); } catch (_) {}
     }
-    if (terr.terrainType === "SEA" && seaVerified && terr.ownerId && !terr.waterIsland) {
-      terr.waterIsland = { lat: castleLat, lng: castleLng, radiusM: 175 };
+    if (terr.waterIsland) {
+      delete terr.waterIsland;
     }
 
-    // 강/호수/바다 위 인공 섬 렌더링 (모래 해변 + 녹색 초원)
+    // 내 영지 / 동맹 영지 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 표시 (구버전 연두색/노란색 인공 섬 렌더링 제거)
     const islandLayers = [];
-    if (terr.waterIsland) {
-      const isl = terr.waterIsland;
-      islandLayers.push(
-        L.circle([isl.lat, isl.lng], { radius: isl.radiusM, color: "#fbbf24", weight: 3, fillColor: "#fde68a", fillOpacity: 0.78, interactive: false }).addTo(map),
-        L.circle([isl.lat, isl.lng], { radius: isl.radiusM * 0.82, color: "#22c55e", weight: 1.5, fillColor: "#4ade80", fillOpacity: 0.9, interactive: false }).addTo(map)
-      );
-    }
-    // 내 영지 / 동맹 영지 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 표시
     if ((isMine || isGuildAlly) && !(terr.terrainType === "SEA" && !terr.ownerId)) {
       islandLayers.push(
         L.circle([castleLat, castleLng], {
@@ -5299,8 +5240,6 @@ export function initMyWorld() {
   function isStrictDryLandForMob(lat, lng, waterPaths, terr) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
     if (terr?.terrainType === "SEA") return false;
-    const isl = terr?.waterIsland;
-    if (isl && distMeters(lat, lng, isl.lat, isl.lng) <= (isl.radiusM || 115)) return true;
     const depth = getWaterDepthAt(waterPaths, lat, lng, terr?.terrainType || "LAND");
     if (depth !== "land") return false;
     if (waterPaths.length > 0 && isPointInWater(waterPaths, lat, lng, 32)) return false;
@@ -8472,8 +8411,6 @@ export function initMyWorld() {
   function getDepthAtPoint(lat, lng) {
     const key = latLngToTile(lat, lng, TILE_ZOOM).key;
     const terr = state.territories[key];
-    const isl = terr?.waterIsland;
-    if (isl && distMeters(lat, lng, isl.lat, isl.lng) <= (isl.radiusM || 115)) return "land";
     return getWaterDepthAt(getCachedWaterPaths(key), lat, lng, terr?.terrainType || "LAND");
   }
 

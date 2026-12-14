@@ -462,13 +462,22 @@ export function findSafeLandPoint(bounds, paths, preferLat = null, preferLng = n
 }
 
 /**
+ * 내륙 고원·화산 등 OSM 도로/건물이 없어 공해(SEA)로 오판되기 쉬운 랜드마크 타일은 항상 육지(LAND)로 고정
+ */
+export const FORCED_LAND_TILES = new Set([
+  "15:14728:8489", // Iceland · Prison Abyss (프리즌어비스)
+  "15:26665:17109" // Indonesia · Mount Bromo (용의 둥지)
+]);
+
+/**
  * 빠른 결정론적 초기 추정 (Overpass 응답 전 즉시 표시용)
  */
 export function hasCachedTerrain(tileKey) {
-  return terrainMemCache.has(tileKey);
+  return FORCED_LAND_TILES.has(tileKey) || terrainMemCache.has(tileKey);
 }
 
 export function getCachedOrDefaultTerrain(tileKey) {
+  if (FORCED_LAND_TILES.has(tileKey)) return "LAND";
   if (terrainMemCache.has(tileKey)) return terrainMemCache.get(tileKey);
   return "LAND";
 }
@@ -480,6 +489,11 @@ const overpassQueue = [];
  * OpenStreetMap Overpass API를 사용해 타일 내 바다(coastline/sea), 강(river), 호수(lake)를 구분
  */
 export function classifyTileTerrain(bounds, onUpdate) {
+  if (FORCED_LAND_TILES.has(bounds.key)) {
+    terrainMemCache.set(bounds.key, "LAND");
+    if (onUpdate) onUpdate("LAND");
+    return Promise.resolve("LAND");
+  }
   if (terrainMemCache.has(bounds.key)) {
     const t = terrainMemCache.get(bounds.key);
     if (onUpdate) onUpdate(t);
@@ -514,7 +528,7 @@ async function drainOverpassQueue() {
   try {
     const pad = 0.0002;
     const bbox = `${(bounds.south - pad).toFixed(5)},${(bounds.west - pad).toFixed(5)},${(bounds.north + pad).toFixed(5)},${(bounds.east + pad).toFixed(5)}`;
-    const query = `[out:json][timeout:10];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox}););out tags 25;`;
+    const query = `[out:json][timeout:10];(way["natural"="coastline"](${bbox});way["waterway"~"river|canal"](${bbox});way["natural"="water"](${bbox});relation["natural"="water"](${bbox});way["highway"](${bbox});way["building"](${bbox});way["landuse"](${bbox});way["natural"~"glacier|wood|scrub|heath|grassland|fell|bare_rock|scree|sand|wetland|volcano|cliff|ridge|rock"](${bbox});relation["natural"~"glacier|wood|scrub|heath|grassland|fell|bare_rock|scree|sand|wetland"](${bbox});node["natural"~"peak|volcano|saddle|spring"](${bbox});node["place"](${bbox});way["railway"](${bbox});way["amenity"](${bbox}););out tags 25;`;
 
     const json = await overpassQuery(query, 12000);
     if (json) {
@@ -526,7 +540,13 @@ async function drainOverpassQueue() {
         if (tags.water === "sea" || tags.water === "ocean" || tags.place === "sea") hasSea = true;
         if (tags.waterway === "river" || tags.waterway === "canal" || tags.water === "river") hasRiver = true;
         if (tags.natural === "water" && tags.water !== "river" && tags.water !== "sea") hasLake = true;
-        if (tags.highway || tags.building || tags.landuse) hasLandFeature = true;
+        if (
+          tags.highway || tags.building || tags.landuse || tags.railway || tags.amenity ||
+          (tags.place && tags.place !== "sea" && tags.place !== "ocean") ||
+          (tags.natural && tags.natural !== "coastline" && tags.natural !== "water" && tags.natural !== "bay" && tags.natural !== "strait")
+        ) {
+          hasLandFeature = true;
+        }
       }
 
       let detected = "LAND";
