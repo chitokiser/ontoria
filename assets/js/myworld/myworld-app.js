@@ -3750,7 +3750,9 @@ export function initMyWorld() {
     }
     setPlayerFocusTarget("castle", tileKey, tileKey);
 
-    if (!canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, null, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) {
+    const curTileForCastle = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    const isSailingNow = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    if (!isSailingNow && tileKey !== curTileForCastle.key && !canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, curTileForCastle.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 내 영지와 인접한 영지의 성만 공격·점령할 수 있습니다!");
       return;
     }
@@ -5565,7 +5567,8 @@ export function initMyWorld() {
   function onMonsterClick(m) {
     if (dupSessionBlocked || m.dead || state.isDead || (state.player && state.player.hp <= 0)) return;
     const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-    if (!m.royalConvoy && !canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const isSailingMob = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    if (!m.royalConvoy && !isSailingMob && m.tileKey !== curTile.key && !canMoveToTile(m.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       showBanner("⛔ 인접한 영지의 몬스터만 공격할 수 있습니다!");
       return;
     }
@@ -7856,6 +7859,7 @@ export function initMyWorld() {
       || Object.values(state.territories).find((t) => t && t.ownerId === state.userId) || null;
     const canReachTile = (tileKey) => {
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+      if (oceanVoyageApi?.isSailing?.() || state.player?.sailing || tileKey === curTile.key) return true;
       return canMoveToTile(tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey());
     };
     const isDryPoint = (tileKey, lat, lng, bufM = 45) => {
@@ -9133,8 +9137,9 @@ export function initMyWorld() {
       return;
     }
     const nearRoyalConvoy = Boolean(royalConvoyApi?.isNear?.(lat, lng, 650));
-    const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.());
-    if (!isOceanSailing && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const isOceanSailing = Boolean(oceanVoyageApi?.isSailing?.() || state.player?.sailing);
+    const sameLandedTile = Boolean(state.player?.oceanState?.hasShip && targetTile.key === curTile.key);
+    if (!isOceanSailing && !sameLandedTile && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -9589,7 +9594,7 @@ export function initMyWorld() {
     Object.values(state.territories).forEach((t) => {
       if (t.ownerId === state.userId || isGuildAllyOwner(t.ownerId) || (t.ownerId && t.isCapital)) return;
       const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
-      if (!canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) return;
+      if (t.tileKey !== curTile.key && !canMoveToTile(t.tileKey, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, null, getActiveGuildSiegeRallyTileKey())) return;
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= Math.max(sk.radiusM, 65)) {
