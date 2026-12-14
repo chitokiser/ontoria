@@ -947,6 +947,7 @@ export function initOceanVoyage(ctx) {
       }
     }
     if (window.__mwAttackSeaEventBoss?.(effMult * sScale, sk.name || "⚡")) hits++;
+    if (window.__mwAttackWantedSeaTarget?.(effMult * sScale, sk.name || "⚡")) hits++;
     return hits > 0;
   }
 
@@ -1216,6 +1217,7 @@ export function initOceanVoyage(ctx) {
       <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
       <button type="button" class="m-mini" id="ovHudShipyardBtn" style="min-height:28px;padding:0 8px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
       <button type="button" class="m-mini" id="ovHudTradeBtn" style="min-height:28px;padding:0 8px;border-color:#c084fc;color:#f3e8ff;">🚢 무역/파츠</button>
+      <button type="button" class="m-mini" id="ovHudBountyBtn" style="min-height:28px;padding:0 8px;border-color:#ef4444;color:#fecaca;">🏴‍☠️ 현상수배</button>
       <button type="button" class="m-mini" id="ovHudChartBtn" style="min-height:28px;padding:0 8px;border-color:#facc15;color:#fef08a;">🗺️ 해도</button>
     `;
     hudBar.querySelector("#ovHudFireBtn").onclick = () => {
@@ -1227,11 +1229,13 @@ export function initOceanVoyage(ctx) {
       }
       if (best) { fireShipCannonAt(best); return; }
       if (window.__mwAttackSeaEventBoss?.(1.0)) return;
+      if (window.__mwAttackWantedSeaTarget?.(1.0)) return;
       showBanner?.(`💣 사거리 ${st.rangeM}m 이내에 해양 몬스터·해적선·이벤트 보스가 없습니다.`, 2200);
     };
     hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => attemptDisembark();
     hudBar.querySelector("#ovHudShipyardBtn").onclick = () => openShipyardModal();
     hudBar.querySelector("#ovHudTradeBtn").onclick = () => window.__mwOpenOceanTradeParts?.("trade");
+    hudBar.querySelector("#ovHudBountyBtn").onclick = () => window.__mwOpenOceanBounty?.();
     hudBar.querySelector("#ovHudChartBtn").onclick = () => window.__mwToggleSeaChart?.();
   }
 

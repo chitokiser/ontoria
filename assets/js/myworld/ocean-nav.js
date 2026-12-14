@@ -722,6 +722,9 @@ export function initOceanNav(ctx) {
     if (evBoss && Number.isFinite(evBoss.lat)) {
       list.push({ id: `ev_${evBoss.id}`, name: `🏆 ${evBoss.name}`, icon: evBoss.icon, kind: "sea_event", lat: evBoss.lat, lng: evBoss.lng, color: evBoss.color || "#facc15" });
     }
+    // 💀 현상수배 해적 (NPC 선장 + 해적 깃발 유저) 붉은 해골 핑
+    const wantedPings = window.__mwGetWantedSeaPings?.() || [];
+    wantedPings.forEach((wp) => list.push(wp));
     // 내 항구들 (항상 표시)
     const harbors = (state.structures || []).filter((s) => s && s.type === "HARBOR" && s.ownerId === state.userId);
     harbors.forEach((h, idx) => {
