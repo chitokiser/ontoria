@@ -9,6 +9,8 @@ import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
+const ROOM_BG_BASE = "../assets/images/monsters/dragon/rooms/";
+const Q3D_MONSTER_BASE = "../assets/images/worldmap/monsters/q3d/";
 
 export const DRAGON_LAIR_LANDMARK = {
   id: "mount_bromo_dragon_lair",
@@ -49,28 +51,28 @@ const VARGAS_HINTS = [
   "💡 [최종 비결] 7가지 무지개 알을 세트로 모으면 비늘 80개를 한 번에 얻는다네. 드래곤 슬레이어로 진정한 화염룡을 베어 보게!"
 ];
 
-// 18층 설계 데이터 (3개 구역 × 6층 · 20종 랜덤 방탈출 퍼즐 · T1~T12 불속성 몬스터)
+// 18층 설계 데이터 (3개 구역 × 6층 · 20종 랜덤 방탈출 퍼즐 · T1~T12 불속성 몬스터 · 게임 폴더 q3d 실사 애니메이션)
 const MAX_LAIR_FLOOR = 18;
 const FLOOR_CONFIGS = [
   null, // 0F = 베이스캠프
-  { floor: 1,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "1F · 재의 입구 회랑",       tier: 1,  mobName: "불씨 슬라임",       mobCount: 4, eggDrops: ["purple"],          puzzle: "brazier",  puzzleName: "방탈출 퍼즐", bg: ["#1c1917", "#292524"], accent: "#a855f7", gateImg: "gate_zone1.png", isDragon: false },
-  { floor: 2,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "2F · 잠든 화로의 방",       tier: 2,  mobName: "화염 고블린",       mobCount: 4, eggDrops: ["purple","indigo"], puzzle: "brazier",  puzzleName: "방탈출 퍼즐", bg: ["#1e1b2e", "#2b1d2e"], accent: "#6366f1", gateImg: "gate_zone1.png", isDragon: false },
-  { floor: 3,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "3F · 증기 배관 통로",       tier: 3,  mobName: "화염 임프",         mobCount: 5, eggDrops: ["indigo","blue"],   puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#17202a", "#1e293b"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
-  { floor: 4,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "4F · 냉각 증기실",          tier: 4,  mobName: "잿빛 화염박쥐",     mobCount: 5, eggDrops: ["blue"],            puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#132330", "#1e293b"], accent: "#0ea5e9", gateImg: "gate_zone1.png", isDragon: false },
-  { floor: 5,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "5F · 화염 마력관 통로",     tier: 5,  mobName: "재의 하운드",       mobCount: 4, eggDrops: ["blue"],            puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#1f1722", "#2d1a28"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
-  { floor: 6,  zone: 1, zoneName: "제1구역: 식어버린 재의 회랑", title: "6F · 제1구역 수호자실",     tier: 6,  mobName: "재의 하운드 로드",  mobCount: 4, eggDrops: ["blue","green"],    puzzle: "steam",    puzzleName: "방탈출 퍼즐", bg: ["#241724", "#331a2c"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false, isZoneBoss: true },
-  { floor: 7,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "7F · 유황 침전 용광로", tier: 6,  mobName: "마그마 골렘",       mobCount: 4, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#132219", "#1d3123"], accent: "#22c55e", gateImg: "gate_zone2.png", isDragon: false },
-  { floor: 8,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "8F · 녹염 부식 저장고", tier: 7,  mobName: "유황 오크 전사",    mobCount: 5, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#162518", "#24341e"], accent: "#4ade80", gateImg: "gate_zone2.png", isDragon: false },
-  { floor: 9,  zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "9F · 천칭의 화염관",    tier: 8,  mobName: "화염 리자드맨",     mobCount: 5, eggDrops: ["green"],           puzzle: "scale",    puzzleName: "방탈출 퍼즐", bg: ["#1b2615", "#2c3419"], accent: "#84cc16", gateImg: "gate_zone2.png", isDragon: false },
-  { floor: 10, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "10F · 황금빛 굴절의 회랑", tier: 9, mobName: "녹염 와이번",       mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#241f0e", "#352a12"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: true  },
-  { floor: 11, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "11F · 연금술 첨탑 회랑",  tier: 9,  mobName: "황금 화염 리자드",  mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#281e0c", "#3a2810"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: false },
-  { floor: 12, zone: 2, zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "12F · 용광로 군주의 방",  tier: 10, mobName: "헬하운드 로드",     mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",    puzzleName: "방탈출 퍼즐", bg: ["#2a1c0c", "#3b230f"], accent: "#facc15", gateImg: "gate_zone2.png", isDragon: false, isZoneBoss: true },
-  { floor: 13, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "13F · 용암 징검다리 입구",  tier: 10, mobName: "심연 화염 골렘",    mobCount: 4, eggDrops: ["orange"],          puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2b130a", "#411608"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: false },
-  { floor: 14, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "14F · 이그니스 둥지 회랑",  tier: 11, mobName: "이그니스 와이번",   mobCount: 3, eggDrops: ["orange"],          puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2b1109", "#431407"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true  },
-  { floor: 15, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "15F · 용언 석판의 방",      tier: 11, mobName: "고대 이그니스 드래곤", mobCount: 3, eggDrops: ["orange"],        puzzle: "lava",     puzzleName: "방탈출 퍼즐", bg: ["#2d0e08", "#451208"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true,  isZoneBoss: true },
-  { floor: 16, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "16F · 붉은 알의 봉인실",    tier: 12, mobName: "화염룡 친위대",     mobCount: 3, eggDrops: ["orange","red"],    puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#2a0908", "#440d0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
-  { floor: 17, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "17F · 용왕의 전초 관문",    tier: 12, mobName: "심연의 비룡",       mobCount: 2, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#280807", "#450b0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
-  { floor: 18, zone: 3, zoneName: "제3구역: 심연의 용왕 둥지",   title: "18F · 고대 화염룡의 둥지",  tier: 12, mobName: "고대 화염룡의 분신", mobCount: 1, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "심장 박동 동기화 봉인", bg: ["#260707", "#450a0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true,  isFinalBoss: true }
+  { floor: 1,  zone: 1, roomKey: "z1_hall",     q3dKey: "magma_slime",      zoneName: "제1구역: 식어버린 재의 회랑", title: "1F · 재의 입구 회랑",       tier: 1,  mobName: "불씨 슬라임",       mobCount: 4, eggDrops: ["purple"],          puzzle: "brazier",   puzzleName: "방탈출 퍼즐", bg: ["#1c1917", "#292524"], accent: "#a855f7", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 2,  zone: 1, roomKey: "z1_hall",     q3dKey: "goblin",           zoneName: "제1구역: 식어버린 재의 회랑", title: "2F · 잠든 화로의 방",       tier: 2,  mobName: "화염 고블린",       mobCount: 4, eggDrops: ["purple","indigo"], puzzle: "brazier",   puzzleName: "방탈출 퍼즐", bg: ["#1e1b2e", "#2b1d2e"], accent: "#6366f1", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 3,  zone: 1, roomKey: "z1_hall",     q3dKey: "kobold",           zoneName: "제1구역: 식어버린 재의 회랑", title: "3F · 증기 배관 통로",       tier: 3,  mobName: "화염 임프",         mobCount: 5, eggDrops: ["indigo","blue"],   puzzle: "steam",     puzzleName: "방탈출 퍼즐", bg: ["#17202a", "#1e293b"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 4,  zone: 1, roomKey: "z1_fortress", q3dKey: "cave_bat",         zoneName: "제1구역: 식어버린 재의 회랑", title: "4F · 냉각 증기실",          tier: 4,  mobName: "잿빛 화염박쥐",     mobCount: 5, eggDrops: ["blue"],            puzzle: "steam",     puzzleName: "방탈출 퍼즐", bg: ["#132330", "#1e293b"], accent: "#0ea5e9", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 5,  zone: 1, roomKey: "z1_fortress", q3dKey: "hellhound",        zoneName: "제1구역: 식어버린 재의 회랑", title: "5F · 화염 마력관 통로",     tier: 5,  mobName: "재의 하운드",       mobCount: 4, eggDrops: ["blue"],            puzzle: "steam",     puzzleName: "방탈출 퍼즐", bg: ["#1f1722", "#2d1a28"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false },
+  { floor: 6,  zone: 1, roomKey: "z1_fortress", q3dKey: "chimera",          zoneName: "제1구역: 식어버린 재의 회랑", title: "6F · 제1구역 수호자실",     tier: 6,  mobName: "재의 키메라 로드",  mobCount: 4, eggDrops: ["blue","green"],    puzzle: "steam",     puzzleName: "방탈출 퍼즐", bg: ["#241724", "#331a2c"], accent: "#38bdf8", gateImg: "gate_zone1.png", isDragon: false, isZoneBoss: true },
+  { floor: 7,  zone: 2, roomKey: "z2_runes",    q3dKey: "lava_golem",       zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "7F · 유황 침전 용광로", tier: 6,  mobName: "마그마 골렘",       mobCount: 4, eggDrops: ["green"],           puzzle: "scale",     puzzleName: "방탈출 퍼즐", bg: ["#132219", "#1d3123"], accent: "#22c55e", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 8,  zone: 2, roomKey: "z2_runes",    q3dKey: "orc3",             zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "8F · 녹염 부식 저장고", tier: 7,  mobName: "유황 오크 전사",    mobCount: 5, eggDrops: ["green"],           puzzle: "scale",     puzzleName: "방탈출 퍼즐", bg: ["#162518", "#24341e"], accent: "#4ade80", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 9,  zone: 2, roomKey: "z2_runes",    q3dKey: "lizard_guard",     zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "9F · 천칭의 화염관",    tier: 8,  mobName: "화염 리자드맨",     mobCount: 5, eggDrops: ["green"],           puzzle: "scale",     puzzleName: "방탈출 퍼즐", bg: ["#1b2615", "#2c3419"], accent: "#84cc16", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 10, zone: 2, roomKey: "z2_crystals", q3dKey: "fire_wyvern",      zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "10F · 용암수정의 회랑", tier: 9,  mobName: "화염 와이번",       mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",     puzzleName: "방탈출 퍼즐", bg: ["#241f0e", "#352a12"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: true  },
+  { floor: 11, zone: 2, roomKey: "z2_crystals", q3dKey: "crystal_golem",    zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "11F · 용암수정 첨탑실", tier: 9,  mobName: "용암수정 골렘",     mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",     puzzleName: "방탈출 퍼즐", bg: ["#281e0c", "#3a2810"], accent: "#eab308", gateImg: "gate_zone2.png", isDragon: false },
+  { floor: 12, zone: 2, roomKey: "z2_crystals", q3dKey: "hellhound",        zoneName: "제2구역: 유황과 녹빛 불꽃의 용광로", title: "12F · 용광로 군주의 방", tier: 10, mobName: "헬하운드 로드",     mobCount: 4, eggDrops: ["yellow"],          puzzle: "prism",     puzzleName: "방탈출 퍼즐", bg: ["#2a1c0c", "#3b230f"], accent: "#facc15", gateImg: "gate_zone2.png", isDragon: false, isZoneBoss: true },
+  { floor: 13, zone: 3, roomKey: "z3_throne",   q3dKey: "ancient_colossus", zoneName: "제3구역: 심연의 용왕 둥지",   title: "13F · 용암 징검다리 입구",  tier: 10, mobName: "심연 화염 거신",    mobCount: 4, eggDrops: ["orange"],          puzzle: "lava",      puzzleName: "방탈출 퍼즐", bg: ["#2b130a", "#411608"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: false },
+  { floor: 14, zone: 3, roomKey: "z3_throne",   q3dKey: "fire_wyvern",      zoneName: "제3구역: 심연의 용왕 둥지",   title: "14F · 이그니스 둥지 회랑",  tier: 11, mobName: "이그니스 와이번",   mobCount: 3, eggDrops: ["orange"],          puzzle: "lava",      puzzleName: "방탈출 퍼즐", bg: ["#2b1109", "#431407"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 15, zone: 3, roomKey: "z3_throne",   q3dKey: "flame_phoenix",    zoneName: "제3구역: 심연의 용왕 둥지",   title: "15F · 용언 석판의 방",      tier: 11, mobName: "고대 화염 불사조",  mobCount: 3, eggDrops: ["orange"],          puzzle: "lava",      puzzleName: "방탈출 퍼즐", bg: ["#2d0e08", "#451208"], accent: "#f97316", gateImg: "gate_zone3.png", isDragon: true,  isZoneBoss: true },
+  { floor: 16, zone: 3, roomKey: "z3_throne",   q3dKey: "abyss_knight",     zoneName: "제3구역: 심연의 용왕 둥지",   title: "16F · 붉은 알의 봉인실",    tier: 12, mobName: "화염룡 친위기사",   mobCount: 3, eggDrops: ["orange","red"],    puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#2a0908", "#440d0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 17, zone: 3, roomKey: "z3_throne",   q3dKey: "bone_drake",       zoneName: "제3구역: 심연의 용왕 둥지",   title: "17F · 용왕의 전초 관문",    tier: 12, mobName: "심연의 비룡",       mobCount: 2, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "방탈출 퍼즐", bg: ["#280807", "#450b0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true  },
+  { floor: 18, zone: 3, roomKey: "z3_throne",   q3dKey: "dragon_boss",      zoneName: "제3구역: 심연의 용왕 둥지",   title: "18F · 고대 화염룡의 둥지",  tier: 12, mobName: "고대 화염룡의 분신", mobCount: 1, eggDrops: ["red"],             puzzle: "heartbeat", puzzleName: "심장 박동 동기화 봉인", bg: ["#260707", "#450a0a"], accent: "#ef4444", gateImg: "gate_zone3.png", isDragon: true,  isFinalBoss: true }
 ];
 
 const FALLBACK_TIER_STATS = {
@@ -127,13 +129,69 @@ export function initDragonLair(ctx) {
   let gateLeashActive = false;
   let gateLeashCircle = null;
 
-  // 실내 층 기둥(장애물 충돌 판정용)
-  const ROOM_PILLARS = [
-    { x: 255, y: 215, r: 28 },
-    { x: 845, y: 215, r: 28 },
-    { x: 255, y: 475, r: 28 },
-    { x: 845, y: 475, r: 28 }
-  ];
+  // 방별 배경·석재 바닥 스폰·용암 폭포/웅덩이·용암수정 좌표 메타 (1200×675 기준, 몬스터는 용암이 아닌 석재 바닥에만 배치)
+  const ROOM_META = {
+    basecamp: {
+      img: "room_0f_basecamp.jpg",
+      hasInnerMoat: false,
+      falls: [],
+      pools: [{ x: 600, y: 635, rx: 110, ry: 26 }, { x: 435, y: 340, rx: 16, ry: 52 }, { x: 765, y: 340, rx: 16, ry: 52 }],
+      crystals: [{ x: 542, y: 125, r: 22 }, { x: 658, y: 125, r: 22 }, { x: 300, y: 220, r: 18 }, { x: 900, y: 220, r: 18 }],
+      spawns: []
+    },
+    z1_hall: {
+      img: "room_z1_hall.jpg",
+      hasInnerMoat: false,
+      falls: [{ x: 165, y1: 110, y2: 195 }, { x: 1038, y1: 100, y2: 190 }],
+      pools: [{ x: 115, y: 310, rx: 45, ry: 120 }, { x: 1085, y: 310, rx: 45, ry: 120 }, { x: 100, y: 580, rx: 60, ry: 60 }, { x: 1100, y: 580, rx: 60, ry: 60 }],
+      crystals: [{ x: 295, y: 255, r: 30 }, { x: 905, y: 255, r: 30 }, { x: 290, y: 515, r: 30 }, { x: 910, y: 515, r: 30 }],
+      spawns: [{ x: 300, y: 260 }, { x: 900, y: 260 }, { x: 295, y: 505 }, { x: 905, y: 505 }, { x: 600, y: 215 }]
+    },
+    z1_fortress: {
+      img: "room_z1_fortress.jpg",
+      hasInnerMoat: true,
+      falls: [{ x: 128, y1: 180, y2: 310 }, { x: 1072, y1: 180, y2: 310 }, { x: 330, y1: 85, y2: 175 }, { x: 870, y1: 85, y2: 175 }],
+      pools: [{ x: 400, y: 390, rx: 42, ry: 40 }, { x: 800, y: 390, rx: 42, ry: 40 }, { x: 485, y: 495, rx: 44, ry: 28 }, { x: 715, y: 495, rx: 44, ry: 28 }],
+      crystals: [{ x: 410, y: 125, r: 22 }, { x: 790, y: 125, r: 22 }, { x: 212, y: 450, r: 20 }, { x: 988, y: 450, r: 20 }],
+      spawns: [{ x: 265, y: 375 }, { x: 935, y: 375 }, { x: 365, y: 510 }, { x: 835, y: 510 }, { x: 600, y: 220 }]
+    },
+    z2_runes: {
+      img: "room_z2_runes.jpg",
+      hasInnerMoat: true,
+      falls: [{ x: 342, y1: 82, y2: 190 }, { x: 862, y1: 82, y2: 190 }, { x: 118, y1: 175, y2: 305 }, { x: 1082, y1: 175, y2: 305 }],
+      pools: [{ x: 405, y: 395, rx: 44, ry: 42 }, { x: 795, y: 395, rx: 44, ry: 42 }, { x: 485, y: 495, rx: 46, ry: 28 }, { x: 715, y: 495, rx: 46, ry: 28 }],
+      crystals: [{ x: 295, y: 270, r: 30 }, { x: 905, y: 270, r: 30 }, { x: 285, y: 515, r: 30 }, { x: 915, y: 515, r: 30 }],
+      spawns: [{ x: 295, y: 275 }, { x: 905, y: 275 }, { x: 285, y: 510 }, { x: 915, y: 510 }, { x: 600, y: 210 }]
+    },
+    z2_crystals: {
+      img: "room_z2_crystals.jpg",
+      hasInnerMoat: true,
+      isCrystalRoom: true,
+      falls: [{ x: 345, y1: 82, y2: 190 }, { x: 858, y1: 82, y2: 190 }, { x: 122, y1: 175, y2: 305 }, { x: 1078, y1: 175, y2: 305 }],
+      pools: [{ x: 405, y: 395, rx: 44, ry: 42 }, { x: 795, y: 395, rx: 44, ry: 42 }, { x: 485, y: 495, rx: 46, ry: 28 }, { x: 715, y: 495, rx: 46, ry: 28 }],
+      crystals: [
+        { x: 295, y: 225, r: 44, sparkle: true },
+        { x: 905, y: 225, r: 44, sparkle: true },
+        { x: 284, y: 472, r: 46, sparkle: true },
+        { x: 916, y: 472, r: 46, sparkle: true },
+        { x: 600, y: 330, r: 52, sparkle: true }
+      ],
+      spawns: [{ x: 385, y: 255 }, { x: 815, y: 255 }, { x: 380, y: 520 }, { x: 820, y: 520 }, { x: 600, y: 205 }]
+    },
+    z3_throne: {
+      img: "room_z3_throne.jpg",
+      hasInnerMoat: true,
+      falls: [{ x: 342, y1: 82, y2: 192 }, { x: 858, y1: 82, y2: 192 }, { x: 120, y1: 175, y2: 305 }, { x: 1080, y1: 175, y2: 305 }],
+      pools: [{ x: 405, y: 395, rx: 44, ry: 42 }, { x: 795, y: 395, rx: 44, ry: 42 }, { x: 485, y: 495, rx: 46, ry: 28 }, { x: 715, y: 495, rx: 46, ry: 28 }],
+      crystals: [
+        { x: 295, y: 268, r: 34, sparkle: true },
+        { x: 905, y: 268, r: 34, sparkle: true },
+        { x: 285, y: 510, r: 34, sparkle: true },
+        { x: 915, y: 510, r: 34, sparkle: true }
+      ],
+      spawns: [{ x: 350, y: 265 }, { x: 850, y: 265 }, { x: 345, y: 515 }, { x: 855, y: 515 }, { x: 600, y: 215 }]
+    }
+  };
 
   // Image cache
   const imgCache = new Map();
@@ -144,6 +202,29 @@ export function initDragonLair(ctx) {
     im.src = url;
     imgCache.set(url, im);
     return im;
+  }
+
+  // Preload 6 room backgrounds
+  const roomBgImgs = {};
+  for (const [k, meta] of Object.entries(ROOM_META)) {
+    roomBgImgs[k] = loadImg(`${ROOM_BG_BASE}${meta.img}`);
+  }
+
+  // Lazy-load 6-frame animated q3d monster sprites from game folder
+  const q3dAnimCache = new Map();
+  function getQ3dAnim(q3dKey) {
+    if (!q3dKey || q3dKey === "dragon_boss") return null;
+    if (q3dAnimCache.has(q3dKey)) return q3dAnimCache.get(q3dKey);
+    const base = `${Q3D_MONSTER_BASE}${q3dKey}/`;
+    const pack = {
+      idle: [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${base}idle_00${i}.png`)),
+      walk: [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${base}walk_00${i}.png`)),
+      attack: [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${base}attack_00${i}.png`)),
+      hit: [0, 1, 2].map((i) => loadImg(`${base}hit_00${i}.png`)),
+      death: [0, 1, 2, 3, 4, 5].map((i) => loadImg(`${base}death_00${i}.png`))
+    };
+    q3dAnimCache.set(q3dKey, pack);
+    return pack;
   }
 
   // Preload dragon animations + key sprites
@@ -191,17 +272,20 @@ export function initDragonLair(ctx) {
     return dl;
   }
 
-  // Indoor runtime state
-  const ROOM_W = 1100;
-  const ROOM_H = 680;
+  // Indoor runtime state (1200×675 = 16:9 방 배경 아트 비율과 1:1 일치)
+  const ROOM_W = 1200;
+  const ROOM_H = 675;
   let currentFloor = 0; // 0 = Basecamp, 1..18 = Puzzle/Combat Floors
-  let playerPos = { x: ROOM_W / 2, y: ROOM_H - 130, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
+  let playerPos = { x: ROOM_W / 2, y: 465, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
   let monsters = [];
   let cluesCollected = 0;
   let cluesRequired = 1;
   let puzzleSolved = false;
   let activePuzzleInstance = null;
   let particles = [];
+  let lavaParticles = [];
+  let fireworks = [];
+  let fireworkBanner = null;
   let floatTexts = [];
   let fxRings = [];
   let keysDown = {};
@@ -456,25 +540,40 @@ export function initDragonLair(ctx) {
   }
 
   // ---------- 4. Floor Loading & Monster Spawning ----------
+  function getActiveRoomKey() {
+    if (currentFloor <= 0) return "basecamp";
+    return FLOOR_CONFIGS[currentFloor]?.roomKey || "z1_hall";
+  }
+
   function spawnFloorWave(floorNum) {
     if (floorNum <= 0) return;
     const cfg = FLOOR_CONFIGS[floorNum];
     const base = getFieldTierStats(MONSTER_TEMPLATES, cfg.tier);
+    const meta = ROOM_META[cfg.roomKey || "z1_hall"] || ROOM_META.z1_hall;
+    const spawns = meta.spawns && meta.spawns.length ? meta.spawns : [{ x: 300, y: 260 }, { x: 900, y: 260 }, { x: 295, y: 505 }, { x: 905, y: 505 }, { x: 600, y: 215 }];
+    if (cfg.q3dKey && cfg.q3dKey !== "dragon_boss") getQ3dAnim(cfg.q3dKey);
     monsters = [];
     for (let i = 0; i < cfg.mobCount; i++) {
       const isBoss = Boolean(cfg.isFinalBoss || (cfg.isZoneBoss && i === 0));
       // 필드 몬스터 티어 시스템(T1~T12)의 HP·ATK·DEF 100% 동일 동기화 (보스만 HP 배율)
       const multHp = cfg.isFinalBoss ? 1.8 : isBoss ? 1.4 : 1.0;
-      const angle = (Math.PI * 2 * i) / Math.max(1, cfg.mobCount);
-      const mx = cfg.isFinalBoss ? ROOM_W / 2 : ROOM_W / 2 + Math.cos(angle) * (170 + (i % 2) * 85);
-      const my = cfg.isFinalBoss ? 245 : 275 + Math.sin(angle) * 110;
+      const spPt = cfg.isFinalBoss
+        ? { x: ROOM_W / 2, y: 235 }
+        : spawns[i % spawns.length];
+      const jitterX = cfg.isFinalBoss ? 0 : ((i % 2 === 0 ? -1 : 1) * (10 + (i * 7) % 18));
+      const jitterY = cfg.isFinalBoss ? 0 : ((i % 3 - 1) * 10);
+      const pos = { x: spPt.x + jitterX, y: spPt.y + jitterY };
+      clampToStoneFloor(pos, cfg.roomKey || "z1_hall");
       monsters.push({
         id: `dl_m_${floorNum}_${Date.now()}_${i}`,
         name: isBoss && !cfg.isFinalBoss ? `[정예] ${cfg.mobName}` : cfg.mobName,
         tier: cfg.tier,
         isBoss,
         isDragon: Boolean(cfg.isDragon),
-        x: mx, y: my,
+        q3dKey: cfg.q3dKey || "magma_slime",
+        x: pos.x, y: pos.y,
+        facing: pos.x > ROOM_W / 2 ? -1 : 1,
+        moving: false,
         hp: Math.round(base.hp * multHp),
         maxHp: Math.round(base.hp * multHp),
         atk: Math.round(base.atk),
@@ -484,9 +583,11 @@ export function initDragonLair(ctx) {
         eggDrops: cfg.eggDrops,
         spriteUrl: base.sampleSprite,
         atkCd: 0,
+        atkAnimUntil: 0,
         hitFlash: 0,
         freezeUntil: 0,
-        dead: false
+        dead: false,
+        deadAt: 0
       });
     }
     renderHud();
@@ -499,10 +600,13 @@ export function initDragonLair(ctx) {
       return;
     }
     currentFloor = floorNum;
-    playerPos = { x: ROOM_W / 2, y: ROOM_H - 125, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
+    playerPos = { x: ROOM_W / 2, y: floorNum === 0 ? 455 : 555, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
     document.getElementById("dlSidePanel")?.classList.remove("open");
     monsters = [];
     particles = [];
+    lavaParticles = [];
+    fireworks = [];
+    fireworkBanner = null;
     floatTexts = [];
     fxRings = [];
     cluesCollected = 0;
@@ -644,6 +748,8 @@ export function initDragonLair(ctx) {
     renderHud();
     playTone?.(660, 0.16, "triangle", 0.12);
     setTimeout(() => playTone?.(880, 0.22, "triangle", 0.12), 140);
+    setTimeout(() => playTone?.(1046, 0.28, "triangle", 0.12), 290);
+    triggerFireworks(floor === MAX_LAIR_FLOOR ? `🎆 ${MAX_LAIR_FLOOR}F 최종 방탈출 성공! 🎆` : `🎆 ${floor}F 방탈출 성공! 🎆`);
     if (floor === MAX_LAIR_FLOOR) {
       showBanner(`🎉 ${MAX_LAIR_FLOOR}층 최상층 봉인 해제! 보물고 보너스 [${eggInfo?.name}] 획득 & 입구 귀환 포탈 개방!`, 4500);
     } else {
@@ -1077,6 +1183,7 @@ export function initDragonLair(ctx) {
 
     if (m.hp <= 0) {
       m.dead = true;
+      m.deadAt = performance.now();
       cluesCollected = Math.min(cluesRequired, cluesCollected + 1);
       const dl = ensurePlayerLairState();
       const eggId = m.eggDrops[Math.floor(Math.random() * m.eggDrops.length)];
@@ -1184,19 +1291,19 @@ export function initDragonLair(ctx) {
       const sy = (py - vp.offsetY) / vp.scale;
       const hitPad = vp.isMobile ? 22 : 0;
 
-      // Basecamp NPC / Gate click checks
+      // Basecamp NPC / Gate click checks (1200×675 room_0f_basecamp.jpg 좌표)
       if (currentFloor === 0) {
-        if (Math.hypot(sx - 235, sy - 335) < 96 + hitPad) { openVargasModal(); return; }
-        if (Math.hypot(sx - 865, sy - 335) < 96 + hitPad) { openKainModal(); return; }
-        if (Math.hypot(sx - ROOM_W / 2, sy - 150) < 92 + hitPad) {
+        if (Math.hypot(sx - 185, sy - 345) < 108 + hitPad) { openVargasModal(); return; }
+        if (Math.hypot(sx - 1015, sy - 345) < 108 + hitPad) { openKainModal(); return; }
+        if (Math.hypot(sx - ROOM_W / 2, sy - 115) < 98 + hitPad) {
           const dl = ensurePlayerLairState();
           loadFloor(Math.min(MAX_LAIR_FLOOR, dl.maxUnlockedFloor));
           return;
         }
-        if (Math.hypot(sx - ROOM_W / 2, sy - (ROOM_H - 72)) < 90 + hitPad) { openBarrierModal(); return; }
+        if (Math.hypot(sx - ROOM_W / 2, sy - 615) < 98 + hitPad) { openBarrierModal(); return; }
       } else {
         // Click monster -> attack or auto-approach & attack
-        const clickedMob = monsters.find((m) => !m.dead && Math.hypot(m.x - sx, m.y - sy) < (m.isBoss ? 74 : 54) + hitPad);
+        const clickedMob = monsters.find((m) => !m.dead && Math.hypot(m.x - sx, m.y - sy) < (m.isBoss ? 78 : 58) + hitPad);
         if (clickedMob) {
           if (Math.hypot(clickedMob.x - playerPos.x, clickedMob.y - playerPos.y) <= 195) {
             playerPos.targetMobId = null;
@@ -1209,20 +1316,22 @@ export function initDragonLair(ctx) {
           playerPos.ty = clickedMob.y;
           return;
         }
-        // Click center puzzle device
-        if (!puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 360) < 78 + hitPad) {
+        // Click center puzzle device (중앙 제단/천구의)
+        if (!puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 360) < 88 + hitPad) {
           handleContextualAction();
           return;
         }
-        // Click top exit gate
-        if (puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 115) < 86 + hitPad) {
+        // Click top exit gate (상단 출구 문)
+        if (puzzleSolved && Math.hypot(sx - ROOM_W / 2, sy - 125) < 96 + hitPad) {
           handleContextualAction();
           return;
         }
       }
       playerPos.targetMobId = null;
-      playerPos.tx = Math.max(70, Math.min(ROOM_W - 70, sx));
-      playerPos.ty = Math.max(95, Math.min(ROOM_H - 70, sy));
+      const dest = { x: sx, y: sy };
+      clampToStoneFloor(dest, getActiveRoomKey());
+      playerPos.tx = dest.x;
+      playerPos.ty = dest.y;
     });
 
     window.addEventListener("keydown", (e) => {
@@ -1234,23 +1343,73 @@ export function initDragonLair(ctx) {
     });
   }
 
-  function resolvePillarCollision(pos) {
-    if (currentFloor === 0) return;
-    for (const p of ROOM_PILLARS) {
-      const dx = pos.x - p.x;
-      const dy = pos.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      const minD = p.r + 18;
-      if (dist > 0 && dist < minD) {
-        pos.x = p.x + (dx / dist) * minD;
-        pos.y = p.y + (dy / dist) * minD;
+  // 용암 웅덩이·절벽을 피해 오직 석재 바닥 및 다리 위로만 이동하도록 보정
+  function clampToStoneFloor(pos, roomKey = getActiveRoomKey()) {
+    if (roomKey === "basecamp") {
+      pos.x = Math.max(180, Math.min(1020, pos.x));
+      pos.y = Math.max(185, Math.min(565, pos.y));
+      return;
+    }
+    pos.x = Math.max(200, Math.min(1000, pos.x));
+    pos.y = Math.max(190, Math.min(575, pos.y));
+    const meta = ROOM_META[roomKey];
+    if (meta?.hasInnerMoat) {
+      // 중앙 제단 주변 대각선 4곳의 내부 용암 구덩이 회피 (동서남북 석재 다리는 자유 통행)
+      const pits = [
+        { x: 435, y: 318, r: 52 },
+        { x: 765, y: 318, r: 52 },
+        { x: 445, y: 458, r: 52 },
+        { x: 755, y: 458, r: 52 }
+      ];
+      for (const pit of pits) {
+        const dx = pos.x - pit.x;
+        const dy = pos.y - pit.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0 && dist < pit.r) {
+          pos.x = pit.x + (dx / dist) * pit.r;
+          pos.y = pit.y + (dy / dist) * pit.r;
+        }
       }
+    }
+  }
+
+  // 방탈출 성공 멀티 폭죽 애니메이션 트리거
+  function triggerFireworks(bannerText = "🎆 방탈출 성공! 🎆") {
+    const palette = ["#fde047", "#fb923c", "#f43f5e", "#38bdf8", "#a855f7", "#4ade80", "#ffffff"];
+    const now = performance.now();
+    fireworkBanner = { text: bannerText, until: now + 3600, started: now };
+    for (let b = 0; b < 9; b++) {
+      const delay = b * 270;
+      const tx = 220 + Math.random() * (ROOM_W - 440);
+      const ty = 120 + Math.random() * 240;
+      const baseColor = palette[b % palette.length];
+      setTimeout(() => {
+        if (mode !== "tower_interior") return;
+        const count = 34;
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+          const spd = 85 + Math.random() * 195;
+          fireworks.push({
+            x: tx, y: ty,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 20,
+            color: i % 3 === 0 ? "#ffffff" : (i % 2 === 0 ? baseColor : palette[(b + 2) % palette.length]),
+            sz: 2.4 + Math.random() * 3.0,
+            life: 1.0,
+            decay: 0.62 + Math.random() * 0.35,
+            trail: []
+          });
+        }
+        fxRings.push({ x: tx, y: ty, r: 10, maxR: 105, color: baseColor, life: 0.42 });
+        playTone?.(520 + (b % 4) * 110, 0.08, "triangle", 0.06);
+      }, delay);
     }
   }
 
   function update(dt, now) {
     tickCount++;
-    const speed = 260;
+    const speed = 265;
+    const roomKey = getActiveRoomKey();
     let dx = 0, dy = 0;
     if (keysDown["w"] || keysDown["arrowup"]) dy -= 1;
     if (keysDown["s"] || keysDown["arrowdown"]) dy += 1;
@@ -1259,8 +1418,8 @@ export function initDragonLair(ctx) {
 
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
-      playerPos.x = Math.max(70, Math.min(ROOM_W - 70, playerPos.x + (dx / len) * speed * dt));
-      playerPos.y = Math.max(95, Math.min(ROOM_H - 70, playerPos.y + (dy / len) * speed * dt));
+      playerPos.x += (dx / len) * speed * dt;
+      playerPos.y += (dy / len) * speed * dt;
       playerPos.tx = null; playerPos.ty = null; playerPos.targetMobId = null;
       if (dx !== 0) playerPos.facing = dx > 0 ? 1 : -1;
       if (now > playerPos.attackUntil) playerPos.anim = "run";
@@ -1300,54 +1459,141 @@ export function initDragonLair(ctx) {
     } else if (now > playerPos.attackUntil) {
       playerPos.anim = "idle";
     }
-    resolvePillarCollision(playerPos);
+    clampToStoneFloor(playerPos, roomKey);
 
-    // Monster AI
+    // Monster AI (바닥 위에서 추적 및 근접 공격)
     const st = calcStats ? calcStats() : { def: 50, maxHp: 1000 };
     for (const m of monsters) {
       if (m.dead) continue;
       if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
-      if (now < m.freezeUntil) continue;
+      if (now < m.freezeUntil) { m.moving = false; continue; }
       const d = Math.hypot(playerPos.x - m.x, playerPos.y - m.y);
-      if (d > 72 && d < 460) {
+      if (Math.abs(playerPos.x - m.x) > 4) m.facing = playerPos.x >= m.x ? 1 : -1;
+      if (d > 74 && d < 460) {
         const ms = m.isBoss ? 68 : 88;
         m.x += ((playerPos.x - m.x) / d) * ms * dt;
         m.y += ((playerPos.y - m.y) / d) * ms * dt;
-      } else if (d <= 78 && now >= m.atkCd) {
-        m.atkCd = now + (m.isBoss ? 1500 : 1800);
-        const dmg = Math.max(5, Math.round(m.atk - (st.def || 0) * 0.4));
-        state.player.hp = Math.max(1, (state.player.hp || 100) - dmg);
-        playerPos.hurtUntil = now + 260;
-        addFloat(playerPos.x, playerPos.y - 36, `-${dmg}`, "#f87171");
-        if (state.player.hp <= 1) {
-          state.player.hp = Math.round((st.maxHp || 1000) * 0.6);
-          showBanner("⚠️ 치명상을 입어 입구 베이스캠프로 긴급 후퇴했습니다! (보유 알·비늘은 보존됩니다)", 3200);
-          loadFloor(0);
-          break;
+        clampToStoneFloor(m, roomKey);
+        m.moving = true;
+      } else {
+        m.moving = false;
+        if (d <= 82 && now >= m.atkCd) {
+          m.atkCd = now + (m.isBoss ? 1500 : 1800);
+          m.atkAnimUntil = now + 520;
+          const dmg = Math.max(5, Math.round(m.atk - (st.def || 0) * 0.4));
+          state.player.hp = Math.max(1, (state.player.hp || 100) - dmg);
+          playerPos.hurtUntil = now + 260;
+          addFloat(playerPos.x, playerPos.y - 36, `-${dmg}`, "#f87171");
+          if (state.player.hp <= 1) {
+            state.player.hp = Math.round((st.maxHp || 1000) * 0.6);
+            showBanner("⚠️ 치명상을 입어 입구 베이스캠프로 긴급 후퇴했습니다! (보유 알·비늘은 보존됩니다)", 3200);
+            loadFloor(0);
+            break;
+          }
+          updateHUD?.();
         }
-        updateHUD?.();
       }
     }
 
+    // Moving Lava Particles (용암 폭포 흐름 + 마그마 웅덩이 기포/불꽃)
+    const rMeta = ROOM_META[roomKey] || ROOM_META.z1_hall;
+    if (lavaParticles.length < 95) {
+      for (const fl of (rMeta.falls || [])) {
+        if (Math.random() < 0.55) {
+          lavaParticles.push({
+            kind: "fall",
+            x: fl.x + (Math.random() - 0.5) * 20,
+            y: fl.y1 + Math.random() * 14,
+            yEnd: fl.y2,
+            vx: (Math.random() - 0.5) * 14,
+            vy: 95 + Math.random() * 75,
+            sz: 2.5 + Math.random() * 3.8,
+            life: 1.0
+          });
+        }
+      }
+      for (const pl of (rMeta.pools || [])) {
+        if (Math.random() < 0.35) {
+          const a = Math.random() * Math.PI * 2;
+          const rr = Math.random();
+          lavaParticles.push({
+            kind: Math.random() < 0.45 ? "bubble" : "spark",
+            x: pl.x + Math.cos(a) * pl.rx * rr,
+            y: pl.y + Math.sin(a) * pl.ry * rr,
+            vx: (Math.random() - 0.5) * 22,
+            vy: -(16 + Math.random() * 44),
+            sz: 2 + Math.random() * 4.5,
+            life: 1.0
+          });
+        }
+      }
+    }
+    for (const lp of lavaParticles) {
+      lp.x += lp.vx * dt;
+      lp.y += lp.vy * dt;
+      if (lp.kind === "fall") {
+        if (lp.y >= lp.yEnd) {
+          lp.kind = "spark";
+          lp.vy = -(30 + Math.random() * 45);
+          lp.vx = (Math.random() - 0.5) * 55;
+          lp.life = 0.55;
+        } else {
+          lp.life -= dt * 0.4;
+        }
+      } else {
+        lp.life -= dt * (lp.kind === "bubble" ? 0.85 : 0.65);
+      }
+    }
+    lavaParticles = lavaParticles.filter((lp) => lp.life > 0);
+
     // Ambient embers
-    if (particles.length < 36) {
+    if (particles.length < 34) {
       particles.push({
         x: Math.random() * ROOM_W,
         y: ROOM_H + 10,
-        vx: (Math.random() - 0.5) * 28,
-        vy: -(35 + Math.random() * 65),
-        sz: 2 + Math.random() * 3,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -(32 + Math.random() * 62),
+        sz: 1.8 + Math.random() * 2.8,
         life: 1
       });
     }
     particles.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 0.28; });
     particles = particles.filter((p) => p.life > 0 && p.y > -20);
 
+    // Fireworks update
+    for (const fw of fireworks) {
+      fw.trail.push({ x: fw.x, y: fw.y });
+      if (fw.trail.length > 5) fw.trail.shift();
+      fw.vx *= 0.985;
+      fw.vy = fw.vy * 0.985 + 150 * dt;
+      fw.x += fw.vx * dt;
+      fw.y += fw.vy * dt;
+      fw.life -= fw.decay * dt;
+    }
+    fireworks = fireworks.filter((fw) => fw.life > 0);
+
     floatTexts.forEach((ft) => { ft.y -= 36 * dt; ft.life -= dt * 0.9; });
     floatTexts = floatTexts.filter((ft) => ft.life > 0);
 
     fxRings.forEach((rg) => { rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 10); rg.life -= dt; });
     fxRings = fxRings.filter((rg) => rg.life > 0);
+  }
+
+  function drawStarFlare(g, x, y, size, rot, color, alpha) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.globalAlpha = alpha;
+    g.fillStyle = color;
+    g.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      g.lineTo(Math.cos(a) * size, Math.sin(a) * size);
+      g.lineTo(Math.cos(a + Math.PI / 4) * (size * 0.22), Math.sin(a + Math.PI / 4) * (size * 0.22));
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
   }
 
   function draw(now) {
@@ -1364,101 +1610,188 @@ export function initDragonLair(ctx) {
     g.translate(vp.offsetX, vp.offsetY);
     g.scale(vp.scale, vp.scale);
 
-    // Background volcanic chamber
+    // 1. Hand-crafted Volcanic Dungeon Room Background
     const cfg = currentFloor > 0 ? FLOOR_CONFIGS[currentFloor] : null;
-    const bgGrad = g.createRadialGradient(ROOM_W / 2, ROOM_H / 2, 60, ROOM_W / 2, ROOM_H / 2, 680);
-    bgGrad.addColorStop(0, cfg ? cfg.bg[1] : "#2c140e");
-    bgGrad.addColorStop(1, cfg ? cfg.bg[0] : "#110605");
-    g.fillStyle = bgGrad;
-    g.fillRect(0, 0, ROOM_W, ROOM_H);
-
-    // Stone floor tiles + lava cracks border
-    g.strokeStyle = "rgba(249, 115, 22, 0.14)";
-    g.lineWidth = 1.5;
-    for (let x = 60; x <= ROOM_W - 60; x += 80) { g.beginPath(); g.moveTo(x, 70); g.lineTo(x, ROOM_H - 55); g.stroke(); }
-    for (let y = 70; y <= ROOM_H - 55; y += 80) { g.beginPath(); g.moveTo(60, y); g.lineTo(ROOM_W - 60, y); g.stroke(); }
-
-    g.strokeStyle = cfg ? cfg.accent : "#f97316";
-    g.lineWidth = 4;
-    g.strokeRect(56, 68, ROOM_W - 112, ROOM_H - 124);
-
-    if (currentFloor === 0) {
-      // Basecamp objects: Entrance Gate (top), Vargas (left), Kain (right), Flame Barrier (bottom)
-      if (spriteImgs.gateEntrance?.complete) g.drawImage(spriteImgs.gateEntrance, ROOM_W / 2 - 90, 68, 180, 140);
-      drawLabel(g, ROOM_W / 2, 220, "🔥 던전 진입 게이트 (클릭)", "#fde047");
-
-      if (spriteImgs.vargas?.complete) g.drawImage(spriteImgs.vargas, 150, 248, 170, 168);
-      drawLabel(g, 235, 430, "🧙‍♂️ 알 감정사 바르가스", "#fed7aa");
-
-      if (spriteImgs.kain?.complete) g.drawImage(spriteImgs.kain, 780, 250, 170, 165);
-      drawLabel(g, 865, 430, "⚔️ 무기상인 카인", "#7dd3fc");
-
-      if (spriteImgs.gate3?.complete) g.drawImage(spriteImgs.gate3, ROOM_W / 2 - 78, ROOM_H - 150, 156, 118);
-      drawLabel(g, ROOM_W / 2, ROOM_H - 22, "🔥 최종 출구 [화염 결계]", "#fca5a5");
+    const roomKey = getActiveRoomKey();
+    const rMeta = ROOM_META[roomKey] || ROOM_META.z1_hall;
+    const bgImg = roomBgImgs[roomKey];
+    if (bgImg?.complete && bgImg.naturalWidth > 0) {
+      g.drawImage(bgImg, 0, 0, ROOM_W, ROOM_H);
     } else {
-      // 화산암·용암 기둥 (충돌 장애물)
-      for (const p of ROOM_PILLARS) {
+      const bgGrad = g.createRadialGradient(ROOM_W / 2, ROOM_H / 2, 60, ROOM_W / 2, ROOM_H / 2, 680);
+      bgGrad.addColorStop(0, cfg ? cfg.bg[1] : "#2c140e");
+      bgGrad.addColorStop(1, cfg ? cfg.bg[0] : "#110605");
+      g.fillStyle = bgGrad;
+      g.fillRect(0, 0, ROOM_W, ROOM_H);
+    }
+
+    // 2. Animated Lava Flow & Magma Pool Shimmer + Particles
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < (rMeta.pools || []).length; i++) {
+      const pl = rMeta.pools[i];
+      const pulse = 0.22 + 0.16 * Math.sin(now * 0.0032 + i * 1.4);
+      const lg = g.createRadialGradient(pl.x, pl.y, 4, pl.x, pl.y, Math.max(pl.rx, pl.ry));
+      lg.addColorStop(0, `rgba(254, 240, 138, ${pulse})`);
+      lg.addColorStop(0.5, `rgba(249, 115, 22, ${pulse * 0.75})`);
+      lg.addColorStop(1, "rgba(220, 38, 38, 0)");
+      g.fillStyle = lg;
+      g.beginPath();
+      g.ellipse(pl.x, pl.y, pl.rx, pl.ry, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const lp of lavaParticles) {
+      if (lp.kind === "fall") {
+        g.strokeStyle = `rgba(254, 215, 102, ${Math.min(0.85, lp.life * 0.9)})`;
+        g.lineWidth = lp.sz * 0.85;
+        g.beginPath();
+        g.moveTo(lp.x, lp.y - 14);
+        g.lineTo(lp.x, lp.y);
+        g.stroke();
+      } else if (lp.kind === "bubble") {
+        g.strokeStyle = `rgba(253, 224, 71, ${lp.life * 0.75})`;
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(lp.x, lp.y, lp.sz * (1.25 - lp.life * 0.5), 0, Math.PI * 2);
+        g.stroke();
+      } else {
+        g.fillStyle = `rgba(254, 240, 138, ${lp.life * 0.9})`;
+        g.beginPath();
+        g.arc(lp.x, lp.y, lp.sz * 0.65, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // 3. Sparkling Lava Crystal & Brazier Glint Animation (용암수정 번쩍임)
+    for (let i = 0; i < (rMeta.crystals || []).length; i++) {
+      const cr = rMeta.crystals[i];
+      const wave = 0.5 + 0.5 * Math.sin(now * 0.0045 + i * 1.55);
+      const flash = Math.pow(0.5 + 0.5 * Math.sin(now * 0.0082 + i * 2.1), 4);
+      const glowR = cr.r * (1.1 + wave * 0.35);
+      const cg = g.createRadialGradient(cr.x, cr.y, 2, cr.x, cr.y, glowR);
+      cg.addColorStop(0, `rgba(255, 251, 214, ${0.28 + flash * 0.55})`);
+      cg.addColorStop(0.45, `rgba(251, 146, 60, ${0.18 + wave * 0.24})`);
+      cg.addColorStop(1, "rgba(249, 115, 22, 0)");
+      g.fillStyle = cg;
+      g.beginPath(); g.arc(cr.x, cr.y, glowR, 0, Math.PI * 2); g.fill();
+      if (cr.sparkle || rMeta.isCrystalRoom) {
+        drawStarFlare(g, cr.x, cr.y - 8, 12 + flash * 24, now * 0.0012 + i, "#fef9c3", 0.35 + flash * 0.65);
+        drawStarFlare(g, cr.x + Math.sin(now * 0.003 + i) * 14, cr.y - 18, 6 + wave * 9, -now * 0.002 + i, "#fde047", 0.25 + wave * 0.5);
+      }
+    }
+    g.restore();
+
+    // 4. Interactive Room Markers & Basecamp NPCs
+    if (currentFloor === 0) {
+      const pulse = 0.55 + 0.45 * Math.sin(now * 0.004);
+      g.save();
+      g.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+      g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(ROOM_W / 2, 130, 62, 22, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = `rgba(248, 113, 113, ${pulse})`;
+      g.beginPath(); g.ellipse(ROOM_W / 2, 610, 68, 22, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+
+      drawLabel(g, ROOM_W / 2, 168, "🔥 던전 진입 게이트 (클릭)", "#fde047");
+
+      if (spriteImgs.vargas?.complete) g.drawImage(spriteImgs.vargas, 102, 250, 166, 164);
+      drawLabel(g, 185, 428, "🧙‍♂️ 알 감정사 바르가스", "#fed7aa");
+
+      if (spriteImgs.kain?.complete) g.drawImage(spriteImgs.kain, 932, 252, 166, 162);
+      drawLabel(g, 1015, 428, "⚔️ 무기상인 카인", "#7dd3fc");
+
+      drawLabel(g, ROOM_W / 2, 650, "🔥 최종 출구 [화염 결계]", "#fca5a5");
+    } else {
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+      // Top Gate highlight over painted gate
+      g.save();
+      g.strokeStyle = puzzleSolved ? `rgba(74, 222, 128, ${0.55 + pulse * 0.45})` : `rgba(248, 113, 113, ${0.35 + pulse * 0.3})`;
+      g.lineWidth = puzzleSolved ? 3.5 : 2;
+      g.beginPath(); g.ellipse(ROOM_W / 2, 132, 62, 24, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+      drawLabel(g, ROOM_W / 2, 174, puzzleSolved ? `🚪 ${currentFloor < MAX_LAIR_FLOOR ? `${currentFloor + 1}F 개방됨 (클릭)` : "입구 귀환 포탈 (클릭)"}` : "🔒 봉인된 출구", puzzleSolved ? "#86efac" : "#fca5a5");
+
+      // Center Puzzle Device highlight over painted central altar/astrolabe
+      g.save();
+      g.strokeStyle = puzzleSolved ? "rgba(74, 222, 128, 0.7)" : `rgba(250, 204, 21, ${0.45 + pulse * 0.55})`;
+      g.lineWidth = 3;
+      g.beginPath(); g.ellipse(ROOM_W / 2, 368, 66, 28, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+      drawLabel(g, ROOM_W / 2, 414, puzzleSolved ? "✅ 퍼즐 해제됨" : `🧩 ${activePuzzleInstance?.title || cfg.puzzleName}`, puzzleSolved ? "#86efac" : "#fde047");
+    }
+
+    // 5. Monsters (게임 폴더 q3d 6프레임 실사 애니메이션 + 바닥 그림자 + 사망 연출)
+    const frameIdx = Math.floor(now / 135) % 6;
+    for (const m of monsters) {
+      const deathElapsed = m.dead ? (now - (m.deadAt || 0)) : 0;
+      if (m.dead && deathElapsed > 900) continue;
+
+      const sz = m.isBoss ? 128 : 88;
+      // Ground shadow
+      if (!m.dead) {
         g.save();
-        const pg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r + 6);
-        pg.addColorStop(0, cfg.accent);
-        pg.addColorStop(0.55, "#44403c");
-        pg.addColorStop(1, "#1c1917");
-        g.fillStyle = pg;
-        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = cfg.accent; g.lineWidth = 2; g.stroke();
+        g.fillStyle = "rgba(0, 0, 0, 0.52)";
+        g.beginPath();
+        g.ellipse(m.x, m.y + sz * 0.36, sz * 0.34, sz * 0.13, 0, 0, Math.PI * 2);
+        g.fill();
         g.restore();
       }
 
-      // Top Gate (locked until puzzleSolved)
-      const gImg = cfg.zone === 1 ? spriteImgs.gate1 : cfg.zone === 2 ? spriteImgs.gate2 : spriteImgs.gate3;
       g.save();
-      if (!puzzleSolved) g.filter = "grayscale(0.75) brightness(0.65)";
-      if (gImg?.complete) g.drawImage(gImg, ROOM_W / 2 - 74, 46, 148, 118);
-      g.restore();
-      drawLabel(g, ROOM_W / 2, 174, puzzleSolved ? `🚪 ${currentFloor < MAX_LAIR_FLOOR ? `${currentFloor + 1}F 개방됨` : "입구 귀환 포탈"}` : "🔒 봉인된 출구", puzzleSolved ? "#86efac" : "#fca5a5");
+      if (m.dead) g.globalAlpha = Math.max(0, 1 - deathElapsed / 900);
+      g.translate(m.x, m.y);
+      if (m.facing < 0) g.scale(-1, 1);
 
-      // Center Puzzle Device
-      const devImg = cfg.puzzle === "brazier" ? spriteImgs.brazier
-        : cfg.puzzle === "steam" ? spriteImgs.lever
-        : cfg.puzzle === "lava" ? spriteImgs.stepping
-        : spriteImgs.altar;
-      if (devImg?.complete) g.drawImage(devImg, ROOM_W / 2 - 58, 312, 116, 94);
-      drawLabel(g, ROOM_W / 2, 418, puzzleSolved ? "✅ 퍼즐 해제됨" : `🧩 ${activePuzzleInstance?.title || cfg.puzzleName}`, puzzleSolved ? "#86efac" : "#fde047");
-    }
+      let fr = null;
+      if (m.q3dKey === "dragon_boss") {
+        fr = (now < m.atkAnimUntil ? dragonAtkFrames : dragonFlyFrames)[frameIdx] || dragonIdleFrames[0];
+      } else {
+        const pack = getQ3dAnim(m.q3dKey);
+        if (pack) {
+          if (m.dead) {
+            const dIdx = Math.min(5, Math.floor(deathElapsed / 140));
+            fr = pack.death[dIdx];
+          } else if (m.hitFlash > 0) {
+            fr = pack.hit[Math.floor(now / 90) % 3];
+          } else if (now < m.atkAnimUntil) {
+            fr = pack.attack[frameIdx];
+          } else if (m.moving) {
+            fr = pack.walk[frameIdx];
+          } else {
+            fr = pack.idle[frameIdx];
+          }
+        }
+      }
+      if (m.hitFlash > 0 && !m.dead) g.filter = "brightness(2.1) saturate(1.8)";
+      else if (!m.dead && m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(249,115,22,0.85))";
 
-    // Monsters
-    const frameIdx = Math.floor(now / 150) % 6;
-    for (const m of monsters) {
-      if (m.dead) continue;
-      g.save();
-      const sz = m.isBoss ? 112 : 76;
-      if (m.isDragon) {
-        const fr = (now < m.atkCd - 900 ? dragonAtkFrames : dragonFlyFrames)[frameIdx] || dragonIdleFrames[0];
-        if (fr?.complete) g.drawImage(fr, m.x - sz / 2, m.y - sz / 2, sz, sz);
+      if (fr?.complete && fr.naturalWidth > 0) {
+        g.drawImage(fr, -sz / 2, -sz / 2, sz, sz);
       } else {
         const sp = m.spriteUrl ? loadImg(m.spriteUrl) : null;
-        g.filter = m.hitFlash > 0
-          ? "brightness(2.2) saturate(2)"
-          : "hue-rotate(-25deg) saturate(1.85) drop-shadow(0 0 10px #f97316)";
-        if (sp?.complete && sp.naturalWidth > 0) {
-          g.drawImage(sp, m.x - sz / 2, m.y - sz / 2, sz, sz);
-        } else {
-          g.fillStyle = "#ef4444";
-          g.beginPath(); g.arc(m.x, m.y, sz * 0.34, 0, Math.PI * 2); g.fill();
-        }
+        if (sp?.complete && sp.naturalWidth > 0) g.drawImage(sp, -sz / 2, -sz / 2, sz, sz);
+        else { g.fillStyle = "#ef4444"; g.beginPath(); g.arc(0, 0, sz * 0.32, 0, Math.PI * 2); g.fill(); }
       }
       g.restore();
 
-      // HP bar + name
-      const bw = m.isBoss ? 96 : 64;
-      g.fillStyle = "rgba(0,0,0,0.7)";
-      g.fillRect(m.x - bw / 2, m.y - sz / 2 - 14, bw, 7);
-      g.fillStyle = m.isBoss ? "#ef4444" : "#f97316";
-      g.fillRect(m.x - bw / 2, m.y - sz / 2 - 14, bw * Math.max(0, m.hp / m.maxHp), 7);
-      drawLabel(g, m.x, m.y + sz / 2 + 13, `T${m.tier} ${m.name}`, m.isBoss ? "#fde047" : "#fed7aa");
+      if (!m.dead) {
+        const bw = m.isBoss ? 102 : 68;
+        g.fillStyle = "rgba(0,0,0,0.75)";
+        g.fillRect(m.x - bw / 2, m.y - sz / 2 - 12, bw, 7);
+        g.fillStyle = m.isBoss ? "#ef4444" : "#f97316";
+        g.fillRect(m.x - bw / 2, m.y - sz / 2 - 12, bw * Math.max(0, m.hp / m.maxHp), 7);
+        drawLabel(g, m.x, m.y + sz / 2 + 12, `T${m.tier} ${m.name}`, m.isBoss ? "#fde047" : "#fed7aa");
+      }
     }
 
-    // Player character
+    // 6. Player character + ground shadow
+    g.save();
+    g.fillStyle = "rgba(0, 0, 0, 0.5)";
+    g.beginPath();
+    g.ellipse(playerPos.x, playerPos.y + 28, 24, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
     g.save();
     const pUrl = (typeof getPlayerAnimUrl === "function" ? getPlayerAnimUrl(playerPos.anim, Math.floor(tickCount / 6)) : null)
       || (typeof getPlayerSpriteUrl === "function" ? getPlayerSpriteUrl() : null);
@@ -1467,15 +1800,15 @@ export function initDragonLair(ctx) {
     g.translate(playerPos.x, playerPos.y);
     g.scale(playerPos.facing, 1);
     if (pImg?.complete && pImg.naturalWidth > 0) {
-      g.drawImage(pImg, -36, -42, 72, 72);
+      g.drawImage(pImg, -38, -44, 76, 76);
     } else {
       g.fillStyle = "#fde047";
       g.beginPath(); g.arc(0, 0, 18, 0, Math.PI * 2); g.fill();
     }
     g.restore();
-    drawLabel(g, playerPos.x, playerPos.y - 46, `${state.player?.charName || "영주"} · LV.${state.player?.level || 1}`, "#fef08a");
+    drawLabel(g, playerPos.x, playerPos.y - 48, `${state.player?.charName || "영주"} · LV.${state.player?.level || 1}`, "#fef08a");
 
-    // FX rings & embers & floating damage/loot text
+    // 7. FX rings, ambient embers, Fireworks celebration & floating text
     for (const rg of fxRings) {
       g.strokeStyle = rg.color;
       g.globalAlpha = Math.max(0, rg.life * 2.5);
@@ -1486,6 +1819,43 @@ export function initDragonLair(ctx) {
     for (const p of particles) {
       g.fillStyle = `rgba(253, 186, 116, ${Math.max(0, p.life)})`;
       g.beginPath(); g.arc(p.x, p.y, p.sz, 0, Math.PI * 2); g.fill();
+    }
+    if (fireworks.length) {
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      for (const fw of fireworks) {
+        const a = Math.max(0, Math.min(1, fw.life));
+        if (fw.trail.length > 1) {
+          g.strokeStyle = fw.color;
+          g.globalAlpha = a * 0.45;
+          g.lineWidth = fw.sz * 0.7;
+          g.beginPath();
+          g.moveTo(fw.trail[0].x, fw.trail[0].y);
+          for (let i = 1; i < fw.trail.length; i++) g.lineTo(fw.trail[i].x, fw.trail[i].y);
+          g.stroke();
+        }
+        g.globalAlpha = a;
+        g.fillStyle = fw.color;
+        g.beginPath(); g.arc(fw.x, fw.y, fw.sz, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+    if (fireworkBanner && now < fireworkBanner.until) {
+      const t = (now - fireworkBanner.started) / 1000;
+      const fade = Math.min(1, (fireworkBanner.until - now) / 600);
+      const sc = 1 + Math.sin(t * 7) * 0.04;
+      g.save();
+      g.translate(ROOM_W / 2, 235);
+      g.scale(sc, sc);
+      g.globalAlpha = fade;
+      g.font = "900 34px 'Noto Sans KR', sans-serif";
+      g.textAlign = "center";
+      g.lineWidth = 7;
+      g.strokeStyle = "rgba(15, 6, 4, 0.9)";
+      g.strokeText(fireworkBanner.text, 0, 0);
+      g.fillStyle = "#fde047";
+      g.fillText(fireworkBanner.text, 0, 0);
+      g.restore();
     }
     for (const ft of floatTexts) {
       g.globalAlpha = Math.max(0, ft.life);
