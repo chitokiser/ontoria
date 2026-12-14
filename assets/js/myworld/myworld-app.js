@@ -10,7 +10,7 @@ import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
-import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=0.415";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow } from "./combat-fx.js?v=0.417";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
@@ -195,15 +195,55 @@ function playNoiseBurst(dur = 0.09, filterFreq = 2200, q = 1.2, vol = 0.14, dela
   src.stop(t + dur + 0.02);
 }
 
+let _lastKiaiAt = 0;
 const SFX = {
-  // 묵직하고 시원한 검격 타격음 (서브베이스 묵직함 + 시원한 칼바람 노이즈 + 강철 울림)
+  // 묵직하고 시원한 검격 + 검기 가르는 바람음 + 강철 울림
   slash:     () => {
-    playTone(138, 0.11, "sine",     0.22, 0.00, 42);
-    playTone(260, 0.09, "triangle", 0.16, 0.01, 78);
-    playNoiseBurst(0.11, 2600, 1.1, 0.16, 0.00, "bandpass");
-    playTone(940, 0.07, "sawtooth", 0.09, 0.015, 290);
+    playTone(138, 0.12, "sine",     0.24, 0.00, 38);
+    playTone(280, 0.10, "triangle", 0.18, 0.008, 72);
+    playNoiseBurst(0.13, 2900, 1.0, 0.20, 0.00, "bandpass");
+    playNoiseBurst(0.08, 4600, 1.4, 0.12, 0.015, "highpass");
+    playTone(1080, 0.08, "sawtooth", 0.10, 0.015, 310);
   },
-  arrow:     () => { playTone(320, 0.08, "triangle", 0.11, 0, 740); playTone(980, 0.09, "sine", 0.06, 0.04, 420); },
+  // 🏹 활 시위 튕김 + 화살 가르는 피융음 + 착탄 꽂힘음
+  arrow:     () => {
+    playTone(210, 0.06, "triangle", 0.15, 0.00, 120);          // 시위 튕김
+    playNoiseBurst(0.09, 3600, 1.8, 0.15, 0.01, "bandpass");   // 화살 풍절음
+    playTone(1380, 0.11, "sine",    0.11, 0.015, 420);         // 피융~ 하강음
+    playTone(160, 0.07, "sine",     0.14, 0.10, 58);           // 착탄 타격음
+  },
+  // 🗣️ 전투 기합소리 ("하압!" / "이야압!") — 포만트 필터 합성 (연타 과다 방지 900ms 쿨타임)
+  kiai:      (strong = false) => {
+    const now = Date.now();
+    if (!strong && now - _lastKiaiAt < 900) return;
+    if (strong && now - _lastKiaiAt < 450) return;
+    _lastKiaiAt = now;
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const dur = strong ? 0.24 : 0.16;
+      const osc = ctx.createOscillator();
+      const f1 = ctx.createBiquadFilter();
+      const f2 = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      const basePitch = (strong ? 235 : 205) + (Math.random() - 0.5) * 28;
+      osc.frequency.setValueAtTime(basePitch * 1.18, t);
+      osc.frequency.exponentialRampToValueAtTime(basePitch * 0.72, t + dur);
+      f1.type = "bandpass"; f1.frequency.setValueAtTime(760, t); f1.frequency.linearRampToValueAtTime(520, t + dur); f1.Q.value = 3.2;
+      f2.type = "bandpass"; f2.frequency.setValueAtTime(1520, t); f2.frequency.linearRampToValueAtTime(1080, t + dur); f2.Q.value = 4.0;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(strong ? 0.17 : 0.11, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(f1); f1.connect(gain);
+      osc.connect(f2); f2.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+      // 호흡 파열음
+      playNoiseBurst(0.09, 1800, 1.4, strong ? 0.11 : 0.07, 0.0, "bandpass");
+    } catch (_) {}
+  },
   // ⚡ 정령탄 터지는 시원하고 짜릿한 폭발음 (서브펀치 + 크리스탈 파열 노이즈 + 상승 스파크 차임)
   soulshot:  () => {
     playTone(185,  0.14, "sine",     0.26, 0.00, 48);
@@ -5566,15 +5606,33 @@ export function initMyWorld() {
     state.pos.animUntil = Date.now() + 420;
     state.pos.flip = m.lng < state.pos.lng;
 
+    const eqW = getEquippedWeaponMeta(state.player);
+    const isBowAtk = Boolean(eqW && eqW.weaponKind === "bow") && !state.player?.dragonMounted;
+    const playerEl = playerMarker?.getElement?.();
+    const mobEl = monsterMarkers.get(m.id)?.getElement?.();
+
     if (!isMagic) {
-      SFX[isCrit ? "crit" : "slash"]();
-      spawnSlashArc(m.lat, m.lng);
+      if (isBowAtk) {
+        SFX.arrow();
+        if (isCrit || Math.random() < 0.35) SFX.kiai(isCrit);
+        try { fxBowArrow(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#67e8f9", isCrit); } catch (_) {}
+        try { fxHitstop(isCrit ? 62 : 34, [mobEl]); } catch (_) {}
+      } else {
+        SFX[isCrit ? "crit" : "slash"]();
+        if (isCrit || Math.random() < 0.42) SFX.kiai(isCrit);
+        spawnSlashArc(m.lat, m.lng);
+        try {
+          fxLunge(playerEl, state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#7dd3fc");
+          fxSwordQi(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#7dd3fc", isCrit);
+          fxHitstop(isCrit ? 74 : 46, [playerEl, mobEl]);
+        } catch (_) {}
+      }
     }
     // ⚔️ 피해 숫자 팝업 + 타격 스파크 + 넉백 (치명타는 크게·화면 흔들림)
     try {
       fxDamageNumber(m.lat, m.lng, dmg, { crit: isCrit });
-      fxImpact(m.lat, m.lng, isMagic ? "#a5b4fc" : (isCrit ? "#fde047" : "#fecaca"), isCrit);
-      fxKnockback(monsterMarkers.get(m.id)?.getElement(), state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? 11 : 6);
+      fxImpact(m.lat, m.lng, isMagic ? "#a5b4fc" : (isCrit ? "#fde047" : (isBowAtk ? "#67e8f9" : "#fecaca")), isCrit);
+      fxKnockback(mobEl, state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? 12 : 6);
       if (isCrit) shakeMap(false);
     } catch (_) { floatText(m.lat, m.lng, `${isCrit ? "CRIT " : ""}-${dmg}`, isCrit ? "#fde047" : "#f87171"); }
 
