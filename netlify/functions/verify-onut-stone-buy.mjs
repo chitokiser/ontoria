@@ -76,7 +76,7 @@ export default async (req) => {
       return json(400, { ok: false, error: "트랜잭션에서 본인 계정의 마정석 구매 이벤트를 확인할 수 없습니다." });
     }
 
-    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/credit_magic_stone_from_onut`, {
+    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/credit_onut_point_from_onut`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -93,14 +93,15 @@ export default async (req) => {
 
     const rpcData = await rpcRes.json();
     if (!rpcRes.ok || !rpcData?.ok) {
-      return json(500, { ok: false, error: rpcData?.error || rpcData?.message || "마정석 지급 RPC 오류" });
+      return json(500, { ok: false, error: rpcData?.error || rpcData?.message || "마정석 포인트 지급 RPC 오류" });
     }
 
     return json(200, {
       ok: true,
       txHash: txHash.toLowerCase(),
-      stoneCredited: rpcData.stoneCredited,
-      stoneBalance: rpcData.stoneBalance,
+      pointCredited: rpcData.pointCredited ?? rpcData.stoneCredited,
+      stoneCredited: rpcData.pointCredited ?? rpcData.stoneCredited,
+      onutPoints: rpcData.onutPoints,
       alreadyCredited: Boolean(rpcData.alreadyCredited)
     });
   } catch (err) {
