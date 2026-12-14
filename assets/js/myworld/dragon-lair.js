@@ -488,15 +488,15 @@ export function initDragonLair(ctx) {
           <strong style="color:#fde047;font-size:15px;">인도네시아 브로모 화산 · 방탈출형 18층 화염 던전</strong>
           <p class="dl-npc-quote">
             1~18층의 불속성 몬스터(T1~T12)를 처치하고 방탈출 퍼즐을 풀어 <b>7가지 무지개 용의 알</b>을 모으세요.<br/>
-            입구의 <b>알 감정사 바르가스</b>에게 [용의 비늘]로 교환한 뒤, 우측의 <b>무기상인 카인</b>에게서
-            <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 구매해 최종 화염 결계를 돌파하세요!
+            입구 좌측의 <b>알 감정사 바르가스</b>에게 [용의 비늘]로 교환한 뒤, 우측의 <b>무기상인 카인</b>에게서
+            <b>화염의 룬랜스 · 드래곤 슬레이어 · 대지의 부적 · 룬마력 귀걸이</b>를 구매하세요!
           </p>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;font-size:12px;">
-        <div class="dl-mission-box"><b>최고 도달 층</b><br/>${dl.maxUnlockedFloor}F / ${MAX_LAIR_FLOOR}F (클리어 ${dl.clearCount || 0}회 ${dl.bestRank ? `· 최고 ${dl.bestRank}` : ""})</div>
-        <div class="dl-mission-box"><b>보유 알 / 용의 비늘</b><br/>🥚 ${totalEggs}개 · 🐉 비늘 ${dl.scales}개</div>
-        <div class="dl-mission-box"><b>전설 불의 무기</b><br/>${hasSlayer ? "🐉 드래곤 슬레이어 보유" : hasLance ? "🔥 화염의 룬랜스 보유" : "미보유 (카인 대장간 제작)"}</div>
+        <div class="dl-mission-box"><b>최고 도달 층</b><br/>${dl.maxUnlockedFloor}F / ${MAX_LAIR_FLOOR}F</div>
+        <div class="dl-mission-box"><b>보유 알 / 용의 비늘</b><br/>🥚 ${totalEggs}개 · 🐉 비늘 ${dl.scales.toLocaleString()}개</div>
+        <div class="dl-mission-box"><b>전설 불의 무기</b><br/>${hasSlayer ? "🐉 드래곤 슬레이어 보유" : hasLance ? "🔥 화염의 룬랜스 보유" : "미보유 (무기상인 카인 구매)"}</div>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="dl-btn" id="dlWarpBtn">🌋 브로모 화산 입구로 워프</button>
@@ -646,11 +646,11 @@ export function initDragonLair(ctx) {
     if (currentFloor === 0) {
       codeEl.textContent = "입구";
       titleEl.textContent = "용의 둥지 · 브로모 화산 입구 (0F)";
-      goalEl.textContent = "알 감정사 바르가스 · 무기상인 카인 · 최종 화염 결계";
-      missionEl.innerHTML = `<b>🏕️ 베이스캠프</b><br/>좌측 바르가스에게 알을 비늘로 교환하고, 우측 <b>무기상인 카인</b>에게서 장비 구매 후 하단 [화염 결계]를 돌파하세요!`;
-      actionBtn.textContent = "🔥 최종 화염 결계 돌파 시도";
+      goalEl.textContent = "좌측 알 감정사 바르가스 · 우측 무기상인 카인";
+      missionEl.innerHTML = `<b>🏕️ 베이스캠프</b><br/>좌측 바르가스에게 용의 알을 <b>용의 비늘</b>로 교환하고, 우측 <b>무기상인 카인</b>에게서 전설 장비와 장신구를 구매하세요!`;
+      actionBtn.textContent = `🔥 던전 입장 (${dl.maxUnlockedFloor}F)`;
       actionBtn.disabled = false;
-      if (mobActionBtn) { mobActionBtn.textContent = "🔥 결계 돌파"; mobActionBtn.disabled = false; }
+      if (mobActionBtn) { mobActionBtn.textContent = `🔥 ${dl.maxUnlockedFloor}F 입장`; mobActionBtn.disabled = false; }
       if (respawnBtn) respawnBtn.style.display = "none";
       bossBar.style.display = "none";
     } else {
@@ -716,7 +716,8 @@ export function initDragonLair(ctx) {
 
   function handleContextualAction() {
     if (currentFloor === 0) {
-      openBarrierModal();
+      const dl = ensurePlayerLairState();
+      loadFloor(Math.min(MAX_LAIR_FLOOR, dl.maxUnlockedFloor));
       return;
     }
     if (puzzleSolved) {
@@ -900,7 +901,7 @@ export function initDragonLair(ctx) {
       goldLabel: "800만 골드",
       img: `${SPRITE_BASE}flame_rune_lance.png`,
       tags: ["전설 (돌파형)", "방어 관통 50%"],
-      desc: "• 찌르기 특화, 방어 관통 50%<br/>• 출구의 <b>'단단한 화염 수정 결계'</b>를 단번에 꿰뚫어 탈출 가능 (A랭크)"
+      desc: "• 찌르기 특화, 방어 관통 50%<br/>• 공격력 +360 · 방어력 +25 · HP +320 · MP +100"
     },
     {
       itemId: "dragon_slayer",
@@ -913,7 +914,7 @@ export function initDragonLair(ctx) {
       goldLabel: "2,500만 골드",
       img: `${SPRITE_BASE}dragon_slayer.png`,
       tags: ["신화 (섬멸형)", "광역 참격 · 용족 +200%"],
-      desc: "• 광역 참격, 용족 추가 피해 200% (×3.0)<br/>• <b>히든 수문장(T12 진정한 화염룡)</b>을 일격 처치하고 <b>진엔딩(S랭크)</b> 달성!"
+      desc: "• 광역 참격, 용족 추가 피해 200% (×3.0)<br/>• 공격력 +640 · 방어력 +45 · HP +650 · MP +180"
     },
     {
       itemId: "earth_amulet",
@@ -1044,7 +1045,7 @@ export function initDragonLair(ctx) {
         <img src="${SPRITE_BASE}npc_kain_shop.png" alt="무기상인 카인" />
         <div>
           <strong style="color:#fde047;">보유 재화: 🐉 용의 비늘 ${dl.scales.toLocaleString()}개 · 💰 ${playerGold.toLocaleString()} 골드</strong>
-          <p class="dl-npc-quote">"바르가스 영감에게 용의 비늘은 두둑이 챙겼나? 비늘과 골드를 내게 가져오면, 화염 결계를 가를 전설의 무기와 고대 장신구를 내어주지. 자, 무엇이 필요한가?"</p>
+          <p class="dl-npc-quote">"바르가스 영감에게 용의 비늘은 두둑이 챙겼나? 비늘과 골드를 내게 가져오면, 최고의 전설 무기와 고대 장신구를 내어주지. 자, 무엇이 필요한가?"</p>
         </div>
       </div>
       <div class="dl-weapon-grid">${cardsHtml}</div>
@@ -1087,82 +1088,7 @@ export function initDragonLair(ctx) {
     });
   }
 
-  // ---------- 9. Final Exit Barrier & A/S-Rank Endings ----------
-  function openBarrierModal() {
-    const dl = ensurePlayerLairState();
-    const eqId = getEquippedWeaponId();
-    const isSlayer = eqId === "dragon_slayer";
-    const isLance = eqId === "flame_lance";
-
-    if (!isLance && !isSlayer) {
-      const box = openModal(`
-        <div class="dl-modal-head">
-          <h3>🔥 최종 출구 · 단단한 화염 수정 결계</h3>
-          <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-        </div>
-        <div class="dl-npc-hero">
-          <img src="${SPRITE_BASE}gate_zone3.png" alt="화염 결계" />
-          <div>
-            <strong style="color:#fca5a5;">일반 무기로는 화염 결계에 흠집조차 낼 수 없습니다!</strong>
-            <p class="dl-npc-quote">
-              던전에서 용의 알을 모아 <b>바르가스</b>에게 [용의 비늘]로 교환한 뒤,<br/>
-              우측의 <b>무기상인 카인</b>에게서 <b>화염의 룬랜스</b> 또는 <b>드래곤 슬레이어</b>를 구매해 장착하세요.
-            </p>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button type="button" class="dl-btn dl-btn-gold" id="dlGoKainFromBarrier">⚔️ 무기상인 카인 열기</button>
-          <button type="button" class="dl-btn" data-dl-close>닫기</button>
-        </div>
-      `);
-      box.querySelector("#dlGoKainFromBarrier").addEventListener("click", () => openKainModal());
-      return;
-    }
-
-    const goldReward = isSlayer ? 120000 : 45000;
-    const expReward = isSlayer ? 85000 : 32000;
-    const box = openModal(`
-      <div class="dl-modal-head">
-        <h3>${isSlayer ? "👑 진엔딩 (S랭크) · 진정한 화염룡 섬멸!" : "⚔️ 던전 클리어 (A랭크) · 화염 결계 돌파!"}</h3>
-        <button type="button" class="dl-close-btn" data-dl-close>✕</button>
-      </div>
-      <div class="dl-npc-hero">
-        <img src="${isSlayer ? `${SPRITE_BASE}dragon_slayer.png` : `${SPRITE_BASE}flame_rune_lance.png`}" alt="무기" />
-        <div>
-          <strong style="color:#fde047;font-size:15px;">
-            ${isSlayer
-              ? "드래곤 슬레이어의 신화적 참격이 히든 수문장 [T12 진정한 화염룡]을 일격에 양단했습니다!"
-              : "화염의 룬랜스가 방어 관통 50%의 일격으로 [단단한 화염 수정 결계]를 단번에 꿰뚫었습니다!"}
-          </strong>
-          <p class="dl-npc-quote">
-            ${isSlayer
-              ? "브로모 화산의 심연이 잠잠해지고, 고대 용왕의 축복과 함께 전설적인 S랭크 진엔딩을 달성했습니다!"
-              : "뜨거운 용암 장벽이 산산조각 나며 브로모 화산 바깥으로 향하는 탈출구가 열렸습니다!"}
-          </p>
-        </div>
-      </div>
-      <div class="dl-mission-box" style="margin-bottom:14px;">
-        <b>🏆 클리어 보상</b><br/>
-        • 골드: <b>+${goldReward.toLocaleString()} G</b><br/>
-        • 경험치: <b>+${expReward.toLocaleString()} EXP</b><br/>
-        • 등급 기록: <b>${isSlayer ? "S랭크 (진엔딩)" : "A랭크 (돌파 엔딩)"}</b>
-      </div>
-      <div style="display:flex;gap:10px;justify-content:flex-end;">
-        <button type="button" class="dl-btn dl-btn-gold" id="dlClaimEndingBtn">🎉 보상 수령 & 브로모 화산 탈출!</button>
-      </div>
-    `);
-    box.querySelector("#dlClaimEndingBtn").addEventListener("click", () => {
-      dl.clearCount = (dl.clearCount || 0) + 1;
-      if (isSlayer || !dl.bestRank) dl.bestRank = isSlayer ? "S랭크" : "A랭크";
-      creditGp?.(goldReward, "dragon_lair_clear", `용의 둥지 ${isSlayer ? "S" : "A"}랭크 클리어`);
-      gainExp?.(expReward);
-      trackMissionProgress?.("dungeon_clear", 1);
-      addCombatLog?.({ text: `🌋 용의 둥지 ${isSlayer ? "진엔딩(S랭크)" : "클리어(A랭크)"} 달성! +${goldReward.toLocaleString()}G`, kind: "loot" });
-      playTone?.(880, 0.28, "triangle", 0.14);
-      closeModal();
-      exitLair();
-    });
-  }
+  // (구 엔딩 보상 정책 폐기: 용의 비늘 교환 → 입구 무기상인 카인 구매 방식으로 일원화)
 
   // ---------- 10. Combat & Skills (Synced with Field Skills 1~5) ----------
   function addFloat(x, y, text, color = "#fde047") {
@@ -1300,7 +1226,7 @@ export function initDragonLair(ctx) {
           loadFloor(Math.min(MAX_LAIR_FLOOR, dl.maxUnlockedFloor));
           return;
         }
-        if (Math.hypot(sx - ROOM_W / 2, sy - 615) < 98 + hitPad) { openBarrierModal(); return; }
+        if (Math.hypot(sx - ROOM_W / 2, sy - 615) < 98 + hitPad) { exitLair(); return; }
       } else {
         // Click monster -> attack or auto-approach & attack
         const clickedMob = monsters.find((m) => !m.dead && Math.hypot(m.x - sx, m.y - sy) < (m.isBoss ? 78 : 58) + hitPad);
@@ -1700,7 +1626,7 @@ export function initDragonLair(ctx) {
       if (spriteImgs.kain?.complete) g.drawImage(spriteImgs.kain, 932, 252, 166, 162);
       drawLabel(g, 1015, 428, "⚔️ 무기상인 카인", "#7dd3fc");
 
-      drawLabel(g, ROOM_W / 2, 650, "🔥 최종 출구 [화염 결계]", "#fca5a5");
+      drawLabel(g, ROOM_W / 2, 650, "🚪 브로모 화산 야외 출구 (나가기)", "#fca5a5");
     } else {
       const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
       // Top Gate highlight over painted gate
