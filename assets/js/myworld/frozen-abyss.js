@@ -39,7 +39,7 @@ const ABYSS_PROP_SPRITES = {
   frost_trap:     `${ABYSS_IMG_ROOT}frost_trap.svg`,
   frozen_skull:   `${ABYSS_IMG_ROOT}frozen_skull.svg`,
   gothic_gate:    `${ABYSS_IMG_ROOT}gothic_gate.svg`,
-  abyss_merchant: "../assets/images/worldmap/abyss_merchant.png"
+  abyss_merchant: "../assets/images/worldmap/abyss_merchant_ice.png"
 };
 
 const ABYSS_ROOM_BGS = {
@@ -703,7 +703,7 @@ export function initFrozenAbyss(ctx) {
           </div>
           <div style="padding:14px 16px;overflow-y:auto;font-size:13px;color:#e0f2fe;">
             <div style="display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;background:rgba(139,92,246,0.14);border:1px solid rgba(167,139,250,0.4);margin-bottom:12px;">
-              <img src="../assets/images/worldmap/abyss_merchant.png" alt="어비스 상인" style="width:92px;height:92px;object-fit:contain;flex-shrink:0;" />
+              <img src="../assets/images/worldmap/abyss_merchant_ice.png" alt="어비스 상인" style="width:92px;height:92px;object-fit:contain;flex-shrink:0;" />
               <div>
                 <strong style="color:#e9d5ff;font-size:14px;">"어비스의 심연에서 모은 결정과 영혼을 가져왔군…"</strong>
                 <div id="faMerchWallet" style="margin-top:6px;font-size:12px;line-height:1.6;color:#bae6fd;"></div>
@@ -2276,34 +2276,96 @@ export function initFrozenAbyss(ctx) {
       g.restore();
     }
 
-    // Doorways + Gothic Gate Sprite
-    const cx = th.roomW / 2, cy = th.roomH / 2, glow = 0.65 + 0.35 * Math.sin(ts * 0.004);
-    const gateImg = getCachedImg(ABYSS_PROP_SPRITES.gothic_gate);
+    // Doorways: 얼음 냉기 회오리 포털 (Ice Frost Vortex Portal)
+    const cx = th.roomW / 2, cy = th.roomH / 2, glow = 0.68 + 0.32 * Math.sin(ts * 0.004);
     const drawDoor = (x, y, dw, dh, nextId, lp) => {
       const isBossDoor = nextId === floorLab.bossRoomId;
       const locked = isBossDoor && collectedCards.length < 7;
       const nextRm = floorLab.rooms[nextId];
+      const dcx = x + dw / 2, dcy = y + dh / 2;
+      const baseR = 36;
+      const coreCol = isBossDoor ? (locked ? "#fb7185" : "#fde047") : "#e0f2fe";
+      const midCol  = isBossDoor ? (locked ? "#e11d48" : "#f59e0b") : "#38bdf8";
+      const outerRgba = isBossDoor
+        ? (locked ? "rgba(244,63,94,0)" : "rgba(250,204,21,0)")
+        : "rgba(14,165,233,0)";
+      const innerRgba = isBossDoor
+        ? (locked ? `rgba(251,113,133,${0.48 * glow})` : `rgba(254,240,138,${0.62 * glow})`)
+        : `rgba(186,230,253,${0.56 * glow})`;
+
       g.save();
-      g.fillStyle = isBossDoor ? (locked ? "rgba(244,63,94,0.25)" : `rgba(250,204,21,${0.32 * glow})`) : `rgba(56,189,248,${0.22 * glow})`;
-      g.strokeStyle = isBossDoor ? (locked ? "#f43f5e" : "#fde047") : "#7dd3fc";
-      g.lineWidth = isBossDoor ? 3.5 : 2.5;
-      g.fillRect(x, y, dw, dh); g.strokeRect(x, y, dw, dh);
-      if (gateImg && gateImg.complete && gateImg.naturalWidth > 0) {
-        g.save();
-        g.globalAlpha = locked ? 0.55 : 0.88;
-        const gs = Math.min(dw, dh) * 1.15;
-        g.drawImage(gateImg, x + dw / 2 - gs / 2, y + dh / 2 - gs / 2, gs, gs);
+      g.globalCompositeOperation = "lighter";
+      // 1) 냉기 소용돌이 발광 베이스
+      const vg = g.createRadialGradient(dcx, dcy, 3, dcx, dcy, baseR * 1.45);
+      vg.addColorStop(0, innerRgba);
+      vg.addColorStop(0.52, isBossDoor ? (locked ? "rgba(225,29,72,0.22)" : "rgba(245,158,11,0.28)") : "rgba(56,189,248,0.26)");
+      vg.addColorStop(1, outerRgba);
+      g.fillStyle = vg;
+      g.beginPath(); g.arc(dcx, dcy, baseR * 1.45, 0, Math.PI * 2); g.fill();
+
+      // 2) 회전하는 얼음 냉기 회오리 나선 줄기 (4줄기 + 역회전 내부 나선)
+      const spin = ts * (locked ? 0.0014 : 0.0036);
+      g.save();
+      g.translate(dcx, dcy);
+      for (let arm = 0; arm < 4; arm++) {
+        const startA = spin + (arm * Math.PI) / 2;
+        g.strokeStyle = arm % 2 === 0 ? coreCol : midCol;
+        g.lineWidth = arm % 2 === 0 ? 2.8 : 2.1;
+        g.lineCap = "round";
+        g.globalAlpha = 0.72 * glow;
+        g.beginPath();
+        for (let step = 0; step <= 14; step++) {
+          const t = step / 14;
+          const ang = startA + t * 2.55;
+          const rad = 4 + (1 - t) * (baseR * 1.05);
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (step === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.stroke();
+      }
+      // 역회전 내부 소용돌이 링
+      g.rotate(-spin * 1.4);
+      g.strokeStyle = coreCol;
+      g.lineWidth = 1.8;
+      g.globalAlpha = 0.85;
+      g.setLineDash([9, 7]);
+      g.beginPath(); g.arc(0, 0, baseR * 0.56, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+
+      // 3) 회오리 주변을 맴도는 얼음 결정 파편 6개
+      for (let s = 0; s < 6; s++) {
+        const sa = spin * 1.35 + (s * Math.PI * 2) / 6;
+        const sr = baseR * (0.72 + 0.25 * Math.sin(ts * 0.005 + s));
+        const sx = Math.cos(sa) * sr, sy = Math.sin(sa) * sr;
+        g.fillStyle = s % 2 === 0 ? "#ffffff" : coreCol;
+        g.globalAlpha = 0.85;
+        g.save(); g.translate(sx, sy); g.rotate(sa + Math.PI / 2);
+        g.beginPath(); g.moveTo(6, 0); g.lineTo(-2.5, 2.5); g.lineTo(-2.5, -2.5); g.closePath(); g.fill();
         g.restore();
       }
-      g.font = "900 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
-      g.fillStyle = isBossDoor ? (locked ? "#fda4af" : "#fef08a") : "#bae6fd";
-      g.fillText(isBossDoor ? (locked ? `🔒 최종 보스 방 (카드 ${collectedCards.length}/7)` : "👑 최종 보스 성소 입장!") : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로"), lp.x, lp.y);
+      // 중심 냉기 코어 별빛
+      drawIceStar(0, 0, 10 + 5 * glow, spin * 0.8, "#ffffff", 0.9);
+      g.restore();
+      g.restore();
+
+      // 4) 가독성 높은 통로 라벨 (네모 박스 없이 깔끔한 외곽선 텍스트)
+      const txt = isBossDoor
+        ? (locked ? `🔒 최종 보스 방 (${collectedCards.length}/7)` : "👑 최종 보스 성소 입장!")
+        : (nextRm?.visited ? nextRm.name : "미탐험 얼음 통로");
+      g.save();
+      g.font = "900 11.5px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
+      g.lineWidth = 3.6; g.strokeStyle = "rgba(2, 8, 22, 0.92)";
+      g.strokeText(txt, lp.x, lp.y);
+      g.fillStyle = isBossDoor ? (locked ? "#fda4af" : "#fef08a") : "#e0f2fe";
+      g.fillText(txt, lp.x, lp.y);
       g.restore();
     };
-    if (currentRoom.doors.N) drawDoor(cx - 58, 22, 116, 34, currentRoom.doors.N, { x: cx, y: 74 });
-    if (currentRoom.doors.S) drawDoor(cx - 58, th.roomH - 56, 116, 34, currentRoom.doors.S, { x: cx, y: th.roomH - 64 });
-    if (currentRoom.doors.W) drawDoor(22, cy - 58, 34, 116, currentRoom.doors.W, { x: 112, y: cy + 4 });
-    if (currentRoom.doors.E) drawDoor(th.roomW - 56, cy - 58, 34, 116, currentRoom.doors.E, { x: th.roomW - 112, y: cy + 4 });
+    if (currentRoom.doors.N) drawDoor(cx - 58, 26, 116, 44, currentRoom.doors.N, { x: cx, y: 92 });
+    if (currentRoom.doors.S) drawDoor(cx - 58, th.roomH - 70, 116, 44, currentRoom.doors.S, { x: cx, y: th.roomH - 82 });
+    if (currentRoom.doors.W) drawDoor(26, cy - 58, 44, 116, currentRoom.doors.W, { x: 118, y: cy + 4 });
+    if (currentRoom.doors.E) drawDoor(th.roomW - 70, cy - 58, 44, 116, currentRoom.doors.E, { x: th.roomW - 118, y: cy + 4 });
 
     // Frost Rune Traps (free frost_trap.svg)
     const trapImg = getCachedImg(ABYSS_PROP_SPRITES.frost_trap);
