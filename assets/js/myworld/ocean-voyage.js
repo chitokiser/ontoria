@@ -166,7 +166,7 @@ export function calcShipStats(shipLevel = 1, playerStats = null) {
     def: baseDef + playerDef,
     maxHp: OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV,
     speedMps: OCEAN_CONFIG.SHIP_SPEED_MPS + (lv - 1) * OCEAN_CONFIG.SHIP_SPEED_PER_LV,
-    maxRangeKm: lv * 10, // Lv.1 = 10km, Lv.2 = 20km, Lv.3 = 30km ...
+    maxRangeKm: lv * 30, // Lv.1 = 30km, Lv.2 = 60km, Lv.3 = 90km ... Lv.20 = 600km
     goldPer100m: 100,    // 100m당 100골드 소비
     rangeM: OCEAN_CONFIG.CANNON_RANGE_M,
     reloadMs: Math.max(950, OCEAN_CONFIG.CANNON_RELOAD_MS - (lv - 1) * 30),
@@ -334,7 +334,7 @@ export function initOceanVoyage(ctx) {
             • 제작 조건: 바다 인접 해안 영지 <b>⚓ 무역 항구</b> 보유 (${harbor ? "<b style='color:#4ade80;'>충족</b>" : "<b style='color:#fb7185;'>항구 필요</b>"})<br/>
             • 제작 비용: <b>💎 마정석 ${OCEAN_CONFIG.SHIP_CRAFT_STONES.toLocaleString()}개</b> (보유: 💎${myStones.toLocaleString()}개)<br/>
             • 동기화 전투력: <b>범선 + 내 공격력·방어력·스킬(1~5) 완전 동기화</b><br/>
-            • 항해 거리 &amp; 연료: <b>Lv.1 = 내 항구에서 10km</b> (레벨당 +10km) · <b>100m당 100골드</b><br/>
+            • 항해 거리 &amp; 연료: <b>Lv.1 = 내 항구에서 30km</b> (레벨당 +30km · 최대 600km) · <b>100m당 100골드</b><br/>
             • 4단계 외형 진화: <b>🪵 목선(Lv.1~4) → 🛡️ 철갑선(Lv.5~9) → 🔮 마법 룬 범선(Lv.10~14) → 🐉❄️ 고대 용/빙하 함선(Lv.15+)</b>
           </div>
           <button type="button" class="m-btn gold" id="osyCraftShipBtn" style="margin-top:10px;" ${canCraft ? "" : "disabled"}>
@@ -374,7 +374,7 @@ export function initOceanVoyage(ctx) {
               : `<button type="button" class="m-btn" disabled style="flex:1;">🏆 최대 강화 Lv.${OCEAN_CONFIG.SHIP_MAX_LEVEL}</button>`}
           </div>
           <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">
-            💡 레벨업 시 항해 반경 <b>+10km</b> · 대포/선체 강화 · ${st.stage.nextLv ? `<b>Lv.${st.stage.nextLv}</b> 달성 시 다음 외형 진화!` : "최종 고대 용/빙하 함선 외형 달성!"} · 해상에서도 <b>1~5번 스킬</b> 사용 가능!
+            💡 레벨업 시 항해 반경 <b>+30km</b> · 대포/선체 강화 · ${st.stage.nextLv ? `<b>Lv.${st.stage.nextLv}</b> 달성 시 다음 외형 진화!` : "최종 고대 용/빙하 함선 외형 달성!"} · 해상에서도 <b>1~5번 스킬</b> 사용 가능!
           </div>
         </div>
       `;
@@ -886,7 +886,7 @@ export function initOceanVoyage(ctx) {
 
   function checkRangeAllowed(targetLat, targetLng) {
     const os = ensureOceanState(state.player);
-    const maxKm = Math.max(1, Number(os.shipLevel || 1)) * 10;
+    const maxKm = Math.max(1, Number(os.shipLevel || 1)) * 30;
     const curDistM = getNearestHarborDistM(state.pos.lat, state.pos.lng);
     const nextDistM = getNearestHarborDistM(targetLat, targetLng);
     const nextKm = nextDistM / 1000;
