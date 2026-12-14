@@ -215,6 +215,7 @@ export function initOceanVoyage(ctx) {
     TILE_ZOOM, latLngToTile, tileToBounds, parseTileKey, distMeters, randomPointInTile,
     MONSTER_TEMPLATES, ITEM_CATALOG,
     createTerritoryData, seedAiCastleDefenses, ensureTileMonsters, renderTerritoryTile,
+    ensureSurroundingTerritories,
     syncTerritoryToDb, isSeaAdjacentTerritory, getCachedWaterPaths, isPointInWater,
     getDepthAtPoint, isMap3dWaterAt, purgeWaterStrandedLandMonsters,
     calcPlayerStats,
@@ -542,7 +543,7 @@ export function initOceanVoyage(ctx) {
     // 3) 보물섬 근처 하선 시 자동 보물 발견 체크!
     checkTreasureIslandClaim(lat, lng);
 
-    // 4) 아직 개척되지 않은 신규 대륙/섬 육지라면 → 독립 AI 영지 자동 생성!
+    // 4) 아직 개척되지 않은 신규 대륙/섬 육지라면 → 독립 AI 영지 자동 생성! (이미 있어도 즉시 렌더링/캐슬 보정)
     if (!existing) {
       const b = tileToBounds(tile.x, tile.y, TILE_ZOOM);
       const ownedCnt = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId).length;
@@ -554,14 +555,31 @@ export function initOceanVoyage(ctx) {
         tier: newTier,
         cityName: `신대륙 해안 (${tile.x % 100}-${tile.y % 100})`
       });
+      // 타일 중심이 바다일 수 있으므로 실제 상륙한 육지 지점 부근에 AI 캐슬 배치
+      const centerIsWater = typeof isMap3dWaterAt === "function" && isMap3dWaterAt(b.centerLat, b.centerLng) === true;
+      if (centerIsWater) {
+        aiTerr.castleLat = lat + 0.00022;
+        aiTerr.castleLng = lng + 0.00022;
+      }
       state.territories[tile.key] = aiTerr;
       try { seedAiCastleDefenses?.(state, aiTerr, [], 0); } catch (_) {}
-      try { ensureTileMonsters?.(tile.key); } catch (_) {}
       try { renderTerritoryTile?.(tile.key); } catch (_) {}
+      try { ensureSurroundingTerritories?.(lat, lng); } catch (_) {}
+      try { ensureTileMonsters?.(tile.key); } catch (_) {}
       try { syncTerritoryToDb?.(tile.key); } catch (_) {}
       SFX?.enchantOk?.();
       showBanner?.(`🗺️ 신규 대륙 상륙! 미개척 영지 [${aiTerr.cityName} · T${newTier}]에 AI 영지가 생성되었습니다. 공격하여 점령할 수 있습니다!`, 6200, "ok");
     } else {
+      if (existing.terrainType === "SEA") existing.terrainType = "COASTAL";
+      const cLat = existing.castleLat ?? existing.bounds?.centerLat;
+      const cLng = existing.castleLng ?? existing.bounds?.centerLng;
+      if (typeof isMap3dWaterAt === "function" && Number.isFinite(cLat) && isMap3dWaterAt(cLat, cLng) === true) {
+        existing.castleLat = lat + 0.00022;
+        existing.castleLng = lng + 0.00022;
+      }
+      try { renderTerritoryTile?.(tile.key); } catch (_) {}
+      try { ensureSurroundingTerritories?.(lat, lng); } catch (_) {}
+      try { ensureTileMonsters?.(tile.key); } catch (_) {}
       showBanner?.(`⚓ [${existing.cityName || existing.tileKey}] 육지에 하선했습니다!`, 3600, "ok");
     }
 
