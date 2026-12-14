@@ -9,11 +9,11 @@ import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
 import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.353";
-import { createBuildingCollider } from "./building-collision.js?v=0.347";
-import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=1";
+import { createBuildingCollider } from "./building-collision.js?v=0.415";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill } from "./combat-fx.js?v=0.415";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.413";
-import { initDragonLair } from "./dragon-lair.js?v=0.408";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
+import { initDragonLair } from "./dragon-lair.js?v=0.415";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.414";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
@@ -50,6 +50,11 @@ import {
   CLASS_SKILLS,
   getClassSkills,
   skillMpCost,
+  SKILL_BASE_LEVEL,
+  SKILL_MAX_LEVEL,
+  getSkillLevel,
+  getSkillLevelUpCost,
+  getSkillPowerScale,
   HP_POTION_HEAL,
   MP_POTION_HEAL,
   expForLevel,
@@ -69,7 +74,7 @@ import {
   unequipItem,
   isEquipped,
   normalizeEquipment
-} from "./rpg-system.js?v=0.356";
+} from "./rpg-system.js?v=0.415";
 import {
   ASSETS,
   MONSTER_TEMPLATES,
@@ -5237,9 +5242,25 @@ export function initMyWorld() {
     return false;
   }
 
+  function getForbiddenObjectZone(lat, lng, radiusM = 0, tileKey = null, allowHarborWater = false) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "invalid";
+    const bReason = bldg?.getNoObjectZoneReason?.(lat, lng, radiusM);
+    if (bReason) return bReason; // "building" | "rail" | "road"
+    if (!allowHarborWater) {
+      const tk = tileKey || latLngToTile(lat, lng, TILE_ZOOM).key;
+      const terr = state.territories[tk];
+      if (terr?.terrainType === "SEA") return "water";
+      const wPaths = getCachedWaterPaths(tk);
+      if (getWaterDepthAt(wPaths, lat, lng, terr?.terrainType || "LAND") !== "land") return "water";
+      if (wPaths.length > 0 && isPointInWater(wPaths, lat, lng, Math.max(24, radiusM))) return "water";
+    }
+    return null;
+  }
+
   function isStrictDryLandForMob(lat, lng, waterPaths, terr) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
     if (terr?.terrainType === "SEA") return false;
+    if (bldg?.getNoObjectZoneReason?.(lat, lng, 3)) return false;
     const depth = getWaterDepthAt(waterPaths, lat, lng, terr?.terrainType || "LAND");
     if (depth !== "land") return false;
     if (waterPaths.length > 0 && isPointInWater(waterPaths, lat, lng, 32)) return false;
@@ -7529,6 +7550,11 @@ export function initMyWorld() {
       SKILLS,
       CLASS_SKILLS,
       skillMpCost,
+  SKILL_BASE_LEVEL,
+  SKILL_MAX_LEVEL,
+  getSkillLevel,
+  getSkillLevelUpCost,
+  getSkillPowerScale,
       ITEM_CATALOG,
       MONSTER_TEMPLATES,
       rollMonsterDrop,
@@ -7549,6 +7575,13 @@ export function initMyWorld() {
       getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
       getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
       onWarpToGate: (lat, lng, lookLat, lookLng) => {
+        try {
+          const ms = ensureMissionState();
+          if (!ms.beginner.dungeonEntered) {
+            ms.beginner.dungeonEntered = 1;
+            updateMissionBadge();
+          }
+        } catch (_) {}
         state.pos.lat = lat;
         state.pos.lng = lng;
         state.pos.targetLat = null;
@@ -7581,6 +7614,11 @@ export function initMyWorld() {
       SKILLS,
       CLASS_SKILLS,
       skillMpCost,
+  SKILL_BASE_LEVEL,
+  SKILL_MAX_LEVEL,
+  getSkillLevel,
+  getSkillLevelUpCost,
+  getSkillPowerScale,
       ITEM_CATALOG,
       MONSTER_TEMPLATES,
       getEquippedWeaponMeta,
@@ -7600,6 +7638,13 @@ export function initMyWorld() {
       getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
       getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
       onWarpToGate: (lat, lng, lookLat, lookLng) => {
+        try {
+          const ms = ensureMissionState();
+          if (!ms.beginner.dungeonEntered) {
+            ms.beginner.dungeonEntered = 1;
+            updateMissionBadge();
+          }
+        } catch (_) {}
         frozenAbyssApi?.clearGateLeash?.();
         state.pos.lat = lat;
         state.pos.lng = lng;
@@ -7766,7 +7811,13 @@ export function initMyWorld() {
       ensureMissionState,
       todayKey: () => getTodayDateKey(),
       isWalkModeOn: () => isWalkModeOn(),
-      moveTo: (lat, lng) => moveValkyrieTo(lat, lng),
+      moveTo: (lat, lng) => {
+        try {
+          const ms = ensureMissionState();
+          if (!ms.beginner.autoUsed) { ms.beginner.autoUsed = 1; updateMissionBadge(); }
+        } catch (_) {}
+        return moveValkyrieTo(lat, lng);
+      },
       // 사냥: 이동 가능한 영지의 일반 몬스터만 (진상품 행렬·클럽 내부 제외)
       canHuntMonster: (m) => !m.royalConvoy && !isInNightclubZone(m.lat, m.lng, 6) && canReachTile(m.tileKey),
       attackMonster: (m) => onMonsterClick(m),
@@ -7775,7 +7826,18 @@ export function initMyWorld() {
       getClassSkillIds: () => CLASS_SKILLS[state.player?.charClass] || CLASS_SKILLS.valkyrie_knight,
       getSkill: (id) => SKILLS[id],
       skillMpCost,
-      castSkill: (id) => castSkill(id),
+  SKILL_BASE_LEVEL,
+  SKILL_MAX_LEVEL,
+  getSkillLevel,
+  getSkillLevelUpCost,
+  getSkillPowerScale,
+      castSkill: (id) => {
+        try {
+          const ms = ensureMissionState();
+          if (!ms.beginner.autoUsed) { ms.beginner.autoUsed = 1; updateMissionBadge(); }
+        } catch (_) {}
+        return castSkill(id);
+      },
       getCurrentTileKey: () => latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key,
       getTileKeyAt: (lat, lng) => latLngToTile(lat, lng, TILE_ZOOM).key,
       usePotion: () => $("slotHeal")?.click(),
@@ -9059,9 +9121,14 @@ export function initMyWorld() {
       notifyError("🪩 콜로세움 나이트클럽 내부에는 다른 시설을 배치할 수 없습니다!");
       return;
     }
-    // 🏢 3D 건물과 겹치는 자리에는 시설·돈나무 배치 불가 (v0.347)
-    if (bldg.isAreaBlocked(lat, lng, getBuildingClearanceM(type))) {
-      notifyError(`🏢 3D 건물과 겹치는 자리에는 ${type === "TREE" ? "돈나무를 심을" : "시설을 지을"} 수 없습니다! 건물 바깥 빈 땅을 골라 주세요.`);
+    // 🏢 건물 · 🚆 기차길 · 🛣️ 도로 · 🌊 호수·강·바다에는 경기장·나이트클럽·캐슬·돈나무·타워 등 오브젝트 설치 원천 금지 (v0.415)
+    const forb = getForbiddenObjectZone(lat, lng, getBuildingClearanceM(type), clickedTile.key, type === "HARBOR");
+    if (forb) {
+      const zoneLabel = forb === "building" ? "🏢 건물"
+        : forb === "rail" ? "🚆 기차길(철도)"
+        : forb === "road" ? "🛣️ 도로"
+        : "🌊 호수·강·바다(수역)";
+      notifyError(`${zoneLabel} 위에는 ${type === "TREE" ? "돈나무를 심을" : "오브젝트(시설·타워·경기장·클럽 등)를 설치할"} 수 없습니다! 빈 육지 공간을 선택해 주세요.`);
       return;
     }
 
@@ -9326,7 +9393,9 @@ export function initMyWorld() {
       btn.classList.add(meta.theme);
       btn.innerHTML = `${meta.svg}<span class="slot-cd-txt"></span><span class="slot-key">${i + 1}</span>`;
       const cost = sk.mpPct ? `MP ${sk.mpPct}%` : "MP 0";
-      btn.title = `${sk.name} (${cost} · 재사용 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초)${sk.desc ? " — " + sk.desc : ""} [${i + 1}]`;
+      const sLv = getSkillLevel(state.player, sk.id);
+      const sPct = Math.round(getSkillPowerScale(sLv) * 100);
+      btn.title = `${sk.name} Lv.${sLv} (위력 ${sPct}% · ${cost} · 재사용 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초)${sk.desc ? " — " + sk.desc : ""} [${i + 1}]`;
     });
   }
 
@@ -9352,6 +9421,10 @@ export function initMyWorld() {
       return;
     }
 
+    const sLv = getSkillLevel(state.player, skillId);
+    const sScale = getSkillPowerScale(sLv);
+    const effMult = (sk.mult || 1.0) * sScale;
+
     state.player.mp -= mpCost;
     const braveAtkSpdMult = now < (state.player.braveBuffUntil || 0) ? 0.5 : 1.0;
     state.skillCooldowns[skillId] = now + Math.round(sk.cd * braveAtkSpdMult);
@@ -9359,24 +9432,26 @@ export function initMyWorld() {
     state.pos.animUntil = now + Math.round(480 * braveAtkSpdMult);
     const fx = sk.fx || "slash";
     if (sk.kind !== "heal" && sk.kind !== "buff") {
-      try { steamTrainApi?.attackIfInRange?.(sk.mult || 1.0); } catch (_) {}
+      try { steamTrainApi?.attackIfInRange?.(effMult); } catch (_) {}
     }
 
-    // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과
+    // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과 (Lv.6 = 100% 기준 스케일링)
     if (sk.kind === "heal" || sk.kind === "buff") {
       if (SFX.heal) SFX.heal();
       spawnBurst(state.pos.lat, state.pos.lng, sk.color, 70);
-      try { fxSkillCast("slash", state.pos.lat, state.pos.lng, sk.color, 110); } catch (_) {}
+      try { fxSkillCast(sk.kind, state.pos.lat, state.pos.lng, sk.color, 115, sLv); } catch (_) {}
       if (sk.kind === "heal") {
-        const amt = Math.round(dNow.maxHp * (sk.healPct || 0.25));
+        const amt = Math.round(dNow.maxHp * (sk.healPct || 0.25) * sScale);
         const hpBeforeHeal = state.player.hp;
         state.player.hp = Math.min(dNow.maxHp, state.player.hp + amt);
         royalConvoyApi?.onHeal?.(Math.max(0, state.player.hp - hpBeforeHeal));
-        floatText(state.pos.lat, state.pos.lng, `+${amt.toLocaleString()} HP`, "#4ade80");
+        floatText(state.pos.lat, state.pos.lng, `+${amt.toLocaleString()} HP (Lv.${sLv})`, "#4ade80");
       } else {
-        state.player._skillBuff = { id: sk.id, atk: sk.buff?.atk || 1, def: sk.buff?.def || 1, until: now + (sk.buff?.ms || 8000) };
-        floatText(state.pos.lat, state.pos.lng, `${sk.icon} ${sk.name}!`, sk.color);
-        showBanner(`${sk.icon} ${sk.name} — ${sk.desc || "버프 발동"}`, 2600, "ok");
+        const atkB = sk.buff?.atk ? Number((1 + (sk.buff.atk - 1) * sScale).toFixed(3)) : 1;
+        const defB = sk.buff?.def ? Number((1 + (sk.buff.def - 1) * sScale).toFixed(3)) : 1;
+        state.player._skillBuff = { id: sk.id, atk: atkB, def: defB, until: now + (sk.buff?.ms || 8000) };
+        floatText(state.pos.lat, state.pos.lng, `${sk.icon} ${sk.name} Lv.${sLv}!`, sk.color);
+        showBanner(`${sk.icon} ${sk.name} Lv.${sLv} (위력 ${Math.round(sScale * 100)}%) — ${sk.desc || "버프 발동"}`, 2600, "ok");
       }
       updateHUD();
       return;
@@ -9385,20 +9460,20 @@ export function initMyWorld() {
     if (SFX[fx]) SFX[fx]();
     try {
       const pxPerM = Math.abs(map.latLngToContainerPoint([state.pos.lat, state.pos.lng]).y - map.latLngToContainerPoint([state.pos.lat + 1 / 111320, state.pos.lng]).y) || 0.2;
-      fxSkillCast(fx, state.pos.lat, state.pos.lng, sk.color, Math.max(60, sk.radiusM * pxPerM));
+      fxSkillCast(fx, state.pos.lat, state.pos.lng, sk.color, Math.max(68, sk.radiusM * pxPerM), sLv);
     } catch (_) {}
     spawnSkillVfx(fx, state.pos.lat, state.pos.lng);
     spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
     if (fx === "meteor" || fx === "fire") shakeMap(true);
     const isMagicSkill = sk.magic || sk.mpPct > 0;
-    const siegeMult = sk.mult * (sk.siegeMult || 1);
+    const siegeMult = effMult * (sk.siegeMult || 1);
 
     // Hit monsters within radius
     let hits = 0;
     const targets = state.monsters.filter((m) => !m.dead && distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng) <= sk.radiusM);
     targets.forEach((m) => {
       spawnSkillVfx(fx, m.lat, m.lng);
-      damageMonster(m, sk.mult, isMagicSkill, sk.freezeMs || 0);
+      damageMonster(m, effMult, isMagicSkill, sk.freezeMs || 0);
       hits++;
     });
 
@@ -9407,7 +9482,7 @@ export function initMyWorld() {
       .filter((op) => op.last_lat && op.last_lng && distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng) <= sk.radiusM)
       .forEach((op) => {
         spawnSkillVfx(fx, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng);
-        attackOtherPlayer(op, sk.mult);
+        attackOtherPlayer(op, effMult);
         hits++;
       });
 
@@ -9438,7 +9513,7 @@ export function initMyWorld() {
     if (activeWorldBoss && activeWorldBoss.status === "active" && activeWorldBoss.lat != null && activeWorldBoss.lng != null) {
       if (distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= Math.max(sk.radiusM, 65)) {
         spawnSkillVfx(fx, activeWorldBoss.lat, activeWorldBoss.lng);
-        attackWorldBoss(sk.mult);
+        attackWorldBoss(effMult);
         hits++;
       }
     }
@@ -11258,7 +11333,9 @@ export function initMyWorld() {
       { id: "b_step3", icon: "🌳", title: "STEP 3. 내 영지에 시설 1개 건설",     short: "돈나무 등 시설 1개 건설", hint: "돈나무는 자리를 비워도 골드가 쌓여요", act: "build", desc: "🏰 영지 관리에서 돈나무·금광·타워·항구 중 1개를 직접 배치하세요.", cur: b.builds || 0,   goal: 1, unlocked: Boolean(c.b_step2), rewardTxt: "+250 골드 · ⚡정탄×50", gp: 250, exp: 0, items: { soulshot: 50 } },
       { id: "b_step4", icon: "✨", title: "STEP 4. 장비 인챈트 1회 시도",        short: "장비 강화 1회",       hint: "인챈트 탭에서 무기나 갑옷을 강화", act: "enchant", desc: "⚔️ RPG → 📜 인챈트 탭에서 무기 또는 갑옷을 1회 강화하세요.", cur: b.enchants || 0, goal: 1, unlocked: Boolean(c.b_step3), rewardTxt: "+200 골드 · 📜무기서×2 🛡️갑옷서×2", gp: 200, exp: 0, items: { weaponScroll: 2, armorScroll: 2 } },
       { id: "b_step5", icon: "🏙️", title: "STEP 5. 도시 이름 또는 깃발 설정",   short: "내 도시 이름·깃발 정하기", hint: "영지 관리에서 이름이나 🚩 깃발 저장", act: "build", desc: "🏰 영지 관리에서 도시 이름을 저장하거나 🚩 깃발을 교체하세요.",   cur: b.customs || 0,  goal: 1, unlocked: Boolean(c.b_step4), rewardTxt: "+150 골드 · 📜무기서×2", gp: 150, exp: 0, items: { weaponScroll: 2 } },
-      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   short: "경비병·공성병기 1기",  hint: "군단 지휘에서 병력을 생산·소환", act: "army", desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 골드 · +500 EXP", gp: 350, exp: 500, items: {} }
+      { id: "b_step6", icon: "🪖", title: "STEP 6. 경비병·공성병기 생산/소환",   short: "경비병·공성병기 1기",  hint: "군단 지휘에서 병력을 생산·소환", act: "army", desc: "병력/공성병기를 1기 생산하거나 🪖 군단 지휘에서 소환하세요.",     cur: b.army || 0,     goal: 1, unlocked: Boolean(c.b_step5), rewardTxt: "+350 골드 · +500 EXP", gp: 350, exp: 500, items: {} },
+      { id: "b_step7", icon: "🤖", title: "STEP 7. AUTO 자동 플레이 실행하기",   short: "AUTO 자동 사냥 켜기",  hint: "좌측 하단 🤖 AUTO 버튼으로 자동 사냥을 시작하세요", act: "auto", desc: "좌측 하단 🤖 AUTO 버튼을 눌러 자동 사냥·스킬·물약 모드를 1회 켜보세요.", cur: b.autoUsed || 0, goal: 1, unlocked: Boolean(c.b_step6), rewardTxt: "+400 골드 · ❤️물약×15 · 💙마나×15", gp: 400, exp: 300, items: { hpPotion: 15, mpPotion: 15 } },
+      { id: "b_step8", icon: "❄️", title: "STEP 8. 프리즌 어비스 또는 용의 둥지 워프·참여", short: "던전 워프 & 참여", hint: "프리즌 어비스(아이슬란드) 또는 용의 둥지(브로모 화산)로 워프!", act: "dungeon", desc: "❄️ 프리즌 어비스 또는 🐉 용의 둥지로 워프하고 던전에 참여해 보세요!", cur: b.dungeonEntered || 0, goal: 1, unlocked: Boolean(c.b_step7), rewardTxt: "+1,000 골드 · +800 EXP · 💎마정석×10", gp: 1000, exp: 800, items: { magicStone: 10 } }
     ];
   }
 
@@ -11348,6 +11425,21 @@ export function initMyWorld() {
     }
     if (act === "enchant") return openRpgModal("enchant");
     if (act === "army") return openArmyModal();
+    if (act === "auto") {
+      const fab = document.querySelector(".ap-fab, #autoPlayBtn");
+      if (fab) fab.click();
+      else showBanner("🤖 좌측 하단의 AUTO 버튼을 눌러 자동 플레이를 시작해 보세요!", 4200);
+      return;
+    }
+    if (act === "dungeon") {
+      if (frozenAbyssApi?.openEntryModal) {
+        frozenAbyssApi.openEntryModal();
+        showBanner("❄️ 프리즌 어비스 또는 🐉 용의 둥지(우측 던전 메뉴)로 워프해 입장하면 튜토리얼이 완료됩니다!", 4800, "ok");
+      } else if (dragonLairApi?.openEntryModal) {
+        dragonLairApi.openEntryModal();
+      }
+      return;
+    }
   }
 
   function renderBeginnerGuideCard() {
@@ -11521,7 +11613,11 @@ export function initMyWorld() {
           • <strong>🐎 말 구매 &amp; 탑승 (12,000 골드 이상):</strong> <strong>12,000 골드</strong>를 모으면 <strong>🏪 상점</strong>에서 <strong>🐎 말고삐</strong>를 구매한 뒤, 하단 <strong>버프(탈것) → 🐎 말 타기</strong>로 탑승하세요! (이동 속도 대폭 상승 · 분당 10 골드)<br>
           • <strong>⚡ 자기 영지 워프(순간이동):</strong> 우측 <strong>🏰 영지 관리</strong>를 열어 내 영지 목록에서 원하는 영지의 <strong>⚡ 워프</strong> 버튼을 누르면 즉시 이동합니다.<br>
           • <strong>⚔️ 무기 사거리 &amp; 버프:</strong> 칼·창 <strong>2m</strong> 근접 / 활 <strong>30m</strong> 원거리 · 하단 퀵슬롯에서 ❤️빨간물약·⚡정탄·💚초록물약(공속/이속 버프)을 적극 활용하세요.<br>
-          • <strong>❄️ 던전 &amp; 🚂 기차 이벤트:</strong> 아이슬란드 <strong>프리즌 어비스</strong>(7카드 수집 → 보스 포커·잭팟)와 철도 노선 <strong>증기기관차</strong>(공격 시 금화 · 협동 파괴 시 마정석 100개)에도 도전해 보세요!
+          • <strong>🤖 AUTO 자동 플레이:</strong> 좌측 하단 <strong>🤖 AUTO</strong> 버튼을 누르면 자동 사냥·스킬·물약·말 탑승·영지 관리까지 알아서 진행합니다! (직접 조작 시 잠시 대기 후 자동 재개)<br>
+          • <strong>❄️ 프리즌 어비스 &amp; 🐉 용의 둥지 던전 참여:</strong>
+            <button type="button" class="m-mini" id="tutWarpAbyssBtn" style="margin:2px 4px;border-color:#38bdf8;color:#7dd3fc;">❄️ 프리즌 어비스 워프</button>
+            <button type="button" class="m-mini" id="tutWarpDragonBtn" style="margin:2px 4px;border-color:#f97316;color:#fdba74;">🐉 용의 둥지 워프</button><br>
+            아이슬란드 <strong>프리즌 어비스</strong>(7카드 수집 → 보스 포커·잭팟)와 인도네시아 브로모 화산 <strong>용의 둥지</strong>(18층 방탈출 퍼즐 · 용의 알/비늘 파밍), 철도 <strong>증기기관차</strong> 이벤트에도 도전해 보세요!
         </div>
         <div class="info-box" style="border-color:rgba(167,139,250,0.48);background:rgba(139,92,246,0.11);line-height:1.6;">
           <strong style="color:#ddd6fe;font-size:0.86rem;">🪙 마정석 → ONUT 토큰 · 스테이킹 · 커뮤니티 · USDT 교환 안내</strong><br>
@@ -11556,6 +11652,10 @@ export function initMyWorld() {
           openMissionModal("beginner");
         };
       });
+      const twAbyss = $("tutWarpAbyssBtn");
+      if (twAbyss) twAbyss.onclick = () => { $("missionModal")?.classList.remove("open"); frozenAbyssApi?.openEntryModal?.(); };
+      const twDragon = $("tutWarpDragonBtn");
+      if (twDragon) twDragon.onclick = () => { $("missionModal")?.classList.remove("open"); dragonLairApi?.openEntryModal?.(); };
     }
 
     $("missionModal").classList.add("open");
@@ -11632,6 +11732,74 @@ export function initMyWorld() {
             updateHUD();
             saveLocal();
           }
+        };
+      });
+    } else if (state.activeRpgTab === "skills") {
+      if (!p.skillLevels) p.skillLevels = {};
+      const mySkills = getClassSkills(p.charClass);
+      const stones = Number(p.consumables?.magicStone || 0);
+      body.innerHTML = `
+        <div class="info-box" style="border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.1);margin-bottom:10px;line-height:1.55;">
+          <strong style="color:#7dd3fc;">⚡ 유저 스킬 레벨업 (PixelFX 강화 · 보유 마정석: <span style="color:#fde047;">${stones.toLocaleString()} 💎</span>)</strong><br/>
+          <small style="color:#cbd5e1;">
+            • 시작 레벨: <b>Lv.1 (50%)</b> · 기존 스킬 강도 기준: <b>Lv.${SKILL_BASE_LEVEL} (100%)</b> · 최대 <b>Lv.${SKILL_MAX_LEVEL} (160%)</b><br/>
+            • 레벨업 비용 공식: <b>기존 스킬 레벨 × 100 마정석</b> (Lv.1→2: 100 💎, Lv.2→3: 200 💎, …)<br/>
+            • 레벨이 오를수록 피해·회복·버프 위력과 <b>PixelFX 스킬 연출</b>이 함께 강화됩니다!
+          </small>
+        </div>
+        ${mySkills.map((sk, idx) => {
+          const lv = getSkillLevel(p, sk.id);
+          const pct = Math.round(getSkillPowerScale(lv) * 100);
+          const isMax = lv >= SKILL_MAX_LEVEL;
+          const nextPct = isMax ? pct : Math.round(getSkillPowerScale(lv + 1) * 100);
+          const cost = getSkillLevelUpCost(lv);
+          const canAfford = !isMax && stones >= cost;
+          return `
+            <div class="gear-row" style="align-items:center;gap:10px;">
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="color:#f8fafc;">${sk.icon} ${sk.name}</strong>
+                  <span style="padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.45);color:#fde047;">Lv.${lv} / ${SKILL_MAX_LEVEL}</span>
+                  <span style="font-size:11px;color:#7dd3fc;font-weight:700;">위력 ${pct}%${isMax ? " (MAX)" : ` → ${nextPct}%`}</span>
+                </div>
+                <small style="color:#94a3b8;">슬롯 [${idx + 1}] · ${sk.mpPct ? `MP ${sk.mpPct}%` : "MP 0"} · 쿨타임 ${(sk.cd / 1000).toFixed(sk.cd < 1000 ? 1 : 0)}초${sk.desc ? ` · ${sk.desc}` : ""}</small>
+              </div>
+              <button type="button" class="m-mini js-skill-lvup" data-sk="${sk.id}" ${isMax ? "disabled" : ""} style="min-width:118px;border-color:${canAfford ? "#38bdf8" : "rgba(148,163,184,0.35)"};color:${isMax ? "#6ee7b7" : canAfford ? "#e0f2fe" : "#94a3b8"};">
+                ${isMax ? "👑 MAX" : `💎 Lv.${lv + 1} (${cost.toLocaleString()})`}
+              </button>
+            </div>
+          `;
+        }).join("")}
+      `;
+      body.querySelectorAll(".js-skill-lvup").forEach((btn) => {
+        btn.onclick = async () => {
+          const sid = btn.dataset.sk;
+          const sk = SKILLS[sid];
+          if (!sk) return;
+          const curLv = getSkillLevel(p, sid);
+          if (curLv >= SKILL_MAX_LEVEL) return;
+          const cost = getSkillLevelUpCost(curLv);
+          if ((p.consumables?.magicStone || 0) < cost) {
+            showBanner(`💎 마정석이 부족합니다! (필요: ${cost.toLocaleString()} 💎 · 보유: ${(p.consumables?.magicStone || 0).toLocaleString()} 💎)`, 3600);
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "강화 중…";
+          const spent = await spendMagicStoneViaCloud(cost, `skill_lvup_${sid}_${curLv + 1}`);
+          if (!spent) {
+            renderRpgModalBody();
+            return;
+          }
+          if (!p.skillLevels) p.skillLevels = {};
+          p.skillLevels[sid] = curLv + 1;
+          saveLocal();
+          try { syncProfileToSupabase(); } catch (_) {}
+          try { syncSkillButtonsForClass(); } catch (_) {}
+          try { fxSkillCast(sk.fx || "slash", state.pos.lat, state.pos.lng, sk.color, 130, curLv + 1); } catch (_) {}
+          if (SFX.heal) SFX.heal();
+          showBanner(`⚡ [${sk.name}] Lv.${curLv} → Lv.${curLv + 1} 스킬 레벨업 완료! (위력 ${Math.round(getSkillPowerScale(curLv + 1) * 100)}% · -${cost.toLocaleString()} 💎)`, 4200, "ok");
+          updateHUD();
+          renderRpgModalBody();
         };
       });
     } else if (state.activeRpgTab === "inventory") {

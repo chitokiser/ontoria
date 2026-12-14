@@ -1908,19 +1908,24 @@ export function initFrozenAbyss(ctx) {
     const braveMult = now < (state.player.braveBuffUntil || 0) ? 0.5 : 1.0;
     state.skillCooldowns[skillId] = now + Math.round(sk.cd * braveMult);
 
+    const sLv = Math.max(1, Math.min(12, Math.floor(Number(state.player?.skillLevels?.[skillId] || 1))));
+    const sScale = Number((1 + (sLv - 6) * 0.1).toFixed(2));
+
     const perfNow = performance.now();
     // 💖 회복 / 📯 버프 스킬 — 필드와 동일하게 state.player._skillBuff 사용!
     if (sk.kind === "heal" || sk.kind === "buff") {
       playerAnim.castUntil = perfNow + 480;
       playerAnim.castColor = sk.color || "#4ade80";
       if (sk.kind === "heal") {
-        const healAmt = Math.round(dNow.maxHp * (sk.healPct || 0.25));
+        const healAmt = Math.round(dNow.maxHp * (sk.healPct || 0.25) * sScale);
         state.player.hp = Math.min(dNow.maxHp, state.player.hp + healAmt);
-        addFloat(towerPos.x, towerPos.y - 34, `+${healAmt.toLocaleString()} HP`, "#4ade80", true);
+        addFloat(towerPos.x, towerPos.y - 34, `+${healAmt.toLocaleString()} HP (Lv.${sLv})`, "#4ade80", true);
       } else if (sk.buff) {
-        state.player._skillBuff = { id: sk.id, atk: sk.buff.atk || 1, def: sk.buff.def || 1, until: now + (sk.buff.ms || 8000) };
-        addFloat(towerPos.x, towerPos.y - 34, `${sk.icon || "📯"} ${sk.name}!`, sk.color || "#fde047", true);
-        showBanner(`${sk.icon || "📯"} ${sk.name} — ${sk.desc || "버프 발동"}`, 2600, "ok");
+        const atkB = sk.buff.atk ? Number((1 + (sk.buff.atk - 1) * sScale).toFixed(3)) : 1;
+        const defB = sk.buff.def ? Number((1 + (sk.buff.def - 1) * sScale).toFixed(3)) : 1;
+        state.player._skillBuff = { id: sk.id, atk: atkB, def: defB, until: now + (sk.buff.ms || 8000) };
+        addFloat(towerPos.x, towerPos.y - 34, `${sk.icon || "📯"} ${sk.name} Lv.${sLv}!`, sk.color || "#fde047", true);
+        showBanner(`${sk.icon || "📯"} ${sk.name} Lv.${sLv} — ${sk.desc || "버프 발동"}`, 2600, "ok");
       }
       addVfx("buff_circle", towerPos.x, towerPos.y, sk.color || "#4ade80", 88);
       if (SFX?.heal) SFX.heal();
@@ -1979,8 +1984,8 @@ export function initFrozenAbyss(ctx) {
       if (m.dead) continue;
       if (Math.hypot(m.x - cx, m.y - cy) <= hitRadius + m.r) {
         const isCrit = Math.random() < (dNow.critChance || 0.12);
-        // 필드 damageMonster()와 완전히 동일한 데미지 공식!
-        const raw = dNow.atk * (sk.mult || 1) * ssMult * (isMagicSkill ? (dNow.spellPower || 1) : 1.0) * (isCrit ? 1.65 : 1.0);
+        // 필드 damageMonster()와 완전히 동일한 데미지 공식 + 스킬 레벨(Lv.6 = 100%) 동기화!
+        const raw = dNow.atk * (sk.mult || 1) * sScale * ssMult * (isMagicSkill ? (dNow.spellPower || 1) : 1.0) * (isCrit ? 1.65 : 1.0);
         const dmg = Math.max(15, Math.round((raw - (m.def || 0) * 0.45) * (0.92 + Math.random() * 0.16)));
         m.hp -= dmg;
         m.hitFlash = perfNow + 160;

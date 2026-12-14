@@ -169,6 +169,29 @@ export function skillMpCost(sk, maxMp) {
   return Math.max(1, Math.round((Number(maxMp) || 0) * sk.mpPct / 100));
 }
 
+// ⚡ 유저 스킬 레벨업 시스템 (v0.415)
+//  - 처음 시작 시 모든 스킬 Lv.1, 기존 스킬 강도 = Lv.6 기준(100%)
+//  - 레벨업 비용 공식: 기존 스킬레벨 × 100 마정석 (Lv.1→2: 100, Lv.2→3: 200, ... Lv.11→12: 1,100)
+export const SKILL_BASE_LEVEL = 6;
+export const SKILL_MAX_LEVEL = 12;
+
+export function getSkillLevel(player, skillId) {
+  const raw = Number(player?.skillLevels?.[skillId] || 1);
+  if (!Number.isFinite(raw)) return 1;
+  return Math.max(1, Math.min(SKILL_MAX_LEVEL, Math.floor(raw)));
+}
+
+export function getSkillLevelUpCost(currentLevel) {
+  const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
+  return lv * 100;
+}
+
+/** 현재 스킬 강도(Lv.6 = 1.00배 기준): Lv.1 = 0.50배 → Lv.6 = 1.00배 → Lv.12 = 1.60배 */
+export function getSkillPowerScale(level) {
+  const lv = Math.max(1, Math.min(SKILL_MAX_LEVEL, Math.floor(Number(level) || 1)));
+  return Number((1 + (lv - SKILL_BASE_LEVEL) * 0.1).toFixed(2));
+}
+
 // ❤️ 빨간 물약: 레벨·최대 HP와 무관하게 고정량 회복 (v0.166)
 export const HP_POTION_HEAL = 2500;
 export const MP_POTION_HEAL = 200;

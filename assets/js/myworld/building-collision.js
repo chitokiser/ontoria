@@ -42,7 +42,9 @@ function pointInPoly(poly, x, y) {
  */
 export function createBuildingCollider({ getGlMap, isActive, getFocus }) {
   let grid = new Map(); // "cx,cy" -> poly[]
+  let roadGrid = new Map(); // "cx,cy" -> seg[] (도로·기차길 선분)
   let polyCount = 0;
+  let roadSegCount = 0;
   let boundMap = null;
   let rebuildTimer = null;
   let version = 0;
@@ -57,6 +59,50 @@ export function createBuildingCollider({ getGlMap, isActive, getFocus }) {
       }
     } catch (_) {}
     return out;
+  }
+
+  function findTransportLayers(glMap) {
+    const out = [];
+    const seen = new Set();
+    try {
+      for (const l of glMap.getStyle()?.layers || []) {
+        if (l.type !== "line" || !l.source || !l["source-layer"]) continue;
+        const sl = String(l["source-layer"] || "").toLowerCase();
+        const lid = String(l.id || "").toLowerCase();
+        if (/transport|road|highway|rail|train|track|bridge|tunnel|street|motorway|path/.test(sl) || /road|highway|rail|train|motorway|trunk|primary|secondary|tertiary|street/.test(lid)) {
+          const key = `${l.source}|${l["source-layer"]}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push({ source: l.source, sourceLayer: l["source-layer"] });
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function classifyTransportFeature(props = {}) {
+    const cls = String(props.class || props.subclass || props.railway || props.highway || "").toLowerCase();
+    if (props.railway || /rail|subway|tram|light_rail|narrow_gauge|monorail|funicular|train/.test(cls)) {
+      return { kind: "rail", halfWidthM: 10 };
+    }
+    if (/motorway|trunk|primary/.test(cls)) return { kind: "road", halfWidthM: 11 };
+    if (/secondary|tertiary/.test(cls)) return { kind: "road", halfWidthM: 8.5 };
+    if (/residential|unclassified|service|minor|street|road|living_street|track|bridge|tunnel/.test(cls)) return { kind: "road", halfWidthM: 6.5 };
+    if (cls && !/ferry|aerialway|footway|pedestrian|steps|cycleway|path/.test(cls)) return { kind: "road", halfWidthM: 6 };
+    return null;
+  }
+
+  function pointToSegDistM(lat, lng, seg) {
+    const kx = mPerDegLng(lat);
+    const ax = (seg.x0 - lng) * kx, ay = (seg.y0 - lat) * M_PER_DEG_LAT;
+    const bx = (seg.x1 - lng) * kx, by = (seg.y1 - lat) * M_PER_DEG_LAT;
+    const dx = bx - ax, dy = by - ay;
+    const L2 = dx * dx + dy * dy;
+    let t = L2 > 0 ? -(ax * dx + ay * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const px = ax + dx * t, py = ay + dy * t;
+    return Math.hypot(px, py);
   }
 
   function rebuild() {
@@ -136,6 +182,53 @@ export function createBuildingCollider({ getGlMap, isActive, getFocus }) {
     }
     grid = ng;
     polyCount = use.length;
+
+    // 🛣️ 도로 & 🚆 기차길 벡터 선분 색인 (추가 네트워크 없이 이미 로드된 MapLibre 벡터 타일 재활용)
+    const rg = new Map();
+    let rCount = 0;
+    const MAX_ROAD_SEGS = 18000;
+    const tLayers = findTransportLayers(glMap);
+    const seenSeg = new Set();
+    for (const tl of tLayers) {
+      if (rCount >= MAX_ROAD_SEGS) break;
+      let feats = [];
+      try { feats = glMap.querySourceFeatures(tl.source, { sourceLayer: tl.sourceLayer }) || []; } catch (_) { feats = []; }
+      for (const f of feats) {
+        if (rCount >= MAX_ROAD_SEGS) break;
+        const g = f?.geometry;
+        if (!g) continue;
+        const meta = classifyTransportFeature(f.properties || {});
+        if (!meta) continue;
+        const lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : null;
+        if (!lines) continue;
+        for (const line of lines) {
+          if (!line || line.length < 2) continue;
+          for (let i = 0; i < line.length - 1; i++) {
+            if (rCount >= MAX_ROAD_SEGS) break;
+            const x0 = line[i][0], y0 = line[i][1], x1 = line[i + 1][0], y1 = line[i + 1][1];
+            if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) continue;
+            const sk = `${meta.kind}|${x0.toFixed(5)},${y0.toFixed(5)}|${x1.toFixed(5)},${y1.toFixed(5)}`;
+            if (seenSeg.has(sk)) continue;
+            seenSeg.add(sk);
+            const seg = { x0, y0, x1, y1, kind: meta.kind, halfWidthM: meta.halfWidthM };
+            const cx0 = Math.floor(Math.min(x0, x1) / CELL_DEG), cx1 = Math.floor(Math.max(x0, x1) / CELL_DEG);
+            const cy0 = Math.floor(Math.min(y0, y1) / CELL_DEG), cy1 = Math.floor(Math.max(y0, y1) / CELL_DEG);
+            if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 120) continue;
+            for (let cx = cx0; cx <= cx1; cx++) {
+              for (let cy = cy0; cy <= cy1; cy++) {
+                const k = cellKey(cx, cy);
+                let bucket = rg.get(k);
+                if (!bucket) { bucket = []; rg.set(k, bucket); }
+                bucket.push(seg);
+              }
+            }
+            rCount++;
+          }
+        }
+      }
+    }
+    roadGrid = rg;
+    roadSegCount = rCount;
     version++;
   }
 
@@ -280,14 +373,44 @@ export function createBuildingCollider({ getGlMap, isActive, getFocus }) {
     return null;
   }
 
+  /** 도로 또는 기차길과 겹치는지 판정 ("rail" | "road" | null) */
+  function getRoadOrRailHit(lat, lng, extraRadiusM = 0) {
+    ensureBound();
+    if (!roadSegCount || !isActive() || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const cx = Math.floor(lng / CELL_DEG);
+    const cy = Math.floor(lat / CELL_DEG);
+    let roadHit = false;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const bucket = roadGrid.get(cellKey(cx + dx, cy + dy));
+        if (!bucket) continue;
+        for (const seg of bucket) {
+          if (pointToSegDistM(lat, lng, seg) <= seg.halfWidthM + extraRadiusM) {
+            if (seg.kind === "rail") return "rail";
+            roadHit = true;
+          }
+        }
+      }
+    }
+    return roadHit ? "road" : null;
+  }
+
+  /** 건물·기차길·도로 금지 구역 통합 판정 ("building" | "rail" | "road" | null) */
+  function getNoObjectZoneReason(lat, lng, radiusM = 0) {
+    if (isAreaBlocked(lat, lng, radiusM)) return "building";
+    return getRoadOrRailHit(lat, lng, radiusM);
+  }
+
   return {
     isBlocked,
     isAreaBlocked,
     isMoveBlocked,
+    getRoadOrRailHit,
+    getNoObjectZoneReason,
     pushOut,
     steer,
     refresh: () => scheduleRebuild(0),
-    getStats: () => ({ polygons: polyCount, cells: grid.size, version }),
+    getStats: () => ({ polygons: polyCount, roadSegs: roadSegCount, cells: grid.size, version }),
     _rebuildNow: rebuild
   };
 }

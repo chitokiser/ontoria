@@ -1162,16 +1162,19 @@ export function initDragonLair(ctx) {
     playerPos.anim = "attack";
     playerPos.attackUntil = now + 380;
 
+    const sLv = Math.max(1, Math.min(12, Math.floor(Number(state.player?.skillLevels?.[skillId] || 1))));
+    const sScale = Number((1 + (sLv - 6) * 0.1).toFixed(2));
+
     if (sk?.kind === "heal") {
-      const heal = Math.round((st.maxHp || 1000) * (sk.healPct || 0.3));
+      const heal = Math.round((st.maxHp || 1000) * (sk.healPct || 0.3) * sScale);
       state.player.hp = Math.min(st.maxHp || 1000, (state.player.hp || 0) + heal);
-      addFloat(playerPos.x, playerPos.y - 40, `+${heal.toLocaleString()} HP`, "#4ade80");
+      addFloat(playerPos.x, playerPos.y - 40, `+${heal.toLocaleString()} HP (Lv.${sLv})`, "#4ade80");
       updateHUD?.();
       return true;
     }
 
     const eqId = getEquippedWeaponId();
-    const mult = sk?.mult || 1.0;
+    const mult = (sk?.mult || 1.0) * sScale;
     const rangePx = eqId === "dragon_slayer" ? 240 : Math.max(130, (sk?.radiusM || 25) * 6);
     const alive = monsters.filter((m) => !m.dead);
     if (!alive.length) return true;
