@@ -191,9 +191,12 @@
               </div>
               <div class="mem-balances">
                 <span class="text-gold">GP: <strong>${Number(u.gp_balance || 0).toLocaleString()}</strong></span>
-                <span style="color:#fde047;" title="마이월드 영지 골드 (캐릭터 골드: ${Number(u.mw_rpg_gold || 0).toLocaleString()})">🪙 골드: <strong>${Number(u.mw_gold_balance || 0).toLocaleString()}</strong></span>
+                <span style="color:#fde047;" title="마이월드 영지 골드">🪙 영지골드: <strong>${Number(u.mw_gold_balance || 0).toLocaleString()}</strong></span>
+                ${Number(u.mw_rpg_gold || 0) > 0 ? `<span style="color:#fbbf24;" title="마이월드 캐릭터 보유 골드">💰 캐릭골드: <strong>${Number(u.mw_rpg_gold || 0).toLocaleString()}</strong></span>` : ""}
                 <span style="color:#38bdf8;">💎 마정석: <strong>${Number(u.mw_magic_stone || 0).toLocaleString()}</strong></span>
-                ${Number(u.mw_level || 0) > 0 ? `<span style="color:#c4b5fd;">⚔️ MW Lv.${Number(u.mw_level)}</span>` : ""}
+                <span style="color:#c4b5fd;">💠 포인트: <strong>${Number(u.onut_points || 0).toLocaleString()} P</strong></span>
+                ${Number(u.mw_level || 0) > 0 ? `<span style="color:#a78bfa;">⚔️ MW Lv.${Number(u.mw_level)}</span>` : ""}
+                ${Number(u.territory_count || 0) > 0 ? `<span style="color:#6ee7b7;">🏰 영지 ${Number(u.territory_count)}개</span>` : ""}
               </div>
             </div>
             <div class="mem-charge-bar">
@@ -571,5 +574,6 @@
 
     loadAdmin();
   </script>
+  <script src="./assets/js/app-shell.js?v=0.09" defer></script>
 </body>
 </html>
