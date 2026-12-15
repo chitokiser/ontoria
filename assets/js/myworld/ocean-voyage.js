@@ -54,7 +54,7 @@ export const OCEAN_MOB_SPECIES = {
   },
   abyss_jelly: {
     id: "abyss_jelly", name: "심연 해파리", env: "깊은 바다",
-    img: "../assets/images/worldmap/monsters/q3d/abyss_jelly/idle_000.png",
+    img: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
     hpMult: 0.95, atkMult: 1.08, defMult: 0.96, speedMps: 20,
     rareMat: "krakenTentacle", rareMatName: "🐙 크라켄 촉수"
   }

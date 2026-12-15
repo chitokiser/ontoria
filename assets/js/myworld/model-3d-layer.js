@@ -21,6 +21,7 @@ const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
 const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.474";
 const LAVA_MONSTER_GLB_URL = "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475";
 const LIGHT_MONSTER_GLB_URL = "/assets/models/myworld/light_monster/light_monster.glb?v=0.477";
+const ABYSS_JELLY_GLB_URL = "/assets/models/myworld/abyss_jelly/abyss_jelly.glb?v=0.478";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -72,6 +73,11 @@ export function initModel3dLayer(ctx) {
   let lightClips = [];
   let lightNormScale = 1;
   let lightNormOffset = null;
+  let jellySourceScene = null;
+  let jellyClips = [];
+  let jellyNormScale = 1;
+  let jellyNormHeight = 0.8;
+  let jellyNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -89,6 +95,7 @@ export function initModel3dLayer(ctx) {
   let br52Ready = false;
   let lavaReady = false;
   let lightReady = false;
+  let jellyReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -112,6 +119,7 @@ export function initModel3dLayer(ctx) {
   const trainCarGroups = new Map();   // carIdx (0=BR52기관차, 1~4=빈티지 객차) -> entry
   const lavaGroups = new Map();       // monId -> entry (T5 용암 유령 · Lava Monster 골격 애니메이션)
   const lightGroups = new Map();      // monId -> entry (T15 광휘의 수호자 · Light Monster 고정형 골격 애니메이션)
+  const jellyGroups = new Map();      // mobId -> entry (심연 해파리 · Stalked Jellyfish 2/3 이상 수면 아래 잠수)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -498,6 +506,25 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-light3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] light_monster.glb load failed:", e));
+
+      // 14) 🪼 심연 해파리 (Stalked Jellyfish Stauromedusae by n- · CC-BY-4.0 · 244KB · 50채널 유영 + 2/3 이상 수면 잠수)
+      loader.load(ABYSS_JELLY_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.15 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        jellyNormScale = sc;
+        jellyNormHeight = Math.max(0.35, size.y * sc);
+        jellyNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc, -center.z * sc);
+        jellySourceScene = root;
+        jellyClips = gltf.animations || [];
+        jellyReady = true;
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] abyss_jelly.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -2794,6 +2821,116 @@ export function initModel3dLayer(ctx) {
           ent.mixer?.stopAllAction?.();
           scene.remove(ent.holder);
           lightGroups.delete(id);
+        }
+      }
+    }
+
+    // 4.14) 🪼 심연 해파리 (Stalked Jellyfish — 바다에 2/3 이상(72%) 잠긴 채 상단만 일렁이는 3D 수면 클리핑!)
+    if (jellyReady && jellySourceScene && SkeletonUtils && map) {
+      const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
+      const activeJellyIds = new Set();
+      for (const m of mobs) {
+        if (m.species !== "abyss_jelly" || m.dead) continue;
+        activeJellyIds.add(m.id);
+        let ent = jellyGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.52;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(jellySourceScene);
+          model.scale.setScalar(jellyNormScale);
+          model.position.copy(jellyNormOffset);
+
+          const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+              if (obj.material) {
+                const setupMat = (mat) => {
+                  const cm = mat.clone();
+                  cm.clippingPlanes = [clipPlane];
+                  cm.clipShadows = true;
+                  if (cm.emissive) {
+                    cm.emissive = new THREE.Color(0x8b5cf6);
+                    cm.emissiveIntensity = 0.32;
+                  }
+                  return cm;
+                };
+                obj.material = Array.isArray(obj.material) ? obj.material.map(setupMat) : setupMat(obj.material);
+              }
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = jellyClips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.9;
+            action.play();
+          }
+
+          const ringGeo = new THREE.RingGeometry(0.24, 0.42, 32);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xa78bfa, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const rippleRing = new THREE.Mesh(ringGeo, ringMat);
+          rippleRing.rotation.x = -Math.PI / 2;
+          rippleRing.position.y = 0.0;
+
+          tilt.add(spinner, rippleRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, clipPlane, rippleRing, mixer, action, emerge: 0, phase: Math.random() * 6.28 };
+          jellyGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isFighting = Boolean(m.aggro);
+        ent.emerge += ((isFighting ? 1.0 : 0.0) - ent.emerge) * 0.08;
+        if (ent.action) {
+          ent.action.timeScale = isFighting ? 1.7 : 0.9;
+        }
+        ent.mixer?.update(dtSec);
+
+        const mobPx = pxSize * (m.tier >= 13 ? 1.18 : 1.05);
+        const baseScreenY = h / 2 - pt.y;
+        const bob = Math.sin(nowSec * 2.0 + ent.phase) * 2.5;
+        const holderZ = 14;
+        const tiltX = 0.52;
+
+        ent.holder.position.set(pt.x - w / 2, baseScreenY + bob, holderZ);
+        ent.holder.scale.setScalar(mobPx);
+        ent.spinner.rotation.y += isFighting ? 0.018 : 0.006;
+
+        // 🌊 바다에 2/3 이상(72%) 잠수: 상단 갓(약 28%)만 수면 위로 신비롭게 노출, 교전 시에도 절반 이상 잠수 유지!
+        ent.spinner.position.y = -jellyNormHeight * (0.72 - ent.emerge * 0.16);
+
+        const ny = Math.cos(tiltX);
+        const nz = Math.sin(tiltX);
+        ent.clipPlane.normal.set(0, ny, nz);
+        ent.clipPlane.constant = -(ny * (baseScreenY + bob) + nz * holderZ);
+
+        const rp = 1 + Math.sin(nowSec * (isFighting ? 4.5 : 2.2) + ent.phase) * 0.16;
+        ent.rippleRing.scale.setScalar((0.75 + ent.emerge * 0.25) * rp);
+        ent.rippleRing.material.opacity = 0.36 + ent.emerge * 0.24;
+      }
+      for (const [id, ent] of jellyGroups.entries()) {
+        if (!activeJellyIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          jellyGroups.delete(id);
         }
       }
     }
