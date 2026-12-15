@@ -215,9 +215,9 @@ export function initModel3dLayer(ctx) {
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] ship_t.glb load failed:", e));
 
-      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb
+      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb (바닥 y=0 정렬 → 머리/몸통이 수면 위에 확실히 노출)
       loader.load(PLIOSAUR_GLB_URL, (gltf) => {
-        pliosaurProto = normalizeModel(gltf.scene, 0.45);
+        pliosaurProto = normalizeModel(gltf.scene, 0.0);
         pliosaurReady = true;
         document.querySelectorAll(".ov-whale-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
@@ -231,9 +231,9 @@ export function initModel3dLayer(ctx) {
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] pirate_ship.glb load failed:", e));
 
-      // 4) 크라켄 & 심연의 대왕 크라켄 kraken.glb
+      // 4) 크라켄 & 심연의 대왕 크라켄 kraken.glb (바닥 y=0 정렬)
       loader.load(KRAKEN_GLB_URL, (gltf) => {
-        krakenProto = normalizeModel(gltf.scene, 0.35);
+        krakenProto = normalizeModel(gltf.scene, 0.0);
         krakenReady = true;
         document.querySelectorAll(".ov-kraken-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
@@ -848,26 +848,28 @@ export function initModel3dLayer(ctx) {
           lungeFrac = Math.sin(t * Math.PI);
         }
 
-        const tierScale = m.tier >= 13 ? 1.32 : m.tier >= 12 ? 1.18 : 1.04;
-        const mobPx = pxSize * 1.18 * tierScale;
-        const baseX = pt.x - w / 2 + dirX * lungeFrac * 34;
-        const baseY = h / 2 - pt.y + 4 - dirY * lungeFrac * 34;
+        const tierScale = m.tier >= 13 ? 1.38 : m.tier >= 12 ? 1.24 : 1.12;
+        const mobPx = pxSize * 1.28 * tierScale;
+        const baseX = pt.x - w / 2 + dirX * lungeFrac * 36;
+        const baseY = h / 2 - pt.y + 4 - dirY * lungeFrac * 36;
 
-        const waterLineScreenY = h / 2 - pt.y - 2;
-        ent.clipPlane.constant = -(waterLineScreenY - ent.emerge * 18 - lungeFrac * 20);
-
+        // 모델 배치: 평소 머리만 수면 위 노출(약간 잠김), 교전·돌진 시 100% 수면 위로 솟구쳐 범선 덮침!
         const bob = Math.sin(nowSec * 2.2 + (m.tier || 1)) * 3.5;
-        const submergeOffset = -mobPx * 0.24 * (1 - ent.emerge) + lungeFrac * 16 + bob;
-        ent.holder.position.set(baseX, baseY + submergeOffset, 10);
+        const holderY = baseY - mobPx * 0.14 * (1 - ent.emerge) + lungeFrac * 18 + bob;
+        ent.holder.position.set(baseX, holderY, 14);
         ent.holder.scale.setScalar(mobPx);
 
-        ent.model.rotation.x = -0.55 * (1 - ent.emerge) + 0.28 * lungeFrac;
+        // 수면 클리핑: 평소(emerge=0)에는 아래 몸통만 살짝 가려 머리/목이 확실히 보이고, 교전(emerge>0.2) 시 클리핑 완전 해제(전신 노출)!
+        const clipCutY = ent.emerge > 0.25 ? (holderY - mobPx * 2.5) : (baseY - mobPx * 0.04);
+        ent.clipPlane.constant = -clipCutY;
+
+        ent.model.rotation.x = -0.35 * (1 - ent.emerge) + 0.28 * lungeFrac;
         ent.spinner.rotation.y = ent.headingRad;
 
         const ringPulse = 1 + Math.sin(nowSec * (isFighting ? 5.2 : 2.0)) * 0.14 + lungeFrac * 0.45;
         ent.rippleRing.scale.setScalar((0.75 + ent.emerge * 0.55) * ringPulse);
         ent.rippleRing.material.opacity = 0.35 + ent.emerge * 0.25 + lungeFrac * 0.3;
-        ent.rippleRing.position.y = -submergeOffset / Math.max(1, mobPx);
+        ent.rippleRing.position.y = 0.02;
       }
       for (const [id, ent] of pliosaurGroups.entries()) {
         if (!activeWhaleIds.has(id)) { scene.remove(ent.holder); pliosaurGroups.delete(id); }
@@ -930,21 +932,22 @@ export function initModel3dLayer(ctx) {
         const curX = shipPt ? (pt.x + (shipPt.x - pt.x) * wrapFrac * 0.72) : pt.x;
         const curY = shipPt ? (pt.y + (shipPt.y - pt.y) * wrapFrac * 0.72) : pt.y;
         const mobPx = pxSize * kt.scale * (1 + wrapFrac * 0.22);
-
-        // 수면 클리핑: 평소에는 물속에 거의 잠겨 어둡게 일렁이다가 교전·휘감기 시 완전히 솟구침!
-        const waterLineScreenY = h / 2 - curY - 4;
-        ent.clipPlane.constant = -(waterLineScreenY - ent.emerge * 26 - wrapFrac * 24);
+        const baseScreenY = h / 2 - curY;
 
         const bob = Math.sin(nowSec * 1.9) * 3.5;
-        const submergeY = -mobPx * 0.34 * (1 - ent.emerge) + wrapFrac * 18 + bob;
-        ent.holder.position.set(curX - w / 2, h / 2 - curY + submergeY, 14);
+        const holderY = baseScreenY - mobPx * 0.18 * (1 - ent.emerge) + wrapFrac * 18 + bob;
+        ent.holder.position.set(curX - w / 2, holderY, 14);
         ent.holder.scale.setScalar(mobPx);
         ent.spinner.rotation.y += kt.aggro ? (0.03 + wrapFrac * 0.09) : 0.006;
+
+        // 수면 클리핑: 평소에는 상단 촉수/머리가 보이고, 교전·휘감기 시 전신 100% 노출!
+        const clipCutY = ent.emerge > 0.25 ? (holderY - mobPx * 2.5) : (baseScreenY - mobPx * 0.02);
+        ent.clipPlane.constant = -clipCutY;
 
         const rp = 1 + Math.sin(nowSec * (kt.aggro ? 5.5 : 2.0)) * 0.16 + wrapFrac * 0.45;
         ent.rippleRing.scale.setScalar((0.7 + ent.emerge * 0.6) * rp);
         ent.rippleRing.material.opacity = 0.28 + ent.emerge * 0.3 + wrapFrac * 0.3;
-        ent.rippleRing.position.y = -submergeY / Math.max(1, mobPx);
+        ent.rippleRing.position.y = 0.02;
       }
       for (const [id, ent] of krakenGroups.entries()) {
         if (!activeKrakenIds.has(id)) { scene.remove(ent.holder); krakenGroups.delete(id); }
