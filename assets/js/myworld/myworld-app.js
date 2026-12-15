@@ -16,13 +16,13 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.500";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.502";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.503";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.499";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.503";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
 import { initMainStationEvent } from "./main-station-event.js?v=0.487";
@@ -4473,9 +4473,11 @@ export function initMyWorld() {
       const tShips = s.tradeShips || 0;
       const fBoats = s.fishingBoats || 0;
       const boatTag = (tShips + fBoats > 0) ? ` · ⛵${tShips} 🎣${fBoats}` : "";
+      const harborPx = 118;
+      size = [harborPx, harborPx + 8];
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.harbor}" alt="항구" />
+          <img class="struct-img" src="${ASSETS.harbor}" style="width:${harborPx}px;height:${harborPx}px;" alt="항구" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 항구 (+${hEvo.claimableGp.toLocaleString()}골드${boatTag})</div>
         </div>
       `;
@@ -4600,8 +4602,8 @@ export function initMyWorld() {
         const sIcon = L.divIcon({
           className: "",
           html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
-          iconSize: [42, 42],
-          iconAnchor: [21, 21]
+          iconSize: [88, 88],
+          iconAnchor: [44, 44]
         });
         extraMarker = L.marker([route[0].lat, route[0].lng], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
         shipState = { route, idx: 0, dir: 1, lat: route[0].lat, lng: route[0].lng };
@@ -9084,12 +9086,12 @@ export function initMyWorld() {
         className: "",
         html: `
           <div class="wm-marker" style="pointer-events:none;">
-            <img class="wm-sprite-img" src="${shipUrl}" style="width:72px;height:68px;${flipShip}filter:drop-shadow(0 0 12px ${stMeta.aura});" alt="${stMeta.name}" />
+            <img class="wm-sprite-img" src="${shipUrl}" style="width:118px;height:112px;${flipShip}filter:drop-shadow(0 0 12px ${stMeta.aura});" alt="${stMeta.name}" />
             <div class="wm-name-plate" style="border-color:${stMeta.trim};color:#bae6fd;">${stMeta.icon} Lv.${os?.shipLevel || 1} ${state.player?.charName || "영주"}</div>
           </div>
         `,
-        iconSize: [86, 84],
-        iconAnchor: [43, 58]
+        iconSize: [132, 126],
+        iconAnchor: [66, 88]
       });
     }
 

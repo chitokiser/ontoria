@@ -1478,7 +1478,8 @@ export function initModel3dLayer(ctx) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const zoom = map?.getZoom?.() ?? 15;
-    const pxSize = Math.max(62, Math.min(124, 96 * Math.pow(1.12, zoom - 15)));
+    // ⛵ 캐릭터(~50px) 비례 대형화: 범선·해적선·유령선·현상수배선·해양 거대 몬스터 스케일 기준 (~1.48x 상향)
+    const pxSize = Math.max(92, Math.min(186, 142 * Math.pow(1.12, zoom - 15)));
     let anyVisible = false;
 
     const shipPt = (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng))

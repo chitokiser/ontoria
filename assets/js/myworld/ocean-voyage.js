@@ -631,12 +631,12 @@ export function initOceanVoyage(ctx) {
       className: "",
       html: `
         <div class="wm-marker" style="cursor:pointer;pointer-events:auto;">
-          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;pointer-events:auto;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:${window.__mwIsShip3dActive?.() ? "0" : "0.95"};" alt="정박 중인 내 범선" />
+          <img class="wm-sprite-img" src="${shipUrl}" style="width:108px;height:100px;pointer-events:auto;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:${window.__mwIsShip3dActive?.() ? "0" : "0.95"};" alt="정박 중인 내 범선" />
           <div class="wm-name-plate" style="pointer-events:auto;cursor:pointer;border-color:${stMeta.trim};color:#fde047;background:rgba(7,20,38,0.94);">⚓ ${stMeta.icon} 내 범선 Lv.${os.shipLevel || 1} (클릭 승선)</div>
         </div>
       `,
-      iconSize: [110, 82],
-      iconAnchor: [55, 56]
+      iconSize: [142, 120],
+      iconAnchor: [71, 84]
     });
     if (!anchoredShipMarker) {
       anchoredShipMarker = L.marker([os.shipLat, os.shipLng], { icon, zIndexOffset: 820 }).addTo(map);
