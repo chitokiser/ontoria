@@ -16,11 +16,11 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.482";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.488";
 import { initOceanNav } from "./ocean-nav.js?v=0.455";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
-import { initOceanEvents } from "./ocean-events.js?v=0.482";
-import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.482";
+import { initOceanEvents } from "./ocean-events.js?v=0.488";
+import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.488";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.488";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
@@ -8196,6 +8196,11 @@ export function initMyWorld() {
       }, CANNON_FLIGHT_MS);
     };
     window.__mwTriggerKrakenWrap = (durMs) => model3dApi?.triggerKrakenWrap?.(durMs);
+    // ⚓ v0.488: 항해 중 범선 피격 시 캐릭터도 피해 → 붉은 화면 테두리 + 피격음
+    window.__mwOnSeaPlayerHurt = (dmg, maxHp) => {
+      try { fxPlayerHurt(playerMarker?.getElement?.(), dmg, maxHp); } catch (_) {}
+      try { SFX.hurt?.(); } catch (_) {}
+    };
   } catch (e) { console.warn("model 3d layer init failed", e); }
 
   // 🌍 지형·기후·OSM 바이옴 기반 몬스터 출현 엔진 (biome-spawn.js · Supabase DB 연동 · v0.376)

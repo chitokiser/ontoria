@@ -296,7 +296,9 @@ export function initOceanEvents(ctx) {
         const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
         const st = calcShipStats(os.shipLevel, pStats, os);
         const dmg = Math.max(80, Math.round(activeBoss.tpl.atk - st.def * 0.45));
-        os.shipHp = Math.max(1, os.shipHp - dmg);
+        // v0.488: 범선·캐릭터 피해 통합 + 침몰 시 가장 가까운 항구로 예인
+        if (typeof window.__mwApplyShipDamage === "function") window.__mwApplyShipDamage(dmg, activeBoss.tpl.name || "해상 보스");
+        else os.shipHp = Math.max(1, os.shipHp - dmg);
         if (activeBoss.tpl.id === "ghost_ship") {
           window.__mwTrigger3dCannonFire?.(activeBoss.lat, activeBoss.lng, state.pos.lat, state.pos.lng, "#67e8f9", "ev_ghost_ship");
         } else if (activeBoss.tpl.id === "kraken_lord") {

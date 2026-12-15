@@ -608,6 +608,78 @@ export function initOceanVoyage(ctx) {
     syncProfileToSupabase?.();
   }
 
+  // ⚓ v0.488 범선 피해 통합: 범선 HP에는 캐릭터 HP가 합산돼 있으므로 피해도 캐릭터에게 같은 비율로 나눠 들어감
+  //  - 캐릭터 몫 = 피해 × (캐릭터 최대 HP / 범선 최대 HP) · 범선 HP 0 또는 캐릭터 HP 0이면 침몰
+  function applyShipDamage(dmg, sourceName = "", opts = {}) {
+    const p = state.player;
+    if (!p || !isSailing()) return { sunk: false, playerDmg: 0 };
+    const os = ensureOceanState(p);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats, os);
+    const amount = Math.max(0, Math.round(Number(dmg) || 0));
+    os.shipHp = Math.max(0, os.shipHp - amount);
+    let playerDmg = 0;
+    const pMax = Math.max(1, Number(pStats?.maxHp || 0));
+    if (pStats && st.maxHp > 0) {
+      playerDmg = Math.max(1, Math.round(amount * (pMax / st.maxHp)));
+      p.hp = Math.max(0, Math.round(Number(p.hp || 0) - playerDmg));
+      try { window.__mwOnSeaPlayerHurt?.(playerDmg, pMax); } catch (_) {}
+    }
+    updateHUD?.();
+    updateOceanHudBar();
+    const sunk = os.shipHp <= 0 || (pStats && p.hp <= 0);
+    if (sunk && !opts.deferSink) sinkShip(sourceName);
+    return { sunk, playerDmg };
+  }
+
+  // 💥 침몰: 침몰 지점에서 가장 가까운 내 항구로 범선이 예인되고 캐릭터도 그 항구로 귀환 → 그 자리에서 바로 재승선 가능
+  function sinkShip(sourceName = "") {
+    const p = state.player;
+    if (!p) return;
+    const os = ensureOceanState(p);
+    const sinkLat = state.pos.lat, sinkLng = state.pos.lng;
+    const mine = (state.structures || []).filter(isMyHarbor).filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+    mine.sort((a, b) => distMeters(sinkLat, sinkLng, a.lat, a.lng) - distMeters(sinkLat, sinkLng, b.lat, b.lng));
+    const hb = mine[0] || null;
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats, os);
+
+    os.sailing = false;
+    p.sailing = false;
+    os.shipHp = Math.round(st.maxHp * 0.5);
+    if (pStats) p.hp = Math.max(Number(p.hp || 0), Math.round(pStats.maxHp * 0.3));
+    pendingSeaTargetId = null;
+    if (hb) {
+      activeHarborId = hb.id;
+      os.shipLat = hb.lat;
+      os.shipLng = hb.lng;
+      state.pos.lat = hb.lat;
+      state.pos.lng = hb.lng;
+    } else {
+      // 항구가 없으면 범선은 침몰 지점에 정박 상태로 남음
+      os.shipLat = sinkLat;
+      os.shipLng = sinkLng;
+    }
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    try { spawnBurst?.(sinkLat, sinkLng, "#38bdf8", 150); } catch (_) {}
+    renderAnchoredShipMarker();
+    updateCannonRangeVisual();
+    refreshPlayerMarker?.();
+    updateOceanHudBar();
+    if (hb) {
+      try { map.setView([hb.lat, hb.lng], Math.max(14, Math.min(16, map.getZoom())), { animate: true }); } catch (_) {}
+      const hbName = hb.name || (state.territories?.[hb.tileKey]?.cityName ? `${state.territories[hb.tileKey].cityName} 항구` : "가장 가까운 내 항구");
+      showBanner?.(`💥 ${sourceName ? `[${sourceName}]의 공격으로 ` : ""}범선이 침몰했습니다! 가장 가까운 ⚓ ${hbName}로 예인되었습니다 — [⛵ 내 범선 타기]로 여기서 바로 재출항할 수 있어요. (선체 HP 50% 복구)`, 6500);
+    } else {
+      showBanner?.(`💥 범선이 침몰했습니다! 내 항구가 없어 범선은 침몰 지점에 정박해 있습니다. 해안 영지에 ⚓ 항구를 건설하면 그곳에서 재출항할 수 있어요.`, 6500);
+    }
+    updateHUD?.();
+    saveLocal?.();
+    syncProfileToSupabase?.();
+  }
+  window.__mwApplyShipDamage = (dmg, sourceName, opts) => applyShipDamage(dmg, sourceName, opts);
+
   function boardMyShip() {
     const p = state.player;
     const os = ensureOceanState(p);
@@ -1456,7 +1528,7 @@ export function initOceanVoyage(ctx) {
       if (m.aggro && d <= (m.species === "whale" ? 145 : 120) && now - m.lastAtkAt > (m.species === "whale" ? 2000 : 2200)) {
         m.lastAtkAt = now;
         const dmg = Math.max(25, Math.round(m.atk - st.def * 0.45));
-        os.shipHp = Math.max(0, os.shipHp - dmg);
+        const hitRes = applyShipDamage(dmg, m.name, { deferSink: true });
         if (m.species === "whale") {
           // 🐋 플리오사우루스(대왕고래)가 수면 위로 솟구쳐 범선을 향해 돌진 반격!
           m.lungeAt = now;
@@ -1476,18 +1548,7 @@ export function initOceanVoyage(ctx) {
           floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
         }
         updateOceanHudBar();
-        if (os.shipHp <= 0) {
-          // 범선 대파 → 항구로 긴급 귀환 (범선 자체는 유지, 선체 HP 수리 필요)
-          os.sailing = false;
-          os.shipHp = Math.round(st.maxHp * 0.5);
-          const hb = getOwnedHarbor();
-          if (hb) { state.pos.lat = hb.lat; state.pos.lng = hb.lng; }
-          updateCannonRangeVisual();
-          refreshPlayerMarker?.();
-          updateOceanHudBar();
-          showBanner?.(`💥 [${m.name}]의 공격으로 범선이 대파되어 항구로 긴급 귀환했습니다!`, 5200);
-          saveLocal?.();
-        }
+        if (hitRes.sunk) sinkShip(m.name);
       }
     }
   }
@@ -1498,6 +1559,8 @@ export function initOceanVoyage(ctx) {
     boardMyShip,
     anchorShipBeforeWarp,
     attemptDisembark,
+    applyShipDamage,
+    sinkShip,
     forceDisembark,
     isSailing,
     hasShip: () => Boolean(state.player?.oceanState?.hasShip),
