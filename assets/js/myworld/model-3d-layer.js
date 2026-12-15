@@ -16,6 +16,7 @@ const SOLUS_KNIGHT_GLB_URL = "/assets/models/myworld/solus_knight/solus_knight.g
 const PHOENIX_GLB_URL = "/assets/models/myworld/phoenix_bird/phoenix_bird.glb?v=0.465";
 const OGRE_LORD_GLB_URL = "/assets/models/myworld/ogre_lord/ogre_lord.glb?v=0.467";
 const CHIMERA_GLB_URL = "/assets/models/myworld/chimera/chimera.glb?v=0.470";
+const STORM_GIANT_GLB_URL = "/assets/models/myworld/storm_giant/storm_giant.glb?v=0.471";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -47,6 +48,10 @@ export function initModel3dLayer(ctx) {
   let chimeraClips = [];
   let chimeraNormScale = 1;
   let chimeraNormOffset = null;
+  let stormSourceScene = null;
+  let stormClips = [];
+  let stormNormScale = 1;
+  let stormNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -59,6 +64,7 @@ export function initModel3dLayer(ctx) {
   let phoenixReady = false;
   let ogreReady = false;
   let chimeraReady = false;
+  let stormReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -77,6 +83,7 @@ export function initModel3dLayer(ctx) {
   const phoenixGroups = new Map();    // monId -> entry (T10 홍염 봉황 · Phoenix Bird 골격 애니메이션)
   const ogreGroups = new Map();       // monId -> entry (T8 오우거 군주 · Blades Ogre 골격 애니메이션)
   const chimeraGroups = new Map();    // monId -> entry (T11 키메라 · Scourger Rig 골격 애니메이션)
+  const stormGroups = new Map();      // monId -> entry (T10 뇌운 거인 · Skeleton Animated 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -358,20 +365,170 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-chimera3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] chimera.glb load failed:", e));
+
+      // 9) ⚡ T10 뇌운 거인 (Skeleton Animated by One_Boy · CC-BY-4.0 · 1.28MB · 273채널 검/방패 골격 애니메이션)
+      loader.load(STORM_GIANT_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.05 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        stormNormScale = sc;
+        stormNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+        stormSourceScene = root;
+        stormClips = gltf.animations || [];
+        stormReady = true;
+        document.querySelectorAll(".ov-storm3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] storm_giant.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
   }
 
-  function makeShipHolder() {
+  // 🚩 유저 캐릭터 깃발(커스텀 이미지 또는 프리셋 문양)을 3D 함선 돛·돛대 깃발 텍스처로 생성
+  function createPlayerFlagTexture(flagImage, flagPreset = "🚩", isSail = false) {
+    const c = document.createElement("canvas");
+    c.width = isSail ? 256 : 192;
+    c.height = isSail ? 256 : 128;
+    const ctx2 = c.getContext("2d");
+
+    const drawBase = () => {
+      ctx2.clearRect(0, 0, c.width, c.height);
+      if (isSail) {
+        // 아이보리 돛천 + 황금 테두리 문장 배너
+        const grad = ctx2.createLinearGradient(0, 0, 0, c.height);
+        grad.addColorStop(0, "#fffbeb");
+        grad.addColorStop(1, "#e2e8f0");
+        ctx2.fillStyle = grad;
+        ctx2.fillRect(0, 0, c.width, c.height);
+        ctx2.strokeStyle = "#d97706";
+        ctx2.lineWidth = 10;
+        ctx2.strokeRect(8, 8, c.width - 16, c.height - 16);
+        ctx2.strokeStyle = "rgba(30,41,59,0.35)";
+        ctx2.lineWidth = 3;
+        ctx2.strokeRect(20, 20, c.width - 40, c.height - 40);
+      } else {
+        // 돛대 꼭대기 왕실 네이비/골드 깃발
+        ctx2.fillStyle = "#0f172a";
+        ctx2.fillRect(0, 0, c.width, c.height);
+        ctx2.strokeStyle = "#facc15";
+        ctx2.lineWidth = 6;
+        ctx2.strokeRect(4, 4, c.width - 8, c.height - 8);
+      }
+    };
+    drawBase();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    if (flagImage && typeof flagImage === "string") {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        drawBase();
+        const pad = isSail ? 28 : 14;
+        const dw = c.width - pad * 2;
+        const dh = c.height - pad * 2;
+        ctx2.save();
+        ctx2.beginPath();
+        ctx2.roundRect ? ctx2.roundRect(pad, pad, dw, dh, 14) : ctx2.rect(pad, pad, dw, dh);
+        ctx2.clip();
+        ctx2.drawImage(img, pad, pad, dw, dh);
+        ctx2.restore();
+        tex.needsUpdate = true;
+      };
+      img.src = flagImage;
+    } else {
+      ctx2.font = isSail ? "bold 126px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif" : "bold 72px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+      ctx2.textAlign = "center";
+      ctx2.textBaseline = "middle";
+      ctx2.fillText(String(flagPreset || "🚩"), c.width / 2, c.height / 2 + 4);
+      tex.needsUpdate = true;
+    }
+    return tex;
+  }
+
+  function syncMyShipFlag(group) {
+    if (!group || !group.userData?.sailFront) return;
+    const os = state.player?.oceanState;
+    const enabled = os?.showFlagOnSail !== false;
+    const fImg = state.player?.flagImage || "";
+    const fPre = state.player?.flagPreset || "🚩";
+    const key = enabled ? `${fImg}|${fPre}` : "__OFF__";
+    if (group.userData.lastFlagKey === key) return;
+    group.userData.lastFlagKey = key;
+
+    const { sailFront, sailBack, mastFlag, mastPole } = group.userData;
+    sailFront.visible = enabled;
+    sailBack.visible = enabled;
+    mastFlag.visible = enabled;
+    mastPole.visible = enabled;
+    if (!enabled) return;
+
+    const sailTex = createPlayerFlagTexture(fImg, fPre, true);
+    const mastTex = createPlayerFlagTexture(fImg, fPre, false);
+    if (sailFront.material.map) sailFront.material.map.dispose();
+    if (mastFlag.material.map) mastFlag.material.map.dispose();
+    sailFront.material.map = sailTex;
+    sailFront.material.needsUpdate = true;
+    sailBack.material.map = sailTex;
+    sailBack.material.needsUpdate = true;
+    mastFlag.material.map = mastTex;
+    mastFlag.material.needsUpdate = true;
+  }
+
+  function makeShipHolder(withPlayerFlag = false) {
     const holder = new THREE.Group();
     const tilt = new THREE.Group();
     tilt.rotation.x = 0.62;
     const spinner = new THREE.Group();
     spinner.add(shipProto.clone(true));
+
+    let sailFront = null, sailBack = null, mastFlag = null, mastPole = null;
+    if (withPlayerFlag) {
+      // ⛵ 메인 돛 앞·뒤에 바람에 부푼 캐릭터 깃발 문양 배너 부착!
+      const mkBillowGeo = (dirZ) => {
+        const g = new THREE.PlaneGeometry(0.32, 0.30, 8, 6);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const bulge = (1 - Math.min(1, (x * x) / 0.032)) * (1 - Math.min(1, (y * y) / 0.030)) * 0.055;
+          pos.setZ(i, bulge * dirZ);
+        }
+        pos.needsUpdate = true;
+        return g;
+      };
+      const sailMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+      sailFront = new THREE.Mesh(mkBillowGeo(1), sailMat);
+      sailFront.position.set(0, 0.14, 0.145);
+      sailBack = new THREE.Mesh(mkBillowGeo(-1), sailMat);
+      sailBack.position.set(0, 0.14, -0.145);
+      sailBack.rotation.y = Math.PI;
+      spinner.add(sailFront, sailBack);
+
+      // 🚩 돛대 꼭대기 실시간 천 웨이브 깃발
+      mastPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.010, 0.010, 0.24, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.3 })
+      );
+      mastPole.position.set(0, 0.42, 0);
+      const flagGeo = new THREE.PlaneGeometry(0.32, 0.20, 12, 4);
+      flagGeo.translate(0.16, 0, 0);
+      const basePos = new Float32Array(flagGeo.attributes.position.array);
+      mastFlag = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true }));
+      mastFlag.position.set(0, 0.50, 0);
+      mastFlag.userData = { basePos, phase: 0.4 };
+      spinner.add(mastPole, mastFlag);
+    }
+
     tilt.add(spinner);
     holder.add(tilt);
-    holder.userData = { tilt, spinner };
+    holder.userData = { tilt, spinner, sailFront, sailBack, mastFlag, mastPole, lastFlagKey: "" };
     return holder;
   }
 
@@ -865,8 +1022,12 @@ export function initModel3dLayer(ctx) {
       );
       if (sailing || hasAnchored) {
         if (!myShipGroup) {
-          myShipGroup = makeShipHolder();
+          myShipGroup = makeShipHolder(true);
           scene.add(myShipGroup);
+        }
+        syncMyShipFlag(myShipGroup);
+        if (myShipGroup.userData?.mastFlag?.visible) {
+          animateClothFlag(myShipGroup.userData.mastFlag, nowSec);
         }
         const myLat = sailing ? state.pos.lat : Number(os.shipLat);
         const myLng = sailing ? state.pos.lng : Number(os.shipLng);
@@ -1843,6 +2004,134 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.9) ⚡ T10 뇌운 거인 (Skeleton Animated — 273채널 검/방패 골격 애니메이션 + 번개 충격파)
+    if (stormReady && stormSourceScene && SkeletonUtils && map) {
+      const activeStormIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "storm_giant") continue;
+        activeStormIds.add(m.id);
+        let ent = stormGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(stormSourceScene);
+          model.scale.setScalar(stormNormScale);
+          model.position.copy(stormNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = stormClips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.7;
+            action.play();
+          }
+
+          const auraGeo = new THREE.RingGeometry(0.26, 0.40, 28);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.34;
+
+          const shockGeo = new THREE.RingGeometry(0.18, 0.36, 28);
+          const shockMat = new THREE.MeshBasicMaterial({
+            color: 0x7dd3fc, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const shockRing = new THREE.Mesh(shockGeo, shockMat);
+          shockRing.rotation.x = -Math.PI / 2;
+          shockRing.position.y = -0.30;
+
+          tilt.add(spinner, aura, shockRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, shockRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          stormGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+
+        if (ent.action) {
+          ent.action.timeScale = isAtk ? 2.1 : (isWalk ? 1.3 : 0.7);
+        }
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0;
+        let dashX = 0, dashY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 16;
+            dashY = -(dy / len) * lunge * 16;
+          }
+        }
+
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 58px
+        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.20;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 10 + dashY, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.2) * 0.12 + (isAtk ? 0.28 : 0));
+
+        if (isAtk) {
+          ent.shockRing.material.opacity = Math.max(0, 0.88 * (1 - atkProg));
+          ent.shockRing.scale.setScalar(1 + atkProg * 1.9);
+        } else {
+          ent.shockRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of stormGroups.entries()) {
+        if (!activeStormIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          stormGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -1863,7 +2152,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant"));
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
@@ -1891,6 +2180,7 @@ export function initModel3dLayer(ctx) {
     isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer),
     isPhoenix3dActive: () => Boolean(phoenixReady && phoenixSourceScene && renderer),
     isOgre3dActive: () => Boolean(ogreReady && ogreSourceScene && renderer),
-    isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer)
+    isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer),
+    isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer)
   };
 }

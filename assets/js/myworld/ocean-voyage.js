@@ -397,6 +397,11 @@ export function initOceanVoyage(ctx) {
               ? `<button type="button" class="m-btn" id="osyUpgradeBtn" style="flex:1;background:rgba(56,189,248,0.22);border-color:#38bdf8;color:#e0f2fe;" ${canUp ? "" : "disabled"}>⬆️ 범선 Lv.${st.level + 1} 강화 (${st.nextCostGold.toLocaleString()}G)</button>`
               : `<button type="button" class="m-btn" disabled style="flex:1;">🏆 최대 강화 Lv.${OCEAN_CONFIG.SHIP_MAX_LEVEL}</button>`}
           </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="m-btn" id="osyToggleSailFlagBtn" style="flex:1;background:${os.showFlagOnSail !== false ? "rgba(250,204,21,0.22)" : "rgba(30,41,59,0.75)"};border-color:${os.showFlagOnSail !== false ? "#facc15" : "#475569"};color:${os.showFlagOnSail !== false ? "#fef08a" : "#94a3b8"};">
+              🚩 돛에 내 캐릭터 깃발 표시: <b>${os.showFlagOnSail !== false ? "ON" : "OFF"}</b>
+            </button>
+          </div>
           <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">
             💡 레벨업 시 항해 반경 <b>+30km</b> · 대포/선체 강화 · ${st.stage.nextLv ? `<b>Lv.${st.stage.nextLv}</b> 달성 시 다음 외형 진화!` : "최종 고대 용/빙하 함선 외형 달성!"} · 해상에서도 <b>1~5번 스킬</b> 사용 가능!
           </div>
@@ -434,6 +439,16 @@ export function initOceanVoyage(ctx) {
     `;
 
     body.innerHTML = html;
+
+    const flagToggleBtn = body.querySelector("#osyToggleSailFlagBtn");
+    if (flagToggleBtn) {
+      flagToggleBtn.onclick = () => {
+        os.showFlagOnSail = os.showFlagOnSail === false ? true : false;
+        saveState?.();
+        notifySuccess?.(os.showFlagOnSail ? "🚩 내 함선 돛과 돛대에 캐릭터 깃발을 적용했습니다!" : "⛵ 함선 돛의 깃발 표시를 껐습니다.");
+        openShipyardModal();
+      };
+    }
 
     const craftBtn = body.querySelector("#osyCraftShipBtn");
     if (craftBtn) {
