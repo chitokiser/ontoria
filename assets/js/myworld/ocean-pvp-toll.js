@@ -1,6 +1,6 @@
 // ============================================================
 // ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥꾼 (Ocean PvP & Toll · v0.452)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.502";
 
 const TOLL_RADIUS_M = OCEAN_BALANCE.TOLL_RADIUS_M;
 const TOLL_AMOUNT_GP = OCEAN_BALANCE.TOLL_AMOUNT_GP;
@@ -190,7 +190,9 @@ export function initOceanPvpAndToll(ctx) {
       const t = wantedNpc.tpl;
       const goldReward = Math.round(t.bountyGold * (os.pirateFlag ? 1.25 : 1.0));
       creditGp?.(goldReward, "myworld_sea_bounty_kill", `현상수배 해적 토벌 (${t.name})`);
-      const stRes = grantOceanMagicStonesCapped(state.player, t.bountyStones);
+      const wCfg = OCEAN_BALANCE.WANTED_REWARDS?.[t.id];
+      const rollStones = (wCfg?.stoneChance == null || Math.random() < wCfg.stoneChance) ? t.bountyStones : 0;
+      const stRes = rollStones > 0 ? grantOceanMagicStonesCapped(state.player, rollStones) : { granted: 0, capped: false, dailyTotal: 0, dailyCap: OCEAN_BALANCE.DAILY_OCEAN_STONE_CAP };
       os.lastWantedKillAt = Date.now();
       if (os.pirateFlag) {
         os.pirateInfamy += 100;

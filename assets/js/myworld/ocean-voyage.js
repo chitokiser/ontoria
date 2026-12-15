@@ -1,7 +1,7 @@
 // ============================================================
 // ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
 import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
-import { getDynamicMaxFieldTier, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
+import { getDynamicMaxFieldTier, getDynamicOceanTierStats, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.502";
 //  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
 //  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
 //  - 해양 전용 몬스터 (크라켄 · 대왕고래 · 카리브 해적선) T1~T12 바다 타일 전용 스폰
@@ -60,13 +60,13 @@ export const OCEAN_MOB_SPECIES = {
   }
 };
 
-// 티어별 해양 몬스터 등급 (T1~T3 일반 / T4~T6 정예 / T7~T9 고급 / T10~T12 전설)
+// 티어별 해양 몬스터 등급 (마정석 드롭 1/10 하향 · 확률형 1개 + 일일 해양 상한 통합 적용)
 export function getOceanTierGrade(tier) {
   const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
-  if (t >= 10) return { key: "legend", label: "전설", color: "#f43f5e", size: 78, stoneMin: 3, stoneMax: 7 };
-  if (t >= 7)  return { key: "high",   label: "고급", color: "#c084fc", size: 68, stoneMin: 2, stoneMax: 4 };
-  if (t >= 4)  return { key: "elite",  label: "정예", color: "#38bdf8", size: 60, stoneMin: 1, stoneMax: 2 };
-  return { key: "normal", label: "일반", color: "#94a3b8", size: 52, stoneMin: 0, stoneMax: 1 };
+  if (t >= 10) return { key: "legend", label: "전설", color: "#f43f5e", size: 78, stoneChance: 0.35, stoneMax: 1 };
+  if (t >= 7)  return { key: "high",   label: "고급", color: "#c084fc", size: 68, stoneChance: 0.22, stoneMax: 1 };
+  if (t >= 4)  return { key: "elite",  label: "정예", color: "#38bdf8", size: 60, stoneChance: 0.12, stoneMax: 1 };
+  return { key: "normal", label: "일반", color: "#94a3b8", size: 52, stoneChance: 0.05, stoneMax: 1 };
 }
 
 // 전 세계 실제 작은 보물섬 후보지 (대륙·일반 내륙 제외, 순수 해양 소도서만 엄선)
@@ -1304,13 +1304,11 @@ export function initOceanVoyage(ctx) {
     creditGp?.(m.goldReward, "ocean_hunt", `${m.name} 격파`);
     rewards.push(`🪙+${m.goldReward.toLocaleString()}G`);
 
-    // 2) 마정석 드롭
-    const stMin = m.grade.stoneMin, stMax = m.grade.stoneMax;
-    const stones = stMax > 0 ? (stMin + Math.floor(Math.random() * (stMax - stMin + 1))) : 0;
-    if (stones > 0) {
-      if (!state.player.consumables) state.player.consumables = {};
-      state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stones;
-      rewards.push(`💎마정석+${stones}`);
+    // 2) 마정석 드롭 (1/10 하향 · 확률형 1개 + 일일 해양 마정석 통합 상한 적용)
+    const stChance = Number(m.grade?.stoneChance || 0);
+    if (stChance > 0 && Math.random() < stChance) {
+      const stRes = grantOceanMagicStonesCapped(state.player, 1);
+      if (stRes.granted > 0) rewards.push(`💎마정석+${stRes.granted}`);
     }
 
     // 3) 해양 희귀 재료
@@ -1435,10 +1433,10 @@ export function initOceanVoyage(ctx) {
     }
     tm.claimed = true;
     const goldGain = 15000 + Math.floor(Math.random() * 15000);
-    const stoneGain = 3 + Math.floor(Math.random() * 6);
+    // 보물섬 마정석 1/10 하향 (55% 확률로 1개 + 일일 해양 마정석 상한 적용)
+    const stRes = Math.random() < 0.55 ? grantOceanMagicStonesCapped(state.player, 1) : { granted: 0 };
+    const stoneGain = stRes.granted || 0;
     creditGp?.(goldGain, "treasure_island", `보물섬 ${tm.islandName} 보물`);
-    if (!state.player.consumables) state.player.consumables = {};
-    state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stoneGain;
     const os = ensureOceanState(state.player);
     os.materials.pirateDoubloon = (os.materials.pirateDoubloon || 0) + 3;
 
@@ -1454,7 +1452,7 @@ export function initOceanVoyage(ctx) {
     renderTreasureIslandMarkers();
     spawnBurst?.(tm.lat, tm.lng, "#facc15", 130);
     SFX?.enchantOk?.();
-    showBanner?.(`🏴‍☠️✨ [${tm.islandName}] 숨겨진 보물 발견! 🪙+${goldGain.toLocaleString()}G · 💎마정석+${stoneGain}${gearTxt} (보물지도 사용 완료)`, 7000, "ok");
+    showBanner?.(`🏴‍☠️✨ [${tm.islandName}] 숨겨진 보물 발견! 🪙+${goldGain.toLocaleString()}G${stoneGain > 0 ? ` · 💎마정석+${stoneGain}` : ""}${gearTxt} (보물지도 사용 완료)`, 7000, "ok");
     updateHUD?.();
     saveLocal?.();
     syncProfileToSupabase?.();

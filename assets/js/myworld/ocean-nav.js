@@ -1,7 +1,7 @@
 // ============================================================
 // 🧭 요트 내비게이션 HUD · 풍향/풍속 · 항로선 · 심연 소나 · 오토파일럿 (Ocean Navigation Engine · v0.437)
 import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.502";
 //  - 4대 핵심 구성: 좌표/방위각 · 실시간 풍향/풍속(순풍 +20~40% / 역풍 감속) · 웨이포인트 항로선/ETA · 레이더 스캔 파동
 //  - 범선 레벨 연동 진화:
 //      Lv.1~9   : 기본 나침반 & 해류계 (좌표, 방위, 풍향/풍속, 항구/던전 웨이포인트)
@@ -659,7 +659,9 @@ export function initOceanNav(ctx) {
     obj.claimed = true;
     if (obj.marker) { try { map.removeLayer(obj.marker); } catch (_) {} obj.marker = null; }
     creditGp?.(obj.gold, "myworld_ocean_sonar", `심연 소나 인양 (${obj.name})`);
-    const stRes = grantOceanMagicStonesCapped(state.player, obj.stones);
+    const sCfg = OCEAN_BALANCE.SONAR_REWARDS?.[obj.kind];
+    const rollStones = (sCfg?.stoneChance == null || Math.random() < sCfg.stoneChance) ? obj.stones : 0;
+    const stRes = rollStones > 0 ? grantOceanMagicStonesCapped(state.player, rollStones) : { granted: 0, capped: false, dailyTotal: 0, dailyCap: OCEAN_BALANCE.DAILY_OCEAN_STONE_CAP };
     SFX?.enchantOk?.();
     spawnBurst?.(obj.lat, obj.lng, "#facc15", 95);
     floatText?.(obj.lat, obj.lng, `${obj.icon} +${obj.gold.toLocaleString()}G${stRes.granted > 0 ? ` · 💎+${stRes.granted}` : ""}`, "#fde047");

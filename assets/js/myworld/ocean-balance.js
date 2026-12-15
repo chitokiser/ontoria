@@ -5,8 +5,8 @@
 // ============================================================
 
 export const OCEAN_BALANCE = Object.freeze({
-  // 💎 일일 해양 마정석 획득 상한 (소나 인양 + 돌발 보스 + 현상수배 NPC 합산 · ONUT 가치 보호)
-  DAILY_OCEAN_STONE_CAP: 30,
+  // 💎 일일 해양 마정석 획득 상한 (1/10 하향 · ONUT 토큰 가치 보호)
+  DAILY_OCEAN_STONE_CAP: 3,
 
   // 🚢 대항해 해상 무역 밸런스 (연료비 100m당 100G 고려 · 과도한 골드 인플레이션 방지)
   TRADE_MAX_DIST_MULT: 3.0,        // 원거리 최대 배율 3.0배 (기존 5.0배 하향)
@@ -14,27 +14,27 @@ export const OCEAN_BALANCE = Object.freeze({
   TRADE_DIST_SLOPE_PER_60KM: 0.65, // 60km당 +0.65배 (185km+에서 최대 3.0배 도달)
   TRADE_SELL_COOLDOWN_MS: 3 * 60 * 1000, // 항구당 매각 쿨다운 3분
 
-  // 🏆 글로벌 해상 돌발 보스 (1시간 주기 · 20분 출현 / 40분 휴식)
+  // 🏆 글로벌 해상 돌발 보스 (1시간 주기 · 20분 출현 / 40분 휴식 · 마정석 1/10 하향)
   EVENT_CYCLE_MS: 60 * 60 * 1000,
   EVENT_ACTIVE_MS: 20 * 60 * 1000,
   EVENT_REWARDS: {
-    ghost_ship:  { gold: 45000, stones: 6, mats: { pirateDoubloon: 5, whaleAmbergris: 3, krakenTentacle: 1 } },
-    kraken_lord: { gold: 65000, stones: 8, mats: { krakenTentacle: 6, whaleAmbergris: 4, pirateDoubloon: 2 } }
+    ghost_ship:  { gold: 45000, stones: 1, stoneChance: 0.60, mats: { pirateDoubloon: 5, whaleAmbergris: 3, krakenTentacle: 1 } },
+    kraken_lord: { gold: 65000, stones: 1, stoneChance: 0.80, mats: { krakenTentacle: 6, whaleAmbergris: 4, pirateDoubloon: 2 } }
   },
 
-  // 💀 현상수배 NPC 해적선장 (15분 토벌 쿨다운)
+  // 💀 현상수배 NPC 해적선장 (15분 토벌 쿨다운 · 마정석 1/10 하향)
   WANTED_KILL_COOLDOWN_MS: 15 * 60 * 1000,
   WANTED_REWARDS: {
-    blackbeard: { gold: 18000, stones: 2 },
-    red_anne:   { gold: 24000, stones: 3 },
-    davy_jones: { gold: 32000, stones: 4 }
+    blackbeard: { gold: 18000, stones: 1, stoneChance: 0.20 },
+    red_anne:   { gold: 24000, stones: 1, stoneChance: 0.30 },
+    davy_jones: { gold: 32000, stones: 1, stoneChance: 0.40 }
   },
 
-  // 🔊 심연 소나(Lv.20+) 숨겨진 오브젝트 인양 보상
+  // 🔊 심연 소나(Lv.20+) 숨겨진 오브젝트 인양 보상 (마정석 1/10 하향)
   SONAR_REWARDS: {
-    wreckage: { gold: 3800, stones: 1 },
-    crate:    { gold: 2500, stones: 1 },
-    merchant: { gold: 5500, stones: 2 }
+    wreckage: { gold: 3800, stones: 1, stoneChance: 0.10 },
+    crate:    { gold: 2500, stones: 1, stoneChance: 0.10 },
+    merchant: { gold: 5500, stones: 1, stoneChance: 0.20 }
   },
 
   // ⚓ 해협 항구 통행세

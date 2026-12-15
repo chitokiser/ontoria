@@ -1,6 +1,6 @@
 // ============================================================
 // 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (Ocean Events · v0.452)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.502";
 
 const CYCLE_MS = OCEAN_BALANCE.EVENT_CYCLE_MS;   // 60분 주기
 const ACTIVE_MS = OCEAN_BALANCE.EVENT_ACTIVE_MS; // 20분 출현, 40분 휴식
@@ -189,7 +189,9 @@ export function initOceanEvents(ctx) {
     if (os) os.clearedSeaEventBucket = b.bucket;
 
     creditGp?.(b.tpl.rewardGold, "myworld_sea_event_boss", `해상 돌발 보스 격침 (${b.tpl.name})`);
-    const stRes = grantOceanMagicStonesCapped(state.player, b.tpl.rewardStones);
+    const evCfg = OCEAN_BALANCE.EVENT_REWARDS?.[b.tpl.id];
+    const rollStones = (evCfg?.stoneChance == null || Math.random() < evCfg.stoneChance) ? b.tpl.rewardStones : 0;
+    const stRes = rollStones > 0 ? grantOceanMagicStonesCapped(state.player, rollStones) : { granted: 0, capped: false, dailyTotal: 0, dailyCap: OCEAN_BALANCE.DAILY_OCEAN_STONE_CAP };
     if (os?.materials) {
       for (const [k, v] of Object.entries(b.tpl.rewardMats || {})) {
         os.materials[k] = (os.materials[k] || 0) + v;
