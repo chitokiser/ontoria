@@ -1762,44 +1762,35 @@ export function initFrozenAbyss(ctx) {
   }
 
   // ---------- 7. Collision, Combat, Room Clear & Card Drop ----------
-  // 배경의 바깥 팔각 석재 난간 + 중앙 주변 4개 얼음 구덩이 난간 안쪽의 안전한 바닥만 통행 허용 (발끝 y+12 기준)
+  // 중앙 무교량 개방형 팔각 석재 바닥 전체 자유 통행 허용 (발끝 y+12 기준 · 기존 중앙 4개 구덩이 차단 완전 제거!)
   function isWalkable(x, y, r = 16, isMonster = false) {
     if (!floorLab || !currentRoom) return false;
     const th = floorLab.theme;
     const rx = x / th.roomW;
     const ry = (y + 12) / th.roomH;
 
-    // 1) 동·서·남·북 개방 포털로 이어지는 좁은 석재 다리 통로 (유저 전용 통과 허용, 몬스터는 메인 바닥 유지)
+    // 1) 동·서·남·북 개방 포털로 이어지는 통로 (넉넉한 폭으로 걸림 없이 통과 허용)
     let onDoorBridge = false;
     if (!isMonster) {
-      if (currentRoom.doors.N && Math.abs(rx - 0.5) <= 0.048 && ry >= 0.14 && ry <= 0.36) onDoorBridge = true;
-      else if (currentRoom.doors.S && Math.abs(rx - 0.5) <= 0.048 && ry >= 0.77 && ry <= 0.93) onDoorBridge = true;
-      else if (currentRoom.doors.W && Math.abs(ry - 0.555) <= 0.045 && rx >= 0.06 && rx <= 0.21) onDoorBridge = true;
-      else if (currentRoom.doors.E && Math.abs(ry - 0.555) <= 0.045 && rx >= 0.79 && rx <= 0.94) onDoorBridge = true;
+      if (currentRoom.doors.N && Math.abs(rx - 0.5) <= 0.075 && ry >= 0.12 && ry <= 0.34) onDoorBridge = true;
+      else if (currentRoom.doors.S && Math.abs(rx - 0.5) <= 0.075 && ry >= 0.78 && ry <= 0.94) onDoorBridge = true;
+      else if (currentRoom.doors.W && Math.abs(ry - 0.555) <= 0.068 && rx >= 0.04 && rx <= 0.22) onDoorBridge = true;
+      else if (currentRoom.doors.E && Math.abs(ry - 0.555) <= 0.068 && rx >= 0.78 && rx <= 0.96) onDoorBridge = true;
     }
 
     if (!onDoorBridge) {
-      // 2) 바깥 팔각 석재 난간 안쪽 경계 (4모서리 대각선 난간 포함)
-      const minX = 0.19, maxX = 0.81, minY = 0.34, maxY = 0.79, bevel = 0.14;
+      // 2) 바깥 팔각 석재 바닥 경계 (중앙 전면 개방, 4모서리 대각선 외벽만 자연스럽게 제한)
+      const minX = 0.14, maxX = 0.86, minY = 0.28, maxY = 0.84, bevel = 0.12;
       if (rx < minX || rx > maxX || ry < minY || ry > maxY) return false;
       if ((rx - minX) + (ry - minY) < bevel) return false;
       if ((maxX - rx) + (ry - minY) < bevel) return false;
       if ((rx - minX) + (maxY - ry) < bevel) return false;
       if ((maxX - rx) + (maxY - ry) < bevel) return false;
-
-      // 3) 중앙 별빛 마법진 주변 대각선 4곳의 내부 얼음 구덩이(난간 안쪽 절벽) 차단
-      const pits = [
-        [0.365, 0.455], [0.635, 0.455],
-        [0.365, 0.655], [0.635, 0.655]
-      ];
-      for (const [px, py] of pits) {
-        const nx = (rx - px) / 0.068;
-        const ny = (ry - py) / 0.070;
-        if (nx * nx + ny * ny < 1.0) return false;
-      }
     }
 
-    for (const p of currentRoom.pillars) if (Math.hypot(x - p.x, y - p.y) < p.r + r) return false;
+    // 3) 수정 기둥 받침대만 가볍게 충돌 처리 (이동 걸림 최소화)
+    const padR = Math.max(8, r * 0.6);
+    for (const p of currentRoom.pillars) if (Math.hypot(x - p.x, y - p.y) < p.r * 0.65 + padR) return false;
     return true;
   }
 
