@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.462";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.472";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.473";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -141,7 +141,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.468";
+} from "./territory-engine.js?v=0.473";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 

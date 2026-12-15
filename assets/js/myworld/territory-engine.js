@@ -392,7 +392,7 @@ export const MONSTER_TEMPLATES = {
   },
   // T10
   storm_giant: {
-    tier: 10, name: "T10 뇌운 거인", hp: 341000, atk: 5090, def: 2520, exp: 2320, gold: 1910, gp: 235, size: 74,
+    tier: 10, name: "T10 해골 기사", hp: 341000, atk: 5090, def: 2520, exp: 2320, gold: 1910, gp: 235, size: 74,
     path: `${IMG_ROOT}worldmap/monsters/q3d/storm_giant/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },

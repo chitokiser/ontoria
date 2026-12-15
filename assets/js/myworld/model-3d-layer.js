@@ -380,7 +380,7 @@ export function initModel3dLayer(ctx) {
         const size = new THREE.Vector3();
         box.getSize(size);
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const sc = 1.05 / maxDim;
+        const sc = 1.0 / maxDim;
         const center = new THREE.Vector3();
         box.getCenter(center);
         stormNormScale = sc;
@@ -1835,8 +1835,8 @@ export function initModel3dLayer(ctx) {
         }
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
-        // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 58px
-        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
+        // T10 해골 기사: 유저 캐릭터(도보 42px · 오픈MMO 58px) 비율에 딱 맞춘 48px 기준 스케일
+        const monPx = Math.max(40, Math.min(60, 48 * Math.pow(1.08, zoom - 15)));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -1848,7 +1848,7 @@ export function initModel3dLayer(ctx) {
           ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
         }
 
-        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 10 + dashY, 16);
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 6 + dashY, 16);
         ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
         ent.spinner.rotation.y = ent.headingRad;
         ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
@@ -2128,8 +2128,8 @@ export function initModel3dLayer(ctx) {
         }
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
-        // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 58px
-        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
+        // T10 해골 기사: 유저 캐릭터(도보 42px · 오픈MMO 58px) 비율에 딱 맞춘 48px 기준 스케일
+        const monPx = Math.max(40, Math.min(60, 48 * Math.pow(1.08, zoom - 15)));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2141,7 +2141,7 @@ export function initModel3dLayer(ctx) {
           ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
         }
 
-        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 10 + dashY, 16);
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 6 + dashY, 16);
         ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
         ent.spinner.rotation.y = ent.headingRad;
         ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
