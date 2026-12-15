@@ -161,6 +161,9 @@ export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = nu
   const baseDef = Math.round((OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV) * (1 + pb.defMult));
   const playerAtk = Math.max(0, Math.round(Number(playerStats?.atk || 0)));
   const playerDef = Math.max(0, Math.round(Number(playerStats?.def || 0)));
+  const playerMaxHp = Math.max(0, Math.round(Number(playerStats?.maxHp || 0)));
+  const playerMaxMp = Math.max(0, Math.round(Number(playerStats?.maxMp || 0)));
+  const baseMaxHp = OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV;
   return {
     level: lv,
     stage: getShipStageMeta(lv),
@@ -170,7 +173,10 @@ export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = nu
     playerDef,
     atk: baseAtk + playerAtk,
     def: baseDef + playerDef,
-    maxHp: OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV,
+    baseMaxHp,
+    playerMaxHp,
+    maxHp: baseMaxHp + playerMaxHp,
+    maxMp: playerMaxMp,
     speedMps: OCEAN_CONFIG.SHIP_SPEED_MPS + (lv - 1) * OCEAN_CONFIG.SHIP_SPEED_PER_LV,
     maxRangeKm: lv * 30, // Lv.1 = 30km, Lv.2 = 60km, Lv.3 = 90km ... Lv.35 = 1050km
     goldPer100m: 100,    // 100m당 100골드 소비
@@ -1226,6 +1232,9 @@ export function initOceanVoyage(ctx) {
     const cond = getShipCondition(os.shipHp, st.maxHp);
     const distKm = (getNearestHarborDistM(state.pos.lat, state.pos.lng) / 1000).toFixed(1);
     const cargoUsed = (os.cargo || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+    const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
+    const effSpeed = Math.round(st.speedMps * (hasGreen ? 1.8 : 1.0));
+    const curMp = Math.round(Number(state.player?.mp || 0));
     const isMobileNarrow = window.innerWidth <= 768;
     const prevMenuOpen = Boolean(hudBar.querySelector("#ovHudMenuTray")?.dataset?.open === "1");
     hudBar.style.display = "flex";
@@ -1234,8 +1243,9 @@ export function initOceanVoyage(ctx) {
     hudBar.style.maxWidth = "calc(100vw - 16px)";
     hudBar.innerHTML = `
       <span style="font-weight:900;color:#7dd3fc;">${st.stage.icon} ${isMobileNarrow ? `Lv.${st.level}` : `${st.stage.name} Lv.${st.level}`}</span>
-      <span style="color:${cond.color};">${cond.icon}${cond.pct}%</span>
-      ${isMobileNarrow ? "" : `<span>💨 <b style="color:#6ee7b7;">${st.speedMps}m/s</b></span>`}
+      <span style="color:${cond.color};" title="범선+캐릭 동기화 HP">❤️${cond.pct}%</span>
+      ${isMobileNarrow ? "" : `<span style="color:#38bdf8;" title="범선+캐릭 동기화 MP">💙${curMp.toLocaleString()}</span>`}
+      ${isMobileNarrow ? "" : `<span>💨 <b style="color:${hasGreen ? "#4ade80" : "#6ee7b7"};">${effSpeed}m/s${hasGreen ? " 🧪×1.8" : ""}</b></span>`}
       <span>🧭 <b style="color:#fde047;">${distKm}</b>/${st.maxRangeKm}km</span>
       ${cargoUsed > 0 ? `<span style="color:#fef08a;">📦${cargoUsed}/${st.cargoCap}</span>` : ""}
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>

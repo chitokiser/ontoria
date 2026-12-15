@@ -15,8 +15,8 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.454";
-import { initOceanNav } from "./ocean-nav.js?v=0.442";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.455";
+import { initOceanNav } from "./ocean-nav.js?v=0.455";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.454";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
@@ -10100,7 +10100,7 @@ export function initMyWorld() {
         const roadMult = terrainFx?.speedMult || 1.0;
         const windMult = oceanSailing ? (oceanNavApi?.getWindSpeedMult?.() || 1.0) : 1.0;
         const stepM = oceanSailing
-          ? (calcShipStats(state.player?.oceanState?.shipLevel || 1).speedMps * windMult * 0.09)
+          ? (calcShipStats(state.player?.oceanState?.shipLevel || 1, null, state.player?.oceanState).speedMps * windMult * greenMult * 0.09)
           : (baseStepM * (flyingDragon ? 1.0 : greenMult) * horseMult * waterMult * roadMult);
         const ratio = Math.min(1, stepM / d);
         let dLatStep = (state.pos.targetLat - state.pos.lat) * ratio;
@@ -16890,12 +16890,32 @@ export function initMyWorld() {
       return;
     }
     const d = calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult());
+    const sailing = Boolean(oceanVoyageApi?.isSailing?.());
+    const os = sailing ? ensureOceanState(state.player) : null;
+    const shipSt = os ? calcShipStats(os.shipLevel, d, os) : null;
+    if (sailing && os && shipSt && os.shipHp >= shipSt.maxHp && state.player.hp >= d.maxHp) {
+      showBanner("❤️ 범선과 캐릭터 HP가 이미 가득 차 있습니다!", 2400);
+      return;
+    }
     state.player.consumables.hpPotion -= 1;
-    // v0.166: 레벨·최대 HP와 무관하게 고정량 회복
+    // v0.166: 레벨·최대 HP와 무관하게 고정량 회복 + v0.455: 항해 중 범선 선체 HP 동시 회복!
     const healAmt = Math.min(HP_POTION_HEAL, Math.max(0, d.maxHp - state.player.hp));
     state.player.hp = Math.min(d.maxHp, state.player.hp + HP_POTION_HEAL);
+    let shipHealAmt = 0;
+    if (sailing && os && shipSt) {
+      const shipRestore = Math.max(HP_POTION_HEAL, Math.round(shipSt.maxHp * 0.15));
+      shipHealAmt = Math.min(shipRestore, Math.max(0, shipSt.maxHp - os.shipHp));
+      os.shipHp = Math.min(shipSt.maxHp, os.shipHp + shipRestore);
+      oceanVoyageApi?.updateOceanHudBar?.();
+    }
     SFX.heal();
-    floatText(state.pos.lat, state.pos.lng, `+${healAmt.toLocaleString()} HP`, "#4ade80");
+    spawnBurst(state.pos.lat, state.pos.lng, "#4ade80", 70);
+    floatText(
+      state.pos.lat,
+      state.pos.lng,
+      sailing && shipHealAmt > 0 ? `⛵ +${shipHealAmt.toLocaleString()} 선체 HP` : `+${healAmt.toLocaleString()} HP`,
+      "#4ade80"
+    );
     updateHUD();
     saveLocal();
   };
@@ -16915,9 +16935,11 @@ export function initMyWorld() {
     const restored = Math.min(MP_POTION_HEAL, Math.max(0, Math.round(d.maxMp - state.player.mp)));
     state.player.consumables.mpPotion = curMpPot - 1;
     state.player.mp = Math.min(d.maxMp, state.player.mp + MP_POTION_HEAL);
+    const sailing = Boolean(oceanVoyageApi?.isSailing?.());
+    if (sailing) oceanVoyageApi?.updateOceanHudBar?.();
     SFX.heal();
     spawnBurst(state.pos.lat, state.pos.lng, "#38bdf8", 75);
-    floatText(state.pos.lat, state.pos.lng, `+${restored.toLocaleString()} MP`, "#38bdf8");
+    floatText(state.pos.lat, state.pos.lng, sailing ? `⛵ +${restored.toLocaleString()} MP` : `+${restored.toLocaleString()} MP`, "#38bdf8");
     updateHUD();
     saveLocal();
   }
@@ -16933,10 +16955,12 @@ export function initMyWorld() {
     }
     state.player.consumables.greenPotion = curGreen - 1;
     state.player.greenBuffUntil = Date.now() + 60000;
+    const sailing = Boolean(oceanVoyageApi?.isSailing?.());
+    if (sailing) oceanVoyageApi?.updateOceanHudBar?.();
     SFX.heal();
     spawnBurst(state.pos.lat, state.pos.lng, "#22c55e", 85);
-    floatText(state.pos.lat, state.pos.lng, "🧪 초록물약 -1", "#4ade80");
-    showBanner(`🧪 초록 물약 1개 복용! (남은 수량: ${state.player.consumables.greenPotion}개 · 60초간 이동속도 ×1.8)`);
+    floatText(state.pos.lat, state.pos.lng, sailing ? "⛵🧪 범선 가속 ×1.8 (60초)" : "🧪 초록물약 -1", "#4ade80");
+    showBanner(`🧪 초록 물약 1개 복용! (남은 수량: ${state.player.consumables.greenPotion}개 · 60초간 ${sailing ? "범선 항해속도" : "이동속도"} ×1.8)`, 3800, "ok");
     updateHUD();
     saveLocal();
   };

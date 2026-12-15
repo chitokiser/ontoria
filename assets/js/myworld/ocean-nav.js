@@ -998,7 +998,8 @@ export function initOceanNav(ctx) {
     const { x, y } = latLngToGridCoord(state.pos?.lat, state.pos?.lng);
     const rel = getWindRelation(headingDeg);
     const baseSpeedMps = calcShipStats(lv).speedMps;
-    const effSpeedMps = baseSpeedMps * getWindSpeedMult();
+    const greenMult = Date.now() < (state.player?.greenBuffUntil || 0) ? 1.8 : 1.0;
+    const effSpeedMps = baseSpeedMps * getWindSpeedMult() * greenMult;
     const effKnots = (effSpeedMps * 0.36).toFixed(1);
 
     hudWrap.querySelector("#onavCoordTxt").textContent = `[${x}, ${y}] · 대양 항해`;
