@@ -428,6 +428,12 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_knight/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // T14 비행 정예 (Alkonost Claw 3D · 공중 날갯짓 추격 + 급강하 발톱 강습)
+  alkonost: {
+    tier: 14, name: "T14 폭풍발톱 알코노스트", hp: 1650000, atk: 15800, def: 6400, exp: 7500, gold: 6000, gp: 730, size: 80,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/harpy_chief/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
   // T15 고정형 필드 수호자 (Light Monster 3D · 제자리 고정 원거리 광선 반격)
   light_monster: {
     tier: 15, name: "T15 광휘의 수호자", hp: 2400000, atk: 19500, def: 7800, exp: 9800, gold: 7500, gp: 850, size: 74,
@@ -494,6 +500,7 @@ export const TIER_MONSTERS = {
   11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
   12: ["barkan", "elder_treant", "harpy_chief"],
   13: ["abyss_knight"],
+  14: ["alkonost"],
   15: ["light_monster"]
 };
 
@@ -536,6 +543,7 @@ export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = nu
         Math.min(capTier, t + 1),
         ...(t >= 10 && capTier >= 12 ? [12] : []),
         ...(t >= 10 && capTier >= 13 ? [13] : []),
+        ...(t >= 10 && capTier >= 14 ? [14] : []),
         ...(t >= 10 && capTier >= 15 ? [15] : [])
       ]));
 

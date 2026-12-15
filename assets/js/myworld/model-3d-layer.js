@@ -21,6 +21,7 @@ const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
 const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.474";
 const LAVA_MONSTER_GLB_URL = "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475";
 const LIGHT_MONSTER_GLB_URL = "/assets/models/myworld/light_monster/light_monster.glb?v=0.477";
+const ALKONOST_GLB_URL = "/assets/models/myworld/alkonost_claw/alkonost_claw.glb?v=0.484";
 const ABYSS_JELLY_GLB_URL = "/assets/models/myworld/abyss_jelly/abyss_jelly.glb?v=0.478";
 const GNOLL_KNIGHT_GLB_URL = "/assets/models/myworld/gnoll_knight/gnoll_knight.glb?v=0.479";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
@@ -125,6 +126,12 @@ export function initModel3dLayer(ctx) {
   const trainCarGroups = new Map();   // carIdx (0=BR52기관차, 1~4=빈티지 객차) -> entry
   const lavaGroups = new Map();       // monId -> entry (T5 용암 유령 · Lava Monster 골격 애니메이션)
   const lightGroups = new Map();      // monId -> entry (T15 광휘의 수호자 · Light Monster 고정형 골격 애니메이션)
+  let alkSourceScene = null;
+  let alkClips = [];
+  let alkNormScale = 1;
+  let alkNormOffset = null;
+  let alkReady = false;
+  const alkGroups = new Map();        // monId -> entry (T14 폭풍발톱 알코노스트 · Alkonost Claw 비행 골격 애니메이션)
   const jellyGroups = new Map();      // mobId -> entry (심연 해파리 · Stalked Jellyfish 2/3 이상 수면 아래 잠수)
   const gnollGroups = new Map();      // monId -> entry (T3 놀 추적자 · knight strangled 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
@@ -513,6 +520,25 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-light3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] light_monster.glb load failed:", e));
+
+      // 13b) 🦅 T14 폭풍발톱 알코노스트 (Alkonost Claw by Vasian-Digital3D · CC-BY-4.0 · 398KB · 날갯짓·발톱 강습)
+      loader.load(ALKONOST_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.25 / maxDim; // 날개폭 기준 정규화
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        alkNormScale = sc;
+        alkNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+        alkSourceScene = root;
+        alkClips = gltf.animations || [];
+        alkReady = true;
+        document.querySelectorAll(".ov-alkonost3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] alkonost_claw.glb load failed:", e));
 
       // 14) 🪼 심연 해파리 (Stalked Jellyfish Stauromedusae by n- · CC-BY-4.0 · 244KB · 50채널 유영 + 2/3 이상 수면 잠수)
       loader.load(ABYSS_JELLY_GLB_URL, (gltf) => {
@@ -2854,6 +2880,128 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.13b) 🦅 T14 폭풍발톱 알코노스트 (Alkonost Claw by Vasian-Digital3D · CC-BY-4.0 · 398KB · 153채널 날갯짓·발톱 강습)
+    //  - 공중에 떠서 날갯짓하며 추격, 공격 시 클립을 빠르게 재생하며 급강하 발톱 강습 + 푸른 폭풍 링
+    //  - 진행 방향(추격 중엔 플레이어 방향)으로 몸을 돌림 · 지면 그림자로 고도감 표현
+    if (alkReady && alkSourceScene && SkeletonUtils && map) {
+      const activeAlkIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "alkonost") continue;
+        activeAlkIds.add(m.id);
+        let ent = alkGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+          const model = SkeletonUtils.clone(alkSourceScene);
+          model.scale.setScalar(alkNormScale);
+          model.position.copy(alkNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) obj.frustumCulled = false;
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = alkClips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.55;
+            action.play();
+            action.time = Math.random() * clip.duration;
+          }
+
+          const shadow = new THREE.Mesh(
+            new THREE.CircleGeometry(0.24, 24),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })
+          );
+          shadow.rotation.x = -Math.PI / 2;
+          shadow.position.y = -0.36;
+
+          const slashRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.18, 0.34, 32),
+            new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+          );
+          slashRing.rotation.x = -Math.PI / 2;
+          slashRing.position.y = -0.34;
+
+          tilt.add(shadow, slashRing, spinner);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, shadow, slashRing, mixer, action, clip, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0, lastPt: null };
+          alkGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
+          ent.holder.visible = false;
+          ent.lastPt = null;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+          if (ent.action && ent.clip) ent.action.time = ent.clip.duration * 0.1;
+        }
+        if (ent.action) ent.action.timeScale = isAtk ? 2.6 : (m.anim === "walk" ? 0.85 : 0.55);
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 450) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+        }
+
+        let wantH = null;
+        if (shipPt && (m.aggro || isAtk)) {
+          wantH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+        } else if (ent.lastPt) {
+          const dx = pt.x - ent.lastPt.x, dy = pt.y - ent.lastPt.y;
+          if (dx * dx + dy * dy > 0.25) wantH = Math.atan2(dx, dy);
+        }
+        ent.lastPt = { x: pt.x, y: pt.y };
+        if (wantH != null) {
+          let diff = wantH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.14;
+        }
+
+        const hoverY = 10 + Math.sin(nowSec * 3.1 + (m.lat * 1000)) * 4.5;
+        const dive = isAtk ? Math.sin(atkProg * Math.PI) * 8 : 0;
+        const alt = hoverY - dive;
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 3.5 : 0;
+        const monPx = Math.max(56, Math.min(92, 72 * Math.pow(1.08, zoom - 15)));
+
+        ent.holder.position.set(pt.x - w / 2 + hitShake, h / 2 - pt.y + 12 + alt, 17);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.shadow.position.y = -0.36 - alt / monPx;
+        ent.shadow.scale.setScalar(Math.max(0.55, 1 - alt / 40));
+        if (isAtk) {
+          ent.slashRing.position.y = -0.34 - alt / monPx;
+          ent.slashRing.material.opacity = Math.max(0, 0.9 * Math.sin(atkProg * Math.PI));
+          ent.slashRing.scale.setScalar(1 + atkProg * 2.1);
+        } else {
+          ent.slashRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of alkGroups.entries()) {
+        if (!activeAlkIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          alkGroups.delete(id);
+        }
+      }
+    }
+
     // 4.14) 🪼 심연 해파리 (Stalked Jellyfish — 바다에 2/3 이상(72%) 잠긴 채 상단만 일렁이는 3D 수면 클리핑!)
     if (jellyReady && jellySourceScene && SkeletonUtils && map) {
       const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
@@ -3111,7 +3259,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "gnoll"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll"));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const need3d = Boolean(
       os?.hasShip
@@ -3148,6 +3296,7 @@ export function initModel3dLayer(ctx) {
     isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer),
     isLavaMonster3dActive: () => Boolean(lavaReady && lavaSourceScene && renderer),
     isLightMonster3dActive: () => Boolean(lightReady && lightSourceScene && renderer),
+    isAlkonost3dActive: () => Boolean(alkReady && alkSourceScene && renderer),
     isGnoll3dActive: () => Boolean(gnollReady && gnollSourceScene && renderer)
   };
 }
