@@ -11,6 +11,7 @@
 const SHIP_GLB_URL = "/assets/models/myworld/ship_t/ship_t.glb?v=0.450";
 const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
 const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
+const KRAKEN_GLB_URL = "/assets/models/myworld/kraken/kraken.glb?v=0.454";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -20,6 +21,7 @@ export function initModel3dLayer(ctx) {
   let shipProto = null;
   let pliosaurProto = null;
   let pirateProto = null;
+  let krakenProto = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -27,6 +29,7 @@ export function initModel3dLayer(ctx) {
   let shipReady = false;
   let pliosaurReady = false;
   let pirateReady = false;
+  let krakenReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -34,9 +37,13 @@ export function initModel3dLayer(ctx) {
   let camera = null;
 
   let myShipGroup = null;
+  let shipWrapTentacles = null; // 🐙 크라켄이 내 범선을 감싸안는 3D 촉수 링
+  let krakenWrapAt = 0;
+  let krakenWrapUntil = 0;
   const otherShipGroups = new Map();  // uid -> THREE.Group
   const pliosaurGroups = new Map();   // mobId -> entry
-  const pirateGroups = new Map();     // id -> { holder, tilt, spinner, flagMesh, ghostParticles, headingRad, isGhost }
+  const pirateGroups = new Map();     // id -> entry
+  const krakenGroups = new Map();     // id -> entry
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -219,6 +226,14 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-pirate-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] pirate_ship.glb load failed:", e));
+
+      // 4) 크라켄 & 심연의 대왕 크라켄 kraken.glb
+      loader.load(KRAKEN_GLB_URL, (gltf) => {
+        krakenProto = normalizeModel(gltf.scene, 0.35);
+        krakenReady = true;
+        document.querySelectorAll(".ov-kraken-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] kraken.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -265,15 +280,16 @@ export function initModel3dLayer(ctx) {
 
     spinner.add(model);
 
-    // 🏴‍☠️ 돛대 꼭대기 해적 로고 깃발 (Jolly Roger Mast Flag)
-    const poleGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8);
+    // 🏴‍☠️ 돛대 꼭대기 해적 로고 깃발 (실시간 버텍스 천 웨이브 물리!)
+    const poleGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.38, 8);
     const poleMat = new THREE.MeshStandardMaterial({ color: isGhost ? 0xfde047 : 0x3b2f2f, roughness: 0.6 });
     const pole = new THREE.Mesh(poleGeo, poleMat);
     pole.position.set(0, 0.46, 0);
     spinner.add(pole);
 
-    const flagGeo = new THREE.PlaneGeometry(0.32, 0.21, 6, 1);
-    flagGeo.translate(0.16, 0, 0); // 깃대 쪽을 피벗으로 펄럭임
+    const flagGeo = new THREE.PlaneGeometry(0.36, 0.23, 12, 4);
+    flagGeo.translate(0.18, 0, 0); // 깃대 쪽(x=0) 고정 피벗
+    const basePos = new Float32Array(flagGeo.attributes.position.array);
     const flagMat = new THREE.MeshBasicMaterial({
       map: isGhost ? jollyTexGhost : jollyTexNormal,
       side: THREE.DoubleSide,
@@ -282,6 +298,7 @@ export function initModel3dLayer(ctx) {
     });
     const flagMesh = new THREE.Mesh(flagGeo, flagMat);
     flagMesh.position.set(0, 0.56, 0);
+    flagMesh.userData = { basePos, phase: Math.random() * 6.28 };
     spinner.add(flagMesh);
 
     // 👻 유령선 전용 3D 상승 영혼/황금 불씨 파티클 (THREE.Points)
@@ -367,6 +384,102 @@ export function initModel3dLayer(ctx) {
     holder.add(tilt);
 
     return { holder, tilt, spinner, model, clipPlane, rippleRing, emerge: 0, headingRad: Math.random() * Math.PI * 2 };
+  }
+
+  // 🏴‍☠️ 자연스러운 천 웨이브 깃발 버텍스 애니메이션 (깃대쪽 고정, 끝단으로 갈수록 유려하게 출렁임)
+  function animateClothFlag(flagMesh, nowSec) {
+    if (!flagMesh?.geometry || !flagMesh.userData?.basePos) return;
+    const pos = flagMesh.geometry.attributes.position;
+    const base = flagMesh.userData.basePos;
+    const phase = flagMesh.userData.phase || 0;
+    for (let i = 0; i < pos.count; i++) {
+      const bx = base[i * 3];
+      const by = base[i * 3 + 1];
+      const u = Math.max(0, bx / 0.36); // 0(깃대) ~ 1(깃발 끝)
+      const wave1 = Math.sin(u * 5.8 - nowSec * 7.5 + phase) * 0.052 * u;
+      const wave2 = Math.sin(u * 10.5 - nowSec * 12.2 + by * 6.0 + phase) * 0.016 * u * u;
+      const droop = -0.018 * u * u + Math.sin(nowSec * 3.4 + u * 3.0) * 0.008 * u;
+      pos.setXYZ(i, bx, by + droop, wave1 + wave2);
+    }
+    pos.needsUpdate = true;
+  }
+
+  // 🐙 3D 크라켄 개체 생성 (물속 잠수 클리핑 + 교전 시 솟구침 + 배 휘감기)
+  function makeKrakenEntry(isLord = false) {
+    const holder = new THREE.Group();
+    const tilt = new THREE.Group();
+    tilt.rotation.x = 0.55;
+    const spinner = new THREE.Group();
+    const model = krakenProto.clone(true);
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    model.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const setupMat = (m) => {
+          const cm = m.clone();
+          cm.clippingPlanes = [clipPlane];
+          cm.clipShadows = true;
+          if (isLord && cm.emissive) {
+            cm.emissive = new THREE.Color(0x9333ea);
+            cm.emissiveIntensity = 0.45;
+          }
+          return cm;
+        };
+        obj.material = Array.isArray(obj.material) ? obj.material.map(setupMat) : setupMat(obj.material);
+      }
+    });
+
+    const ringGeo = new THREE.RingGeometry(0.28, 0.46, 32);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: isLord ? 0xc084fc : 0x818cf8, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false
+    });
+    const rippleRing = new THREE.Mesh(ringGeo, ringMat);
+    rippleRing.rotation.x = -Math.PI / 2;
+    rippleRing.position.y = -0.04;
+
+    spinner.add(model);
+    tilt.add(spinner);
+    tilt.add(rippleRing);
+    holder.add(tilt);
+    return { holder, tilt, spinner, model, clipPlane, rippleRing, emerge: 0, headingRad: Math.random() * Math.PI * 2, isLord };
+  }
+
+  // 🐙 크라켄이 내 범선 주위를 휘감아 조이는 3D 촉수 6개 링!
+  function ensureShipWrapTentacles() {
+    if (shipWrapTentacles) return shipWrapTentacles;
+    const group = new THREE.Group();
+    const tilt = new THREE.Group();
+    tilt.rotation.x = 0.62;
+    const arms = [];
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x581c87, emissive: 0x7e22ce, emissiveIntensity: 0.45, roughness: 0.45
+    });
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(ang) * 0.56, -0.35, Math.sin(ang) * 0.56),
+        new THREE.Vector3(Math.cos(ang + 0.25) * 0.44, 0.08, Math.sin(ang + 0.25) * 0.44),
+        new THREE.Vector3(Math.cos(ang + 0.55) * 0.24, 0.26, Math.sin(ang + 0.55) * 0.24),
+        new THREE.Vector3(Math.cos(ang + 0.85) * 0.14, 0.12, Math.sin(ang + 0.85) * 0.14)
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 14, 0.045, 7, false);
+      const mesh = new THREE.Mesh(geo, mat);
+      tilt.add(mesh);
+      arms.push(mesh);
+    }
+    group.add(tilt);
+    group.visible = false;
+    group.userData = { tilt, arms };
+    scene.add(group);
+    shipWrapTentacles = group;
+    return group;
+  }
+
+  function triggerKrakenWrap(durationMs = 1350) {
+    const now = performance.now();
+    krakenWrapAt = now;
+    krakenWrapUntil = now + durationMs;
+    shipRecoils.set("me", { at: now, until: now + durationMs });
   }
 
   // 💣 3D 대포 발사 애니메이션 (반동 + 포구 섬광·연기 + 포탄 포물선 + 착탄 폭발!)
@@ -648,9 +761,9 @@ export function initModel3dLayer(ctx) {
         ent.tilt.rotation.z = Math.cos(nowSec * 1.5) * 0.055 + recoil;
         ent.spinner.rotation.y = ent.headingRad;
 
-        // 돛대 해적 로고 깃발 바람 펄럭임
+        // 돛대 해적 로고 깃발 자연스러운 천 웨이브
         if (ent.flagMesh) {
-          ent.flagMesh.rotation.y = Math.sin(nowSec * 6.5) * 0.26;
+          animateClothFlag(ent.flagMesh, nowSec);
         }
 
         // 👻 유령선 상승 파티클 업데이트
@@ -749,7 +862,102 @@ export function initModel3dLayer(ctx) {
       }
     }
 
-    // 4) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
+    // 4) 🐙 3D 크라켄 & 심연의 대왕 크라켄: 물속 잠복 → 범선 공격 시 수면 위로 솟구쳐 배를 휘감아 공격!
+    if (krakenReady && krakenProto && map) {
+      const krakenTargets = [];
+      const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
+      for (const m of mobs) {
+        if (m.species === "kraken" && !m.dead) {
+          krakenTargets.push({
+            id: m.id, lat: m.lat, lng: m.lng, isLord: false, aggro: m.aggro,
+            grappleAt: m.grappleAt, grappleUntil: m.grappleUntil, scale: m.tier >= 13 ? 1.38 : 1.24
+          });
+        }
+      }
+      const evBoss = window.__mwGetActiveSeaEvent?.();
+      if (evBoss && evBoss.id === "kraken_lord" && Number.isFinite(evBoss.lat)) {
+        krakenTargets.push({
+          id: "ev_kraken_lord", lat: evBoss.lat, lng: evBoss.lng, isLord: true, aggro: true,
+          grappleAt: krakenWrapAt, grappleUntil: krakenWrapUntil, scale: 1.72
+        });
+      }
+
+      const activeKrakenIds = new Set();
+      for (const kt of krakenTargets) {
+        activeKrakenIds.add(kt.id);
+        let ent = krakenGroups.get(kt.id);
+        if (!ent || ent.isLord !== kt.isLord) {
+          if (ent) scene.remove(ent.holder);
+          ent = makeKrakenEntry(kt.isLord);
+          scene.add(ent.holder);
+          krakenGroups.set(kt.id, ent);
+        }
+        const pt = map.latLngToContainerPoint([kt.lat, kt.lng]);
+        if (!pt || pt.x < -180 || pt.y < -180 || pt.x > w + 180 || pt.y > h + 180) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        // 비전투(emerge → 0: 물속 깊이 잠복) vs 교전(emerge → 1: 수면 위로 솟아오름!)
+        ent.emerge += ((kt.aggro ? 1.0 : 0.0) - ent.emerge) * 0.1;
+
+        // 휘감기(Wrap/Grapple) 진행도: 0 → 1(배에 밀착 휘감기) → 0
+        let wrapFrac = 0;
+        if (kt.grappleUntil && nowMs < kt.grappleUntil) {
+          const dur = Math.max(300, kt.grappleUntil - (kt.grappleAt || (kt.grappleUntil - 1350)));
+          const t = Math.max(0, Math.min(1, (nowMs - (kt.grappleAt || (kt.grappleUntil - dur))) / dur));
+          wrapFrac = Math.sin(t * Math.PI);
+        } else if (kt.isLord && nowPerf < krakenWrapUntil) {
+          const dur = Math.max(300, krakenWrapUntil - krakenWrapAt);
+          wrapFrac = Math.sin(Math.min(1, (nowPerf - krakenWrapAt) / dur) * Math.PI);
+        }
+
+        // 휘감기 시 크라켄이 범선 위치로 직접 미끄러져 감싸안음!
+        const curX = shipPt ? (pt.x + (shipPt.x - pt.x) * wrapFrac * 0.72) : pt.x;
+        const curY = shipPt ? (pt.y + (shipPt.y - pt.y) * wrapFrac * 0.72) : pt.y;
+        const mobPx = pxSize * kt.scale * (1 + wrapFrac * 0.22);
+
+        // 수면 클리핑: 평소에는 물속에 거의 잠겨 어둡게 일렁이다가 교전·휘감기 시 완전히 솟구침!
+        const waterLineScreenY = h / 2 - curY - 4;
+        ent.clipPlane.constant = -(waterLineScreenY - ent.emerge * 26 - wrapFrac * 24);
+
+        const bob = Math.sin(nowSec * 1.9) * 3.5;
+        const submergeY = -mobPx * 0.34 * (1 - ent.emerge) + wrapFrac * 18 + bob;
+        ent.holder.position.set(curX - w / 2, h / 2 - curY + submergeY, 14);
+        ent.holder.scale.setScalar(mobPx);
+        ent.spinner.rotation.y += kt.aggro ? (0.03 + wrapFrac * 0.09) : 0.006;
+
+        const rp = 1 + Math.sin(nowSec * (kt.aggro ? 5.5 : 2.0)) * 0.16 + wrapFrac * 0.45;
+        ent.rippleRing.scale.setScalar((0.7 + ent.emerge * 0.6) * rp);
+        ent.rippleRing.material.opacity = 0.28 + ent.emerge * 0.3 + wrapFrac * 0.3;
+        ent.rippleRing.position.y = -submergeY / Math.max(1, mobPx);
+      }
+      for (const [id, ent] of krakenGroups.entries()) {
+        if (!activeKrakenIds.has(id)) { scene.remove(ent.holder); krakenGroups.delete(id); }
+      }
+
+      // 🐙 내 범선을 감싸안는 3D 촉수 6개 링 연출!
+      if (shipPt && nowPerf < krakenWrapUntil) {
+        const wrapGroup = ensureShipWrapTentacles();
+        const dur = Math.max(300, krakenWrapUntil - krakenWrapAt);
+        const t = Math.max(0, Math.min(1, (nowPerf - krakenWrapAt) / dur));
+        const pulse = Math.sin(t * Math.PI);
+        wrapGroup.visible = true;
+        anyVisible = true;
+        wrapGroup.position.set(shipPt.x - w / 2, h / 2 - shipPt.y + 8, 22);
+        wrapGroup.scale.setScalar(pxSize * (0.85 + pulse * 0.38));
+        wrapGroup.userData.tilt.rotation.y = nowSec * 2.8;
+        wrapGroup.userData.arms.forEach((arm, idx) => {
+          arm.rotation.x = Math.sin(nowSec * 8.0 + idx) * 0.18 * pulse;
+        });
+      } else if (shipWrapTentacles) {
+        shipWrapTentacles.visible = false;
+      }
+    }
+
+    // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
       updateCannonFx(nowPerf);
@@ -787,8 +995,10 @@ export function initModel3dLayer(ctx) {
   return {
     tick,
     triggerCannonFire,
+    triggerKrakenWrap,
     isShip3dActive: () => Boolean(shipReady && shipProto && renderer),
     isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
-    isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer)
+    isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
+    isKraken3dActive: () => Boolean(krakenReady && krakenProto && renderer)
   };
 }

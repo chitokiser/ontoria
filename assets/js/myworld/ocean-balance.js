@@ -117,10 +117,14 @@ export function getDynamicOceanTierStats(MONSTER_TEMPLATES, tierOffset = 0, mult
     }
   }
 
-  // 최고 티어 이상(offset > 0) 구간 자동 성장 계수
-  const hpGrow = Math.pow(1.35, off);
-  const atkGrow = Math.pow(1.22, off);
-  const defGrow = Math.pow(1.22, off);
+  // 최고 티어 이상(offset > 0) 구간 자동 성장 계수 + 고레벨 범선/스킬 기준 해상 전투 보정
+  // (유저 Lv.20+ 범선 화력에 맞춰 해적선·크라켄·유령선·대왕고래가 긴장감 있는 해상전이 되도록 동적 증폭)
+  const OCEAN_HP_MULT = 4.2;
+  const OCEAN_ATK_MULT = 2.6;
+  const OCEAN_DEF_MULT = 2.2;
+  const hpGrow = Math.pow(1.38, off) * OCEAN_HP_MULT;
+  const atkGrow = Math.pow(1.24, off) * OCEAN_ATK_MULT;
+  const defGrow = Math.pow(1.24, off) * OCEAN_DEF_MULT;
   const rewGrow = Math.pow(1.25, off);
 
   return {

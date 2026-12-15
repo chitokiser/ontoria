@@ -138,7 +138,7 @@ export function initOceanEvents(ctx) {
         <div class="wm-hp-bar" style="width:74px;height:6px;border-color:${tpl.color};">
           <div class="wm-hp-fill" id="oevBossHpFill" style="width:100%;background:linear-gradient(90deg,#ef4444,${tpl.color});"></div>
         </div>
-        <div class="${tpl.id === "ghost_ship" ? "ov-pirate-2d-img" : ""}" style="font-size:44px;line-height:1;opacity:${tpl.id === "ghost_ship" && window.__mwIsPirate3dActive?.() ? "0" : "1"};filter:drop-shadow(0 0 16px ${tpl.color});">${tpl.icon}</div>
+        <div class="${tpl.id === "ghost_ship" ? "ov-pirate-2d-img" : tpl.id === "kraken_lord" ? "ov-kraken-2d-img" : ""}" style="font-size:44px;line-height:1;opacity:${(tpl.id === "ghost_ship" && window.__mwIsPirate3dActive?.()) || (tpl.id === "kraken_lord" && window.__mwIsKraken3dActive?.()) ? "0" : "1"};filter:drop-shadow(0 0 16px ${tpl.color});">${tpl.icon}</div>
         <div class="wm-name-plate boss" style="border-color:${tpl.color};color:#fef08a;font-size:10.5px;">
           🏆 T${dyn.tier} ${tpl.name} (이벤트 보스)
         </div>
@@ -301,6 +301,8 @@ export function initOceanEvents(ctx) {
         os.shipHp = Math.max(1, os.shipHp - dmg);
         if (activeBoss.tpl.id === "ghost_ship") {
           window.__mwTrigger3dCannonFire?.(activeBoss.lat, activeBoss.lng, state.pos.lat, state.pos.lng, "#67e8f9", "ev_ghost_ship");
+        } else if (activeBoss.tpl.id === "kraken_lord") {
+          window.__mwTriggerKrakenWrap?.(1450);
         }
         spawnBurst?.(state.pos.lat, state.pos.lng, "#ef4444", 65);
         floatText?.(state.pos.lat, state.pos.lng, `${activeBoss.tpl.icon} -${dmg.toLocaleString()}`, "#fb7185");
