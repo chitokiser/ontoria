@@ -1,7 +1,7 @@
 // ============================================================
 // ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
 import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
-import { getDynamicMaxFieldTier, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
+import { getDynamicMaxFieldTier, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
 //  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
 //  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
 //  - 해양 전용 몬스터 (크라켄 · 대왕고래 · 카리브 해적선) T1~T12 바다 타일 전용 스폰
@@ -13,12 +13,12 @@ export const OCEAN_CONFIG = Object.freeze({
   SHIP_CRAFT_STONES: 5000,
   CANNON_RANGE_M: 100,
   CANNON_RELOAD_MS: 1600,
-  SHIP_BASE_ATK: 1800,
-  SHIP_BASE_DEF: 260,
-  SHIP_BASE_HP: 18000,
-  SHIP_ATK_PER_LV: 950,
-  SHIP_DEF_PER_LV: 140,
-  SHIP_HP_PER_LV: 7500,
+  SHIP_BASE_ATK: 3200,
+  SHIP_BASE_DEF: 600,
+  SHIP_BASE_HP: 30000,
+  SHIP_ATK_PER_LV: 2400,
+  SHIP_DEF_PER_LV: 520,
+  SHIP_HP_PER_LV: 16000,
   SHIP_MAX_LEVEL: 35,
   SHIP_SPEED_MPS: 55,       // Lv.1 기본 항해 속도 (레벨당 +10 m/s 비례 증가 → Lv.35: 395 m/s)
   SHIP_SPEED_PER_LV: 10,
@@ -187,13 +187,21 @@ export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = nu
   }
   const lv = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Math.floor(Number(shipLevel) || 1)));
   const pb = getShipPartBonuses(oceanState);
-  const baseAtk = Math.round((OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV) * (1 + pb.atkMult + pb.seaDmgMult));
-  const baseDef = Math.round((OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV) * (1 + pb.defMult));
+  const rawShipAtk = OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV;
+  const rawShipDef = OCEAN_CONFIG.SHIP_BASE_DEF + (lv - 1) * OCEAN_CONFIG.SHIP_DEF_PER_LV;
   const playerAtk = Math.max(0, Math.round(Number(playerStats?.atk || 0)));
   const playerDef = Math.max(0, Math.round(Number(playerStats?.def || 0)));
   const playerMaxHp = Math.max(0, Math.round(Number(playerStats?.maxHp || 0)));
   const playerMaxMp = Math.max(0, Math.round(Number(playerStats?.maxMp || 0)));
+  const atkMult = 1 + (pb.atkMult || 0) + (pb.seaDmgMult || 0);
+  const defMult = 1 + (pb.defMult || 0);
+  const baseAtk = Math.round(rawShipAtk * atkMult);
+  const baseDef = Math.round(rawShipDef * defMult);
+  // 캐릭터 + 범선 공격력/방어력 완전 합산 후 부품 강화 배율까지 실제 전투 성능에 100% 반영!
+  const totalAtk = Math.round((rawShipAtk + playerAtk) * atkMult);
+  const totalDef = Math.round((rawShipDef + playerDef) * defMult);
   const baseMaxHp = OCEAN_CONFIG.SHIP_BASE_HP + (lv - 1) * OCEAN_CONFIG.SHIP_HP_PER_LV;
+  const totalMaxHp = Math.round((baseMaxHp + playerMaxHp) * (1 + (pb.defMult || 0) * 0.5));
   return {
     level: lv,
     stage: getShipStageMeta(lv),
@@ -201,11 +209,11 @@ export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = nu
     baseDef,
     playerAtk,
     playerDef,
-    atk: baseAtk + playerAtk,
-    def: baseDef + playerDef,
+    atk: totalAtk,
+    def: totalDef,
     baseMaxHp,
     playerMaxHp,
-    maxHp: baseMaxHp + playerMaxHp,
+    maxHp: totalMaxHp,
     maxMp: playerMaxMp,
     speedMps: OCEAN_CONFIG.SHIP_SPEED_MPS + (lv - 1) * OCEAN_CONFIG.SHIP_SPEED_PER_LV,
     maxRangeKm: lv * 30, // Lv.1 = 30km, Lv.2 = 60km, Lv.3 = 90km ... Lv.35 = 1050km
@@ -1707,7 +1715,8 @@ export function initOceanVoyage(ctx) {
       }
       if (m.aggro && now >= retreatSafeUntil && d <= (m.species === "whale" ? 145 : 120) && now - m.lastAtkAt > (m.species === "whale" ? 2000 : 2200)) {
         m.lastAtkAt = now;
-        const dmg = Math.max(25, Math.round(m.atk - st.def * 0.45));
+        // 합산 방어력(캐릭터+범선) 85% 실제 반영 + 방어 비율 감쇄
+        const dmg = Math.max(Math.round(m.atk * 0.12), Math.round(m.atk - st.def * 0.85));
         const hitRes = applyShipDamage(dmg, m.name, { deferSink: true });
         if (m.species === "whale") {
           // 🐋 플리오사우루스(대왕고래)가 수면 위로 솟구쳐 범선을 향해 돌진 반격!

@@ -1,6 +1,6 @@
 // ============================================================
 // ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥꾼 (Ocean PvP & Toll · v0.452)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
 
 const TOLL_RADIUS_M = OCEAN_BALANCE.TOLL_RADIUS_M;
 const TOLL_AMOUNT_GP = OCEAN_BALANCE.TOLL_AMOUNT_GP;
@@ -322,7 +322,7 @@ export function initOceanPvpAndToll(ctx) {
           const os = ensurePvpState();
           const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
           const st = calcShipStats(os.shipLevel, pStats, os);
-          const dmg = Math.max(60, Math.round(wantedNpc.tpl.atk - st.def * 0.45));
+          const dmg = Math.max(Math.round(wantedNpc.tpl.atk * 0.14), Math.round(wantedNpc.tpl.atk - st.def * 0.85));
           // v0.488: 범선·캐릭터 피해 통합 + 침몰 시 가장 가까운 항구로 예인
           if (typeof window.__mwApplyShipDamage === "function") window.__mwApplyShipDamage(dmg, wantedNpc.tpl.name || "현상수배 해적");
           else os.shipHp = Math.max(1, os.shipHp - dmg);

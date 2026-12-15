@@ -117,11 +117,11 @@ export function getDynamicOceanTierStats(MONSTER_TEMPLATES, tierOffset = 0, mult
     }
   }
 
-  // 최고 티어 이상(offset > 0) 구간 자동 성장 계수 + 고레벨 범선/스킬 기준 해상 전투 보정
-  // (유저 Lv.20+ 범선 화력에 맞춰 해적선·크라켄·유령선·대왕고래가 긴장감 있는 해상전이 되도록 동적 증폭)
-  const OCEAN_HP_MULT = 4.2;
-  const OCEAN_ATK_MULT = 2.6;
-  const OCEAN_DEF_MULT = 2.2;
+  // 최고 티어 이상(offset > 0) 구간 자동 성장 계수 + 합산 범선(캐릭터+범선) 기준 균형 해상전 보정
+  // (T15 추가 시 과도한 4.2x HP / 2.6x ATK 폭주를 정상화해 Lv.50+범선 Lv.22 체감 성능 보장)
+  const OCEAN_HP_MULT = 1.35;
+  const OCEAN_ATK_MULT = 1.15;
+  const OCEAN_DEF_MULT = 1.10;
   const hpGrow = Math.pow(1.38, off) * OCEAN_HP_MULT;
   const atkGrow = Math.pow(1.24, off) * OCEAN_ATK_MULT;
   const defGrow = Math.pow(1.24, off) * OCEAN_DEF_MULT;

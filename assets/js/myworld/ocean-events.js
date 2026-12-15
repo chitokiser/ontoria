@@ -1,6 +1,6 @@
 // ============================================================
 // 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (Ocean Events · v0.452)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.501";
 
 const CYCLE_MS = OCEAN_BALANCE.EVENT_CYCLE_MS;   // 60분 주기
 const ACTIVE_MS = OCEAN_BALANCE.EVENT_ACTIVE_MS; // 20분 출현, 40분 휴식
@@ -295,7 +295,7 @@ export function initOceanEvents(ctx) {
         activeBoss.lastAtkAt = now;
         const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
         const st = calcShipStats(os.shipLevel, pStats, os);
-        const dmg = Math.max(80, Math.round(activeBoss.tpl.atk - st.def * 0.45));
+        const dmg = Math.max(Math.round(activeBoss.tpl.atk * 0.14), Math.round(activeBoss.tpl.atk - st.def * 0.85));
         // v0.488: 범선·캐릭터 피해 통합 + 침몰 시 가장 가까운 항구로 예인
         if (typeof window.__mwApplyShipDamage === "function") window.__mwApplyShipDamage(dmg, activeBoss.tpl.name || "해상 보스");
         else os.shipHp = Math.max(1, os.shipHp - dmg);
