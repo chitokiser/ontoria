@@ -444,7 +444,8 @@ export function initMainStationEvent(ctx) {
         angleDeg: (st.headingDeg || 0) - 90
       };
     });
-    return { active: true, stopped, cars, isMainStation: true, leadAlongM };
+    // 3D 레이어가 캐릭터 비례(고정 픽셀)로 차량을 맞붙여 배치할 수 있도록 선로 위 임의 지점 함수 제공
+    return { active: true, stopped, cars, isMainStation: true, leadAlongM, pointAt: (m) => stationPoint(st, m) };
   }
 
   function clearMapVisuals() {

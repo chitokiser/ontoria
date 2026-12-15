@@ -2974,7 +2974,26 @@ export function initModel3dLayer(ctx) {
         const fallbackPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
         const totalCars = trState.cars.length;
         const moving = !trState.stopped;
+        // v0.512: 캐릭터(약 62px)와 비례 맞춘 고정 픽셀 편성 — 줌과 무관하게 기관차 ≈ 캐릭터 3.6배, 객차 ≈ 3배 길이
+        //  차량 중심을 선로 위에서 (앞차 절반 + 연결기 틈 + 내 절반) 픽셀만큼 뒤로 놓아 항상 맞붙어 달림
+        const TRAIN_CHAR_PX = 62;
+        const LOCO_PX = TRAIN_CHAR_PX * 3.6, COACH_PX = TRAIN_CHAR_PX * 3.0, COUPLER_PX = 0;
+        const pxLayout = typeof trState.pointAt === "function" && Number.isFinite(trState.leadAlongM);
+        let layoutPxPerM = 0, layoutCenterM = trState.leadAlongM, prevHalfPx = 0;
+        if (pxLayout) {
+          const a0 = trState.pointAt(trState.leadAlongM), a1 = trState.pointAt(trState.leadAlongM - 10);
+          const q0 = map.latLngToContainerPoint([a0.lat, a0.lng]), q1 = map.latLngToContainerPoint([a1.lat, a1.lng]);
+          layoutPxPerM = q0 && q1 ? Math.hypot(q1.x - q0.x, q1.y - q0.y) / 10 : 0;
+        }
         for (const car of trState.cars) {
+          if (pxLayout && layoutPxPerM > 0.05) {
+            const halfPx = (car.isLoco ? LOCO_PX : COACH_PX) / 2;
+            if (car.idx > 0) layoutCenterM -= (prevHalfPx + COUPLER_PX + halfPx) / layoutPxPerM;
+            prevHalfPx = halfPx;
+            const pc = trState.pointAt(layoutCenterM);
+            const pa = trState.pointAt(layoutCenterM + Math.max(0.5, 6 / layoutPxPerM));
+            car.lat = pc.lat; car.lng = pc.lng; car.aheadLat = pa.lat; car.aheadLng = pa.lng;
+          }
           activeCarIdxs.add(car.idx);
           let ent = trainCarGroups.get(car.idx);
           if (!ent) {
@@ -2982,18 +3001,22 @@ export function initModel3dLayer(ctx) {
             const tilt = new THREE.Group();
             tilt.rotation.x = 0.56;
             const spinner = new THREE.Group();
-            let mixer = null, action = null, puffs = null, coach = null;
+            // 기울어진 시점에서 남북 방향 차량이 짧아 보이는 원근 축소를 상쇄하는 길이 방향 보정 그룹
+            const stretch = new THREE.Group();
+            spinner.add(stretch);
+            let mixer = null, action = null, puffs = null, coach = null, lampGlow = null, lenUnits = 1;
 
             if (car.isLoco) {
               const model = SkeletonUtils.clone(br52SourceScene);
               model.scale.setScalar(br52NormScale);
               model.position.copy(br52NormOffset);
               model.traverse((obj) => { if (obj.isSkinnedMesh || obj.isMesh) obj.frustumCulled = false; });
-              spinner.add(model);
+              stretch.add(model);
+              try { const bb = new THREE.Box3().setFromObject(model); lenUnits = Math.max(0.2, bb.max.z - bb.min.z); } catch (_) {}
 
               const sh = createGroundShadow(1.3, 0.3);
               sh.position.y = -0.135;
-              spinner.add(sh);
+              stretch.add(sh);
 
               mixer = new THREE.AnimationMixer(model);
               const clip = br52Clips[0] || null;
@@ -3016,7 +3039,7 @@ export function initModel3dLayer(ctx) {
 
               // 🔦 따뜻한 전조등 (발광 + 은은한 빛줄기)
               const glowTex = getCoachTextures().glow;
-              const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+              lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
               lampGlow.scale.set(0.16, 0.16, 1);
               lampGlow.position.copy(br52Headlamp);
               spinner.add(lampGlow);
@@ -3026,16 +3049,17 @@ export function initModel3dLayer(ctx) {
               );
               beam.rotation.x = -Math.PI / 2;
               beam.position.set(br52Headlamp.x, br52Headlamp.y - 0.02, br52Headlamp.z + 0.3);
-              spinner.add(beam);
+              stretch.add(beam);
             } else {
               coach = createVintageCoachMesh(car.idx, totalCars);
-              spinner.add(coach);
+              stretch.add(coach);
+              lenUnits = 0.915; // 차체 L(0.9) + 연결 통로 살짝 — 그림자·꼬리등은 제외해 객차끼리 딱 맞붙게
             }
 
             tilt.add(spinner);
             holder.add(tilt);
             scene.add(holder);
-            ent = { holder, tilt, spinner, mixer, action, puffs, coach, isLoco: car.isLoco, emitAcc: 0, headingRad: null };
+            ent = { holder, tilt, spinner, stretch, lampGlow, lenUnits, k: 1, mixer, action, puffs, coach, isLoco: car.isLoco, emitAcc: 0, headingRad: null };
             trainCarGroups.set(car.idx, ent);
           }
 
@@ -3067,9 +3091,19 @@ export function initModel3dLayer(ctx) {
           // 기관차(텐더 포함, 모델 단위=미터) · 객차 ≈ 20.5m — 저줌에서는 최소 크기 보장
           const realScale = pxPerM > 0 ? pxPerM * (car.isLoco ? br52MetersPerUnit : 21 / 0.9) : 0;
           const minScale = fallbackPx * (car.isLoco ? 0.62 : 0.6);
+          const fixedScale = (car.isLoco ? LOCO_PX : COACH_PX) / Math.max(0.2, ent.lenUnits || 1);
           ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 6, 18 - car.idx * 0.2);
-          ent.holder.scale.setScalar(Math.max(minScale, realScale));
+          ent.holder.scale.setScalar(pxLayout && layoutPxPerM > 0.05 ? fixedScale : Math.max(minScale, realScale));
           ent.spinner.rotation.y = ent.headingRad;
+          // 원근 축소 보정: 화면에 보이는 차체 길이 = 선로 위 배치 간격 (남북 방향일수록 길이 방향으로 늘림)
+          {
+            const tiltA = ent.tilt.rotation.x || 0.56;
+            const sh = Math.sin(ent.headingRad), ch = Math.cos(ent.headingRad), sa = Math.sin(tiltA);
+            const fore = Math.sqrt(sh * sh + ch * ch * sa * sa);
+            ent.k = 1 / Math.max(0.35, fore);
+            ent.stretch.scale.set(1, 1, ent.k);
+            if (ent.lampGlow) ent.lampGlow.position.set(br52Headlamp.x, br52Headlamp.y, br52Headlamp.z * ent.k);
+          }
 
           if (ent.action) ent.action.timeScale = moving ? 1.85 : 0.0;
           ent.mixer?.update(dtSec);
@@ -3111,7 +3145,7 @@ export function initModel3dLayer(ctx) {
               u.vy *= Math.pow(0.6, dtSec);
               u.vz *= Math.pow(0.7, dtSec);
               u.x += u.vx * dtSec; u.y += u.vy * dtSec; u.z += u.vz * dtSec;
-              p.position.set(u.x, u.y, u.z);
+              p.position.set(u.x, u.y, u.z * (ent.k || 1));
               const s = u.s0 + (u.s1 - u.s0) * (1 - Math.pow(1 - f, 2));
               p.scale.set(s, s, 1);
               p.material.rotation = u.rot + f * 0.8;

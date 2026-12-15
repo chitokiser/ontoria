@@ -23,10 +23,10 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.507";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.508";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.512";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
-import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
-import { initMainStationEvent } from "./main-station-event.js?v=0.487";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.512";
+import { initMainStationEvent } from "./main-station-event.js?v=0.512";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,

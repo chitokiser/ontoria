@@ -608,7 +608,12 @@ export function initSteamTrainEvent(ctx) {
       });
     }
     if (!cars.length) return null;
-    return { active: true, stopped, cars };
+    const tr0 = train;
+    return {
+      active: true, stopped, cars,
+      leadAlongM: tr0.distAlong,
+      pointAt: (d) => pointAtDist(tr0, Math.max(0, Math.min(tr0.totalLen, d)))
+    };
   }
   window.__mwGetSteamTrainState = getTrainState;
 
