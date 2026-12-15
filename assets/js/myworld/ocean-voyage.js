@@ -35,7 +35,7 @@ export const OCEAN_CONFIG = Object.freeze({
 
 export const OCEAN_MOB_SPECIES = {
   kraken: {
-    id: "kraken", name: "크라켄", env: "깊은 바다",
+    id: "kraken", name: "피스토사우루스", env: "깊은 바다",
     img: `${OCEAN_CONFIG.OCEAN_IMG_ROOT}kraken.svg`,
     hpMult: 1.25, atkMult: 1.12, defMult: 1.05, speedMps: 22,
     rareMat: "krakenTentacle", rareMatName: "🐙 크라켄 촉수"
@@ -1412,12 +1412,12 @@ export function initOceanVoyage(ctx) {
           spawnBurst?.(state.pos.lat, state.pos.lng, "#7dd3fc", 95);
           floatText?.(state.pos.lat, state.pos.lng, `🐋 돌진 반격! -${dmg.toLocaleString()}`, "#fb7185");
         } else if (m.species === "kraken") {
-          // 🐙 크라켄이 물속에서 솟구쳐 범선을 촉수로 감싸안고 조이는 공격!
+          // 🦕 피스토사우루스가 수면 위로 솟구쳐 범선을 향해 돌진 물기 공격!
           m.grappleAt = now;
           m.grappleUntil = now + 1350;
           window.__mwTriggerKrakenWrap?.(1350);
-          spawnBurst?.(state.pos.lat, state.pos.lng, "#a855f7", 110);
-          floatText?.(state.pos.lat, state.pos.lng, `🐙 크라켄 휘감기! -${dmg.toLocaleString()}`, "#e879f9");
+          spawnBurst?.(state.pos.lat, state.pos.lng, "#38bdf8", 110);
+          floatText?.(state.pos.lat, state.pos.lng, `🦕 피스토사우루스 물기 공격! -${dmg.toLocaleString()}`, "#38bdf8");
         } else {
           fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
           window.__mwTrigger3dCannonFire?.(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444", m.id);

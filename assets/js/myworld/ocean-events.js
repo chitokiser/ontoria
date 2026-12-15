@@ -23,9 +23,9 @@ const EVENT_TEMPLATES = [
   },
   {
     id: "kraken_lord",
-    icon: "🐙",
-    name: "심연의 대왕 크라켄",
-    subtitle: "심해 고대 월드 보스",
+    icon: "🦕",
+    name: "심연의 대왕 피스토사우루스",
+    subtitle: "심해 고대 수룡 월드 보스",
     color: "#c084fc",
     tierOffset: 2, // 최고 필드 티어 +2 (현재 T14급 · 티어 확장 시 자동 업그레이드)
     hpMult: 1.80,
