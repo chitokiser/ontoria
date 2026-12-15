@@ -12,18 +12,22 @@ const SHIP_GLB_URL = "/assets/models/myworld/ship_t/ship_t.glb?v=0.450";
 const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
 const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
 const KRAKEN_GLB_URL = "/assets/models/myworld/kraken/kraken.glb?v=0.454";
-const AETHERION_GLB_URL = "/assets/models/myworld/aetherion_nemesis/aetherion_nemesis.glb?v=0.456";
+const SOLUS_KNIGHT_GLB_URL = "/assets/models/myworld/solus_knight/solus_knight.glb?v=0.459";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
   const { state, map, map3dCtrl, oceanVoyageApi, distMeters } = ctx;
 
   let THREE = null;
+  let SkeletonUtils = null;
   let shipProto = null;
   let pliosaurProto = null;
   let pirateProto = null;
   let krakenProto = null;
-  let aetherionProto = null;
+  let solusSourceScene = null;
+  let solusClips = [];
+  let solusNormScale = 1;
+  let solusNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -32,7 +36,7 @@ export function initModel3dLayer(ctx) {
   let pliosaurReady = false;
   let pirateReady = false;
   let krakenReady = false;
-  let aetherionReady = false;
+  let solusReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -47,13 +51,14 @@ export function initModel3dLayer(ctx) {
   const pliosaurGroups = new Map();   // mobId -> entry
   const pirateGroups = new Map();     // id -> entry
   const krakenGroups = new Map();     // id -> entry
-  const aetherionGroups = new Map();  // monId -> entry (T13 심연 기사단장)
+  const solusGroups = new Map();      // monId -> entry (T13 심연 기사단장 · Solus The Knight 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
   let smoothHeadingRad = Math.PI * 0.25;
   let lastLat = null;
   let lastLng = null;
+  let lastRenderPerf = 0;
   let rafId = null;
 
   function ensureCanvas() {
@@ -167,12 +172,14 @@ export function initModel3dLayer(ctx) {
     if (loadStarted) return;
     loadStarted = true;
     try {
-      const [threeMod, gltfMod, dracoMod] = await Promise.all([
+      const [threeMod, gltfMod, dracoMod, skelMod] = await Promise.all([
         import("https://esm.sh/three@0.169.0"),
         import("https://esm.sh/three@0.169.0/examples/jsm/loaders/GLTFLoader.js"),
-        import("https://esm.sh/three@0.169.0/examples/jsm/loaders/DRACOLoader.js")
+        import("https://esm.sh/three@0.169.0/examples/jsm/loaders/DRACOLoader.js"),
+        import("https://esm.sh/three@0.169.0/examples/jsm/utils/SkeletonUtils.js")
       ]);
       THREE = threeMod;
+      SkeletonUtils = skelMod;
       const { GLTFLoader } = gltfMod;
       const { DRACOLoader } = dracoMod;
 
@@ -239,13 +246,24 @@ export function initModel3dLayer(ctx) {
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] kraken.glb load failed:", e));
 
-      // 5) T13 심연 기사단장 (Aetherion Nemesis — The Violet Seraph) aetherion_nemesis.glb
-      loader.load(AETHERION_GLB_URL, (gltf) => {
-        aetherionProto = normalizeModel(gltf.scene, 0.05);
-        aetherionReady = true;
+      // 5) ⚔️ T13 심연 기사단장 (Solus The Knight · CC-BY-4.0 · 0.50MB · 6종 내장 골격 애니메이션)
+      loader.load(SOLUS_KNIGHT_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.0 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        solusNormScale = sc;
+        solusNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.36, -center.z * sc);
+        solusSourceScene = root;
+        solusClips = gltf.animations || [];
+        solusReady = true;
         document.querySelectorAll(".ov-abyss3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
-      }, undefined, (e) => console.warn("[model-3d-layer] aetherion_nemesis.glb load failed:", e));
+      }, undefined, (e) => console.warn("[model-3d-layer] solus_knight.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -658,6 +676,8 @@ export function initModel3dLayer(ctx) {
 
     const nowMs = Date.now();
     const nowPerf = performance.now();
+    const dtSec = lastRenderPerf > 0 ? Math.min(0.05, Math.max(0.001, (nowPerf - lastRenderPerf) * 0.001)) : 0.016;
+    lastRenderPerf = nowPerf;
     const nowSec = nowPerf * 0.001;
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -972,22 +992,58 @@ export function initModel3dLayer(ctx) {
       }
     }
 
-    // 4.5) 🪽 T13 심연 기사단장 (Aetherion Nemesis — 3D Violet Seraph 필드 몬스터)
-    if (aetherionReady && aetherionProto && map) {
-      const activeAethIds = new Set();
+    // 4.5) ⚔️ T13 심연 기사단장 (Solus The Knight — 3D 골격 애니메이션: 대기·달리기·강공격 2종·회전 베기·피격)
+    if (solusReady && solusSourceScene && SkeletonUtils && map) {
+      const activeSolusIds = new Set();
       for (const m of (state.monsters || [])) {
         if (!m || m.dead || m.tplKey !== "abyss_knight") continue;
-        activeAethIds.add(m.id);
-        let ent = aetherionGroups.get(m.id);
+        activeSolusIds.add(m.id);
+        let ent = solusGroups.get(m.id);
         if (!ent) {
           const holder = new THREE.Group();
           const tilt = new THREE.Group();
           tilt.rotation.x = 0.42;
           const spinner = new THREE.Group();
-          const model = aetherionProto.clone(true);
+
+          const model = SkeletonUtils.clone(solusSourceScene);
+          model.scale.setScalar(solusNormScale);
+          model.position.copy(solusNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
           spinner.add(model);
 
-          // 보라빛 성스러운 세라프 오라 링
+          // 🎬 THREE.AnimationMixer 골격 클립 바인딩
+          const mixer = new THREE.AnimationMixer(model);
+          const findClip = (kw) => solusClips.find((c) => c.name.includes(kw)) || solusClips[0] || null;
+          const mkAct = (kw, loopOnce = false, speed = 1.0) => {
+            const clip = findClip(kw);
+            if (!clip) return null;
+            const act = mixer.clipAction(clip);
+            act.timeScale = speed;
+            if (loopOnce) {
+              act.setLoop(THREE.LoopOnce, 1);
+              act.clampWhenFinished = false;
+            } else {
+              act.setLoop(THREE.LoopRepeat, Infinity);
+            }
+            return act;
+          };
+          const actions = {
+            idle: mkAct("anim_idle_heavy_weapon", false, 1.0),
+            run: mkAct("anim_run_heavy_weapon_in_place", false, 1.35),
+            atk: [
+              mkAct("anim_heavy_weapon_attack_2", true, 1.65),
+              mkAct("anim_heavy_weapon_attack", true, 1.65),
+              mkAct("anim_two_weapon_tornado", true, 1.6)
+            ].filter(Boolean),
+            hurt: mkAct("anim_hurt_front", true, 1.6)
+          };
+          if (actions.idle) actions.idle.play();
+
+          // 보라빛 심연 기사 오라 링
           const auraGeo = new THREE.RingGeometry(0.28, 0.42, 32);
           const auraMat = new THREE.MeshBasicMaterial({
             color: 0xc084fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false
@@ -996,30 +1052,34 @@ export function initModel3dLayer(ctx) {
           aura.rotation.x = -Math.PI / 2;
           aura.position.y = -0.36;
 
-          // ⚔️ 3D 보라빛 초승달 세라프 검기 아크 (공격 시 폭발적으로 휘둘러짐!)
+          // ⚔️ 검격 연동 보라빛 초승달 검기 아크
           const slashGeo = new THREE.RingGeometry(0.32, 0.62, 24, 1, -Math.PI * 0.45, Math.PI * 0.9);
           const slashMat = new THREE.MeshBasicMaterial({
             color: 0xe879f9, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
           });
           const slashArc = new THREE.Mesh(slashGeo, slashMat);
           slashArc.rotation.x = -Math.PI / 2;
-          slashArc.position.set(0, 0.12, 0.15);
+          slashArc.position.set(0, 0.14, 0.22);
 
-          // ✨ 성스러운 충격파 플래시 링
+          // ✨ 바닥 충격파 플래시 링
           const shockGeo = new THREE.RingGeometry(0.18, 0.34, 28);
           const shockMat = new THREE.MeshBasicMaterial({
             color: 0xfef08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
           });
           const shockRing = new THREE.Mesh(shockGeo, shockMat);
           shockRing.rotation.x = -Math.PI / 2;
-          shockRing.position.y = -0.30;
+          shockRing.position.y = -0.32;
 
           spinner.add(slashArc);
           tilt.add(spinner, aura, shockRing);
           holder.add(tilt);
           scene.add(holder);
-          ent = { holder, tilt, spinner, aura, slashArc, shockRing, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
-          aetherionGroups.set(m.id, ent);
+          ent = {
+            holder, tilt, spinner, aura, slashArc, shockRing,
+            mixer, actions, activeAction: actions.idle, activeState: "idle",
+            headingRad: 0, lastAtkUntil: 0, lastHitUntil: 0, atkStartAt: 0, atkIdx: 0
+          };
+          solusGroups.set(m.id, ent);
         }
 
         const pt = map.latLngToContainerPoint([m.lat, m.lng]);
@@ -1033,17 +1093,46 @@ export function initModel3dLayer(ctx) {
         const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
         const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
         const isWalk = m.anim === "walk";
-        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
-          ent.lastAtkUntil = m.animUntil;
-          ent.atkStartAt = nowMs;
+
+        const switchAction = (nextAct, nextState, fadeSec = 0.14, forceRestart = false) => {
+          if (!nextAct) return;
+          if (ent.activeAction === nextAct && !forceRestart) return;
+          const prev = ent.activeAction;
+          nextAct.reset().setEffectiveWeight(1).play();
+          if (prev && prev !== nextAct) {
+            prev.crossFadeTo(nextAct, fadeSec, false);
+          }
+          ent.activeAction = nextAct;
+          ent.activeState = nextState;
+        };
+
+        if (isAtk) {
+          if (m.animUntil !== ent.lastAtkUntil) {
+            ent.lastAtkUntil = m.animUntil;
+            ent.atkStartAt = nowMs;
+            if (ent.actions.atk.length > 0) {
+              const atkAct = ent.actions.atk[ent.atkIdx % ent.actions.atk.length];
+              ent.atkIdx++;
+              switchAction(atkAct, "attack", 0.10, true);
+            }
+          }
+        } else if (isHit) {
+          if (m.animUntil !== ent.lastHitUntil) {
+            ent.lastHitUntil = m.animUntil;
+            switchAction(ent.actions.hurt, "hit", 0.08, true);
+          }
+        } else if (isWalk) {
+          switchAction(ent.actions.run, "run", 0.14, false);
+        } else {
+          switchAction(ent.actions.idle, "idle", 0.20, false);
         }
 
-        // 공격 진행도 0 → 1 (준비 도약 → 플레이어 쪽 고속 대시 + 회전 베기 + 검기 아크 폭발 → 복귀)
+        // 골격 애니메이션 틱 업데이트!
+        ent.mixer.update(dtSec);
+
+        // 공격 중 가벼운 전방 스텝 + 검기 아크 & 충격파 싱크
         let atkProg = 0;
         let dashX = 0, dashY = 0;
-        let slashSpin = 0;
-        let atkPitch = 0;
-        let atkHeight = 0;
         if (isAtk) {
           const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
           atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
@@ -1052,17 +1141,13 @@ export function initModel3dLayer(ctx) {
             const dx = shipPt.x - pt.x;
             const dy = shipPt.y - pt.y;
             const len = Math.hypot(dx, dy) || 1;
-            dashX = (dx / len) * lunge * 36;
-            dashY = -(dy / len) * lunge * 36;
+            dashX = (dx / len) * lunge * 16;
+            dashY = -(dy / len) * lunge * 16;
           }
-          slashSpin = atkProg * Math.PI * 2.0; // 360° 성스러운 회전 베기!
-          atkPitch = Math.sin(atkProg * Math.PI) * 0.45; // 전방으로 몸을 숙이며 내려찍기
-          atkHeight = Math.sin(atkProg * Math.PI) * 22;
         }
 
-        const hoverY = Math.sin(nowSec * 2.8 + (m.lat * 1000)) * 5.5;
-        const hitShake = isHit ? Math.sin(nowSec * 48) * 5 : 0;
-        const monPx = Math.max(76, Math.min(138, 108 * Math.pow(1.12, zoom - 15)));
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        const monPx = Math.max(78, Math.min(142, 112 * Math.pow(1.12, zoom - 15)));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -1074,27 +1159,30 @@ export function initModel3dLayer(ctx) {
           ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
         }
 
-        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 18 + hoverY + dashY + atkHeight, 16);
-        ent.holder.scale.setScalar(monPx * (isAtk ? 1.16 : 1.0));
-        ent.spinner.rotation.y = ent.headingRad + slashSpin;
-        ent.tilt.rotation.x = (isWalk ? 0.54 : 0.42) + atkPitch;
-        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.0) * 0.12 + (isAtk ? 0.35 : 0));
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 18 + dashY, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isWalk ? 0.46 : 0.42;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.0) * 0.12 + (isAtk ? 0.28 : 0));
 
-        // ⚔️ 검기 아크 & 충격파 링 연출
         if (isAtk) {
           const arcFade = Math.sin(atkProg * Math.PI);
-          ent.slashArc.material.opacity = arcFade * 0.95;
-          ent.slashArc.scale.setScalar(0.9 + atkProg * 1.15);
-          ent.slashArc.rotation.z = -atkProg * Math.PI * 1.4;
-          ent.shockRing.material.opacity = Math.max(0, 0.9 * (1 - atkProg));
-          ent.shockRing.scale.setScalar(1 + atkProg * 2.1);
+          ent.slashArc.material.opacity = arcFade * 0.90;
+          ent.slashArc.scale.setScalar(0.85 + atkProg * 1.1);
+          ent.slashArc.rotation.z = -atkProg * Math.PI * 1.3;
+          ent.shockRing.material.opacity = Math.max(0, 0.85 * (1 - atkProg));
+          ent.shockRing.scale.setScalar(1 + atkProg * 1.9);
         } else {
           ent.slashArc.material.opacity = 0;
           ent.shockRing.material.opacity = 0;
         }
       }
-      for (const [id, ent] of aetherionGroups.entries()) {
-        if (!activeAethIds.has(id)) { scene.remove(ent.holder); aetherionGroups.delete(id); }
+      for (const [id, ent] of solusGroups.entries()) {
+        if (!activeSolusIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          solusGroups.delete(id);
+        }
       }
     }
 
@@ -1143,6 +1231,6 @@ export function initModel3dLayer(ctx) {
     isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
     isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
     isKraken3dActive: () => Boolean(krakenReady && krakenProto && renderer),
-    isAbyssKnight3dActive: () => Boolean(aetherionReady && aetherionProto && renderer)
+    isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer)
   };
 }
