@@ -24,6 +24,7 @@ const DUNGEON_3D_MAP = Object.freeze({
   alkonost_claw: "alkonost_claw",
   ice_golem: "ice_golem",
   ice_elemental: "ice_elemental",
+  ice_king: "ice_king",
   treasure_chest: "treasure_chest"
 });
 
@@ -85,6 +86,12 @@ const MODELS = Object.freeze({
     yaw: 0.72,
     targetSize: 1.08,
     speed: { idle: 0.85, walk: 1.35, attack: 2.0 }
+  },
+  ice_king: {
+    url: "/assets/models/myworld/ice_king/ice_king.glb?v=0.497",
+    yaw: 0.65,
+    targetSize: 1.12,
+    speed: { idle: 0.9, walk: 1.35, attack: 1.85 }
   },
   treasure_chest: {
     url: "/assets/models/myworld/treasure_chest/treasure_chest.glb?v=0.493",

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Exalted Ice King
+* source:	https://sketchfab.com/3d-models/exalted-ice-king-14b9a421af084defba75441174ec3b0e
+* author:	shampoo (https://sketchfab.com/shampoo0224)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Exalted Ice King" (https://sketchfab.com/3d-models/exalted-ice-king-14b9a421af084defba75441174ec3b0e) by shampoo (https://sketchfab.com/shampoo0224) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

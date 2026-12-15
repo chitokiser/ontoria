@@ -6,7 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.496";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.497";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -89,7 +89,8 @@ const MONSTER_SPRITES = {
   solus_knight:  { dir: "q3d/wraith_knight", size: 118, is3d: true },
   alkonost_claw: { dir: "q3d/wraith_knight", size: 122, is3d: true },
   ice_golem:     { dir: "q3d/crystal_golem", size: 130, is3d: true },
-  ice_elemental: { dir: "q3d/frost_giant",   size: 136, is3d: true }
+  ice_elemental: { dir: "q3d/frost_giant",   size: 136, is3d: true },
+  ice_king:      { dir: "q3d/wraith_knight", size: 146, is3d: true }
 };
 
 // 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T14 티어와 동기화!)
@@ -109,6 +110,7 @@ const ARCHETYPE_MULT = {
   alkonost_claw: { hp: 1.72, pot: 3.10, exp: 2.25 },
   ice_golem:     { hp: 2.25, pot: 4.80, exp: 3.80 },
   ice_elemental: { hp: 2.40, pot: 5.80, exp: 4.50 },
+  ice_king:      { hp: 2.85, pot: 7.50, exp: 6.00 },
   yeti_lord:     { hp: 2.20, pot: 4.5,  exp: 3.5  },
   boss:          { hp: 2.25, pot: 5.2,  exp: 4.0  }
 };
@@ -142,7 +144,7 @@ const FLOOR_BOSS_DEFS = {
   9:  { kind: "ice_elemental", name: "칠흑의 빙결 정령왕 (9F T10 보스)" },
   10: { kind: "ice_elemental", name: "심연 빙결 대정령 군주 (10F T11 보스)" },
   11: { kind: "ice_elemental", name: "절대 영도의 얼음 정령신 (11F T12 보스)" },
-  12: { kind: "ice_elemental", name: "아이스 킹 · 절대 영도의 군주 (12F T14 최종 보스)" }
+  12: { kind: "ice_king",      name: "아이스 킹 · 절대 영도의 군주 (12F T14 최종 보스)" }
 };
 
 const FLOOR_BAND_PALETTES = [
