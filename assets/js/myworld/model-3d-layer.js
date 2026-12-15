@@ -1147,7 +1147,8 @@ export function initModel3dLayer(ctx) {
         }
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
-        const monPx = Math.max(78, Math.min(142, 112 * Math.pow(1.12, zoom - 15)));
+        // 일반 필드 몬스터(비보스)는 유저 캐릭터(42~58px) 비율에 맞춰 58px 기준 스케일
+        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -1159,7 +1160,7 @@ export function initModel3dLayer(ctx) {
           ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
         }
 
-        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 18 + dashY, 16);
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 10 + dashY, 16);
         ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
         ent.spinner.rotation.y = ent.headingRad;
         ent.tilt.rotation.x = isWalk ? 0.46 : 0.42;

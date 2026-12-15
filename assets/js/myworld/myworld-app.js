@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.454";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.459";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.460";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -5622,7 +5622,9 @@ export function initMyWorld() {
     const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
     const flipStyle = m.flip ? "transform:scaleX(-1);" : "";
     const v = getMonsterVisual(m);
-    const sz = m.tpl.size;
+    const rawSz = Number(m.tpl.size) || 46;
+    // 보스급(isBoss) 외 일반 필드 몬스터는 유저 캐릭터(42~58px) 비율에 맞춰 42~56px로 정규화
+    const sz = m.tpl.isBoss ? rawSz : Math.round(Math.max(42, Math.min(56, 42 + Math.max(0, rawSz - 42) * 0.34)));
     const plateHtml = v.special
       ? `<div class="wm-name-plate mon band-gold t${m.tpl.tier}${(m.goldGoblin || m.treasureCart) ? " gold-goblin-plate" : ""}">${m.tpl.name}</div>`
       : `<div class="wm-name-plate mon band-${v.band} t${m.tpl.tier}"><span class="wm-tier-emblem em-${v.emblem}">${MONSTER_EMBLEM_SVG[v.emblem]}<b>${v.tier}</b></span><span class="wm-np-name">${v.displayName}</span></div>`;
@@ -5641,8 +5643,8 @@ export function initMyWorld() {
           ${plateHtml}
         </div>
       `,
-      iconSize: [m.tpl.size + 24, m.tpl.size + 26],
-      iconAnchor: [(m.tpl.size + 24) / 2, m.tpl.size + 8]
+      iconSize: [sz + 24, sz + 26],
+      iconAnchor: [(sz + 24) / 2, sz + 8]
     });
   }
 
