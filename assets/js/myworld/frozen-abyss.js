@@ -6,7 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.493";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.495";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -87,7 +87,8 @@ const MONSTER_SPRITES = {
   chimera:       { dir: "q3d/crystal_golem", size: 112, is3d: true },
   storm_giant:   { dir: "q3d/abyss_knight",  size: 112, is3d: true },
   solus_knight:  { dir: "q3d/wraith_knight", size: 118, is3d: true },
-  alkonost_claw: { dir: "q3d/wraith_knight", size: 122, is3d: true }
+  alkonost_claw: { dir: "q3d/wraith_knight", size: 122, is3d: true },
+  ice_elemental: { dir: "q3d/frost_giant",   size: 136, is3d: true }
 };
 
 // 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T14 티어와 동기화!)
@@ -105,6 +106,7 @@ const ARCHETYPE_MULT = {
   storm_giant:   { hp: 1.52, pot: 2.40, exp: 1.88 },
   solus_knight:  { hp: 1.65, pot: 2.80, exp: 2.10 },
   alkonost_claw: { hp: 1.72, pot: 3.10, exp: 2.25 },
+  ice_elemental: { hp: 2.40, pot: 5.80, exp: 4.50 },
   yeti_lord:     { hp: 2.20, pot: 4.5,  exp: 3.5  },
   boss:          { hp: 2.25, pot: 5.2,  exp: 4.0  }
 };
@@ -135,10 +137,10 @@ const FLOOR_BOSS_DEFS = {
   6:  { kind: "light_monster", name: "동결 성광의 지배자 (6F 보스)" },
   7:  { kind: "ogre_lord",     name: "고대 룬 오우거 군주 (7F 보스)" },
   8:  { kind: "chimera",       name: "자수정 빙결 키메라 군주 (8F 보스)" },
-  9:  { kind: "storm_giant",   name: "칠흑의 해골 기사단장 (9F 보스)" },
-  10: { kind: "solus_knight",  name: "심연 빙결 기사 군주 (10F 보스)" },
-  11: { kind: "alkonost_claw", name: "절대 영도의 알코노스트 (11F 보스)" },
-  12: { kind: "solus_knight",  name: "아이스 킹 · 절대 지배자 (12F 최종 보스)" }
+  9:  { kind: "ice_elemental", name: "칠흑의 빙결 정령왕 (9F T10 보스)" },
+  10: { kind: "ice_elemental", name: "심연 빙결 대정령 군주 (10F T11 보스)" },
+  11: { kind: "ice_elemental", name: "절대 영도의 얼음 정령신 (11F T12 보스)" },
+  12: { kind: "ice_elemental", name: "아이스 킹 · 절대 영도의 군주 (12F T14 최종 보스)" }
 };
 
 const FLOOR_BAND_PALETTES = [
