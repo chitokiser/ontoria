@@ -73,8 +73,8 @@ export function isTreasureIsleLand(lat, lng) {
   if (inPoly(fx, fy, ISLE_BEACH)) return true;
   return ISLE_LAND.some((e) => ((fx - e.fx) / e.rx) ** 2 + ((fy - e.fy) / e.ry) ** 2 <= 1);
 }
-// 🕳️ 해골 아래 검은 동굴 입구 (해적 카지노 입장 지점)
-export function getTreasureIsleCaveLatLng() { return isleToLatLng(0.567, 0.335); }
+// 🕳️ 해적 카지노 입구: 해변 뒤 절벽 아래 횃불 켜진 동굴 (v0.518 — 해골 입 동굴에서 이동)
+export function getTreasureIsleCaveLatLng() { return isleToLatLng(0.533, 0.505); }
 // 워프 도착 지점: 난파선 옆 모래 해변
 export function getTreasureIsleWarpPoint() { return isleToLatLng(0.44, 0.70); }
 
