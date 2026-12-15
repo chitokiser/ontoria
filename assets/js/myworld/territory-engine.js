@@ -499,16 +499,50 @@ export const NEW_MONSTER_KEYS = new Set([
   "flame_phoenix", "frost_giant", "chimera", "abyss_knight", "elder_treant", "harpy_chief"
 ]);
 
-export function pickFieldMonsterKey(tier) {
+// 유저 레벨(Lv.1~65+) 기준 적정 몬스터 중심 티어 (5레벨당 1티어: Lv.1~5→T1, Lv.46~50→T10, Lv.61+→T13)
+export function getPlayerLevelMonsterTier(playerLevel) {
+  const lv = Math.max(1, Math.floor(Number(playerLevel) || 1));
+  return Math.max(1, Math.min(13, Math.ceil(lv / 5)));
+}
+
+export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = null) {
   const t = Math.min(13, Math.max(1, Math.round(Number(tier) || 1)));
   const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss);
-  const pool = fieldOf(t);
-  if (t >= 13 && pool.length) return pool[Math.floor(Math.random() * pool.length)];
-  let oldPool = pool.filter((k) => !NEW_MONSTER_KEYS.has(k));
-  const newPool = pool.filter((k) => NEW_MONSTER_KEYS.has(k));
-  if (oldPool.length === 0) oldPool = fieldOf(9).filter((k) => !NEW_MONSTER_KEYS.has(k)); // T10~T12: 기존 T9 순찰대
-  let usePool = (newPool.length && (oldPool.length === 0 || Math.random() < 0.5)) ? newPool : oldPool;
-  if (!usePool.length) usePool = ["goblin"];
+
+  // 레벨 적정 중심 티어(t)를 기준으로 주변 티어([t-1, t, t+1])를 골고루 혼합해 단조로운 단일 몹 리스폰 방지
+  const capTier = Math.min(13, Math.max(t, Number(maxAllowedTier) || (t + 1)));
+  const bandTiers = t === 1
+    ? [1]
+    : Array.from(new Set([
+        Math.max(1, t - 1),
+        t,
+        Math.min(capTier, t + 1),
+        ...(t >= 10 && capTier >= 12 ? [12] : []),
+        ...(t >= 10 && capTier >= 13 ? [13] : [])
+      ]));
+
+  // 밴드 내 모든 비보스 필드 몬스터 수집 (중복 제거)
+  const allCandidates = Array.from(new Set(bandTiers.flatMap((tt) => fieldOf(tt))));
+  if (!allCandidates.length) return "goblin";
+
+  // 현재 영지에 이미 스폰된 몬스터 빈도를 집계해, 아직 안 나온(또는 가장 적은) 몬스터를 우선 균등 배치!
+  const counts = new Map();
+  for (const k of (existingKeys || [])) {
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  let minCount = Infinity;
+  for (const k of allCandidates) {
+    const c = counts.get(k) || 0;
+    if (c < minCount) minCount = c;
+  }
+  const leastUsed = allCandidates.filter((k) => (counts.get(k) || 0) === minCount);
+
+  // 기존 몬스터와 신규 몬스터가 자연스럽게 섞이도록 균등 선택
+  const oldPool = leastUsed.filter((k) => !NEW_MONSTER_KEYS.has(k));
+  const newPool = leastUsed.filter((k) => NEW_MONSTER_KEYS.has(k));
+  const usePool = (oldPool.length && newPool.length)
+    ? (Math.random() < 0.55 ? newPool : oldPool)
+    : leastUsed;
   return usePool[Math.floor(Math.random() * usePool.length)];
 }
 

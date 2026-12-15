@@ -85,6 +85,7 @@ import {
   ASSETS,
   MONSTER_TEMPLATES,
   TIER_MONSTERS,
+  getPlayerLevelMonsterTier,
   pickFieldMonsterKey,
   STRUCTURE_SPECS,
   MAX_TOWERS_PER_TILE,
@@ -139,7 +140,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.355";
+} from "./territory-engine.js?v=0.464";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5481,7 +5482,11 @@ export function initMyWorld() {
       }
     }
     const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-    const spawnTier = isMine ? getOwnedTerritoryMonsterTier(ownedCount) : (terr.tier || 1);
+    const levelTier = getPlayerLevelMonsterTier(state.player?.level || 1);
+    const ownedTier = getOwnedTerritoryMonsterTier(ownedCount);
+    // 유저 영지(isMine): 유저 레벨에 맞춘 적정 티어(levelTier) 중심으로 주변 티어 몬스터가 골고루 리스폰!
+    const spawnTier = isMine ? levelTier : (terr.tier || 1);
+    const maxBandTier = isMine ? Math.max(levelTier, Math.min(13, ownedTier)) : spawnTier;
     const isT1Tile = (terr.tier || 1) === 1 || spawnTier === 1;
     const baseCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
     // 수도 영지는 2배 + T1 영지는 초보자 사냥 원활화를 위해 몬스터 3배 리스폰 (일반 T1: 12마리 · 수도 T1: 24마리)
@@ -5489,15 +5494,19 @@ export function initMyWorld() {
     if (existing.length >= targetCount) return;
 
     // 레이드급 보스(isBoss: true — T10~T12 5종)는 일반 필드에 상시 스폰하지 않고 정시 월드 보스 레이드(12시·20시·22시)에만 출현!
-    // v0.350: 기존 몬스터 50% · v0.349 신규 몬스터 50% 섞어서 스폰 (T10~T12는 기존 T9 순찰대 + 신규 정예) — pickFieldMonsterKey
+    // v0.464: 유저 레벨 적정 티어 밴드([t-1, t, t+1] + 고레벨 정예)에서 영지 내 미출현 종을 우선 균등 스폰
     const b = terr.bounds || tileToBounds(terr.x, terr.y, terr.z || TILE_ZOOM);
     const cCenter = getCastleCenterOfTile(tileKey);
+    const tileExistingKeys = existing.map((em) => em.tplKey).filter(Boolean);
 
     for (let i = existing.length; i < targetCount; i++) {
-      // 🌍 바이옴(호수·강/공동묘지/아이슬란드 설원/몽골 사막/숲/화산) DB 출현 규칙 우선 적용
-      const biomePick = biomeSpawnApi?.pickForTerritory?.(terr, spawnTier);
-      const tplKey = biomePick ? biomePick.tplKey : pickFieldMonsterKey(spawnTier);
-      const tpl = biomePick ? biomePick.tpl : MONSTER_TEMPLATES[tplKey];
+      // 🌍 바이옴(호수·강/공동묘지/아이슬란드 설원/몽골 사막/숲/화산) DB 출현 규칙 (중복 편중 방지: 40% 확률로 바이옴 전용 적용)
+      const biomePick = (Math.random() < 0.4) ? biomeSpawnApi?.pickForTerritory?.(terr, spawnTier) : null;
+      const tplKey = (biomePick && !tileExistingKeys.includes(biomePick.tplKey))
+        ? biomePick.tplKey
+        : pickFieldMonsterKey(spawnTier, tileExistingKeys, maxBandTier);
+      const tpl = (biomePick && tplKey === biomePick.tplKey) ? biomePick.tpl : MONSTER_TEMPLATES[tplKey];
+      tileExistingKeys.push(tplKey);
       let pt = null;
       for (let tries = 0; tries < 45; tries++) {
         const cand = randomPointInTile(b, 0.05);
