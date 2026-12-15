@@ -35,6 +35,11 @@ function injectStyle() {
   #pcRoom .pc-npc:hover { filter: drop-shadow(0 0 16px rgba(250,204,21,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.7)); }
   @keyframes pcBreath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
   #pcRoom .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  /* 🎩 딜러: 배경과 3D 테이블 사이 층 — 허리 아래는 테이블 몸체에 가려짐 (원근 비율: 앞쪽 환전상 대비 약 0.8배) */
+  #pcRoom .pc-dealer { position: absolute; left: 46.5%; top: 45.3%; height: 21.6%; transform: translateX(-50%); transform-origin: 50% 100%; filter: brightness(0.86) saturate(0.95) drop-shadow(0 6px 10px rgba(0,0,0,0.6)); pointer-events: none; animation: pcDealerIdle 5s ease-in-out infinite; }
+  #pcRoom .pc-dealer.spin { animation: pcDealerSpin 1.3s ease-in-out 1; }
+  @keyframes pcDealerIdle { 0%,100% { transform: translateX(-50%) rotate(0deg) scaleY(1); } 50% { transform: translateX(-50%) rotate(-0.6deg) scaleY(1.008); } }
+  @keyframes pcDealerSpin { 0% { transform: translateX(-50%) rotate(0deg); } 35% { transform: translateX(-52%) rotate(-3.5deg) translateY(2%); } 100% { transform: translateX(-50%) rotate(0deg); } }
   #pcTable { position: absolute; left: 22%; top: 47%; width: 56%; height: 46%; cursor: pointer; }
   #pcTop { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: linear-gradient(180deg, rgba(10,6,2,0.85), rgba(10,6,2,0)); z-index: 3; flex-wrap: wrap; }
   #pcTop .pc-title { font-weight: 900; color: #fde68a; font-size: clamp(12px, 1.4vw, 17px); margin-right: auto; text-shadow: 0 2px 4px #000; }
@@ -99,10 +104,12 @@ export function initPirateCasino(ctx) {
   stage.innerHTML = `
     <div id="pcRoom">
       <img class="pc-bg" src="${IMG_ROOT}casino_bg.webp?v=0.515" alt="" draggable="false" />
+      <img class="pc-dealer" id="pcDealer" src="${IMG_ROOT}casino_dealer.webp?v=0.519" alt="딜러 루비" draggable="false" />
       <canvas id="pcTable" title="룰렛 테이블 (클릭해서 배팅)"></canvas>
       <img class="pc-npc" id="pcNpc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="환전상" draggable="false" title="환전상 (칩 구매·환전)" />
       <div class="pc-tag" style="left:76%;top:42%;">🪙 환전상 · 칩 구매/환전</div>
-      <div class="pc-tag" style="left:50%;top:60%;">🎡 해적 룰렛 (클릭)</div>
+      <div class="pc-tag" style="left:37%;top:63%;">🎡 해적 룰렛 (클릭)</div>
+      <div class="pc-tag" style="left:46.5%;top:46%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 루비</div>
       <div class="pc-vignette"></div>
       <div class="pc-result" id="pcResult"></div>
     </div>
@@ -457,6 +464,7 @@ export function initPirateCasino(ctx) {
     chips = Math.max(0, chips - total); renderTop();
     sfxWhoosh();
     say("베팅 마감합니다");
+    { const dl = $("pcDealer"); if (dl) { dl.classList.remove("spin"); void dl.offsetWidth; dl.classList.add("spin"); setTimeout(() => dl.classList.remove("spin"), 1400); } }
     const reopenBet = betEl.classList.contains("open");
     betEl.classList.remove("open"); // 휠이 보이도록 배팅판을 잠시 내림
     await animateSpin(Number(data.result));
