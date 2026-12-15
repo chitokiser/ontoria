@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.373";
+import { initRelayStadium } from "./relay-bet.js?v=0.492";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
@@ -14,13 +14,13 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
-import { initDragonLair } from "./dragon-lair.js?v=0.491";
+import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.488";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.492";
 import { initOceanNav } from "./ocean-nav.js?v=0.455";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
-import { initOceanEvents } from "./ocean-events.js?v=0.488";
-import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.488";
+import { initOceanEvents } from "./ocean-events.js?v=0.492";
+import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.492";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.489";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";

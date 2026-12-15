@@ -279,6 +279,10 @@ export function initOceanVoyage(ctx) {
   let cannonRangeCircle = null;
   let anchoredShipMarker = null;
   let lastCannonAt = 0;
+  let lastRetreatAt = 0;
+  let retreatSafeUntil = 0;
+  const RETREAT_COOLDOWN_MS = 15000;
+  const RETREAT_SAFE_MS = 6000;
   let pendingSeaTargetId = null;
   let activeHarborId = null;
   let hudBar = null;
@@ -550,6 +554,47 @@ export function initOceanVoyage(ctx) {
   }
 
   // ---------- 2. 출항 & 정박 & 하선 (범선은 절대 워프되지 않음!) ----------
+  // ⚓ 항구·범선·캐릭터 겹침 방지: 항구(중앙) 기준으로 범선은 수면 방향(~55m), 캐릭터는 반대편 육지 방향(~42m)에 배치
+  function computeHarborRespawnPoints(hb) {
+    if (!hb || !Number.isFinite(hb.lat) || !Number.isFinite(hb.lng)) return null;
+    const cosLat = Math.max(0.2, Math.cos((hb.lat * Math.PI) / 180));
+    const offsetByMeters = (angleRad, meters) => ({
+      lat: hb.lat + (Math.cos(angleRad) * meters) / 111320,
+      lng: hb.lng + (Math.sin(angleRad) * meters) / (111320 * cosLat)
+    });
+
+    let shipAngle = Math.PI / 2; // 기본: 동쪽(바다)
+    if (typeof isMap3dWaterAt === "function") {
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const cand = offsetByMeters(ang, 58);
+        if (isMap3dWaterAt(cand.lat, cand.lng) === true) {
+          shipAngle = ang;
+          break;
+        }
+      }
+    }
+    const shipPt = offsetByMeters(shipAngle, 58);
+
+    // 캐릭터는 항구 반대편(육지 우선) ~42m 지점에 배치하여 항구·범선 클릭 간섭 완전 제거
+    let playerAngle = shipAngle + Math.PI;
+    if (typeof isMap3dWaterAt === "function") {
+      const oppCand = offsetByMeters(playerAngle, 42);
+      if (isMap3dWaterAt(oppCand.lat, oppCand.lng) === true) {
+        for (let i = 0; i < 8; i++) {
+          const ang = playerAngle + (i * Math.PI) / 4;
+          const cand = offsetByMeters(ang, 42);
+          if (isMap3dWaterAt(cand.lat, cand.lng) !== true) {
+            playerAngle = ang;
+            break;
+          }
+        }
+      }
+    }
+    const playerPt = offsetByMeters(playerAngle, 42);
+    return { shipPt, playerPt };
+  }
+
   function renderAnchoredShipMarker() {
     const p = state.player;
     const os = p ? ensureOceanState(p) : null;
@@ -561,21 +606,32 @@ export function initOceanVoyage(ctx) {
       }
       return;
     }
+    // 기존에 항구와 정확히 겹쳐 정박된 범선이 있으면 자동으로 수면 쪽 정박 위치로 살짝 분리
+    const overlappingHarbor = (state.structures || []).find(
+      (s) => isMyHarbor(s) && Number.isFinite(s.lat) && Number.isFinite(s.lng) && distMeters(os.shipLat, os.shipLng, s.lat, s.lng) < 22
+    );
+    if (overlappingHarbor) {
+      const pts = computeHarborRespawnPoints(overlappingHarbor);
+      if (pts?.shipPt) {
+        os.shipLat = pts.shipPt.lat;
+        os.shipLng = pts.shipPt.lng;
+      }
+    }
     const stMeta = getShipStageMeta(os.shipLevel || 1);
     const shipUrl = getShipSpriteUrl("right", 0, os.shipLevel || 1);
     const icon = L.divIcon({
       className: "",
       html: `
         <div class="wm-marker" style="cursor:pointer;pointer-events:auto;">
-          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:${window.__mwIsShip3dActive?.() ? "0" : "0.95"};" alt="정박 중인 내 범선" />
-          <div class="wm-name-plate" style="border-color:${stMeta.trim};color:#fde047;background:rgba(7,20,38,0.92);">⚓ ${stMeta.icon} 내 범선 Lv.${os.shipLevel || 1} (클릭 승선)</div>
+          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;pointer-events:auto;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:${window.__mwIsShip3dActive?.() ? "0" : "0.95"};" alt="정박 중인 내 범선" />
+          <div class="wm-name-plate" style="pointer-events:auto;cursor:pointer;border-color:${stMeta.trim};color:#fde047;background:rgba(7,20,38,0.94);">⚓ ${stMeta.icon} 내 범선 Lv.${os.shipLevel || 1} (클릭 승선)</div>
         </div>
       `,
-      iconSize: [96, 78],
-      iconAnchor: [48, 54]
+      iconSize: [110, 82],
+      iconAnchor: [55, 56]
     });
     if (!anchoredShipMarker) {
-      anchoredShipMarker = L.marker([os.shipLat, os.shipLng], { icon, zIndexOffset: 650 }).addTo(map);
+      anchoredShipMarker = L.marker([os.shipLat, os.shipLng], { icon, zIndexOffset: 820 }).addTo(map);
       anchoredShipMarker.on("click", (ev) => {
         try { L.DomEvent.stopPropagation(ev); } catch (_) {}
         boardMyShip();
@@ -613,6 +669,7 @@ export function initOceanVoyage(ctx) {
   function applyShipDamage(dmg, sourceName = "", opts = {}) {
     const p = state.player;
     if (!p || !isSailing()) return { sunk: false, playerDmg: 0 };
+    if (Date.now() < retreatSafeUntil) return { sunk: false, playerDmg: 0 };
     const os = ensureOceanState(p);
     const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
     const st = calcShipStats(os.shipLevel, pStats, os);
@@ -651,10 +708,11 @@ export function initOceanVoyage(ctx) {
     pendingSeaTargetId = null;
     if (hb) {
       activeHarborId = hb.id;
-      os.shipLat = hb.lat;
-      os.shipLng = hb.lng;
-      state.pos.lat = hb.lat;
-      state.pos.lng = hb.lng;
+      const pts = computeHarborRespawnPoints(hb);
+      os.shipLat = pts ? pts.shipPt.lat : hb.lat;
+      os.shipLng = pts ? pts.shipPt.lng : hb.lng;
+      state.pos.lat = pts ? pts.playerPt.lat : hb.lat;
+      state.pos.lng = pts ? pts.playerPt.lng : hb.lng;
     } else {
       // 항구가 없으면 범선은 침몰 지점에 정박 상태로 남음
       os.shipLat = sinkLat;
@@ -678,7 +736,94 @@ export function initOceanVoyage(ctx) {
     saveLocal?.();
     syncProfileToSupabase?.();
   }
+  // 💨 해상 전투 긴급 후퇴 (어그로 해제 + 6초 이탈 보호 + 반대 방향 이탈 / HP 35% 이하 위급 시 항구 앞바다 긴급 귀환)
+  function retreatFromSeaCombat() {
+    const p = state.player;
+    if (!p || !isSailing()) return false;
+    const now = Date.now();
+    const remCd = Math.ceil((lastRetreatAt + RETREAT_COOLDOWN_MS - now) / 1000);
+    if (remCd > 0) {
+      showBanner?.(`💨 후퇴 재사용 대기 중입니다. (${remCd}초 남음)`, 1800);
+      return false;
+    }
+
+    const os = ensureOceanState(p);
+    const pStats = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+    const st = calcShipStats(os.shipLevel, pStats, os);
+    const cond = getShipCondition(os.shipHp, st.maxHp);
+
+    lastRetreatAt = now;
+    retreatSafeUntil = now + RETREAT_SAFE_MS;
+    pendingSeaTargetId = null;
+
+    // 주변 해양 몬스터/해적선 어그로·붙잡기 즉시 해제 + 9초간 재추격 방지
+    let nearestThreat = null;
+    let nearestD = Infinity;
+    for (const m of seaMobs.values()) {
+      if (m.dead) continue;
+      const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
+      if (d < 600) {
+        if (m.aggro && d < nearestD) { nearestD = d; nearestThreat = m; }
+        m.aggro = false;
+        m.grappleUntil = 0;
+        m.lungeUntil = 0;
+        m.retreatIgnoreUntil = now + 9000;
+      }
+    }
+
+    // 위급 상태(HP 35% 이하)이고 내 항구가 있으면 가장 가까운 내 항구 앞 안전한 수면으로 긴급 귀환!
+    const mineHarbors = (state.structures || []).filter(isMyHarbor).filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+    mineHarbors.sort((a, b) => distMeters(state.pos.lat, state.pos.lng, a.lat, a.lng) - distMeters(state.pos.lat, state.pos.lng, b.lat, b.lng));
+    const nearestHarbor = mineHarbors[0] || null;
+
+    if (cond.pct <= 35 && nearestHarbor) {
+      const pts = computeHarborRespawnPoints(nearestHarbor);
+      const safeLat = pts ? pts.shipPt.lat : nearestHarbor.lat;
+      const safeLng = pts ? pts.shipPt.lng : nearestHarbor.lng;
+      activeHarborId = nearestHarbor.id;
+      os.shipLat = safeLat;
+      os.shipLng = safeLng;
+      state.pos.lat = safeLat;
+      state.pos.lng = safeLng;
+      state.pos.targetLat = null;
+      state.pos.targetLng = null;
+      try { map.setView([safeLat, safeLng], Math.max(14, Math.min(16, map.getZoom())), { animate: true }); } catch (_) {}
+      spawnBurst?.(safeLat, safeLng, "#38bdf8", 120);
+      floatText?.(safeLat, safeLng, "⚓ 항구 긴급 후퇴!", "#7dd3fc");
+      showBanner?.("⚓ 선체 위급! 모든 적의 추격을 뿌리치고 가장 가까운 내 항구 앞바다로 긴급 후퇴했습니다! (6초간 피해 면제)", 4200, "ok");
+    } else {
+      // 일반 후퇴: 위협 반대 방향(또는 가장 가까운 항구 방향)으로 약 220m 자동 전속력 이탈
+      const cosLat = Math.max(0.2, Math.cos((state.pos.lat * Math.PI) / 180));
+      let escapeAngle = null;
+      if (nearestThreat) {
+        const dLat = state.pos.lat - nearestThreat.lat;
+        const dLng = (state.pos.lng - nearestThreat.lng) * cosLat;
+        escapeAngle = Math.atan2(dLng, dLat);
+      } else if (nearestHarbor) {
+        const dLat = nearestHarbor.lat - state.pos.lat;
+        const dLng = (nearestHarbor.lng - state.pos.lng) * cosLat;
+        escapeAngle = Math.atan2(dLng, dLat);
+      } else {
+        escapeAngle = Math.random() * Math.PI * 2;
+      }
+      const targetLat = state.pos.lat + (Math.cos(escapeAngle) * 220) / 111320;
+      const targetLng = state.pos.lng + (Math.sin(escapeAngle) * 220) / (111320 * cosLat);
+      state.pos.targetLat = targetLat;
+      state.pos.targetLng = targetLng;
+      spawnBurst?.(state.pos.lat, state.pos.lng, "#38bdf8", 95);
+      floatText?.(state.pos.lat, state.pos.lng, "💨 전투 이탈 후퇴!", "#7dd3fc");
+      showBanner?.("💨 전투 이탈 후퇴! 주변 적 어그로가 해제되고 6초간 반격 피해가 면제됩니다. (HP 35% 이하 시 항구 긴급 귀환)", 3800, "ok");
+    }
+
+    refreshPlayerMarker?.();
+    updateOceanHudBar();
+    saveLocal?.();
+    return true;
+  }
+
   window.__mwApplyShipDamage = (dmg, sourceName, opts) => applyShipDamage(dmg, sourceName, opts);
+  window.__mwIsShipRetreating = () => Date.now() < retreatSafeUntil;
+  window.__mwRetreatSeaCombat = retreatFromSeaCombat;
 
   function boardMyShip() {
     const p = state.player;
@@ -1073,6 +1218,7 @@ export function initOceanVoyage(ctx) {
     }
 
     const rangeM = Math.max(sk.radiusM || 35, st.rangeM);
+    retreatSafeUntil = 0; // 공격 시 후퇴 보호 즉시 해제
     let hits = 0;
     for (const m of seaMobs.values()) {
       if (m.dead) continue;
@@ -1117,6 +1263,7 @@ export function initOceanVoyage(ctx) {
     }
 
     lastCannonAt = now;
+    retreatSafeUntil = 0; // 공격 시 후퇴 보호 즉시 해제
     const isCrit = Math.random() < (pStats?.critChance || 0.18);
     const raw = st.atk * (isCrit ? 1.65 : 1.0);
     const dmg = Math.max(40, Math.round((raw - m.def * 0.4) * (0.92 + Math.random() * 0.16)));
@@ -1349,6 +1496,27 @@ export function initOceanVoyage(ctx) {
       document.body.appendChild(hudBar);
     }
     if (!os.sailing) {
+      // 정박 중인 내 범선 근처(220m 이내)라면 1클릭 재승선·조선소 퀵바 표시 (항구/캐릭터 클릭 겹침 없이 바로 탑승!)
+      const hasAnchored = Boolean(os.hasShip && Number.isFinite(Number(os.shipLat)) && Number.isFinite(Number(os.shipLng)) && Number.isFinite(state.pos?.lat));
+      const dShip = hasAnchored ? distMeters(state.pos.lat, state.pos.lng, Number(os.shipLat), Number(os.shipLng)) : Infinity;
+      if (hasAnchored && dShip <= 220) {
+        const pStatsOff = typeof calcPlayerStats === "function" ? calcPlayerStats() : null;
+        const stOff = calcShipStats(os.shipLevel, pStatsOff, os);
+        const condOff = getShipCondition(os.shipHp, stOff.maxHp);
+        hudBar.style.display = "flex";
+        hudBar.style.flexWrap = "wrap";
+        hudBar.style.justifyContent = "center";
+        hudBar.style.maxWidth = "calc(100vw - 16px)";
+        hudBar.innerHTML = `
+          <span style="font-weight:900;color:#fde047;">⚓ 정박 범선 Lv.${stOff.level}</span>
+          <span style="color:${condOff.color};">❤️${condOff.pct}%</span>
+          <button type="button" class="m-mini" id="ovHudQuickBoardBtn" style="min-height:30px;padding:0 11px;border-color:#facc15;background:rgba(202,138,4,0.28);color:#fef08a;font-weight:900;">⛵ 범선 타기</button>
+          <button type="button" class="m-mini" id="ovHudQuickShipyardBtn" style="min-height:30px;padding:0 9px;border-color:#38bdf8;color:#bae6fd;">⚓ 조선소</button>
+        `;
+        hudBar.querySelector("#ovHudQuickBoardBtn").onclick = () => boardMyShip();
+        hudBar.querySelector("#ovHudQuickShipyardBtn").onclick = () => openShipyardModal();
+        return;
+      }
       hudBar.style.display = "none";
       return;
     }
@@ -1357,9 +1525,15 @@ export function initOceanVoyage(ctx) {
     const cond = getShipCondition(os.shipHp, st.maxHp);
     const distKm = (getNearestHarborDistM(state.pos.lat, state.pos.lng) / 1000).toFixed(1);
     const cargoUsed = (os.cargo || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
-    const hasGreen = Date.now() < (state.player?.greenBuffUntil || 0);
+    const nowHud = Date.now();
+    const hasGreen = nowHud < (state.player?.greenBuffUntil || 0);
     const effSpeed = Math.round(st.speedMps * (hasGreen ? 1.8 : 1.0));
     const curMp = Math.round(Number(state.player?.mp || 0));
+    const retreatCdSec = Math.max(0, Math.ceil((lastRetreatAt + RETREAT_COOLDOWN_MS - nowHud) / 1000));
+    const isEmergencyHp = cond.pct <= 35;
+    const retreatLabel = retreatCdSec > 0
+      ? `💨 ${retreatCdSec}s`
+      : (isEmergencyHp ? "⚓ 긴급귀환" : "💨 후퇴");
     const isMobileNarrow = window.innerWidth <= 768;
     const prevMenuOpen = Boolean(hudBar.querySelector("#ovHudMenuTray")?.dataset?.open === "1");
     hudBar.style.display = "flex";
@@ -1374,6 +1548,7 @@ export function initOceanVoyage(ctx) {
       <span>🧭 <b style="color:#fde047;">${distKm}</b>/${st.maxRangeKm}km</span>
       ${cargoUsed > 0 ? `<span style="color:#fef08a;">📦${cargoUsed}/${st.cargoCap}</span>` : ""}
       <button type="button" class="m-mini" id="ovHudFireBtn" style="min-height:28px;padding:0 8px;border-color:#fb923c;color:#fed7aa;">💣 대포</button>
+      <button type="button" class="m-mini" id="ovHudRetreatBtn" ${retreatCdSec > 0 ? "disabled" : ""} style="min-height:28px;padding:0 8px;border-color:${isEmergencyHp ? "#f43f5e" : "#38bdf8"};background:${isEmergencyHp ? "rgba(190,18,60,0.35)" : "rgba(14,116,144,0.28)"};color:${isEmergencyHp ? "#fecdd3" : "#e0f2fe"};font-weight:900;" title="어그로 해제 + 6초 피해 면제 후퇴 (HP 35% 이하 시 항구 긴급 귀환)">${retreatLabel}</button>
       <button type="button" class="m-mini" id="ovHudDisembarkBtn" style="min-height:28px;padding:0 8px;border-color:#4ade80;color:#bbf7d0;">🏝️ 하선</button>
       ${isMobileNarrow ? `
         <div style="position:relative;display:inline-flex;">
@@ -1418,6 +1593,7 @@ export function initOceanVoyage(ctx) {
       if (window.__mwAttackWantedSeaTarget?.(1.0)) return;
       showBanner?.(`💣 사거리 ${st.rangeM}m 이내에 해양 몬스터·해적선·이벤트 보스가 없습니다.`, 2200);
     };
+    hudBar.querySelector("#ovHudRetreatBtn").onclick = () => { closeTray(); retreatFromSeaCombat(); };
     hudBar.querySelector("#ovHudDisembarkBtn").onclick = () => { closeTray(); attemptDisembark(); };
     hudBar.querySelector("#ovHudShipyardBtn").onclick = () => { closeTray(); openShipyardModal(); };
     hudBar.querySelector("#ovHudTradeBtn").onclick = () => { closeTray(); window.__mwOpenOceanTradeParts?.("trade"); };
@@ -1482,8 +1658,11 @@ export function initOceanVoyage(ctx) {
         updateOceanHudBar();
       }
     } else {
-      if (hudBar && hudBar.style.display !== "none") hudBar.style.display = "none";
       renderAnchoredShipMarker();
+      if (now - lastHudSyncAt > 1000) {
+        lastHudSyncAt = now;
+        updateOceanHudBar();
+      }
     }
 
     const curTk = Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng)
@@ -1516,8 +1695,9 @@ export function initOceanVoyage(ctx) {
     for (const m of seaMobs.values()) {
       if (m.dead) continue;
       if (m.frozenUntil && now < m.frozenUntil) continue;
+      if (m.retreatIgnoreUntil && now < m.retreatIgnoreUntil) continue;
       const d = distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng);
-      if (m.isPirateShip && d < 220) m.aggro = true;
+      if (m.isPirateShip && d < 220 && now >= retreatSafeUntil) m.aggro = true;
       if (m.aggro && d > 85 && d < 450) {
         const stepM = m.speedMps * dtSec;
         const ratio = Math.min(1, stepM / Math.max(1, d));
@@ -1525,7 +1705,7 @@ export function initOceanVoyage(ctx) {
         m.lng += (state.pos.lng - m.lng) * ratio;
         seaMarkers.get(m.id)?.setLatLng?.([m.lat, m.lng]);
       }
-      if (m.aggro && d <= (m.species === "whale" ? 145 : 120) && now - m.lastAtkAt > (m.species === "whale" ? 2000 : 2200)) {
+      if (m.aggro && now >= retreatSafeUntil && d <= (m.species === "whale" ? 145 : 120) && now - m.lastAtkAt > (m.species === "whale" ? 2000 : 2200)) {
         m.lastAtkAt = now;
         const dmg = Math.max(25, Math.round(m.atk - st.def * 0.45));
         const hitRes = applyShipDamage(dmg, m.name, { deferSink: true });
@@ -1560,6 +1740,7 @@ export function initOceanVoyage(ctx) {
     anchorShipBeforeWarp,
     attemptDisembark,
     applyShipDamage,
+    retreatFromSeaCombat,
     sinkShip,
     forceDisembark,
     isSailing,

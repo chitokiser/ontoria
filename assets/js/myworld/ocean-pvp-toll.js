@@ -314,8 +314,8 @@ export function initOceanPvpAndToll(ctx) {
     checkHarborTollsAndSupply(now);
     if (Number.isFinite(state.pos?.lat)) {
       refreshWantedNpcAround(state.pos.lat, state.pos.lng);
-      // 현상수배 NPC 반격 AI
-      if (wantedNpc) {
+      // 현상수배 NPC 반격 AI (후퇴 보호 중에는 반격 안 함)
+      if (wantedNpc && !window.__mwIsShipRetreating?.()) {
         const d = distMeters(state.pos.lat, state.pos.lng, wantedNpc.lat, wantedNpc.lng);
         if (d <= 150 && now - wantedNpc.lastAtkAt > 2500) {
           wantedNpc.lastAtkAt = now;

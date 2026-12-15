@@ -1756,7 +1756,7 @@ export function initRelayStadium(ctx) {
     const st = pickAlertStadium(tCur >= 0 && tCur < 8 ? cur : cur + 1);
     if (!st) return;
     if (!isSoccerHourSlot(cur) && tCur >= 0 && tCur < 8 && !alerted.has(`${cur}:start`)) { alerted.add(`${cur}:start`); showRaceAlert(st, cur, "start"); }
-    else if (!isSoccerHourSlot(cur + 1) && toNext <= 62 && toNext > 56 && !alerted.has(`${cur + 1}:close`)) { alerted.add(`${cur + 1}:close`); showRaceAlert(st, cur + 1, "close"); }
+    // v0.492: 출발 1분 전 "응원 마감 · 함성 타임" 전체 팝업 제거 (경기장 안 함성 응원판은 그대로)
     // v0.240: 이어달리기 시작·진행 중(95초)에는 경기장 내부 유저를 모두 관중석 밖으로 강제 이동
     if (!isSoccerHourSlot(cur) && tCur >= 0 && tCur < RACE_RUN_LOCK) {
       for (const s of active) {

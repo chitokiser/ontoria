@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.398";
-import { createDungeon3dSprites, getDungeon3dKind } from "./dungeon-3d-sprites.js?v=0.491";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.492";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -1466,7 +1466,8 @@ export function initDragonLair(ctx) {
 
   function update(dt, now) {
     tickCount++;
-    const speed = 265;
+    // v0.492: 걷기 애니메이션과 맞는 속도 (초록 물약 질주 시에만 빠르게)
+    const speed = moveAnimName() === "run" ? 235 : 150;
     const roomKey = getActiveRoomKey();
     let dx = 0, dy = 0;
     if (keysDown["w"] || keysDown["arrowup"]) dy -= 1;
@@ -1537,7 +1538,7 @@ export function initDragonLair(ctx) {
         m.moving = false;
         if (d <= 82 && now >= m.atkCd) {
           m.atkCd = now + (m.isBoss ? 1500 : 1800);
-          m.atkAnimUntil = now + 520;
+          m.atkAnimUntil = now + (getDungeon3dKind(m.q3dKey) ? 620 : 520);
           const dmg = Math.max(5, Math.round(m.atk - (st.def || 0) * 0.4));
           state.player.hp = Math.max(1, (state.player.hp || 100) - dmg);
           playerPos.hurtUntil = now + 280;
@@ -1851,15 +1852,28 @@ export function initDragonLair(ctx) {
       }
       // 🌋 필드와 같은 3D 용암 유령 모델 (준비 전이면 기존 2D 스프라이트)
       let fr3d = null;
+      let atkP = -1;
       if (kind3d) {
-        fr3d = sprites3d.frame(m.id, kind3d, now < m.atkAnimUntil ? "attack" : (m.moving ? "walk" : "idle"), now);
+        if (now < m.atkAnimUntil) atkP = Math.max(0, Math.min(1, 1 - (m.atkAnimUntil - now) / 620));
+        fr3d = sprites3d.frame(m.id, kind3d, atkP >= 0 ? "attack" : (m.moving ? "walk" : "idle"), now, atkP);
+        // 내리찍는 순간(55%) 대상 위치에 충격파 + 불티
+        if (atkP >= 0.55 && !m._smashFx) {
+          m._smashFx = true;
+          const tx = m.x + m.facing * 54, ty = m.y + 18;
+          fxRings.push({ x: tx, y: ty, r: 10, maxR: 70, color: "#fb923c", life: 0.4 });
+          for (let k = 0; k < 14; k++) particles.push({ x: tx, y: ty, vx: (Math.random() - 0.5) * 220, vy: -60 - Math.random() * 160, life: 0.6, sz: 2 + Math.random() * 2.5 });
+        }
+        if (atkP < 0) m._smashFx = false;
       }
       if (m.hitFlash > 0 && !m.dead) g.filter = "brightness(2.1) saturate(1.8)";
       else if (!m.dead && m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(249,115,22,0.85))";
 
       if (fr3d) {
-        const D = sz * 1.8;
-        g.drawImage(fr3d, -D / 2, sz * 0.36 - D * 0.81, D, D);
+        // 실제 움직임 기준 틀: 발이 그림자 위에 정확히 서고 팔·머리가 잘리지 않음
+        const H = sz * 1.2;
+        const D = H / SPRITE_HEIGHT_FRAC;
+        const lunge = atkP >= 0 ? Math.sin(Math.PI * Math.max(0, Math.min(1, (atkP - 0.3) / 0.45))) * 16 : 0;
+        g.drawImage(fr3d, -D / 2 + lunge, sz * 0.36 - SPRITE_FOOT_FRAC * D, D, D);
       } else if (fr?.complete && fr.naturalWidth > 0) {
         g.drawImage(fr, -sz / 2, -sz / 2, sz, sz);
       } else {

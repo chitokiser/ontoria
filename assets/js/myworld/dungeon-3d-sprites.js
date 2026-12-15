@@ -21,12 +21,17 @@ const MODELS = Object.freeze({
   lava: {
     url: "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475",
     yaw: 0.95,          // 오른쪽을 향한 3/4 자세 (2D에서 좌우 반전)
-    speed: { idle: 0.75, walk: 1.35, attack: 2.1 },
-    glow: 0xff6a1a
+    speed: { idle: 0.75, walk: 1.35, attack: 0.9 },
+    // 원본 클립은 대기(숨쉬기)뿐 → 공격은 Mixamo 뼈대를 직접 움직여 "두 팔 내리찍기"로 합성
+    smash: { rightArm: "mixamorigRightArm", leftArm: "mixamorigLeftArm", spine: "mixamorigSpine1", rSign: -1, lSign: 1 }
   }
 });
 
 const RT = 256;
+const FRAME_H = 1.62;                     // 카메라가 담는 높이 (모델 키 = 1)
+const FRAME_CY = FRAME_H / 2 - 0.1;       // 발이 화면 아래쪽 약 6% 지점에 오도록
+export const SPRITE_FOOT_FRAC = 0.94;     // 캔버스 위에서부터 발 위치 비율
+export const SPRITE_HEIGHT_FRAC = 1 / FRAME_H; // 캔버스 대비 모델 키 비율
 
 export function getDungeon3dKind(q3dKey) {
   return DUNGEON_3D_MAP[q3dKey] || null;
@@ -60,11 +65,12 @@ export function createDungeon3dSprites() {
         scene.add(key);
         // 아래에서 올라오는 용암 반사광
         underGlow = new THREE.PointLight(0xff6a1a, 3.2, 3.2, 1.4);
-        underGlow.position.set(0, -0.25, 0.4);
+        underGlow.position.set(0, 0.06, 0.55);
         scene.add(underGlow);
-        camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
-        camera.position.set(0, 0.62, 2.55);
-        camera.lookAt(0, 0.42, 0);
+        // 정사영 카메라: 키 1 모델 + 머리 위로 치켜든 팔(+0.4)까지 여유 있게, 발은 아래 6%
+        camera = new THREE.OrthographicCamera(-FRAME_H / 2, FRAME_H / 2, FRAME_H / 2, -FRAME_H / 2, 0.05, 20);
+        camera.position.set(0, FRAME_CY + 0.75, 4);
+        camera.lookAt(0, FRAME_CY, 0);
         holder = new THREE.Group();
         scene.add(holder);
       });
@@ -82,16 +88,30 @@ export function createDungeon3dSprites() {
     ensureLibs().then(() => {
       loader.load(spec.url, (gltf) => {
         const root = gltf.scene;
-        const box = new THREE.Box3().setFromObject(root);
+        // 실제 움직이는 자세 기준 크기(스키닝 반영) — 바인드 포즈 기준이면 몸통이 잘림
+        const box = new THREE.Box3();
+        const clip = (gltf.animations || [])[0];
+        const tmpMixer = clip ? new THREE.AnimationMixer(root) : null;
+        if (tmpMixer) tmpMixer.clipAction(clip).play();
+        for (let k = 0; k < (clip ? 10 : 1); k++) {
+          if (tmpMixer) tmpMixer.setTime((clip.duration * k) / 10);
+          root.updateMatrixWorld(true);
+          root.traverse((o) => {
+            if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
+            else if (o.isMesh) { box.expandByObject(o); }
+          });
+        }
+        if (tmpMixer) { tmpMixer.stopAllAction(); tmpMixer.uncacheRoot(root); }
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
         box.getCenter(center);
-        const sc = 1.0 / (Math.max(size.x, size.y, size.z) || 1);
+        const sc = 1.0 / (size.y || 1); // 키 = 1
         m.root = root;
         m.clips = gltf.animations || [];
         m.scale = sc;
         m.offset = new THREE.Vector3(-center.x * sc, -box.min.y * sc, -center.z * sc);
+        m.halfW = Math.max(size.x, size.z) * sc * 0.5;
         m.status = "ready";
       }, undefined, () => { m.status = "failed"; });
     }).catch(() => { m.status = "failed"; });
@@ -99,7 +119,17 @@ export function createDungeon3dSprites() {
   }
 
   // 몬스터 한 마리의 현재 3D 프레임(캔버스) — 아직 준비 전이면 null (2D 스프라이트로 대체)
-  function frame(monId, kind, anim, now) {
+  const easeIO = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  // 공격 진행도(0~1) → 두 팔 내리찍기 포즈 (예비 동작 0~0.42 · 내리찍기 0.42~0.6 · 회복)
+  function smashPose(p) {
+    let arms = 0, lean = 0;
+    if (p < 0.42) { const e = easeIO(p / 0.42); arms = 2.7 * e; lean = -0.22 * e; }
+    else if (p < 0.6) { const e = (p - 0.42) / 0.18; arms = 2.7 - 1.95 * e * e; lean = -0.22 + 0.72 * e; }
+    else { const e = easeIO((p - 0.6) / 0.4); arms = 0.75 * (1 - e); lean = 0.5 * (1 - e); }
+    return { arms, lean };
+  }
+
+  function frame(monId, kind, anim, now, atkProg = -1) {
     const m = ensureModel(kind);
     if (!m || m.status !== "ready" || !renderer) return null;
     const spec = MODELS[kind];
@@ -122,13 +152,26 @@ export function createDungeon3dSprites() {
       }
       const canvas = document.createElement("canvas");
       canvas.width = RT; canvas.height = RT;
-      e = { kind, pivot, mixer, action, canvas, ctx: canvas.getContext("2d"), lastAt: now, atkFlag: false };
+      const findBone = (name) => { let f = null; if (name) model.traverse((o) => { if (!f && o.isBone && o.name.replace(/[:_]\d+$/, "").replace(":", "") === name) f = o; }); return f; };
+      const sm = spec.smash || {};
+      const bones = { ra: findBone(sm.rightArm), la: findBone(sm.leftArm), sp: findBone(sm.spine) };
+      const rest = {};
+      for (const [k, b] of Object.entries(bones)) if (b) rest[k] = b.rotation.clone();
+      e = { kind, pivot, mixer, action, canvas, ctx: canvas.getContext("2d"), lastAt: now, bones, rest };
       ents.set(monId, e);
     }
     const dt = Math.min(0.1, Math.max(0, (now - e.lastAt) / 1000));
     e.lastAt = now;
     if (e.action) e.action.timeScale = spec.speed[anim] ?? spec.speed.idle;
+    // 애니메이션이 안 건드리는 뼈도 매 프레임 기준 자세로 되돌린 뒤 공격 포즈를 더함 (누적 방지)
+    for (const [k, b] of Object.entries(e.bones)) if (b && e.rest[k]) b.rotation.copy(e.rest[k]);
     e.mixer.update(dt);
+    if (atkProg >= 0 && atkProg <= 1 && spec.smash) {
+      const { arms, lean } = smashPose(atkProg);
+      if (e.bones.ra) e.bones.ra.rotation.z += spec.smash.rSign * arms;
+      if (e.bones.la) e.bones.la.rotation.z += spec.smash.lSign * arms;
+      if (e.bones.sp) e.bones.sp.rotation.x += lean;
+    }
     holder.clear();
     holder.add(e.pivot);
     underGlow.intensity = 2.6 + Math.sin(now * 0.004 + monId.length) * 0.6;

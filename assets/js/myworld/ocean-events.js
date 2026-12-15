@@ -288,8 +288,8 @@ export function initOceanEvents(ctx) {
       spawnBossForBucket(bucket, endsAt);
     }
 
-    // 보스 반격 AI (사거리 내 접근 시)
-    if (activeBoss && Number.isFinite(state.pos?.lat)) {
+    // 보스 반격 AI (사거리 내 접근 시 — 후퇴 보호 중에는 반격 안 함)
+    if (activeBoss && Number.isFinite(state.pos?.lat) && !window.__mwIsShipRetreating?.()) {
       const d = distMeters(state.pos.lat, state.pos.lng, activeBoss.lat, activeBoss.lng);
       if (d <= activeBoss.tpl.rangeM + 40 && now - activeBoss.lastAtkAt > 2600) {
         activeBoss.lastAtkAt = now;
