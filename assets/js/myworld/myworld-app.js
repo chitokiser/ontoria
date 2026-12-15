@@ -20,6 +20,7 @@ import { initOceanNav } from "./ocean-nav.js?v=0.442";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.442";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
+import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -2728,54 +2729,32 @@ export function initMyWorld() {
   }
 
   // ============================================================
-  // UI Helpers (Toast, Floating Damage, VFX, Screen Shake)
+  // UI Helpers (Single-Slot Global Notify Queue, Floating Damage, VFX, Screen Shake)
   // ============================================================
-  let bannerTimer = null;
-  let frontToastTimer = null;
-  function showFrontToast(msg, kind = "info", duration = 3800) {
-    const t = $("frontToast");
-    if (!t || !msg) return;
-    t.textContent = msg;
-    t.classList.remove("ok", "err", "show");
-    if (kind === "ok") t.classList.add("ok");
-    else if (kind === "err") t.classList.add("err");
-    void t.offsetWidth;
-    t.classList.add("show");
-    clearTimeout(frontToastTimer);
-    if (duration > 0) {
-      frontToastTimer = setTimeout(() => {
-        t.classList.remove("show");
-      }, duration);
-    }
+  const globalNotify = initGlobalNotify();
+
+  function showFrontToast(msg, kind = "info", duration = 3600) {
+    if (!msg) return;
+    globalNotify.push(msg, kind, duration);
   }
 
   function inferToastKind(msg) {
     const s = String(msg || "");
-    if (/[⛔⚠️❌🔒]/.test(s) || /(부족|실패|불가|없습니다|필요|파괴|거부|취소)/.test(s)) return "err";
-    if (/[✅🎉🎁💰💸👑🛒📢⬆️🔧]/.test(s) || /(완료|성공|획득|구매|수령|저장|장착|복용|탑승)/.test(s)) return "ok";
+    if (/[⛔❌]/.test(s) || /(연결 끊김|오류|실패|불가|거부|차단)/.test(s)) return "error";
+    if (/[⚠️🔒⏳]/.test(s) || /(부족|주의|경보|위험|필요|대기|없습니다)/.test(s)) return "warning";
+    if (/[✅🎉🎁💰💸👑🛒📢⬆️🔧🎆🏆]/.test(s) || /(완료|성공|획득|구매|수령|저장|장착|복용|탑승|점령|승선)/.test(s)) return "success";
     return "info";
   }
 
-  function showBanner(msg, duration = 4200, toastKind = null) {
-    const el = $("topBanner");
-    if (el) {
-      el.textContent = msg;
-      clearTimeout(bannerTimer);
-      if (duration > 0) {
-        bannerTimer = setTimeout(() => {
-          updateBannerDefault();
-        }, duration);
-      }
-    }
-    // 모달이 열려 있거나 명시적 성공/실패 알림이면 모든 모달 앞단(z-index: 99999)에 즉시 표시!
-    if (toastKind || document.querySelector(".modal-bg.open")) {
-      showFrontToast(msg, toastKind || inferToastKind(msg), Math.min(4800, Math.max(2600, duration)));
-    }
+  function showBanner(msg, duration = 3800, toastKind = null) {
+    if (!msg) return;
+    // 단일 슬롯 우선순위 큐 기반 통합 글로벌 알림 배너로 일원화 (중복·다중 스택 금지)
+    globalNotify.push(msg, toastKind || inferToastKind(msg), duration);
   }
 
   function notifyError(msg) {
     SFX.error();
-    showBanner(`⛔ ${msg}`, 4800, "err");
+    globalNotify.push(msg, "error", 4400);
   }
 
   function notifySpend(actionLabel, costGp, sfxKey = "buy") {

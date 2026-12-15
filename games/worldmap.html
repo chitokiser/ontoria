@@ -1326,8 +1326,8 @@
     .m-mini.eq { background: #10b981; border-color: #10b981; color: #04120c; }
     .m-mini:disabled { opacity: 0.4; cursor: default; }
     .m-btn {
-      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: none; cursor: pointer;
-      font-weight: 800; font-size: 0.88rem; margin-top: 6px; transition: transform 0.12s;
+      width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 11px; border: none; cursor: pointer;
+      font-weight: 800; font-size: 0.88rem; margin-top: 8px; transition: transform 0.12s;
     }
     .m-btn:active { transform: scale(0.97); }
     .m-btn.gold { background: linear-gradient(135deg, #facc15, #d97706); color: #050a14; }
@@ -1498,25 +1498,39 @@
         white-space: normal; text-align: center;
       }
 
-      /* 모달: 모바일 친화적 바텀시트 스타일 + 넉넉한 터치 영역 */
-      .modal-bg { align-items: flex-end; padding: 0; }
+      /* 모달: 모바일 세로·가로 모드에서 상단 핵심 HUD 및 하단 스킬바를 가리지 않도록 안전 여백·크기 제한 */
+      .modal-bg {
+        align-items: center;
+        padding: calc(64px + env(safe-area-inset-top)) 10px calc(74px + env(safe-area-inset-bottom));
+      }
       #gpsGateModal.modal-bg,
       #dupSessionModal.modal-bg,
       #deathModal.modal-bg { align-items: center; padding: 14px; }
       .modal-card {
-        max-width: 100%; border-radius: 20px 20px 0 0;
-        max-height: 82dvh; padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+        max-width: min(440px, calc(100vw - 20px)); border-radius: 16px;
+        max-height: min(74dvh, calc(100dvh - 144px)); padding: 14px 14px 16px;
         -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
       }
       #gpsGateModal .modal-card,
       #dupSessionModal .modal-card,
       #deathModal .modal-card { border-radius: 18px; max-width: 420px; padding: 16px; }
       .modal-card h3 { font-size: 1rem; margin-bottom: 8px; }
-      .gear-row { padding: 8px 9px; font-size: 0.78rem; gap: 6px; }
-      .m-mini { padding: 7px 11px; font-size: 0.75rem; min-height: 34px; }
-      .rpg-tab { padding: 8px 6px; font-size: 0.76rem; }
+      .gear-row { padding: 8px 9px; font-size: 0.78rem; gap: 8px; }
+      .m-btn { min-height: 46px; margin-top: 10px; }
+      .m-mini { padding: 8px 12px; font-size: 0.76rem; min-height: 40px; }
+      .rpg-tab { padding: 9px 6px; font-size: 0.76rem; min-height: 40px; }
       .dock-tabs button { padding: 8px 10px; font-size: 0.76rem; }
       .dock-menu { right: 48px !important; min-width: 176px; }
+    }
+    @media (max-height: 520px) {
+      .modal-bg {
+        align-items: center;
+        padding: calc(52px + env(safe-area-inset-top)) 12px calc(64px + env(safe-area-inset-bottom));
+      }
+      .modal-card {
+        max-width: min(480px, calc(100vw - 24px));
+        max-height: min(72dvh, calc(100dvh - 120px));
+      }
     }
 
     /* 🎯 첫 10분 가이드 카드 (v0.341 · v0.367 클릭 버그 수정) — 캐릭터 상태창 아래, JS가 top 값을 맞춤 */
@@ -1859,7 +1873,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.447</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.448</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2392,30 +2406,59 @@
         </div>
       </div>
       <div id="guideTabRules" class="info-box" style="display:none;">
-        <strong>1. 내 위치 1km × 1km 수도 &amp; 몬스터 등급 상승(AI 영지 함락):</strong> 처음 시작하면 내 실제 위치 중심 <strong>1km × 1km</strong>가 내 수도(영지)가 됩니다. <strong>더 높은 등급(티어 T2·T3…)의 몬스터를 만나고 더 큰 보상·장비를 얻으려면 주변 AI가 점령하고 있는 영지(성)를 함락</strong>해 내 영지 수를 늘려야 합니다!<br><br>
-        <strong>2. 인벤토리 보기 &amp; 바닥에 버리기 / 줍기 (F 키):</strong> 우측 <strong>⚔️ RPG → 🎒 장비/매각</strong> 탭에서 내 인벤토리(장비·물약·주문서)를 확인하고 장착·매각하거나 <strong>⬇️ 바닥에 버리기</strong>로 내려놓을 수 있습니다. 바닥 드롭은 <strong>F 키</strong> 또는 <strong>🖐️ 줍기</strong> 버튼으로 20m 안을 한 번에 줍습니다.<br><br>
-        <strong>3. 🐎 말 구매(12,000 골드) &amp; ⚡ 내 영지 워프:</strong> 골드를 <strong>12,000 골드 이상</strong> 모으면 <strong>🏪 상점</strong>에서 <strong>🐎 말고삐</strong>를 구매한 뒤, 하단 <strong>버프(탈것) → 🐎 말 타기</strong>로 빠르게 이동할 수 있습니다(분당 10 골드). 우측 <strong>🏰 영지 관리</strong> 목록에서 내 영지의 <strong>⚡ 워프</strong>를 누르면 즉시 순간이동합니다.<br><br>
-        <strong>4. 실시간 PvP · 2m 근접 검격 · 30m 타워 방어 · 2단계 수리:</strong> 칼 근접 사거리 <strong>2m</strong>, 활 <strong>30m</strong>, 타워 <strong>30m</strong>. 병기·타워는 1차 파손 시 <strong>🔧 수리</strong> 가능하며 <strong>Lv.1~10 업그레이드</strong>를 지원합니다.<br><br>
-        <strong>5. 돈나무 &amp; 무역항 · GPS 현장 2배 버프 · 🚶 도보 원정 모드:</strong> 돈나무(1,000 골드) 식재 시 기존 모든 돈나무 +50 골드 성장(최대 10,000 골드). 실제 GPS 영지에서는 공격력 <strong>×2</strong>, 하단 <strong>🚶 도보 원정</strong> 시 2km 걸으면 공·방 <strong>×4</strong> + 100m당 100 골드(일 최대 10,000 골드).<br><br>
-        <strong>6. 💎 마정석 → ONUT 토큰 교환 (안전 2단계):</strong> 게임을 <strong>완전히 종료</strong>한 뒤 <a href="https://onetoria.netlify.app/mypage.html#onutStoneBridgePanel" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;font-weight:700;">마이페이지 ↗</a>에서 <strong>1단계: 마정석 → ONUT 포인트(1:1, 지갑 불필요)</strong> 전환 후, <strong>2단계: ONUT 포인트 → ONUT 토큰 온체인 교환(수수료 3%, 게임 중에도 가능 · 웹3 지갑 필요)</strong>을 진행하세요.<br><br>
-        <strong>7. 🏦 ONUT 스테이킹 · 💬 커뮤니티 · 💵 ONUT → USDT 교환:</strong><br>
-        • <strong>ONUT 스테이킹(주간 USDT 배당 · DAO 투표권):</strong> <a href="https://onetoria.netlify.app/#onutStakePanel" target="_blank" rel="noopener" style="color:#fde047;text-decoration:underline;font-weight:700;">ONUT 스테이킹 바로가기 ↗</a><br>
-        • <strong>커뮤니티 &amp; DAO 참여:</strong> <a href="https://onetoria.netlify.app/#community" target="_blank" rel="noopener" style="color:#6ee7b7;text-decoration:underline;font-weight:700;">커뮤니티 게시판 ↗</a> · <a href="https://onetoria.netlify.app/#dao" target="_blank" rel="noopener" style="color:#c4b5fd;text-decoration:underline;font-weight:700;">DAO 거버넌스 ↗</a><br>
-        • <strong>ONUT → USDT 교환 (ONUT Bank):</strong> <a href="https://onetoria.netlify.app/#onut-bank" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;font-weight:700;">ONUT Bank USDT 교환 ↗</a><br><br>
-        <strong>8. ❄️ 프리즌 어비스 던전 &amp; 🚂 증기기관차 &amp; 🐉 드래곤:</strong> 아이슬란드 Henry5 영지의 <strong>프리즌 어비스</strong>에서 7장 카드를 모아 보스 포커·잭팟에 도전하고, 철도 노선의 <strong>복고풍 증기기관차</strong> 협동 파괴 시 마정석 100개를 노려보세요! 영지 10개 이상 영주는 🐉 드래곤 고삐(마정석 500개)로 시속 100km 비행·화염 브레스가 가능합니다.<br>
-        전체 개발 문서: <code>docs/MYWORLD_DEV_GUIDE.md</code> / SQL: <code>supabase/myworld_renewal.sql</code>
+        <div id="guideRulesStepBody" style="min-height:110px;"></div>
+        <button class="m-btn gold" id="guideRulesNextBtn" type="button" style="margin-top:10px;">다음 (1/4)</button>
       </div>
       <button class="m-btn gold" id="closeGuideBtn" type="button">확인</button>
     </div>
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.447";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.448";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.444";
     initMyWorld();
     initHelpChatbot();
     initTopTickerRotator();
+
+    // 📘 전체 규칙 탭: 모바일 단일 버튼 스텝 방식 (다음 1/4 → 완료)
+    (function initSteppedRulesGuide() {
+      const steps = [
+        `<strong>1/4 · 영지 정복 &amp; 사냥 기본</strong><br><br>• 내 위치 중심 <b>1km × 1km</b>가 내 수도(영지)입니다.<br>• 주변 <b>AI 영지(성)</b>를 함락할수록 더 높은 티어(T2~T12) 몬스터와 희귀 장비가 열립니다.<br>• 바닥 드롭은 <b>F 키</b> 또는 <b>줍기</b> 버튼으로 20m 안을 한 번에 줍습니다.`,
+        `<strong>2/4 · 탈것 · 워프 · 시설 경제</strong><br><br>• <b>12,000 골드</b>로 상점에서 <b>🐎 말고삐</b>를 사면 빠르게 이동할 수 있습니다.<br>• <b>🏰 영지 관리 → ⚡ 워프</b>로 내 영지에 즉시 순간이동합니다.<br>• 돈나무·금광·무역항으로 골드를 모으고, GPS 현장에서는 공격력 <b>×2</b> 버프가 적용됩니다.`,
+        `<strong>3/4 · 대양 범선 &amp; 요트 내비게이션</strong><br><br>• 바다 인접 영지에 <b>⚓ 항구</b>를 짓고 <b>💎 마정석 5,000개</b>로 대양 범선(계정당 1척)을 건조합니다.<br>• 우측 요트 레이더의 <b>순풍(초록 화살표)</b>을 타면 최대 +40% 가속, <b>Tab 키</b>로 대형 해도를 엽니다.<br>• 신규 섬에 하선해 AI 영지를 점령하고, 원거리 항구 무역으로 최대 3배 차익을 노려보세요.`,
+        `<strong>4/4 · 던전 &amp; ONUT 토큰 교환</strong><br><br>• <b>❄️ 프리즌 어비스(아이슬란드)</b> · <b>🌋 용의 둥지(브로모 화산)</b> 던전에 도전하세요.<br>• <b>💎 마정석 → ONUT 교환:</b> <a href="https://onetoria.netlify.app/mypage.html#onutStoneBridgePanel" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;font-weight:700;">마이페이지 ↗</a><br>• <b>🏦 ONUT 스테이킹 · USDT 교환:</b> <a href="https://onetoria.netlify.app/#onutStakePanel" target="_blank" rel="noopener" style="color:#fde047;text-decoration:underline;font-weight:700;">스테이킹 ↗</a> · <a href="https://onetoria.netlify.app/#onut-bank" target="_blank" rel="noopener" style="color:#6ee7b7;text-decoration:underline;font-weight:700;">ONUT Bank ↗</a>`
+      ];
+      let stepIdx = 0;
+      const bodyEl = document.getElementById("guideRulesStepBody");
+      const nextBtn = document.getElementById("guideRulesNextBtn");
+      const closeBtn = document.getElementById("closeGuideBtn");
+      const modal = document.getElementById("guideModal");
+      if (!bodyEl || !nextBtn) return;
+      const render = () => {
+        bodyEl.innerHTML = steps[stepIdx];
+        nextBtn.textContent = stepIdx < steps.length - 1 ? `다음 (${stepIdx + 1}/${steps.length})` : "확인 (완료)";
+      };
+      nextBtn.addEventListener("click", () => {
+        if (stepIdx < steps.length - 1) {
+          stepIdx += 1;
+          render();
+        } else {
+          stepIdx = 0;
+          render();
+          modal?.classList.remove("open");
+        }
+      });
+      // 규칙 탭 활성화 시 하단 확인 버튼 숨겨 버튼 1개 원칙 유지
+      document.querySelectorAll("[data-guide-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const isRules = tab.dataset.guideTab === "rules";
+          if (closeBtn) closeBtn.style.display = isRules ? "none" : "";
+          if (isRules) { stepIdx = 0; render(); }
+        });
+      });
+      render();
+    })();
   </script>
   <script>
     // 📱 모바일 모달 우상단 고정 ✕ 닫기 버튼 · 바깥 탭 닫기 · 휴대폰 뒤로가기(popstate) 모달 닫기 가드 (v0.183)
