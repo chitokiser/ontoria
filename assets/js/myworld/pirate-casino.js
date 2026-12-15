@@ -4,6 +4,8 @@
 //  - 3D 룰렛 테이블(Roulette Table by Dudzy · CC-BY-4.0): 휠 회전 + 공이 서버 결과 칸에 정확히 안착
 //  - 칩 잔액·결과·지급은 서버(myworld_casino_*)가 결정 — 브라우저는 연출만 담당
 
+import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.520";
+
 const IMG_ROOT = "../assets/images/worldmap/casino/";
 const ROULETTE_GLB = "/assets/models/myworld/roulette_table/roulette.glb?v=0.515";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
@@ -29,6 +31,18 @@ function injectStyle() {
   #pcStage { position: fixed; inset: 0; z-index: 9500; background: #050302; display: none; font-family: 'Noto Sans KR', sans-serif; color: #f8fafc; }
   #pcStage.open { display: block; }
   #pcRoom { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; }
+  #pcRoom2 { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; display: none; }
+  #pcStage.room-baccarat #pcRoom { display: none; }
+  #pcStage.room-baccarat #pcRoom2 { display: block; }
+  #pcRoom2 .pc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) brightness(0.92); }
+  #pcRoom2 .pc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }
+  #pcRoom2 .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  /* 🚪 방 사이 출구 (아치 입구 클릭 영역) */
+  .pc-exit { position: absolute; z-index: 1; cursor: pointer; border-radius: 46% 46% 10% 10%; background: radial-gradient(ellipse at 50% 60%, rgba(250,204,21,0.10), rgba(250,204,21,0) 70%); transition: background .2s, box-shadow .2s; animation: pcExitGlow 2.6s ease-in-out infinite; }
+  .pc-exit:hover { background: radial-gradient(ellipse at 50% 60%, rgba(250,204,21,0.32), rgba(250,204,21,0) 72%); box-shadow: inset 0 0 0 2px rgba(253,224,71,0.55); }
+  @keyframes pcExitGlow { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+  #pcFade { position: absolute; inset: 0; z-index: 8; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s ease; }
+  #pcFade.on { opacity: 1; pointer-events: auto; }
   #pcRoom .pc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) brightness(0.92); }
   #pcRoom .pc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }
   #pcRoom .pc-npc { position: absolute; left: 70%; bottom: 12%; height: 46%; cursor: pointer; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.7)); transition: filter .2s, transform .2s; transform-origin: 50% 100%; animation: pcBreath 4s ease-in-out infinite; }
@@ -86,6 +100,9 @@ export function initPirateCasino(ctx) {
   let lastBets = null;
   let chipVal = 10;
   let spinning = false;
+  let room = "roulette";     // "roulette" | "baccarat"
+  let bac = null;            // 바카라방 (pirate-baccarat.js)
+  let switching = false;
   // 손익 통계 (칩 단위) — 이번 입장 / 오늘 / 누적
   let sess = { spins: 0, bet: 0, won: 0, best: 0 };
   let hist = { todayBet: 0, todayWon: 0, allBet: 0, allWon: 0, allSpins: 0 };
@@ -105,27 +122,33 @@ export function initPirateCasino(ctx) {
     <div id="pcRoom">
       <img class="pc-bg" src="${IMG_ROOT}casino_bg.webp?v=0.515" alt="" draggable="false" />
       <img class="pc-dealer" id="pcDealer" src="${IMG_ROOT}casino_dealer.webp?v=0.519" alt="딜러 루비" draggable="false" />
+      <div class="pc-exit" id="pcToBac" style="left:33.4%;top:19%;width:10.2%;height:23.5%;" title="해적 깃발 아래 출구 → 바카라방"></div>
       <canvas id="pcTable" title="룰렛 테이블 (클릭해서 배팅)"></canvas>
       <img class="pc-npc" id="pcNpc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="환전상" draggable="false" title="환전상 (칩 구매·환전)" />
       <div class="pc-tag" style="left:76%;top:42%;">🪙 환전상 · 칩 구매/환전</div>
       <div class="pc-tag" style="left:37%;top:63%;">🎡 해적 룰렛 (클릭)</div>
+      <div class="pc-tag" style="left:38.5%;top:26%;">🚪 바카라방 (클릭)</div>
       <div class="pc-tag" style="left:46.5%;top:46%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 루비</div>
       <div class="pc-vignette"></div>
       <div class="pc-result" id="pcResult"></div>
     </div>
+    <div id="pcRoom2"></div>
+    <div id="pcFade"></div>
     <div id="pcTop">
-      <span class="pc-title">🏴‍☠️ 해적 카지노 · 망자의 금고</span>
+      <span class="pc-title" id="pcTitle">🏴‍☠️ 해적 카지노 · 망자의 금고</span>
       <span class="pc-pill">🪙 칩 <b id="pcChips">0</b></span>
       <span class="pc-pill">💰 골드 <b id="pcGold">0</b></span>
       <span class="pc-pill" id="pcNetPill" title="이번 입장 손익">📊 이번 입장 <b id="pcNet">0</b></span>
       <button class="pc-btn gray" id="pcMute" type="button" title="소리 켜기/끄기">🔊</button>
       <button class="pc-btn" id="pcOpenEx" type="button">🪙 환전</button>
       <button class="pc-btn green" id="pcOpenBet" type="button">🎡 룰렛</button>
+      <button class="pc-btn gray" id="pcSwitch" type="button">🃏 바카라방</button>
       <button class="pc-btn gray" id="pcExit" type="button">🚪 나가기</button>
     </div>
     <div class="pc-modal" id="pcEx">
       <div class="pc-card">
         <h3>🪙 환전상 "외눈 바르톨로"</h3>
+        <div style="font-size:11px;color:#a7f3d0;margin-bottom:4px;">🎡 룰렛방 · 🃏 바카라방 모두 같은 칩을 사용합니다.</div>
         <div style="font-size:12px;color:#cbd5e1;line-height:1.6;">"골드를 칩으로 바꿔 주지. <b>1칩 = ${CHIP_RATE}골드</b>, 수수료는 없어. 남은 칩은 언제든 다시 골드로 바꿔 가라고."</div>
         <div class="pc-row" style="justify-content:space-between;margin-top:8px;"><span class="pc-pill">💰 골드 <b id="pcExGold">0</b></span><span class="pc-pill">🪙 칩 <b id="pcExChips">0</b></span></div>
         <div style="font-weight:900;color:#fde68a;margin-top:10px;">칩 구매</div>
@@ -228,7 +251,9 @@ export function initPirateCasino(ctx) {
   function renderStats() {
     const sNet = sess.won - sess.bet, tNet = hist.todayWon - hist.todayBet, aNet = hist.allWon - hist.allBet;
     const net = $("pcNet");
-    if (net) { net.textContent = `${signed(sNet)}칩`; net.style.color = netColor(sNet); }
+    const bs = bac?.getSess() || { bet: 0, won: 0 };
+    const allNet = sNet + bs.won - bs.bet; // 룰렛 + 바카라 합산
+    if (net) { net.textContent = `${signed(allNet)}칩`; net.style.color = netColor(allNet); }
     const row = (label, bet, won) => {
       const n = won - bet;
       return `<span class="pc-pill" style="font-size:11.5px;">${label} 배팅 ${fmt(bet)} · 당첨 ${fmt(won)} · <b style="color:${netColor(n)};">${signed(n)}칩</b> <small style="color:#94a3b8;">(${signed(n * CHIP_RATE)}골드)</small></span>`;
@@ -236,26 +261,36 @@ export function initPirateCasino(ctx) {
     const st = $("pcStats");
     if (st) st.innerHTML = row("🎲 이번 입장", sess.bet, sess.won) + row("📅 오늘", hist.todayBet, hist.todayWon) + `<span class="pc-pill" style="font-size:11.5px;">🏆 최고 당첨 ${fmt(sess.best)}칩</span>`;
     const ex = $("pcExStats");
-    if (ex) ex.innerHTML = `<b style="color:#fde68a;">📊 나의 룰렛 손익</b><br/>
+    if (ex) ex.innerHTML = `<b style="color:#fde68a;">🎡 나의 룰렛 손익</b><br/>
       이번 입장: ${sess.spins}판 · 배팅 ${fmt(sess.bet)} · 당첨 ${fmt(sess.won)} → <b style="color:${netColor(sNet)};">${signed(sNet)}칩 (${signed(sNet * CHIP_RATE)}골드)</b><br/>
       오늘: 배팅 ${fmt(hist.todayBet)} · 당첨 ${fmt(hist.todayWon)} → <b style="color:${netColor(tNet)};">${signed(tNet)}칩 (${signed(tNet * CHIP_RATE)}골드)</b><br/>
-      누적(${fmt(hist.allSpins)}판): 배팅 ${fmt(hist.allBet)} · 당첨 ${fmt(hist.allWon)} → <b style="color:${netColor(aNet)};">${signed(aNet)}칩 (${signed(aNet * CHIP_RATE)}골드)</b>`;
+      누적(${fmt(hist.allSpins)}판): 배팅 ${fmt(hist.allBet)} · 당첨 ${fmt(hist.allWon)} → <b style="color:${netColor(aNet)};">${signed(aNet)}칩 (${signed(aNet * CHIP_RATE)}골드)</b>`
+      + (bac ? (() => {
+        const bs = bac.getSess(), bh = bac.getHist();
+        const n1 = bs.won - bs.bet, n2 = bh.todayWon - bh.todayBet, n3 = bh.allWon - bh.allBet;
+        return `<br/><b style="color:#fde68a;">🃏 나의 바카라 손익</b><br/>
+      이번 입장: ${bs.hands}판 → <b style="color:${netColor(n1)};">${signed(n1)}칩</b> · 오늘 → <b style="color:${netColor(n2)};">${signed(n2)}칩</b> · 누적(${fmt(bh.allHands)}판) → <b style="color:${netColor(n3)};">${signed(n3)}칩 (${signed(n3 * CHIP_RATE)}골드)</b>`;
+      })() : "");
   }
   async function loadHistoryStats() {
     const c = sb(); if (!c || !state.authenticated) return;
     try {
-      let q = c.from("myworld_casino_spins").select("total_bet,payout,created_at").order("created_at", { ascending: false }).limit(5000);
+      let q = c.from("myworld_casino_spins").select("total_bet,payout,created_at,game").order("created_at", { ascending: false }).limit(5000);
       if (state.userId) q = q.eq("user_id", state.userId);
       const { data, error } = await q;
       if (error || !Array.isArray(data)) return;
       const day = (d) => new Date(new Date(d).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10); // 서버 기준 UTC+7
       const today = day(Date.now());
-      hist = { todayBet: 0, todayWon: 0, allBet: 0, allWon: 0, allSpins: data.length };
+      hist = { todayBet: 0, todayWon: 0, allBet: 0, allWon: 0, allSpins: 0 };
+      const bh = { todayBet: 0, todayWon: 0, allBet: 0, allWon: 0, allHands: 0 };
       for (const r of data) {
         const b = Number(r.total_bet || 0), w = Number(r.payout || 0);
-        hist.allBet += b; hist.allWon += w;
-        if (day(r.created_at) === today) { hist.todayBet += b; hist.todayWon += w; }
+        const h = r.game === "baccarat" ? bh : hist;
+        if (r.game === "baccarat") bh.allHands += 1; else hist.allSpins += 1;
+        h.allBet += b; h.allWon += w;
+        if (day(r.created_at) === today) { h.todayBet += b; h.todayWon += w; }
       }
+      bac?.setHist(bh);
       renderStats();
     } catch (_) {}
   }
@@ -266,6 +301,7 @@ export function initPirateCasino(ctx) {
     $("pcExGold").textContent = fmt(state.gpBalance);
     $("pcExChips").textContent = fmt(chips);
     $("pcBetChips").textContent = fmt(chips);
+    bac?.refresh();
   }
 
   // ---------- 사운드 (Web Audio 합성 · 외부 파일 없음) ----------
@@ -380,12 +416,13 @@ export function initPirateCasino(ctx) {
     ambient = null;
   }
   // 딜러 음성 (브라우저 음성 합성 · 한국어)
-  function say(text) {
+  function say(text, female = false) {
     if (muted) return;
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ko-KR"; u.rate = 1.02; u.pitch = 0.82; u.volume = 0.9;
-      const v = (window.speechSynthesis.getVoices() || []).find((x) => /ko/i.test(x.lang) && /male|남/i.test(x.name)) || (window.speechSynthesis.getVoices() || []).find((x) => /ko/i.test(x.lang));
+      u.lang = "ko-KR"; u.rate = female ? 1.05 : 1.02; u.pitch = female ? 1.12 : 0.82; u.volume = 0.9;
+      const vs = window.speechSynthesis.getVoices() || [];
+      const v = (female ? vs.find((x) => /ko/i.test(x.lang) && /female|여|heami|sunhi|yuna|sora/i.test(x.name)) : vs.find((x) => /ko/i.test(x.lang) && /(^|[^e])male|남/i.test(x.name))) || vs.find((x) => /ko/i.test(x.lang));
       if (v) u.voice = v;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
@@ -400,8 +437,8 @@ export function initPirateCasino(ctx) {
     const e = data?.error || error?.message || "오류";
     return ({
       AUTH_REQUIRED: "로그인 후 이용할 수 있습니다.", NOT_ENOUGH_GOLD: `골드가 부족합니다. (필요 ${fmt(data?.need)}골드)`,
-      NOT_ENOUGH_CHIPS: "칩이 부족합니다.", INVALID_AMOUNT: "수량이 올바르지 않습니다.", BET_LIMIT: `1회 최대 배팅은 ${fmt(MAX_BET)}칩입니다.`,
-      TOO_FAST: "휠이 아직 돌고 있습니다. 잠시 후 다시!", PROFILE_MISSING: "캐릭터 정보가 없습니다."
+      NOT_ENOUGH_CHIPS: "칩이 부족합니다.", INVALID_BETS: "배팅이 올바르지 않습니다.", INVALID_AMOUNT: "수량이 올바르지 않습니다.", BET_LIMIT: `1회 최대 배팅은 ${fmt(MAX_BET)}칩입니다.`,
+      TOO_FAST: "아직 진행 중입니다. 잠시 후 다시!", PROFILE_MISSING: "캐릭터 정보가 없습니다."
     })[e] || e;
   }
   async function syncGoldFromServer(gold) {
@@ -416,6 +453,7 @@ export function initPirateCasino(ctx) {
     if (error || !data?.ok) { notifyError?.(rpcErr(error, data)); return false; }
     chips = Number(data.chips || 0);
     recent = Array.isArray(data.recent) ? data.recent.map(Number) : [];
+    bac?.setRoad(data.bacRecent);
     await syncGoldFromServer(data.goldBalance);
     renderTop(); renderHist(); renderBets();
     return true;
@@ -605,7 +643,7 @@ export function initPirateCasino(ctx) {
     rafId = requestAnimationFrame(loop);
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
     lastTs = ts;
-    if (!three3dReady) return;
+    if (!three3dReady || room !== "roulette") return;
     if (spinAnim) {
       const s = spinAnim;
       const u = Math.min(1, (ts - s.t0) / s.T);
@@ -662,11 +700,13 @@ export function initPirateCasino(ctx) {
     stage.classList.add("open");
     document.body.classList.add("pc-casino-open");
     sess = { spins: 0, bet: 0, won: 0, best: 0 };
+    bac?.resetSess();
+    setRoom("roulette", true);
     buildBoard(); renderTop(); renderHist(); renderBets();
     ambientStart();
     ping(196, 0.6, 0.05, "triangle"); ping(294, 0.6, 0.04, "triangle", 0.12);
     loadHistoryStats();
-    showBanner?.("🏴‍☠️ 해적 카지노에 입장했습니다! 환전상에게 칩을 사서 룰렛을 즐기세요.", 3800, "ok");
+    showBanner?.("🏴‍☠️ 해적 카지노에 입장했습니다! 환전상에게 칩을 사서 룰렛을 즐기세요. 해적 깃발 아래 출구로 가면 바카라방이 있습니다.", 4200, "ok");
     await init3d();
     resize();
     if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
@@ -674,15 +714,21 @@ export function initPirateCasino(ctx) {
   }
   function close() {
     if (spinning) return notifyError?.("휠이 멈출 때까지 기다리세요!");
+    if (bac?.isBusy()) return notifyError?.("카드 딜이 끝날 때까지 기다리세요!");
     active = false;
     stage.classList.remove("open");
     betEl.classList.remove("open");
+    bac?.hideBet();
     $("pcEx").classList.remove("open");
     document.body.classList.remove("pc-casino-open");
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     ambientStop(); rollStop();
     try { window.speechSynthesis?.cancel(); } catch (_) {}
-    if (sess.spins > 0) showBanner?.(`📊 이번 입장 결과: ${sess.spins}판 · 배팅 ${fmt(sess.bet)} · 당첨 ${fmt(sess.won)} → ${signed(sess.won - sess.bet)}칩 (${signed((sess.won - sess.bet) * CHIP_RATE)}골드)`, 5200, sess.won >= sess.bet ? "ok" : null);
+    const bs = bac?.getSess() || { hands: 0, bet: 0, won: 0 };
+    if (sess.spins > 0 || bs.hands > 0) {
+      const tb = sess.bet + bs.bet, tw = sess.won + bs.won;
+      showBanner?.(`📊 이번 입장 결과: 룰렛 ${sess.spins}판 · 바카라 ${bs.hands}판 · 배팅 ${fmt(tb)} · 당첨 ${fmt(tw)} → ${signed(tw - tb)}칩 (${signed((tw - tb) * CHIP_RATE)}골드)`, 5200, tw >= tb ? "ok" : null);
+    }
     if (chips > 0) showBanner?.(`🪙 남은 칩 ${fmt(chips)}개는 보관됩니다. 다음에 환전상에게서 골드로 바꿀 수 있어요.`, 3800);
   }
 
@@ -699,7 +745,9 @@ export function initPirateCasino(ctx) {
   $("pcCashAll").addEventListener("click", () => cashout(null));
   const openBet = () => { betEl.classList.add("open"); renderBets(); };
   $("pcTable").addEventListener("click", openBet);
-  $("pcOpenBet").addEventListener("click", openBet);
+  $("pcOpenBet").addEventListener("click", () => (room === "baccarat" ? bac?.openBet() : openBet()));
+  $("pcToBac").addEventListener("click", () => goRoom("baccarat"));
+  $("pcSwitch").addEventListener("click", () => goRoom(room === "roulette" ? "baccarat" : "roulette"));
   $("pcBetClose").addEventListener("click", () => betEl.classList.remove("open"));
   $("pcExit").addEventListener("click", close);
   $("pcClear").addEventListener("click", () => { if (!spinning) { bets = new Map(); renderBets(); } });
@@ -726,7 +774,49 @@ export function initPirateCasino(ctx) {
     syncMute();
   });
   syncMute();
-  window.addEventListener("keydown", (e) => { if (active && e.key === "Escape") { if ($("pcEx").classList.contains("open")) $("pcEx").classList.remove("open"); else close(); } });
+  window.addEventListener("keydown", (e) => { if (active && e.key === "Escape") { if ($("pcEx").classList.contains("open")) $("pcEx").classList.remove("open"); else if (bac?.isBetOpen()) bac.hideBet(); else if (betEl.classList.contains("open")) betEl.classList.remove("open"); else close(); } });
+
+  // ---------- 🃏 2번 방: 바카라 (같은 칩 사용) ----------
+  bac = createBaccaratRoom({
+    roomEl: $("pcRoom2"), IMG_ROOT, fmt, signed, netColor, CHIP_RATE, MAX_BET, notifyError,
+    sb, rpcErr,
+    getChips: () => chips,
+    setChips: (n) => { chips = Math.max(0, Number(n) || 0); },
+    renderTop: () => renderTop(),
+    isActive: () => active,
+    room: () => room,
+    onExit: () => goRoom("roulette"),
+    snd: { burst, ping, tone, sfxChip, sfxCoins, say }
+  });
+  function setRoom(name, instant = false) {
+    room = name;
+    stage.classList.toggle("room-baccarat", name === "baccarat");
+    $("pcTitle").textContent = name === "baccarat" ? "🏴‍☠️ 해적 카지노 · 선장의 밀실 (바카라)" : "🏴‍☠️ 해적 카지노 · 망자의 금고";
+    $("pcOpenBet").textContent = name === "baccarat" ? "🃏 바카라" : "🎡 룰렛";
+    $("pcSwitch").textContent = name === "baccarat" ? "🎡 룰렛방" : "🃏 바카라방";
+    if (name === "roulette" && !instant) resize();
+  }
+  async function goRoom(name) {
+    if (!active || switching || room === name) return;
+    if (spinning) return notifyError?.("휠이 멈출 때까지 기다리세요!");
+    if (bac?.isBusy()) return notifyError?.("카드 딜이 끝날 때까지 기다리세요!");
+    switching = true;
+    betEl.classList.remove("open"); bac?.hideBet(); $("pcEx").classList.remove("open");
+    const fade = $("pcFade");
+    fade.classList.add("on");
+    // 🔊 돌계단 발소리 + 문 삐걱
+    [0, 0.22, 0.44, 0.66].forEach((t, i) => burst(180 + i * 15, 1.4, 0.11, 0.22, t, "lowpass"));
+    ping(210, 0.5, 0.025, "sawtooth", 0.1, 160);
+    await new Promise((r) => setTimeout(r, 480));
+    setRoom(name);
+    await new Promise((r) => setTimeout(r, 120));
+    fade.classList.remove("on");
+    switching = false;
+    if (name === "baccarat") {
+      say("선장의 밀실에 오신 걸 환영합니다", true);
+      showBanner?.("🃏 선장의 밀실 — 바카라 테이블을 눌러 배팅하세요. 룰렛방에서 바꾼 칩을 그대로 씁니다.", 3600, "ok");
+    }
+  }
 
   // ---------- 지도: 해골 동굴 입구 표식 ----------
   let caveMarker = null;
