@@ -370,6 +370,7 @@ export const MONSTER_TEMPLATES = {
   },
   abyss_jelly: {
     tier: 8, name: "T8 심연 해파리", hp: 191000, atk: 3490, def: 1680, exp: 1630, gold: 1290, gp: 160, size: 60,
+    seaOnly: true,
     path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_jelly/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
@@ -480,7 +481,7 @@ export const TIER_MONSTERS = {
   5:  ["forgotten_dead", "bugbear", "zombie_walker", "wraith_knight", "lizard_guard", "venom_spider"],
   6:  ["pirate2", "orc2", "bull_brute", "storm_raven", "frost_wisp"],
   7:  ["thief_king", "cursed_miner", "zombie_miner", "lava_golem", "gargoyle", "bog_toad_king"],
-  8:  ["ogre", "orc3", "black_knight", "fire_wyvern", "abyss_jelly"],
+  8:  ["ogre", "orc3", "black_knight", "fire_wyvern"],
   9:  ["troll_warrior", "troll", "troll_brute", "troll_giant", "ancient_colossus", "hellhound", "void_sorcerer"],
   10: ["troll_warlord", "terraclash", "storm_giant", "bone_drake", "iron_scorpion"],
   11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
@@ -515,7 +516,7 @@ export function getCastleLevelMonsterTier(castleLevel) {
 
 export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = null) {
   const t = Math.min(13, Math.max(1, Math.round(Number(tier) || 1)));
-  const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss);
+  const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss && !MONSTER_TEMPLATES[k].seaOnly);
 
   // 레벨 적정 중심 티어(t)를 기준으로 주변 티어([t-1, t, t+1])를 골고루 혼합해 단조로운 단일 몹 리스폰 방지
   const capTier = Math.min(13, Math.max(t, Number(maxAllowedTier) || (t + 1)));

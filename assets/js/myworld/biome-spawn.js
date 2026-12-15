@@ -219,7 +219,8 @@ export function initBiomeSpawn(ctx) {
     const biomeCode = detectTileBiome(terr, onAsyncDetected);
     if (biomeCode === "URBAN" || biomeCode === "COASTAL") return null;
     const pool = (rulesByBiome.get(biomeCode) || []).filter((r) => {
-      return MONSTER_TEMPLATES?.[r.monster_key]
+      const tpl = MONSTER_TEMPLATES?.[r.monster_key];
+      return tpl && !tpl.seaOnly
         && spawnTier >= Number(r.min_tier || 1)
         && spawnTier <= Number(r.max_tier || 12);
     });

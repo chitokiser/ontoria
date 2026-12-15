@@ -51,6 +51,12 @@ export const OCEAN_MOB_SPECIES = {
     img: `${OCEAN_CONFIG.OCEAN_IMG_ROOT}pirate_ship.svg`,
     hpMult: 1.10, atkMult: 1.18, defMult: 1.00, speedMps: 30, isPirateShip: true,
     rareMat: "pirateDoubloon", rareMatName: "🏴‍☠️ 해적 금화주화"
+  },
+  abyss_jelly: {
+    id: "abyss_jelly", name: "심연 해파리", env: "깊은 바다",
+    img: "../assets/images/worldmap/monsters/q3d/abyss_jelly/idle_000.png",
+    hpMult: 0.95, atkMult: 1.08, defMult: 0.96, speedMps: 20,
+    rareMat: "krakenTentacle", rareMatName: "🐙 크라켄 촉수"
   }
 };
 
@@ -732,7 +738,7 @@ export function initOceanVoyage(ctx) {
     }
     if (!rec.allow) return;
 
-    const speciesKeys = ["kraken", "whale", "pirate_ship"];
+    const speciesKeys = ["kraken", "whale", "pirate_ship", "abyss_jelly"];
     for (let i = existingCount; i < OCEAN_CONFIG.SEA_MOB_MAX_PER_TILE; i++) {
       const spKey = speciesKeys[Math.floor(Math.random() * speciesKeys.length)];
       const sp = OCEAN_MOB_SPECIES[spKey];
