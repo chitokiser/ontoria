@@ -22,6 +22,7 @@ const DUNGEON_3D_MAP = Object.freeze({
   storm_giant: "storm_giant",
   solus_knight: "solus_knight",
   alkonost_claw: "alkonost_claw",
+  ice_golem: "ice_golem",
   ice_elemental: "ice_elemental",
   treasure_chest: "treasure_chest"
 });
@@ -72,6 +73,12 @@ const MODELS = Object.freeze({
     fitMax: true,
     targetSize: 1.16,
     speed: { idle: 0.85, walk: 1.35, attack: 1.9 }
+  },
+  ice_golem: {
+    url: "/assets/models/myworld/ice_golem/ice_golem.glb?v=0.496",
+    yaw: 0.72,
+    targetSize: 1.06,
+    speed: { idle: 0.8, walk: 1.3, attack: 1.9 }
   },
   ice_elemental: {
     url: "/assets/models/myworld/ice_elemental/ice_elemental.glb?v=0.495",
