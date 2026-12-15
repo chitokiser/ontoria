@@ -6,7 +6,7 @@ import { initRelayStadium } from "./relay-bet.js?v=0.373";
 import { initWeatherFx } from "./weather-fx.js?v=0.296";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
-import { initAutoPlay } from "./auto-play.js?v=0.347";
+import { initAutoPlay } from "./auto-play.js?v=0.486";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.422";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
@@ -22,10 +22,10 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.482";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.482";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.484";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.488";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
-import { initSteamTrainEvent } from "./steam-train.js?v=0.483";
-import { initMainStationEvent } from "./main-station-event.js?v=0.483";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
+import { initMainStationEvent } from "./main-station-event.js?v=0.487";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,

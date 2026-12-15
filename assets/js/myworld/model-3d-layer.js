@@ -32,7 +32,11 @@ export function initModel3dLayer(ctx) {
   let THREE = null;
   let SkeletonUtils = null;
   let shipProto = null;
-  let pliosaurProto = null;
+  let pliosaurSourceScene = null;
+  let pliosaurNormScale = 1;
+  let pliosaurNormOffset = null;
+  let pliosaurNormHeight = 0.22;
+  let pliosaurRotateY = 0;
   let pirateProto = null;
   let pistosaurSourceScene = null;
   let pistosaurClips = [];
@@ -67,6 +71,9 @@ export function initModel3dLayer(ctx) {
   let br52Clips = [];
   let br52NormScale = 1;
   let br52NormOffset = null;
+  let br52Chimney = null;           // 굴뚝 위치 (정규화 좌표)
+  let br52Headlamp = null;          // 전조등 위치
+  let br52MetersPerUnit = 24;       // 정규화 1단위 = 몇 m
   let lavaSourceScene = null;
   let lavaClips = [];
   let lavaNormScale = 1;
@@ -304,9 +311,22 @@ export function initModel3dLayer(ctx) {
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] ship_t.glb load failed:", e));
 
-      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb (바닥 y=0 정렬 → 머리/몸통이 수면 위에 확실히 노출)
+      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb (SkinnedMesh 93개 — SkeletonUtils.clone 필수!)
       loader.load(PLIOSAUR_GLB_URL, (gltf) => {
-        pliosaurProto = normalizeModel(gltf.scene, 0.0);
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+        const sc = 1.25 / maxDim;
+        pliosaurNormScale = sc;
+        pliosaurNormHeight = Math.max(0.18, size.y * sc);
+        pliosaurNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc, -center.z * sc);
+        pliosaurRotateY = size.x > size.z * 1.15 ? Math.PI / 2 : 0;
+        pliosaurSourceScene = root;
         pliosaurReady = true;
         document.querySelectorAll(".ov-whale-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
@@ -460,8 +480,13 @@ export function initModel3dLayer(ctx) {
       }, undefined, (e) => console.warn("[model-3d-layer] catapult.glb load failed:", e));
 
       // 11) 🚂 월드맵 증기기관차 BR52 (BR52 Steam Locomotive Animation by Ryan.Qin · CC-BY-4.0 · 1.16MB · 바퀴/피스톤 애니메이션)
+      //  v0.487: 모델에 딸린 전시용 선로 받침(track_lambert1)을 제거 → 지도 위 갈색 사각판 사라짐 · 크기도 기관차 기준으로 정규화
       loader.load(BR52_LOCO_GLB_URL, (gltf) => {
         const root = gltf.scene;
+        const strip = [];
+        root.traverse((o) => { if (o.isMesh && /^track_/i.test(o.name || "")) strip.push(o); });
+        for (const o of strip) o.parent?.remove(o);
+        root.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(root);
         const size = new THREE.Vector3();
         box.getSize(size);
@@ -470,14 +495,26 @@ export function initModel3dLayer(ctx) {
         const center = new THREE.Vector3();
         box.getCenter(center);
         br52NormScale = sc;
+        br52MetersPerUnit = maxDim / 1.25; // 모델 단위 = 미터 (BR52+텐더 ≈ 30m)
         br52NormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.14, -center.z * sc);
+        // 굴뚝(보일러 앞쪽 상단)과 전조등(앞면) 위치 — 기관차 앞이 +Z
+        br52Chimney = new THREE.Vector3(
+          0,
+          box.max.y * sc + br52NormOffset.y - 0.01,
+          (box.max.z - size.z * 0.11) * sc + br52NormOffset.z
+        );
+        br52Headlamp = new THREE.Vector3(
+          0,
+          (box.min.y + size.y * 0.62) * sc + br52NormOffset.y,
+          box.max.z * sc + br52NormOffset.z + 0.01
+        );
         br52SourceScene = root;
         br52Clips = gltf.animations || [];
         br52Ready = true;
         if (!document.getElementById("mwTrain3dHideStyle")) {
           const st = document.createElement("style");
           st.id = "mwTrain3dHideStyle";
-          st.textContent = ".st-loco-img { opacity: 0 !important; }";
+          st.textContent = ".st-loco-img { opacity: 0 !important; } .st-train-wrap .st-steam-cloud, .st-train-wrap .st-rot-box { display: none !important; }";
           document.head.appendChild(st);
         }
         startRenderLoop();
@@ -829,18 +866,30 @@ export function initModel3dLayer(ctx) {
     const tilt = new THREE.Group();
     tilt.rotation.x = 0.56;
     const spinner = new THREE.Group();
-    const model = pliosaurProto.clone(true);
+    const model = new THREE.Group();
+    const cloned = SkeletonUtils.clone(pliosaurSourceScene);
+    cloned.scale.setScalar(pliosaurNormScale);
+    cloned.position.copy(pliosaurNormOffset);
+    if (pliosaurRotateY) cloned.rotation.y = pliosaurRotateY;
+    model.add(cloned);
 
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    model.traverse((obj) => {
-      if (obj.isMesh && obj.material) {
-        const cloneMat = (m) => {
-          const cm = m.clone();
-          cm.clippingPlanes = [clipPlane];
-          cm.clipShadows = true;
-          return cm;
-        };
-        obj.material = Array.isArray(obj.material) ? obj.material.map(cloneMat) : cloneMat(obj.material);
+    cloned.traverse((obj) => {
+      if (obj.isSkinnedMesh || obj.isMesh) {
+        obj.frustumCulled = false;
+        if (obj.material) {
+          const cloneMat = (m) => {
+            const cm = m.clone();
+            cm.clippingPlanes = [clipPlane];
+            cm.clipShadows = true;
+            cm.depthWrite = true;
+            if (cm.transparent) cm.alphaTest = Math.max(cm.alphaTest || 0, 0.05);
+            if (cm.metalness !== undefined) cm.metalness = Math.min(0.28, cm.metalness);
+            if (cm.roughness !== undefined) cm.roughness = Math.max(0.45, cm.roughness);
+            return cm;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(cloneMat) : cloneMat(obj.material);
+        }
       }
     });
 
@@ -879,70 +928,195 @@ export function initModel3dLayer(ctx) {
   }
 
   // 🚃 낭만 빈티지 증기열차 연결 객차 생성 (오리엔트 특급 감성: 버건디/에메랄드 차체 + 황금 띠 + 따뜻한 호박빛 창문 조명 + 후미 랜턴)
-  function createVintageCoachMesh(carIdx) {
+  // 🚃 v0.487 낭만 오리엔트 특급 객차 (실제 BR52 질감과 어울리는 남색·와인색 칠 + 금 장식선 + 호박색 창 불빛)
+  //  - 길이 0.86 단위 = 약 20m (holder 스케일이 실제 미터 기준으로 맞춰짐)
+  //  - 차체 측면에만 창문 판을 붙여 "관통 막대"처럼 보이던 문제 해결 · 지붕 채광창 · 연결 통로 · 대차 바퀴(회전)
+  let _coachTexCache = null;
+  function getCoachTextures() {
+    if (_coachTexCache) return _coachTexCache;
+    const mk = (w, h, draw) => {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      draw(c.getContext("2d"), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    };
+    // 측면 창문 띠: 따뜻한 호박빛 창 + 커튼 + 창틀 (emissive map 으로도 사용)
+    const windows = mk(512, 64, (g, w, h) => {
+      g.fillStyle = "#1a1410";
+      g.fillRect(0, 0, w, h);
+      const n = 7;
+      const cw = w / n;
+      for (let i = 0; i < n; i++) {
+        const x = i * cw + cw * 0.14, ww = cw * 0.72;
+        const gr = g.createLinearGradient(0, 8, 0, h - 8);
+        gr.addColorStop(0, "#ffe7a3");
+        gr.addColorStop(1, "#f59e0b");
+        g.fillStyle = gr;
+        g.beginPath();
+        g.roundRect(x, 8, ww, h - 16, [10, 10, 3, 3]);
+        g.fill();
+        // 반쯤 걷힌 와인색 커튼
+        g.fillStyle = "rgba(127,29,29,0.85)";
+        g.fillRect(x, 8, ww * 0.18, h - 16);
+        g.fillRect(x + ww * 0.82, 8, ww * 0.18, h - 16);
+        g.fillStyle = "rgba(255,255,255,0.25)";
+        g.fillRect(x + ww * 0.22, 12, ww * 0.08, h - 26);
+      }
+    });
+    const glow = mk(64, 64, (g) => {
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(255,240,200,1)");
+      gr.addColorStop(0.3, "rgba(255,200,110,0.55)");
+      gr.addColorStop(1, "rgba(255,180,80,0)");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+    });
+    const shadow = mk(64, 64, (g) => {
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(0,0,0,0.55)");
+      gr.addColorStop(0.6, "rgba(0,0,0,0.25)");
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+    });
+    const smoke = mk(128, 128, (g) => {
+      for (let k = 0; k < 7; k++) {
+        const x = 64 + (Math.random() - 0.5) * 34, y = 64 + (Math.random() - 0.5) * 34, r = 30 + Math.random() * 24;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, "rgba(236,232,226,0.55)");
+        gr.addColorStop(0.6, "rgba(200,196,190,0.22)");
+        gr.addColorStop(1, "rgba(180,176,170,0)");
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 128, 128);
+      }
+    });
+    _coachTexCache = { windows, glow, shadow, smoke };
+    return _coachTexCache;
+  }
+
+  function createGroundShadow(len, wid) {
+    const tex = getCoachTextures().shadow;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(wid, len),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.renderOrder = -1;
+    return m;
+  }
+
+  function createVintageCoachMesh(carIdx, totalCars = 5) {
+    const tex = getCoachTextures();
     const g = new THREE.Group();
-    const isEmerald = carIdx % 2 === 0;
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: isEmerald ? 0x14532d : 0x7f1d1d, metalness: 0.35, roughness: 0.45
+    const isDining = carIdx === 2;
+    const isLast = carIdx === totalCars - 1;
+    const bodyColor = isDining ? 0x5b1220 : 0x13213f;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.25, roughness: 0.38 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xe9dcc0, metalness: 0.05, roughness: 0.6 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.85, roughness: 0.28, emissive: 0x5a3a0a, emissiveIntensity: 0.35 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: 0.3, roughness: 0.7 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.55 });
+    const winMat = new THREE.MeshStandardMaterial({
+      map: tex.windows, emissiveMap: tex.windows, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: 0.3
     });
-    const trimGold = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b, metalness: 0.78, roughness: 0.25, emissive: 0x78350f, emissiveIntensity: 0.22
-    });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.55 });
-    const chassisMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.5 });
-    const winGlow = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.65, roughness: 0.15
-    });
 
-    // 하부 섀시 & 바퀴 대차
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.94), chassisMat);
-    chassis.position.y = -0.08;
-    g.add(chassis);
+    const L = 0.9, W = 0.145, H = 0.15, baseY = -0.075;
 
-    // 앞·뒤 철제 연결 커플러
-    const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 1.14), chassisMat);
-    coupler.position.y = -0.08;
-    g.add(coupler);
+    // 바닥 그림자
+    const sh = createGroundShadow(L * 1.12, W * 2.4);
+    sh.position.y = baseY - 0.09;
+    g.add(sh);
 
-    // 빈티지 객차 차체
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.24, 0.86), bodyMat);
-    body.position.y = 0.06;
-    g.add(body);
+    // 차체 (하부 남색/와인색 · 상부 크림색 창문 띠)
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(W, H * 0.5, L), bodyMat);
+    lower.position.y = baseY + H * 0.25;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(W, H * 0.5, L), isDining ? bodyMat : creamMat);
+    upper.position.y = baseY + H * 0.75;
+    g.add(lower, upper);
 
-    // 황금 장식 띠 (상·하)
-    const bandTop = new THREE.Mesh(new THREE.BoxGeometry(0.312, 0.022, 0.87), trimGold);
-    bandTop.position.y = 0.16;
-    const bandBot = new THREE.Mesh(new THREE.BoxGeometry(0.312, 0.022, 0.87), trimGold);
-    bandBot.position.y = -0.02;
-    g.add(bandTop, bandBot);
-
-    // 둥근 아치형 지붕
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.88, 10, 1, false, 0, Math.PI), roofMat);
-    roof.rotation.z = Math.PI / 2;
-    roof.rotation.y = Math.PI / 2;
-    roof.scale.set(1, 0.45, 1);
-    roof.position.y = 0.18;
-    g.add(roof);
-
-    // 양측 따뜻한 호박빛 객실 창문 4칸 (낭만 야간 조명!)
-    for (let wi = 0; wi < 4; wi++) {
-      const wz = -0.285 + wi * 0.19;
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.316, 0.095, 0.12), winGlow);
-      win.position.set(0, 0.08, wz);
+    // 측면 창문 판 (양쪽에 얇게 · 관통 없음)
+    for (const side of [-1, 1]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.9, H * 0.36), winMat);
+      win.position.set(side * (W / 2 + 0.001), baseY + H * 0.72, 0);
+      win.rotation.y = side * Math.PI / 2;
       g.add(win);
+      // 금 장식선 (창 위·아래)
+      for (const yy of [baseY + H * 0.52, baseY + H * 0.93]) {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.008, L * 0.96), goldMat);
+        line.position.set(side * (W / 2 + 0.003), yy, 0);
+        g.add(line);
+      }
     }
 
-    // 마지막 전망 객차(4번) 후미 황금 랜턴
-    if (carIdx === 4) {
-      const lantern = new THREE.Mesh(
-        new THREE.SphereGeometry(0.042, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xfde047 })
-      );
-      lantern.position.set(0, 0.08, -0.46);
-      g.add(lantern);
+    // 둥근 지붕 + 채광창(클리어스토리)
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(W * 0.56, W * 0.56, L * 1.01, 16, 1, false, -Math.PI / 2, Math.PI), roofMat);
+    roof.rotation.x = Math.PI / 2;
+    roof.scale.set(1, 1, 0.42);
+    roof.position.y = baseY + H;
+    g.add(roof);
+    const clere = new THREE.Mesh(new THREE.BoxGeometry(W * 0.42, 0.03, L * 0.78), roofMat);
+    clere.position.y = baseY + H + W * 0.21;
+    g.add(clere);
+    for (const side of [-1, 1]) {
+      const cw = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.74, 0.018), new THREE.MeshBasicMaterial({ color: 0xffd58a }));
+      cw.position.set(side * (W * 0.21 + 0.001), baseY + H + W * 0.21, 0);
+      cw.rotation.y = side * Math.PI / 2;
+      g.add(cw);
     }
 
-    g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    // 하부 프레임 · 연결 통로(주름막) · 버퍼
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W * 0.9, 0.035, L * 0.98), ironMat);
+    frame.position.y = baseY - 0.02;
+    g.add(frame);
+    for (const z of [-1, 1]) {
+      const bellows = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, H * 0.9, 0.05), ironMat);
+      bellows.position.set(0, baseY + H * 0.48, z * (L / 2 + 0.022));
+      g.add(bellows);
+    }
+
+    // 대차 2개 × 차축 2개 (바퀴는 주행 시 회전)
+    const wheels = [];
+    const wheelGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.016, 14);
+    for (const bz of [-L * 0.33, L * 0.33]) {
+      const bogie = new THREE.Mesh(new THREE.BoxGeometry(W * 0.86, 0.03, 0.2), ironMat);
+      bogie.position.set(0, baseY - 0.04, bz);
+      g.add(bogie);
+      for (const az of [-0.06, 0.06]) {
+        for (const side of [-1, 1]) {
+          const wh = new THREE.Mesh(wheelGeo, ironMat);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(side * W * 0.44, baseY - 0.05, bz + az);
+          g.add(wh);
+          wheels.push(wh);
+        }
+      }
+    }
+
+    // 문 옆 놋쇠 랜턴 (따뜻한 불빛)
+    for (const z of [-L * 0.47, L * 0.47]) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glow, color: 0xffd08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      s.scale.set(0.07, 0.07, 1);
+      s.position.set(W * 0.55, baseY + H * 0.95, z);
+      g.add(s);
+    }
+
+    // 마지막 전망 객차: 놋쇠 난간 + 붉은 후미등
+    if (isLast) {
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(W * 0.42, 0.006, 6, 18, Math.PI), goldMat);
+      rail.position.set(0, baseY + H * 0.55, -L / 2 - 0.05);
+      g.add(rail);
+      const tail = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glow, color: 0xff3b3b, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      tail.scale.set(0.1, 0.1, 1);
+      tail.position.set(0, baseY + H * 0.4, -L / 2 - 0.06);
+      tail.userData.isTailLamp = true;
+      g.add(tail);
+    }
+
+    g.userData.wheels = wheels;
+    g.traverse((o) => { if (o.isMesh || o.isSprite) o.frustumCulled = false; });
     return g;
   }
 
@@ -1410,8 +1584,8 @@ export function initModel3dLayer(ctx) {
       }
     }
 
-    // 3) 🐋 3D 플리오사우루스(대왕고래): 평소 머리만 수면 위 노출 → 교전 시 솟아올라 돌진 반격!
-    if (pliosaurReady && pliosaurProto && map) {
+    // 3) 🐋 3D 플리오사우루스(대왕고래): 평소 상반신·머리 수면 위 노출 → 교전 시 전신 솟아올라 돌진 반격!
+    if (pliosaurReady && pliosaurSourceScene && SkeletonUtils && map) {
       const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
       const activeWhaleIds = new Set();
       for (const m of mobs) {
@@ -1463,14 +1637,14 @@ export function initModel3dLayer(ctx) {
         const baseX = pt.x - w / 2 + dirX * lungeFrac * 36;
         const baseY = h / 2 - pt.y + 4 - dirY * lungeFrac * 36;
 
-        // 모델 배치: 평소 머리만 수면 위 노출(약간 잠김), 교전·돌진 시 100% 수면 위로 솟구쳐 범선 덮침!
+        // 모델 배치: 평소 수면 위로 머리·등이 뚜렷하게 노출, 교전·돌진 시 100% 수면 위로 솟구쳐 범선 덮침!
         const bob = Math.sin(nowSec * 2.2 + (m.tier || 1)) * 3.5;
-        const holderY = baseY - mobPx * 0.14 * (1 - ent.emerge) + lungeFrac * 18 + bob;
+        const holderY = baseY - mobPx * 0.05 * (1 - ent.emerge) + lungeFrac * 18 + bob;
         ent.holder.position.set(baseX, holderY, 14);
         ent.holder.scale.setScalar(mobPx);
 
-        // 수면 클리핑: 평소(emerge=0)에는 아래 몸통만 살짝 가려 머리/목이 확실히 보이고, 교전(emerge>0.2) 시 클리핑 완전 해제(전신 노출)!
-        const clipCutY = ent.emerge > 0.25 ? (holderY - mobPx * 2.5) : (baseY - mobPx * 0.04);
+        // 수면 클리핑: 평소(emerge=0)에는 하단 32%만 수면 아래로 가려 머리·등·지느러미가 확실히 보이고, 교전(emerge>0.25) 시 클리핑 완전 해제(전신 노출)!
+        const clipCutY = ent.emerge > 0.25 ? (holderY - mobPx * 2.5) : (holderY + mobPx * pliosaurNormHeight * 0.32);
         ent.clipPlane.constant = -clipCutY;
 
         ent.model.rotation.x = -0.35 * (1 - ent.emerge) + 0.28 * lungeFrac;
@@ -2507,13 +2681,18 @@ export function initModel3dLayer(ctx) {
       }
     }
 
-    // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 낭만 빈티지 객차 4량 편성 (실제 철로 곡선 & 메인역 정차 연동!)
+    // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 오리엔트 특급 객차 편성 (v0.487)
+    //  - 실제 미터 기준 크기: 차량 간격(26·22m)과 차체 길이가 맞아 겹치거나 벌어지지 않음 (저줌에서는 최소 크기 보장)
+    //  - 굴뚝 증기는 부드러운 연기 뭉치(스프라이트)가 피어올라 진행 반대 방향으로 흩날림 · 정차 중엔 느긋하게 곧게
+    //  - 따뜻한 전조등 · 객차 창 불빛 · 바퀴 회전 · 바닥 그림자
     if (br52Ready && br52SourceScene && SkeletonUtils && map) {
-      // 메인역 정차 특급열차가 활성화되어 있으면 최우선 표시 (메인역은 실제 OSM 철도 타일 위이므로 로컬 열차에 가려지지 않도록 방지)
+      // 메인역 정차 특급열차가 활성화되어 있으면 최우선 표시
       const trState = window.__mwGetMainStationTrainState?.() || window.__mwGetSteamTrainState?.();
       const activeCarIdxs = new Set();
       if (trState && trState.active && Array.isArray(trState.cars)) {
-        const trainPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
+        const fallbackPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
+        const totalCars = trState.cars.length;
+        const moving = !trState.stopped;
         for (const car of trState.cars) {
           activeCarIdxs.add(car.idx);
           let ent = trainCarGroups.get(car.idx);
@@ -2522,7 +2701,7 @@ export function initModel3dLayer(ctx) {
             const tilt = new THREE.Group();
             tilt.rotation.x = 0.56;
             const spinner = new THREE.Group();
-            let mixer = null, action = null, steamPts = null;
+            let mixer = null, action = null, puffs = null, coach = null;
 
             if (car.isLoco) {
               const model = SkeletonUtils.clone(br52SourceScene);
@@ -2531,95 +2710,133 @@ export function initModel3dLayer(ctx) {
               model.traverse((obj) => { if (obj.isSkinnedMesh || obj.isMesh) obj.frustumCulled = false; });
               spinner.add(model);
 
+              const sh = createGroundShadow(1.3, 0.3);
+              sh.position.y = -0.135;
+              spinner.add(sh);
+
               mixer = new THREE.AnimationMixer(model);
               const clip = br52Clips[0] || null;
               if (clip) {
                 action = mixer.clipAction(clip);
                 action.setLoop(THREE.LoopRepeat, Infinity);
-                action.timeScale = 1.8;
                 action.play();
               }
 
-              // 💨 굴뚝에서 피어오르는 3D 하얀 증기 연기 파티클!
-              const count = 28;
-              const positions = new Float32Array(count * 3);
-              const seeds = new Float32Array(count * 3);
-              for (let i = 0; i < count; i++) {
-                seeds[i * 3] = (Math.random() - 0.5) * 0.08;
-                seeds[i * 3 + 1] = Math.random();
-                seeds[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
+              // 💨 굴뚝 연기 뭉치 (스프라이트 풀)
+              const smokeTex = getCoachTextures().smoke;
+              puffs = [];
+              for (let i = 0; i < 18; i++) {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0xe7e5e4, transparent: true, opacity: 0, depthWrite: false }));
+                sp.frustumCulled = false;
+                sp.userData = { age: 99, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0.1, s1: 0.4, rot: Math.random() * Math.PI };
+                spinner.add(sp);
+                puffs.push(sp);
               }
-              const sGeo = new THREE.BufferGeometry();
-              sGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-              const sMat = new THREE.PointsMaterial({
-                color: 0xf8fafc, size: 11, transparent: true, opacity: 0.72, depthWrite: false
-              });
-              steamPts = new THREE.Points(sGeo, sMat);
-              steamPts.userData = { seeds, count };
-              spinner.add(steamPts);
 
-              // 🔦 따뜻한 황금 전조등 불빛 글로우
-              const lamp = new THREE.Mesh(
-                new THREE.ConeGeometry(0.14, 0.55, 12, 1, true),
-                new THREE.MeshBasicMaterial({
-                  color: 0xfef08a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
-                })
+              // 🔦 따뜻한 전조등 (발광 + 은은한 빛줄기)
+              const glowTex = getCoachTextures().glow;
+              const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+              lampGlow.scale.set(0.16, 0.16, 1);
+              lampGlow.position.copy(br52Headlamp);
+              spinner.add(lampGlow);
+              const beam = new THREE.Mesh(
+                new THREE.ConeGeometry(0.16, 0.6, 16, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
               );
-              lamp.rotation.x = -Math.PI / 2;
-              lamp.position.set(0, 0.10, 0.85);
-              spinner.add(lamp);
+              beam.rotation.x = -Math.PI / 2;
+              beam.position.set(br52Headlamp.x, br52Headlamp.y - 0.02, br52Headlamp.z + 0.3);
+              spinner.add(beam);
             } else {
-              spinner.add(createVintageCoachMesh(car.idx));
+              coach = createVintageCoachMesh(car.idx, totalCars);
+              spinner.add(coach);
             }
 
             tilt.add(spinner);
             holder.add(tilt);
             scene.add(holder);
-            ent = { holder, tilt, spinner, mixer, action, steamPts, isLoco: car.isLoco };
+            ent = { holder, tilt, spinner, mixer, action, puffs, coach, isLoco: car.isLoco, emitAcc: 0, headingRad: null };
             trainCarGroups.set(car.idx, ent);
           }
 
           const pt = map.latLngToContainerPoint([car.lat, car.lng]);
-          if (!pt || pt.x < -180 || pt.y < -180 || pt.x > w + 180 || pt.y > h + 180) {
+          if (!pt || pt.x < -220 || pt.y < -220 || pt.x > w + 220 || pt.y > h + 220) {
             ent.holder.visible = false;
             continue;
           }
           ent.holder.visible = true;
           anyVisible = true;
 
-          // 실제 철로 곡선 방향(aheadLat/aheadLng)으로 차체 정렬!
+          // 실제 철로 곡선 방향(aheadLat/aheadLng, 4m 앞)으로 차체 정렬 + 미터→픽셀 환산
           const ptAhead = map.latLngToContainerPoint([car.aheadLat, car.aheadLng]);
           let headingRad = 0;
-          if (ptAhead && Math.hypot(ptAhead.x - pt.x, ptAhead.y - pt.y) > 0.2) {
+          let pxPerM = 0;
+          const aheadPx = ptAhead ? Math.hypot(ptAhead.x - pt.x, ptAhead.y - pt.y) : 0;
+          if (aheadPx > 0.2) {
             headingRad = Math.atan2(ptAhead.x - pt.x, ptAhead.y - pt.y);
+            pxPerM = aheadPx / 4;
           } else {
             headingRad = ((90 - (car.angleDeg || 0)) * Math.PI) / 180;
           }
+          if (ent.headingRad == null) ent.headingRad = headingRad;
+          let dh = headingRad - ent.headingRad;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          ent.headingRad += dh * Math.min(1, dtSec * 10);
 
+          // 기관차(텐더 포함, 모델 단위=미터) · 객차 ≈ 20.5m — 저줌에서는 최소 크기 보장
+          const realScale = pxPerM > 0 ? pxPerM * (car.isLoco ? br52MetersPerUnit : 21 / 0.9) : 0;
+          const minScale = fallbackPx * (car.isLoco ? 0.62 : 0.6);
           ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 6, 18 - car.idx * 0.2);
-          ent.holder.scale.setScalar(car.isLoco ? trainPx * 1.10 : trainPx * 0.92);
-          ent.spinner.rotation.y = headingRad;
+          ent.holder.scale.setScalar(Math.max(minScale, realScale));
+          ent.spinner.rotation.y = ent.headingRad;
 
-          if (ent.action) {
-            ent.action.timeScale = trState.stopped ? 0.0 : 1.85;
-          }
+          if (ent.action) ent.action.timeScale = moving ? 1.85 : 0.0;
           ent.mixer?.update(dtSec);
 
-          // 💨 굴뚝 증기 연기 상승 + 뒤로 흩날림 업데이트
-          if (ent.steamPts) {
-            const posAttr = ent.steamPts.geometry.attributes.position;
-            const { seeds, count } = ent.steamPts.userData;
-            const steamSpeed = trState.stopped ? 0.25 : 0.72;
-            for (let i = 0; i < count; i++) {
-              const prog = (seeds[i * 3 + 1] + nowSec * steamSpeed) % 1;
-              posAttr.setXYZ(
-                i,
-                seeds[i * 3] * (1 + prog * 3.2),
-                0.34 + prog * 0.75,
-                0.34 - prog * (trState.stopped ? 0.15 : 0.95) + seeds[i * 3 + 2] * (1 + prog * 2.5)
-              );
+          if (ent.coach && moving) {
+            for (const wh of ent.coach.userData.wheels || []) wh.rotation.x += dtSec * 14;
+          }
+          if (ent.coach) {
+            ent.coach.traverse((o) => {
+              if (o.userData?.isTailLamp) o.material.opacity = 0.65 + 0.35 * Math.sin(nowSec * 3.2);
+            });
+          }
+
+          // 💨 연기 뭉치 방출 & 갱신 (진행 중: 빠르게 뿜고 뒤로 흩날림 · 정차: 느긋하게 곧게)
+          if (ent.puffs) {
+            ent.emitAcc += dtSec * (moving ? 9 : 2.2);
+            while (ent.emitAcc >= 1) {
+              ent.emitAcc -= 1;
+              const p = ent.puffs.find((s) => s.userData.age >= s.userData.life);
+              if (!p) break;
+              const u = p.userData;
+              u.age = 0;
+              u.life = moving ? 1.3 + Math.random() * 0.6 : 2.4 + Math.random() * 1.0;
+              u.x = br52Chimney.x + (Math.random() - 0.5) * 0.02;
+              u.y = br52Chimney.y;
+              u.z = br52Chimney.z;
+              u.vx = (Math.random() - 0.5) * 0.06;
+              u.vy = moving ? 0.32 + Math.random() * 0.12 : 0.16 + Math.random() * 0.06;
+              u.vz = moving ? -(0.55 + Math.random() * 0.3) : (Math.random() - 0.5) * 0.03;
+              u.s0 = 0.08 + Math.random() * 0.03;
+              u.s1 = moving ? 0.42 + Math.random() * 0.2 : 0.3 + Math.random() * 0.12;
+              u.rot = Math.random() * Math.PI * 2;
             }
-            posAttr.needsUpdate = true;
+            for (const p of ent.puffs) {
+              const u = p.userData;
+              if (u.age >= u.life) { p.material.opacity = 0; continue; }
+              u.age += dtSec;
+              const f = Math.min(1, u.age / u.life);
+              u.vy *= Math.pow(0.6, dtSec);
+              u.vz *= Math.pow(0.7, dtSec);
+              u.x += u.vx * dtSec; u.y += u.vy * dtSec; u.z += u.vz * dtSec;
+              p.position.set(u.x, u.y, u.z);
+              const s = u.s0 + (u.s1 - u.s0) * (1 - Math.pow(1 - f, 2));
+              p.scale.set(s, s, 1);
+              p.material.rotation = u.rot + f * 0.8;
+              p.material.opacity = Math.min(1, f * 6) * (1 - f) * 0.85;
+              p.material.color.setRGB(0.93 - f * 0.12, 0.92 - f * 0.12, 0.9 - f * 0.12);
+            }
           }
         }
       }
@@ -3284,7 +3501,7 @@ export function initModel3dLayer(ctx) {
     triggerCannonFire,
     triggerKrakenWrap,
     isShip3dActive: () => Boolean(shipReady && shipProto && renderer),
-    isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
+    isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurSourceScene && SkeletonUtils && renderer),
     isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
     isKraken3dActive: () => Boolean(krakenReady && pistosaurSourceScene && renderer),
     isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer),

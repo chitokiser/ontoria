@@ -182,6 +182,221 @@ export function initMainStationEvent(ctx) {
   }
 
   // 역 기준 철로 위 오프셋(m) 좌표 계산
+  // ============================================================
+  // 🛤️ v0.487 실제 철로 스냅: 역 주변 OSM 철로(railway=rail)를 받아 열차가 실제 선로 곡선을 따라 진입·정차·출발
+  //  - 성공 시 7일 캐시 · 실패/없음이면 기존 가상 직선(headingDeg)으로 대체
+  // ============================================================
+  const MS_TRACK_CACHE_PREFIX = "onetoria_ms_track_v1_";
+  const MS_TRACK_TTL_MS = 7 * 24 * 3600 * 1000;
+  const MS_TRACK_RETRY_MS = 2 * 60 * 1000;
+  const MS_OVERPASS_URLS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+  ];
+  const stationTracks = new Map(); // id -> { pts, cum, total, sAt, side } | { loading: true } | { failedAt }
+
+  function toLocal(st, lat, lng) {
+    const kx = 111320 * Math.cos((st.lat * Math.PI) / 180);
+    return { x: (lng - st.lng) * kx, y: (lat - st.lat) * 111320 };
+  }
+  function fromLocal(st, x, y) {
+    const kx = 111320 * Math.cos((st.lat * Math.PI) / 180);
+    return { lat: st.lat + y / 111320, lng: st.lng + x / kx };
+  }
+
+  function buildStationTrack(st, ways) {
+    const W = ways.map((w) => w.map((p) => toLocal(st, p[0], p[1]))).filter((w) => w.length >= 2);
+    if (!W.length) return null;
+    // 역 좌표에서 가장 가까운 선로
+    let best = null;
+    W.forEach((w, wi) => {
+      for (let i = 1; i < w.length; i++) {
+        const a = w[i - 1], b = w[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const L2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, (-a.x * dx - a.y * dy) / L2));
+        const d = Math.hypot(a.x + dx * t, a.y + dy * t);
+        if (!best || d < best.d) best = { wi, d };
+      }
+    });
+    if (!best || best.d > 260) return null;
+    // 끝점이 이어지는 선로를 직진성이 가장 좋은 것부터 이어 붙여 긴 경로 구성
+    let path = W[best.wi].slice();
+    const used = new Set([best.wi]);
+    const pathLen = () => { let s = 0; for (let i = 1; i < path.length; i++) s += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y); return s; };
+    const extend = (atEnd) => {
+      for (let guard = 0; guard < 24 && pathLen() < 1400; guard++) {
+        const tip = atEnd ? path[path.length - 1] : path[0];
+        const prev = atEnd ? path[path.length - 2] : path[1];
+        const dirx = tip.x - prev.x, diry = tip.y - prev.y;
+        const dl = Math.hypot(dirx, diry) || 1;
+        let cand = null;
+        W.forEach((w, wi) => {
+          if (used.has(wi)) return;
+          for (const rev of [false, true]) {
+            const seq = rev ? w.slice().reverse() : w;
+            if (Math.hypot(seq[0].x - tip.x, seq[0].y - tip.y) > 2.5) continue;
+            const nx = seq[1].x - seq[0].x, ny = seq[1].y - seq[0].y;
+            const cos = (dirx * nx + diry * ny) / (dl * (Math.hypot(nx, ny) || 1));
+            if (cos < 0.6) continue;
+            if (!cand || cos > cand.cos) cand = { wi, seq, cos };
+          }
+        });
+        if (!cand) break;
+        used.add(cand.wi);
+        const add = cand.seq.slice(1);
+        path = atEnd ? path.concat(add) : add.reverse().concat(path);
+      }
+    };
+    extend(true);
+    extend(false);
+    const cumOf = (pts) => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)); return c; };
+    let cum = cumOf(path);
+    let total = cum[cum.length - 1];
+    if (total < 160) return null;
+    // 역 좌표 투영 위치
+    const project = () => {
+      let bs = null;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const L2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, (-a.x * dx - a.y * dy) / L2));
+        const px = a.x + dx * t, py = a.y + dy * t;
+        const d = Math.hypot(px, py);
+        if (!bs || d < bs.d) bs = { d, s: cum[i - 1] + Math.sqrt(L2) * t, tx: dx, ty: dy, px, py };
+      }
+      return bs;
+    };
+    let pr = project();
+    // 진행 방향을 역 headingDeg 쪽에 맞춤 (북=+y, 동=+x)
+    const hr = ((st.headingDeg || 0) * Math.PI) / 180;
+    if (pr.tx * Math.sin(hr) + pr.ty * Math.cos(hr) < 0) {
+      path = path.slice().reverse();
+      cum = cumOf(path);
+      total = cum[cum.length - 1];
+      pr = project();
+    }
+    // 승강장은 역 건물(원래 좌표) 쪽에 — 너무 가까우면 오른쪽
+    const tl = Math.hypot(pr.tx, pr.ty) || 1;
+    const nx = -pr.ty / tl, ny = pr.tx / tl; // 진행 방향 왼쪽 법선
+    const dot = (0 - pr.px) * nx + (0 - pr.py) * ny;
+    const side = pr.d > 4 ? (dot >= 0 ? 1 : -1) : -1;
+    return { pts: path, cum, total, sAt: pr.s, side };
+  }
+
+  function trackPointAt(tr, s) {
+    const c = Math.max(0, Math.min(tr.total, s));
+    let i = 1;
+    while (i < tr.cum.length - 1 && tr.cum[i] < c) i++;
+    const a = tr.pts[i - 1], b = tr.pts[i];
+    const seg = (tr.cum[i] - tr.cum[i - 1]) || 1;
+    const t = (c - tr.cum[i - 1]) / seg;
+    const tx = (b.x - a.x) / seg, ty = (b.y - a.y) / seg;
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx, ty };
+  }
+
+  async function ensureStationTrack(st) {
+    const cur = stationTracks.get(st.id);
+    if (cur && (cur.pts || cur.loading)) return;
+    if (cur && cur.failedAt && Date.now() - cur.failedAt < MS_TRACK_RETRY_MS) return;
+    try {
+      const raw = localStorage.getItem(MS_TRACK_CACHE_PREFIX + st.id);
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c && c.at && Date.now() - c.at < MS_TRACK_TTL_MS) {
+          const tr = c.ways ? buildStationTrack(st, c.ways) : null;
+          stationTracks.set(st.id, tr || { failedAt: Date.now() + MS_TRACK_TTL_MS });
+          if (tr) renderedStationId = null;
+          return;
+        }
+      }
+    } catch (_) {}
+    stationTracks.set(st.id, { loading: true });
+    const q = `[out:json][timeout:10];way(around:420,${st.lat},${st.lng})["railway"~"^(rail|light_rail|narrow_gauge)$"];out geom;`;
+    for (const url of MS_OVERPASS_URLS) {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 9000);
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), signal: ctl.signal, headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        const js = await res.json();
+        const ways = (js.elements || [])
+          .filter((e) => e.type === "way" && Array.isArray(e.geometry) && e.geometry.length >= 2)
+          .map((e) => e.geometry.map((g) => [Number(g.lat.toFixed(6)), Number(g.lon.toFixed(6))]));
+        const tr = buildStationTrack(st, ways);
+        try { localStorage.setItem(MS_TRACK_CACHE_PREFIX + st.id, JSON.stringify({ at: Date.now(), ways: tr ? ways : null })); } catch (_) {}
+        stationTracks.set(st.id, tr || { failedAt: Date.now() + MS_TRACK_TTL_MS });
+        renderedStationId = null; // 실제 선로로 다시 그리기
+        return;
+      } catch (_) {}
+    }
+    stationTracks.set(st.id, { failedAt: Date.now() });
+  }
+
+  // 역 기준 metersAlong 위치 (실제 선로 우선, 없으면 가상 직선)
+  function stationPoint(st, metersAlong) {
+    const tr = stationTracks.get(st.id);
+    if (tr && tr.pts) {
+      const p = trackPointAt(tr, tr.sAt + metersAlong);
+      return fromLocal(st, p.x, p.y);
+    }
+    return offsetPointFromStation(st, metersAlong);
+  }
+  // 선로에서 승강장 쪽으로 sideM 떨어진 위치
+  function stationSidePoint(st, metersAlong, sideM) {
+    const tr = stationTracks.get(st.id);
+    if (tr && tr.pts) {
+      const p = trackPointAt(tr, tr.sAt + metersAlong);
+      const nx = -p.ty, ny = p.tx;
+      return fromLocal(st, p.x + nx * sideM * tr.side, p.y + ny * sideM * tr.side);
+    }
+    const base = offsetPointFromStation(st, metersAlong);
+    const rad = (((st.headingDeg || 0) - 90) * Math.PI) / 180;
+    return {
+      lat: base.lat + (Math.cos(rad) * sideM) / 111320,
+      lng: base.lng + (Math.sin(rad) * sideM) / (111320 * Math.cos((base.lat * Math.PI) / 180))
+    };
+  }
+
+  function ensureStationStyle() {
+    if (document.getElementById("msRomanceStyle")) return;
+    const s = document.createElement("style");
+    s.id = "msRomanceStyle";
+    s.textContent = `
+      .ms-lamp { position: relative; width: 14px; height: 30px; pointer-events: none; }
+      .ms-lamp::before { content: ""; position: absolute; left: 6px; top: 8px; width: 2px; height: 22px; background: linear-gradient(#3f3a33, #1c1917); border-radius: 1px; }
+      .ms-lamp i { position: absolute; left: 2px; top: 0; width: 10px; height: 10px; border-radius: 50%;
+        background: radial-gradient(circle, #fff7d6 0%, #fcd34d 45%, rgba(245,158,11,0) 72%);
+        box-shadow: 0 0 10px 4px rgba(251,191,36,0.55), 0 0 26px 10px rgba(251,146,60,0.22); animation: msLampFlicker 3.6s ease-in-out infinite; }
+      .ms-lamp:nth-child(2n) i { animation-delay: -1.3s; }
+      .ms-lamp:nth-child(3n) i { animation-delay: -2.4s; animation-duration: 4.4s; }
+      @keyframes msLampFlicker { 0%,100% { opacity: 1; } 42% { opacity: 0.86; } 47% { opacity: 0.62; } 52% { opacity: 0.95; } 70% { opacity: 0.88; } }
+      .ms-sign { display: inline-flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.6)); }
+      .ms-sign-board { padding: 4px 12px 3px; border-radius: 4px; background: linear-gradient(180deg, #1b2a4a, #121c33);
+        border: 2px solid #c9a24d; box-shadow: inset 0 0 0 2px #1b2a4a, inset 0 0 0 3px rgba(233,220,192,0.55);
+        color: #f3ead6; font-family: Georgia, 'Noto Serif KR', 'Times New Roman', serif; text-align: center; white-space: nowrap; line-height: 1.1; }
+      .ms-sign-board b { display: block; font-size: 13px; font-weight: 700; letter-spacing: 2px; }
+      .ms-sign-board small { display: block; font-size: 8.5px; letter-spacing: 2.5px; color: #d9c79f; margin-top: 1px; }
+      .ms-sign-board em { display: block; font-style: normal; font-size: 9px; color: #fcd34d; margin-top: 2px; letter-spacing: 1px; }
+      .ms-sign-posts { width: 46px; height: 12px; border-left: 2px solid #2b2622; border-right: 2px solid #2b2622; }
+      .ms-sign:hover .ms-sign-board { border-color: #fde68a; }
+      .ms-train-hit { width: 100%; height: 100%; cursor: pointer; border-radius: 14px; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  // 낭만 철로: 자갈 노반 → 나무 침목 → 은빛 레일 2줄
+  function addRomanticRails(latlngs) {
+    const add = (o) => trackLayers.push(L.polyline(latlngs, { interactive: false, lineCap: "butt", lineJoin: "round", ...o }).addTo(map));
+    add({ color: "#3b342c", weight: 16, opacity: 0.6 });
+    add({ color: "#6b4a2b", weight: 12, opacity: 0.92, dashArray: "3 7" });
+    add({ color: "#d6d3d1", weight: 6, opacity: 0.95 });
+    add({ color: "#2b2622", weight: 2.6, opacity: 0.95 });
+  }
+
   function offsetPointFromStation(st, metersAlong) {
     const rad = ((st.headingDeg || 0) * Math.PI) / 180;
     const dLat = (Math.cos(rad) * metersAlong) / 111320;
@@ -217,8 +432,8 @@ export function initMainStationEvent(ctx) {
 
     const offsetsM = [0, 26, 48, 70, 92];
     const cars = offsetsM.map((off, idx) => {
-      const p = offsetPointFromStation(st, leadAlongM - off);
-      const pAhead = offsetPointFromStation(st, leadAlongM - off + 4);
+      const p = stationPoint(st, leadAlongM - off);
+      const pAhead = stationPoint(st, leadAlongM - off + 4);
       return {
         idx,
         isLoco: idx === 0,
@@ -251,44 +466,66 @@ export function initMainStationEvent(ctx) {
       clearMapVisuals();
       return;
     }
+    ensureStationTrack(st);
     if (renderedStationId === st.id && stationMarker) return;
 
     clearMapVisuals();
     renderedStationId = st.id;
+    ensureStationStyle();
 
-    // 3중 황금 철로 플랫폼 라인 (-140m ~ +140m)
-    const pStart = offsetPointFromStation(st, -140);
-    const pEnd = offsetPointFromStation(st, 140);
-    const pts = [[pStart.lat, pStart.lng], [st.lat, st.lng], [pEnd.lat, pEnd.lng]];
-    trackLayers.push(L.polyline(pts, { color: "#f59e0b", weight: 12, opacity: 0.36, interactive: false }).addTo(map));
-    trackLayers.push(L.polyline(pts, { color: "#0f172a", weight: 7, opacity: 0.94, interactive: false }).addTo(map));
-    trackLayers.push(L.polyline(pts, { color: "#fde047", weight: 3, opacity: 0.96, dashArray: "6 8", interactive: false }).addTo(map));
+    // 🛤️ 낭만 철로 (실제 선로 곡선 -260m ~ +260m)
+    const railPts = [];
+    for (let m = -260; m <= 260; m += 8) {
+      const p = stationPoint(st, m);
+      railPts.push([p.lat, p.lng]);
+    }
+    addRomanticRails(railPts);
 
-    // 메인역 플랫폼 배지
+    // 🧱 석조 승강장 (열차가 서는 -75m ~ +50m, 선로 옆 3.4m~9.4m) + 노란 점자 블록선
+    const PLAT_FROM = -75, PLAT_TO = 50;
+    const inner = [], outer = [], edge = [];
+    for (let m = PLAT_FROM; m <= PLAT_TO; m += 5) {
+      const a = stationSidePoint(st, m, 3.4), b = stationSidePoint(st, m, 9.4), e = stationSidePoint(st, m, 4.2);
+      inner.push([a.lat, a.lng]); outer.push([b.lat, b.lng]); edge.push([e.lat, e.lng]);
+    }
+    trackLayers.push(L.polygon(inner.concat(outer.slice().reverse()), {
+      color: "#d9c79f", weight: 1.2, opacity: 0.85, fillColor: "#6f6457", fillOpacity: 0.62, interactive: false
+    }).addTo(map));
+    trackLayers.push(L.polyline(edge, { color: "#e0b84a", weight: 2, opacity: 0.75, dashArray: "1 4", interactive: false }).addTo(map));
+
+    // 🏮 가스등 (승강장 바깥쪽 18m 간격 · 은은한 깜빡임)
+    for (let m = PLAT_FROM + 6; m <= PLAT_TO - 4; m += 18) {
+      const p = stationSidePoint(st, m, 8.6);
+      const lampIcon = L.divIcon({ className: "", html: `<div class="ms-lamp"><i></i></div>`, iconSize: [14, 30], iconAnchor: [7, 30] });
+      trackLayers.push(L.marker([p.lat, p.lng], { icon: lampIcon, interactive: false, zIndexOffset: 400 }).addTo(map));
+    }
+
+    // 🪧 법랑 역 표지판 (승강장 끝 · 클릭 시 역 메뉴)
+    const signP = stationSidePoint(st, PLAT_TO + 4, 10.5);
     const stIcon = L.divIcon({
       className: "",
       html: `
-        <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,0.92);border:1.5px solid #facc15;color:#fef08a;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,0.55);cursor:pointer;">
-          <span>🚂 ${st.flag} ${st.name} 메인 플랫폼</span>
-          <span style="padding:2px 6px;border-radius:999px;background:#f59e0b;color:#0f172a;font-size:10px;">클릭</span>
+        <div class="ms-sign" title="${st.name} 특급열차 메뉴">
+          <div class="ms-sign-board"><b>${st.name}</b><small>${String(st.en || "").toUpperCase()}</small><em>${st.flag} 특급 정차 중</em></div>
+          <div class="ms-sign-posts"></div>
         </div>
       `,
-      iconSize: [210, 34],
-      iconAnchor: [105, 44]
+      iconSize: [150, 60],
+      iconAnchor: [75, 60]
     });
-    stationMarker = L.marker([st.lat, st.lng], { icon: stIcon, zIndexOffset: 910 }).addTo(map);
+    stationMarker = L.marker([signP.lat, signP.lng], { icon: stIcon, zIndexOffset: 910 }).addTo(map);
     stationMarker.on("click", (e) => {
       try { L.DomEvent.stopPropagation(e); } catch (_) {}
       openStationModal();
     });
 
-    // 열차 클릭 히트박스 (객차 중앙)
-    const pMid = offsetPointFromStation(st, -12);
+    // 열차 클릭 영역 (보이지 않음 · 객차 중앙을 따라다님)
+    const pMid = stationPoint(st, -12);
     const hitIcon = L.divIcon({
       className: "",
-      html: `<div style="width:96px;height:64px;border-radius:16px;background:rgba(250,204,21,0.08);border:1.5px dashed rgba(250,204,21,0.55);cursor:pointer;" title="황금 특급열차 상호작용"></div>`,
-      iconSize: [96, 64],
-      iconAnchor: [48, 32]
+      html: `<div class="ms-train-hit" title="황금 특급열차 · 클릭하여 역 메뉴"></div>`,
+      iconSize: [110, 70],
+      iconAnchor: [55, 35]
     });
     trainHitMarker = L.marker([pMid.lat, pMid.lng], { icon: hitIcon, zIndexOffset: 905 }).addTo(map);
     trainHitMarker.on("click", (e) => {
@@ -330,11 +567,10 @@ export function initMainStationEvent(ctx) {
       return;
     }
     if (!state.player?.created) return;
-    const arrival = offsetPointFromStation(st, 0);
-    // 플랫폼 바로 옆(16m 측면) 안전 위치로 워프
-    const sideRad = (((st.headingDeg || 0) + 90) * Math.PI) / 180;
-    const pLat = arrival.lat + (Math.cos(sideRad) * 18) / 111320;
-    const pLng = arrival.lng + (Math.sin(sideRad) * 18) / (111320 * Math.cos((arrival.lat * Math.PI) / 180));
+    // 승강장 위(선로에서 7m) 안전 위치로 워프 — 실제 선로 스냅 시 실제 승강장 쪽
+    const pf = stationSidePoint(st, -10, 7);
+    const pLat = pf.lat;
+    const pLng = pf.lng;
     warpPlayerTo?.(pLat, pLng, `${msgPrefix} ${st.flag} ${st.name} 메인 플랫폼에 도착했습니다!`);
     ensureStationMapVisuals(getActiveEventState());
     playWhistle();
@@ -679,7 +915,7 @@ export function initMainStationEvent(ctx) {
     if (ev.active && trainHitMarker) {
       const trState = getMainStationTrainState();
       if (trState && Number.isFinite(trState.leadAlongM)) {
-        const pMid = offsetPointFromStation(ev.station, trState.leadAlongM - 48);
+        const pMid = stationPoint(ev.station, trState.leadAlongM - 48);
         trainHitMarker.setLatLng([pMid.lat, pMid.lng]);
       }
     }

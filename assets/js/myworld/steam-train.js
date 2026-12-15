@@ -291,18 +291,18 @@ export function initSteamTrainEvent(ctx) {
     if (!data || !data.tracks || data.tracks.length === 0) return;
 
     for (const pts of data.tracks) {
-      // 1) Golden-amber outer glow
-      trackLayers.push(L.polyline(pts, { color: "#f59e0b", weight: 10, opacity: 0.34, interactive: false }).addTo(map));
-      // 2) Dark cast-iron track bed
-      trackLayers.push(L.polyline(pts, { color: "#0f172a", weight: 6, opacity: 0.92, interactive: false }).addTo(map));
-      // 3) Crisp glowing sleeper ties
-      trackLayers.push(L.polyline(pts, { color: "#fde047", weight: 3, opacity: 0.96, dashArray: "6 8", interactive: false }).addTo(map));
+      // v0.487 낭만 철로: 자갈 노반 → 나무 침목 → 은빛 레일 2줄 (공사 테이프 같던 노랑·검정 점선 교체)
+      const rail = (o) => trackLayers.push(L.polyline(pts, { interactive: false, lineCap: "butt", lineJoin: "round", ...o }).addTo(map));
+      rail({ color: "#3b342c", weight: 14, opacity: 0.55 });
+      rail({ color: "#6b4a2b", weight: 10, opacity: 0.9, dashArray: "3 7" });
+      rail({ color: "#d6d3d1", weight: 5, opacity: 0.92 });
+      rail({ color: "#2b2622", weight: 2.2, opacity: 0.92 });
     }
 
     for (const st of data.stations || []) {
       const icon = L.divIcon({
         className: "st-station-wrap",
-        html: `<div class="st-station-pin"><span>역</span><b>${st.name}</b><small>10초 정차</small></div>`,
+        html: `<div class="st-station-pin"><b>${st.name}</b><small>10초 정차</small></div>`,
         iconSize: [110, 32], iconAnchor: [55, 16]
       });
       stationMarkers.push(L.marker([st.lat, st.lng], { icon, interactive: false, zIndexOffset: 420 }).addTo(map));

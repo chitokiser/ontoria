@@ -94,32 +94,26 @@
   color: #bbf7d0;
 }
 
-/* 기차역 표식 */
+/* 기차역 표식 (v0.487 법랑 역 간판) */
 .st-station-pin {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1.5px solid #facc15;
-  color: #f8fafc;
-  font-size: 10px;
+  padding: 3px 10px 2px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #1b2a4a, #121c33);
+  border: 1.5px solid #c9a24d;
+  box-shadow: inset 0 0 0 1.5px #1b2a4a, inset 0 0 0 2.5px rgba(233, 220, 192, 0.5), 0 4px 10px rgba(0, 0, 0, 0.55);
+  color: #f3ead6;
+  font-family: Georgia, 'Noto Serif KR', 'Times New Roman', serif;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  line-height: 1.1;
 }
-.st-station-pin span {
-  padding: 0 4px;
-  border-radius: 4px;
-  background: #f59e0b;
-  color: #1c1917;
-  font-weight: 900;
-  font-size: 9px;
-}
+.st-station-pin b { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
 .st-station-pin small {
-  color: #fde047;
-  font-weight: 800;
-  font-size: 9px;
+  font-size: 8px;
+  color: #d9c79f;
+  letter-spacing: 1px;
 }
 
 /* 철도 영지 전용 상단 HUD 필 */

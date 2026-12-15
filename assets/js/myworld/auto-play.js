@@ -12,7 +12,9 @@
 const TICK_MS = 700;
 const MANUAL_PAUSE_MS = 9000;          // 내가 직접 조작하면 이 시간 동안 AI가 손을 뗌
 const HUNT_SCAN_M = 260;               // 사냥감 탐색 반경
-const POTION_AT = 0.5;                 // HP 50% 이하면 물약
+const POTION_AT = 0.7;                 // v0.486: HP 70% 미만이면 빨간 물약 (항상 70% 이상 유지)
+const MP_POTION_AT = 0.7;              // v0.486: MP 70% 미만이면 파란 물약
+const POTION_GAP_MS = 1100;            // 물약 연속 사용 간격
 const RETREAT_AT = 0.3;                // 물약이 없고 HP 30% 이하면 후퇴
 const RESUME_AT = 0.8;                 // 후퇴 후 HP 80% 이상이면 사냥 재개
 const LOOT_SCAN_M = 70;                // 이 안의 전리품은 주우러 감
@@ -29,8 +31,8 @@ const OFFLINE_EXP_RATE = 0.3;
 const SEEN_SAVE_EVERY_MS = 20000;
 const ENCHANT_GOLD_KEEP = 200;          // 강화 후에도 최소 이만큼은 남김 (물약값)
 // v0.345 자동 구매: [부족 기준, 한 번에 살 양, 최소로라도 살 양] — 상점 가격 그대로(영지 없는 유저는 영주 수수료 포함)
-const BUY_HP = { below: 3, qty: 20, minQty: 5 };          // 빨간 물약 개당 50골드
-const BUY_MP = { below: 2, qty: 10, minQty: 3 };          // 파란 물약 개당 50골드
+const BUY_HP = { below: 8, qty: 30, minQty: 5 };          // 빨간 물약 개당 50골드 (70% 유지로 소모가 많아 넉넉히)
+const BUY_MP = { below: 6, qty: 20, minQty: 3 };          // 파란 물약 개당 50골드
 const BUY_ARROW = { below: 30, qty: 200, minQty: 30 };    // 화살 발당 10골드 (활을 들었을 때만)
 const BUY_SOULSHOT = { below: 20, qty: 200, minQty: 50 }; // 정령탄 개당 10골드
 const GREEN_PACK_COST = 800;                              // 초록 물약 3개 묶음
@@ -219,7 +221,7 @@ export function initAutoPlay(ctx) {
         ${row("hunt", "👹 주변 몬스터 자동 사냥", "내 영지·이동 가능한 영지의 몬스터만 · 약한 몬스터 우선")}
         ${row("stayInStartTile", "🏰 처음 시작한 영지에서만 사냥", "자동사냥을 켠 영지 밖으로 나가지 않음")}
         ${row("skills", "⚡ 공격·회복 스킬 자동 사용", "MP가 넉넉할 때만 · 회복 스킬은 HP 55% 이하")}
-        ${row("potion", "❤️ 체력 50% 이하 시 빨간 물약 사용", "물약이 없으면 자동 구매 · 골드도 없으면 HP 30%에서 성으로 후퇴")}
+        ${row("potion", "❤️ 체력 70% 미만이면 빨간 물약 사용", "항상 70% 이상 채우고 싸움 · 물약이 없으면 자동 구매 · 골드도 없으면 HP 30%에서 성으로 후퇴")}
         ${row("loot", "🖐️ 전리품 자동 줍기", "")}
         ${row("enchant", "✨ 안전 강화만 자동 진행", "무기 +5 · 방어구 +3까지 (100% 성공 구간 — 장비 파괴 없음)")}
         ${row("stats", "📈 스탯 포인트 자동 배분", "직업에 맞게 배분")}
@@ -237,7 +239,7 @@ export function initAutoPlay(ctx) {
         ${row("buySoulshot", "⚡ 정령탄", `정령탄 사용 중 ${BUY_SOULSHOT.below}개 미만이면 ${BUY_SOULSHOT.qty}개 구매 (개당 10골드)`)}
         <div class="ap-sec">⚡ 스킬 · 물약 · 이동</div>
         ${row("buffs", "📯 버프 스킬도 자동 사용", "전투 중 버프가 꺼져 있으면 사용 (공격 스킬 · 회복 스킬은 위 ⚡ 항목)")}
-        ${row("useMp", "💙 MP 20% 이하면 파란 물약 사용", "")}
+        ${row("useMp", "💙 MP 70% 미만이면 파란 물약 사용", "항상 70% 이상 채우고 싸움 · 물약이 없으면 자동 구매")}
         ${row("useGreen", "🧪 먼 거리 이동 시 초록 물약 사용", `${GREEN_USE_DIST_M}m 넘게 갈 때 · 60초간 이동속도 ×1.8`)}
         ${row("mount", "🐴 이동할 때 말 자동 탑승", "말고삐가 있을 때 · 10m당 1골드")}
         <div class="ap-safe">🛡️ 다른 유저 공격 · 성 공격 · 선전포고 · 마정석/보호 주문서 사용은 자동으로 하지 않습니다.</div>
@@ -304,15 +306,20 @@ export function initAutoPlay(ctx) {
 
     if (S().stats && (p.statPoints || 0) > 0) autoAllocateStats();
     if (now - lastBuyAt > BUY_EVERY_MS) { lastBuyAt = now; autoBuy(); }
-    if (S().useMp && d.maxMp > 0 && p.mp / d.maxMp <= 0.2 && (p.consumables?.mpPotion || 0) > 0 && state.pendingTarget && now - lastMpAt > 3000) {
-      lastMpAt = now;
-      ctx.useMpPotion();
+    // 💙 마나 관리 (v0.486): 전투 여부와 관계없이 MP 70% 미만이면 파란 물약 — 0개면 즉시 자동 구매
+    const mpRatio = d.maxMp > 0 ? p.mp / d.maxMp : 1;
+    if (S().useMp && mpRatio < MP_POTION_AT && now - lastMpAt > POTION_GAP_MS) {
+      if ((p.consumables?.mpPotion || 0) <= 0 && S().buyMp) { lastBuyAt = now; autoBuy(); }
+      if ((p.consumables?.mpPotion || 0) > 0) {
+        lastMpAt = now;
+        ctx.useMpPotion();
+      }
     }
 
     if (!huntTileKey) huntTileKey = ctx.getCurrentTileKey?.() || null;
 
     // ❤️ 체력 관리 — 물약이 0개인데 위험하면 기다리지 않고 바로 자동 구매부터
-    if (S().potion && hpRatio <= POTION_AT && now - (state._apPotionAt || 0) > 1200) {
+    if (S().potion && hpRatio < POTION_AT && now - (state._apPotionAt || 0) > POTION_GAP_MS) {
       if ((p.consumables?.hpPotion || 0) <= 0 && S().buyHp) { lastBuyAt = now; autoBuy(); }
       if ((p.consumables?.hpPotion || 0) > 0) {
         state._apPotionAt = now;
@@ -328,6 +335,19 @@ export function initAutoPlay(ctx) {
     if (retreating) {
       if (hpAfter >= RESUME_AT) { retreating = false; }
       else { doRetreat(); renderStatus(); return; }
+    }
+
+    // 🧪 전투 전 보충 (v0.486): 교전 중이 아니고 물약이 있으면 HP·MP를 70% 이상 채운 뒤에 다음 사냥감으로
+    {
+      const c = p.consumables || {};
+      const mpNow = d.maxMp > 0 ? p.mp / d.maxMp : 1;
+      const needHp = S().potion && hpAfter < POTION_AT && (c.hpPotion || 0) > 0;
+      const needMp = S().useMp && mpNow < MP_POTION_AT && (c.mpPotion || 0) > 0;
+      const inFight = Boolean(state.pendingTarget) || now < (state.inCombatUntil || 0) - 3500;
+      if ((needHp || needMp) && !inFight) {
+        renderStatus(`🧪 물약으로 ${needHp ? "HP" : ""}${needHp && needMp ? "·" : ""}${needMp ? "MP" : ""} 70% 보충 후 전투`);
+        return;
+      }
     }
 
     if (S().follow || demo) followCamera();
