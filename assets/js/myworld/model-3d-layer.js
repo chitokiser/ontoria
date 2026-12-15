@@ -17,6 +17,7 @@ const PHOENIX_GLB_URL = "/assets/models/myworld/phoenix_bird/phoenix_bird.glb?v=
 const OGRE_LORD_GLB_URL = "/assets/models/myworld/ogre_lord/ogre_lord.glb?v=0.467";
 const CHIMERA_GLB_URL = "/assets/models/myworld/chimera/chimera.glb?v=0.470";
 const STORM_GIANT_GLB_URL = "/assets/models/myworld/storm_giant/storm_giant.glb?v=0.471";
+const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -52,6 +53,10 @@ export function initModel3dLayer(ctx) {
   let stormClips = [];
   let stormNormScale = 1;
   let stormNormOffset = null;
+  let catapultSourceScene = null;
+  let catapultClips = [];
+  let catapultNormScale = 1;
+  let catapultNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -65,6 +70,7 @@ export function initModel3dLayer(ctx) {
   let ogreReady = false;
   let chimeraReady = false;
   let stormReady = false;
+  let catapultReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -84,6 +90,7 @@ export function initModel3dLayer(ctx) {
   const ogreGroups = new Map();       // monId -> entry (T8 오우거 군주 · Blades Ogre 골격 애니메이션)
   const chimeraGroups = new Map();    // monId -> entry (T11 키메라 · Scourger Rig 골격 애니메이션)
   const stormGroups = new Map();      // monId -> entry (T10 뇌운 거인 · Skeleton Animated 골격 애니메이션)
+  const catapultGroups = new Map();   // structId -> entry (공성 투석기 · drive/shoot 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -384,6 +391,30 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-storm3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] storm_giant.glb load failed:", e));
+
+      // 10) 🪨 공성 투석기 (Catapult — the roar of ancient power by LadybirdPati · CC-BY-4.0 · 66.8KB · drive/shoot 애니메이션)
+      loader.load(CATAPULT_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.05 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        catapultNormScale = sc;
+        catapultNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.30, -center.z * sc);
+        catapultSourceScene = root;
+        catapultClips = gltf.animations || [];
+        catapultReady = true;
+        if (!document.getElementById("mwCatapult3dHideStyle")) {
+          const st = document.createElement("style");
+          st.id = "mwCatapult3dHideStyle";
+          st.textContent = ".siege-catapult { opacity: 0 !important; }";
+          document.head.appendChild(st);
+        }
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] catapult.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -2132,6 +2163,118 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.10) 🪨 공성 투석기 (Catapult — drive_animation 바퀴 이동 + shoot_animation 투석 발사!)
+    if (catapultReady && catapultSourceScene && map) {
+      const activeCatIds = new Set();
+      for (const terr of Object.values(state.territories || {})) {
+        for (const s of (terr?.structures || [])) {
+          if (!s || s.isWreck || s.type !== "CATAPULT") continue;
+          if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+          const sid = s.id || `${terr.tileKey}_${s.lat}_${s.lng}`;
+          activeCatIds.add(sid);
+          let ent = catapultGroups.get(sid);
+          if (!ent) {
+            const holder = new THREE.Group();
+            const tilt = new THREE.Group();
+            tilt.rotation.x = 0.50;
+            const spinner = new THREE.Group();
+
+            const model = catapultSourceScene.clone(true);
+            model.scale.setScalar(catapultNormScale);
+            model.position.copy(catapultNormOffset);
+            model.traverse((obj) => { if (obj.isMesh) obj.frustumCulled = false; });
+            spinner.add(model);
+
+            const mixer = new THREE.AnimationMixer(model);
+            const driveClip = catapultClips.find((c) => c.name.includes("drive")) || catapultClips[0] || null;
+            const shootClip = catapultClips.find((c) => c.name.includes("shoot")) || catapultClips[1] || null;
+            const driveAct = driveClip ? mixer.clipAction(driveClip) : null;
+            if (driveAct) {
+              driveAct.setLoop(THREE.LoopRepeat, Infinity);
+              driveAct.timeScale = 1.6;
+            }
+            const shootAct = shootClip ? mixer.clipAction(shootClip) : null;
+            if (shootAct) {
+              shootAct.setLoop(THREE.LoopOnce, 1);
+              shootAct.clampWhenFinished = false;
+              shootAct.timeScale = 1.5;
+            }
+
+            tilt.add(spinner);
+            holder.add(tilt);
+            scene.add(holder);
+            ent = {
+              holder, tilt, spinner, mixer, driveAct, shootAct,
+              headingRad: 0, lastLat: s.lat, lastLng: s.lng, lastAtkAt: 0, isDriving: false
+            };
+            catapultGroups.set(sid, ent);
+          }
+
+          const pt = map.latLngToContainerPoint([s.lat, s.lng]);
+          if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+            ent.holder.visible = false;
+            continue;
+          }
+          ent.holder.visible = true;
+          anyVisible = true;
+
+          // 이동 감지 → 바퀴 구름 애니메이션(drive) + 진행 방향 회전
+          const movedLat = s.lat - ent.lastLat;
+          const movedLng = s.lng - ent.lastLng;
+          const movedSq = movedLat * movedLat + movedLng * movedLng;
+          const moving = movedSq > 1e-11 || s.anim === "walk";
+          if (movedSq > 1e-11) {
+            const targetH = Math.atan2(movedLng, -movedLat);
+            let diff = targetH - ent.headingRad;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            ent.headingRad += diff * 0.25;
+          } else if (typeof s.flip === "boolean") {
+            const targetH = s.flip ? -Math.PI * 0.5 : Math.PI * 0.5;
+            let diff = targetH - ent.headingRad;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            ent.headingRad += diff * 0.12;
+          }
+          ent.lastLat = s.lat;
+          ent.lastLng = s.lng;
+
+          // 발사 감지 → 투석기 팔 발사 애니메이션(shoot)
+          const atkStamp = Number(s.lastAtkAt || s.animUntil || 0);
+          const isShooting = (s.anim === "attack") || (atkStamp > 0 && atkStamp !== ent.lastAtkAt && (nowMs - atkStamp) < 1200);
+          if (isShooting && atkStamp !== ent.lastAtkAt) {
+            ent.lastAtkAt = atkStamp;
+            if (ent.shootAct) {
+              ent.shootAct.reset().setEffectiveWeight(1).play();
+            }
+          }
+
+          if (ent.driveAct) {
+            if (moving && !ent.isDriving) {
+              ent.driveAct.reset().play();
+              ent.isDriving = true;
+            } else if (!moving && ent.isDriving) {
+              ent.driveAct.stop();
+              ent.isDriving = false;
+            }
+          }
+          ent.mixer.update(dtSec);
+
+          const catPx = Math.max(46, Math.min(76, 58 * Math.pow(1.08, zoom - 15)));
+          ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 8, 15);
+          ent.holder.scale.setScalar(catPx);
+          ent.spinner.rotation.y = ent.headingRad;
+        }
+      }
+      for (const [id, ent] of catapultGroups.entries()) {
+        if (!activeCatIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          catapultGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -2153,10 +2296,12 @@ export function initModel3dLayer(ctx) {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
     const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant"));
+    const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
       || hasField3dMob
+      || hasCatapult
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)
@@ -2181,6 +2326,7 @@ export function initModel3dLayer(ctx) {
     isPhoenix3dActive: () => Boolean(phoenixReady && phoenixSourceScene && renderer),
     isOgre3dActive: () => Boolean(ogreReady && ogreSourceScene && renderer),
     isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer),
-    isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer)
+    isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer),
+    isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer)
   };
 }
