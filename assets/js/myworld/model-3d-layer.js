@@ -14,6 +14,7 @@ const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?
 const PISTOSAUR_GLB_URL = "/assets/models/myworld/pistosaur/pistosaur.glb?v=0.462";
 const SOLUS_KNIGHT_GLB_URL = "/assets/models/myworld/solus_knight/solus_knight.glb?v=0.459";
 const PHOENIX_GLB_URL = "/assets/models/myworld/phoenix_bird/phoenix_bird.glb?v=0.465";
+const OGRE_LORD_GLB_URL = "/assets/models/myworld/ogre_lord/ogre_lord.glb?v=0.467";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -36,6 +37,10 @@ export function initModel3dLayer(ctx) {
   let phoenixClips = [];
   let phoenixNormScale = 1;
   let phoenixNormOffset = null;
+  let ogreSourceScene = null;
+  let ogreClips = [];
+  let ogreNormScale = 1;
+  let ogreNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -46,6 +51,7 @@ export function initModel3dLayer(ctx) {
   let krakenReady = false;
   let solusReady = false;
   let phoenixReady = false;
+  let ogreReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -62,6 +68,7 @@ export function initModel3dLayer(ctx) {
   const krakenGroups = new Map();     // id -> entry
   const solusGroups = new Map();      // monId -> entry (T13 심연 기사단장 · Solus The Knight 골격 애니메이션)
   const phoenixGroups = new Map();    // monId -> entry (T10 홍염 봉황 · Phoenix Bird 골격 애니메이션)
+  const ogreGroups = new Map();       // monId -> entry (T8 오우거 군주 · Blades Ogre 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -304,6 +311,25 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-phoenix3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] phoenix_bird.glb load failed:", e));
+
+      // 7) 👹 T8 오우거 군주 (The Elder Scrolls Blades Ogre by OrangeSauceu · CC-BY-4.0 · 1.18MB · 6종 골격 애니메이션)
+      loader.load(OGRE_LORD_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.05 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        ogreNormScale = sc;
+        ogreNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.36, -center.z * sc);
+        ogreSourceScene = root;
+        ogreClips = gltf.animations || [];
+        ogreReady = true;
+        document.querySelectorAll(".ov-ogre3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] ogre_lord.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -1442,6 +1468,178 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.7) 👹 T8 오우거 군주 (Blades Ogre — 3D 골격 애니메이션: 대기·돌진·파워스매시/좌우스윙·피격)
+    if (ogreReady && ogreSourceScene && SkeletonUtils && map) {
+      const activeOgreIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "ogre") continue;
+        activeOgreIds.add(m.id);
+        let ent = ogreGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(ogreSourceScene);
+          model.scale.setScalar(ogreNormScale);
+          model.position.copy(ogreNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const findClip = (kw) => ogreClips.find((c) => c.name === kw || c.name.includes(kw)) || ogreClips[0] || null;
+          const mkAct = (kw, loopOnce = false, speed = 1.0) => {
+            const clip = findClip(kw);
+            if (!clip) return null;
+            const act = mixer.clipAction(clip);
+            act.timeScale = speed;
+            if (loopOnce) {
+              act.setLoop(THREE.LoopOnce, 1);
+              act.clampWhenFinished = false;
+            } else {
+              act.setLoop(THREE.LoopRepeat, Infinity);
+            }
+            return act;
+          };
+          const actions = {
+            idle: mkAct("Ogre_Idle", false, 1.0),
+            run: mkAct("Ogre_RunForward", false, 1.25),
+            atk: [
+              mkAct("Ogre_Attack_PowerAttack", true, 1.55),
+              mkAct("Ogre_AttackRight_Damage", true, 1.55),
+              mkAct("Ogre_AttackLeft_Damage", true, 1.55)
+            ].filter(Boolean),
+            hurt: mkAct("Ogre_StaggerBack", true, 1.5)
+          };
+          if (actions.idle) actions.idle.play();
+
+          const auraGeo = new THREE.RingGeometry(0.26, 0.40, 28);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0xf59e0b, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.36;
+
+          const slamGeo = new THREE.RingGeometry(0.18, 0.36, 28);
+          const slamMat = new THREE.MeshBasicMaterial({
+            color: 0xfb923c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const slamRing = new THREE.Mesh(slamGeo, slamMat);
+          slamRing.rotation.x = -Math.PI / 2;
+          slamRing.position.y = -0.32;
+
+          tilt.add(spinner, aura, slamRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = {
+            holder, tilt, spinner, aura, slamRing,
+            mixer, actions, activeAction: actions.idle,
+            headingRad: 0, lastAtkUntil: 0, lastHitUntil: 0, atkStartAt: 0, atkIdx: 0
+          };
+          ogreGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+
+        const switchAction = (nextAct, fadeSec = 0.14, forceRestart = false) => {
+          if (!nextAct) return;
+          if (ent.activeAction === nextAct && !forceRestart) return;
+          const prev = ent.activeAction;
+          nextAct.reset().setEffectiveWeight(1).play();
+          if (prev && prev !== nextAct) prev.crossFadeTo(nextAct, fadeSec, false);
+          ent.activeAction = nextAct;
+        };
+
+        if (isAtk) {
+          if (m.animUntil !== ent.lastAtkUntil) {
+            ent.lastAtkUntil = m.animUntil;
+            ent.atkStartAt = nowMs;
+            if (ent.actions.atk.length > 0) {
+              const atkAct = ent.actions.atk[ent.atkIdx % ent.actions.atk.length];
+              ent.atkIdx++;
+              switchAction(atkAct, 0.10, true);
+            }
+          }
+        } else if (isHit) {
+          if (m.animUntil !== ent.lastHitUntil) {
+            ent.lastHitUntil = m.animUntil;
+            switchAction(ent.actions.hurt, 0.08, true);
+          }
+        } else if (isWalk) {
+          switchAction(ent.actions.run, 0.14, false);
+        } else {
+          switchAction(ent.actions.idle, 0.20, false);
+        }
+
+        ent.mixer.update(dtSec);
+
+        let atkProg = 0;
+        let dashX = 0, dashY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 14;
+            dashY = -(dy / len) * lunge * 14;
+          }
+        }
+
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 58px
+        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.20;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 10 + dashY, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 3.6) * 0.10 + (isAtk ? 0.24 : 0));
+
+        if (isAtk) {
+          ent.slamRing.material.opacity = Math.max(0, 0.85 * (1 - atkProg));
+          ent.slamRing.scale.setScalar(1 + atkProg * 1.85);
+        } else {
+          ent.slamRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of ogreGroups.entries()) {
+        if (!activeOgreIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          ogreGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -1462,7 +1660,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre"));
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
@@ -1488,6 +1686,7 @@ export function initModel3dLayer(ctx) {
     isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
     isKraken3dActive: () => Boolean(krakenReady && pistosaurSourceScene && renderer),
     isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer),
-    isPhoenix3dActive: () => Boolean(phoenixReady && phoenixSourceScene && renderer)
+    isPhoenix3dActive: () => Boolean(phoenixReady && phoenixSourceScene && renderer),
+    isOgre3dActive: () => Boolean(ogreReady && ogreSourceScene && renderer)
   };
 }
