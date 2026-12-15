@@ -1,6 +1,6 @@
 // ============================================================
 // 🔧 범선 4부위 파츠 제작소 + 🚢 대항해 해상 무역 시스템 (Ocean Trade & Parts · v0.439)
-import { OCEAN_BALANCE } from "./ocean-balance.js?v=0.442";
+import { OCEAN_BALANCE } from "./ocean-balance.js?v=0.502";
 //  1) 범선 4부위 파츠 (돛 · 대포 · 선수상 · 선체):
 //     - 해양 희귀 재료(🐙 크라켄 촉수 · 🐋 용연향 · 🏴‍☠️ 해적 금화주화) + 골드로 제작·장착
 //     - 돛(순풍 가속/역풍 저항), 대포(ATK/사거리), 선수상(해양 피해/전리품), 선체(방어/적재량/위험해역 저항)
@@ -74,20 +74,20 @@ export const SHIP_PARTS_CATALOG = {
     {
       id: "hull_t1", slot: "hull", tier: 1, icon: "🪵", name: "참나무 이중 선체",
       costGold: 22000, mats: { pirateDoubloon: 3 },
-      defMult: 0.25, cargoCap: 20, hazardResist: 0.25,
-      desc: "범선 방어력 +25% · 화물 적재량 20상자 · 위험해역 저항 25%"
+      defMult: 0.25, cargoCap: 60, hazardResist: 0.25,
+      desc: "범선 방어력 +25% · 화물 적재량 60상자 · 위험해역 저항 25%"
     },
     {
       id: "hull_t2", slot: "hull", tier: 2, icon: "🛡️", name: "강철 장갑 선체",
       costGold: 130000, mats: { pirateDoubloon: 10, whaleAmbergris: 8 },
-      defMult: 0.60, cargoCap: 35, hazardResist: 0.60,
-      desc: "범선 방어력 +60% · 화물 적재량 35상자 · 위험해역 저항 60%"
+      defMult: 0.60, cargoCap: 120, hazardResist: 0.60,
+      desc: "범선 방어력 +60% · 화물 적재량 120상자 · 위험해역 저항 60%"
     },
     {
       id: "hull_t3", slot: "hull", tier: 3, icon: "💎", name: "오리할콘 대양 선체",
       costGold: 480000, mats: { krakenTentacle: 18, pirateDoubloon: 18 },
-      defMult: 1.20, cargoCap: 60, hazardResist: 1.0,
-      desc: "범선 방어력 +120% · 화물 적재량 60상자 · 위험해역 완전 면역"
+      defMult: 1.20, cargoCap: 200, hazardResist: 1.0,
+      desc: "범선 방어력 +120% · 화물 적재량 200상자 · 위험해역 완전 면역"
     }
   ]
 };
@@ -115,13 +115,14 @@ export const FREE_TRADE_PORTS = [
   { id: "port_reykjavik",name: "레이캬비크 빙정항",    icon: "❄️", lat: 64.1550, lng: -21.9500, region: "아이슬란드", goodId: "iceland_ice" }
 ];
 
+// 대형 무역 스케일 (단가 ×10 · 적재량 ×3 = 총 거래 규모 최대 30배 확대!)
 export const TRADE_GOODS = {
-  jeju_citrus:      { id: "jeju_citrus",      icon: "🍊", name: "제주 황금 감귤",   basePrice: 1200 },
-  korean_silk:      { id: "korean_silk",      icon: "🧵", name: "고려 청자·비단",   basePrice: 1800 },
-  kyushu_porcelain: { id: "kyushu_porcelain", icon: "🏺", name: "규슈 백자·녹차",   basePrice: 2200 },
-  ryukyu_coral:     { id: "ryukyu_coral",     icon: "🌺", name: "류큐 붉은 산호",   basePrice: 2800 },
-  bromo_spice:      { id: "bromo_spice",      icon: "🌶️", name: "브로모 화산 향신료", basePrice: 3500 },
-  iceland_ice:      { id: "iceland_ice",      icon: "❄️", name: "심연 빙하 수정",   basePrice: 4200 }
+  jeju_citrus:      { id: "jeju_citrus",      icon: "🍊", name: "제주 황금 감귤",   basePrice: 12000 },
+  korean_silk:      { id: "korean_silk",      icon: "🧵", name: "고려 청자·비단",   basePrice: 18000 },
+  kyushu_porcelain: { id: "kyushu_porcelain", icon: "🏺", name: "규슈 백자·녹차",   basePrice: 22000 },
+  ryukyu_coral:     { id: "ryukyu_coral",     icon: "🌺", name: "류큐 붉은 산호",   basePrice: 28000 },
+  bromo_spice:      { id: "bromo_spice",      icon: "🌶️", name: "브로모 화산 향신료", basePrice: 35000 },
+  iceland_ice:      { id: "iceland_ice",      icon: "❄️", name: "심연 빙하 수정",   basePrice: 42000 }
 };
 
 export function findPartById(partId) {
@@ -147,7 +148,7 @@ export function getShipPartBonuses(oceanState) {
     seaDmgMult: fig?.seaDmgMult || 0,
     lootBonusPct: fig?.lootBonusPct || 0,
     defMult: hull?.defMult || 0,
-    cargoCap: hull?.cargoCap || 10, // 기본 적재량 10상자
+    cargoCap: hull?.cargoCap || 30, // 기본 적재량 30상자 (기존 10상자 → 3배, 단가 10배 = 거래규모 30배!)
     hazardResist: hull?.hazardResist || 0,
     equipped: { sail, cannon, figurehead: fig, hull }
   };
@@ -265,8 +266,9 @@ export function initOceanTradeAndParts(ctx) {
           <button type="button" class="m-mini" id="otpCloseBtn">✕ 닫기</button>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:10px;">
-          <button type="button" class="m-btn" id="otpTabTrade" style="flex:1;padding:7px 8px;font-size:12px;">🚢 해상 무역소</button>
-          <button type="button" class="m-btn" id="otpTabParts" style="flex:1;padding:7px 8px;font-size:12px;">🔧 범선 파츠 공방</button>
+          <button type="button" class="m-btn" id="otpTabTrade" style="flex:1;padding:7px 6px;font-size:12px;">🚢 해상 무역소</button>
+          <button type="button" class="m-btn" id="otpTabTutorial" style="flex:1;padding:7px 6px;font-size:12px;">📖 무역 튜토리얼</button>
+          <button type="button" class="m-btn" id="otpTabParts" style="flex:1;padding:7px 6px;font-size:12px;">🔧 파츠 공방</button>
         </div>
         <div id="otpBody"></div>
       </div>
@@ -275,6 +277,7 @@ export function initOceanTradeAndParts(ctx) {
     modal.onclick = (e) => { if (e.target === modal) modal.classList.remove("open"); };
     modal.querySelector("#otpCloseBtn").onclick = () => modal.classList.remove("open");
     modal.querySelector("#otpTabTrade").onclick = () => { activeTab = "trade"; renderModal(); };
+    modal.querySelector("#otpTabTutorial").onclick = () => { activeTab = "tutorial"; renderModal(); };
     modal.querySelector("#otpTabParts").onclick = () => { activeTab = "parts"; renderModal(); };
     return modal;
   }
@@ -306,14 +309,66 @@ export function initOceanTradeAndParts(ctx) {
     if (!os || !modal) return;
     const body = modal.querySelector("#otpBody");
     const tTrade = modal.querySelector("#otpTabTrade");
+    const tTut = modal.querySelector("#otpTabTutorial");
     const tParts = modal.querySelector("#otpTabParts");
     tTrade.style.background = activeTab === "trade" ? "linear-gradient(135deg,#0284c7,#0369a1)" : "rgba(15,23,42,0.85)";
     tTrade.style.borderColor = activeTab === "trade" ? "#38bdf8" : "rgba(148,163,184,0.3)";
+    if (tTut) {
+      tTut.style.background = activeTab === "tutorial" ? "linear-gradient(135deg,#059669,#0d9488)" : "rgba(15,23,42,0.85)";
+      tTut.style.borderColor = activeTab === "tutorial" ? "#34d399" : "rgba(148,163,184,0.3)";
+    }
     tParts.style.background = activeTab === "parts" ? "linear-gradient(135deg,#b45309,#d97706)" : "rgba(15,23,42,0.85)";
     tParts.style.borderColor = activeTab === "parts" ? "#facc15" : "rgba(148,163,184,0.3)";
 
     const bonuses = getShipPartBonuses(os);
     const myGold = Math.floor(Number(state.gpBalance || 0));
+
+    if (activeTab === "tutorial") {
+      body.innerHTML = `
+        <div class="info-box" style="border-color:#34d399;background:rgba(6,78,59,0.26);margin-bottom:8px;">
+          <div style="font-size:13.5px;font-weight:900;color:#6ee7b7;margin-bottom:4px;">📖 초보자 대항해 무역 완전 가이드</div>
+          <div style="font-size:11.5px;color:#e2e8f0;line-height:1.55;">
+            한 번 출항으로 <b>수십만 ~ 수천만 골드</b>를 버는 해상 무역! 아래 4단계만 따라하면 누구나 쉽게 거상(巨商)이 될 수 있습니다.
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;padding-right:2px;">
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.86);border:1px solid rgba(56,189,248,0.45);">
+            <div style="font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:3px;">1️⃣ 항구 반경 450m 안으로 접근하기</div>
+            <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">
+              • 범선을 타고 <b>내 항구(⚓)</b> 또는 지도에 표시된 황금색 <b>NPC 자유 무역항</b>(제주·부산·나가사키·나하·수라바야·레이캬비크) 450m 이내로 다가가세요.<br/>
+              • 항구를 클릭하면 <b>자동 항로선(웨이포인트)</b>이 지도에 그려져 길 잃을 걱정이 없습니다.
+            </div>
+          </div>
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.86);border:1px solid rgba(52,211,153,0.45);">
+            <div style="font-size:12px;font-weight:900;color:#6ee7b7;margin-bottom:3px;">2️⃣ 특산물 대량 선적(구매)하기</div>
+            <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">
+              • <b>[🚢 해상 무역소]</b> 탭에서 이 항구의 지역 특산물을 <b>+1 / +10 / +30 / 최대</b> 버튼으로 실으세요.<br/>
+              • 시세는 <b>10분마다 85%~135%</b>로 바뀝니다. <b>시세가 95% 이하</b>로 쌀 때 사면 수익이 훨씬 커집니다!
+            </div>
+          </div>
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.86);border:1px solid rgba(250,204,21,0.45);">
+            <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:3px;">3️⃣ 먼 무역항으로 항해하기 (거리가 곧 돈!)</div>
+            <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">
+              • 무역소 하단 <b>NPC 자유 무역항 목록</b>에서 먼 항구의 <b>[항로]</b> 버튼을 눌러 출항하세요.<br/>
+              • <b>이동 거리에 비례해 매각가가 최대 3.0배(185km 이상)</b>까지 상승합니다.<br/>
+              • 항해 중 강한 해적선·괴수를 만나면 하단 <b>[💨 후퇴]</b> 버튼으로 어그로를 끊고 안전하게 통과하세요!
+            </div>
+          </div>
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.86);border:1px solid rgba(192,132,252,0.45);">
+            <div style="font-size:12px;font-weight:900;color:#e9d5ff;margin-bottom:3px;">4️⃣ 도착 후 매각 &amp; 거상 성장 꿀팁</div>
+            <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">
+              • 목적지 항구 450m 이내 도착 후 <b>[매각]</b> 버튼을 누르면 즉시 골드가 정산됩니다. (주의: 출발지 5km 이내 되팔기는 85% 환불)<br/>
+              • <b>🔧 선체 파츠</b>를 업그레이드하면 화물칸이 <b>30 → 60 → 120 → 200상자</b>까지 커집니다!<br/>
+              • 💡 <b>예시 수익</b>: 감귤 30상자(약 36만G) 원거리 매각 → <b>최대 108만G+ (순이익 +72만G)</b> / T3 선체 200상자 만선 시 <b>회당 1,000만G+ 대박 수익!</b>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="m-btn gold" id="otpGoTradeFromTutBtn" style="width:100%;margin-top:10px;font-weight:900;">🚢 바로 해상 무역 시작하기</button>
+      `;
+      const goBtn = body.querySelector("#otpGoTradeFromTutBtn");
+      if (goBtn) goBtn.onclick = () => { activeTab = "trade"; renderModal(); };
+      return;
+    }
 
     if (activeTab === "trade") {
       const nearPort = Number.isFinite(state.pos?.lat) ? findNearbyPort(state.pos.lat, state.pos.lng, 450) : null;
@@ -348,9 +403,10 @@ export function initOceanTradeAndParts(ctx) {
                 <b>${g.icon} ${g.name}</b><br/>
                 <small style="color:#cbd5e1;">현재 시세: <b style="color:#fde047;">${unitBuy.toLocaleString()}G/상자</b> (${Math.round(buyRate * 100)}%)</small>
               </div>
-              <div style="display:flex;gap:5px;">
-                <button type="button" class="m-mini" id="otpBuy1Btn" ${maxBuy >= 1 ? "" : "disabled"}>+1상자</button>
-                <button type="button" class="m-mini" id="otpBuy5Btn" ${maxBuy >= 5 ? "" : "disabled"}>+5상자</button>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button type="button" class="m-mini" id="otpBuy1Btn" ${maxBuy >= 1 ? "" : "disabled"}>+1</button>
+                <button type="button" class="m-mini" id="otpBuy10Btn" ${maxBuy >= 10 ? "" : "disabled"}>+10</button>
+                <button type="button" class="m-mini" id="otpBuy30Btn" ${maxBuy >= 30 ? "" : "disabled"}>+30</button>
                 <button type="button" class="m-mini" id="otpBuyMaxBtn" style="border-color:#4ade80;color:#bbf7d0;" ${maxBuy >= 1 ? "" : "disabled"}>최대(${maxBuy})</button>
               </div>
             </div>
@@ -388,7 +444,7 @@ export function initOceanTradeAndParts(ctx) {
         <div style="display:flex;flex-direction:column;gap:4px;max-height:165px;overflow-y:auto;">
           ${FREE_TRADE_PORTS.map((p) => {
             const dKm = Number.isFinite(state.pos?.lat) ? (distMeters(state.pos.lat, state.pos.lng, p.lat, p.lng) / 1000) : 0;
-            const estMult = dKm < 5 ? 0.85 : Math.min(5.0, 1.0 + (dKm / 40) * 0.85);
+            const estMult = dKm < 5 ? OCEAN_BALANCE.TRADE_SAME_PORT_REFUND : Math.min(OCEAN_BALANCE.TRADE_MAX_DIST_MULT, 1.0 + (dKm / 60) * OCEAN_BALANCE.TRADE_DIST_SLOPE_PER_60KM);
             return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:7px;background:rgba(30,41,59,0.7);font-size:11px;">
               <span>${p.icon} <b>${p.name}</b> <small style="color:#94a3b8;">(${dKm.toFixed(1)}km · 예상 ×${estMult.toFixed(1)})</small></span>
               <button type="button" class="m-mini otp-wp-port" data-pid="${p.id}" style="border-color:#38bdf8;color:#bae6fd;">항로</button>
@@ -408,6 +464,7 @@ export function initOceanTradeAndParts(ctx) {
           const totalCost = unitBuy * qty;
           if (state.gpBalance < totalCost) return notifyError?.("골드가 부족합니다!");
           if (getCargoUsed(os) + qty > bonuses.cargoCap) return notifyError?.("화물칸이 가득 찼습니다! 선체 파츠를 강화하면 적재량이 늘어납니다.");
+          state.gpBalance = Math.max(0, Number(state.gpBalance || 0) - totalCost);
           queueGpDelta?.(-totalCost, "myworld_sea_trade_buy", `해상 무역 선적 (${g.name} ×${qty})`);
           const existing = os.cargo.find((c) => c.goodId === g.id && c.originName === nearPort.name);
           if (existing) existing.qty += qty;
@@ -421,7 +478,8 @@ export function initOceanTradeAndParts(ctx) {
         };
         const maxBuy = Math.min(freeSpace, Math.floor(myGold / Math.max(1, unitBuy)));
         const b1 = body.querySelector("#otpBuy1Btn"); if (b1) b1.onclick = () => doBuy(1);
-        const b5 = body.querySelector("#otpBuy5Btn"); if (b5) b5.onclick = () => doBuy(5);
+        const b10 = body.querySelector("#otpBuy10Btn"); if (b10) b10.onclick = () => doBuy(10);
+        const b30 = body.querySelector("#otpBuy30Btn"); if (b30) b30.onclick = () => doBuy(30);
         const bm = body.querySelector("#otpBuyMaxBtn"); if (bm) bm.onclick = () => doBuy(maxBuy);
       }
 

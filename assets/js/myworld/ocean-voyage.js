@@ -1,6 +1,6 @@
 // ============================================================
 // ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
-import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
+import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
 import { getDynamicMaxFieldTier, getDynamicOceanTierStats, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.502";
 //  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
 //  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
