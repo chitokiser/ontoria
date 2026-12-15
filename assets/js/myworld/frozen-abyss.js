@@ -44,9 +44,9 @@ const ABYSS_PROP_SPRITES = {
 };
 
 const ABYSS_ROOM_BGS = {
-  east: "../assets/images/worldmap/abyss_rooms/room_ice_east.jpg",
-  west: "../assets/images/worldmap/abyss_rooms/room_ice_west.jpg",
-  all:  "../assets/images/worldmap/abyss_rooms/room_ice_all.jpg"
+  east: "../assets/images/worldmap/abyss_rooms/room_ice_east.jpg?v=0.494",
+  west: "../assets/images/worldmap/abyss_rooms/room_ice_west.jpg?v=0.494",
+  all:  "../assets/images/worldmap/abyss_rooms/room_ice_all.jpg?v=0.494"
 };
 
 const FIELD_CHEST_FRAMES = Array.from({ length: 8 }, (_, i) => `../assets/images/worldmap/treasure/chest_00${i}.png`);
