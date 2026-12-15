@@ -10,7 +10,7 @@ import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.422";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
-import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack } from "./combat-fx.js?v=0.418";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose } from "./combat-fx.js?v=0.480";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
@@ -2801,13 +2801,9 @@ export function initMyWorld() {
     setTimeout(() => el.remove(), 380);
   }
 
-  function spawnSlashArc(lat, lng) {
-    const pt = map.latLngToContainerPoint([lat, lng]);
-    const el = document.createElement("div");
-    el.className = "slash-arc";
-    el.style.cssText = `left:${pt.x}px;top:${pt.y}px;`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 260);
+  // v0.480: 구형 DOM 원호 → HD 캔버스 검기 (combat-fx.js)
+  function spawnSlashArc(lat, lng, color = "#fde68a") {
+    try { fxSlashMark(lat, lng, color); } catch (_) {}
   }
 
   function shakeMap(big = false) {
@@ -3056,6 +3052,7 @@ export function initMyWorld() {
       return;
     }
     p.dragonMounted = Boolean(on);
+    resetDragonHeading();
     if (p.dragonMounted) {
       p.mounted = false;
       p.sailing = false;
@@ -5738,7 +5735,6 @@ export function initMyWorld() {
       } else {
         SFX[isCrit ? "crit" : "slash"]();
         if (isCrit || Math.random() < 0.42) SFX.kiai(isCrit);
-        spawnSlashArc(m.lat, m.lng);
         try {
           fxLunge(playerEl, state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#7dd3fc");
           if (state.player?.mounted) {
@@ -9055,7 +9051,7 @@ export function initMyWorld() {
         html: `
           <div class="wm-marker dragon-mount-marker" style="pointer-events:none;">
             ${crownHtml}
-            <div class="dragon-mount${state.pos.flip ? " flip" : ""}">
+            <div class="dragon-mount" style="--dh-rot:${dragonHeading.rot}deg;--dh-sx:${dragonHeading.lastLat == null ? (state.pos.flip ? -1 : 1) : dragonHeading.sx};">
               <img class="dragon-body" src="${getDragonMountFrameUrl(animTick)}" alt="드래곤" />
               <img class="dragon-rider" src="${getDragonRiderUrl(state.player) || getPlayerClassSpriteUrl("idle", animTick)}" alt="기수" onerror="this.onerror=null;this.classList.add('fallback');" />
             </div>
@@ -9113,6 +9109,65 @@ export function initMyWorld() {
     });
   }
 
+  // 🐉 드래곤 진행 방향 추적 (v0.481): 머리가 항상 날아가는 방향을 향하도록
+  //  - 실제 이동량(없으면 이동 목표)으로 화면상 진행 각도를 구해 부드럽게 보간
+  //  - 좌우 반전은 히스테리시스로 처리해 수직 비행 중 깜빡이지 않게, 기울기는 ±55°로 제한
+  //  - 정지·공격 중에는 공격 대상 쪽(state.pos.flip)을 보며 수평으로 천천히 복귀
+  const dragonHeading = { vx: 1, vy: 0, lastLat: null, lastLng: null, rot: 0, sx: 1 };
+  function resetDragonHeading() {
+    dragonHeading.lastLat = null;
+    dragonHeading.lastLng = null;
+  }
+  function updateDragonHeading() {
+    const h = dragonHeading;
+    const lat = state.pos.lat, lng = state.pos.lng;
+    const cosLat = Math.cos((lat * Math.PI) / 180) || 1;
+    if (h.lastLat == null) {
+      h.lastLat = lat; h.lastLng = lng;
+      h.sx = state.pos.flip ? -1 : 1;
+      h.vx = h.sx; h.vy = 0; h.rot = 0;
+      return h;
+    }
+    let mx = (lng - h.lastLng) * cosLat;
+    let my = -(lat - h.lastLat);
+    h.lastLat = lat; h.lastLng = lng;
+    let moving = Math.hypot(mx, my) > 2e-8;
+    if (!moving && state.pos.targetLat != null && state.pos.targetLng != null) {
+      mx = (state.pos.targetLng - lng) * cosLat;
+      my = -(state.pos.targetLat - lat);
+      moving = Math.hypot(mx, my) > 2e-8;
+    }
+    if (moving) {
+      const len = Math.hypot(mx, my);
+      h.vx = h.vx * 0.7 + (mx / len) * 0.3;
+      h.vy = h.vy * 0.7 + (my / len) * 0.3;
+    } else {
+      const want = state.pos.flip ? -1 : 1;
+      h.vx = h.vx * 0.88 + want * 0.12;
+      h.vy *= 0.88;
+    }
+    const ang = Math.atan2(h.vy, h.vx);
+    const c = Math.cos(ang);
+    if (c > 0.22) h.sx = 1;
+    else if (c < -0.22) h.sx = -1;
+    let rot = h.sx > 0 ? ang : ang - Math.PI;
+    while (rot > Math.PI) rot -= Math.PI * 2;
+    while (rot < -Math.PI) rot += Math.PI * 2;
+    const MAX = (55 * Math.PI) / 180;
+    rot = Math.max(-MAX, Math.min(MAX, rot));
+    h.rot = Math.round((rot * 180) / Math.PI);
+    return h;
+  }
+  function applyDragonHeading(wrap) {
+    if (!wrap) return;
+    const h = updateDragonHeading();
+    const rotV = `${h.rot}deg`;
+    const sxV = String(h.sx);
+    if (wrap.style.getPropertyValue("--dh-rot") !== rotV) wrap.style.setProperty("--dh-rot", rotV);
+    if (wrap.style.getPropertyValue("--dh-sx") !== sxV) wrap.style.setProperty("--dh-sx", sxV);
+    if (wrap.classList.contains("flip")) wrap.classList.remove("flip");
+  }
+
   let lastPlayerVisualMode = null;
   function updatePlayerMarkerInPlace() {
     if (!playerMarker) return;
@@ -9143,7 +9198,7 @@ export function initMyWorld() {
         const rUrl = getPlayerClassSpriteUrl("idle", animTick);
         if (rider.getAttribute("src") !== rUrl) rider.src = rUrl;
       }
-      wrap.classList.toggle("flip", Boolean(state.pos.flip));
+      applyDragonHeading(wrap);
       wrap.classList.toggle("flying", state.pos.targetLat !== null);
       return;
     }
@@ -9714,54 +9769,9 @@ export function initMyWorld() {
   // ============================================================
   // Skills & Quick Attack
   // ============================================================
-  function spawnSkillVfx(skillId, lat, lng) {
-    const pt = map.latLngToContainerPoint([lat, lng]);
-    const rect = map.getContainer().getBoundingClientRect();
-    const sx = rect.left + pt.x;
-    const sy = rect.top + pt.y;
-
-    if (skillId === "slash") {
-      spawnSlashArc(lat, lng);
-      setTimeout(() => spawnSlashArc(lat + 0.00003, lng - 0.00003), 90);
-    } else if (skillId === "lightning") {
-      const bolt = document.createElement("div");
-      bolt.className = "vfx-bolt";
-      bolt.style.left = `${sx}px`;
-      bolt.style.top = `${sy}px`;
-      document.body.appendChild(bolt);
-      setTimeout(() => bolt.remove(), 460);
-      spawnBurst(lat, lng, "#38bdf8", 110);
-    } else if (skillId === "ice") {
-      const nova = document.createElement("div");
-      nova.className = "vfx-ice-nova";
-      nova.style.left = `${sx}px`;
-      nova.style.top = `${sy}px`;
-      document.body.appendChild(nova);
-      setTimeout(() => nova.remove(), 600);
-    } else if (skillId === "fire") {
-      const nova = document.createElement("div");
-      nova.className = "vfx-fire-nova";
-      nova.style.left = `${sx}px`;
-      nova.style.top = `${sy}px`;
-      document.body.appendChild(nova);
-      setTimeout(() => nova.remove(), 620);
-    } else if (skillId === "meteor") {
-      const met = document.createElement("div");
-      met.className = "vfx-meteor";
-      met.style.left = `${sx}px`;
-      met.style.top = `${sy}px`;
-      document.body.appendChild(met);
-      setTimeout(() => {
-        met.remove();
-        const blast = document.createElement("div");
-        blast.className = "vfx-fire-nova";
-        blast.style.left = `${sx}px`;
-        blast.style.top = `${sy}px`;
-        document.body.appendChild(blast);
-        shakeMap(true);
-        setTimeout(() => blast.remove(), 620);
-      }, 390);
-    }
+  // v0.480: 스킬 피격 연출을 HD 캔버스 엔진으로 일원화 (대상마다 가벼운 피격 이펙트)
+  function spawnSkillVfx(skillId, lat, lng, color) {
+    try { fxSkillHit(skillId, lat, lng, color); } catch (_) {}
   }
 
   // ⚔️ 직업별 스킬 슬롯 (v0.166): 하단 5칸을 내 직업 스킬로 채움 · 키보드 1~5 단축키
@@ -9828,8 +9838,10 @@ export function initMyWorld() {
     // 💖 회복 / 📯 버프 스킬: 적에게 피해 없이 나에게 효과 (Lv.6 = 100% 기준 스케일링)
     if (sk.kind === "heal" || sk.kind === "buff") {
       if (SFX.heal) SFX.heal();
-      spawnBurst(state.pos.lat, state.pos.lng, sk.color, 70);
       try { fxSkillCast(sk.kind, state.pos.lat, state.pos.lng, sk.color, 115, sLv); } catch (_) {}
+      if (!state.player?.mounted && !oceanVoyageApi?.isSailing?.()) {
+        try { fxCastPose(playerMarker?.getElement?.(), sk.kind, sk.color, Boolean(state.pos.flip)); } catch (_) {}
+      }
       if (sk.kind === "heal") {
         const amt = Math.round(dNow.maxHp * (sk.healPct || 0.25) * sScale);
         const hpBeforeHeal = state.player.hp;
@@ -9860,11 +9872,15 @@ export function initMyWorld() {
       const pxPerM = Math.abs(map.latLngToContainerPoint([state.pos.lat, state.pos.lng]).y - map.latLngToContainerPoint([state.pos.lat + 1 / 111320, state.pos.lng]).y) || 0.2;
       fxSkillCast(fx, state.pos.lat, state.pos.lng, sk.color, Math.max(68, sk.radiusM * pxPerM), sLv);
     } catch (_) {}
-    spawnSkillVfx(fx, state.pos.lat, state.pos.lng);
-    spawnBurst(state.pos.lat, state.pos.lng, sk.color, sk.radiusM * 0.85);
-    if (fx === "meteor" || fx === "fire") shakeMap(true);
+    if (!state.player?.mounted && !oceanVoyageApi?.isSailing?.()) {
+      try { fxCastPose(playerMarker?.getElement?.(), fx, sk.color, Boolean(state.pos.flip)); } catch (_) {}
+    }
+    // 메테오는 운석이 떨어지는 순간(0.42초 후)에 화면 흔들림
+    if (fx === "meteor") setTimeout(() => shakeMap(true), 420);
+    else if (fx === "fire") shakeMap(true);
     const isMagicSkill = sk.magic || sk.mpPct > 0;
     const siegeMult = effMult * (sk.siegeMult || 1);
+    let hits = 0;
 
     // ⛵ 대양 범선 항해 중에도 1~5번 스킬을 해양 몬스터·해적선에 완전 동기화 적용!
     if (oceanVoyageApi?.isSailing?.()) {
@@ -9874,10 +9890,9 @@ export function initMyWorld() {
     }
 
     // Hit monsters within radius
-    let hits = 0;
     const targets = state.monsters.filter((m) => !m.dead && distMeters(state.pos.lat, state.pos.lng, m.lat, m.lng) <= sk.radiusM);
     targets.forEach((m) => {
-      spawnSkillVfx(fx, m.lat, m.lng);
+      spawnSkillVfx(fx, m.lat, m.lng, sk.color);
       damageMonster(m, effMult, isMagicSkill, sk.freezeMs || 0);
       hits++;
     });
@@ -9886,7 +9901,7 @@ export function initMyWorld() {
     state.otherPlayers
       .filter((op) => op.last_lat && op.last_lng && distMeters(state.pos.lat, state.pos.lng, op.last_lat, op.last_lng) <= sk.radiusM)
       .forEach((op) => {
-        spawnSkillVfx(fx, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng);
+        spawnSkillVfx(fx, op.displayLat ?? op.last_lat, op.displayLng ?? op.last_lng, sk.color);
         attackOtherPlayer(op, effMult);
         hits++;
       });
@@ -9896,7 +9911,7 @@ export function initMyWorld() {
       .filter((s) => s.ownerId !== state.userId && !isGuildAllyOwner(s.ownerId) && (s.type === "ARCHER" || s.type === "CANNON" || s.type === "GUARD") && distMeters(state.pos.lat, state.pos.lng, s.lat, s.lng) <= Math.max(sk.radiusM, 55))
       .slice()
       .forEach((s) => {
-        spawnSkillVfx(fx, s.lat, s.lng);
+        spawnSkillVfx(fx, s.lat, s.lng, sk.color);
         damageEnemyDefense(s, siegeMult);
         hits++;
       });
@@ -9908,7 +9923,7 @@ export function initMyWorld() {
       const cLat = t.castleLat ?? t.bounds.centerLat;
       const cLng = t.castleLng ?? t.bounds.centerLng;
       if (distMeters(state.pos.lat, state.pos.lng, cLat, cLng) <= Math.max(sk.radiusM, 65)) {
-        spawnSkillVfx(fx, cLat, cLng);
+        spawnSkillVfx(fx, cLat, cLng, sk.color);
         attackCastle(t.tileKey, siegeMult);
         hits++;
       }
@@ -9917,7 +9932,7 @@ export function initMyWorld() {
     // Also hit active World / Raid Boss within skill radius (말 탑승 여부 무관 + 정령탄 정상 발동!)
     if (activeWorldBoss && activeWorldBoss.status === "active" && activeWorldBoss.lat != null && activeWorldBoss.lng != null) {
       if (distMeters(state.pos.lat, state.pos.lng, activeWorldBoss.lat, activeWorldBoss.lng) <= Math.max(sk.radiusM, 65)) {
-        spawnSkillVfx(fx, activeWorldBoss.lat, activeWorldBoss.lng);
+        spawnSkillVfx(fx, activeWorldBoss.lat, activeWorldBoss.lng, sk.color);
         attackWorldBoss(effMult);
         hits++;
       }
