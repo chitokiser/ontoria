@@ -1,6 +1,7 @@
 // ============================================================
 // ⛵ 항구 및 해양 탐험 · 해적선 전투 · 보물섬 시스템 (Ocean Voyage Engine · v0.374)
 import { getShipPartBonuses } from "./ocean-trade-parts.js?v=0.442";
+import { getDynamicMaxFieldTier, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
 //  - 범선 제작: 항구 보유 영주 · 💎 마정석 5,000개 · 전 해양 무제한 항해
 //  - 범선 대포: 사거리 100m (실제 월드 거리 판정) · 골드로 대포 ATK / 선체 DEF·HP 별도 업그레이드
 //  - 해양 전용 몬스터 (크라켄 · 대왕고래 · 카리브 해적선) T1~T12 바다 타일 전용 스폰
@@ -243,7 +244,12 @@ export function initOceanVoyage(ctx) {
   let hudBar = null;
 
   function getFieldTierStats(tier) {
-    const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+    const maxTier = getDynamicMaxFieldTier(MONSTER_TEMPLATES);
+    const t = Math.max(1, Math.round(Number(tier) || maxTier));
+    if (t >= maxTier) {
+      // 최고 티어(T12) 이상은 동적 스케일링 엔진으로 자동 산출 (향후 T13·T15 추가 시 자동 업그레이드!)
+      return getDynamicOceanTierStats(MONSTER_TEMPLATES, t - maxTier);
+    }
     if (MONSTER_TEMPLATES) {
       const list = Object.values(MONSTER_TEMPLATES).filter((m) => m && Number(m.tier) === t);
       if (list.length) {
@@ -251,8 +257,7 @@ export function initOceanVoyage(ctx) {
         return { hp: avg("hp"), atk: avg("atk"), def: avg("def"), exp: avg("exp"), gold: avg("gold") };
       }
     }
-    const mult = Math.pow(1.62, t - 1);
-    return { hp: Math.round(5200 * mult), atk: Math.round(310 * Math.pow(1.42, t - 1)), def: Math.round(80 * Math.pow(1.48, t - 1)), exp: Math.round(160 * Math.pow(1.38, t - 1)), gold: Math.round(120 * Math.pow(1.4, t - 1)) };
+    return getDynamicOceanTierStats(MONSTER_TEMPLATES, 0);
   }
 
   function isMyHarbor(s) {
@@ -695,14 +700,14 @@ export function initOceanVoyage(ctx) {
     syncProfileToSupabase?.();
   }
 
-  // ---------- 3. 해양 전용 몬스터 & 해적선 스폰 (바다 전용 · T1~T12) ----------
+  // ---------- 3. 해양 전용 몬스터 & 해적선 스폰 (바다 전용 · 동적 최고티어 T12+ 자동 스케일링) ----------
   function rollOceanTier(lat, lng) {
-    // 원해/외해로 나갈수록(위도/경도 해시 + 유저 레벨 기반) 고티어 확률 상승, T10+ 전설은 희귀 출현
+    // MONSTER_TEMPLATES 최고 티어(현재 T12) 이상으로 동적 출현! (향후 T13·T15 확장 시 자동 업그레이드)
+    const maxTier = getDynamicMaxFieldTier(MONSTER_TEMPLATES);
     const r = Math.random();
-    if (r < 0.05) return 10 + Math.floor(Math.random() * 3); // T10~T12 전설 (5%)
-    if (r < 0.22) return 7 + Math.floor(Math.random() * 3);  // T7~T9 고급 (17%)
-    if (r < 0.55) return 4 + Math.floor(Math.random() * 3);  // T4~T6 정예 (33%)
-    return 1 + Math.floor(Math.random() * 3);                // T1~T3 일반 (45%)
+    if (r < 0.15) return maxTier + 2; // 초전설 심해급 (현재 T14)
+    if (r < 0.45) return maxTier + 1; // 전설 심해급 (현재 T13)
+    return maxTier;                   // 최고 티어급 (현재 T12)
   }
 
   const seaTileRollCache = new Map(); // tileKey -> { rolledAt, allow } (타일당 3분 1회 10% 판정)

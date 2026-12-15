@@ -1,6 +1,6 @@
 // ============================================================
-// ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥꾼 (Ocean PvP & Toll · v0.441)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
+// ⚓ 해협 항구 통행세 & 🏴‍☠️ 해적왕 현상수배 vs 🎖️ 해군 사냥꾼 (Ocean PvP & Toll · v0.452)
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
 
 const TOLL_RADIUS_M = OCEAN_BALANCE.TOLL_RADIUS_M;
 const TOLL_AMOUNT_GP = OCEAN_BALANCE.TOLL_AMOUNT_GP;
@@ -9,14 +9,14 @@ const HOME_REPAIR_RADIUS_M = 400;
 const HOME_REPAIR_COOLDOWN_MS = 60 * 1000;
 
 const WANTED_NPC_CAPTAINS = [
-  { id: "blackbeard", name: "검은수염 에드워드", hp: 95000, atk: 2400, def: 320, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.stones },
-  { id: "red_anne",   name: "붉은 해적왕 앤 보니", hp: 120000, atk: 2800, def: 390, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.red_anne.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.red_anne.stones },
-  { id: "davy_jones", name: "유령선장 데비 존스", hp: 155000, atk: 3300, def: 460, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.stones }
+  { id: "blackbeard", name: "검은수염 에드워드", tierOffset: 0, hpMult: 1.05, atkMult: 1.05, defMult: 1.05, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.blackbeard.stones },
+  { id: "red_anne",   name: "붉은 해적왕 앤 보니", tierOffset: 1, hpMult: 1.15, atkMult: 1.15, defMult: 1.15, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.red_anne.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.red_anne.stones },
+  { id: "davy_jones", name: "유령선장 데비 존스", tierOffset: 2, hpMult: 1.25, atkMult: 1.25, defMult: 1.25, bountyGold: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.gold, bountyStones: OCEAN_BALANCE.WANTED_REWARDS.davy_jones.stones }
 ];
 
 export function initOceanPvpAndToll(ctx) {
   const {
-    state, map, L,
+    state, map, L, MONSTER_TEMPLATES,
     distMeters, ensureOceanState, calcShipStats,
     oceanVoyageApi, oceanNavApi, isMap3dWaterAt, calcPlayerStats, isGuildAllyOwner,
     creditGp, queueGpDelta, updateHUD, saveLocal, syncProfileToSupabase,
@@ -123,8 +123,12 @@ export function initOceanPvpAndToll(ctx) {
       const wLng = lng + Math.cos(ang) * distDeg;
       if (typeof isMap3dWaterAt === "function" && isMap3dWaterAt(wLat, wLng) === false) continue;
 
-      const tpl = WANTED_NPC_CAPTAINS[Math.floor(rand(29) * WANTED_NPC_CAPTAINS.length)];
-      const npc = { id: `wanted_${secKey}`, tpl, lat: wLat, lng: wLng, hp: tpl.hp, maxHp: tpl.hp, lastAtkAt: 0, marker: null };
+      const rawTpl = WANTED_NPC_CAPTAINS[Math.floor(rand(29) * WANTED_NPC_CAPTAINS.length)];
+      const dyn = getDynamicOceanTierStats(MONSTER_TEMPLATES, rawTpl.tierOffset, {
+        hpMult: rawTpl.hpMult, atkMult: rawTpl.atkMult, defMult: rawTpl.defMult
+      });
+      const tpl = { ...rawTpl, tier: dyn.tier, hp: dyn.hp, atk: dyn.atk, def: dyn.def };
+      const npc = { id: `wanted_${secKey}`, tpl, lat: wLat, lng: wLng, hp: dyn.hp, maxHp: dyn.hp, lastAtkAt: 0, marker: null };
       const html = `
         <div class="wm-marker" style="cursor:pointer;">
           <div class="wm-hp-bar" style="width:64px;border-color:#ef4444;">
@@ -132,7 +136,7 @@ export function initOceanPvpAndToll(ctx) {
           </div>
           <div style="font-size:32px;line-height:1;filter:drop-shadow(0 0 12px #ef4444);">🏴‍☠️</div>
           <div class="wm-name-plate boss" style="border-color:#ef4444;color:#fecaca;font-size:10px;">
-            💀 현상수배 ${tpl.name} (${(tpl.bountyGold / 1000).toFixed(0)}kG)
+            💀 T${dyn.tier} ${tpl.name} (${(tpl.bountyGold / 1000).toFixed(0)}kG)
           </div>
         </div>
       `;

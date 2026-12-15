@@ -15,11 +15,11 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.451";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.452";
 import { initOceanNav } from "./ocean-nav.js?v=0.442";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
-import { initOceanEvents } from "./ocean-events.js?v=0.442";
-import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
+import { initOceanEvents } from "./ocean-events.js?v=0.452";
+import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.452";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.451";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
@@ -7989,6 +7989,7 @@ export function initMyWorld() {
       state,
       map,
       L,
+      MONSTER_TEMPLATES,
       distMeters,
       ensureOceanState,
       calcShipStats,
@@ -8016,6 +8017,7 @@ export function initMyWorld() {
       state,
       map,
       L,
+      MONSTER_TEMPLATES,
       distMeters,
       ensureOceanState,
       calcShipStats,

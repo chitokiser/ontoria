@@ -73,3 +73,63 @@ export function grantOceanMagicStonesCapped(player, requestedAmount) {
     dailyCap: cap
   };
 }
+
+/**
+ * 🌊 MONSTER_TEMPLATES의 최고 티어(현재 T12, 향후 T13·T15 추가 시 자동 반영)를 동적으로 탐색
+ */
+export function getDynamicMaxFieldTier(MONSTER_TEMPLATES) {
+  let maxTier = 12;
+  if (MONSTER_TEMPLATES && typeof MONSTER_TEMPLATES === "object") {
+    for (const m of Object.values(MONSTER_TEMPLATES)) {
+      const t = Number(m?.tier || 0);
+      if (Number.isFinite(t) && t > maxTier) maxTier = t;
+    }
+  }
+  return maxTier;
+}
+
+/**
+ * 🌊 하드코딩 없는 동적 티어 스탯 산출기 (T12급 이상 자동 업그레이드)
+ *  - MONSTER_TEMPLATES의 최고 티어(maxTier) 몬스터 평균 HP/ATK/DEF를 실시간 기준으로 삼고,
+ *    tierOffset(+0, +1, +2...) 및 종족/보스 배율을 곱해 자동 스케일링합니다.
+ *  - 향후 개발자가 필드 몬스터 티어를 T13·T15 등으로 확장하면 모든 해양 몬스터·유령선·해적선·크라켄·대왕고래가 자동 강화됩니다!
+ */
+export function getDynamicOceanTierStats(MONSTER_TEMPLATES, tierOffset = 0, mults = {}) {
+  const maxTier = getDynamicMaxFieldTier(MONSTER_TEMPLATES);
+  const off = Math.max(0, Number(tierOffset) || 0);
+  const effectiveTier = maxTier + off;
+
+  let baseHp = 620000;
+  let baseAtk = 8800;
+  let baseDef = 3700;
+  let baseExp = 3700;
+  let baseGold = 3200;
+
+  if (MONSTER_TEMPLATES && typeof MONSTER_TEMPLATES === "object") {
+    const topList = Object.values(MONSTER_TEMPLATES).filter((m) => m && Number(m.tier) === maxTier);
+    if (topList.length > 0) {
+      const avg = (k) => topList.reduce((s, x) => s + (Number(x[k]) || 0), 0) / topList.length;
+      baseHp = Math.max(1000, avg("hp"));
+      baseAtk = Math.max(100, avg("atk"));
+      baseDef = Math.max(50, avg("def"));
+      baseExp = Math.max(100, avg("exp"));
+      baseGold = Math.max(100, avg("gold"));
+    }
+  }
+
+  // 최고 티어 이상(offset > 0) 구간 자동 성장 계수
+  const hpGrow = Math.pow(1.35, off);
+  const atkGrow = Math.pow(1.22, off);
+  const defGrow = Math.pow(1.22, off);
+  const rewGrow = Math.pow(1.25, off);
+
+  return {
+    tier: effectiveTier,
+    baseMaxTier: maxTier,
+    hp: Math.round(baseHp * hpGrow * (mults.hpMult ?? 1.0)),
+    atk: Math.round(baseAtk * atkGrow * (mults.atkMult ?? 1.0)),
+    def: Math.round(baseDef * defGrow * (mults.defMult ?? 1.0)),
+    exp: Math.round(baseExp * rewGrow),
+    gold: Math.round(baseGold * rewGrow)
+  };
+}

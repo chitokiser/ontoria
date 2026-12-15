@@ -1,6 +1,6 @@
 // ============================================================
-// 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (Ocean Events · v0.440)
-import { OCEAN_BALANCE, grantOceanMagicStonesCapped } from "./ocean-balance.js?v=0.442";
+// 🏆 글로벌 해상 돌발 이벤트: 황금 유령선 & 심연의 대왕 크라켄 (Ocean Events · v0.452)
+import { OCEAN_BALANCE, grantOceanMagicStonesCapped, getDynamicOceanTierStats } from "./ocean-balance.js?v=0.452";
 
 const CYCLE_MS = OCEAN_BALANCE.EVENT_CYCLE_MS;   // 60분 주기
 const ACTIVE_MS = OCEAN_BALANCE.EVENT_ACTIVE_MS; // 20분 출현, 40분 휴식
@@ -12,9 +12,10 @@ const EVENT_TEMPLATES = [
     name: "황금 유령선",
     subtitle: "전설의 보물 유령 함선",
     color: "#facc15",
-    maxHp: 260000,
-    atk: 3600,
-    def: 480,
+    tierOffset: 1, // 최고 필드 티어 +1 (현재 T13급 · 티어 확장 시 자동 업그레이드)
+    hpMult: 1.40,
+    atkMult: 1.25,
+    defMult: 1.25,
     rangeM: 160,
     rewardGold: OCEAN_BALANCE.EVENT_REWARDS.ghost_ship.gold,
     rewardStones: OCEAN_BALANCE.EVENT_REWARDS.ghost_ship.stones,
@@ -26,9 +27,10 @@ const EVENT_TEMPLATES = [
     name: "심연의 대왕 크라켄",
     subtitle: "심해 고대 월드 보스",
     color: "#c084fc",
-    maxHp: 340000,
-    atk: 4200,
-    def: 620,
+    tierOffset: 2, // 최고 필드 티어 +2 (현재 T14급 · 티어 확장 시 자동 업그레이드)
+    hpMult: 1.80,
+    atkMult: 1.38,
+    defMult: 1.38,
     rangeM: 150,
     rewardGold: OCEAN_BALANCE.EVENT_REWARDS.kraken_lord.gold,
     rewardStones: OCEAN_BALANCE.EVENT_REWARDS.kraken_lord.stones,
@@ -51,7 +53,7 @@ function fmtMmSs(ms) {
 
 export function initOceanEvents(ctx) {
   const {
-    state, map, L,
+    state, map, L, MONSTER_TEMPLATES,
     distMeters, ensureOceanState, calcShipStats,
     oceanVoyageApi, oceanNavApi, isMap3dWaterAt, calcPlayerStats,
     creditGp, updateHUD, saveLocal, syncProfileToSupabase,
@@ -112,17 +114,20 @@ export function initOceanEvents(ctx) {
   function spawnBossForBucket(bucket, endsAt) {
     clearBossMarker();
     const tpl = EVENT_TEMPLATES[bucket % EVENT_TEMPLATES.length];
+    const dyn = getDynamicOceanTierStats(MONSTER_TEMPLATES, tpl.tierOffset, {
+      hpMult: tpl.hpMult, atkMult: tpl.atkMult, defMult: tpl.defMult
+    });
     const anchorLat = Number.isFinite(state.pos?.lat) ? state.pos.lat : 33.45;
     const anchorLng = Number.isFinite(state.pos?.lng) ? state.pos.lng : 126.95;
     const pt = pickOceanBossCoords(anchorLat, anchorLng, bucket);
 
     const boss = {
       bucket,
-      tpl,
+      tpl: { ...tpl, tier: dyn.tier, maxHp: dyn.hp, atk: dyn.atk, def: dyn.def },
       lat: pt.lat,
       lng: pt.lng,
-      hp: tpl.maxHp,
-      maxHp: tpl.maxHp,
+      hp: dyn.hp,
+      maxHp: dyn.hp,
       endsAt,
       lastAtkAt: 0,
       marker: null
@@ -135,7 +140,7 @@ export function initOceanEvents(ctx) {
         </div>
         <div style="font-size:44px;line-height:1;filter:drop-shadow(0 0 16px ${tpl.color});">${tpl.icon}</div>
         <div class="wm-name-plate boss" style="border-color:${tpl.color};color:#fef08a;font-size:10.5px;">
-          🏆 ${tpl.name} (이벤트 보스)
+          🏆 T${dyn.tier} ${tpl.name} (이벤트 보스)
         </div>
       </div>
     `;
