@@ -26,7 +26,7 @@ const DAILY_STATION_STONE_CAP = 3; // 희귀 자원 정책 6.1 준수 (일 최�
 const EXPRESS_SHOP_ITEMS = Object.freeze([
   { id: "ex_hp",     icon: "❤️", name: "특급 회복 세트 (빨간물약 ×20)",  cost: 1500,  grant: (c) => { c.hpPotion = (c.hpPotion || 0) + 20; } },
   { id: "ex_mp",     icon: "💙", name: "특급 마나 세트 (파란물약 ×15)",  cost: 1500,  grant: (c) => { c.mpPotion = (c.mpPotion || 0) + 15; } },
-  { id: "ex_haste",  icon: "🧪", name: "특급 질주 비약 (초록물약 ×5)",   cost: 2200,  grant: (c) => { c.hastePotion = (c.hastePotion || 0) + 5; } },
+  { id: "ex_haste",  icon: "🧪", name: "특급 질주 비약 (초록물약 ×5)",   cost: 2200,  grant: (c) => { c.greenPotion = (c.greenPotion || 0) + 5; } },
   { id: "ex_wscroll",icon: "📜", name: "무기 마법서 ×1 (한정)",          cost: 12000, grant: (c) => { c.weaponScroll = (c.weaponScroll || 0) + 1; } },
   { id: "ex_ascroll",icon: "🛡️", name: "갑옷 마법서 ×1 (한정)",          cost: 10000, grant: (c) => { c.armorScroll = (c.armorScroll || 0) + 1; } }
 ]);
@@ -34,7 +34,8 @@ const EXPRESS_SHOP_ITEMS = Object.freeze([
 export function initMainStationEvent(ctx) {
   const {
     state, map, L, distMeters,
-    calcStats, updateHUD, saveLocal,
+    calcStats, creditGp, queueGpDelta,
+    updateHUD, saveLocal,
     showBanner, floatText, spawnBurst,
     isSoundOn, isIndoorActive, warpPlayerTo
   } = ctx;
@@ -46,22 +47,41 @@ export function initMainStationEvent(ctx) {
   let eventGoldEarned = 0;
   let boughtItemIds = new Set();
   let lastAttackAt = 0;
+  let modalStatusMsg = "";
+  let modalStatusTone = "info";
 
   let trackLayers = [];
   let stationMarker = null;
   let trainHitMarker = null;
   let renderedStationId = null;
+  let audioCtx = null;
+  let lastModalActive = null;
+  let lastModalStationId = null;
+  let lastTickerStationId = null;
 
   function todayStr() {
     return new Date().toISOString().slice(0, 10);
   }
 
-  function playWhistle() {
-    if (!isSoundOn?.()) return;
+  function ensureAudio() {
+    if (!isSoundOn?.()) return null;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ac = new AC();
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playWhistle() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
       const t = ac.currentTime;
       [329.6, 415.3, 493.9].forEach((freq, idx) => {
         const o = ac.createOscillator();
@@ -75,7 +95,6 @@ export function initMainStationEvent(ctx) {
         o.connect(g); g.connect(ac.destination);
         o.start(t); o.stop(t + 0.95);
       });
-      setTimeout(() => { try { ac.close(); } catch (_) {} }, 1200);
     } catch (_) {}
   }
 
@@ -132,14 +151,33 @@ export function initMainStationEvent(ctx) {
     };
   }
 
+  function syncBucketToPlayerState() {
+    if (!state.player || !activeBucketKey) return;
+    const extra = (state.player.stationEventState = state.player.stationEventState || {});
+    extra.bucketKey = activeBucketKey;
+    extra.cargoHp = cargoHp;
+    extra.cargoDestroyed = cargoDestroyed;
+    extra.eventGoldEarned = eventGoldEarned;
+    extra.boughtIds = Array.from(boughtItemIds);
+  }
+
   function resetBucketIfNeeded(ev) {
     if (!ev.active) return;
     if (activeBucketKey !== ev.bucketKey) {
       activeBucketKey = ev.bucketKey;
-      cargoHp = CARGO_MAX_HP;
-      cargoDestroyed = false;
-      eventGoldEarned = 0;
-      boughtItemIds = new Set();
+      const saved = state.player?.stationEventState;
+      if (saved && saved.bucketKey === ev.bucketKey) {
+        cargoHp = Number.isFinite(Number(saved.cargoHp)) ? Math.max(0, Math.min(CARGO_MAX_HP, Number(saved.cargoHp))) : CARGO_MAX_HP;
+        cargoDestroyed = Boolean(saved.cargoDestroyed || cargoHp <= 0);
+        eventGoldEarned = Math.max(0, Math.min(EVENT_GOLD_CAP, Number(saved.eventGoldEarned || 0)));
+        boughtItemIds = new Set(Array.isArray(saved.boughtIds) ? saved.boughtIds : []);
+      } else {
+        cargoHp = CARGO_MAX_HP;
+        cargoDestroyed = false;
+        eventGoldEarned = 0;
+        boughtItemIds = new Set();
+        syncBucketToPlayerState();
+      }
     }
   }
 
@@ -188,10 +226,10 @@ export function initMainStationEvent(ctx) {
         lng: p.lng,
         aheadLat: pAhead.lat,
         aheadLng: pAhead.lng,
-        angleDeg: 90 - (st.headingDeg || 0)
+        angleDeg: (st.headingDeg || 0) - 90
       };
     });
-    return { active: true, stopped, cars, isMainStation: true };
+    return { active: true, stopped, cars, isMainStation: true, leadAlongM };
   }
 
   function clearMapVisuals() {
@@ -280,28 +318,58 @@ export function initMainStationEvent(ctx) {
     return bar;
   }
 
+  function setModalStatus(msg, tone = "info") {
+    modalStatusMsg = msg || "";
+    modalStatusTone = tone;
+  }
+
   function warpToStation(st, msgPrefix = "🚂") {
     if (!st) return;
+    if (isIndoorActive?.()) {
+      showBanner("던전 내부에서는 메인역으로 이동할 수 없습니다. 먼저 던전에서 퇴장해 주세요.", 2600);
+      return;
+    }
+    if (!state.player?.created) return;
     const arrival = offsetPointFromStation(st, 0);
     // 플랫폼 바로 옆(16m 측면) 안전 위치로 워프
     const sideRad = (((st.headingDeg || 0) + 90) * Math.PI) / 180;
     const pLat = arrival.lat + (Math.cos(sideRad) * 18) / 111320;
     const pLng = arrival.lng + (Math.sin(sideRad) * 18) / (111320 * Math.cos((arrival.lat * Math.PI) / 180));
     warpPlayerTo?.(pLat, pLng, `${msgPrefix} ${st.flag} ${st.name} 메인 플랫폼에 도착했습니다!`);
+    ensureStationMapVisuals(getActiveEventState());
     playWhistle();
   }
 
   function attackCargo() {
     const now = Date.now();
     const ev = getActiveEventState(now);
-    if (!ev.active) return showBanner("현재 정차 중인 특급열차가 없습니다.", 2200);
-    if (cargoDestroyed) return showBanner("🏆 이미 황금 화물칸을 완파했습니다! 객차 상점이나 무료 탑승을 이용해 보세요.", 2600);
+    if (!state.player?.created) return;
+    if (isIndoorActive?.()) {
+      setModalStatus("던전 내부에서는 특급열차를 공격할 수 없습니다.", "warn");
+      renderModalContent();
+      return showBanner("던전 내부에서는 특급열차를 공격할 수 없습니다.", 2200);
+    }
+    if (state.isDead) {
+      setModalStatus("부활 후 황금 화물칸을 공격할 수 있습니다.", "warn");
+      renderModalContent();
+      return showBanner("부활 후 황금 화물칸을 공격할 수 있습니다.", 2200);
+    }
+    if (!ev.active) {
+      setModalStatus("현재 정차 중인 특급열차가 없습니다.", "warn");
+      renderModalContent();
+      return showBanner("현재 정차 중인 특급열차가 없습니다.", 2200);
+    }
+    resetBucketIfNeeded(ev);
+    if (cargoDestroyed) {
+      setModalStatus("🏆 이미 황금 화물칸을 완파했습니다! 객차 상점이나 무료 탑승을 이용해 보세요.", "ok");
+      renderModalContent();
+      return showBanner("🏆 이미 황금 화물칸을 완파했습니다! 객차 상점이나 무료 탑승을 이용해 보세요.", 2600);
+    }
     if (now - lastAttackAt < 1100) return;
 
     const d = distMeters(state.pos.lat, state.pos.lng, ev.station.lat, ev.station.lng);
     if (d > 140) {
       warpToStation(ev.station, "⚡");
-      return;
     }
     lastAttackAt = now;
 
@@ -313,16 +381,19 @@ export function initMainStationEvent(ctx) {
     const goldGain = Math.min(remGoldCap, Math.max(200, Math.min(800, Math.round(dmg * 0.08 + 200))));
     if (goldGain > 0) {
       eventGoldEarned += goldGain;
-      state.player.gold = (state.player.gold || 0) + goldGain;
+      if (creditGp) creditGp(goldGain, "main_station_cargo", "메인역 황금 화물칸 타격");
+      else state.gpBalance = (state.gpBalance || 0) + goldGain;
     }
 
     spawnBurst?.(ev.station.lat, ev.station.lng, "#facc15", 75);
     floatText?.(ev.station.lat, ev.station.lng, `🚂 -${dmg.toLocaleString()}${goldGain > 0 ? ` · +${goldGain}G` : ""}`, "#fde047");
+    setModalStatus(`⚔️ -${dmg.toLocaleString()} 피해!${goldGain > 0 ? ` +${goldGain.toLocaleString()}G 획득` : " (이번 정차 골드 상한 도달)"}`, "ok");
 
     if (cargoHp <= 0) {
       cargoDestroyed = true;
       const bonusGold = 15000;
-      state.player.gold = (state.player.gold || 0) + bonusGold;
+      if (creditGp) creditGp(bonusGold, "main_station_clear", "메인역 황금 화물칸 완파");
+      else state.gpBalance = (state.gpBalance || 0) + bonusGold;
 
       // 희귀 자원 정책 6.1 준수: 일 최대 3💎 상한 적용
       const today = todayStr();
@@ -335,30 +406,47 @@ export function initMainStationEvent(ctx) {
         state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stoneGain;
       }
       spawnBurst?.(ev.station.lat, ev.station.lng, "#38bdf8", 140);
-      showBanner(`🏆 황금 화물칸 완파! +${bonusGold.toLocaleString()}G${stoneGain > 0 ? ` · 💎 마정석 +${stoneGain}` : ""}`, 5500, "ok");
+      const clearMsg = `🏆 황금 화물칸 완파! +${bonusGold.toLocaleString()}G${stoneGain > 0 ? ` · 💎 마정석 +${stoneGain}` : ""}`;
+      setModalStatus(clearMsg, "ok");
+      showBanner(clearMsg, 5500, "ok");
     }
 
+    syncBucketToPlayerState();
     saveLocal?.();
     updateHUD?.();
     renderModalContent();
   }
 
   function buyExpressItem(itemId) {
+    if (!state.player?.created) return;
     const ev = getActiveEventState();
     if (!ev.active) return;
-    if (boughtItemIds.has(itemId)) return showBanner("이미 이번 정차에서 구매한 한정 상품입니다.", 2200);
+    resetBucketIfNeeded(ev);
+    if (boughtItemIds.has(itemId)) {
+      setModalStatus("이미 이번 정차에서 구매한 한정 상품입니다.", "warn");
+      renderModalContent();
+      return showBanner("이미 이번 정차에서 구매한 한정 상품입니다.", 2200);
+    }
     const item = EXPRESS_SHOP_ITEMS.find((x) => x.id === itemId);
     if (!item) return;
-    if ((state.player.gold || 0) < item.cost) {
-      return showBanner(`골드가 부족합니다! (필요: ${item.cost.toLocaleString()}G)`, 2400);
+    const curGold = Math.floor(Number(state.gpBalance || 0));
+    if (curGold < item.cost) {
+      const errMsg = `골드가 부족합니다! (필요: ${item.cost.toLocaleString()}G · 보유: ${curGold.toLocaleString()}G)`;
+      setModalStatus(errMsg, "warn");
+      renderModalContent();
+      return showBanner(errMsg, 2400);
     }
-    state.player.gold -= item.cost;
+    state.gpBalance = Math.max(0, Number(state.gpBalance || 0) - item.cost);
+    queueGpDelta?.(-item.cost, "main_station_shop", item.name);
     state.player.consumables = state.player.consumables || {};
     item.grant(state.player.consumables);
     boughtItemIds.add(itemId);
+    syncBucketToPlayerState();
     saveLocal?.();
     updateHUD?.();
-    showBanner(`🧳 ${item.name} 구매 완료!`, 2600, "ok");
+    const okMsg = `🧳 ${item.name} 구매 완료! (-${item.cost.toLocaleString()}G)`;
+    setModalStatus(okMsg, "ok");
+    showBanner(okMsg, 2600, "ok");
     renderModalContent();
   }
 
@@ -421,6 +509,8 @@ export function initMainStationEvent(ctx) {
     if (!body) return;
     const now = Date.now();
     const ev = getActiveEventState(now);
+    lastModalActive = Boolean(ev.active);
+    lastModalStationId = ev.station?.id || null;
 
     if (!ev.active) {
       const remSec = Math.ceil(ev.remToNextMs / 1000);
@@ -430,7 +520,7 @@ export function initMainStationEvent(ctx) {
         <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.75);border:1px solid rgba(250,204,21,0.35);margin-bottom:12px;">
           <div style="font-size:13px;font-weight:800;color:#fef08a;margin-bottom:4px;">⏳ 다음 정차 예정: ${ev.station.flag} ${ev.station.name}</div>
           <div style="font-size:12px;color:#cbd5e1;">매시 <b>30분~35분 (5분간)</b> 3D BR52 5량 황금 특급열차가 정차합니다.</div>
-          <div style="margin-top:8px;font-size:18px;font-weight:900;color:#38bdf8;">남은 시간 ${mm}:${ss}</div>
+          <div id="msModalWaitTimer" style="margin-top:8px;font-size:18px;font-weight:900;color:#38bdf8;">남은 시간 ${mm}:${ss}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <button type="button" id="msPreWarpBtn" style="min-height:46px;border-radius:12px;border:1px solid #38bdf8;background:rgba(56,189,248,0.2);color:#e0f2fe;font-weight:800;cursor:pointer;">
@@ -445,19 +535,26 @@ export function initMainStationEvent(ctx) {
       return;
     }
 
+    resetBucketIfNeeded(ev);
+
     const remSec = Math.ceil(ev.remMs / 1000);
     const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
     const ss = String(remSec % 60).padStart(2, "0");
     const hpPct = Math.max(0, Math.min(100, (cargoHp / CARGO_MAX_HP) * 100)).toFixed(1);
+    const myGold = Math.floor(Number(state.gpBalance || 0));
+    const statusHtml = modalStatusMsg
+      ? `<div id="msModalStatus" style="padding:8px 10px;border-radius:10px;margin-bottom:10px;font-size:12px;font-weight:800;border:1px solid ${modalStatusTone === "warn" ? "rgba(248,113,113,0.6)" : "rgba(52,211,153,0.6)"};background:${modalStatusTone === "warn" ? "rgba(127,29,29,0.45)" : "rgba(6,78,59,0.45)"};color:${modalStatusTone === "warn" ? "#fecaca" : "#a7f3d0"};">${modalStatusMsg}</div>`
+      : "";
 
     body.innerHTML = `
       <div style="padding:11px 12px;border-radius:12px;background:rgba(120,53,15,0.32);border:1px solid rgba(250,204,21,0.55);margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:900;color:#fef08a;">
           <span>${ev.station.flag} ${ev.station.name} 정차 중</span>
-          <span style="color:#38bdf8;">남은 ${mm}:${ss}</span>
+          <span id="msModalTimer" style="color:#38bdf8;">남은 ${mm}:${ss}</span>
         </div>
         <div style="font-size:11.5px;color:#e2e8f0;margin-top:4px;">3D BR52 증기기관차 + 낭만 객차 4량 · 특산: ${ev.station.specialty}</div>
       </div>
+      ${statusHtml}
 
       <!-- 1. 황금 화물칸 합동 공략 -->
       <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.78);border:1px solid rgba(248,113,113,0.4);margin-bottom:10px;">
@@ -475,7 +572,10 @@ export function initMainStationEvent(ctx) {
 
       <!-- 2. 특급 객차 한정 상점 -->
       <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">🧳 특급 객차 한정 상인 (정차당 1회)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">
+          <span>🧳 특급 객차 한정 상인 (정차당 1회)</span>
+          <span style="color:#fde047;">보유 ${myGold.toLocaleString()}G</span>
+        </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${EXPRESS_SHOP_ITEMS.map((it) => {
             const done = boughtItemIds.has(it.id);
@@ -510,6 +610,7 @@ export function initMainStationEvent(ctx) {
   }
 
   function openStationModal() {
+    modalStatusMsg = "";
     const wrap = ensureModal();
     wrap.style.display = "flex";
     renderModalContent();
@@ -526,29 +627,43 @@ export function initMainStationEvent(ctx) {
     const ev = getActiveEventState(now);
     if (isIndoorActive?.() || !ev.active) {
       bar.style.display = "none";
+      lastTickerSec = -1;
+      lastTickerStationId = null;
       return;
     }
-    const sec = Math.floor(ev.remMs / 1000);
-    if (sec === lastTickerSec && bar.style.display === "inline-flex") return;
-    lastTickerSec = sec;
-
+    const sec = Math.max(0, Math.floor(ev.remMs / 1000));
     const mm = String(Math.floor(sec / 60)).padStart(2, "0");
     const ss = String(sec % 60).padStart(2, "0");
     bar.style.display = "inline-flex";
-    bar.innerHTML = `
-      <span>🚂 <b>${ev.station.flag} ${ev.station.name}</b> 특급열차 정차 중 (${mm}:${ss})</span>
-      <button type="button" id="msTickerWarpBtn" style="padding:4px 10px;border-radius:999px;border:none;background:#facc15;color:#0f172a;font-size:11px;font-weight:900;cursor:pointer;">⚡ 역 워프</button>
-      <button type="button" id="msTickerInfoBtn" style="padding:4px 9px;border-radius:999px;border:1px solid #fde047;background:rgba(15,23,42,0.75);color:#fef08a;font-size:11px;font-weight:800;cursor:pointer;">🎫 열차 메뉴</button>
-    `;
-    bar.querySelector("#msTickerWarpBtn").onclick = () => warpToStation(ev.station, "🚂");
-    bar.querySelector("#msTickerInfoBtn").onclick = openStationModal;
+
+    // 버튼 클릭 유실 방지: 역이 바뀌거나 최초 생성 시에만 DOM을 구성하고 매초 타이머 텍스트만 갱신
+    if (lastTickerStationId !== ev.station.id || !bar.querySelector("#msTickerTimer")) {
+      lastTickerStationId = ev.station.id;
+      bar.innerHTML = `
+        <span>🚂 <b>${ev.station.flag} ${ev.station.name}</b> 특급열차 정차 중 (<span id="msTickerTimer">${mm}:${ss}</span>)</span>
+        <button type="button" id="msTickerWarpBtn" style="padding:4px 10px;border-radius:999px;border:none;background:#facc15;color:#0f172a;font-size:11px;font-weight:900;cursor:pointer;">⚡ 역 워프</button>
+        <button type="button" id="msTickerInfoBtn" style="padding:4px 9px;border-radius:999px;border:1px solid #fde047;background:rgba(15,23,42,0.75);color:#fef08a;font-size:11px;font-weight:800;cursor:pointer;">🎫 열차 메뉴</button>
+      `;
+      const stForBtn = ev.station;
+      bar.querySelector("#msTickerWarpBtn").onclick = () => warpToStation(stForBtn, "🚂");
+      bar.querySelector("#msTickerInfoBtn").onclick = openStationModal;
+      lastTickerSec = sec;
+      return;
+    }
+
+    if (sec === lastTickerSec) return;
+    lastTickerSec = sec;
+    const timerEl = bar.querySelector("#msTickerTimer");
+    if (timerEl) timerEl.textContent = `${mm}:${ss}`;
   }
 
   function isNearMainStation(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
     const ev = getActiveEventState();
-    const st = ev.station;
-    if (!st || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-    return distMeters(lat, lng, st.lat, st.lng) <= 220;
+    // 현재 정차역 + 다음 대륙 횡단 도착역 모두 자유 이동 허용 (무료 특급 탑승 후 고립 방지)
+    if (ev.station && distMeters(lat, lng, ev.station.lat, ev.station.lng) <= 220) return true;
+    if (ev.nextStation && distMeters(lat, lng, ev.nextStation.lat, ev.nextStation.lng) <= 220) return true;
+    return false;
   }
 
   function tick() {
@@ -559,6 +674,40 @@ export function initMainStationEvent(ctx) {
     }
     updateTicker(now);
     ensureStationMapVisuals(ev);
+
+    // 진입/출발 중 열차 히트박스도 객차 중앙으로 동기화
+    if (ev.active && trainHitMarker) {
+      const trState = getMainStationTrainState();
+      if (trState && Number.isFinite(trState.leadAlongM)) {
+        const pMid = offsetPointFromStation(ev.station, trState.leadAlongM - 48);
+        trainHitMarker.setLatLng([pMid.lat, pMid.lng]);
+      }
+    }
+
+    const wrap = document.getElementById("mainStationModal");
+    if (wrap && wrap.style.display === "flex") {
+      if (lastModalActive !== Boolean(ev.active) || lastModalStationId !== (ev.station?.id || null)) {
+        renderModalContent();
+      } else if (ev.active) {
+        const timerEl = document.getElementById("msModalTimer");
+        if (timerEl) {
+          const remSec = Math.ceil(ev.remMs / 1000);
+          const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+          const ss = String(remSec % 60).padStart(2, "0");
+          const txt = `남은 ${mm}:${ss}`;
+          if (timerEl.textContent !== txt) timerEl.textContent = txt;
+        }
+      } else {
+        const waitEl = document.getElementById("msModalWaitTimer");
+        if (waitEl) {
+          const remSec = Math.ceil(ev.remToNextMs / 1000);
+          const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+          const ss = String(remSec % 60).padStart(2, "0");
+          const txt = `남은 시간 ${mm}:${ss}`;
+          if (waitEl.textContent !== txt) waitEl.textContent = txt;
+        }
+      }
+    }
   }
 
   // 전역 브릿지 (3D 레이어 & 이동 자유 허용 & 관리자 테스트)

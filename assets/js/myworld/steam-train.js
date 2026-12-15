@@ -11,8 +11,11 @@ const OVERPASS_URLS = [
   "https://overpass.kumi.systems/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
-const RAIL_CACHE_PREFIX = "onetoria_rail_v1_";
+const RAIL_CACHE_PREFIX = "onetoria_rail_v2_";
 const RAIL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const RAIL_FAIL_RETRY_MS = 60 * 1000;
+const OVERPASS_TIMEOUT_MS = 6500;
+const TRAIN_CAR_OFFSETS_M = Object.freeze([0, 26, 48, 70, 92]);
 
 // T12 바르칸 군주(HP 850,000 / ATK 10,500 / DEF 4,400) × 10배
 export const TRAIN_STATS = Object.freeze({
@@ -33,7 +36,7 @@ export function initSteamTrainEvent(ctx) {
   const {
     state, map, L,
     latLngToTile, tileToBounds, TILE_ZOOM, distMeters,
-    calcStats, updateHUD, saveLocal, showBanner,
+    calcStats, creditGp, updateHUD, saveLocal, showBanner,
     floatText, spawnBurst, hurtPlayer, isSoundOn, isIndoorActive
   } = ctx;
 
@@ -49,6 +52,12 @@ export function initSteamTrainEvent(ctx) {
   let animRaf = null;
   let lastTs = 0;
   let fetchingTile = null;
+  let fetchSeq = 0;
+  let lastBasicAttackAt = 0;
+
+  function isMainStationExpressActive() {
+    return Boolean(window.__mwGetMainStationTrainState?.()?.active);
+  }
 
   // ---------- 1. Web Audio Procedural Steam Train SFX (Proximity) ----------
   function ensureAudio() {
@@ -65,41 +74,45 @@ export function initSteamTrainEvent(ctx) {
   function playSteamWhistle(vol = 0.12) {
     const ac = ensureAudio();
     if (!ac || vol < 0.01) return;
-    const t = ac.currentTime;
-    [349.2, 440.0, 523.25].forEach((freq, idx) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = idx === 0 ? "sawtooth" : "triangle";
-      o.frequency.setValueAtTime(freq, t);
-      o.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.72);
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.5 : 0.35), t + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
-      o.connect(g); g.connect(ac.destination);
-      o.start(t); o.stop(t + 0.8);
-    });
+    try {
+      const t = ac.currentTime;
+      [349.2, 440.0, 523.25].forEach((freq, idx) => {
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = idx === 0 ? "sawtooth" : "triangle";
+        o.frequency.setValueAtTime(freq, t);
+        o.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.72);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.5 : 0.35), t + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + 0.8);
+      });
+    } catch (_) {}
   }
 
   function playSteamChug(vol = 0.1) {
     const ac = ensureAudio();
     if (!ac || vol < 0.008) return;
-    const sr = ac.sampleRate;
-    const dur = 0.11;
-    const buf = ac.createBuffer(1, Math.floor(sr * dur), sr);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
-    }
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    const flt = ac.createBiquadFilter();
-    flt.type = "bandpass";
-    flt.frequency.value = 620;
-    flt.Q.value = 1.4;
-    const g = ac.createGain();
-    g.gain.value = vol;
-    src.connect(flt); flt.connect(g); g.connect(ac.destination);
-    src.start();
+    try {
+      const sr = ac.sampleRate;
+      const dur = 0.11;
+      const buf = ac.createBuffer(1, Math.floor(sr * dur), sr);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const flt = ac.createBiquadFilter();
+      flt.type = "bandpass";
+      flt.frequency.value = 620;
+      flt.Q.value = 1.4;
+      const g = ac.createGain();
+      g.gain.value = vol;
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      src.start();
+    } catch (_) {}
   }
 
   // ---------- 2. HUD Pill (Visible ONLY in rail tiles) ----------
@@ -117,7 +130,7 @@ export function initSteamTrainEvent(ctx) {
 
   function updateHudPill() {
     const el = ensureHudPill();
-    if (isIndoorActive?.() || !activeTileKey) {
+    if (isIndoorActive?.() || !activeTileKey || isMainStationExpressActive()) {
       el.style.display = "none";
       return;
     }
@@ -145,11 +158,51 @@ export function initSteamTrainEvent(ctx) {
   }
 
   // ---------- 3. OSM Overpass Railway & Station Query (Cached per Tile) ----------
+  function stitchConnectedWays(ways) {
+    const remaining = ways.map((w) => w.slice()).filter((w) => w.length >= 2);
+    const merged = [];
+    while (remaining.length > 0) {
+      let cur = remaining.shift();
+      let extended = true;
+      while (extended) {
+        extended = false;
+        const head = cur[0];
+        const tail = cur[cur.length - 1];
+        for (let i = 0; i < remaining.length; i++) {
+          const cand = remaining[i];
+          const cHead = cand[0];
+          const cTail = cand[cand.length - 1];
+          if (tail === cHead) {
+            cur = cur.concat(cand.slice(1));
+          } else if (tail === cTail) {
+            cur = cur.concat(cand.slice(0, -1).reverse());
+          } else if (head === cTail) {
+            cur = cand.slice(0, -1).concat(cur);
+          } else if (head === cHead) {
+            cur = cand.slice(1).reverse().concat(cur);
+          } else {
+            continue;
+          }
+          remaining.splice(i, 1);
+          extended = true;
+          break;
+        }
+      }
+      merged.push(cur);
+    }
+    return merged;
+  }
+
   async function fetchTileRailways(tileKey) {
-    if (railCache.has(tileKey)) return railCache.get(tileKey);
+    const cached = railCache.get(tileKey);
+    if (cached) {
+      const ttl = cached.failed ? RAIL_FAIL_RETRY_MS : RAIL_CACHE_TTL_MS;
+      if (Date.now() - cached.ts < ttl) return cached;
+      railCache.delete(tileKey);
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(RAIL_CACHE_PREFIX + tileKey) || "null");
-      if (saved && Date.now() - saved.ts < RAIL_CACHE_TTL_MS) {
+      if (saved && !saved.failed && Date.now() - saved.ts < RAIL_CACHE_TTL_MS) {
         railCache.set(tileKey, saved);
         return saved;
       }
@@ -165,12 +218,16 @@ export function initSteamTrainEvent(ctx) {
     const q = `[out:json][timeout:10];(way["railway"~"^(rail|light_rail|subway|narrow_gauge|tram|monorail)$"](${s},${w},${n},${e});node["railway"~"^(station|halt|tram_stop)$"](${s},${w},${n},${e});way["railway"="station"](${s},${w},${n},${e});node["public_transport"="station"](${s},${w},${n},${e}););out center body;>;out skel qt;`;
 
     for (const baseUrl of OVERPASS_URLS) {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), OVERPASS_TIMEOUT_MS) : null;
       try {
         const res = await fetch(baseUrl, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" },
-          body: "data=" + encodeURIComponent(q)
+          body: "data=" + encodeURIComponent(q),
+          signal: ctrl ? ctrl.signal : undefined
         });
+        if (timer) clearTimeout(timer);
         if (!res.ok) continue;
         const json = await res.json();
         const nodes = new Map();
@@ -193,20 +250,22 @@ export function initSteamTrainEvent(ctx) {
             }
           }
         }
+        const stitchedWays = stitchConnectedWays(ways);
         const tracks = [];
-        for (const wn of ways) {
+        for (const wn of stitchedWays) {
           const pts = wn.map((id) => nodes.get(id)).filter(Boolean);
           if (pts.length >= 2) tracks.push(pts);
         }
-        // Pick longest track as main route (or stitch simple connected ends)
         tracks.sort((a, b) => polylineLen(b) - polylineLen(a));
         const result = { ts: Date.now(), tracks: tracks.slice(0, 6), stations: stations.slice(0, 8) };
         railCache.set(tileKey, result);
         try { localStorage.setItem(RAIL_CACHE_PREFIX + tileKey, JSON.stringify(result)); } catch (_) {}
         return result;
-      } catch (_) {}
+      } catch (_) {
+        if (timer) clearTimeout(timer);
+      }
     }
-    const empty = { ts: Date.now(), tracks: [], stations: [] };
+    const empty = { ts: Date.now(), tracks: [], stations: [], failed: true };
     railCache.set(tileKey, empty);
     return empty;
   }
@@ -265,8 +324,8 @@ export function initSteamTrainEvent(ctx) {
     }
     if (totalLen < 40) return;
 
-    // Project stations onto distance along track
-    const stopPoints = [];
+    // Project stations onto distance along track & deduplicate stops within 60m
+    const rawStops = [];
     for (const st of data.stations || []) {
       let bestD = Infinity, bestAlong = 0, acc = 0;
       for (let i = 0; i < pts.length; i++) {
@@ -274,7 +333,14 @@ export function initSteamTrainEvent(ctx) {
         if (d < bestD) { bestD = d; bestAlong = acc; }
         if (i < segLens.length) acc += segLens[i];
       }
-      if (bestD < 140) stopPoints.push({ along: bestAlong, name: st.name, visited: false });
+      if (bestD < 140) rawStops.push({ along: bestAlong, name: st.name, visited: false });
+    }
+    rawStops.sort((a, b) => a.along - b.along);
+    const stopPoints = [];
+    for (const sp of rawStops) {
+      if (stopPoints.length === 0 || Math.abs(sp.along - stopPoints[stopPoints.length - 1].along) >= 60) {
+        stopPoints.push(sp);
+      }
     }
 
     train = {
@@ -341,14 +407,37 @@ export function initSteamTrainEvent(ctx) {
     return { lat: tr.pts[0][0], lng: tr.pts[0][1], angleDeg: 0 };
   }
 
-  function attackTrain(skillMult = 1.0) {
-    if (!train || train.destroyed || !trainMarker || isIndoorActive?.() || !state.player?.created || state.isDead) return false;
-    const pos = trainMarker.getLatLng();
-    const dist = distMeters(state.pos.lat, state.pos.lng, pos.lat, pos.lng);
+  function getClosestVisibleCarPoint(tr) {
+    if (!tr || !Number.isFinite(state.pos?.lat)) return null;
+    let best = null;
+    for (let i = 0; i < TRAIN_CAR_OFFSETS_M.length; i++) {
+      const d = tr.distAlong - TRAIN_CAR_OFFSETS_M[i];
+      if (d < 0 || d > tr.totalLen) continue;
+      const p = pointAtDist(tr, d);
+      const dist = distMeters(state.pos.lat, state.pos.lng, p.lat, p.lng);
+      if (!best || dist < best.dist) {
+        best = { lat: p.lat, lng: p.lng, dist };
+      }
+    }
+    return best;
+  }
+
+  function attackTrain(skillMult = 1.0, isSkill = false) {
+    if (!train || train.destroyed || !trainMarker || isIndoorActive?.() || isMainStationExpressActive() || !state.player?.created || state.isDead) return false;
+    const now = Date.now();
+    if (!isSkill && now - lastBasicAttackAt < 600) return false;
+
+    const closest = getClosestVisibleCarPoint(train);
+    const fallbackPos = trainMarker.getLatLng();
+    const pos = closest ? { lat: closest.lat, lng: closest.lng } : fallbackPos;
+    const dist = closest ? closest.dist : distMeters(state.pos.lat, state.pos.lng, fallbackPos.lat, fallbackPos.lng);
     if (dist > 65) {
-      showBanner(`증기 기관차와 너무 멉니다! (${Math.round(dist)}m) 철로 가까이 다가가 공격하세요.`, 2200);
+      if (!isSkill) {
+        showBanner(`증기 기관차와 너무 멉니다! (${Math.round(dist)}m) 철로 가까이 다가가 공격하세요.`, 2200);
+      }
       return false;
     }
+    if (!isSkill) lastBasicAttackAt = now;
 
     const dStats = calcStats();
     // T12×10 방어력(44,000) 적용 — 솔로 유저는 미세 데미지지만 타격마다 금화 드랍!
@@ -358,12 +447,12 @@ export function initSteamTrainEvent(ctx) {
 
     // 타격 시 금화(골드) 즉시 지급!
     const goldDrop = Math.max(25, Math.min(450, Math.round(dmg * 0.18 + 30)));
-    state.player.gold = (state.player.gold || 0) + goldDrop;
+    if (creditGp) creditGp(goldDrop, "steam_train_hit", "황금 증기 기관차 타격");
+    else state.gpBalance = (state.gpBalance || 0) + goldDrop;
     floatText?.(pos.lat, pos.lng, `-${dmg.toLocaleString()} · +${goldDrop}G`, "#fde047");
     spawnBurst?.(pos.lat, pos.lng, "#facc15", 52);
 
     // 기관차 고압 증기 반격 (T12×10 ATK 기반 — 2.5초 쿨타임)
-    const now = Date.now();
     if (now - train.lastRetaliateAt > 2500) {
       train.lastRetaliateAt = now;
       const retDmg = Math.max(120, Math.round(train.atk * 0.045 - dStats.def * 0.35));
@@ -398,13 +487,16 @@ export function initSteamTrainEvent(ctx) {
     lastTs = ts;
 
     if (!isIndoorActive?.() && state.player?.created && Number.isFinite(state.pos?.lat)) {
+      const mainExpressActive = isMainStationExpressActive();
       const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
       if (curKey !== activeTileKey && fetchingTile !== curKey) {
         activeTileKey = curKey;
         fetchingTile = curKey;
+        const mySeq = ++fetchSeq;
         clearRailVisuals();
         updateHudPill();
         fetchTileRailways(curKey).then((data) => {
+          if (mySeq !== fetchSeq) return;
           fetchingTile = null;
           if (activeTileKey !== curKey) return;
           if (data.tracks.length > 0) {
@@ -416,60 +508,77 @@ export function initSteamTrainEvent(ctx) {
         });
       }
 
-      const data = railCache.get(activeTileKey);
-      if (data && data.tracks.length > 0) {
-        const now = Date.now();
-        if (!train && now >= nextSpawnAt) {
-          spawnTrainOnCurrentTile(data);
-        } else if (train && !train.destroyed && trainMarker) {
-          const stopped = train.stoppedUntil > now;
-          if (!stopped) {
-            train.distAlong += TRAIN_STATS.speedMps * dt;
-            // 역 정차 체크 (10초 정차)
-            for (const sp of train.stopPoints) {
-              if (!sp.visited && Math.abs(train.distAlong - sp.along) < 18) {
-                sp.visited = true;
-                train.stoppedUntil = now + TRAIN_STATS.stationStopMs;
-                train.stopStationName = sp.name;
-                const pNow = pointAtDist(train, train.distAlong);
-                const dp = distMeters(state.pos.lat, state.pos.lng, pNow.lat, pNow.lng);
-                if (dp < TRAIN_STATS.soundRangeM) playSteamWhistle(0.14);
-                showBanner(`${sp.name}에 증기 기관차가 10초간 정차합니다! 지금 공격하세요!`, 3500, "ok");
-                break;
+      if (mainExpressActive) {
+        if (trainMarker) { try { map.removeLayer(trainMarker); } catch (_) {} trainMarker = null; }
+        train = null;
+        updateHudPill();
+      } else {
+        const data = railCache.get(activeTileKey);
+        if (data && data.tracks.length > 0) {
+          const now = Date.now();
+          if (!train && now >= nextSpawnAt) {
+            spawnTrainOnCurrentTile(data);
+          } else if (train && !train.destroyed && trainMarker) {
+            const stopped = train.stoppedUntil > now;
+            if (!stopped) {
+              const prevDist = train.distAlong;
+              train.distAlong += TRAIN_STATS.speedMps * dt;
+              // 역 정차 체크 (10초 정차 — 통과 판정으로 누락 방지)
+              for (const sp of train.stopPoints) {
+                if (!sp.visited && ((prevDist <= sp.along && train.distAlong >= sp.along) || Math.abs(train.distAlong - sp.along) < 8)) {
+                  sp.visited = true;
+                  train.distAlong = sp.along;
+                  train.stoppedUntil = now + TRAIN_STATS.stationStopMs;
+                  train.stopStationName = sp.name;
+                  const pNow = pointAtDist(train, train.distAlong);
+                  const dp = distMeters(state.pos.lat, state.pos.lng, pNow.lat, pNow.lng);
+                  if (dp < TRAIN_STATS.soundRangeM) playSteamWhistle(0.14);
+                  showBanner(`${sp.name}에 증기 기관차가 10초간 정차합니다! 지금 공격하세요!`, 3500, "ok");
+                  break;
+                }
               }
             }
-          }
 
-          if (train.distAlong >= train.totalLen + 96) {
-            // 5량 편성(기관차+객차 4량) 모두 타일 통과 완료 → 다음 정기 운행 대기
-            try { map.removeLayer(trainMarker); } catch (_) {}
-            trainMarker = null;
-            train = null;
-            nextSpawnAt = now + TRAIN_STATS.intervalMs;
+            if (train.distAlong >= train.totalLen + 96) {
+              // 5량 편성(기관차+객차 4량) 모두 타일 통과 완료 → 다음 정기 운행 대기
+              try { map.removeLayer(trainMarker); } catch (_) {}
+              trainMarker = null;
+              train = null;
+              nextSpawnAt = now + TRAIN_STATS.intervalMs;
+              updateHudPill();
+            } else {
+              // 선두 기관차가 타일 끝을 통과한 뒤에는 남은 선두 객차 위치에 마커를 유지 (유령 마커 방지)
+              let markerAlong = train.distAlong;
+              if (markerAlong > train.totalLen) {
+                let found = -1;
+                for (let i = 1; i < TRAIN_CAR_OFFSETS_M.length; i++) {
+                  const d = train.distAlong - TRAIN_CAR_OFFSETS_M[i];
+                  if (d >= 0 && d <= train.totalLen) { found = d; break; }
+                }
+                markerAlong = found >= 0 ? found : train.totalLen;
+              }
+              const pt = pointAtDist(train, markerAlong);
+              trainMarker.setLatLng([pt.lat, pt.lng]);
+              const el = trainMarker.getElement();
+              const rot = el?.querySelector(".st-rot-box");
+              if (rot) {
+                const flipY = pt.angleDeg > 90 || pt.angleDeg < -90 ? " scaleY(-1)" : "";
+                rot.style.transform = `rotate(${pt.angleDeg.toFixed(1)}deg)${flipY}`;
+              }
+              if (el) el.classList.toggle("is-stopped", stopped);
+
+              // 근접 사운드 (280m 이내 거리 비례 칙칙폭폭)
+              const dPlayer = distMeters(state.pos.lat, state.pos.lng, pt.lat, pt.lng);
+              if (!stopped && dPlayer < TRAIN_STATS.soundRangeM && ts - lastChugAt > 210) {
+                lastChugAt = ts;
+                const prox = Math.pow(Math.max(0, 1 - dPlayer / TRAIN_STATS.soundRangeM), 1.5);
+                playSteamChug(0.15 * prox);
+              }
+            }
+            if (Math.floor(ts / 500) !== Math.floor((ts - dt * 1000) / 500)) updateHudPill();
+          } else if (Math.floor(ts / 1000) !== Math.floor((ts - dt * 1000) / 1000)) {
             updateHudPill();
-          } else {
-            const clampedHead = Math.min(train.totalLen, train.distAlong);
-            const pt = pointAtDist(train, clampedHead);
-            trainMarker.setLatLng([pt.lat, pt.lng]);
-            const el = trainMarker.getElement();
-            const rot = el?.querySelector(".st-rot-box");
-            if (rot) {
-              const flipY = pt.angleDeg > 90 || pt.angleDeg < -90 ? " scaleY(-1)" : "";
-              rot.style.transform = `rotate(${pt.angleDeg.toFixed(1)}deg)${flipY}`;
-            }
-            if (el) el.classList.toggle("is-stopped", stopped);
-
-            // 근접 사운드 (280m 이내 거리 비례 칙칙폭폭)
-            const dPlayer = distMeters(state.pos.lat, state.pos.lng, pt.lat, pt.lng);
-            if (!stopped && dPlayer < TRAIN_STATS.soundRangeM && ts - lastChugAt > 210) {
-              lastChugAt = ts;
-              const prox = Math.pow(Math.max(0, 1 - dPlayer / TRAIN_STATS.soundRangeM), 1.5);
-              playSteamChug(0.15 * prox);
-            }
           }
-          if (Math.floor(ts / 500) !== Math.floor((ts - dt * 1000) / 500)) updateHudPill();
-        } else if (Math.floor(ts / 1000) !== Math.floor((ts - dt * 1000) / 1000)) {
-          updateHudPill();
         }
       }
     }
@@ -478,14 +587,13 @@ export function initSteamTrainEvent(ctx) {
   }
 
   function getTrainState() {
-    if (!train || train.destroyed || !trainMarker || isIndoorActive?.()) return null;
+    if (!train || train.destroyed || !trainMarker || isIndoorActive?.() || isMainStationExpressActive()) return null;
     const now = Date.now();
     const stopped = train.stoppedUntil > now;
     // 🚂 선두 BR52 증기기관차 + 낭만 빈티지 객차 4량 (총 5량 편성, 곡선 철로 따라 자연스럽게 연결!)
-    const offsetsM = [0, 26, 48, 70, 92];
     const cars = [];
-    for (let i = 0; i < offsetsM.length; i++) {
-      const d = train.distAlong - offsetsM[i];
+    for (let i = 0; i < TRAIN_CAR_OFFSETS_M.length; i++) {
+      const d = train.distAlong - TRAIN_CAR_OFFSETS_M[i];
       if (d < 0 || d > train.totalLen) continue;
       const p = pointAtDist(train, d);
       const pAhead = pointAtDist(train, Math.min(train.totalLen, d + 4));
@@ -510,10 +618,10 @@ export function initSteamTrainEvent(ctx) {
   return {
     getTrainState,
     attackIfInRange: (skillMult = 1.0) => {
-      if (!train || train.destroyed || !trainMarker) return false;
-      const pos = trainMarker.getLatLng();
-      if (distMeters(state.pos.lat, state.pos.lng, pos.lat, pos.lng) <= 65) {
-        return attackTrain(skillMult);
+      if (!train || train.destroyed || !trainMarker || isMainStationExpressActive()) return false;
+      const closest = getClosestVisibleCarPoint(train);
+      if (closest && closest.dist <= 65) {
+        return attackTrain(skillMult, true);
       }
       return false;
     },

@@ -1071,12 +1071,14 @@ export function initModel3dLayer(ctx) {
   }
 
   // 💣 3D 대포 발사 애니메이션 (반동 + 포구 섬광·연기 + 포탄 포물선 + 착탄 폭발!)
-  function triggerCannonFire(fromLat, fromLng, toLat, toLng, colorHex = "#fb923c", shooterKey = null) {
+  function triggerCannonFire(fromLat, fromLng, toLat, toLng, colorHex = "#fb923c", shooterKey = null, opts = null) {
     if (!THREE || !scene || !map) return;
     const now = performance.now();
     if (shooterKey) {
       shipRecoils.set(shooterKey, { at: now, until: now + 380 });
     }
+    // v0.482: 포탄·섬광·연기는 combat-fx HD 포격 연출이 담당 → 3D는 선체 반동만
+    if (opts?.recoilOnly) return;
     const p1 = map.latLngToContainerPoint([fromLat, fromLng]);
     const p2 = map.latLngToContainerPoint([toLat, toLng]);
     if (!p1 || !p2) return;
@@ -2481,7 +2483,8 @@ export function initModel3dLayer(ctx) {
 
     // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 낭만 빈티지 객차 4량 편성 (실제 철로 곡선 & 메인역 정차 연동!)
     if (br52Ready && br52SourceScene && SkeletonUtils && map) {
-      const trState = window.__mwGetSteamTrainState?.() || window.__mwGetMainStationTrainState?.();
+      // 메인역 정차 특급열차가 활성화되어 있으면 최우선 표시 (메인역은 실제 OSM 철도 타일 위이므로 로컬 열차에 가려지지 않도록 방지)
+      const trState = window.__mwGetMainStationTrainState?.() || window.__mwGetSteamTrainState?.();
       const activeCarIdxs = new Set();
       if (trState && trState.active && Array.isArray(trState.cars)) {
         const trainPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));

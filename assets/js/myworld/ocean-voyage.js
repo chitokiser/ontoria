@@ -113,9 +113,12 @@ export function ensureOceanState(player) {
   }
   if (!Array.isArray(os.treasureMaps)) os.treasureMaps = [];
   const st = calcShipStats(os.shipLevel);
-  os.shipMaxHp = st.maxHp;
   if (!Number.isFinite(Number(os.shipHp)) || os.shipHp <= 0) os.shipHp = st.maxHp;
-  os.shipHp = Math.min(st.maxHp, os.shipHp);
+  // 캐릭터 스탯 연동 전(초기 로딩)에는 선체 기본 HP로 깎지 않음 → 저장된 HP 보존
+  if (_ownPlayerStatsProvider) {
+    os.shipMaxHp = st.maxHp;
+    os.shipHp = Math.min(st.maxHp, os.shipHp);
+  }
   return os;
 }
 
@@ -160,7 +163,28 @@ export function getShipCondition(shipHp, maxHp) {
   return { pct, label: "수리 필요", color: "#fb7185", icon: "🔴" };
 }
 
+// ⚓ v0.482: 범선 ⇄ 캐릭터 공격력·방어력·HP 완전 동기화
+//  - 호출부가 캐릭터 스탯·부품 상태를 넘기지 않아도 항상 "내 캐릭터 실시간 스탯(버프 포함) + 장착 부품"을 합산
+//  - 조선소·업그레이드·피격 판정·스킬·공성 카드·HUD가 모두 같은 숫자를 사용
+let _ownPlayerStatsProvider = null;
+let _ownOceanStateProvider = null;
+let _shipStatsReentry = false;
+export function setShipStatsSyncProviders(playerStatsFn, oceanStateFn) {
+  _ownPlayerStatsProvider = typeof playerStatsFn === "function" ? playerStatsFn : null;
+  _ownOceanStateProvider = typeof oceanStateFn === "function" ? oceanStateFn : null;
+}
+
 export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = null) {
+  if ((playerStats == null || oceanState == null) && !_shipStatsReentry) {
+    _shipStatsReentry = true;
+    try {
+      if (playerStats == null && _ownPlayerStatsProvider) playerStats = _ownPlayerStatsProvider();
+      if (oceanState == null && _ownOceanStateProvider) oceanState = _ownOceanStateProvider();
+    } catch (_) {
+    } finally {
+      _shipStatsReentry = false;
+    }
+  }
   const lv = Math.max(1, Math.min(OCEAN_CONFIG.SHIP_MAX_LEVEL, Math.floor(Number(shipLevel) || 1)));
   const pb = getShipPartBonuses(oceanState);
   const baseAtk = Math.round((OCEAN_CONFIG.SHIP_BASE_ATK + (lv - 1) * OCEAN_CONFIG.SHIP_ATK_PER_LV) * (1 + pb.atkMult + pb.seaDmgMult));
@@ -244,6 +268,10 @@ export function initOceanVoyage(ctx) {
     updateHUD, saveLocal, showBanner, notifyError, floatText, spawnBurst, SFX,
     refreshPlayerMarker
   } = ctx;
+  setShipStatsSyncProviders(
+    typeof calcPlayerStats === "function" ? calcPlayerStats : null,
+    () => state.player?.oceanState || null
+  );
 
   const seaMobs = new Map(); // id -> mob
   const seaMarkers = new Map(); // id -> L.Marker
@@ -908,7 +936,12 @@ export function initOceanVoyage(ctx) {
     fireShipCannonAt(m);
   }
 
-  function fireCannonballVisual(fromLat, fromLng, toLat, toLng, color = "#f97316") {
+  // v0.482: 포탄 연출 일원화 → window.__mwTrigger3dCannonFire (3D 선체 반동 + HD 포격 이펙트 + 포성)
+  function fireCannonballVisual(fromLat, fromLng, toLat, toLng, color = "#f97316", shooterKey = "me") {
+    if (typeof window.__mwTrigger3dCannonFire === "function") {
+      window.__mwTrigger3dCannonFire(fromLat, fromLng, toLat, toLng, color, shooterKey);
+      return;
+    }
     try {
       const a = map.latLngToContainerPoint([fromLat, fromLng]);
       const b = map.latLngToContainerPoint([toLat, toLng]);
@@ -1018,10 +1051,9 @@ export function initOceanVoyage(ctx) {
     m.hp = Math.max(0, m.hp - dmg);
     m.aggro = true;
 
-    fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316");
-    window.__mwTrigger3dCannonFire?.(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316", "me");
-    if (SFX?.fire) SFX.fire();
-    floatText?.(m.lat, m.lng, `${isCrit ? "💥CRIT " : "💣"}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c");
+    fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316", "me");
+    // 피해 숫자는 포탄이 떨어지는 순간에 표시
+    setTimeout(() => floatText?.(m.lat, m.lng, `${isCrit ? "💥CRIT " : "💣"}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c"), 420);
 
     if (m.hp <= 0) {
       handleSeaMobKilled(m);
@@ -1440,8 +1472,7 @@ export function initOceanVoyage(ctx) {
           spawnBurst?.(state.pos.lat, state.pos.lng, "#38bdf8", 110);
           floatText?.(state.pos.lat, state.pos.lng, `🦕 피스토사우루스 물기 공격! -${dmg.toLocaleString()}`, "#38bdf8");
         } else {
-          fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
-          window.__mwTrigger3dCannonFire?.(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444", m.id);
+          fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444", m.id);
           floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
         }
         updateOceanHudBar();

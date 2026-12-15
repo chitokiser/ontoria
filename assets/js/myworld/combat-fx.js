@@ -1319,3 +1319,116 @@ export function fxKill(lat, lng, color = "#fde047", coins = 5) {
     P({ x: p.x + rand(-12, 12), y: p.y - rand(4, 20), vx: rand(-10, 10), vy: rand(-110, -50), size: rand(2.5, 4.5), color: i % 2 ? "#e0f2fe" : color, life: rand(0.6, 0.95), drag: 0.97, flicker: true, delay: rand(0.05, 0.2) });
   }
 }
+
+// ------------------------------------------------------------
+// 💣 범선 대포 (v0.482): 포구 섬광·화염 원뿔 → 포연 → 포물선 포탄(그림자·연기 꼬리) → 착탄 물기둥/폭발
+// ------------------------------------------------------------
+DRAW.cannonball = function (ctx, e, p, dt) {
+  const t = p;
+  const gx = e.x + (e.tx - e.x) * t;
+  const gy = e.y + (e.ty - e.y) * t;
+  const lift = Math.sin(Math.PI * t) * e.arc;
+  const bx = gx, by = gy - lift;
+  // 지면(수면) 그림자: 높이 뜰수록 작고 옅게
+  const sh = 1 - Math.sin(Math.PI * t) * 0.55;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = `rgba(0,0,0,${0.32 * sh})`;
+  ctx.beginPath(); ctx.ellipse(gx, gy + 2, 6 * sh, 2.6 * sh, 0, 0, TAU); ctx.fill();
+  // 열기 글로우
+  ctx.globalCompositeOperation = "lighter";
+  const gs = e.isCrit ? 16 : 12;
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(glowSprite(e.color), bx - gs, by - gs, gs * 2, gs * 2);
+  // 무쇠 포탄 본체
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  const r = e.isCrit ? 5.2 : 4.4;
+  const g = ctx.createRadialGradient(bx - r * 0.35, by - r * 0.35, r * 0.1, bx, by, r);
+  g.addColorStop(0, "#9ca3af");
+  g.addColorStop(0.45, "#374151");
+  g.addColorStop(1, "#0b0f14");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = rgba(e.color, 0.8);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  if (dt > 0) {
+    P({ x: bx + rand(-1.5, 1.5), y: by + rand(-1.5, 1.5), vx: rand(-10, 10), vy: rand(-18, -4), kind: "smoke", size: rand(5, 8), life: rand(0.45, 0.7), drag: 0.95, grow: 1.1, alpha: 0.75 });
+    if (Math.random() < 0.6) P({ x: bx, y: by, vx: rand(-20, 20), vy: rand(-20, 20), size: rand(2, 3.5), ramp: FIRE_RAMP, life: rand(0.15, 0.3), drag: 0.9 });
+  }
+};
+
+export const CANNON_FLIGHT_MS = 420;
+
+export function fxCannonShot(fromLat, fromLng, toLat, toLng, opts = {}) {
+  const a = pt(fromLat, fromLng);
+  const b = pt(toLat, toLng);
+  if (!a || !b) return;
+  const isCrit = Boolean(opts.crit);
+  const hostile = Boolean(opts.hostile);
+  const color = opts.color || (isCrit ? "#fde047" : hostile ? "#ef4444" : "#fb923c");
+  const flight = (opts.flightMs || CANNON_FLIGHT_MS) / 1000;
+  const q = quality();
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist, uy = dy / dist;
+  const mx = a.x + ux * 16, my = a.y - 10 + uy * 10;
+
+  // 1) 포구 섬광 + 화염 원뿔
+  E({ type: "flash", x: mx, y: my, r: isCrit ? 64 : 50, color: "#fde047", dur: 0.18 });
+  E({ type: "flash", x: mx, y: my, r: 22, color: "#ffffff", dur: 0.1 });
+  E({ type: "ring", x: mx, y: my + 6, r0: 4, r: 30, w: 3, color: "#fed7aa", dur: 0.28, sq: 0.5 });
+  for (let i = 0; i < Math.round(16 * q); i++) {
+    const ang = Math.atan2(uy, ux) + rand(-0.32, 0.32);
+    const sp = rand(260, 620);
+    P({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, kind: "spark", size: rand(1.4, 2.6), ramp: FIRE_RAMP, life: rand(0.12, 0.24), drag: 0.84, grav: 80 });
+  }
+  for (let i = 0; i < Math.round(8 * q); i++) {
+    const ang = Math.atan2(uy, ux) + rand(-0.25, 0.25);
+    const sp = rand(150, 320);
+    P({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, size: rand(9, 15), ramp: FIRE_RAMP, life: rand(0.14, 0.24), drag: 0.8, grow: -0.4 });
+  }
+  // 2) 포연: 앞으로 뿜어졌다가 느려지며 피어오름
+  for (let i = 0; i < Math.round(11 * q); i++) {
+    const ang = Math.atan2(uy, ux) + rand(-0.6, 0.6);
+    const sp = rand(40, 170);
+    P({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rand(5, 25), kind: "smoke", size: rand(10, 16), life: rand(1.1, 1.8), drag: 0.92, grow: 2.2, alpha: 0.95, delay: rand(0, 0.08) });
+  }
+  // 3) 포물선 포탄
+  E({ type: "cannonball", x: mx, y: my + 10, tx: b.x, ty: b.y - 4, arc: Math.min(90, 20 + dist * 0.3), color, isCrit, dur: flight });
+
+  // 4) 착탄
+  setTimeout(() => {
+    const p = pt(toLat, toLng);
+    if (!p) return;
+    const X = p.x, Y = p.y - 4;
+    const big = isCrit;
+    E({ type: "flash", x: X, y: Y - 8, r: big ? 78 : 56, color, dur: 0.3 });
+    E({ type: "flash", x: X, y: Y - 6, r: 24, color: "#ffffff", dur: 0.12 });
+    E({ type: "ring", x: X, y: Y + 4, r0: 6, r: big ? 62 : 46, w: big ? 5 : 3.5, color: "#fed7aa", dur: 0.38, sq: 0.5 });
+    if (opts.water !== false) {
+      // 물기둥 + 물보라 + 파문
+      for (let i = 0; i < Math.round((big ? 30 : 22) * q); i++) {
+        P({ x: X + rand(-7, 7), y: Y, vx: rand(-70, 70), vy: rand(-460, -220), size: rand(2.5, 5.5), color: i % 3 ? "#e0f2fe" : "#7dd3fc", life: rand(0.55, 0.85), drag: 0.97, grav: 1050, alpha: 0.9 });
+      }
+      for (let i = 0; i < Math.round(12 * q); i++) {
+        const ang = rand(-Math.PI, 0);
+        P({ x: X, y: Y, vx: Math.cos(ang) * rand(80, 200), vy: Math.sin(ang) * rand(60, 160), kind: "spark", size: rand(1.2, 2), color: "#f0f9ff", life: rand(0.3, 0.5), drag: 0.9, grav: 700 });
+      }
+      E({ type: "ring", x: X, y: Y + 6, r0: 8, r: big ? 58 : 44, w: 2.5, color: "#bae6fd", dur: 0.9, sq: 0.42, delay: 0.06 });
+      E({ type: "ring", x: X, y: Y + 6, r0: 6, r: big ? 40 : 30, w: 2, color: "#e0f2fe", dur: 0.9, sq: 0.42, delay: 0.26 });
+    }
+    // 폭발 파편 + 불꽃 + 연기
+    for (let i = 0; i < Math.round((big ? 22 : 12) * q); i++) {
+      const ang = rand(-Math.PI, 0);
+      const sp = rand(160, big ? 460 : 340);
+      P({ x: X, y: Y - 6, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, kind: "spark", size: rand(1.4, 2.8), ramp: FIRE_RAMP, life: rand(0.25, 0.5), drag: 0.9, grav: 760 });
+    }
+    for (let i = 0; i < Math.round((big ? 16 : 9) * q); i++) {
+      P({ x: X + rand(-8, 8), y: Y - 6, vx: rand(-60, 60), vy: rand(-160, -60), size: rand(8, 14), ramp: FIRE_RAMP, life: rand(0.3, 0.55), drag: 0.9, grow: -0.4 });
+    }
+    for (let i = 0; i < Math.round(6 * q); i++) {
+      P({ x: X + rand(-10, 10), y: Y - rand(4, 16), vx: rand(-20, 20), vy: rand(-40, -15), kind: "smoke", size: rand(12, 20), life: rand(1.1, 1.6), drag: 0.97, grow: 1.6, delay: rand(0.05, 0.2) });
+    }
+  }, Math.round(flight * 1000));
+}

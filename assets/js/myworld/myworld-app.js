@@ -10,21 +10,21 @@ import { initAutoPlay } from "./auto-play.js?v=0.347";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.422";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
-import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose } from "./combat-fx.js?v=0.480";
+import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.478";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.482";
 import { initOceanNav } from "./ocean-nav.js?v=0.455";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
-import { initOceanEvents } from "./ocean-events.js?v=0.462";
-import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
+import { initOceanEvents } from "./ocean-events.js?v=0.482";
+import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.482";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.479";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.483";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
-import { initSteamTrainEvent } from "./steam-train.js?v=0.474";
-import { initMainStationEvent } from "./main-station-event.js?v=0.476";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.483";
+import { initMainStationEvent } from "./main-station-event.js?v=0.483";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -292,6 +292,27 @@ const SFX = {
   meteor:    () => { playTone(160, 0.34, "sawtooth", 0.2, 0, 36); playTone(95, 0.4, "square", 0.16, 0.05, 28); },
   tower:     () => { playTone(860, 0.04, "square", 0.09, 0, 520); },
   cannon:    () => { playTone(95, 0.35, "sine", 0.24, 0, 30); playTone(150, 0.2, "sawtooth", 0.14, 0, 42); },
+  // 💣 범선 대포 발사 (v0.482): 포구 파열음 + 초저역 붐 + 폭연 럼블 + 원거리 메아리 + 포탄 비행 휘파람
+  cannonFire: (o = {}) => {
+    const v = o.hostile ? 0.6 : 1;
+    playNoiseBurst(0.05, 5200, 0.7, 0.26 * v, 0.000, "highpass");
+    playTone(70, 0.55, "sine", 0.34 * v, 0.000, 26);
+    playTone(130, 0.28, "triangle", 0.20 * v, 0.004, 44);
+    playNoiseBurst(0.55, 380, 0.7, 0.30 * v, 0.010, "lowpass");
+    playNoiseBurst(0.9, 220, 0.6, 0.12 * v, 0.16, "lowpass");
+    playTone(920, 0.38, "sine", 0.035 * v, 0.06, 420);
+  },
+  // 💦 포탄 착탄: 물기둥 '촤악' + 물보라 + 둔탁한 쿵 (치명타는 폭발음 추가)
+  cannonHit: (o = {}) => {
+    const v = o.hostile ? 1 : 0.85;
+    playNoiseBurst(0.42, 900, 0.9, 0.22 * v, 0.000, "bandpass");
+    playNoiseBurst(0.6, 2600, 0.6, 0.08 * v, 0.050, "highpass");
+    playTone(95, 0.3, "sine", 0.22 * v, 0.000, 38);
+    if (o.crit) {
+      playNoiseBurst(0.5, 300, 0.8, 0.26, 0.000, "lowpass");
+      playTone(60, 0.45, "sine", 0.24, 0.020, 28);
+    }
+  },
   kill:      () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.1, "triangle", 0.12, i * 0.05)); },
   conquer:   () => { [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.16, "triangle", 0.15, i * 0.08)); },
   enchantOk: () => {
@@ -7845,7 +7866,7 @@ export function initMyWorld() {
     }
   } catch (e) { console.warn("dragon lair init failed", e); }
 
-  // 🚂 중세 복고풍 증기 기관차 정기 이벤트 (steam-train.js · v0.363)
+  // 🚂 중세 복고풍 증기 기관차 정기 이벤트 (steam-train.js · v0.482)
   var steamTrainApi = null;
   try {
     steamTrainApi = initSteamTrainEvent({
@@ -7857,6 +7878,7 @@ export function initMyWorld() {
       TILE_ZOOM,
       distMeters,
       calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      creditGp,
       updateHUD,
       saveLocal,
       showBanner,
@@ -7868,7 +7890,7 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("steam train init failed", e); }
 
-  // 🚂 글로벌 메인역 황금 특급열차 정차 이벤트 (main-station-event.js · v0.476)
+  // 🚂 글로벌 메인역 황금 특급열차 정차 이벤트 (main-station-event.js · v0.482)
   var mainStationApi = null;
   try {
     mainStationApi = initMainStationEvent({
@@ -7877,6 +7899,8 @@ export function initMyWorld() {
       L,
       distMeters,
       calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      creditGp,
+      queueGpDelta,
       updateHUD,
       saveLocal,
       showBanner,
@@ -7885,15 +7909,21 @@ export function initMyWorld() {
       isSoundOn: () => soundOn,
       isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()),
       warpPlayerTo: (lat, lng, msg) => {
-        try { oceanVoyageApi?.anchorShipBeforeWarp?.(); } catch (_) {}
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = lat;
         state.pos.lng = lng;
-        state.pos.targetLat = lat;
-        state.pos.targetLng = lng;
-        state.pos.moving = false;
-        if (valkyrieMarker) valkyrieMarker.setLatLng([lat, lng]);
+        state.pos.targetLat = null;
+        state.pos.targetLng = null;
+        state.pendingTarget = null;
+        ensurePlayerMarker();
+        playerMarker?.setLatLng?.([lat, lng]);
+        if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+        ensureSurroundingTerritories(lat, lng);
+        syncLiveMultiplayerPresence?.(true);
         map.setView([lat, lng], Math.max(16, map.getZoom() || 16), { animate: true });
+        spawnBurst(lat, lng, "#facc15", 110);
         if (msg) showBanner(msg, 3600, "ok");
+        saveLocal();
       }
     });
     const msBtn = document.getElementById("openMainStationBtn");
@@ -8116,7 +8146,18 @@ export function initMyWorld() {
     window.__mwIsLavaMonster3dActive = () => Boolean(model3dApi?.isLavaMonster3dActive?.());
     window.__mwIsLightMonster3dActive = () => Boolean(model3dApi?.isLightMonster3dActive?.());
     window.__mwIsGnoll3dActive = () => Boolean(model3dApi?.isGnoll3dActive?.());
-    window.__mwTrigger3dCannonFire = (fLat, fLng, tLat, tLng, col, key) => model3dApi?.triggerCannonFire?.(fLat, fLng, tLat, tLng, col, key);
+    // 💣 대포 발사 통합 (v0.482): 3D 선체 반동 + HD 포격 연출(포구 섬광·포연·포물선 포탄·물기둥) + 포성/착탄음
+    window.__mwTrigger3dCannonFire = (fLat, fLng, tLat, tLng, col, key) => {
+      const hostile = key != null && key !== "me";
+      const crit = String(col || "").toLowerCase() === "#fde047";
+      try { model3dApi?.triggerCannonFire?.(fLat, fLng, tLat, tLng, col, key, { recoilOnly: true }); } catch (_) {}
+      try { fxCannonShot(fLat, fLng, tLat, tLng, { crit, hostile, color: col }); } catch (_) {}
+      try { SFX.cannonFire({ hostile, crit }); } catch (_) {}
+      setTimeout(() => {
+        try { SFX.cannonHit({ hostile, crit }); } catch (_) {}
+        if (hostile || crit) shakeMap(false);
+      }, CANNON_FLIGHT_MS);
+    };
     window.__mwTriggerKrakenWrap = (durMs) => model3dApi?.triggerKrakenWrap?.(durMs);
   } catch (e) { console.warn("model 3d layer init failed", e); }
 

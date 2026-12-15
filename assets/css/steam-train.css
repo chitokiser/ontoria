@@ -157,6 +157,7 @@
   box-shadow: 0 0 10px #f59e0b;
 }
 
-body.tower-interior-mode #steamTrainHud {
+body.tower-interior-mode #steamTrainHud,
+body.tower-interior-mode #mainStationTickerBar {
   display: none !important;
 }

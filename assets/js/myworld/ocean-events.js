@@ -227,8 +227,6 @@ export function initOceanEvents(ctx) {
     const rawDmg = Math.max(120, Math.round((st.atk * mult - activeBoss.tpl.def * 0.35) * (isCrit ? 1.55 : 1.0) * (0.92 + Math.random() * 0.16)));
     activeBoss.hp = Math.max(0, activeBoss.hp - rawDmg);
     window.__mwTrigger3dCannonFire?.(state.pos.lat, state.pos.lng, activeBoss.lat, activeBoss.lng, isCrit ? "#fde047" : "#fb923c", "me");
-    SFX?.cannon?.();
-    spawnBurst?.(activeBoss.lat, activeBoss.lng, isCrit ? "#fde047" : activeBoss.tpl.color, 72);
     floatText?.(activeBoss.lat, activeBoss.lng, `${skillName ? `${skillName} ` : ""}${isCrit ? "CRIT! " : ""}-${rawDmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c");
     updateBossHpVisual();
 

@@ -180,8 +180,6 @@ export function initOceanPvpAndToll(ctx) {
     const dmg = Math.max(90, Math.round((st.atk * mult * pirateBonus - wantedNpc.tpl.def * 0.35) * (isCrit ? 1.5 : 1.0) * (0.92 + Math.random() * 0.16)));
     wantedNpc.hp = Math.max(0, wantedNpc.hp - dmg);
     window.__mwTrigger3dCannonFire?.(state.pos.lat, state.pos.lng, wantedNpc.lat, wantedNpc.lng, isCrit ? "#fde047" : "#fb923c", "me");
-    SFX?.cannon?.();
-    spawnBurst?.(wantedNpc.lat, wantedNpc.lng, isCrit ? "#fde047" : "#ef4444", 60);
     floatText?.(wantedNpc.lat, wantedNpc.lng, `${skillName ? `${skillName} ` : ""}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb7185");
 
     const el = wantedNpc.marker?.getElement?.();
@@ -327,7 +325,6 @@ export function initOceanPvpAndToll(ctx) {
           const dmg = Math.max(60, Math.round(wantedNpc.tpl.atk - st.def * 0.45));
           os.shipHp = Math.max(1, os.shipHp - dmg);
           window.__mwTrigger3dCannonFire?.(wantedNpc.lat, wantedNpc.lng, state.pos.lat, state.pos.lng, "#ef4444", wantedNpc.id);
-          spawnBurst?.(state.pos.lat, state.pos.lng, "#ef4444", 55);
           floatText?.(state.pos.lat, state.pos.lng, `🏴‍☠️ -${dmg.toLocaleString()}`, "#fb7185");
           oceanVoyageApi?.updateOceanHudBar?.();
         }
