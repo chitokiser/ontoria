@@ -1,0 +1,33 @@
+Model Information:
+* title:	Nao Victoria Galleon Ship
+* source:	https://sketchfab.com/3d-models/nao-victoria-galleon-ship-4b4d85651cde46478fc70177d30be296
+* author:	Javier López Cuadrado (https://sketchfab.com/jlc149)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Nao Victoria Galleon Ship" (https://sketchfab.com/3d-models/nao-victoria-galleon-ship-4b4d85651cde46478fc70177d30be296) by Javier López Cuadrado (https://sketchfab.com/jlc149) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Model Information:
+* title:	Ship JJJ
+* source:	https://sketchfab.com/3d-models/ship-jjj-911f622a3c6e45ed83fb2f0a6180d920
+* author:	gogiart (https://sketchfab.com/agt14032013)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ship JJJ" (https://sketchfab.com/3d-models/ship-jjj-911f622a3c6e45ed83fb2f0a6180d920) by gogiart (https://sketchfab.com/agt14032013) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Model Information:
+* title:	Echoes of the Deep - galleon
+* source:	https://sketchfab.com/3d-models/echoes-of-the-deep-galleon-c08f857ea95d409db3b95565ec1f5a79
+* author:	Brian Trepanier (https://sketchfab.com/CMBC)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Echoes of the Deep - galleon" (https://sketchfab.com/3d-models/echoes-of-the-deep-galleon-c08f857ea95d409db3b95565ec1f5a79) by Brian Trepanier (https://sketchfab.com/CMBC) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

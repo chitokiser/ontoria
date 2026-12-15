@@ -172,6 +172,14 @@ const FLOOR_TITLES = [
   "칠흑의 심연 전초", "절대 지배의 회랑", "영겁의 빙결 지옥", "아이스 킹의 심연 왕좌"
 ];
 
+// v0.508: 층 → 필드 스탯 티어 (필드 기준 Lv.40 = T8 → 1F부터 Lv.40 이상이 원활하게)
+// 1~2F T8 · 3~4F T9 · 5~6F T10 · 7~8F T11 · 9F T12 · 10F T13 · 11~12F T14 (보스는 +1, 최대 T14)
+export function abyssFloorTier(fl) {
+  const f = Math.min(12, Math.max(1, Math.round(Number(fl) || 1)));
+  return Math.min(14, f <= 8 ? 7 + Math.ceil(f / 2) : f + 3);
+}
+export const ABYSS_RECOMMENDED_LEVEL = 40;
+
 const FLOOR_THEMES = {};
 for (let fl = 1; fl <= 12; fl++) {
   const pal = FLOOR_BAND_PALETTES[Math.min(FLOOR_BAND_PALETTES.length - 1, Math.floor((fl - 1) / 2))];
@@ -179,9 +187,9 @@ for (let fl = 1; fl <= 12; fl++) {
     floor: fl,
     tier: fl,
     code: `${fl}F`,
-    tierCode: `T${fl}`,
+    tierCode: `T${abyssFloorTier(fl)}`,
     title: FLOOR_TITLES[fl] || `${fl}F 심연 구역`,
-    subtitle: `T${fl} · ${pal.mood} (10구역 + 보스방)`,
+    subtitle: `T${abyssFloorTier(fl)} · ${pal.mood} (10구역 + 보스방)`,
     ...pal,
     roomW: fl >= 7 ? 1140 : fl >= 3 ? 1120 : 1080,
     roomH: fl >= 7 ? 780 : fl >= 3 ? 760 : 740
@@ -342,10 +350,11 @@ function createRoomDef(id, gx, gy, name, doors, opts = {}) {
 }
 
 function buildFloorLabyrinth(floorNum, templates) {
-  const floorTier = Math.min(12, Math.max(1, Number(floorNum) || 1));
-  const tierBase = getFieldTierBaseline(floorTier, templates);
-  const dangerTierBase = getFieldTierBaseline(Math.min(14, floorTier + 1), templates);
-  const bossTierNum = floorTier >= 12 ? 14 : Math.min(13, floorTier + 1);
+  const floorTier = Math.min(12, Math.max(1, Number(floorNum) || 1)); // 층별 3D 몬스터 로스터 키
+  const statTier = abyssFloorTier(floorNum);                          // 실제 스탯 티어 (Lv.40 = 1F)
+  const tierBase = getFieldTierBaseline(statTier, templates);
+  const dangerTierBase = getFieldTierBaseline(Math.min(14, statTier + 1), templates);
+  const bossTierNum = Math.min(14, statTier + 1);
   const bossTierBase = getFieldTierBaseline(bossTierNum, templates);
   const pool = FLOOR_MONSTER_POOLS[floorTier] || FLOOR_MONSTER_POOLS[12];
   const deck = createShuffledDeck();
@@ -354,7 +363,7 @@ function buildFloorLabyrinth(floorNum, templates) {
 
   // 입구 전실 (안전) + 10개 탐험 방 + 숨겨진 최종 보스 방 (카드 7장 완성 시 북쪽 문 개방!)
   const fPfx = `f${floorNum}`;
-  const tTag = `T${floorTier}`;
+  const tTag = `T${statTier}`;
   add(createRoomDef(`${fPfx}_gate`, 0, 0, `${floorNum}F (${tTag}) Abyss Gate 전실`, { N: `${fPfx}_r1` }, {
     roomType: "start", cleared: true, tag: "start",
     decors: [
@@ -441,7 +450,8 @@ function buildFloorLabyrinth(floorNum, templates) {
 
   // 최종 보스 방 (카드 7장 수집 전까지 잠김!) — 층 보스는 층 기본 티어보다 +1~+2 상위 티어 적용!
   const bDef = FLOOR_BOSS_DEFS[floorNum] || { kind: "boss", name: `심연 수호자 (${floorNum}F 보스)` };
-  const bossMob = makeMob(`${fPfx}_boss_m`, bDef.name, bDef.kind, 550, 310, bossTierBase, { isBoss: true });
+  const bossName = String(bDef.name).replace(/T\d+/, `T${bossTierNum}`);
+  const bossMob = makeMob(`${fPfx}_boss_m`, bossName, bDef.kind, 550, 310, bossTierBase, { isBoss: true });
 
   add(createRoomDef(`${fPfx}_boss`, 0, -3, `${floorNum}F (${tTag}) 최종 보스 성소`, { S: `${fPfx}_r8` }, {
     roomType: "boss", tag: "boss",
@@ -463,7 +473,7 @@ function buildFloorLabyrinth(floorNum, templates) {
 
   return {
     theme: FLOOR_THEMES[floorNum] || FLOOR_THEMES[12],
-    tier: floorTier,
+    tier: statTier,
     startRoomId: `${fPfx}_gate`,
     bossRoomId: `${fPfx}_boss`,
     rooms,
@@ -598,6 +608,9 @@ export function initFrozenAbyss(ctx) {
 
   let playerAnim = { attackUntil: 0, attackAngle: 0, attackColor: "#fde047", lungeX: 0, lungeY: 0, hurtUntil: 0, castUntil: 0, castColor: "#38bdf8", walkCycle: 0, lastStepAt: 0 };
   let frostbite = 0;
+  let hitLog = [];
+  let hurtFx = { born: 0, until: 0, amt: 0, ang: null };
+  let hudMaxHp = 0, hpTrail = 0, hpTrailHoldUntil = 0;
   let slowUntil = 0;
   let roomTransitionLock = false;
 
@@ -693,7 +706,7 @@ export function initFrozenAbyss(ctx) {
           <div class="fa-landmark-plate">
             <span class="fa-lp-region">ICELAND · ${FROZEN_ABYSS_LANDMARK.ownerName} 영지</span>
             <strong>PRISON ABYSS</strong>
-            <small>Abyss Gate · 포커 던전 1~12F (T1~T12)</small>
+            <small>Abyss Gate · 포커 던전 1~12F (T8~T14) · 권장 Lv.40+</small>
           </div>
         </div>
       `,
@@ -910,7 +923,7 @@ export function initFrozenAbyss(ctx) {
             <select id="faFloorSelect" style="flex:1;min-height:34px;padding:4px 8px;border-radius:8px;background:#0f172a;color:#fef08a;border:1px solid rgba(56,189,248,0.55);font-weight:800;font-size:12px;">
               ${Array.from({ length: FROZEN_ABYSS_LANDMARK.maxFloor }, (_, i) => {
                 const fl = i + 1;
-                return `<option value="${fl}">${fl}F · T${fl} 몬스터 &amp; 보스 (${FLOOR_TITLES[fl] || `${fl}층`})</option>`;
+                return `<option value="${fl}">${fl}F · T${abyssFloorTier(fl)} 몬스터 &amp; 보스 (${FLOOR_TITLES[fl] || `${fl}층`})</option>`;
               }).join("")}
             </select>
           </div>
@@ -1356,19 +1369,22 @@ export function initFrozenAbyss(ctx) {
     if (!state.player?.created) { showBanner("캐릭터 생성 후 입장할 수 있습니다."); return; }
     if (!isWithinGateRadius(state.pos?.lat, state.pos?.lng)) { showBanner("Abyss Gate 입구 반경 100m 이내에서만 입장할 수 있습니다."); return; }
     if (state.isDead || state.player.hp <= 0) { showBanner("부활 후 입장할 수 있습니다."); return; }
+    if ((state.player?.level || 1) < ABYSS_RECOMMENDED_LEVEL) {
+      showBanner(`⚠️ 프리즌 어비스 권장 레벨은 Lv.${ABYSS_RECOMMENDED_LEVEL}+ 입니다 (${startFloor}F = 필드 T${abyssFloorTier(startFloor)} 몬스터). 매우 위험합니다!`, 4200);
+    }
     ensureDom();
     fetchGlobalJackpot();
     carryPot = 0;
     carryLoot = emptyLootVault();
     tools = { detector: 2, clairvoyance: 2, sealScroll: 2 };
-    showLoading(`PRISON ABYSS · ${startFloor}F (T${startFloor})`, "10개 방 랜덤 배치 · 포커 덱 셔플 중...", 780, () => {
+    showLoading(`PRISON ABYSS · ${startFloor}F (T${abyssFloorTier(startFloor)})`, "10개 방 랜덤 배치 · 포커 덱 셔플 중...", 780, () => {
       mode = "tower_interior";
       document.body.classList.add("tower-interior-mode");
       document.getElementById("towerStage")?.classList.add("open");
       loadFloor(startFloor);
       startLoop();
       if (playTone) playTone(260, 0.22, "sine", 0.12, 0, 520);
-      showBanner(`PRISON ABYSS ${startFloor}F (T${startFloor}) 입장! 10개 방을 탐험해 포커 카드 7장을 모으세요.`, 4200, "ok");
+      showBanner(`PRISON ABYSS ${startFloor}F (T${abyssFloorTier(startFloor)}) 입장! 10개 방을 탐험해 포커 카드 7장을 모으세요.`, 4200, "ok");
     });
   }
 
@@ -1443,7 +1459,7 @@ export function initFrozenAbyss(ctx) {
     const canNext = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor;
     document.getElementById("faFateBank").style.display = canNext ? "block" : "none";
     const bankTitle = document.getElementById("faFateBankTitle");
-    if (bankTitle && canNext) bankTitle.textContent = `C. 보상 적립 후 ${currentFloor + 1}F (T${currentFloor + 1})`;
+    if (bankTitle && canNext) bankTitle.textContent = `C. 보상 적립 후 ${currentFloor + 1}F (T${abyssFloorTier(currentFloor + 1)})`;
     document.getElementById("faPokerContinueBtn").style.display = "none";
 
     modal.classList.add("open");
@@ -1501,9 +1517,9 @@ export function initFrozenAbyss(ctx) {
       if (currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) {
         const nf = currentFloor + 1;
         const nTitle = FLOOR_TITLES[nf] || `${nf}층`;
-        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F (T${nf})`, `${nf}F ${nTitle} (T${nf}) 진입 중...`, 780, () => {
+        showLoading(`PRISON ABYSS · ${currentFloor}F → ${nf}F (T${abyssFloorTier(nf)})`, `${nf}F ${nTitle} (T${abyssFloorTier(nf)}) 진입 중...`, 780, () => {
           loadFloor(nf);
-          showBanner(`PRISON ABYSS ${nf}F (T${nf}) 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
+          showBanner(`PRISON ABYSS ${nf}F (T${abyssFloorTier(nf)}) 시작! 새로운 10개 방에서 7장의 카드를 모으세요.`, 4200, "ok");
         });
       } else {
         exitTowerCore(`PRISON ABYSS 12F (T12) 완전 정복! Abyss Gate 입구로 귀환했습니다.`);
@@ -1534,7 +1550,7 @@ export function initFrozenAbyss(ctx) {
       floorPot = 0;
       pendingLoot = emptyLootVault();
       resEl.className = "fa-poker-result safe";
-      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G 및 [${formatLootVaultText(carryLoot)}]을 적립한 상태로 ${currentFloor + 1}F (T${currentFloor + 1})에 도전합니다!${lostBet > 0 ? ` (<b style="color:#fca5a5;">포커 미도전으로 배팅 ${lostBet.toLocaleString()}💎 소멸</b>)` : ""}</span>`;
+      resEl.innerHTML = `<strong>보상 전액 보관 완료!</strong><span>${carryPot.toLocaleString()} G 및 [${formatLootVaultText(carryLoot)}]을 적립한 상태로 ${currentFloor + 1}F (T${abyssFloorTier(currentFloor + 1)})에 도전합니다!${lostBet > 0 ? ` (<b style="color:#fca5a5;">포커 미도전으로 배팅 ${lostBet.toLocaleString()}💎 소멸</b>)` : ""}</span>`;
       if (playTone) playTone(440, 0.2, "triangle", 0.12, 0, 660);
     } else {
       // B. 운명의 포커 승부! 텍사스 홀덤: 보스 홀카드 2장 공개 + 공용 5장 공유 판정!
@@ -1596,7 +1612,7 @@ export function initFrozenAbyss(ctx) {
     resEl.style.display = "block";
     contBtn.style.display = "block";
     const nextFl = currentFloor + 1;
-    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? `${nextFl}F (T${nextFl}) ${FLOOR_TITLES[nextFl] || "다음 층"}으로 이동 →` : "Abyss Gate 입구로 귀환";
+    contBtn.textContent = currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor ? `${nextFl}F (T${abyssFloorTier(nextFl)}) ${FLOOR_TITLES[nextFl] || "다음 층"}으로 이동 →` : "Abyss Gate 입구로 귀환";
     contBtn.onclick = nextAction;
   }
 
@@ -2272,15 +2288,29 @@ export function initFrozenAbyss(ctx) {
         m.knockX *= Math.pow(0.0005, dt);
         m.knockY *= Math.pow(0.0005, dt);
       }
-      if (m.dead || m.frozenUntil > now) continue;
+      if (m.dead || m.frozenUntil > now) { if (m.windupAt) m.windupAt = 0; continue; }
       const dx = towerPos.x - m.x, dy = towerPos.y - m.y, dist = Math.hypot(dx, dy);
       if (dx !== 0) m.facing = dx >= 0 ? 1 : -1;
+
+      // 근접 공격 예고(윈드업): 붉은 경고 후 타격 — 범위 밖으로 피하면 회피!
+      if (m.windupAt) {
+        if (ts >= m.windupAt) {
+          m.windupAt = 0;
+          if (dist <= m.r + 48) {
+            addVfx("slash_arc", towerPos.x, towerPos.y, m.isBoss ? "#f43f5e" : "#fb7185", 46, Math.atan2(dy, dx));
+            applyPlayerDamage(Math.round(m.atk * dangerMult), dStats.def, m.name, m.x, m.y);
+          } else {
+            addFloat(towerPos.x, towerPos.y - 40, "회피!", "#a7f3d0", true);
+          }
+        }
+        continue;
+      }
 
       if (m.telegraph) {
         if (ts >= m.telegraph.fireAt) {
           const tg = m.telegraph; m.telegraph = null;
           addVfx("ice", tg.x, tg.y, "#38bdf8", tg.r);
-          if (Math.hypot(towerPos.x - tg.x, towerPos.y - tg.y) <= tg.r + 14) applyPlayerDamage(Math.round(m.atk * 1.45 * dangerMult), dStats.def, "서리 파동");
+          if (Math.hypot(towerPos.x - tg.x, towerPos.y - tg.y) <= tg.r + 14) applyPlayerDamage(Math.round(m.atk * 1.45 * dangerMult), dStats.def, `${m.name} · 서리 파동`, tg.x, tg.y);
         }
         continue;
       }
@@ -2292,14 +2322,14 @@ export function initFrozenAbyss(ctx) {
           continue;
         } else {
           const len = Math.max(1, dist);
-          projectiles.push({ x: m.x, y: m.y, vx: (dx / len) * 350, vy: (dy / len) * 350, dmg: Math.round(m.atk * 1.2 * dangerMult), born: ts, ttl: 1800 });
+          projectiles.push({ x: m.x, y: m.y, vx: (dx / len) * 350, vy: (dy / len) * 350, dmg: Math.round(m.atk * 1.2 * dangerMult), born: ts, ttl: 1800, src: `${m.name} · 빙결 창` });
         }
       }
       if (dist < 380 && dist > m.r + 24) {
         m.anim = "walk"; tryMoveEntity(m, (dx / dist) * m.speed * dt, (dy / dist) * m.speed * dt, m.r * 0.65, true);
       } else if (dist <= m.r + 30 && now - m.lastAtkAt > (m.isBoss ? 1200 : 1400)) {
-        m.lastAtkAt = now; m.anim = "attack"; m.animUntil = ts + 380;
-        applyPlayerDamage(Math.round(m.atk * dangerMult), dStats.def, m.name);
+        m.lastAtkAt = now; m.anim = "attack"; m.animUntil = ts + 640;
+        m.windupBorn = ts; m.windupAt = ts + (m.isBoss ? 420 : 340);
       } else if (ts > m.animUntil) m.anim = "idle";
     }
 
@@ -2307,11 +2337,12 @@ export function initFrozenAbyss(ctx) {
       const pr = projectiles[i]; pr.x += pr.vx * dt; pr.y += pr.vy * dt;
       if (ts - pr.born > pr.ttl || !isWalkable(pr.x, pr.y, 4)) { projectiles.splice(i, 1); continue; }
       if (Math.hypot(pr.x - towerPos.x, pr.y - towerPos.y) < 22) {
-        applyPlayerDamage(pr.dmg, dStats.def, "빙결 창");
+        applyPlayerDamage(pr.dmg, dStats.def, pr.src || "빙결 창", pr.x - pr.vx * 0.05, pr.y - pr.vy * 0.05);
         addVfx("ice", pr.x, pr.y, "#7dd3fc", 42); projectiles.splice(i, 1);
       }
     }
 
+    hudMaxHp = dStats.maxHp || hudMaxHp;
     if (state.player.mp < dStats.maxMp) state.player.mp = Math.min(dStats.maxMp, state.player.mp + dStats.maxMp * (nearWarmth ? 0.045 : 0.016) * dt);
     const th = floorLab.theme;
     for (const pt of particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; if (pt.x < 0) pt.x += th.roomW; if (pt.y > th.roomH) pt.y -= th.roomH; }
@@ -2328,21 +2359,108 @@ export function initFrozenAbyss(ctx) {
     });
   }
 
-  function applyPlayerDamage(rawAtk, def, srcName) {
+  function applyPlayerDamage(rawAtk, def, srcName, srcX = null, srcY = null) {
     // calcStats()가 이미 _skillBuff.def 및 성당 축복을 반영하므로 필드와 동일하게 def * 0.45 적용
     const dmg = Math.max(8, Math.round(rawAtk - def * 0.45));
+    const d = calcStats();
+    const maxHp = Math.max(1, d.maxHp || hudMaxHp || 1);
+    hudMaxHp = maxHp;
+    const before = state.player.hp;
     state.player.hp = Math.max(0, state.player.hp - dmg);
-    playerAnim.hurtUntil = performance.now() + 220;
-    triggerShake(4, 150);
-    addFloat(towerPos.x, towerPos.y - 36, `-${dmg.toLocaleString()}`, "#fb7185", false);
-    if (playTone) playTone(160, 0.09, "square", 0.09, 0, 80);
+    const ratio = Math.min(1, dmg / maxHp);
+    const nowTs = performance.now();
+    playerAnim.hurtUntil = nowTs + 320;
+    hpTrail = Math.max(hpTrail, before);
+    hpTrailHoldUntil = nowTs + 450;
+    hitLog.push({ src: srcName || "알 수 없는 공격", dmg, at: Date.now(), hpAfter: state.player.hp, maxHp });
+    if (hitLog.length > 16) hitLog.shift();
+
+    // 피격 방향 · 화면 붉은 플래시 · 넉백 · 강도 비례 흔들림
+    let ang = null;
+    if (srcX != null && srcY != null) {
+      ang = Math.atan2(srcY - towerPos.y, srcX - towerPos.x);
+      const kb = 8 + ratio * 60;
+      tryMoveEntity(towerPos, -Math.cos(ang) * kb, -Math.sin(ang) * kb, 16);
+    }
+    hurtFx = { born: nowTs, until: nowTs + 520, amt: Math.min(1, 0.4 + ratio * 7), ang };
+    triggerShake(5 + Math.min(14, ratio * 90), 200 + Math.min(220, ratio * 1400));
+    addFloat(towerPos.x + (Math.random() - 0.5) * 18, towerPos.y - 40, `-${dmg.toLocaleString()}`, ratio >= 0.08 ? "#f43f5e" : "#fb7185", true);
+    if (ratio >= 0.08) addFloat(towerPos.x, towerPos.y - 62, `💥 ${srcName}`, "#fecaca", false);
+    if (playTone) {
+      playTone(150 - Math.min(60, ratio * 400), 0.12, "square", 0.12, 0, 70);
+      playTone(90, 0.16, "sawtooth", 0.07, 0.03, 50);
+    }
+    if (navigator.vibrate && ratio >= 0.05) { try { navigator.vibrate(Math.min(120, 30 + ratio * 600)); } catch (_) {} }
+
+    const hpPct = state.player.hp / maxHp;
+    if (hpPct < 0.3 && before / maxHp >= 0.3 && state.player.hp > 0) {
+      showBanner(`⚠️ HP ${Math.round(hpPct * 100)}%! 6번 물약을 쓰거나 몬스터에게서 떨어지세요 (최근 피격: ${srcName})`, 3200);
+      if (playTone) { playTone(880, 0.1, "square", 0.08, 0, 660); playTone(880, 0.1, "square", 0.08, 0.18, 660); }
+    }
     updateHUD?.();
     if (state.player.hp <= 0) {
-      const d = calcStats();
-      state.player.hp = Math.max(100, Math.round(d.maxHp * 0.3));
+      const recap = buildDeathRecap(srcName, dmg, maxHp);
+      state.player.hp = Math.max(100, Math.round(maxHp * 0.3));
       const lost = floorPot + carryPot;
       abandonTower(`${srcName}에게 사망! 미확정 자금풀 ${lost.toLocaleString()}G가 프리즌 어비스 잭팟에 적립되었습니다.`);
+      setTimeout(() => showDeathRecap(recap, lost), 900);
     }
+  }
+
+  function buildDeathRecap(killer, killDmg, maxHp) {
+    const nowMs = Date.now();
+    const recent = hitLog.filter((h) => nowMs - h.at <= 15000);
+    const bySrc = new Map();
+    for (const h of recent) {
+      const cur = bySrc.get(h.src) || { src: h.src, total: 0, hits: 0 };
+      cur.total += h.dmg; cur.hits += 1; bySrc.set(h.src, cur);
+    }
+    const sources = [...bySrc.values()].sort((a, b) => b.total - a.total);
+    const total = recent.reduce((s2, h) => s2 + h.dmg, 0);
+    const span = recent.length ? Math.max(1, (nowMs - recent[0].at) / 1000) : 1;
+    const def = calcStats().def || 0;
+    return {
+      killer, killDmg, maxHp, total, span, sources, def,
+      last: recent.slice(-6).reverse(),
+      floor: currentFloor, tier: floorLab?.tier || currentFloor,
+      level: state.player?.level || 1
+    };
+  }
+
+  function showDeathRecap(rc, lostPot) {
+    let el = document.getElementById("faDeathRecap");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "faDeathRecap";
+      el.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(2,6,18,0.72);backdrop-filter:blur(3px);";
+      document.body.appendChild(el);
+    }
+    const dps = Math.round(rc.total / rc.span);
+    const tips = [];
+    if (rc.level < rc.tier * 5) tips.push(`이 층(T${rc.tier})의 적정 레벨은 Lv.${rc.tier * 5}+ 입니다. 필드에서 성장 후 도전하세요.`);
+    if (rc.sources.length >= 2) tips.push("여러 몬스터에게 동시에 둘러싸였습니다. 한 마리씩 끌어내 싸우세요.");
+    if (rc.killDmg >= rc.maxHp * 0.2) tips.push("한 방 피해가 매우 큽니다. 붉은 경고 원/서리 파동이 보이면 범위 밖으로 피하세요.");
+    tips.push("HP 50% 이하에서 6번(빨간 물약)을 쓰고, 얼음 제단·푸른 화로 근처에서 회복하세요.");
+    const row = (h) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid rgba(148,163,184,0.15);"><span style="color:#fecaca;">${h.src}</span><b style="color:#f87171;font-family:monospace;">-${h.dmg.toLocaleString()}</b></div>`;
+    el.innerHTML = `
+      <div style="width:min(420px,92vw);background:linear-gradient(160deg,#1a0b14,#0b1220);border:1px solid rgba(244,63,94,0.55);border-radius:16px;box-shadow:0 0 40px rgba(244,63,94,0.35);padding:18px 18px 14px;color:#e2e8f0;font-family:'Noto Sans KR',sans-serif;">
+        <div style="font-size:20px;font-weight:900;color:#f43f5e;text-align:center;">💀 사망 원인 분석</div>
+        <div style="text-align:center;font-size:12px;color:#94a3b8;margin:4px 0 12px;">${rc.floor}F (T${rc.tier}) · 내 레벨 Lv.${rc.level} · 방어력 ${rc.def.toLocaleString()}</div>
+        <div style="background:rgba(244,63,94,0.12);border-radius:10px;padding:10px;margin-bottom:10px;">
+          <div style="font-size:13px;">결정타: <b style="color:#fda4af;">${rc.killer}</b> <b style="color:#f87171;">-${rc.killDmg.toLocaleString()}</b> (최대 HP의 ${Math.round((rc.killDmg / rc.maxHp) * 100)}%)</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">최근 ${rc.span.toFixed(1)}초간 받은 피해 ${rc.total.toLocaleString()} · 초당 ${dps.toLocaleString()}</div>
+        </div>
+        <div style="font-size:12px;font-weight:800;color:#fca5a5;margin-bottom:4px;">공격한 몬스터</div>
+        ${rc.sources.slice(0, 4).map((x) => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span>${x.src} ×${x.hits}</span><b style="font-family:monospace;color:#fb7185;">${x.total.toLocaleString()}</b></div>`).join("")}
+        <div style="font-size:12px;font-weight:800;color:#fca5a5;margin:10px 0 4px;">마지막 피격 기록</div>
+        <div style="font-size:12px;max-height:130px;overflow:auto;">${rc.last.map(row).join("")}</div>
+        <div style="font-size:12px;color:#fde68a;margin-top:10px;line-height:1.55;">${tips.map((t) => `💡 ${t}`).join("<br>")}</div>
+        ${lostPot > 0 ? `<div style="font-size:11px;color:#94a3b8;margin-top:8px;">미확정 자금풀 ${lostPot.toLocaleString()}G → 잭팟 적립</div>` : ""}
+        <button type="button" id="faDeathRecapOk" style="margin-top:12px;width:100%;padding:10px 0;border-radius:10px;border:1px solid rgba(244,63,94,0.6);background:linear-gradient(135deg,#be123c,#7c3aed);color:#fff;font-weight:900;font-size:14px;cursor:pointer;">확인</button>
+      </div>`;
+    el.style.display = "flex";
+    el.querySelector("#faDeathRecapOk")?.addEventListener("click", () => { el.style.display = "none"; });
+    hitLog = [];
   }
 
   // ---------- 9. Canvas Renderer ----------
@@ -2698,6 +2816,21 @@ export function initFrozenAbyss(ctx) {
         g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.5; g.beginPath(); g.arc(tg.x, tg.y, tg.r * prog, 0, Math.PI * 2); g.stroke();
       }
     }
+    // 근접 공격 예고: 붉은 원이 차오르면 타격 (그 전에 빠지면 회피)
+    for (const m of currentRoom.monsters) {
+      if (m.dead || !m.windupAt) continue;
+      const prog = Math.min(1, Math.max(0, (ts - (m.windupBorn || ts)) / Math.max(1, m.windupAt - (m.windupBorn || ts))));
+      const rr = m.r + 48;
+      g.save();
+      g.fillStyle = `rgba(244,63,94,${0.10 + prog * 0.22})`;
+      g.beginPath(); g.ellipse(m.x, m.y + 10, rr, rr * 0.55, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(254,202,202,0.9)"; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(m.x, m.y + 10, rr * prog, rr * 0.55 * prog, 0, 0, Math.PI * 2); g.stroke();
+      g.font = "900 22px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
+      g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,0.85)"; g.strokeText("!", m.x, m.y - m.r - 30);
+      g.fillStyle = "#f43f5e"; g.fillText("!", m.x, m.y - m.r - 30);
+      g.restore();
+    }
     for (const m of currentRoom.monsters) if (!m.dead) drawMonster(g, m, ts);
     for (const pr of projectiles) {
       g.fillStyle = "#e0f2fe"; g.shadowColor = "#38bdf8"; g.shadowBlur = 12;
@@ -2867,6 +3000,31 @@ export function initFrozenAbyss(ctx) {
     vig.addColorStop(0, "rgba(0,0,0,0)");
     vig.addColorStop(1, frostbite >= 75 ? "rgba(14,65,110,0.76)" : "rgba(3,8,18,0.7)");
     g.fillStyle = vig; g.fillRect(0, 0, w, h);
+
+    // 피격 붉은 플래시 + 피격 방향 표시 + 저체력 심장박동 경고
+    const maxHpNow = Math.max(1, hudMaxHp || 1);
+    const hpPctNow = Math.max(0, Math.min(1, (state.player?.hp || 0) / maxHpNow));
+    let redA = 0;
+    if (hurtFx.until > ts) redA = hurtFx.amt * Math.pow((hurtFx.until - ts) / Math.max(1, hurtFx.until - hurtFx.born), 1.4) * 0.62;
+    if (hpPctNow < 0.3) redA = Math.max(redA, (0.18 + (0.3 - hpPctNow) * 1.1) * (0.55 + 0.45 * Math.abs(Math.sin(ts * 0.0062))));
+    if (redA > 0.01) {
+      const rv = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.max(w, h) * 0.66);
+      rv.addColorStop(0, "rgba(190,18,60,0)");
+      rv.addColorStop(1, `rgba(190,18,60,${Math.min(0.75, redA)})`);
+      g.fillStyle = rv; g.fillRect(0, 0, w, h);
+    }
+    if (hurtFx.until > ts && hurtFx.ang != null) {
+      const k = (hurtFx.until - ts) / Math.max(1, hurtFx.until - hurtFx.born);
+      const rad = Math.min(w, h) * 0.3;
+      g.save(); g.translate(w / 2, h / 2); g.rotate(hurtFx.ang);
+      g.globalAlpha = Math.min(1, k * 1.4);
+      g.strokeStyle = "#f43f5e"; g.lineWidth = 7; g.lineCap = "round";
+      g.shadowColor = "#f43f5e"; g.shadowBlur = 18;
+      g.beginPath(); g.arc(0, 0, rad, -0.42, 0.42); g.stroke();
+      g.fillStyle = "#fecaca";
+      g.beginPath(); g.moveTo(rad + 22, 0); g.lineTo(rad + 6, -9); g.lineTo(rad + 6, 9); g.closePath(); g.fill();
+      g.restore();
+    }
   }
 
   function drawProp(g, p, ts) {
@@ -3109,7 +3267,17 @@ export function initFrozenAbyss(ctx) {
       g.fillStyle = isHurt ? "#fb7185" : "#facc15"; g.beginPath(); g.arc(px, py, 16, 0, Math.PI * 2); g.fill();
     }
     g.font = "900 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center"; g.fillStyle = "#fef08a";
-    g.fillText(`${state.player?.charName || "영주"} · LV.${state.player?.level || 1}`, px, py - 44);
+    g.fillText(`${state.player?.charName || "영주"} · LV.${state.player?.level || 1}`, px, py - 56);
+    // 머리 위 HP 바 (피해량만큼 흰 잔상이 늦게 줄어듦)
+    const mh = Math.max(1, hudMaxHp || 1), hpNow = Math.max(0, state.player?.hp || 0);
+    if (ts > hpTrailHoldUntil) hpTrail = Math.max(hpNow, hpTrail - mh * 0.9 * (1 / 60));
+    if (hpTrail < hpNow) hpTrail = hpNow;
+    const bw = 58, bh = 6, bx = px - bw / 2, by = py - 50;
+    const pct = Math.min(1, hpNow / mh), tp = Math.min(1, hpTrail / mh);
+    g.fillStyle = "rgba(2,6,18,0.85)"; g.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+    g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(bx, by, bw * tp, bh);
+    g.fillStyle = pct < 0.3 ? "#ef4444" : pct < 0.6 ? "#f59e0b" : "#22c55e"; g.fillRect(bx, by, bw * pct, bh);
+    if (pct < 0.3 && Math.sin(ts * 0.012) > 0) { g.strokeStyle = "#fecaca"; g.lineWidth = 1.2; g.strokeRect(bx - 1.5, by - 1.5, bw + 3, bh + 3); }
     g.restore();
   }
 

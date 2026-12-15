@@ -1,7 +1,7 @@
 // ============================================================
 // ⛵ 실시간 3D glTF/GLB 해양 에셋 렌더러 (Three.js 3/4 Isometric Overlay · v0.453)
 //  - 유저 범선: /assets/models/myworld/ship_t/ship_t.glb (Ship T by gogiart · CC-BY-4.0 · 0.98MB)
-//  - 대왕고래: /assets/models/myworld/pliosaur/pliosaur.glb (Pliosaur by Spinnee · CC-BY-4.0 · 0.34MB)
+//  - 대왕고래: /assets/models/myworld/whale/whale.glb ("whale 3d model" by JUDE_ARTZZ_STUDIO · CC-BY-4.0 · 0.45MB, 혹등고래 유영 리깅 애니메이션)
 //  - 해적선 & 황금 유령선: /assets/models/myworld/pirate_ship/pirate_ship.glb (Pirate ship by MatthewBlake · CC-BY-4.0 · 0.57MB)
 //    · 돛대 위 해적 로고(Jolly Roger 해골 깃발) 실시간 펄럭임
 //    · 유령선 전용 반투명 발광 셰이더 + 3D 상승 영혼/황금 불씨 파티클
@@ -9,7 +9,19 @@
 // ============================================================
 
 const SHIP_GLB_URL = "/assets/models/myworld/ship_t/ship_t.glb?v=0.450";
-const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
+const PLIOSAUR_GLB_URL = "/assets/models/myworld/whale/whale.glb?v=0.508";
+// v0.508: 범선 레벨별 4단계 3D 외형 (yaw = 원본 선수를 +Z로 맞추는 회전)
+//  1 목선(Lv.1~4) Nao Victoria · 2 철갑선(Lv.5~9) Ship JJJ · 3 마법 룬 범선(Lv.10~14) Echoes of the Deep galleon · 4 고대 용/빙하 함선(Lv.15+) Ship T
+const SHIP_STAGE_MODELS = {
+  1: { url: "/assets/models/myworld/ship_stages/nao_victoria.glb?v=0.508", yaw: 0 },
+  2: { url: "/assets/models/myworld/ship_stages/ship_jjj.glb?v=0.508", yaw: -Math.PI / 2 },
+  3: { url: "/assets/models/myworld/ship_stages/echoes_galleon.glb?v=0.508", yaw: 0 }
+};
+const SHIP_STAGE_AURA = { 1: null, 2: 0xf59e0b, 3: 0xa855f7, 4: 0x38bdf8 };
+function shipStageOfLevel(lv) {
+  const l = Math.max(1, Math.floor(Number(lv) || 1));
+  return l >= 15 ? 4 : l >= 10 ? 3 : l >= 5 ? 2 : 1;
+}
 const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
 const PISTOSAUR_GLB_URL = "/assets/models/myworld/pistosaur/pistosaur.glb?v=0.462";
 const SOLUS_KNIGHT_GLB_URL = "/assets/models/myworld/solus_knight/solus_knight.glb?v=0.459";
@@ -41,11 +53,14 @@ export function initModel3dLayer(ctx) {
   let THREE = null;
   let SkeletonUtils = null;
   let shipProto = null;
+  const shipStageProtos = {};   // stage -> normalized proto (4 = ship_t)
+  const shipStageLoading = {};
   let pliosaurSourceScene = null;
   let pliosaurNormScale = 1;
   let pliosaurNormOffset = null;
   let pliosaurNormHeight = 0.22;
   let pliosaurRotateY = 0;
+  let pliosaurClips = [];
   let pirateProto = null;
   let pistosaurSourceScene = null;
   let pistosaurClips = [];
@@ -130,6 +145,7 @@ export function initModel3dLayer(ctx) {
   let krakenWrapAt = 0;
   let krakenWrapUntil = 0;
   const otherShipGroups = new Map();  // uid -> THREE.Group
+  let myShipEvolveUntil = 0;
   const harborShipGroups = new Map(); // harborId -> THREE.Group (항구 정박 3D 범선 · 깃발 흔들림 연출)
   const pliosaurGroups = new Map();   // mobId -> entry
   const pirateGroups = new Map();     // id -> entry
@@ -326,11 +342,13 @@ export function initModel3dLayer(ctx) {
       // 1) 유저 범선 ship_t.glb
       loader.load(SHIP_GLB_URL, (gltf) => {
         shipProto = normalizeModel(gltf.scene, 0.25);
+        shipProto.userData.topY = shipTopY(shipProto);
+        shipStageProtos[4] = shipProto;
         shipReady = true;
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] ship_t.glb load failed:", e));
 
-      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb (SkinnedMesh 93개 — SkeletonUtils.clone 필수!)
+      // 2) 대왕고래 whale.glb (혹등고래 SkinnedMesh + 유영 애니메이션 — SkeletonUtils.clone 필수!)
       loader.load(PLIOSAUR_GLB_URL, (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);
@@ -346,10 +364,11 @@ export function initModel3dLayer(ctx) {
         pliosaurNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc, -center.z * sc);
         pliosaurRotateY = size.x > size.z * 1.15 ? Math.PI / 2 : 0;
         pliosaurSourceScene = root;
+        pliosaurClips = gltf.animations || [];
         pliosaurReady = true;
         document.querySelectorAll(".ov-whale-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
-      }, undefined, (e) => console.warn("[model-3d-layer] pliosaur.glb load failed:", e));
+      }, undefined, (e) => console.warn("[model-3d-layer] whale.glb load failed:", e));
 
       // 3) 해적선 & 황금 유령선 pirate_ship.glb
       loader.load(PIRATE_SHIP_GLB_URL, (gltf) => {
@@ -748,12 +767,79 @@ export function initModel3dLayer(ctx) {
     mastFlag.material.needsUpdate = true;
   }
 
-  function makeShipHolder(withPlayerFlag = false) {
+  // 선체 최상단(돛대 끝) 높이 — 깃발·배너 위치를 모델별로 맞추기 위함
+  function shipTopY(proto) {
+    proto.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(proto);
+    return Number.isFinite(b.max.y) ? b.max.y : 0.53;
+  }
+
+  // 원본 선수 방향(yaw)을 먼저 맞춘 뒤 길이 1로 정규화 (normalizeModel과 동일한 수면 높이 기준)
+  function normalizeShipStageModel(root, yaw, yBias = 0.25) {
+    const yawG = new THREE.Group();
+    root.rotation.y = yaw;
+    yawG.add(root);
+    yawG.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(yawG);
+    const size = new THREE.Vector3(); const center = new THREE.Vector3();
+    box.getSize(size); box.getCenter(center);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    yawG.position.set(-center.x, -box.min.y - size.y * yBias, -center.z);
+    const inner = new THREE.Group();
+    inner.add(yawG);
+    inner.scale.setScalar(1 / maxDim);
+    root.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        obj.frustumCulled = false;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (m.metalness !== undefined) m.metalness = Math.min(0.28, m.metalness);
+          if (m.roughness !== undefined) m.roughness = Math.max(0.45, m.roughness);
+          if (m.transparent && m.alphaTest < 0.05) m.alphaTest = 0.05;
+        });
+      }
+    });
+    inner.userData.topY = shipTopY(inner);
+    return inner;
+  }
+
+  function ensureShipStageProto(stage) {
+    if (shipStageProtos[stage] || shipStageLoading[stage] || !sharedGltfLoader) return;
+    const cfg = SHIP_STAGE_MODELS[stage];
+    if (!cfg) return;
+    shipStageLoading[stage] = true;
+    sharedGltfLoader.load(cfg.url, (gltf) => {
+      shipStageProtos[stage] = normalizeShipStageModel(gltf.scene, cfg.yaw, 0.25);
+      startRenderLoop();
+    }, undefined, (e) => console.warn(`[model-3d-layer] ship stage ${stage} load failed:`, e));
+  }
+
+  // 원하는 단계 모델이 아직 로딩 중이면 기존 ship_t로 임시 표시 → 로드되면 자동 교체
+  function shipStageKey(stage) { return shipStageProtos[stage] ? stage : 0; }
+
+  function makeShipHolder(withPlayerFlag = false, stage = 4) {
     const holder = new THREE.Group();
     const tilt = new THREE.Group();
     tilt.rotation.x = 0.62;
     const spinner = new THREE.Group();
-    spinner.add(shipProto.clone(true));
+    const stageKey = shipStageKey(stage);
+    const proto = shipStageProtos[stageKey] || shipProto;
+    spinner.add(proto.clone(true));
+    const topK = Math.max(0.55, Math.min(1.6, (proto.userData?.topY || 0.53) / 0.53));
+
+    // ✨ 단계별 선체 오라 (철갑선 주황 · 룬 범선 보라 · 고대 기함 푸른 빙광)
+    let auraRing = null;
+    const auraCol = SHIP_STAGE_AURA[stageKey || 4];
+    if (auraCol && stageKey >= 2) {
+      auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.30, 0.46, 40),
+        new THREE.MeshBasicMaterial({ color: auraCol, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      auraRing.rotation.x = -Math.PI / 2;
+      auraRing.position.y = -0.01;
+      auraRing.scale.set(0.5, 1.15, 1);
+      spinner.add(auraRing); // 선체 길이(+Z) 방향으로 늘린 타원 — 선수 방향과 함께 회전
+    }
 
     let sailFront = null, sailBack = null, mastFlag = null, mastPole = null;
     if (withPlayerFlag) {
@@ -772,9 +858,9 @@ export function initModel3dLayer(ctx) {
       };
       const sailMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
       sailFront = new THREE.Mesh(mkBillowGeo(1), sailMat);
-      sailFront.position.set(0, 0.14, 0.145);
+      sailFront.position.set(0, 0.14 * topK, 0.145);
       sailBack = new THREE.Mesh(mkBillowGeo(-1), sailMat);
-      sailBack.position.set(0, 0.14, -0.145);
+      sailBack.position.set(0, 0.14 * topK, -0.145);
       sailBack.rotation.y = Math.PI;
       spinner.add(sailFront, sailBack);
 
@@ -783,19 +869,19 @@ export function initModel3dLayer(ctx) {
         new THREE.CylinderGeometry(0.010, 0.010, 0.24, 6),
         new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.3 })
       );
-      mastPole.position.set(0, 0.42, 0);
+      mastPole.position.set(0, 0.42 * topK, 0);
       const flagGeo = new THREE.PlaneGeometry(0.32, 0.20, 12, 4);
       flagGeo.translate(0.16, 0, 0);
       const basePos = new Float32Array(flagGeo.attributes.position.array);
       mastFlag = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true }));
-      mastFlag.position.set(0, 0.50, 0);
+      mastFlag.position.set(0, 0.50 * topK, 0);
       mastFlag.userData = { basePos, phase: 0.4 };
       spinner.add(mastPole, mastFlag);
     }
 
     tilt.add(spinner);
     holder.add(tilt);
-    holder.userData = { tilt, spinner, sailFront, sailBack, mastFlag, mastPole, lastFlagKey: "" };
+    holder.userData = { tilt, spinner, sailFront, sailBack, mastFlag, mastPole, lastFlagKey: "", stage, stageKey, auraRing, evolveUntil: 0 };
     return holder;
   }
 
@@ -943,7 +1029,16 @@ export function initModel3dLayer(ctx) {
     tilt.add(rippleRing);
     holder.add(tilt);
 
-    return { holder, tilt, spinner, model, clipPlane, rippleRing, emerge: 0, headingRad: Math.random() * Math.PI * 2 };
+    // 🐋 혹등고래 유영(꼬리·가슴지느러미) 골격 애니메이션 — 개체마다 위상 다르게
+    let mixer = null, action = null;
+    if (pliosaurClips.length) {
+      mixer = new THREE.AnimationMixer(cloned);
+      action = mixer.clipAction(pliosaurClips[0]);
+      action.play();
+      action.time = Math.random() * (pliosaurClips[0].duration || 1);
+    }
+
+    return { holder, tilt, spinner, model, clipPlane, rippleRing, mixer, action, emerge: 0, headingRad: Math.random() * Math.PI * 2 };
   }
 
   // 🏴‍☠️ 자연스러운 천 웨이브 깃발 버텍스 애니메이션 (깃대쪽 고정, 끝단으로 갈수록 유려하게 출렁임)
@@ -1439,6 +1534,14 @@ export function initModel3dLayer(ctx) {
     tilt.rotation.x = 0.62 + Math.sin(nowSec * 2.1) * 0.045;
     tilt.rotation.z = Math.cos(nowSec * 1.7) * 0.055 + recoilKick;
     spinner.rotation.y = headingRad;
+    const aura = holder.userData.auraRing;
+    if (aura) {
+      const nowMs2 = Date.now();
+      const ev = holder.userData.evolveUntil > nowMs2 ? (holder.userData.evolveUntil - nowMs2) / 1800 : 0;
+      const pulse = 1 + Math.sin(nowSec * 2.6) * 0.08;
+      aura.scale.set(0.5 * pulse * (1 + ev * 1.6), 1.15 * pulse * (1 + ev * 1.6), 1);
+      aura.material.opacity = 0.22 + Math.sin(nowSec * 2.6) * 0.05 + ev * 0.6;
+    }
     return true;
   }
 
@@ -1496,8 +1599,18 @@ export function initModel3dLayer(ctx) {
         && Number.isFinite(Number(os.shipLat)) && Number.isFinite(Number(os.shipLng))
       );
       if (sailing || hasAnchored) {
+        const myStage = shipStageOfLevel(os?.shipLevel || 1);
+        ensureShipStageProto(myStage);
+        if (myShipGroup && shipStageProtos[myStage] && myShipGroup.userData.stageKey !== myStage) {
+          // ⬆️ 범선 강화로 외형 단계가 바뀜 → 새 선체 로드 완료 시 교체 + 진화 섬광 (로딩 중엔 기존 선체 유지)
+          const evolved = myShipGroup.userData.stageKey > 0 && myStage > myShipGroup.userData.stageKey;
+          scene.remove(myShipGroup);
+          myShipGroup = null;
+          if (evolved) myShipEvolveUntil = Date.now() + 1800;
+        }
         if (!myShipGroup) {
-          myShipGroup = makeShipHolder(true);
+          myShipGroup = makeShipHolder(true, myStage);
+          myShipGroup.userData.evolveUntil = myShipEvolveUntil;
           scene.add(myShipGroup);
         }
         syncMyShipFlag(myShipGroup);
@@ -1526,8 +1639,11 @@ export function initModel3dLayer(ctx) {
         if (!opSailing || !Number.isFinite(opLat) || !Number.isFinite(opLng)) continue;
         activeOthers.add(op.user_id);
         let g = otherShipGroups.get(op.user_id);
+        const opStage = shipStageOfLevel(opOs?.shipLevel || 1);
+        ensureShipStageProto(opStage);
+        if (g && shipStageProtos[opStage] && g.userData.stageKey !== opStage) { scene.remove(g); otherShipGroups.delete(op.user_id); g = null; }
         if (!g) {
-          g = makeShipHolder();
+          g = makeShipHolder(false, opStage);
           scene.add(g);
           otherShipGroups.set(op.user_id, g);
         }
@@ -1548,8 +1664,12 @@ export function initModel3dLayer(ctx) {
         if (!s || s.type !== "HARBOR" || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
         activeHarbors.add(s.id);
         let g = harborShipGroups.get(s.id);
+        const isMineHarborShip = s.ownerId === state.userId || s.ownerId === "local_player";
+        const hStage = isMineHarborShip && os?.hasShip ? shipStageOfLevel(os?.shipLevel || 1) : 4;
+        if (hStage !== 4) ensureShipStageProto(hStage);
+        if (g && shipStageProtos[hStage] && g.userData.stageKey !== hStage) { scene.remove(g); harborShipGroups.delete(s.id); g = null; }
         if (!g) {
-          g = makeShipHolder(true);
+          g = makeShipHolder(true, hStage);
           if (g.userData?.mastFlag) g.userData.mastFlag.userData.phase = hIdx * 1.1;
           scene.add(g);
           harborShipGroups.set(s.id, g);
@@ -1733,6 +1853,7 @@ export function initModel3dLayer(ctx) {
 
         ent.model.rotation.x = -0.35 * (1 - ent.emerge) + 0.28 * lungeFrac;
         ent.spinner.rotation.y = ent.headingRad;
+        ent.mixer?.update(dtSec * (isFighting ? 1.7 : 1) * (1 + lungeFrac * 1.5));
 
         const ringPulse = 1 + Math.sin(nowSec * (isFighting ? 5.2 : 2.0)) * 0.14 + lungeFrac * 0.45;
         ent.rippleRing.scale.setScalar((0.75 + ent.emerge * 0.55) * ringPulse);
@@ -1740,7 +1861,7 @@ export function initModel3dLayer(ctx) {
         ent.rippleRing.position.y = 0.02;
       }
       for (const [id, ent] of pliosaurGroups.entries()) {
-        if (!activeWhaleIds.has(id)) { scene.remove(ent.holder); pliosaurGroups.delete(id); }
+        if (!activeWhaleIds.has(id)) { ent.mixer?.stopAllAction?.(); scene.remove(ent.holder); pliosaurGroups.delete(id); }
       }
     }
 

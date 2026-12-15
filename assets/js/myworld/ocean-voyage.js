@@ -225,6 +225,29 @@ export function calcShipStats(shipLevel = 1, playerStats = null, oceanState = nu
   };
 }
 
+// v0.508: 범선 4단계 3D 외형 썸네일 (조선소·강화 미리보기용, 3D 모델 프리렌더)
+export function getShipStageThumbUrl(shipLevel = 1) {
+  const meta = getShipStageMeta(shipLevel);
+  return `${OCEAN_CONFIG.OCEAN_IMG_ROOT}ship_stage${meta.stage}.webp?v=0.508`;
+}
+const SHIP_STAGE_STEPS = [
+  { stage: 1, lv: 1, name: "목선", icon: "🪵" },
+  { stage: 2, lv: 5, name: "철갑선", icon: "🛡️" },
+  { stage: 3, lv: 10, name: "마법 룬 범선", icon: "🔮" },
+  { stage: 4, lv: 15, name: "용/빙하 함선", icon: "🐉❄️" }
+];
+function renderShipEvolutionStrip(curLevel) {
+  const cur = getShipStageMeta(curLevel).stage;
+  return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">${SHIP_STAGE_STEPS.map((s) => {
+    const done = s.stage <= cur, now = s.stage === cur;
+    return `<div style="text-align:center;padding:4px 2px;border-radius:8px;border:1px solid ${now ? "#fde047" : done ? "rgba(56,189,248,0.5)" : "rgba(71,85,105,0.5)"};background:${now ? "rgba(250,204,21,0.12)" : "rgba(15,23,42,0.6)"};">
+      <img src="${OCEAN_CONFIG.OCEAN_IMG_ROOT}ship_stage${s.stage}.webp?v=0.508" alt="" style="width:100%;max-width:74px;aspect-ratio:1;object-fit:contain;${done ? "" : "filter:grayscale(1) brightness(0.45);"}" />
+      <div style="font-size:10px;font-weight:800;color:${now ? "#fde047" : done ? "#bae6fd" : "#64748b"};">${s.icon} ${s.name}</div>
+      <div style="font-size:9.5px;color:${done ? "#94a3b8" : "#64748b"};">${done ? (now ? "현재 외형" : "해금") : `🔒 Lv.${s.lv}`}</div>
+    </div>`;
+  }).join("")}</div>`;
+}
+
 const _shipSvgCache = new Map();
 export function getShipSpriteUrl(dir = "right", tick = 0, shipLevel = 1) {
   const meta = getShipStageMeta(shipLevel);
@@ -408,11 +431,13 @@ export function initOceanVoyage(ctx) {
       `;
     } else {
       const canUp = st.nextCostGold > 0 && myGold >= st.nextCostGold;
-      const shipPreview = getShipSpriteUrl("right", 0, st.level);
+      const shipPreview = getShipStageThumbUrl(st.level);
+      const shipPreviewFallback = getShipSpriteUrl("right", 0, st.level);
+      const nextStageLv = st.stage?.nextLv || null;
       html += `
         <div class="info-box" style="border-color:#38bdf8;background:rgba(12,74,110,0.32);">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <img src="${shipPreview}" alt="${st.stage.name}" style="width:62px;height:58px;filter:drop-shadow(0 0 8px ${st.stage.aura});flex-shrink:0;" />
+            <img src="${shipPreview}" onerror="this.onerror=null;this.src='${shipPreviewFallback}'" alt="${st.stage.name}" style="width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 0 10px ${st.stage.aura});flex-shrink:0;" />
             <div style="flex:1;min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                 <strong style="color:#fde047;font-size:14px;">${st.stage.icon} ${st.stage.name} · Lv.${st.level}</strong>
@@ -424,6 +449,8 @@ export function initOceanVoyage(ctx) {
               </div>
             </div>
           </div>
+          ${renderShipEvolutionStrip(st.level)}
+          ${nextStageLv ? `<div style="font-size:11px;color:#fde68a;margin:-2px 0 8px;">✨ Lv.${nextStageLv} 강화 시 외형 진화 (${Math.max(0, nextStageLv - st.level)}레벨 남음)</div>` : `<div style="font-size:11px;color:#fde68a;margin:-2px 0 8px;">🏆 최종 외형 · 고대 용/빙하 함선 달성</div>`}
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;text-align:center;">
             <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">총 공격력 (동기화)</small><br/><b style="color:#fb923c;">${st.atk.toLocaleString()}</b><br/><small style="color:#64748b;">선박 ${st.baseAtk.toLocaleString()}+캐릭 ${st.playerAtk.toLocaleString()}</small></div>
             <div style="padding:6px;border-radius:8px;background:rgba(15,23,42,0.75);"><small style="color:#94a3b8;">총 방어력 (동기화)</small><br/><b style="color:#60a5fa;">${st.def.toLocaleString()}</b><br/><small style="color:#64748b;">선박 ${st.baseDef.toLocaleString()}+캐릭 ${st.playerDef.toLocaleString()}</small></div>
@@ -520,11 +547,17 @@ export function initOceanVoyage(ctx) {
           return notifyError?.(`골드가 부족합니다! (필요: ${curSt.nextCostGold.toLocaleString()}G)`);
         }
         state.gpBalance -= curSt.nextCostGold;
+        const prevStage = getShipStageMeta(os.shipLevel).stage;
         os.shipLevel += 1;
+        const newStageMeta = getShipStageMeta(os.shipLevel);
         const nextSt = calcShipStats(os.shipLevel);
         os.shipMaxHp = nextSt.maxHp;
         os.shipHp = nextSt.maxHp;
         SFX?.enchantOk?.();
+        if (newStageMeta.stage > prevStage) {
+          setTimeout(() => showBanner?.(`✨ 범선 외형 진화! ${newStageMeta.icon} ${newStageMeta.name} — ${newStageMeta.desc}`, 5200, "ok"), 900);
+          SFX?.levelUp?.();
+        }
         showBanner?.(`⬆️ 범선 Lv.${os.shipLevel} 강화 완료! (대포 ATK ${nextSt.atk.toLocaleString()} · 방어 ${nextSt.def.toLocaleString()} · HP ${nextSt.maxHp.toLocaleString()})`, 4500, "ok");
         updateHUD?.();
         saveLocal?.();

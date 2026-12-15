@@ -13,16 +13,17 @@ import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.500";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
+import { initTreasureIsle } from "./treasure-isle.js?v=0.509";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.507";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.507";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.504";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.508";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
 import { initMainStationEvent } from "./main-station-event.js?v=0.487";
@@ -7756,6 +7757,8 @@ export function initMyWorld() {
   } catch (e) { console.warn("royal convoy init failed", e); }
 
   // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · v0.368 필드 완전 동기화)
+  // 🏴‍☠️ 제주도 ↔ 대마도 사이 해골 보물섬 랜드마크 (v0.509)
+  try { initTreasureIsle({ map, L, showBanner, distMeters, state }); } catch (e) { console.warn("[treasure-isle] init failed:", e); }
   var frozenAbyssApi = null;
   try {
     frozenAbyssApi = initFrozenAbyss({
