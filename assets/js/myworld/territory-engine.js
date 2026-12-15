@@ -60,7 +60,7 @@ export const ASSETS = {
   shop: `${IMG_ROOT}shops/shop2.png`,
   archerTower: `${IMG_ROOT}towers/tower.png`,
   cannonTower: `${IMG_ROOT}towers/tower2.png`,
-  harbor: `${IMG_ROOT}worldmap/shops/dock.png`,
+  harbor: `${IMG_ROOT}worldmap/shops/dock.png?v=0.505`,
   ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
   horseReins: `${IMG_ROOT}worldmap/mounts/horse_reins.png`,
   warhorse: `${IMG_ROOT}worldmap/mounts/warhorse.png`,
