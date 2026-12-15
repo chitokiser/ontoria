@@ -837,7 +837,7 @@ export function initOceanVoyage(ctx) {
           <div style="width:${Math.max(54, sz)}px;height:5px;background:rgba(2,6,23,0.85);border-radius:99px;overflow:hidden;margin-bottom:2px;border:1px solid rgba(125,211,252,0.4);">
             <div class="om-hp" style="width:${pct}%;height:100%;background:${m.grade.color};"></div>
           </div>
-          <img class="${m.species === "whale" ? "ov-whale-2d-img" : ""}" src="${sp.img}" alt="${m.name}" style="width:${sz}px;height:${sz}px;object-fit:contain;opacity:${m.species === "whale" && window.__mwIsPliosaur3dActive?.() ? "0" : "1"};filter:drop-shadow(0 0 10px ${m.grade.color});" />
+          <img class="${m.species === "whale" ? "ov-whale-2d-img" : m.species === "pirate_ship" ? "ov-pirate-2d-img" : ""}" src="${sp.img}" alt="${m.name}" style="width:${sz}px;height:${sz}px;object-fit:contain;opacity:${(m.species === "whale" && window.__mwIsPliosaur3dActive?.()) || (m.species === "pirate_ship" && window.__mwIsPirate3dActive?.()) ? "0" : "1"};filter:drop-shadow(0 0 10px ${m.grade.color});" />
           <div style="margin-top:-2px;padding:2px 6px;border-radius:6px;background:rgba(2,6,23,0.88);border:1px solid ${m.grade.color};color:#f8fafc;font-size:10px;font-weight:900;white-space:nowrap;">
             ${m.name}
           </div>
@@ -992,6 +992,7 @@ export function initOceanVoyage(ctx) {
     m.aggro = true;
 
     fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316");
+    window.__mwTrigger3dCannonFire?.(state.pos.lat, state.pos.lng, m.lat, m.lng, isCrit ? "#fde047" : "#f97316", "me");
     if (SFX?.fire) SFX.fire();
     floatText?.(m.lat, m.lng, `${isCrit ? "💥CRIT " : "💣"}-${dmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c");
 
@@ -1402,6 +1403,7 @@ export function initOceanVoyage(ctx) {
           floatText?.(state.pos.lat, state.pos.lng, `🐋 돌진 반격! -${dmg.toLocaleString()}`, "#fb7185");
         } else {
           fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
+          window.__mwTrigger3dCannonFire?.(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444", m.id);
           floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
         }
         updateOceanHudBar();

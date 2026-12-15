@@ -1,13 +1,16 @@
 // ============================================================
-// ⛵ 실시간 3D glTF/GLB 범선 + 🐋 플리오사우루스(대왕고래) 렌더러 (Three.js 3/4 Isometric Overlay · v0.451)
-//  - 범선: /assets/models/myworld/ship_t/ship_t.glb (Ship T by gogiart · CC-BY-4.0 · 0.98MB)
+// ⛵ 실시간 3D glTF/GLB 해양 에셋 렌더러 (Three.js 3/4 Isometric Overlay · v0.453)
+//  - 유저 범선: /assets/models/myworld/ship_t/ship_t.glb (Ship T by gogiart · CC-BY-4.0 · 0.98MB)
 //  - 대왕고래: /assets/models/myworld/pliosaur/pliosaur.glb (Pliosaur by Spinnee · CC-BY-4.0 · 0.34MB)
-//    · 평소(비전투): WebGL 수면 클리핑으로 머리쪽만 수면 위로 살짝 노출 + 물결 파동
-//    · 교전/피격 시: 수면 위로 거대하게 솟아올라 범선 쪽으로 회전·돌진 반격 액션 연출!
+//  - 해적선 & 황금 유령선: /assets/models/myworld/pirate_ship/pirate_ship.glb (Pirate ship by MatthewBlake · CC-BY-4.0 · 0.57MB)
+//    · 돛대 위 해적 로고(Jolly Roger 해골 깃발) 실시간 펄럭임
+//    · 유령선 전용 반투명 발광 셰이더 + 3D 상승 영혼/황금 불씨 파티클
+//    · 범선·해적선·유령선 포격 시 3D 반동 + 포구 화염·연기 + 포탄 포물선 궤적 + 착탄 폭발 애니메이션!
 // ============================================================
 
 const SHIP_GLB_URL = "/assets/models/myworld/ship_t/ship_t.glb?v=0.450";
 const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
+const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -16,16 +19,26 @@ export function initModel3dLayer(ctx) {
   let THREE = null;
   let shipProto = null;
   let pliosaurProto = null;
+  let pirateProto = null;
+  let jollyTexNormal = null;
+  let jollyTexGhost = null;
+
   let loadStarted = false;
   let shipReady = false;
   let pliosaurReady = false;
+  let pirateReady = false;
+
   let canvas = null;
   let renderer = null;
   let scene = null;
   let camera = null;
+
   let myShipGroup = null;
-  const otherShipGroups = new Map(); // uid -> THREE.Group
-  const pliosaurGroups = new Map();  // mobId -> { holder, clipPlane, emerge, headingRad }
+  const otherShipGroups = new Map();  // uid -> THREE.Group
+  const pliosaurGroups = new Map();   // mobId -> entry
+  const pirateGroups = new Map();     // id -> { holder, tilt, spinner, flagMesh, ghostParticles, headingRad, isGhost }
+  const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
+  const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
   let smoothHeadingRad = Math.PI * 0.25;
   let lastLat = null;
@@ -55,6 +68,58 @@ export function initModel3dLayer(ctx) {
     camera.top = h / 2;
     camera.bottom = -h / 2;
     camera.updateProjectionMatrix();
+  }
+
+  // 🏴‍☠️ 돛대 해적 로고 깃발 (Jolly Roger Skull & Crossbones CanvasTexture)
+  function createJollyRogerTexture(isGhost = false) {
+    const c = document.createElement("canvas");
+    c.width = 160;
+    c.height = 104;
+    const ctx2 = c.getContext("2d");
+
+    // 깃발 배경
+    ctx2.fillStyle = isGhost ? "rgba(8, 36, 56, 0.92)" : "#0b0f19";
+    ctx2.fillRect(0, 0, c.width, c.height);
+    // 테두리
+    ctx2.strokeStyle = isGhost ? "#fde047" : "#ef4444";
+    ctx2.lineWidth = 5;
+    ctx2.strokeRect(3, 3, c.width - 6, c.height - 6);
+
+    // X자 교차 뼈 (Crossbones)
+    ctx2.strokeStyle = isGhost ? "#fef08a" : "#f8fafc";
+    ctx2.lineWidth = 8;
+    ctx2.lineCap = "round";
+    ctx2.beginPath();
+    ctx2.moveTo(42, 26); ctx2.lineTo(118, 82);
+    ctx2.moveTo(118, 26); ctx2.lineTo(42, 82);
+    ctx2.stroke();
+
+    // 해골 두개골 (Skull)
+    ctx2.fillStyle = isGhost ? "#67e8f9" : "#ffffff";
+    ctx2.beginPath();
+    ctx2.arc(80, 44, 21, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillRect(67, 56, 26, 15);
+
+    // 눈구멍
+    ctx2.fillStyle = isGhost ? "#082f49" : "#090d16";
+    ctx2.beginPath();
+    ctx2.arc(72, 43, 5.5, 0, Math.PI * 2);
+    ctx2.arc(88, 43, 5.5, 0, Math.PI * 2);
+    ctx2.fill();
+
+    // 이빨 선
+    ctx2.strokeStyle = isGhost ? "#082f49" : "#090d16";
+    ctx2.lineWidth = 2.4;
+    for (const tx of [73, 80, 87]) {
+      ctx2.beginPath();
+      ctx2.moveTo(tx, 60); ctx2.lineTo(tx, 71);
+      ctx2.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   function normalizeModel(root, yBias = 0.25) {
@@ -103,7 +168,7 @@ export function initModel3dLayer(ctx) {
       ensureCanvas();
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.localClippingEnabled = true; // 🌊 플리오사우루스 수면 아래 몸통 클리핑(머리만 노출)
+      renderer.localClippingEnabled = true;
       renderer.setClearColor(0x000000, 0);
 
       scene = new THREE.Scene();
@@ -124,36 +189,36 @@ export function initModel3dLayer(ctx) {
       rim.position.set(-280, -140, 240);
       scene.add(rim);
 
+      jollyTexNormal = createJollyRogerTexture(false);
+      jollyTexGhost = createJollyRogerTexture(true);
+
       const draco = new DRACOLoader();
       draco.setDecoderPath(DRACO_DECODER_URL);
       const loader = new GLTFLoader();
       loader.setDRACOLoader(draco);
 
-      // 1) 범선 ship_t.glb 로드
-      loader.load(
-        SHIP_GLB_URL,
-        (gltf) => {
-          shipProto = normalizeModel(gltf.scene, 0.25);
-          shipReady = true;
-          startRenderLoop();
-        },
-        undefined,
-        (err) => console.warn("[model-3d-layer] ship_t.glb load failed:", err)
-      );
+      // 1) 유저 범선 ship_t.glb
+      loader.load(SHIP_GLB_URL, (gltf) => {
+        shipProto = normalizeModel(gltf.scene, 0.25);
+        shipReady = true;
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] ship_t.glb load failed:", e));
 
-      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb 로드
-      loader.load(
-        PLIOSAUR_GLB_URL,
-        (gltf) => {
-          pliosaurProto = normalizeModel(gltf.scene, 0.45);
-          pliosaurReady = true;
-          // 이미 떠 있는 2D 고래 아이콘 즉시 숨김
-          document.querySelectorAll(".ov-whale-2d-img").forEach((el) => { el.style.opacity = "0"; });
-          startRenderLoop();
-        },
-        undefined,
-        (err) => console.warn("[model-3d-layer] pliosaur.glb load failed:", err)
-      );
+      // 2) 대왕고래 대체 플리오사우루스 pliosaur.glb
+      loader.load(PLIOSAUR_GLB_URL, (gltf) => {
+        pliosaurProto = normalizeModel(gltf.scene, 0.45);
+        pliosaurReady = true;
+        document.querySelectorAll(".ov-whale-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] pliosaur.glb load failed:", e));
+
+      // 3) 해적선 & 황금 유령선 pirate_ship.glb
+      loader.load(PIRATE_SHIP_GLB_URL, (gltf) => {
+        pirateProto = normalizeModel(gltf.scene, 0.22);
+        pirateReady = true;
+        document.querySelectorAll(".ov-pirate-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] pirate_ship.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -171,6 +236,103 @@ export function initModel3dLayer(ctx) {
     return holder;
   }
 
+  function makePirateEntry(isGhost = false) {
+    const holder = new THREE.Group();
+    const tilt = new THREE.Group();
+    tilt.rotation.x = 0.60;
+    const spinner = new THREE.Group();
+    const model = pirateProto.clone(true);
+
+    // 👻 유령선 전용: 반투명 시안/황금 영혼 발광 머티리얼로 명확히 구분!
+    if (isGhost) {
+      model.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          const toGhostMat = (m) => {
+            const gm = m.clone();
+            gm.transparent = true;
+            gm.opacity = 0.74;
+            if (gm.color) gm.color.lerp(new THREE.Color(0x67e8f9), 0.45);
+            if (gm.emissive) {
+              gm.emissive = new THREE.Color(0x38bdf8);
+              gm.emissiveIntensity = 0.65;
+            }
+            return gm;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(toGhostMat) : toGhostMat(obj.material);
+        }
+      });
+    }
+
+    spinner.add(model);
+
+    // 🏴‍☠️ 돛대 꼭대기 해적 로고 깃발 (Jolly Roger Mast Flag)
+    const poleGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8);
+    const poleMat = new THREE.MeshStandardMaterial({ color: isGhost ? 0xfde047 : 0x3b2f2f, roughness: 0.6 });
+    const pole = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.set(0, 0.46, 0);
+    spinner.add(pole);
+
+    const flagGeo = new THREE.PlaneGeometry(0.32, 0.21, 6, 1);
+    flagGeo.translate(0.16, 0, 0); // 깃대 쪽을 피벗으로 펄럭임
+    const flagMat = new THREE.MeshBasicMaterial({
+      map: isGhost ? jollyTexGhost : jollyTexNormal,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: isGhost ? 0.92 : 1.0
+    });
+    const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+    flagMesh.position.set(0, 0.56, 0);
+    spinner.add(flagMesh);
+
+    // 👻 유령선 전용 3D 상승 영혼/황금 불씨 파티클 (THREE.Points)
+    let ghostParticles = null;
+    if (isGhost) {
+      const count = 42;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const seeds = new Float32Array(count * 3);
+      const cCyan = new THREE.Color(0x67e8f9);
+      const cGold = new THREE.Color(0xfde047);
+      for (let i = 0; i < count; i++) {
+        seeds[i * 3] = (Math.random() - 0.5) * 0.95;     // x spread
+        seeds[i * 3 + 1] = Math.random();                // phase 0..1
+        seeds[i * 3 + 2] = (Math.random() - 0.5) * 0.95; // z spread
+        const col = i % 3 === 0 ? cGold : cCyan;
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      pGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      const pMat = new THREE.PointsMaterial({
+        size: 7.5,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      ghostParticles = new THREE.Points(pGeo, pMat);
+      ghostParticles.userData = { seeds, count };
+      spinner.add(ghostParticles);
+
+      // 유령선 수면 오라 링
+      const auraGeo = new THREE.RingGeometry(0.42, 0.56, 32);
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
+      });
+      const aura = new THREE.Mesh(auraGeo, auraMat);
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = -0.14;
+      tilt.add(aura);
+    }
+
+    tilt.add(spinner);
+    holder.add(tilt);
+    return { holder, tilt, spinner, flagMesh, ghostParticles, headingRad: Math.PI * 0.35, isGhost };
+  }
+
   function makePliosaurEntry() {
     const holder = new THREE.Group();
     const tilt = new THREE.Group();
@@ -178,7 +340,6 @@ export function initModel3dLayer(ctx) {
     const spinner = new THREE.Group();
     const model = pliosaurProto.clone(true);
 
-    // 각 개체 전용 수면 클리핑 플레인 (화면 Y축 기준 수면 아래 몸통 숨김 → 평소 머리만 노출!)
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     model.traverse((obj) => {
       if (obj.isMesh && obj.material) {
@@ -192,7 +353,6 @@ export function initModel3dLayer(ctx) {
       }
     });
 
-    // 수면 파문 링 (머리/몸통이 물 위로 솟을 때 생동감 있는 하얀 물거품 링)
     const ringGeo = new THREE.RingGeometry(0.22, 0.34, 28);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xbae6fd, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false
@@ -206,14 +366,120 @@ export function initModel3dLayer(ctx) {
     tilt.add(rippleRing);
     holder.add(tilt);
 
-    return {
-      holder, tilt, spinner, model, clipPlane, rippleRing,
-      emerge: 0, // 0 = 머리만 노출, 1 = 교전 시 수면 위로 솟아오름
-      headingRad: Math.random() * Math.PI * 2
-    };
+    return { holder, tilt, spinner, model, clipPlane, rippleRing, emerge: 0, headingRad: Math.random() * Math.PI * 2 };
   }
 
-  function placeShipAtLatLng(holder, lat, lng, headingRad, pxSize, wavePhase) {
+  // 💣 3D 대포 발사 애니메이션 (반동 + 포구 섬광·연기 + 포탄 포물선 + 착탄 폭발!)
+  function triggerCannonFire(fromLat, fromLng, toLat, toLng, colorHex = "#fb923c", shooterKey = null) {
+    if (!THREE || !scene || !map) return;
+    const now = performance.now();
+    if (shooterKey) {
+      shipRecoils.set(shooterKey, { at: now, until: now + 380 });
+    }
+    const p1 = map.latLngToContainerPoint([fromLat, fromLng]);
+    const p2 = map.latLngToContainerPoint([toLat, toLng]);
+    if (!p1 || !p2) return;
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const sx = p1.x - w / 2;
+    const sy = h / 2 - p1.y + 10;
+    const ex = p2.x - w / 2;
+    const ey = h / 2 - p2.y + 10;
+
+    // 1) 포탄 구체 + 발광 코어
+    const ballGroup = new THREE.Group();
+    const ballMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(5.2, 10, 10),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex) })
+    );
+    const coreMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.45 })
+    );
+    ballGroup.add(ballMesh, coreMesh);
+    ballGroup.position.set(sx, sy, 80);
+    scene.add(ballGroup);
+
+    // 2) 포구 화염 & 연기 구름 (Muzzle Flash + Smoke)
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(14, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95 })
+    );
+    flash.position.set(sx, sy, 85);
+    scene.add(flash);
+
+    const smoke = new THREE.Mesh(
+      new THREE.SphereGeometry(12, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.72 })
+    );
+    smoke.position.set(sx, sy, 75);
+    scene.add(smoke);
+
+    // 3) 착탄 폭발 링
+    const impactRing = new THREE.Mesh(
+      new THREE.RingGeometry(4, 10, 20),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex), transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    impactRing.position.set(ex, ey, 85);
+    scene.add(impactRing);
+
+    cannonFxList.push({
+      startAt: now,
+      flightMs: 420,
+      endAt: now + 760,
+      sx, sy, ex, ey,
+      ballGroup, flash, smoke, impactRing
+    });
+  }
+
+  function updateCannonFx(nowPerf) {
+    for (let i = cannonFxList.length - 1; i >= 0; i--) {
+      const fx = cannonFxList[i];
+      const elapsed = nowPerf - fx.startAt;
+      if (nowPerf >= fx.endAt) {
+        scene.remove(fx.ballGroup, fx.flash, fx.smoke, fx.impactRing);
+        cannonFxList.splice(i, 1);
+        continue;
+      }
+      // 포구 화염 (0~150ms)
+      const ft = Math.min(1, elapsed / 150);
+      fx.flash.scale.setScalar(1 + ft * 1.4);
+      fx.flash.material.opacity = Math.max(0, 0.95 * (1 - ft));
+
+      // 포구 연기 (0~450ms 상승 확산)
+      const st = Math.min(1, elapsed / 450);
+      fx.smoke.scale.setScalar(1 + st * 2.2);
+      fx.smoke.position.set(fx.sx, fx.sy + st * 18, 75);
+      fx.smoke.material.opacity = Math.max(0, 0.68 * (1 - st));
+
+      // 포탄 포물선 비행 (0~flightMs)
+      if (elapsed <= fx.flightMs) {
+        const t = elapsed / fx.flightMs;
+        const arc = Math.sin(t * Math.PI) * 44;
+        const bx = fx.sx + (fx.ex - fx.sx) * t;
+        const by = fx.sy + (fx.ey - fx.sy) * t + arc;
+        fx.ballGroup.position.set(bx, by, 85);
+        fx.ballGroup.visible = true;
+      } else {
+        fx.ballGroup.visible = false;
+        // 착탄 폭발 링 (flightMs ~ endAt)
+        const it = (elapsed - fx.flightMs) / (fx.endAt - fx.startAt - fx.flightMs);
+        fx.impactRing.scale.setScalar(1 + it * 3.4);
+        fx.impactRing.material.opacity = Math.max(0, 0.9 * (1 - it));
+      }
+    }
+  }
+
+  function getRecoilKick(key, nowPerf) {
+    const rec = shipRecoils.get(key);
+    if (!rec) return 0;
+    if (nowPerf >= rec.until) { shipRecoils.delete(key); return 0; }
+    const t = (nowPerf - rec.at) / Math.max(1, rec.until - rec.at);
+    return Math.sin(t * Math.PI) * 0.28; // 포격 시 선체가 확 기울며 반동!
+  }
+
+  function placeShipAtLatLng(holder, lat, lng, headingRad, pxSize, wavePhase, recoilKick = 0) {
     if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) {
       holder.visible = false;
       return false;
@@ -231,7 +497,7 @@ export function initModel3dLayer(ctx) {
     const { tilt, spinner } = holder.userData;
     const nowSec = performance.now() * 0.001 + wavePhase;
     tilt.rotation.x = 0.62 + Math.sin(nowSec * 2.1) * 0.045;
-    tilt.rotation.z = Math.cos(nowSec * 1.7) * 0.055;
+    tilt.rotation.z = Math.cos(nowSec * 1.7) * 0.055 + recoilKick;
     spinner.rotation.y = headingRad;
     return true;
   }
@@ -266,14 +532,19 @@ export function initModel3dLayer(ctx) {
     if (!renderer || !scene || !camera || !canvas) return;
 
     const nowMs = Date.now();
-    const nowSec = performance.now() * 0.001;
+    const nowPerf = performance.now();
+    const nowSec = nowPerf * 0.001;
     const w = window.innerWidth;
     const h = window.innerHeight;
     const zoom = map?.getZoom?.() ?? 15;
     const pxSize = Math.max(62, Math.min(124, 96 * Math.pow(1.12, zoom - 15)));
     let anyVisible = false;
 
-    // 1) 내 범선 (항해 중 또는 정박 중)
+    const shipPt = (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng))
+      ? map?.latLngToContainerPoint?.([state.pos.lat, state.pos.lng])
+      : null;
+
+    // 1) 내 범선 & 타 유저 범선 (ship_t.glb)
     if (shipReady && shipProto) {
       const os = state.player?.oceanState;
       const sailing = Boolean(oceanVoyageApi?.isSailing?.());
@@ -288,14 +559,13 @@ export function initModel3dLayer(ctx) {
         }
         const myLat = sailing ? state.pos.lat : Number(os.shipLat);
         const myLng = sailing ? state.pos.lng : Number(os.shipLng);
-        if (placeShipAtLatLng(myShipGroup, myLat, myLng, smoothHeadingRad, pxSize, 0)) {
+        if (placeShipAtLatLng(myShipGroup, myLat, myLng, smoothHeadingRad, pxSize, 0, getRecoilKick("me", nowPerf))) {
           anyVisible = true;
         }
       } else if (myShipGroup) {
         myShipGroup.visible = false;
       }
 
-      // 2) 멀티플레이어 타 유저 범선
       const activeOthers = new Set();
       let idx = 1;
       for (const op of (state.otherPlayers || [])) {
@@ -321,21 +591,94 @@ export function initModel3dLayer(ctx) {
         idx++;
       }
       for (const [uid, g] of otherShipGroups.entries()) {
-        if (!activeOthers.has(uid)) {
-          scene.remove(g);
-          otherShipGroups.delete(uid);
-        }
+        if (!activeOthers.has(uid)) { scene.remove(g); otherShipGroups.delete(uid); }
       }
     }
 
-    // 3) 🐋 3D 플리오사우루스(대왕고래): 평소 머리만 수면 위 노출 → 범선이 공격 시 솟아올라 범선 돌진 반격!
+    // 2) 🏴‍☠️ 3D 해적선 + 👻 황금 유령선 + 💀 현상수배 해적선장 (pirate_ship.glb + 돛대 해적 로고 + 유령 파티클)
+    if (pirateReady && pirateProto && map) {
+      const pirateTargets = [];
+      const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
+      for (const m of mobs) {
+        if (m.species === "pirate_ship" && !m.dead) {
+          pirateTargets.push({ id: m.id, lat: m.lat, lng: m.lng, isGhost: false, scale: 1.05, aggro: m.aggro });
+        }
+      }
+      const evBoss = window.__mwGetActiveSeaEvent?.();
+      if (evBoss && evBoss.id === "ghost_ship" && Number.isFinite(evBoss.lat)) {
+        pirateTargets.push({ id: "ev_ghost_ship", lat: evBoss.lat, lng: evBoss.lng, isGhost: true, scale: 1.45, aggro: true });
+      }
+      const wantedNpc = window.__mwGetWantedNpcShip?.();
+      if (wantedNpc && Number.isFinite(wantedNpc.lat)) {
+        pirateTargets.push({ id: wantedNpc.id, lat: wantedNpc.lat, lng: wantedNpc.lng, isGhost: false, scale: 1.24, aggro: true });
+      }
+
+      const activePirateIds = new Set();
+      for (const ptgt of pirateTargets) {
+        activePirateIds.add(ptgt.id);
+        let ent = pirateGroups.get(ptgt.id);
+        if (!ent || ent.isGhost !== ptgt.isGhost) {
+          if (ent) scene.remove(ent.holder);
+          ent = makePirateEntry(ptgt.isGhost);
+          scene.add(ent.holder);
+          pirateGroups.set(ptgt.id, ent);
+        }
+        const pt = map.latLngToContainerPoint([ptgt.lat, ptgt.lng]);
+        if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        if (shipPt && ptgt.aggro) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.10;
+        } else {
+          ent.headingRad += 0.003;
+        }
+
+        const recoil = getRecoilKick(ptgt.id, nowPerf);
+        ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 8, ptgt.isGhost ? 18 : 12);
+        ent.holder.scale.setScalar(pxSize * ptgt.scale);
+        ent.tilt.rotation.x = 0.60 + Math.sin(nowSec * 2.0 + 0.5) * 0.05;
+        ent.tilt.rotation.z = Math.cos(nowSec * 1.5) * 0.055 + recoil;
+        ent.spinner.rotation.y = ent.headingRad;
+
+        // 돛대 해적 로고 깃발 바람 펄럭임
+        if (ent.flagMesh) {
+          ent.flagMesh.rotation.y = Math.sin(nowSec * 6.5) * 0.26;
+        }
+
+        // 👻 유령선 상승 파티클 업데이트
+        if (ent.ghostParticles) {
+          const posAttr = ent.ghostParticles.geometry.attributes.position;
+          const { seeds, count } = ent.ghostParticles.userData;
+          for (let i = 0; i < count; i++) {
+            const prog = (seeds[i * 3 + 1] + nowSec * 0.35) % 1;
+            const ang = nowSec * 1.4 + i;
+            posAttr.setXYZ(
+              i,
+              seeds[i * 3] + Math.cos(ang) * 0.08,
+              -0.15 + prog * 0.95,
+              seeds[i * 3 + 2] + Math.sin(ang) * 0.08
+            );
+          }
+          posAttr.needsUpdate = true;
+        }
+      }
+      for (const [id, ent] of pirateGroups.entries()) {
+        if (!activePirateIds.has(id)) { scene.remove(ent.holder); pirateGroups.delete(id); }
+      }
+    }
+
+    // 3) 🐋 3D 플리오사우루스(대왕고래): 평소 머리만 수면 위 노출 → 교전 시 솟아올라 돌진 반격!
     if (pliosaurReady && pliosaurProto && map) {
       const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
       const activeWhaleIds = new Set();
-      const shipPt = (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng))
-        ? map.latLngToContainerPoint([state.pos.lat, state.pos.lng])
-        : null;
-
       for (const m of mobs) {
         if (m.species !== "whale" || m.dead) continue;
         activeWhaleIds.add(m.id);
@@ -345,7 +688,6 @@ export function initModel3dLayer(ctx) {
           scene.add(ent.holder);
           pliosaurGroups.set(m.id, ent);
         }
-
         const pt = map.latLngToContainerPoint([m.lat, m.lng]);
         if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
           ent.holder.visible = false;
@@ -354,19 +696,15 @@ export function initModel3dLayer(ctx) {
         ent.holder.visible = true;
         anyVisible = true;
 
-        // 비전투(emerge → 0: 머리만 노출) vs 교전/피격(emerge → 1: 수면 위로 솟아오름!)
         const isFighting = Boolean(m.aggro);
-        const targetEmerge = isFighting ? 1.0 : 0.0;
-        ent.emerge += (targetEmerge - ent.emerge) * 0.1;
+        ent.emerge += ((isFighting ? 1.0 : 0.0) - ent.emerge) * 0.1;
 
-        // 범선 쪽 방향 계산
         let dirX = 0, dirY = 0;
         if (shipPt) {
           const dx = shipPt.x - pt.x;
           const dy = shipPt.y - pt.y;
           const len = Math.hypot(dx, dy) || 1;
-          dirX = dx / len;
-          dirY = dy / len;
+          dirX = dx / len; dirY = dy / len;
           if (isFighting) {
             const targetH = Math.atan2(dx, dy);
             let diff = targetH - ent.headingRad;
@@ -374,51 +712,47 @@ export function initModel3dLayer(ctx) {
             while (diff < -Math.PI) diff += Math.PI * 2;
             ent.headingRad += diff * 0.16;
           } else {
-            ent.headingRad += 0.004; // 평소 천천히 주위를 경계
+            ent.headingRad += 0.004;
           }
         }
 
-        // 공격 돌진(Lunge) 애니메이션: 0 → 1 → 0 포물선 돌진!
         let lungeFrac = 0;
         if (m.lungeUntil && nowMs < m.lungeUntil) {
           const dur = Math.max(200, (m.lungeUntil - (m.lungeAt || (m.lungeUntil - 750))));
           const t = Math.max(0, Math.min(1, (nowMs - (m.lungeAt || (m.lungeUntil - dur))) / dur));
-          lungeFrac = Math.sin(t * Math.PI); // 0 -> 1(최대 돌진) -> 0(복귀)
+          lungeFrac = Math.sin(t * Math.PI);
         }
 
-        const tierScale = m.tier >= 10 ? 1.32 : m.tier >= 7 ? 1.18 : m.tier >= 4 ? 1.06 : 0.94;
+        const tierScale = m.tier >= 13 ? 1.32 : m.tier >= 12 ? 1.18 : 1.04;
         const mobPx = pxSize * 1.18 * tierScale;
         const baseX = pt.x - w / 2 + dirX * lungeFrac * 34;
         const baseY = h / 2 - pt.y + 4 - dirY * lungeFrac * 34;
 
-        // 수면 클리핑 높이: 평소에는 머리 끝(~상단 28%)만 보이게 깊이 잠기고, 교전·돌진 시 수면 위로 솟구침!
         const waterLineScreenY = h / 2 - pt.y - 2;
         ent.clipPlane.constant = -(waterLineScreenY - ent.emerge * 18 - lungeFrac * 20);
 
-        // 모델 배치: 평소 머리만 삐죽(코를 위로 들고 잠김), 교전 시 몸을 일으켜 범선을 향해 덮침!
         const bob = Math.sin(nowSec * 2.2 + (m.tier || 1)) * 3.5;
         const submergeOffset = -mobPx * 0.24 * (1 - ent.emerge) + lungeFrac * 16 + bob;
         ent.holder.position.set(baseX, baseY + submergeOffset, 10);
         ent.holder.scale.setScalar(mobPx);
 
-        // 평소: 고개를 위로 들고 머리만 수면 위(-0.55 rad) / 교전·돌진: 앞으로 덮치는 각도(+0.28 rad)
-        const pitch = -0.55 * (1 - ent.emerge) + 0.28 * lungeFrac;
-        ent.model.rotation.x = pitch;
+        ent.model.rotation.x = -0.55 * (1 - ent.emerge) + 0.28 * lungeFrac;
         ent.spinner.rotation.y = ent.headingRad;
 
-        // 수면 파문 링 크기 & 맥동
         const ringPulse = 1 + Math.sin(nowSec * (isFighting ? 5.2 : 2.0)) * 0.14 + lungeFrac * 0.45;
         ent.rippleRing.scale.setScalar((0.75 + ent.emerge * 0.55) * ringPulse);
         ent.rippleRing.material.opacity = 0.35 + ent.emerge * 0.25 + lungeFrac * 0.3;
         ent.rippleRing.position.y = -submergeOffset / Math.max(1, mobPx);
       }
-
       for (const [id, ent] of pliosaurGroups.entries()) {
-        if (!activeWhaleIds.has(id)) {
-          scene.remove(ent.holder);
-          pliosaurGroups.delete(id);
-        }
+        if (!activeWhaleIds.has(id)) { scene.remove(ent.holder); pliosaurGroups.delete(id); }
       }
+    }
+
+    // 4) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
+    if (cannonFxList.length > 0) {
+      anyVisible = true;
+      updateCannonFx(nowPerf);
     }
 
     canvas.style.display = anyVisible ? "block" : "none";
@@ -432,20 +766,14 @@ export function initModel3dLayer(ctx) {
     rafId = requestAnimationFrame(renderFrame);
   }
 
-  function isShip3dActive() {
-    return Boolean(shipReady && shipProto && renderer);
-  }
-
-  function isPliosaur3dActive() {
-    return Boolean(pliosaurReady && pliosaurProto && renderer);
-  }
-
   function tick() {
     const os = state.player?.oceanState;
-    const hasWhales = (oceanVoyageApi?.getActiveSeaMobs?.() || []).some((m) => m.species === "whale");
+    const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
     const need3d = Boolean(
       os?.hasShip
-      || hasWhales
+      || mobs.length > 0
+      || window.__mwGetActiveSeaEvent?.()
+      || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)
     );
     if (need3d && !loadStarted) {
@@ -458,7 +786,9 @@ export function initModel3dLayer(ctx) {
 
   return {
     tick,
-    isShip3dActive,
-    isPliosaur3dActive
+    triggerCannonFire,
+    isShip3dActive: () => Boolean(shipReady && shipProto && renderer),
+    isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
+    isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer)
   };
 }

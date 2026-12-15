@@ -1,0 +1,11 @@
+Model Information:
+* title:	Pirate ship
+* source:	https://sketchfab.com/3d-models/pirate-ship-58dc459da0f6454abcc2b9a13eb00954
+* author:	MatthewBlake (https://sketchfab.com/14mblake)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Pirate ship" (https://sketchfab.com/3d-models/pirate-ship-58dc459da0f6454abcc2b9a13eb00954) by MatthewBlake (https://sketchfab.com/14mblake) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

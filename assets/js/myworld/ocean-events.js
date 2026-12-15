@@ -138,7 +138,7 @@ export function initOceanEvents(ctx) {
         <div class="wm-hp-bar" style="width:74px;height:6px;border-color:${tpl.color};">
           <div class="wm-hp-fill" id="oevBossHpFill" style="width:100%;background:linear-gradient(90deg,#ef4444,${tpl.color});"></div>
         </div>
-        <div style="font-size:44px;line-height:1;filter:drop-shadow(0 0 16px ${tpl.color});">${tpl.icon}</div>
+        <div class="${tpl.id === "ghost_ship" ? "ov-pirate-2d-img" : ""}" style="font-size:44px;line-height:1;opacity:${tpl.id === "ghost_ship" && window.__mwIsPirate3dActive?.() ? "0" : "1"};filter:drop-shadow(0 0 16px ${tpl.color});">${tpl.icon}</div>
         <div class="wm-name-plate boss" style="border-color:${tpl.color};color:#fef08a;font-size:10.5px;">
           🏆 T${dyn.tier} ${tpl.name} (이벤트 보스)
         </div>
@@ -226,6 +226,7 @@ export function initOceanEvents(ctx) {
     const isCrit = Math.random() < 0.25;
     const rawDmg = Math.max(120, Math.round((st.atk * mult - activeBoss.tpl.def * 0.35) * (isCrit ? 1.55 : 1.0) * (0.92 + Math.random() * 0.16)));
     activeBoss.hp = Math.max(0, activeBoss.hp - rawDmg);
+    window.__mwTrigger3dCannonFire?.(state.pos.lat, state.pos.lng, activeBoss.lat, activeBoss.lng, isCrit ? "#fde047" : "#fb923c", "me");
     SFX?.cannon?.();
     spawnBurst?.(activeBoss.lat, activeBoss.lng, isCrit ? "#fde047" : activeBoss.tpl.color, 72);
     floatText?.(activeBoss.lat, activeBoss.lng, `${skillName ? `${skillName} ` : ""}${isCrit ? "CRIT! " : ""}-${rawDmg.toLocaleString()}`, isCrit ? "#fde047" : "#fb923c");
@@ -298,6 +299,9 @@ export function initOceanEvents(ctx) {
         const st = calcShipStats(os.shipLevel, pStats, os);
         const dmg = Math.max(80, Math.round(activeBoss.tpl.atk - st.def * 0.45));
         os.shipHp = Math.max(1, os.shipHp - dmg);
+        if (activeBoss.tpl.id === "ghost_ship") {
+          window.__mwTrigger3dCannonFire?.(activeBoss.lat, activeBoss.lng, state.pos.lat, state.pos.lng, "#67e8f9", "ev_ghost_ship");
+        }
         spawnBurst?.(state.pos.lat, state.pos.lng, "#ef4444", 65);
         floatText?.(state.pos.lat, state.pos.lng, `${activeBoss.tpl.icon} -${dmg.toLocaleString()}`, "#fb7185");
         oceanVoyageApi?.updateOceanHudBar?.();
