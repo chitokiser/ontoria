@@ -31,11 +31,11 @@ function injectStyle() {
   #pcRoom { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; }
   #pcRoom .pc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) brightness(0.92); }
   #pcRoom .pc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }
-  #pcRoom .pc-npc { position: absolute; left: 64.5%; bottom: 13%; height: 46%; cursor: pointer; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.7)); transition: filter .2s, transform .2s; transform-origin: 50% 100%; animation: pcBreath 4s ease-in-out infinite; }
+  #pcRoom .pc-npc { position: absolute; left: 70%; bottom: 12%; height: 46%; cursor: pointer; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.7)); transition: filter .2s, transform .2s; transform-origin: 50% 100%; animation: pcBreath 4s ease-in-out infinite; }
   #pcRoom .pc-npc:hover { filter: drop-shadow(0 0 16px rgba(250,204,21,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.7)); }
   @keyframes pcBreath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
   #pcRoom .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
-  #pcTable { position: absolute; left: 10%; top: 42%; width: 56%; height: 56%; cursor: pointer; }
+  #pcTable { position: absolute; left: 22%; top: 47%; width: 56%; height: 46%; cursor: pointer; }
   #pcTop { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: linear-gradient(180deg, rgba(10,6,2,0.85), rgba(10,6,2,0)); z-index: 3; flex-wrap: wrap; }
   #pcTop .pc-title { font-weight: 900; color: #fde68a; font-size: clamp(12px, 1.4vw, 17px); margin-right: auto; text-shadow: 0 2px 4px #000; }
   .pc-pill { padding: 5px 10px; border-radius: 999px; background: rgba(15,23,42,0.85); border: 1px solid rgba(250,204,21,0.45); font-weight: 900; font-size: 12px; white-space: nowrap; }
@@ -101,8 +101,8 @@ export function initPirateCasino(ctx) {
       <img class="pc-bg" src="${IMG_ROOT}casino_bg.webp?v=0.515" alt="" draggable="false" />
       <canvas id="pcTable" title="룰렛 테이블 (클릭해서 배팅)"></canvas>
       <img class="pc-npc" id="pcNpc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="환전상" draggable="false" title="환전상 (칩 구매·환전)" />
-      <div class="pc-tag" style="left:70.5%;top:41%;">🪙 환전상 · 칩 구매/환전</div>
-      <div class="pc-tag" style="left:38%;top:50%;">🎡 해적 룰렛 (클릭)</div>
+      <div class="pc-tag" style="left:76%;top:42%;">🪙 환전상 · 칩 구매/환전</div>
+      <div class="pc-tag" style="left:50%;top:60%;">🎡 해적 룰렛 (클릭)</div>
       <div class="pc-vignette"></div>
       <div class="pc-result" id="pcResult"></div>
     </div>
@@ -525,9 +525,9 @@ export function initPirateCasino(ctx) {
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.92;
+      renderer.toneMappingExposure = 0.8;
       scene = new THREE.Scene();
-      scene.add(new THREE.HemisphereLight(0xffe7c2, 0x2a1a0c, 1.5));
+      scene.add(new THREE.HemisphereLight(0xffd9a8, 0x1a1008, 1.25));
       const lamp = new THREE.PointLight(0xffc46b, 260, 90, 1.6); lamp.position.set(4, 26, 6); scene.add(lamp);
       const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(-14, 30, 22); scene.add(key);
       camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
@@ -544,15 +544,22 @@ export function initPirateCasino(ctx) {
       });
       scene.add(root);
       // 바닥 그림자
-      const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.scale.set(25, 15, 1); sh.position.set(12, -7.8, -3.8); scene.add(sh);
+      // 부드러운 바닥 그림자(가장자리 흐림) — 테이블이 돌바닥에 놓인 느낌
+      const shCv = document.createElement("canvas"); shCv.width = shCv.height = 128;
+      const shG = shCv.getContext("2d"); const grd = shG.createRadialGradient(64, 64, 6, 64, 64, 64);
+      grd.addColorStop(0, "rgba(0,0,0,0.85)"); grd.addColorStop(0.55, "rgba(0,0,0,0.45)"); grd.addColorStop(1, "rgba(0,0,0,0)");
+      shG.fillStyle = grd; shG.fillRect(0, 0, 128, 128);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCv), transparent: true, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.scale.set(27, 17, 1); sh.position.set(12, -7.8, -3.8); scene.add(sh);
       // 공
       ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.25, emissive: 0x222222 }));
       scene.add(ball);
       ballLocalDeg = POCKET0_DEG; // 처음엔 0번 칸에
       placeBall(3.1, 1.66, ballLocalDeg - rad2deg(wheelRot));
-      camera.position.set(12, 42, 44);
-      camera.lookAt(11.5, -2.5, -4);
+      // 배경 원형 돌바닥(타원 높이/폭 ≈ 0.41 → 약 25° 앙각)과 같은 시점으로 테이블을 바닥 중앙에 놓음
+      const EL = (26 * Math.PI) / 180, DIST = 68;
+      camera.position.set(12, -1 + Math.sin(EL) * DIST, -4 + Math.cos(EL) * DIST);
+      camera.lookAt(12, -1, -4);
       three3dReady = true;
       resize();
     } catch (e) {
