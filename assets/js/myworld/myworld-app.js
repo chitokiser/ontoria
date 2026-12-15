@@ -4473,11 +4473,11 @@ export function initMyWorld() {
       const tShips = s.tradeShips || 0;
       const fBoats = s.fishingBoats || 0;
       const boatTag = (tShips + fBoats > 0) ? ` · ⛵${tShips} 🎣${fBoats}` : "";
-      const harborPx = 118;
-      size = [harborPx, harborPx + 8];
+      const harborPx = 280;
+      size = [harborPx, harborPx + 14];
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.harbor}" style="width:${harborPx}px;height:${harborPx}px;" alt="항구" />
+          <img class="struct-img" src="${ASSETS.harbor}" style="width:${harborPx}px;height:${harborPx}px;max-width:none;max-height:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,0.65));" alt="항구" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">⚓ 항구 (+${hEvo.claimableGp.toLocaleString()}골드${boatTag})</div>
         </div>
       `;
