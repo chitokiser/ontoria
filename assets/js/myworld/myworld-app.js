@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.454";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.454";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.456";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -3325,7 +3325,7 @@ export function initMyWorld() {
       ? Object.values(state.territories).filter((t) => t && t.ownerId && t.ownerId === state.userId)
       : [];
     const ownedCount = ownedList.length;
-    const expectedAiTier = ownedCount === 0 ? 1 : Math.min(12, getNextAiTier(ownedCount));
+    const expectedAiTier = ownedCount === 0 ? 1 : Math.min(13, getNextAiTier(ownedCount));
 
     // 관리자: 지구상 모든 기존 영지 + 현재 위치 주변 3x3 타일 모두 시야 개방!
     // 일반 유저: 0개 보유 시 시작 타일 1개, 1개 이상 보유 시 내 영지 + 8방향 인접 타일만 생성
@@ -5321,7 +5321,7 @@ export function initMyWorld() {
   // Field Monsters Spawning & Respawn (내 점령 영지에서도 점령 수에 비례한 티어로 리스폰)
   // ============================================================
   function getOwnedTerritoryMonsterTier(ownedCount) {
-    return Math.min(12, Math.max(1, ownedCount || 1));
+    return Math.min(13, Math.max(1, ownedCount || 1));
   }
 
   const CASTLE_SAFE_RADIUS_M = 100; // 캐슬 중심 반경 100m 이내 몬스터 접근·스폰 전면 금지 안전지대
@@ -5634,7 +5634,7 @@ export function initMyWorld() {
           <div class="wm-unit band-${v.band} ground-${v.ground}${v.elem ? ` elem-${v.elem}` : ""}" style="--sz:${sz}px;--ph:-${monsterAnimPhase(m.id)}s;">
             <div class="wm-ground" aria-hidden="true"><span class="wm-decal"></span><span class="wm-contact"></span></div>
             <div class="wm-unit-body">
-              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}" src="${url}" style="width:${sz}px;height:${sz}px;${flipStyle}" alt="${m.tpl.name}" />
+              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : ""}" src="${url}" style="width:${sz}px;height:${sz}px;opacity:${m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.() ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
             </div>
             ${buildMonsterVfxHtml(v.elem)}
           </div>
@@ -8050,6 +8050,7 @@ export function initMyWorld() {
     window.__mwIsPliosaur3dActive = () => Boolean(model3dApi?.isPliosaur3dActive?.());
     window.__mwIsPirate3dActive = () => Boolean(model3dApi?.isPirate3dActive?.());
     window.__mwIsKraken3dActive = () => Boolean(model3dApi?.isKraken3dActive?.());
+    window.__mwIsAbyssKnight3dActive = () => Boolean(model3dApi?.isAbyssKnight3dActive?.());
     window.__mwTrigger3dCannonFire = (fLat, fLng, tLat, tLng, col, key) => model3dApi?.triggerCannonFire?.(fLat, fLng, tLat, tLng, col, key);
     window.__mwTriggerKrakenWrap = (durMs) => model3dApi?.triggerKrakenWrap?.(durMs);
   } catch (e) { console.warn("model 3d layer init failed", e); }
@@ -12751,7 +12752,7 @@ export function initMyWorld() {
       const cachedT = getCachedOrDefaultTerrain(b.key);
       const playerDry = map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true;
       const ownedCnt = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId).length;
-      const newTier = state.isAdmin ? 1 : Math.min(12, Math.max(1, ownedCnt + 1));
+      const newTier = state.isAdmin ? 1 : Math.min(13, Math.max(1, ownedCnt + 1));
       terr = createTerritoryData(b, {
         ownerId: null,
         ownerName: state.isAdmin ? "미개척 지역" : `신대륙 AI T${newTier} 수비군`,
@@ -12893,7 +12894,7 @@ export function initMyWorld() {
     const adminSetTierBtn = $("adminSetTierBtn");
     if (adminSetTierBtn && state.isAdmin) {
       adminSetTierBtn.onclick = async () => {
-        const nextTier = Math.max(1, Math.min(12, Number($("adminTierSelect")?.value || 1)));
+        const nextTier = Math.max(1, Math.min(13, Number($("adminTierSelect")?.value || 1)));
         terr.tier = nextTier;
         terr.adminCustomTier = true;
         if (terr.ownerId === null) {

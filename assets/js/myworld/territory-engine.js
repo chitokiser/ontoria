@@ -421,9 +421,9 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/chimera/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
-  // T12
+  // T13 (Aetherion Nemesis — The Violet Seraph 3D)
   abyss_knight: {
-    tier: 12, name: "T12 심연 기사단장", hp: 570000, atk: 8200, def: 3480, exp: 3520, gold: 2980, gp: 370, size: 76,
+    tier: 13, name: "T13 심연 기사단장", hp: 1150000, atk: 12800, def: 5200, exp: 5600, gold: 4800, gp: 620, size: 84,
     path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_knight/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
@@ -484,7 +484,8 @@ export const TIER_MONSTERS = {
   9:  ["troll_warrior", "troll", "troll_brute", "troll_giant", "ancient_colossus", "hellhound", "void_sorcerer"],
   10: ["troll_warlord", "terraclash", "storm_giant", "bone_drake", "iron_scorpion"],
   11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
-  12: ["barkan", "abyss_knight", "elder_treant", "harpy_chief"]
+  12: ["barkan", "elder_treant", "harpy_chief"],
+  13: ["abyss_knight"]
 };
 
 // v0.350: 신규 36종은 기존 몬스터와 "섞여서" 나오도록 — 티어마다 기존 몬스터 50% · 신규 50%
@@ -499,9 +500,10 @@ export const NEW_MONSTER_KEYS = new Set([
 ]);
 
 export function pickFieldMonsterKey(tier) {
-  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+  const t = Math.min(13, Math.max(1, Math.round(Number(tier) || 1)));
   const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss);
   const pool = fieldOf(t);
+  if (t >= 13 && pool.length) return pool[Math.floor(Math.random() * pool.length)];
   let oldPool = pool.filter((k) => !NEW_MONSTER_KEYS.has(k));
   const newPool = pool.filter((k) => NEW_MONSTER_KEYS.has(k));
   if (oldPool.length === 0) oldPool = fieldOf(9).filter((k) => !NEW_MONSTER_KEYS.has(k)); // T10~T12: 기존 T9 순찰대
@@ -1006,7 +1008,7 @@ export function getMinerFrameUrl(animName, tick) {
  * 수도 1개 보유 = 주변 T1 -> T1 점령(2개) = T2 -> T2 점령(3개) = T3 ... 차례대로 T12까지 해금
  */
 export function getNextAiTier(ownedTerritoryCount) {
-  return Math.min(12, Math.max(1, ownedTerritoryCount || 1));
+  return Math.min(13, Math.max(1, ownedTerritoryCount || 1));
 }
 
 /**

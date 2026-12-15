@@ -12,6 +12,7 @@ const SHIP_GLB_URL = "/assets/models/myworld/ship_t/ship_t.glb?v=0.450";
 const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
 const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
 const KRAKEN_GLB_URL = "/assets/models/myworld/kraken/kraken.glb?v=0.454";
+const AETHERION_GLB_URL = "/assets/models/myworld/aetherion_nemesis/aetherion_nemesis.glb?v=0.456";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -22,6 +23,7 @@ export function initModel3dLayer(ctx) {
   let pliosaurProto = null;
   let pirateProto = null;
   let krakenProto = null;
+  let aetherionProto = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -30,6 +32,7 @@ export function initModel3dLayer(ctx) {
   let pliosaurReady = false;
   let pirateReady = false;
   let krakenReady = false;
+  let aetherionReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -44,6 +47,7 @@ export function initModel3dLayer(ctx) {
   const pliosaurGroups = new Map();   // mobId -> entry
   const pirateGroups = new Map();     // id -> entry
   const krakenGroups = new Map();     // id -> entry
+  const aetherionGroups = new Map();  // monId -> entry (T13 심연 기사단장)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -234,6 +238,14 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-kraken-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] kraken.glb load failed:", e));
+
+      // 5) T13 심연 기사단장 (Aetherion Nemesis — The Violet Seraph) aetherion_nemesis.glb
+      loader.load(AETHERION_GLB_URL, (gltf) => {
+        aetherionProto = normalizeModel(gltf.scene, 0.05);
+        aetherionReady = true;
+        document.querySelectorAll(".ov-abyss3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] aetherion_nemesis.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -957,6 +969,72 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.5) 🪽 T13 심연 기사단장 (Aetherion Nemesis — 3D Violet Seraph 필드 몬스터)
+    if (aetherionReady && aetherionProto && map) {
+      const activeAethIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "abyss_knight") continue;
+        activeAethIds.add(m.id);
+        let ent = aetherionGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+          const model = aetherionProto.clone(true);
+          spinner.add(model);
+
+          // 보라빛 성스러운 세라프 오라 링
+          const auraGeo = new THREE.RingGeometry(0.28, 0.42, 32);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0xc084fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.36;
+          tilt.add(spinner, aura);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, headingRad: 0 };
+          aetherionGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const hoverY = Math.sin(nowSec * 2.6 + (m.lat * 1000)) * 5.5;
+        const atkJump = isAtk ? 14 : 0;
+        const hitShake = isHit ? Math.sin(nowSec * 45) * 4 : 0;
+        const monPx = Math.max(76, Math.min(138, 108 * Math.pow(1.12, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.18;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + hitShake, h / 2 - pt.y + 18 + hoverY + atkJump, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.12 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isAtk ? 0.62 : 0.42;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.0) * 0.12);
+      }
+      for (const [id, ent] of aetherionGroups.entries()) {
+        if (!activeAethIds.has(id)) { scene.remove(ent.holder); aetherionGroups.delete(id); }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -977,9 +1055,11 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
+    const hasAbyssKnight = (state.monsters || []).some((m) => m && !m.dead && m.tplKey === "abyss_knight");
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
+      || hasAbyssKnight
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)
@@ -999,6 +1079,7 @@ export function initModel3dLayer(ctx) {
     isShip3dActive: () => Boolean(shipReady && shipProto && renderer),
     isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
     isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
-    isKraken3dActive: () => Boolean(krakenReady && krakenProto && renderer)
+    isKraken3dActive: () => Boolean(krakenReady && krakenProto && renderer),
+    isAbyssKnight3dActive: () => Boolean(aetherionReady && aetherionProto && renderer)
   };
 }
