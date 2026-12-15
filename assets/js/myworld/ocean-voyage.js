@@ -507,7 +507,7 @@ export function initOceanVoyage(ctx) {
       className: "",
       html: `
         <div class="wm-marker" style="cursor:pointer;pointer-events:auto;">
-          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:0.95;" alt="정박 중인 내 범선" />
+          <img class="wm-sprite-img" src="${shipUrl}" style="width:64px;height:60px;filter:drop-shadow(0 0 10px ${stMeta.aura});opacity:${window.__mwIsShip3dActive?.() ? "0" : "0.95"};" alt="정박 중인 내 범선" />
           <div class="wm-name-plate" style="border-color:${stMeta.trim};color:#fde047;background:rgba(7,20,38,0.92);">⚓ ${stMeta.icon} 내 범선 Lv.${os.shipLevel || 1} (클릭 승선)</div>
         </div>
       `,

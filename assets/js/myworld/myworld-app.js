@@ -15,12 +15,13 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.447";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.449";
 import { initOceanNav } from "./ocean-nav.js?v=0.442";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.442";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.449";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -1636,7 +1637,7 @@ export function initMyWorld() {
       const shipHtml = (!opDead && opSailing) ? `
         <div class="wm-marker${opChamp ? ` champ champ-r${opChamp.rank}` : ""}${getBounty(op.user_id)?.wanted ? " wanted" : ""}">
           <div class="wm-hp-bar" style="width:54px;"><div class="wm-hp-fill" style="width:${pct}%"></div></div>
-          <img class="wm-sprite-img" src="${opShipUrl}" style="width:72px;height:68px;${opShipFlip}filter:drop-shadow(0 0 12px ${opShipMeta.aura});" alt="${op.char_name} 범선" />
+          <img class="wm-sprite-img" src="${opShipUrl}" style="width:72px;height:68px;${opShipFlip}opacity:${window.__mwIsShip3dActive?.() ? "0" : "1"};filter:drop-shadow(0 0 12px ${opShipMeta.aura});" alt="${op.char_name} 범선" />
           <div class="wm-name-plate boss" style="border-color:#38bdf8;color:#e0f2fe;">${opShipMeta.icon} Lv.${opShipLv} ${getBounty(op.user_id)?.wanted ? `💀${Number(getBounty(op.user_id).bounty_gold).toLocaleString()}G ` : ""}${opChamp ? opChamp.title + " " : ""}${op.char_name}</div>
         </div>` : "";
       const opInClubDance = !opDead && !opDragon && !opSailing && isInNightclubZone(lat, lng, 8) && (op.gender || "female") === "female";
@@ -8038,6 +8039,13 @@ export function initMyWorld() {
     window.__mwGetWantedSeaPings = () => oceanPvpTollApi?.getWantedRadarPings?.() || [];
   } catch (e) { console.warn("ocean pvp toll init failed", e); }
 
+  // ⛵ 실시간 3D glTF/GLB 범선 렌더러 (model-3d-layer.js · MapLibre + Three.js · v0.449)
+  var model3dApi = null;
+  try {
+    model3dApi = initModel3dLayer({ state, map3dCtrl, oceanVoyageApi, distMeters });
+    window.__mwIsShip3dActive = () => Boolean(model3dApi?.isShip3dActive?.());
+  } catch (e) { console.warn("model 3d layer init failed", e); }
+
   // 🌍 지형·기후·OSM 바이옴 기반 몬스터 출현 엔진 (biome-spawn.js · Supabase DB 연동 · v0.376)
   var biomeSpawnApi = null;
   try {
@@ -9105,9 +9113,11 @@ export function initMyWorld() {
       const os = ensureOceanState(state.player);
       const stMeta = getShipStageMeta(os?.shipLevel || 1);
       const shipUrl = getShipSpriteUrl(state.pos.dir || "right", animTick, os?.shipLevel || 1);
+      const is3d = Boolean(window.__mwIsShip3dActive?.());
       if (img.getAttribute("src") !== shipUrl) img.src = shipUrl;
       img.style.width = "72px";
       img.style.height = "68px";
+      img.style.opacity = is3d ? "0" : "1";
       img.style.filter = `drop-shadow(0 0 12px ${stMeta.aura})`;
       img.style.transform = (state.pos.dir === "left" || state.pos.flip) && state.pos.dir !== "up" && state.pos.dir !== "down" ? "scaleX(-1)" : "";
       if (plate) {
@@ -9883,6 +9893,7 @@ export function initMyWorld() {
       try { oceanNavApi?.tick?.(Date.now()); } catch (_) {}
       try { oceanEventsApi?.tick?.(Date.now()); } catch (_) {}
       try { oceanPvpTollApi?.tick?.(Date.now()); } catch (_) {}
+      try { model3dApi?.tick?.(); } catch (_) {}
       // 🌊 3D 바다 타일이 로드될 때마다 수면 위에 잘못 남아있는 미점령 AI 성·타워·육상 몬스터 즉시 청소 (2.5초 주기)
       if (oceanVoyageApi?.isSailing?.() && (Date.now() % 2500) < 95) {
         try { purgeAllSeaAiTerritories(); } catch (_) {}
