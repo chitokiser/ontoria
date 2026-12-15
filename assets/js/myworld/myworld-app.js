@@ -5568,8 +5568,10 @@ export function initMyWorld() {
     const frozenCls = Date.now() < m.frozenUntil ? "frozen" : "";
     const hitCls = m.anim === "hit" ? "hit-flash" : "";
     const breatheCls = m.anim === "idle" ? "alive-breathe" : "";
-    if (img.getAttribute("src") !== url) img.src = url;
-    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}`;
+    const hideFor3d = m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.();
+    if (!hideFor3d && img.getAttribute("src") !== url) img.src = url;
+    img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : ""}`;
+    img.style.opacity = hideFor3d ? "0" : "1";
     img.style.transform = m.flip ? "scaleX(-1)" : "";
     hpFill.style.width = `${pct}%`;
   }
