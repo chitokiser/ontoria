@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.442";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.449";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.450";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -8039,10 +8039,10 @@ export function initMyWorld() {
     window.__mwGetWantedSeaPings = () => oceanPvpTollApi?.getWantedRadarPings?.() || [];
   } catch (e) { console.warn("ocean pvp toll init failed", e); }
 
-  // ⛵ 실시간 3D glTF/GLB 범선 렌더러 (model-3d-layer.js · MapLibre + Three.js · v0.449)
+  // ⛵ 실시간 3D glTF/GLB 범선 렌더러 (model-3d-layer.js · Three.js 3/4 Isometric · v0.450)
   var model3dApi = null;
   try {
-    model3dApi = initModel3dLayer({ state, map3dCtrl, oceanVoyageApi, distMeters });
+    model3dApi = initModel3dLayer({ state, map, map3dCtrl, oceanVoyageApi, distMeters });
     window.__mwIsShip3dActive = () => Boolean(model3dApi?.isShip3dActive?.());
   } catch (e) { console.warn("model 3d layer init failed", e); }
 
