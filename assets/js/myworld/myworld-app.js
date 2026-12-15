@@ -86,6 +86,7 @@ import {
   MONSTER_TEMPLATES,
   TIER_MONSTERS,
   getPlayerLevelMonsterTier,
+  getCastleLevelMonsterTier,
   pickFieldMonsterKey,
   STRUCTURE_SPECS,
   MAX_TOWERS_PER_TILE,
@@ -140,7 +141,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.465";
+} from "./territory-engine.js?v=0.466";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5481,13 +5482,13 @@ export function initMyWorld() {
         }
       }
     }
-    const ownedCount = Object.values(state.territories).filter((t) => t.ownerId === state.userId).length;
-    const levelTier = getPlayerLevelMonsterTier(state.player?.level || 1);
-    const ownedTier = getOwnedTerritoryMonsterTier(ownedCount);
-    // 유저 영지(isMine): 유저 레벨에 맞춘 적정 티어(levelTier) 중심으로 주변 티어 몬스터가 골고루 리스폰!
-    const spawnTier = isMine ? levelTier : (terr.tier || 1);
-    const maxBandTier = isMine ? Math.max(levelTier, Math.min(13, ownedTier)) : spawnTier;
-    const isT1Tile = (terr.tier || 1) === 1 || spawnTier === 1;
+    const hasLord = Boolean(terr.ownerId);
+    const castleTierInfo = getCastleLevelMonsterTier(terr.castleLevel || 1);
+    // 유저 영지(내 영지·타 영주 영지): 해당 영지의 성(캐슬) 레벨(Lv.1~10)에 맞춰 몬스터 티어 밴드 결정!
+    // 미점령 AI 영지: AI 티어(terr.tier) 기준 유지
+    const spawnTier = hasLord ? castleTierInfo.centerTier : (terr.tier || 1);
+    const maxBandTier = hasLord ? castleTierInfo.maxBandTier : Math.min(13, spawnTier + 1);
+    const isT1Tile = spawnTier === 1;
     const baseCount = isMine ? 4 : (terr.tier === 1 ? 4 : 5);
     // 수도 영지는 2배 + T1 영지는 초보자 사냥 원활화를 위해 몬스터 3배 리스폰 (일반 T1: 12마리 · 수도 T1: 24마리)
     const targetCount = (terr.isCapital ? baseCount * 2 : baseCount) * (isT1Tile ? 3 : 1);

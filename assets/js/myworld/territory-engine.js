@@ -505,6 +505,14 @@ export function getPlayerLevelMonsterTier(playerLevel) {
   return Math.max(1, Math.min(13, Math.ceil(lv / 5)));
 }
 
+// 영지 성(캐슬) 레벨(Lv.1~10) 기준 적정 몬스터 중심 티어 & 최대 티어
+// Lv.1→T1, Lv.2→T2(T1~T3), ..., Lv.9→T9(T8~T10), Lv.10(만렙 성)→T11(T10~T13 정예 골고루)
+export function getCastleLevelMonsterTier(castleLevel) {
+  const lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(Number(castleLevel) || 1)));
+  if (lv >= MAX_CASTLE_LEVEL) return { centerTier: 11, maxBandTier: 13 };
+  return { centerTier: lv, maxBandTier: Math.min(13, lv + 1) };
+}
+
 export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = null) {
   const t = Math.min(13, Math.max(1, Math.round(Number(tier) || 1)));
   const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss);
