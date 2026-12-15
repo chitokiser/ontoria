@@ -995,10 +995,30 @@ export function initModel3dLayer(ctx) {
           const aura = new THREE.Mesh(auraGeo, auraMat);
           aura.rotation.x = -Math.PI / 2;
           aura.position.y = -0.36;
-          tilt.add(spinner, aura);
+
+          // ⚔️ 3D 보라빛 초승달 세라프 검기 아크 (공격 시 폭발적으로 휘둘러짐!)
+          const slashGeo = new THREE.RingGeometry(0.32, 0.62, 24, 1, -Math.PI * 0.45, Math.PI * 0.9);
+          const slashMat = new THREE.MeshBasicMaterial({
+            color: 0xe879f9, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const slashArc = new THREE.Mesh(slashGeo, slashMat);
+          slashArc.rotation.x = -Math.PI / 2;
+          slashArc.position.set(0, 0.12, 0.15);
+
+          // ✨ 성스러운 충격파 플래시 링
+          const shockGeo = new THREE.RingGeometry(0.18, 0.34, 28);
+          const shockMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const shockRing = new THREE.Mesh(shockGeo, shockMat);
+          shockRing.rotation.x = -Math.PI / 2;
+          shockRing.position.y = -0.30;
+
+          spinner.add(slashArc);
+          tilt.add(spinner, aura, shockRing);
           holder.add(tilt);
           scene.add(holder);
-          ent = { holder, tilt, spinner, aura, headingRad: 0 };
+          ent = { holder, tilt, spinner, aura, slashArc, shockRing, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
           aetherionGroups.set(m.id, ent);
         }
 
@@ -1012,9 +1032,36 @@ export function initModel3dLayer(ctx) {
 
         const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
         const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
-        const hoverY = Math.sin(nowSec * 2.6 + (m.lat * 1000)) * 5.5;
-        const atkJump = isAtk ? 14 : 0;
-        const hitShake = isHit ? Math.sin(nowSec * 45) * 4 : 0;
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+
+        // 공격 진행도 0 → 1 (준비 도약 → 플레이어 쪽 고속 대시 + 회전 베기 + 검기 아크 폭발 → 복귀)
+        let atkProg = 0;
+        let dashX = 0, dashY = 0;
+        let slashSpin = 0;
+        let atkPitch = 0;
+        let atkHeight = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 36;
+            dashY = -(dy / len) * lunge * 36;
+          }
+          slashSpin = atkProg * Math.PI * 2.0; // 360° 성스러운 회전 베기!
+          atkPitch = Math.sin(atkProg * Math.PI) * 0.45; // 전방으로 몸을 숙이며 내려찍기
+          atkHeight = Math.sin(atkProg * Math.PI) * 22;
+        }
+
+        const hoverY = Math.sin(nowSec * 2.8 + (m.lat * 1000)) * 5.5;
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 5 : 0;
         const monPx = Math.max(76, Math.min(138, 108 * Math.pow(1.12, zoom - 15)));
 
         if (shipPt && (m.aggro || isAtk)) {
@@ -1022,16 +1069,29 @@ export function initModel3dLayer(ctx) {
           let diff = targetH - ent.headingRad;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          ent.headingRad += diff * 0.18;
+          ent.headingRad += diff * 0.22;
         } else {
           ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
         }
 
-        ent.holder.position.set(pt.x - w / 2 + hitShake, h / 2 - pt.y + 18 + hoverY + atkJump, 16);
-        ent.holder.scale.setScalar(monPx * (isAtk ? 1.12 : 1.0));
-        ent.spinner.rotation.y = ent.headingRad;
-        ent.tilt.rotation.x = isAtk ? 0.62 : 0.42;
-        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.0) * 0.12);
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 18 + hoverY + dashY + atkHeight, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.16 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad + slashSpin;
+        ent.tilt.rotation.x = (isWalk ? 0.54 : 0.42) + atkPitch;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.0) * 0.12 + (isAtk ? 0.35 : 0));
+
+        // ⚔️ 검기 아크 & 충격파 링 연출
+        if (isAtk) {
+          const arcFade = Math.sin(atkProg * Math.PI);
+          ent.slashArc.material.opacity = arcFade * 0.95;
+          ent.slashArc.scale.setScalar(0.9 + atkProg * 1.15);
+          ent.slashArc.rotation.z = -atkProg * Math.PI * 1.4;
+          ent.shockRing.material.opacity = Math.max(0, 0.9 * (1 - atkProg));
+          ent.shockRing.scale.setScalar(1 + atkProg * 2.1);
+        } else {
+          ent.slashArc.material.opacity = 0;
+          ent.shockRing.material.opacity = 0;
+        }
       }
       for (const [id, ent] of aetherionGroups.entries()) {
         if (!activeAethIds.has(id)) { scene.remove(ent.holder); aetherionGroups.delete(id); }
