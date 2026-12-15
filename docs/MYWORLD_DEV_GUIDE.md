@@ -344,7 +344,8 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 4. **인게임 화폐 표기 & 경제 수치:**
    - 마이월드 게임 화면 내 모든 화폐 표기는 **`골드`**로 통일합니다 (`GP`는 마이페이지 1:1 환전 안내에서만 사용).
    - 돈나무는 묘목 `1,000 골드` 식재 시 기존 모든 돈나무 **`+50 골드` 고정 성장 · 최대 `10,000 골드` 수확** 상한을 유지합니다.
-5. **신규 몬스터·에셋 추가 전 필수 검증:**
+5. **신규 몬스터·에셋 추가 전 필수 검증 (애니메이션 유무 사전 확인 필수):**
+   - **⚠️ 애니메이션 필수 확인 규칙:** 몬스터·보스·캐릭터·유닛 등 **공격/이동 애니메이션이 필요한 신규 3D(`.gltf`/`.glb`) 또는 2D 에셋을 적용하기 전**, 반드시 원본 파일에 내장 애니메이션 클립(`animations.length > 0`) 또는 공격/이동 스프라이트 프레임이 포함되어 있는지 먼저 검사한다. **애니메이션이 없는 정적(Static) 에셋이라면 절대 임의로 적용하지 말고, 적용 전에 반드시 사용자(운영자)에게 "원본에 애니메이션이 없는데 프로시저럴 연출로 적용할지, 다른 Animated 에셋으로 교체할지" 먼저 물어보고 승인받은 뒤 진행한다.**
    - 모든 프레임 파일이 실제 경로에 존재하는지 `node` 스크립트로 검증(`Missing: 0`)하고, 배포 시 `games/worldmap.html`의 `#appVersionTag` 및 `?v=`를 `+0.001` 올린 뒤 **섹션 7.1과 9.1 변경 이력**을 함께 갱신하세요.
 6. **영주 소환 레이드 보스 5종(A~E) · 입장료 · 희귀 상인 NPC (`myworld_summon_lord_raid_boss`, `myworld_pay_raid_entry`):**
    - **A. 빙결 트롤 군주:** 영지 돈나무 50개 / 1일 1회 / 💎50 소환 / 입장료 `1,000 골드`
@@ -637,6 +638,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-15 | `v0.453` | 🏴‍☠️ 3D 해적선·황금 유령선(파티클 구분) · 돛대 해적 로고 깃발 · 3D 대포 발사 애니메이션 | `Pirate ship` 모델(Pirate ship by MatthewBlake · CC-BY-4.0)을 `89.88MB → 595KB` `.glb`로 경량 최적화해 카리브 해적선·현상수배 해적선장·황금 유령선 교체. ① 돛대 꼭대기에 바람에 펄럭이는 해적 로고(Jolly Roger 해골 깃발) 장착 ② 유령선은 반투명 시안/황금 발광 셰이더 + 3D 상승 영혼/불씨 파티클 + 수면 오라로 구분 ③ 범선·해적선·유령선 포격 시 선체 반동 + 포구 화염/연기 + 포탄 포물선 궤적 + 착탄 폭발 3D 애니메이션 적용 | `assets/models/myworld/pirate_ship/pirate_ship.glb`, `assets/models/myworld/pirate_ship/license.txt`, `assets/js/myworld/model-3d-layer.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/ocean-events.js`, `assets/js/myworld/ocean-pvp-toll.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-15 | `v0.454` | 🐙 3D 크라켄(잠복→배 휘감기 공격) · 천 물리 해적 깃발 · 해상전 밸런스 상향 | ① `Kraken` 모델(Kraken by FIELDFLY3R · CC-BY-4.0)을 `19.48MB → 247KB` `.glb`로 경량화해 크라켄·대왕 크라켄 교체 — 평소 물속 잠복 후 공격 시 솟아올라 범선을 6개 3D 촉수로 감싸안고 조이는 휘감기 연출(`triggerKrakenWrap`) ② 해적선 깃발을 12×4 버텍스 천 웨이브 물리(`animateClothFlag`)로 자연스럽게 개선 ③ `ocean-balance.js` 해상 전투 동적 보정(`HP ×4.2 · ATK ×2.6 · DEF ×2.2`)으로 고레벨 범선과의 긴장감 있는 교전 밸런스 확보 | `assets/models/myworld/kraken/kraken.glb`, `assets/models/myworld/kraken/license.txt`, `assets/js/myworld/model-3d-layer.js`, `assets/js/myworld/ocean-balance.js`, `assets/js/myworld/ocean-voyage.js`, `assets/js/myworld/ocean-events.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 | 2026-12-15 | `v0.455`~`v0.456` | 🧪 범선 HP/MP·물약 동기화 & 🪽 T13 심연 기사단장 3D 에셋 교체 (`aetherion_nemesis.glb`) | `v0.455` 범선 HP/MP를 캐릭터와 동기화해 빨간(선체+캐릭 HP 회복)·파란(해상 스킬 MP)·초록(범선 항속 ×1.8) 물약 연동. `v0.456` `AETHERION NEMESIS // The Violet Seraph(PURIFIED)`(by Atahan3D · CC-BY-4.0)을 `67.42MB → 2.38MB` `.glb`로 경량화해 `abyss_knight`에 실시간 3D 적용 + **T13 심연 기사단장**(`HP 1,150,000 · ATK 12,800 · DEF 5,200`)으로 승격(동적 티어 엔진 연동으로 해양 몹도 자동 T13~T15 업그레이드) | `assets/models/myworld/aetherion_nemesis/aetherion_nemesis.glb`, `assets/models/myworld/aetherion_nemesis/license.txt`, `assets/js/myworld/territory-engine.js`, `assets/js/myworld/model-3d-layer.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
+| 2026-12-15 | `v0.457`~`v0.458` | 🐋 플리오사우루스/크라켄 클리핑 수정 & ⚔️ T13 심연 기사단장 3D 세라핌 공격 연출 + 정적 에셋 사전 확인 규칙 | `v0.457` 플리오사우루스·크라켄 수면 클리핑 높이(`yBias=0`) 보정으로 3D 몸체 정상 노출. `v0.458` 원본 애니메이션이 없는 `aetherion_nemesis.glb`에 프로시저럴 3D 돌진 베기·360° 회전·초승달 검기 아크·황금 충격파 연출 추가 + **애니메이션이 필요한데 원본에 없는 에셋은 적용 전 반드시 사용자에게 확인하는 개발 가이드 규칙** 명시 | `assets/js/myworld/model-3d-layer.js`, `assets/js/myworld/myworld-app.js`, `games/worldmap.html`, `docs/MYWORLD_DEV_GUIDE.md` |
 
 ---
 
@@ -657,3 +659,4 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 1. **독립 모듈화 (`myworld-app.js` 비대화 금지)**: `myworld-app.js`는 17,000줄 이상의 메인 오케스트레이터이므로, 신규 기능은 반드시 `assets/js/myworld/<feature>.js` 독립 모듈로 분리하고 `myworld-app.js`에는 `init...()` 연결과 `tick()` 1줄만 추가합니다.
 2. **모바일 HUD 밀도 준수**: `<= 768px` 화면에서는 핵심 액션 2개만 노출하고 부가 메뉴는 드롭업 트레이(`#ovHudMenuTray`)나 접힘 상태(`collapsed`)로 기본 시작합니다.
 3. **마정석(ONUT) 인플레이션 방어**: 마정석(💎)을 지급하는 모든 신규 반복 콘텐츠는 `ocean-balance.js`처럼 **일일 획득 상한 + 쿨다운**을 반드시 설정해야 합니다.
+4. **3D/2D 에셋 애니메이션 유무 사전 확인 (필수)**: 몬스터·보스·유닛 등 애니메이션이 필요한 에셋을 교체·적용할 때 원본에 내장 애니메이션(`animations`)이나 동작 프레임이 없으면 **적용 전에 반드시 사용자에게 먼저 물어보고** 진행 여부를 확인합니다.
