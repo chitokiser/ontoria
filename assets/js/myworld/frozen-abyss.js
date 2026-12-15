@@ -6,7 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.497";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.498";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -90,7 +90,8 @@ const MONSTER_SPRITES = {
   alkonost_claw: { dir: "q3d/wraith_knight", size: 122, is3d: true },
   ice_golem:     { dir: "q3d/crystal_golem", size: 130, is3d: true },
   ice_elemental: { dir: "q3d/frost_giant",   size: 136, is3d: true },
-  ice_king:      { dir: "q3d/wraith_knight", size: 146, is3d: true }
+  ice_king:      { dir: "q3d/wraith_knight", size: 146, is3d: true },
+  frostbear:     { dir: "q3d/frost_giant",   size: 102, is3d: true }
 };
 
 // 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T14 티어와 동기화!)
@@ -111,6 +112,7 @@ const ARCHETYPE_MULT = {
   ice_golem:     { hp: 2.25, pot: 4.80, exp: 3.80 },
   ice_elemental: { hp: 2.40, pot: 5.80, exp: 4.50 },
   ice_king:      { hp: 2.85, pot: 7.50, exp: 6.00 },
+  frostbear:     { hp: 1.24, pot: 1.55, exp: 1.35 },
   yeti_lord:     { hp: 2.20, pot: 4.5,  exp: 3.5  },
   boss:          { hp: 2.25, pot: 5.2,  exp: 4.0  }
 };
@@ -119,16 +121,16 @@ const ARCHETYPE_MULT = {
 const FLOOR_MONSTER_POOLS = {
   1:  { normal: [["skeleton", "서리 해골 병사"], ["wolf", "설원 서리 늑대"], ["yeti", "설원 예티"]], elite: ["golem", "빙결 수정 골렘"], danger: ["knight", "서리 기사단장"] },
   2:  { normal: [["wolf", "설원 서리 늑대"], ["yeti", "설원 예티"], ["golem", "빙결 수정 골렘"]], elite: ["wisp", "블리자드 정령"], danger: ["knight", "서리 기사단장"] },
-  3:  { normal: [["gnoll_knight", "서리 놀 기사"], ["golem", "빙결 수정 골렘"], ["wisp", "블리자드 정령"]], elite: ["gnoll_knight", "혹한 놀 창병"], danger: ["knight", "서리 기사단장"] },
-  4:  { normal: [["gnoll_knight", "서리 놀 기사"], ["yeti", "혹한 설원 예티"], ["golem", "빙정 수호 골렘"]], elite: ["knight", "서리 폭풍 기사"], danger: ["gnoll_knight", "빙벽 놀 지휘관"] },
-  5:  { normal: [["knight", "서리 폭풍 기사"], ["wisp", "심연 블리자드 정령"], ["gnoll_knight", "암흑 놀 기사"]], elite: ["golem", "암흑 수정 골렘"], danger: ["light_monster", "얼어붙은 빛의 망령"] },
-  6:  { normal: [["light_monster", "얼어붙은 빛의 망령"], ["knight", "동결 감옥 간수"], ["yeti", "어둠의 설원 예티"]], elite: ["light_monster", "심연 광휘 망령"], danger: ["ogre_lord", "서리 오우거 로드"] },
-  7:  { normal: [["light_monster", "고대 룬 망령"], ["ogre_lord", "서리 오우거 로드"], ["golem", "고대 빙정 골렘"]], elite: ["ogre_lord", "룬 각인 오우거"], danger: ["chimera", "빙결 키메라"] },
-  8:  { normal: [["ogre_lord", "자수정 오우거 로드"], ["chimera", "빙결 키메라"], ["knight", "자수정 성소 기사"]], elite: ["chimera", "쌍두 서리 키메라"], danger: ["storm_giant", "심연 해골 기사"] },
-  9:  { normal: [["chimera", "칠흑 빙결 키메라"], ["storm_giant", "심연 해골 기사"], ["light_monster", "칠흑 성광 망령"]], elite: ["storm_giant", "혹한 해골 군단장"], danger: ["solus_knight", "심연 기사단장"] },
-  10: { normal: [["storm_giant", "절대 지배 해골 기사"], ["solus_knight", "심연 기사단장"], ["chimera", "심연 키메라"]], elite: ["solus_knight", "빙결 흑기사단장"], danger: ["alkonost_claw", "폭풍발톱 알코노스트"] },
-  11: { normal: [["solus_knight", "영겁의 심연 기사"], ["alkonost_claw", "폭풍발톱 알코노스트"], ["storm_giant", "절대영도 해골 기사"]], elite: ["alkonost_claw", "혹한 알코노스트"], danger: ["solus_knight", "영겁의 흑기사단장"] },
-  12: { normal: [["solus_knight", "아이스 킹 친위기사"], ["alkonost_claw", "절대영도 알코노스트"], ["storm_giant", "왕좌의 해골 기사"]], elite: ["alkonost_claw", "심연의 폭풍발톱"], danger: ["solus_knight", "왕좌 수호 기사단장"] }
+  3:  { normal: [["frostbear", "흑빙 프로스트베어"], ["gnoll_knight", "서리 놀 기사"], ["golem", "빙결 수정 골렘"]], elite: ["frostbear", "광폭 흑빙 프로스트베어"], danger: ["knight", "서리 기사단장"] },
+  4:  { normal: [["frostbear", "혹한 흑빙 프로스트베어"], ["gnoll_knight", "서리 놀 기사"], ["golem", "빙정 수호 골렘"]], elite: ["knight", "서리 폭풍 기사"], danger: ["frostbear", "빙벽 흑빙 프로스트베어"] },
+  5:  { normal: [["frostbear", "암흑 흑빙 프로스트베어"], ["knight", "서리 폭풍 기사"], ["gnoll_knight", "암흑 놀 기사"]], elite: ["frostbear", "광란의 흑빙 베어"], danger: ["light_monster", "얼어붙은 빛의 망령"] },
+  6:  { normal: [["light_monster", "얼어붙은 빛의 망령"], ["frostbear", "동결 감옥 흑빙 베어"], ["knight", "동결 감옥 간수"]], elite: ["light_monster", "심연 광휘 망령"], danger: ["ogre_lord", "서리 오우거 로드"] },
+  7:  { normal: [["light_monster", "고대 룬 망령"], ["ogre_lord", "서리 오우거 로드"], ["frostbear", "룬 각인 흑빙 베어"]], elite: ["ogre_lord", "룬 각인 오우거"], danger: ["chimera", "빙결 키메라"] },
+  8:  { normal: [["ogre_lord", "자수정 오우거 로드"], ["chimera", "빙결 키메라"], ["frostbear", "자수정 흑빙 베어"]], elite: ["chimera", "쌍두 서리 키메라"], danger: ["storm_giant", "심연 해골 기사"] },
+  9:  { normal: [["chimera", "칠흑 빙결 키메라"], ["storm_giant", "심연 해골 기사"], ["frostbear", "칠흑 흑빙 프로스트베어"]], elite: ["storm_giant", "혹한 해골 군단장"], danger: ["solus_knight", "심연 기사단장"] },
+  10: { normal: [["storm_giant", "절대 지배 해골 기사"], ["solus_knight", "심연 기사단장"], ["frostbear", "심연 흑빙 프로스트베어"]], elite: ["solus_knight", "빙결 흑기사단장"], danger: ["alkonost_claw", "폭풍발톱 알코노스트"] },
+  11: { normal: [["solus_knight", "영겁의 심연 기사"], ["alkonost_claw", "폭풍발톱 알코노스트"], ["frostbear", "영겁의 흑빙 베어"]], elite: ["alkonost_claw", "혹한 알코노스트"], danger: ["solus_knight", "영겁의 흑기사단장"] },
+  12: { normal: [["solus_knight", "아이스 킹 친위기사"], ["alkonost_claw", "절대영도 알코노스트"], ["frostbear", "왕좌의 흑빙 프로스트베어"]], elite: ["alkonost_claw", "심연의 폭풍발톱"], danger: ["solus_knight", "왕좌 수호 기사단장"] }
 };
 
 // 1F~12F (T1~T14) 층별 비주얼 테마 & 보스 정의 (고층 보스는 3D GLB 보스로 진화!)
