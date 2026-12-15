@@ -15,13 +15,13 @@ import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
-import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.449";
+import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.451";
 import { initOceanNav } from "./ocean-nav.js?v=0.442";
 import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.442";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.442";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.450";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.451";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.376";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.365";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -8039,11 +8039,12 @@ export function initMyWorld() {
     window.__mwGetWantedSeaPings = () => oceanPvpTollApi?.getWantedRadarPings?.() || [];
   } catch (e) { console.warn("ocean pvp toll init failed", e); }
 
-  // ⛵ 실시간 3D glTF/GLB 범선 렌더러 (model-3d-layer.js · Three.js 3/4 Isometric · v0.450)
+  // ⛵ 실시간 3D glTF/GLB 범선 + 🐋 플리오사우루스 렌더러 (model-3d-layer.js · v0.451)
   var model3dApi = null;
   try {
     model3dApi = initModel3dLayer({ state, map, map3dCtrl, oceanVoyageApi, distMeters });
     window.__mwIsShip3dActive = () => Boolean(model3dApi?.isShip3dActive?.());
+    window.__mwIsPliosaur3dActive = () => Boolean(model3dApi?.isPliosaur3dActive?.());
   } catch (e) { console.warn("model 3d layer init failed", e); }
 
   // 🌍 지형·기후·OSM 바이옴 기반 몬스터 출현 엔진 (biome-spawn.js · Supabase DB 연동 · v0.376)

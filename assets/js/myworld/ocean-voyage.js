@@ -832,7 +832,7 @@ export function initOceanVoyage(ctx) {
           <div style="width:${Math.max(54, sz)}px;height:5px;background:rgba(2,6,23,0.85);border-radius:99px;overflow:hidden;margin-bottom:2px;border:1px solid rgba(125,211,252,0.4);">
             <div class="om-hp" style="width:${pct}%;height:100%;background:${m.grade.color};"></div>
           </div>
-          <img src="${sp.img}" alt="${m.name}" style="width:${sz}px;height:${sz}px;object-fit:contain;filter:drop-shadow(0 0 10px ${m.grade.color});" />
+          <img class="${m.species === "whale" ? "ov-whale-2d-img" : ""}" src="${sp.img}" alt="${m.name}" style="width:${sz}px;height:${sz}px;object-fit:contain;opacity:${m.species === "whale" && window.__mwIsPliosaur3dActive?.() ? "0" : "1"};filter:drop-shadow(0 0 10px ${m.grade.color});" />
           <div style="margin-top:-2px;padding:2px 6px;border-radius:6px;background:rgba(2,6,23,0.88);border:1px solid ${m.grade.color};color:#f8fafc;font-size:10px;font-weight:900;white-space:nowrap;">
             ${m.name}
           </div>
@@ -947,6 +947,7 @@ export function initOceanVoyage(ctx) {
         const dmg = Math.max(45, Math.round((raw - m.def * 0.4) * (0.92 + Math.random() * 0.16)));
         m.hp = Math.max(0, m.hp - dmg);
         m.aggro = true;
+        if (m.species === "whale") { m.lungeAt = now; m.lungeUntil = now + 780; }
         if (sk.freezeMs) m.frozenUntil = now + sk.freezeMs;
         fireCannonballVisual(state.pos.lat, state.pos.lng, m.lat, m.lng, sk.color || "#38bdf8");
         floatText?.(m.lat, m.lng, `${sk.icon || "⚡"}${isCrit ? "CRIT " : ""}-${dmg.toLocaleString()}`, sk.color || "#fde047");
@@ -1383,12 +1384,21 @@ export function initOceanVoyage(ctx) {
         m.lng += (state.pos.lng - m.lng) * ratio;
         seaMarkers.get(m.id)?.setLatLng?.([m.lat, m.lng]);
       }
-      if (m.aggro && d <= 120 && now - m.lastAtkAt > 2200) {
+      if (m.aggro && d <= (m.species === "whale" ? 145 : 120) && now - m.lastAtkAt > (m.species === "whale" ? 2000 : 2200)) {
         m.lastAtkAt = now;
         const dmg = Math.max(25, Math.round(m.atk - st.def * 0.45));
         os.shipHp = Math.max(0, os.shipHp - dmg);
-        fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
-        floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
+        if (m.species === "whale") {
+          // 🐋 플리오사우루스(대왕고래)가 수면 위로 솟구쳐 범선을 향해 돌진 반격!
+          m.lungeAt = now;
+          m.lungeUntil = now + 820;
+          spawnBurst?.(m.lat, m.lng, "#38bdf8", 85);
+          spawnBurst?.(state.pos.lat, state.pos.lng, "#7dd3fc", 95);
+          floatText?.(state.pos.lat, state.pos.lng, `🐋 돌진 반격! -${dmg.toLocaleString()}`, "#fb7185");
+        } else {
+          fireCannonballVisual(m.lat, m.lng, state.pos.lat, state.pos.lng, "#ef4444");
+          floatText?.(state.pos.lat, state.pos.lng, `⛵ -${dmg.toLocaleString()}`, "#fb7185");
+        }
         updateOceanHudBar();
         if (os.shipHp <= 0) {
           // 범선 대파 → 항구로 긴급 귀환 (범선 자체는 유지, 선체 HP 수리 필요)
@@ -1423,6 +1433,7 @@ export function initOceanVoyage(ctx) {
     purgeOceanMobsForTile,
     renderTreasureIslandMarkers,
     updateOceanHudBar,
+    getActiveSeaMobs: () => Array.from(seaMobs.values()).filter((m) => !m.dead),
     tick
   };
 }
