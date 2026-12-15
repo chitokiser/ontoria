@@ -440,15 +440,16 @@ export function initSteamTrainEvent(ctx) {
             }
           }
 
-          if (train.distAlong >= train.totalLen) {
-            // 타일 통과 완료 → 다음 정기 운행 대기
+          if (train.distAlong >= train.totalLen + 96) {
+            // 5량 편성(기관차+객차 4량) 모두 타일 통과 완료 → 다음 정기 운행 대기
             try { map.removeLayer(trainMarker); } catch (_) {}
             trainMarker = null;
             train = null;
             nextSpawnAt = now + TRAIN_STATS.intervalMs;
             updateHudPill();
           } else {
-            const pt = pointAtDist(train, train.distAlong);
+            const clampedHead = Math.min(train.totalLen, train.distAlong);
+            const pt = pointAtDist(train, clampedHead);
             trainMarker.setLatLng([pt.lat, pt.lng]);
             const el = trainMarker.getElement();
             const rot = el?.querySelector(".st-rot-box");
@@ -476,10 +477,38 @@ export function initSteamTrainEvent(ctx) {
     animRaf = requestAnimationFrame(tick);
   }
 
+  function getTrainState() {
+    if (!train || train.destroyed || !trainMarker || isIndoorActive?.()) return null;
+    const now = Date.now();
+    const stopped = train.stoppedUntil > now;
+    // 🚂 선두 BR52 증기기관차 + 낭만 빈티지 객차 4량 (총 5량 편성, 곡선 철로 따라 자연스럽게 연결!)
+    const offsetsM = [0, 26, 48, 70, 92];
+    const cars = [];
+    for (let i = 0; i < offsetsM.length; i++) {
+      const d = train.distAlong - offsetsM[i];
+      if (d < 0 || d > train.totalLen) continue;
+      const p = pointAtDist(train, d);
+      const pAhead = pointAtDist(train, Math.min(train.totalLen, d + 4));
+      cars.push({
+        idx: i,
+        isLoco: i === 0,
+        lat: p.lat,
+        lng: p.lng,
+        aheadLat: pAhead.lat,
+        aheadLng: pAhead.lng,
+        angleDeg: p.angleDeg
+      });
+    }
+    if (!cars.length) return null;
+    return { active: true, stopped, cars };
+  }
+  window.__mwGetSteamTrainState = getTrainState;
+
   lastTs = performance.now();
   animRaf = requestAnimationFrame(tick);
 
   return {
+    getTrainState,
     attackIfInRange: (skillMult = 1.0) => {
       if (!train || train.destroyed || !trainMarker) return false;
       const pos = trainMarker.getLatLng();

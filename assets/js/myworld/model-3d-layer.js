@@ -18,6 +18,7 @@ const OGRE_LORD_GLB_URL = "/assets/models/myworld/ogre_lord/ogre_lord.glb?v=0.46
 const CHIMERA_GLB_URL = "/assets/models/myworld/chimera/chimera.glb?v=0.470";
 const STORM_GIANT_GLB_URL = "/assets/models/myworld/storm_giant/storm_giant.glb?v=0.471";
 const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
+const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.474";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -57,6 +58,10 @@ export function initModel3dLayer(ctx) {
   let catapultClips = [];
   let catapultNormScale = 1;
   let catapultNormOffset = null;
+  let br52SourceScene = null;
+  let br52Clips = [];
+  let br52NormScale = 1;
+  let br52NormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -71,6 +76,7 @@ export function initModel3dLayer(ctx) {
   let chimeraReady = false;
   let stormReady = false;
   let catapultReady = false;
+  let br52Ready = false;
 
   let canvas = null;
   let renderer = null;
@@ -91,6 +97,7 @@ export function initModel3dLayer(ctx) {
   const chimeraGroups = new Map();    // monId -> entry (T11 키메라 · Scourger Rig 골격 애니메이션)
   const stormGroups = new Map();      // monId -> entry (T10 뇌운 거인 · Skeleton Animated 골격 애니메이션)
   const catapultGroups = new Map();   // structId -> entry (공성 투석기 · drive/shoot 애니메이션)
+  const trainCarGroups = new Map();   // carIdx (0=BR52기관차, 1~4=빈티지 객차) -> entry
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -415,6 +422,30 @@ export function initModel3dLayer(ctx) {
         }
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] catapult.glb load failed:", e));
+
+      // 11) 🚂 월드맵 증기기관차 BR52 (BR52 Steam Locomotive Animation by Ryan.Qin · CC-BY-4.0 · 1.16MB · 바퀴/피스톤 애니메이션)
+      loader.load(BR52_LOCO_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.25 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        br52NormScale = sc;
+        br52NormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.14, -center.z * sc);
+        br52SourceScene = root;
+        br52Clips = gltf.animations || [];
+        br52Ready = true;
+        if (!document.getElementById("mwTrain3dHideStyle")) {
+          const st = document.createElement("style");
+          st.id = "mwTrain3dHideStyle";
+          st.textContent = ".st-loco-img { opacity: 0 !important; }";
+          document.head.appendChild(st);
+        }
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] br52_loco.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -714,6 +745,74 @@ export function initModel3dLayer(ctx) {
       pos.setXYZ(i, bx, by + droop, wave1 + wave2);
     }
     pos.needsUpdate = true;
+  }
+
+  // 🚃 낭만 빈티지 증기열차 연결 객차 생성 (오리엔트 특급 감성: 버건디/에메랄드 차체 + 황금 띠 + 따뜻한 호박빛 창문 조명 + 후미 랜턴)
+  function createVintageCoachMesh(carIdx) {
+    const g = new THREE.Group();
+    const isEmerald = carIdx % 2 === 0;
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isEmerald ? 0x14532d : 0x7f1d1d, metalness: 0.35, roughness: 0.45
+    });
+    const trimGold = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b, metalness: 0.78, roughness: 0.25, emissive: 0x78350f, emissiveIntensity: 0.22
+    });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.55 });
+    const chassisMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.5 });
+    const winGlow = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.65, roughness: 0.15
+    });
+
+    // 하부 섀시 & 바퀴 대차
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.94), chassisMat);
+    chassis.position.y = -0.08;
+    g.add(chassis);
+
+    // 앞·뒤 철제 연결 커플러
+    const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 1.14), chassisMat);
+    coupler.position.y = -0.08;
+    g.add(coupler);
+
+    // 빈티지 객차 차체
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.24, 0.86), bodyMat);
+    body.position.y = 0.06;
+    g.add(body);
+
+    // 황금 장식 띠 (상·하)
+    const bandTop = new THREE.Mesh(new THREE.BoxGeometry(0.312, 0.022, 0.87), trimGold);
+    bandTop.position.y = 0.16;
+    const bandBot = new THREE.Mesh(new THREE.BoxGeometry(0.312, 0.022, 0.87), trimGold);
+    bandBot.position.y = -0.02;
+    g.add(bandTop, bandBot);
+
+    // 둥근 아치형 지붕
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.88, 10, 1, false, 0, Math.PI), roofMat);
+    roof.rotation.z = Math.PI / 2;
+    roof.rotation.y = Math.PI / 2;
+    roof.scale.set(1, 0.45, 1);
+    roof.position.y = 0.18;
+    g.add(roof);
+
+    // 양측 따뜻한 호박빛 객실 창문 4칸 (낭만 야간 조명!)
+    for (let wi = 0; wi < 4; wi++) {
+      const wz = -0.285 + wi * 0.19;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.316, 0.095, 0.12), winGlow);
+      win.position.set(0, 0.08, wz);
+      g.add(win);
+    }
+
+    // 마지막 전망 객차(4번) 후미 황금 랜턴
+    if (carIdx === 4) {
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.042, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      lantern.position.set(0, 0.08, -0.46);
+      g.add(lantern);
+    }
+
+    g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    return g;
   }
 
   // ⚔️ T13 심연 기사단장 전용 3D 심연의 대검 (hand_R_027 손 뼈대 직접 부착 · 추가 에셋 용량 0KB)
@@ -2275,6 +2374,130 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 낭만 빈티지 객차 4량 편성 (실제 철로 곡선 연동!)
+    if (br52Ready && br52SourceScene && SkeletonUtils && map) {
+      const trState = window.__mwGetSteamTrainState?.();
+      const activeCarIdxs = new Set();
+      if (trState && trState.active && Array.isArray(trState.cars)) {
+        const trainPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
+        for (const car of trState.cars) {
+          activeCarIdxs.add(car.idx);
+          let ent = trainCarGroups.get(car.idx);
+          if (!ent) {
+            const holder = new THREE.Group();
+            const tilt = new THREE.Group();
+            tilt.rotation.x = 0.56;
+            const spinner = new THREE.Group();
+            let mixer = null, action = null, steamPts = null;
+
+            if (car.isLoco) {
+              const model = SkeletonUtils.clone(br52SourceScene);
+              model.scale.setScalar(br52NormScale);
+              model.position.copy(br52NormOffset);
+              model.traverse((obj) => { if (obj.isSkinnedMesh || obj.isMesh) obj.frustumCulled = false; });
+              spinner.add(model);
+
+              mixer = new THREE.AnimationMixer(model);
+              const clip = br52Clips[0] || null;
+              if (clip) {
+                action = mixer.clipAction(clip);
+                action.setLoop(THREE.LoopRepeat, Infinity);
+                action.timeScale = 1.8;
+                action.play();
+              }
+
+              // 💨 굴뚝에서 피어오르는 3D 하얀 증기 연기 파티클!
+              const count = 28;
+              const positions = new Float32Array(count * 3);
+              const seeds = new Float32Array(count * 3);
+              for (let i = 0; i < count; i++) {
+                seeds[i * 3] = (Math.random() - 0.5) * 0.08;
+                seeds[i * 3 + 1] = Math.random();
+                seeds[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
+              }
+              const sGeo = new THREE.BufferGeometry();
+              sGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+              const sMat = new THREE.PointsMaterial({
+                color: 0xf8fafc, size: 11, transparent: true, opacity: 0.72, depthWrite: false
+              });
+              steamPts = new THREE.Points(sGeo, sMat);
+              steamPts.userData = { seeds, count };
+              spinner.add(steamPts);
+
+              // 🔦 따뜻한 황금 전조등 불빛 글로우
+              const lamp = new THREE.Mesh(
+                new THREE.ConeGeometry(0.14, 0.55, 12, 1, true),
+                new THREE.MeshBasicMaterial({
+                  color: 0xfef08a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+                })
+              );
+              lamp.rotation.x = -Math.PI / 2;
+              lamp.position.set(0, 0.10, 0.85);
+              spinner.add(lamp);
+            } else {
+              spinner.add(createVintageCoachMesh(car.idx));
+            }
+
+            tilt.add(spinner);
+            holder.add(tilt);
+            scene.add(holder);
+            ent = { holder, tilt, spinner, mixer, action, steamPts, isLoco: car.isLoco };
+            trainCarGroups.set(car.idx, ent);
+          }
+
+          const pt = map.latLngToContainerPoint([car.lat, car.lng]);
+          if (!pt || pt.x < -180 || pt.y < -180 || pt.x > w + 180 || pt.y > h + 180) {
+            ent.holder.visible = false;
+            continue;
+          }
+          ent.holder.visible = true;
+          anyVisible = true;
+
+          // 실제 철로 곡선 방향(aheadLat/aheadLng)으로 차체 정렬!
+          const ptAhead = map.latLngToContainerPoint([car.aheadLat, car.aheadLng]);
+          let headingRad = 0;
+          if (ptAhead && Math.hypot(ptAhead.x - pt.x, ptAhead.y - pt.y) > 0.2) {
+            headingRad = Math.atan2(ptAhead.x - pt.x, ptAhead.y - pt.y);
+          } else {
+            headingRad = ((90 - (car.angleDeg || 0)) * Math.PI) / 180;
+          }
+
+          ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 6, 18 - car.idx * 0.2);
+          ent.holder.scale.setScalar(car.isLoco ? trainPx * 1.10 : trainPx * 0.92);
+          ent.spinner.rotation.y = headingRad;
+
+          if (ent.action) {
+            ent.action.timeScale = trState.stopped ? 0.0 : 1.85;
+          }
+          ent.mixer?.update(dtSec);
+
+          // 💨 굴뚝 증기 연기 상승 + 뒤로 흩날림 업데이트
+          if (ent.steamPts) {
+            const posAttr = ent.steamPts.geometry.attributes.position;
+            const { seeds, count } = ent.steamPts.userData;
+            const steamSpeed = trState.stopped ? 0.25 : 0.72;
+            for (let i = 0; i < count; i++) {
+              const prog = (seeds[i * 3 + 1] + nowSec * steamSpeed) % 1;
+              posAttr.setXYZ(
+                i,
+                seeds[i * 3] * (1 + prog * 3.2),
+                0.34 + prog * 0.75,
+                0.34 - prog * (trState.stopped ? 0.15 : 0.95) + seeds[i * 3 + 2] * (1 + prog * 2.5)
+              );
+            }
+            posAttr.needsUpdate = true;
+          }
+        }
+      }
+      for (const [idx, ent] of trainCarGroups.entries()) {
+        if (!activeCarIdxs.has(idx)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          trainCarGroups.delete(idx);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -2302,6 +2525,7 @@ export function initModel3dLayer(ctx) {
       || mobs.length > 0
       || hasField3dMob
       || hasCatapult
+      || Boolean(window.__mwGetSteamTrainState?.()?.active)
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)
@@ -2327,6 +2551,7 @@ export function initModel3dLayer(ctx) {
     isOgre3dActive: () => Boolean(ogreReady && ogreSourceScene && renderer),
     isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer),
     isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer),
-    isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer)
+    isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer),
+    isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer)
   };
 }
