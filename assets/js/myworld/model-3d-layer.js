@@ -448,6 +448,63 @@ export function initModel3dLayer(ctx) {
     pos.needsUpdate = true;
   }
 
+  // ⚔️ T13 심연 기사단장 전용 3D 심연의 대검 (hand_R_027 손 뼈대 직접 부착 · 추가 에셋 용량 0KB)
+  function createAbyssalGreatsword() {
+    const sword = new THREE.Group();
+    const metalDark = new THREE.MeshStandardMaterial({
+      color: 0x1e1b2e, metalness: 0.85, roughness: 0.25, emissive: 0x3b0764, emissiveIntensity: 0.35
+    });
+    const goldGuard = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b, metalness: 0.82, roughness: 0.28, emissive: 0x78350f, emissiveIntensity: 0.25
+    });
+    const runeGlow = new THREE.MeshStandardMaterial({
+      color: 0xe879f9, emissive: 0xc084fc, emissiveIntensity: 1.5, roughness: 0.15, metalness: 0.2
+    });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+
+    // 손잡이 (y: -0.22 ~ +0.08)
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.30, 8), gripMat);
+    grip.position.y = -0.07;
+    sword.add(grip);
+
+    // 폼멜 보석 (y: -0.24)
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), runeGlow);
+    pommel.position.y = -0.24;
+    sword.add(pommel);
+
+    // 황금 크로스가드 (y: +0.09)
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.048, 0.056), goldGuard);
+    guard.position.y = 0.09;
+    sword.add(guard);
+
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.040, 0), runeGlow);
+    gem.position.set(0, 0.09, 0.025);
+    sword.add(gem);
+
+    // 흑요석 대검 검신 (y: +0.11 ~ +1.01)
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.90, 0.022), metalDark);
+    blade.position.y = 0.56;
+    sword.add(blade);
+
+    // 검신 중앙 보라빛 룬 발광 코어
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.84, 0.028), runeGlow);
+    core.position.y = 0.55;
+    sword.add(core);
+
+    // 검 끝(팁)
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.22, 4), metalDark);
+    tip.rotation.y = Math.PI * 0.25;
+    tip.scale.set(1.0, 1.0, 0.35);
+    tip.position.y = 1.12;
+    sword.add(tip);
+
+    sword.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    // hand_R_027 로컬 좌표계: 손바닥 중앙 (0, 0.085, -0.025), 엄지-검지 방향(-X)으로 검날 뻗기
+    sword.position.set(0, 0.085, -0.025);
+    sword.rotation.set(0, 0, Math.PI * 0.5);
+    return sword;
+  }
+
   // 🦕 3D 피스토사우루스 개체 생성 (내장 SwimmingBiting 골격 애니메이션 + 수면 잠복/돌진 물기)
   function makeKrakenEntry(isLord = false) {
     const holder = new THREE.Group();
@@ -1049,6 +1106,11 @@ export function initModel3dLayer(ctx) {
               obj.frustumCulled = false;
             }
           });
+          // ⚔️ 오른손 뼈대(hand_R_027)에 3D 보라빛 심연의 대검 직접 부착!
+          const handR = model.getObjectByName("hand_R_027");
+          if (handR) {
+            handR.add(createAbyssalGreatsword());
+          }
           spinner.add(model);
 
           // 🎬 THREE.AnimationMixer 골격 클립 바인딩
