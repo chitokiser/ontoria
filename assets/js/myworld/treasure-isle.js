@@ -25,6 +25,44 @@ const ISLE_LAND = [
   { fx: 0.47, fy: 0.66, rx: 0.40, ry: 0.22 },
   { fx: 0.62, fy: 0.40, rx: 0.25, ry: 0.22 }
 ];
+// 앞쪽 모래사장(난파선 해변) 정밀 다각형 — 모래가 끝나는 물가까지 걸어다닐 수 있음
+const ISLE_BEACH = [[0.27, 0.56], [0.40, 0.51], [0.50, 0.51], [0.60, 0.55], [0.66, 0.62], [0.66, 0.72], [0.71, 0.80], [0.64, 0.88],
+  [0.55, 0.925], [0.45, 0.905], [0.34, 0.85], [0.25, 0.80], [0.30, 0.70], [0.27, 0.62]];
+// 해변을 밝히는 횃불 기둥 (모래사장 가장자리를 따라)
+const BEACH_TORCHES = [[0.31, 0.60], [0.41, 0.545], [0.52, 0.55], [0.62, 0.60], [0.645, 0.71], [0.64, 0.83], [0.535, 0.885], [0.42, 0.865], [0.32, 0.78], [0.47, 0.70]];
+function inPoly(x, y, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+// 섬 현지 시각 기준 밤 여부 (경도 15°당 1시간)
+export function isTreasureIsleNight() {
+  const h = (new Date().getUTCHours() + Math.round(TREASURE_ISLE.lng / 15) + 24) % 24;
+  return h >= 18 || h < 6;
+}
+// 날씨 엔진 야간 조명용 광원: 해변 전체 은은한 빛 + 횃불마다 따뜻한 원
+export function getTreasureIsleLights() {
+  const out = [];
+  const c = isleToLatLng(0.48, 0.72);
+  out.push({ lat: c.lat, lng: c.lng, radiusM: 300, strength: 0.62, rgb: [255, 196, 120] });
+  for (const [fx, fy] of BEACH_TORCHES) {
+    const p = isleToLatLng(fx, fy);
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 55, strength: 1, flicker: true, rgb: [255, 170, 80] });
+  }
+  for (const [fx, fy] of TORCHES) {
+    const p = isleToLatLng(fx, fy);
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 38, strength: 0.8, flicker: true, rgb: [255, 160, 70] });
+  }
+  for (const [fx, fy] of EYES) {
+    const p = isleToLatLng(fx, fy);
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 42, strength: 0.55, flicker: true, rgb: [74, 222, 128] });
+  }
+  return out;
+}
+
 export function isTreasureIsleLand(lat, lng) {
   const T = TREASURE_ISLE, W = T.widthMeters, H = W * T.aspect;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
@@ -32,6 +70,7 @@ export function isTreasureIsleLand(lat, lng) {
   const dy = (lat - T.lat) * 111320;
   if (Math.abs(dx) > W || Math.abs(dy) > H) return false;
   const fx = 0.5 + dx / W, fy = 0.62 - dy / H;
+  if (inPoly(fx, fy, ISLE_BEACH)) return true;
   return ISLE_LAND.some((e) => ((fx - e.fx) / e.rx) ** 2 + ((fy - e.fy) / e.ry) ** 2 <= 1);
 }
 // 워프 도착 지점: 난파선 옆 모래 해변
@@ -142,8 +181,8 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
   function step(dt, t) {
     const s = cssW / 700;
     // 횃불 불씨
-    for (const [fx, fy] of TORCHES) {
-      if (Math.random() < dt * 9) {
+    for (const [fx, fy] of [...TORCHES, ...BEACH_TORCHES.map(([x, y]) => [x, y - 0.045])]) {
+      if (Math.random() < dt * 7) {
         const [x, y] = P(fx, fy);
         parts.embers.push({ x: x + (Math.random() - 0.5) * 3 * s, y, vx: (Math.random() - 0.5) * 10 * s, vy: -(18 + Math.random() * 22) * s, life: 0, ttl: 0.8 + Math.random() * 0.9, sz: (0.8 + Math.random() * 1.3) * s });
       }
@@ -154,7 +193,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
       parts.smoke.push({ x: x + (Math.random() - 0.5) * 8 * s, y, vx: (4 + Math.random() * 6) * s, vy: -(8 + Math.random() * 7) * s, life: 0, ttl: 3.2 + Math.random() * 1.8, sz: (5 + Math.random() * 5) * s });
     }
     for (const e of parts.embers) { e.life += dt; e.x += (e.vx + Math.sin(t * 3 + e.y) * 6 * s) * dt; e.y += e.vy * dt; e.vy *= 0.985; }
-    parts.embers = parts.embers.filter((e) => e.life < e.ttl).slice(-120);
+    parts.embers = parts.embers.filter((e) => e.life < e.ttl).slice(-220);
     for (const m of parts.smoke) { m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.sz += 6 * s * dt; }
     parts.smoke = parts.smoke.filter((m) => m.life < m.ttl).slice(-40);
     for (const m of parts.motes) {
@@ -213,7 +252,46 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
       g.fillStyle = `rgba(148,163,184,${a})`; g.beginPath(); g.arc(m.x, m.y, m.sz, 0, Math.PI * 2); g.fill();
     }
 
+    // 🔥 해변 횃불 기둥 (나무 장대 + 쇠 바구니)
+    const night = isTreasureIsleNight();
+    for (const [fx, fy] of BEACH_TORCHES) {
+      const [x, y] = P(fx, fy);
+      const hgt = 0.045 * cssH;
+      g.strokeStyle = "rgba(41,24,12,0.95)"; g.lineWidth = Math.max(1.2, 2.2 * s); g.lineCap = "round";
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - hgt); g.stroke();
+      g.fillStyle = "rgba(30,20,12,0.95)";
+      g.beginPath(); g.ellipse(x, y - hgt, 3.2 * s, 1.8 * s, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(0,0,0,0.28)"; g.beginPath(); g.ellipse(x + 2 * s, y + 1 * s, 4 * s, 1.6 * s, 0, 0, Math.PI * 2); g.fill();
+    }
+
     g.save(); g.globalCompositeOperation = "lighter";
+    // 모래사장 횃불 빛 웅덩이 (밤에는 더 넓고 밝게)
+    for (let i = 0; i < BEACH_TORCHES.length; i++) {
+      const [x, y] = P(BEACH_TORCHES[i][0], BEACH_TORCHES[i][1]);
+      const fl = 0.85 + 0.15 * Math.sin(t * 9 + i * 1.9);
+      const R = (night ? 0.085 : 0.05) * cssW * fl;
+      g.save(); g.translate(x, y); g.scale(1, 0.55);
+      const pg = g.createRadialGradient(0, 0, 1, 0, 0, R);
+      pg.addColorStop(0, `rgba(255,190,110,${(night ? 0.42 : 0.16) * fl})`);
+      pg.addColorStop(0.5, `rgba(251,146,60,${(night ? 0.16 : 0.06) * fl})`);
+      pg.addColorStop(1, "rgba(251,146,60,0)");
+      g.fillStyle = pg; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    // 해변 횃불 불꽃
+    for (let i = 0; i < BEACH_TORCHES.length; i++) {
+      const [x, y0] = P(BEACH_TORCHES[i][0], BEACH_TORCHES[i][1]);
+      const y = y0 - 0.045 * cssH - 2 * s;
+      const fl = 0.75 + 0.25 * Math.sin(t * 14 + i * 2.7) + 0.1 * Math.sin(t * 31 + i);
+      const r = (night ? 14 : 10) * s * fl;
+      const tg = g.createRadialGradient(x, y, 0.5, x, y, r);
+      tg.addColorStop(0, `rgba(255,245,190,${0.95 * fl})`); tg.addColorStop(0.35, `rgba(251,146,60,${0.6 * fl})`); tg.addColorStop(1, "rgba(234,88,12,0)");
+      g.fillStyle = tg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      // 흔들리는 불꽃 혀
+      g.fillStyle = `rgba(255,220,130,${0.85 * fl})`;
+      const sway = Math.sin(t * 8 + i) * 1.2 * s;
+      g.beginPath(); g.moveTo(x - 2.4 * s, y + 1.5 * s); g.quadraticCurveTo(x + sway, y - 7 * s * fl, x + 2.4 * s, y + 1.5 * s); g.closePath(); g.fill();
+    }
     // 해골 눈 귀화 (청록빛 맥동)
     const eyeA = 0.45 + 0.35 * Math.sin(t * 2.2) + 0.15 * Math.sin(t * 7.3);
     for (const [fx, fy] of EYES) {
@@ -325,6 +403,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
 
   return {
     getMarker: () => marker,
+    getLights: getTreasureIsleLights,
     focus: () => map.setView([T.lat, T.lng], Math.max(map.getZoom(), 13))
   };
 }

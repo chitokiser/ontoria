@@ -3,9 +3,9 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.492";
-import { initWeatherFx } from "./weather-fx.js?v=0.296";
+import { initWeatherFx } from "./weather-fx.js?v=0.511";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
-import { initRoyalConvoy } from "./royal-convoy.js?v=0.355";
+import { initRoyalConvoy } from "./royal-convoy.js?v=0.511";
 import { initAutoPlay } from "./auto-play.js?v=0.486";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.422";
@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
-import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, TREASURE_ISLE } from "./treasure-isle.js?v=0.510";
+import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, TREASURE_ISLE } from "./treasure-isle.js?v=0.511";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -8398,6 +8398,8 @@ export function initMyWorld() {
       showBanner,
       getStadiums: () => relayApi?.getStadiums?.() || [],
       getStreetlights: () => (state.structures || []).filter((s) => s && s.type === "STREETLIGHT" && Number.isFinite(s.lat) && Number.isFinite(s.lng)),
+      // 🏴‍☠️ 보물섬 해변 횃불 광원 (밤에도 모래사장이 환하게)
+      getExtraLights: () => (map.getZoom() >= 12 ? getTreasureIsleLights() : []),
       getNightclubs: () => (state.structures || []).filter((s) => s && s.type === "NIGHTCLUB" && Number.isFinite(s.lat) && Number.isFinite(s.lng)),
       getNightclubLighting: () => ({
         mode: nightclubApi?.getLightMode?.() || "all",
@@ -13512,6 +13514,18 @@ export function initMyWorld() {
           const allOwned = Object.values(state.territories).filter((t) => t.ownerId);
           return `
             <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(250,204,21,0.35);">
+              <div style="margin-bottom:10px;padding:8px;border-radius:12px;background:rgba(30,27,75,0.55);border:1px solid rgba(167,139,250,0.55);">
+                <div style="font-weight:900;color:#ddd6fe;margin-bottom:6px;">⏱️ [ADMIN] 시간 이벤트 · 아무 때나 시작/이동</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <button class="m-mini" id="admEvTrainBtn" type="button" style="min-height:40px;border-color:#facc15;color:#fde68a;">🚂 메인역 특급 정차 (5분)</button>
+                  <button class="m-mini" id="admEvConvoyBtn" type="button" style="min-height:40px;border-color:#f59e0b;color:#fde68a;">${royalConvoyApi?.isAdminTest?.() ? "🛑 진상품 테스트 종료" : "👑 진상품 수레 테스트 출발"}</button>
+                  <button class="m-mini" id="admEvBossBtn" type="button" style="min-height:40px;border-color:#ef4444;color:#fecaca;">🐉 월드 보스 즉시 소환</button>
+                  <button class="m-mini" id="admEvClubBtn" type="button" style="min-height:40px;border-color:#a855f7;color:#e9d5ff;">🪩 나이트클럽 (강제 오픈)</button>
+                  <button class="m-mini" id="admEvRelayBtn" type="button" style="min-height:40px;border-color:#38bdf8;color:#bae6fd;">🏟️ 경기장 이어달리기</button>
+                  <button class="m-mini" id="admEvIsleBtn" type="button" style="min-height:40px;border-color:#fde047;color:#fef08a;">🏴‍☠️ 해골 보물섬 워프</button>
+                </div>
+                <div style="font-size:10.5px;color:#a5b4fc;margin-top:6px;line-height:1.5;">• 진상품 테스트는 내 위치에서 출발 · 내 화면에만 보이고 보상·정산 없음<br/>• 메인역 정차·월드 보스·클럽 강제 오픈은 다른 유저에게도 보이는 실제 이벤트</div>
+              </div>
               <div style="font-weight:900;color:#fde047;margin-bottom:4px;">🌍 [ADMIN] 전지구 자유 접근 · 전체 점령 영지 (${allOwned.length}개)</div>
               <div style="font-size:11px;color:#7dd3fc;margin-bottom:6px;">💡 <strong>지정 장소 즉시 워프:</strong> 지도 아무 곳이나 <strong>우클릭(모바일 길게 누르기)</strong> 또는 아래 검색·좌표·즐겨찾기 클릭!</div>
               <div style="display:flex;gap:6px;margin-bottom:6px;">
@@ -13883,6 +13897,15 @@ export function initMyWorld() {
       });
     }
 
+    // ⏱️ [ADMIN] 시간 이벤트 패널
+    const closeEmpire = () => { $("empireModal")?.classList.remove("open"); };
+    const admEv = (id, fn) => { const b = $(id); if (b) b.onclick = () => { closeEmpire(); try { fn(); } catch (e) { console.warn(id, e); notifyError("이벤트 시작에 실패했습니다."); } }; };
+    admEv("admEvTrainBtn", () => mainStationApi?.startAdminTestStop?.());
+    admEv("admEvConvoyBtn", () => { if (royalConvoyApi?.isAdminTest?.()) royalConvoyApi.endAdminTest(); else royalConvoyApi?.startAdminTest?.(); });
+    admEv("admEvBossBtn", () => adminSpawnWorldBossNow());
+    admEv("admEvClubBtn", () => { $("openNightclubListBtn")?.click(); showBanner("🪩 클럽을 고른 뒤 창 안의 [👑 ADMIN 강제 오픈] 버튼을 누르세요.", 4200); });
+    admEv("admEvRelayBtn", () => $("openRelayBtn")?.click());
+    admEv("admEvIsleBtn", () => warpToTreasureIsle());
     const adminWarpBtn = $("adminWarpMapCenterBtn");
     if (adminWarpBtn) {
       adminWarpBtn.onclick = () => {
@@ -16166,26 +16189,30 @@ export function initMyWorld() {
       };
     });
 
-    $("adminSpawnBossBtn")?.addEventListener("click", async () => {
-      const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-      if (oceanVoyageApi?.isSailing?.() || state.territories[curTk]?.terrainType === "SEA" || map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) === true) {
-        return notifyError("🌊 바다 위에는 육지 월드 보스 레이드를 소환할 수 없습니다! 육지로 이동해 소환하세요.");
-      }
-      const pick = WORLD_BOSS_ROSTER[Math.floor(Math.random() * WORLD_BOSS_ROSTER.length)];
-      const tKey = curTk;
-      const { data, error } = await supabase.rpc("myworld_spawn_world_boss", {
-        p_tile_key: tKey,
-        p_lat: state.pos.lat + 0.00032,
-        p_lng: state.pos.lng + 0.00026,
-        p_boss_key: pick.key,
-        p_boss_name: pick.name,
-        p_max_hp: pick.maxHp
-      });
-      if (error || !data?.ok) return notifyError(data?.error || error?.message || "소환 실패");
-      showBanner(`👑 [ADMIN] ${pick.name} 전 서버 소환 완료!`, 5000, "ok");
-      await syncWorldBossState(false);
-      renderBossRaidModal();
+    $("adminSpawnBossBtn")?.addEventListener("click", () => adminSpawnWorldBossNow());
+  }
+
+  // 👑 [ADMIN] 월드 보스 레이드 즉시 소환 (보스레이드 창 · 관리자 시간 이벤트 패널 공용)
+  async function adminSpawnWorldBossNow() {
+    if (!state.isAdmin) return;
+    const curTk = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
+    if (oceanVoyageApi?.isSailing?.() || state.territories[curTk]?.terrainType === "SEA" || map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) === true) {
+      return notifyError("🌊 바다 위에는 육지 월드 보스 레이드를 소환할 수 없습니다! 육지로 이동해 소환하세요.");
+    }
+    const pick = WORLD_BOSS_ROSTER[Math.floor(Math.random() * WORLD_BOSS_ROSTER.length)];
+    const tKey = curTk;
+    const { data, error } = await supabase.rpc("myworld_spawn_world_boss", {
+      p_tile_key: tKey,
+      p_lat: state.pos.lat + 0.00032,
+      p_lng: state.pos.lng + 0.00026,
+      p_boss_key: pick.key,
+      p_boss_name: pick.name,
+      p_max_hp: pick.maxHp
     });
+    if (error || !data?.ok) return notifyError(data?.error || error?.message || "소환 실패");
+    showBanner(`👑 [ADMIN] ${pick.name} 전 서버 소환 완료!`, 5000, "ok");
+    await syncWorldBossState(false);
+    renderBossRaidModal();
   }
 
   async function openBossRaidModal() {

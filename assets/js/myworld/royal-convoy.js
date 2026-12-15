@@ -137,6 +137,8 @@ export function initRoyalConvoy(ctx) {
   let settleShownFor = "";
   let panelOpen = false;
   const claimedLocal = new Set();
+  // 🧪 관리자 전용 테스트 행렬 (서버 미사용 · 내 화면에만 · 보상/정산 없음)
+  let testMode = null;           // { startedAt }
 
   // ---------------- 시간·경로 ----------------
   const nowS = () => Date.now() + serverOffset;
@@ -615,6 +617,7 @@ export function initRoyalConvoy(ctx) {
   function dropKey() { return `rc_drop_${cs?.date || ""}`; }
   function droppedToday() { try { return Number(localStorage.getItem(dropKey()) || 0); } catch (_) { return 0; } }
   function spillCartGold(m) {
+    if (testMode) return; // 테스트 행렬은 금화·보상 없음
     const now = Date.now();
     if (now - lastSpillAt < 900 || !ctx.spawnGroundLoot) return;
     const used = droppedToday();
@@ -656,6 +659,7 @@ export function initRoyalConvoy(ctx) {
   }
   async function flush() {
     flushTimer = null;
+    if (testMode) { testApplyHits(); return; }
     const client = sb();
     if (!client || !state.authenticated || !joined()) return;
     const hits = {};
@@ -676,6 +680,7 @@ export function initRoyalConvoy(ctx) {
 
   // ---------------- 서버 동기화 ----------------
   async function poll(withRoute = false) {
+    if (testMode) { testAdvance(); return; }
     const client = sb();
     if (!client || polling) return;
     polling = true;
@@ -807,6 +812,7 @@ export function initRoyalConvoy(ctx) {
 
   // ---------------- 경로 제출 (OSRM) ----------------
   async function submitRoute() {
+    if (testMode) return;
     const client = sb();
     if (!client || !cs?.castle) return;
     const c = cs.castle;
@@ -1054,6 +1060,7 @@ export function initRoyalConvoy(ctx) {
   }
 
   async function join(role) {
+    if (testMode) return ctx.showBanner("🧪 테스트 행렬에는 이미 [돌격]으로 자동 참가되어 있습니다.");
     const client = sb();
     if (!client || !state.authenticated) return ctx.notifyError("진상품 습격 참가는 로그인 후 가능합니다!");
     const s = myStats();
@@ -1085,6 +1092,7 @@ export function initRoyalConvoy(ctx) {
   }
 
   function startBarricade() {
+    if (testMode) return ctx.showBanner("🧪 테스트 행렬에서는 바리케이드를 설치할 수 없습니다.");
     if (!joined()) return ctx.notifyError("참가 등록한 유저만 바리케이드를 설치할 수 있습니다.");
     if (barricadeMode) return;
     barricadeMode = true;
@@ -1297,6 +1305,104 @@ export function initRoyalConvoy(ctx) {
     archers.sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, k]) => set.add(k));
     engagers = set;
   }
+  // ---------------- 🧪 관리자 테스트 행렬 ----------------
+  function testHorseAlive() { return (cs?.horseHp || []).filter((h) => Number(h) > 0).length; }
+  async function startAdminTest() {
+    if (!state.isAdmin) return ctx.notifyError?.("관리자만 사용할 수 있습니다.");
+    if (!testMode && cs && (cs.status === "running" || (cs.status === "scheduled" && nowS() >= cs.departAt - 10 * 60000))) {
+      return ctx.notifyError?.("실제 진상품 행렬이 진행(또는 대기) 중입니다. 끝난 뒤에 테스트하세요.");
+    }
+    if (!Number.isFinite(state.pos?.lat)) return;
+    ctx.showBanner("🧪 [관리자 테스트] 진상품 행렬 경로를 만드는 중… (내 위치 근처 도로)", 2500);
+    const o = { lat: state.pos.lat, lng: state.pos.lng };
+    let pts = null;
+    const base = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 4 && !pts; k++) {
+      const c = ctx.offsetLatLng(o.lat, o.lng, base + k * (Math.PI / 2), 1400);
+      try {
+        const r = await ctx.fetchRoadRoute(o.lat, o.lng, c.lat, c.lng);
+        if (r && r.length >= 2) {
+          let len = 0;
+          for (let i = 1; i < r.length; i++) len += ctx.distMeters(r[i - 1].lat, r[i - 1].lng, r[i].lat, r[i].lng);
+          if (len >= 700 && len <= 3200) pts = r;
+        }
+      } catch (_) {}
+    }
+    if (!pts) {
+      const c = ctx.offsetLatLng(o.lat, o.lng, base, 1400);
+      pts = [o, c];
+    }
+    const dense = densify(pts, 300);
+    clearUnits(); clearLayers();
+    testMode = { startedAt: Date.now() };
+    localDeaths = 0; reviveUsedLocal = false; settleShownFor = "";
+    setRoute(dense.map((p) => [p.lat, p.lng]));
+    const len = cum[cum.length - 1];
+    const last = dense[dense.length - 1];
+    const s = myStats();
+    cs = {
+      status: "running", test: true, date: `admintest_${testMode.startedAt}`,
+      departAt: nowS() + 4000, routeLen: len, hasRoute: true,
+      checkpoints: [], barricades: [], horseDeadAt: [null, null, null, null, null, null],
+      cartHp: RC_CART_HP, captainHp: RC_CAPTAIN_HP, captainAt: null,
+      horseHp: [0, 0, 0, 0, 0, 0].map(() => 750000),
+      guardHp: GUARD_DEFS.map((g) => g.hp),
+      origin: { lat: dense[0].lat, lng: dense[0].lng },
+      castle: { lat: last.lat, lng: last.lng, owner: "🧪 관리자 테스트", tile: "admin_test" },
+      me: { role: "assault", atk: s.atk, def: s.def, deaths: 0, revive_used: false, claimed_at: null },
+      mine: { pct: 100, rank: 1 }, top: [], count: 1, settled: false
+    };
+    handleTransitions(null, cs);
+    syncUnits(); renderLayers(); renderHud();
+    try { map.setView([o.lat, o.lng], Math.max(map.getZoom?.() || 17, 17), { animate: true }); } catch (_) {}
+    ctx.showBanner("🧪 [관리자 테스트] 진상품 행렬이 4초 뒤 내 위치에서 출발합니다! (내 화면에만 보임 · 보상·정산 없음)", 6000, "ok");
+    loopPoll();
+  }
+  function testApplyHits() {
+    if (!testMode || !cs || cs.status !== "running") return;
+    const t = nowS();
+    Object.keys(pending).forEach((k) => {
+      const v = Math.round(pending[k]); delete pending[k];
+      if (!(v > 0)) return;
+      if (k === "cart") cs.cartHp = Math.max(0, cs.cartHp - v);
+      else if (k === "captain") { if (cs.captainAt) cs.captainHp = Math.max(0, cs.captainHp - v); }
+      else if (k[0] === "h") {
+        const i = Number(k.slice(1));
+        if (cs.horseHp[i] > 0) { cs.horseHp[i] = Math.max(0, cs.horseHp[i] - v); if (cs.horseHp[i] <= 0) cs.horseDeadAt[i] = t; }
+      } else if (k[0] === "g") { const i = Number(k.slice(1)); cs.guardHp[i] = Math.max(0, (cs.guardHp[i] || 0) - v); }
+    });
+    pendTaken = 0; pendHeal = 0;
+    if (!cs.captainAt && cs.cartHp <= RC_CART_HP * 0.5) cs.captainAt = t;
+    testAdvance();
+  }
+  function testAdvance() {
+    if (!testMode || !cs) return;
+    const prev = { ...cs, horseHp: [...(cs.horseHp || [])] };
+    const t = nowS();
+    if (cs.status === "running") {
+      const tr = travelAt(convState(), t);
+      if (cs.cartHp <= 0) { cs.status = "success"; cs.endTraveled = tr.d; cs.endedAt = t; }
+      else if (tr.stop === "arrived" || t >= cs.departAt + 25 * 60000) { cs.status = "failed"; cs.endTraveled = tr.d; cs.endedAt = t; }
+      if (cs.status !== "running") {
+        cs.settled = true; cs.me.claimed_at = new Date().toISOString(); // 정산 카드·보상 없음
+        setTimeout(() => endAdminTest(true), 9000);
+      }
+    }
+    handleTransitions(prev, cs);
+    syncUnits(); renderLayers(); renderHud();
+    if (panelOpen) renderPanel();
+  }
+  function endAdminTest(silent = false) {
+    if (!testMode) return;
+    testMode = null;
+    Object.keys(pending).forEach((k) => delete pending[k]);
+    clearUnits(); clearLayers();
+    cs = null; route = null; cum = null; frame = null; lastLayerSig = "";
+    renderHud();
+    if (!silent) ctx.showBanner("🧪 관리자 테스트 행렬을 종료했습니다.", 3000);
+    poll(true).then(() => loopPoll());
+  }
+
   function gameTick(now) {
     if (!cs) return;
     if (units.size) computeEngagers();
@@ -1331,6 +1437,9 @@ export function initRoyalConvoy(ctx) {
     gameTick,
     openPanel,
     refresh: () => poll(true),
+    startAdminTest,
+    endAdminTest: () => endAdminTest(false),
+    isAdminTest: () => Boolean(testMode),
     _debug: () => ({ cs, route, units: [...units.keys()], frame })
   };
 }

@@ -41,7 +41,7 @@ function computeTimePhase(sunriseIso, sunsetIso, isDayFlag) {
   return "night";
 }
 
-export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights, getNightclubs, getNightclubLighting }) {
+export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetlights, getNightclubs, getNightclubLighting, getExtraLights }) {
   const tintEl = document.getElementById("weatherTintOverlay");
   const cv = document.getElementById("weatherCanvas");
   const pill = document.getElementById("hudWeatherPill");
@@ -347,8 +347,47 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       }
     }
 
+    // 🔥 추가 광원 (보물섬 해변 횃불 등 · v0.511): 반경(m) 만큼 어둠을 뚫고 따뜻한 불빛 헤일로
+    const visibleExtra = [];
+    const extras = typeof getExtraLights === "function" ? (getExtraLights() || []) : [];
+    if (map && extras.length) {
+      const tNow = performance.now() * 0.001;
+      for (const lt of extras) {
+        if (!lt || !Number.isFinite(lt.lat) || !Number.isFinite(lt.lng)) continue;
+        try {
+          const cPt = map.latLngToContainerPoint([lt.lat, lt.lng]);
+          const lx = rect.left + cPt.x, ly = rect.top + cPt.y;
+          const nPt = map.latLngToContainerPoint([lt.lat + (lt.radiusM || 40) / 111320, lt.lng]);
+          const rr = Math.max(10, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
+          if (lx + rr * 1.3 < 0 || lx - rr * 1.3 > W || ly + rr * 1.3 < 0 || ly - rr * 1.3 > H) continue;
+          const flick = lt.flicker ? 0.9 + 0.1 * Math.sin(tNow * 11 + lx * 0.03) + 0.05 * Math.sin(tNow * 23 + ly) : 1;
+          const k = Math.max(0, Math.min(1, (lt.strength ?? 1) * flick));
+          visibleExtra.push({ lx, ly, rr, k, rgb: lt.rgb || [255, 180, 90] });
+          const eGrad = ctx2d.createRadialGradient(lx, ly, rr * 0.35, lx, ly, rr * 1.15);
+          eGrad.addColorStop(0, `rgba(0,0,0,${k})`);
+          eGrad.addColorStop(0.6, `rgba(0,0,0,${k * 0.7})`);
+          eGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx2d.fillStyle = eGrad;
+          ctx2d.beginPath();
+          ctx2d.arc(lx, ly, rr * 1.18, 0, Math.PI * 2);
+          ctx2d.fill();
+        } catch (_) {}
+      }
+    }
+
     // 3) 은은한 조명 글로우 + 가로등 불빛 + 경기장 4코너 서치라이트 (source-over)
     ctx2d.globalCompositeOperation = "source-over";
+    for (const ex of visibleExtra) {
+      const [r0, g0, b0] = ex.rgb;
+      const xg = ctx2d.createRadialGradient(ex.lx, ex.ly, 1, ex.lx, ex.ly, ex.rr * 0.9);
+      xg.addColorStop(0, `rgba(${r0},${g0},${b0},${0.30 * ex.k})`);
+      xg.addColorStop(0.45, `rgba(${r0},${g0},${b0},${0.12 * ex.k})`);
+      xg.addColorStop(1, `rgba(${r0},${g0},${b0},0)`);
+      ctx2d.fillStyle = xg;
+      ctx2d.beginPath();
+      ctx2d.arc(ex.lx, ex.ly, ex.rr * 0.9, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
     // 가로등 따뜻한 황금 불빛 헤일로
     for (const lp of visibleLamps) {
       const gHalo = ctx2d.createRadialGradient(lp.lx, lp.ly, 1, lp.lx, lp.ly, lp.r10 * 0.95);
