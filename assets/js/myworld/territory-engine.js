@@ -396,7 +396,7 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   bone_drake: {
-    tier: 10, name: "T10 뼈 비룡", hp: 271000, atk: 5770, def: 1960, exp: 2100, gold: 1720, gp: 215, size: 72,
+    tier: 10, name: "T10 홍염 봉황", hp: 271000, atk: 5770, def: 1960, exp: 2100, gold: 1720, gp: 215, size: 72,
     path: `${IMG_ROOT}worldmap/monsters/q3d/bone_drake/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },

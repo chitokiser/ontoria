@@ -13,6 +13,7 @@ const PLIOSAUR_GLB_URL = "/assets/models/myworld/pliosaur/pliosaur.glb?v=0.451";
 const PIRATE_SHIP_GLB_URL = "/assets/models/myworld/pirate_ship/pirate_ship.glb?v=0.453";
 const PISTOSAUR_GLB_URL = "/assets/models/myworld/pistosaur/pistosaur.glb?v=0.462";
 const SOLUS_KNIGHT_GLB_URL = "/assets/models/myworld/solus_knight/solus_knight.glb?v=0.459";
+const PHOENIX_GLB_URL = "/assets/models/myworld/phoenix_bird/phoenix_bird.glb?v=0.465";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -31,6 +32,10 @@ export function initModel3dLayer(ctx) {
   let solusClips = [];
   let solusNormScale = 1;
   let solusNormOffset = null;
+  let phoenixSourceScene = null;
+  let phoenixClips = [];
+  let phoenixNormScale = 1;
+  let phoenixNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -40,6 +45,7 @@ export function initModel3dLayer(ctx) {
   let pirateReady = false;
   let krakenReady = false;
   let solusReady = false;
+  let phoenixReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -55,6 +61,7 @@ export function initModel3dLayer(ctx) {
   const pirateGroups = new Map();     // id -> entry
   const krakenGroups = new Map();     // id -> entry
   const solusGroups = new Map();      // monId -> entry (T13 심연 기사단장 · Solus The Knight 골격 애니메이션)
+  const phoenixGroups = new Map();    // monId -> entry (T10 홍염 봉황 · Phoenix Bird 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -278,6 +285,25 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-abyss3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] solus_knight.glb load failed:", e));
+
+      // 6) 🔥 T10 홍염 봉황 (Phoenix Bird by NORBERTO-3D · CC-BY-4.0 · 0.44MB · 264채널 날갯짓 골격 애니메이션)
+      loader.load(PHOENIX_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.15 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        phoenixNormScale = sc;
+        phoenixNormOffset = new THREE.Vector3(-center.x * sc, -center.y * sc + 0.10, -center.z * sc);
+        phoenixSourceScene = root;
+        phoenixClips = gltf.animations || [];
+        phoenixReady = true;
+        document.querySelectorAll(".ov-phoenix3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] phoenix_bird.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -1285,6 +1311,137 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.6) 🔥 T10 홍염 봉황 (Phoenix Bird — 3D 날갯짓 골격 애니메이션 + 화염 급강하 공격)
+    if (phoenixReady && phoenixSourceScene && SkeletonUtils && map) {
+      const activePhxIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "bone_drake") continue;
+        activePhxIds.add(m.id);
+        let ent = phoenixGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.44;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(phoenixSourceScene);
+          model.scale.setScalar(phoenixNormScale);
+          model.position.copy(phoenixNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const flyClip = phoenixClips[0] || null;
+          let action = null;
+          if (flyClip) {
+            action = mixer.clipAction(flyClip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.85;
+            action.play();
+          }
+
+          // 황금·주홍 화염 오라 링
+          const auraGeo = new THREE.RingGeometry(0.24, 0.38, 28);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0xf97316, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.34;
+
+          // 🔥 급강하 화염 폭발 링
+          const burstGeo = new THREE.RingGeometry(0.16, 0.36, 28);
+          const burstMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const burstRing = new THREE.Mesh(burstGeo, burstMat);
+          burstRing.rotation.x = -Math.PI / 2;
+          burstRing.position.y = -0.28;
+
+          tilt.add(spinner, aura, burstRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          phoenixGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+
+        if (ent.action) {
+          ent.action.timeScale = isAtk ? 2.1 : (isWalk ? 1.35 : 0.85);
+        }
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0;
+        let diveX = 0, diveY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            diveX = (dx / len) * lunge * 22;
+            diveY = -(dy / len) * lunge * 22;
+          }
+        }
+
+        const hoverY = Math.sin(nowSec * 3.4 + (m.lat * 1000)) * 5.0;
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 날개폭 포함 62px
+        const monPx = Math.max(48, Math.min(76, 62 * Math.pow(1.08, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.18;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + diveX + hitShake, h / 2 - pt.y + 18 + hoverY + diveY, 17);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.12 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = 0.44 + (isAtk ? Math.sin(atkProg * Math.PI) * 0.32 : (isWalk ? 0.08 : 0));
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.5) * 0.14 + (isAtk ? 0.30 : 0));
+
+        if (isAtk) {
+          ent.burstRing.material.opacity = Math.max(0, 0.90 * (1 - atkProg));
+          ent.burstRing.scale.setScalar(1 + atkProg * 2.0);
+        } else {
+          ent.burstRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of phoenixGroups.entries()) {
+        if (!activePhxIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          phoenixGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -1305,11 +1462,11 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasAbyssKnight = (state.monsters || []).some((m) => m && !m.dead && m.tplKey === "abyss_knight");
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake"));
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
-      || hasAbyssKnight
+      || hasField3dMob
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)
@@ -1330,6 +1487,7 @@ export function initModel3dLayer(ctx) {
     isPliosaur3dActive: () => Boolean(pliosaurReady && pliosaurProto && renderer),
     isPirate3dActive: () => Boolean(pirateReady && pirateProto && renderer),
     isKraken3dActive: () => Boolean(krakenReady && pistosaurSourceScene && renderer),
-    isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer)
+    isAbyssKnight3dActive: () => Boolean(solusReady && solusSourceScene && renderer),
+    isPhoenix3dActive: () => Boolean(phoenixReady && phoenixSourceScene && renderer)
   };
 }
