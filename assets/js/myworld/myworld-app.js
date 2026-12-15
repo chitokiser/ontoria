@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.462";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.476";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.477";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.474";
 import { initMainStationEvent } from "./main-station-event.js?v=0.476";
@@ -142,7 +142,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.475";
+} from "./territory-engine.js?v=0.477";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5584,14 +5584,16 @@ export function initMyWorld() {
       || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.())
       || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.())
       || m.tplKey === "ogre"
-      || m.tplKey === "bugbear";
+      || m.tplKey === "bugbear"
+      || m.tplKey === "light_monster";
     if (!hideFor3d && img.getAttribute("src") !== url) img.src = url;
     const cls3d = m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img"
       : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img"
         : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img"
           : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img"
             : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img"
-              : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : "")))));
+              : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img"
+                : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : ""))))));
     img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${cls3d}`;
     img.style.opacity = hideFor3d ? "0" : "1";
     img.style.transform = m.flip ? "scaleX(-1)" : "";
@@ -5660,7 +5662,7 @@ export function initMyWorld() {
           <div class="wm-unit band-${v.band} ground-${v.ground}${v.elem ? ` elem-${v.elem}` : ""}" style="--sz:${sz}px;--ph:-${monsterAnimPhase(m.id)}s;">
             <div class="wm-ground" aria-hidden="true"><span class="wm-decal"></span><span class="wm-contact"></span></div>
             <div class="wm-unit-body">
-              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : "")))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
+              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : ""))))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
             </div>
             ${buildMonsterVfxHtml(v.elem)}
           </div>
@@ -8114,6 +8116,7 @@ export function initMyWorld() {
     window.__mwIsChimera3dActive = () => Boolean(model3dApi?.isChimera3dActive?.());
     window.__mwIsStormGiant3dActive = () => Boolean(model3dApi?.isStormGiant3dActive?.());
     window.__mwIsLavaMonster3dActive = () => Boolean(model3dApi?.isLavaMonster3dActive?.());
+    window.__mwIsLightMonster3dActive = () => Boolean(model3dApi?.isLightMonster3dActive?.());
     window.__mwTrigger3dCannonFire = (fLat, fLng, tLat, tLng, col, key) => model3dApi?.triggerCannonFire?.(fLat, fLng, tLat, tLng, col, key);
     window.__mwTriggerKrakenWrap = (durMs) => model3dApi?.triggerKrakenWrap?.(durMs);
   } catch (e) { console.warn("model 3d layer init failed", e); }
@@ -11109,32 +11112,43 @@ export function initMyWorld() {
           m.aggro = false;
         }
 
+        const mAtkRange = Number(m.tpl?.attackRangeM) || MELEE_RANGE_M;
         if (m.aggro && foe) {
-          if (foe.dist > MELEE_RANGE_M) {
-            const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
-            const ratio = Math.min(1, spd / foe.dist);
-            // 🏢 건물은 가로지르지 않고 외벽을 따라 돌아서 추격 (v0.347)
-            const mst = bldg.steer(m.lat, m.lng, (foe.lat - m.lat) * ratio, (foe.lng - m.lng) * ratio, m._bldgMemo || (m._bldgMemo = {}));
-            const nextLat = m.lat + (mst ? mst.dLat : 0);
-            const nextLng = m.lng + (mst ? mst.dLng : 0);
-            const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
-            if (!mst || isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(nextLat, nextLng, 0) || (m.tileKey && nextTileKey !== m.tileKey)) {
-              // 100m 캐슬 안전지대 · 경기장 · 소속 영지 경계선에서 추격 중단!
-              m.aggro = false;
+          if (foe.dist > mAtkRange) {
+            if (m.tpl?.stationary) {
+              // ✨ 고정형 필드 몬스터(T15 광휘의 수호자): 제자리 고정, 사거리 밖이면 추격하지 않고 대기
+              m.flip = foe.lng < m.lng;
               if (now > m.animUntil) m.anim = "idle";
             } else {
-              m.flip = foe.lng < m.lng;
-              m.lat = nextLat;
-              m.lng = nextLng;
-              if (mk) mk.setLatLng([m.lat, m.lng]);
-              if (now > m.animUntil) m.anim = "walk";
+              const spd = MONSTER_STEP_M * (m.speedMult || 1.0);
+              const ratio = Math.min(1, spd / foe.dist);
+              // 🏢 건물은 가로지르지 않고 외벽을 따라 돌아서 추격 (v0.347)
+              const mst = bldg.steer(m.lat, m.lng, (foe.lat - m.lat) * ratio, (foe.lng - m.lng) * ratio, m._bldgMemo || (m._bldgMemo = {}));
+              const nextLat = m.lat + (mst ? mst.dLat : 0);
+              const nextLng = m.lng + (mst ? mst.dLng : 0);
+              const nextTileKey = latLngToTile(nextLat, nextLng, TILE_ZOOM).key;
+              if (!mst || isInsideCastleSafeZone(nextLat, nextLng, CASTLE_SAFE_RADIUS_M) || isInStadiumZone(nextLat, nextLng, 0) || (m.tileKey && nextTileKey !== m.tileKey)) {
+                // 100m 캐슬 안전지대 · 경기장 · 소속 영지 경계선에서 추격 중단!
+                m.aggro = false;
+                if (now > m.animUntil) m.anim = "idle";
+              } else {
+                m.flip = foe.lng < m.lng;
+                m.lat = nextLat;
+                m.lng = nextLng;
+                if (mk) mk.setLatLng([m.lat, m.lng]);
+                if (now > m.animUntil) m.anim = "walk";
+              }
             }
           } else if (now - m.lastAtkAt >= 1650) {
             m.lastAtkAt = now;
             m.anim = "attack";
             m.animUntil = now + 450;
-            spawnSlashArc(foe.lat, foe.lng);
-            try { fxLunge(mk?.getElement(), m.lat, m.lng, foe.lat, foe.lng, m.tpl.isBoss ? "#f97316" : "#ef4444"); } catch (_) {}
+            if (m.tpl?.stationary) {
+              spawnBurst(foe.lat, foe.lng, "#fef08a", 65);
+            } else {
+              spawnSlashArc(foe.lat, foe.lng);
+              try { fxLunge(mk?.getElement(), m.lat, m.lng, foe.lat, foe.lng, m.tpl.isBoss ? "#f97316" : "#ef4444"); } catch (_) {}
+            }
             if (foe.kind === "guard") {
               // 🛡️ 맞은 경비대가 공격한 몬스터를 기억 → 경비대 AI가 즉시 반격
               foe.guard.lastMonsterAttackerId = m.id;
@@ -11143,7 +11157,7 @@ export function initMyWorld() {
             }
             else hurtPlayer(m.tpl.atk, `👹${m.tpl.name}`, { category: "hit", lat: m.lat, lng: m.lng });
           }
-        } else {
+        } else if (!m.tpl?.stationary) {
           // 도망간 유저를 쫓지 않고 원래 위치로 천천히 복귀
           const dHome = distMeters(m.lat, m.lng, m.homeLat, m.homeLng);
           if (dHome > 6) {

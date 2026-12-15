@@ -428,6 +428,13 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_knight/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // T15 고정형 필드 수호자 (Light Monster 3D · 제자리 고정 원거리 광선 반격)
+  light_monster: {
+    tier: 15, name: "T15 광휘의 수호자", hp: 2400000, atk: 19500, def: 7800, exp: 9800, gold: 7500, gp: 850, size: 74,
+    stationary: true, attackRangeM: 45,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/abyss_knight/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
   elder_treant: {
     tier: 12, name: "T12 고대 수목왕", hp: 630000, atk: 7660, def: 3890, exp: 3760, gold: 3190, gp: 395, size: 80,
     path: `${IMG_ROOT}worldmap/monsters/q3d/elder_treant/`, pad: 3, start: 0,
@@ -486,7 +493,8 @@ export const TIER_MONSTERS = {
   10: ["troll_warlord", "terraclash", "storm_giant", "bone_drake", "iron_scorpion"],
   11: ["dragon", "shadow_master", "flame_phoenix", "frost_giant", "chimera"],
   12: ["barkan", "elder_treant", "harpy_chief"],
-  13: ["abyss_knight"]
+  13: ["abyss_knight"],
+  15: ["light_monster"]
 };
 
 // v0.350: 신규 36종은 기존 몬스터와 "섞여서" 나오도록 — 티어마다 기존 몬스터 50% · 신규 50%
@@ -507,19 +515,19 @@ export function getPlayerLevelMonsterTier(playerLevel) {
 }
 
 // 영지 성(캐슬) 레벨(Lv.1~10) 기준 적정 몬스터 중심 티어 & 최대 티어
-// Lv.1→T1, Lv.2→T2(T1~T3), ..., Lv.9→T9(T8~T10), Lv.10(만렙 성)→T11(T10~T13 정예 골고루)
+// Lv.1→T1, Lv.2→T2(T1~T3), ..., Lv.9→T9(T8~T10), Lv.10(만렙 성)→T11(T10~T15 정예 + 고정 수호자 골고루)
 export function getCastleLevelMonsterTier(castleLevel) {
   const lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(Number(castleLevel) || 1)));
-  if (lv >= MAX_CASTLE_LEVEL) return { centerTier: 11, maxBandTier: 13 };
+  if (lv >= MAX_CASTLE_LEVEL) return { centerTier: 11, maxBandTier: 15 };
   return { centerTier: lv, maxBandTier: Math.min(13, lv + 1) };
 }
 
 export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = null) {
-  const t = Math.min(13, Math.max(1, Math.round(Number(tier) || 1)));
+  const t = Math.min(15, Math.max(1, Math.round(Number(tier) || 1)));
   const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss && !MONSTER_TEMPLATES[k].seaOnly);
 
   // 레벨 적정 중심 티어(t)를 기준으로 주변 티어([t-1, t, t+1])를 골고루 혼합해 단조로운 단일 몹 리스폰 방지
-  const capTier = Math.min(13, Math.max(t, Number(maxAllowedTier) || (t + 1)));
+  const capTier = Math.min(15, Math.max(t, Number(maxAllowedTier) || (t + 1)));
   const bandTiers = t === 1
     ? [1]
     : Array.from(new Set([
@@ -527,7 +535,8 @@ export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = nu
         t,
         Math.min(capTier, t + 1),
         ...(t >= 10 && capTier >= 12 ? [12] : []),
-        ...(t >= 10 && capTier >= 13 ? [13] : [])
+        ...(t >= 10 && capTier >= 13 ? [13] : []),
+        ...(t >= 10 && capTier >= 15 ? [15] : [])
       ]));
 
   // 밴드 내 모든 비보스 필드 몬스터 수집 (중복 제거)
