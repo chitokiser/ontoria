@@ -21,7 +21,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.462";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.478";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.479";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.474";
 import { initMainStationEvent } from "./main-station-event.js?v=0.476";
@@ -5585,7 +5585,8 @@ export function initMyWorld() {
       || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.())
       || m.tplKey === "ogre"
       || m.tplKey === "bugbear"
-      || m.tplKey === "light_monster";
+      || m.tplKey === "light_monster"
+      || m.tplKey === "gnoll";
     if (!hideFor3d && img.getAttribute("src") !== url) img.src = url;
     const cls3d = m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img"
       : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img"
@@ -5593,7 +5594,8 @@ export function initMyWorld() {
           : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img"
             : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img"
               : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img"
-                : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : ""))))));
+                : (m.tplKey === "light_monster" ? " ov-light3d-2d-img"
+                  : (m.tplKey === "gnoll" ? " ov-gnoll3d-2d-img" : "")))))));
     img.className = `wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${cls3d}`;
     img.style.opacity = hideFor3d ? "0" : "1";
     img.style.transform = m.flip ? "scaleX(-1)" : "";
@@ -5662,7 +5664,7 @@ export function initMyWorld() {
           <div class="wm-unit band-${v.band} ground-${v.ground}${v.elem ? ` elem-${v.elem}` : ""}" style="--sz:${sz}px;--ph:-${monsterAnimPhase(m.id)}s;">
             <div class="wm-ground" aria-hidden="true"><span class="wm-decal"></span><span class="wm-contact"></span></div>
             <div class="wm-unit-body">
-              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : ""))))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
+              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : (m.tplKey === "gnoll" ? " ov-gnoll3d-2d-img" : "")))))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "gnoll") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "gnoll" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
             </div>
             ${buildMonsterVfxHtml(v.elem)}
           </div>
@@ -8117,6 +8119,7 @@ export function initMyWorld() {
     window.__mwIsStormGiant3dActive = () => Boolean(model3dApi?.isStormGiant3dActive?.());
     window.__mwIsLavaMonster3dActive = () => Boolean(model3dApi?.isLavaMonster3dActive?.());
     window.__mwIsLightMonster3dActive = () => Boolean(model3dApi?.isLightMonster3dActive?.());
+    window.__mwIsGnoll3dActive = () => Boolean(model3dApi?.isGnoll3dActive?.());
     window.__mwTrigger3dCannonFire = (fLat, fLng, tLat, tLng, col, key) => model3dApi?.triggerCannonFire?.(fLat, fLng, tLat, tLng, col, key);
     window.__mwTriggerKrakenWrap = (durMs) => model3dApi?.triggerKrakenWrap?.(durMs);
   } catch (e) { console.warn("model 3d layer init failed", e); }

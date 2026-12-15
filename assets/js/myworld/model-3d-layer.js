@@ -22,6 +22,7 @@ const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.47
 const LAVA_MONSTER_GLB_URL = "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475";
 const LIGHT_MONSTER_GLB_URL = "/assets/models/myworld/light_monster/light_monster.glb?v=0.477";
 const ABYSS_JELLY_GLB_URL = "/assets/models/myworld/abyss_jelly/abyss_jelly.glb?v=0.478";
+const GNOLL_KNIGHT_GLB_URL = "/assets/models/myworld/gnoll_knight/gnoll_knight.glb?v=0.479";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -78,6 +79,10 @@ export function initModel3dLayer(ctx) {
   let jellyNormScale = 1;
   let jellyNormHeight = 0.8;
   let jellyNormOffset = null;
+  let gnollSourceScene = null;
+  let gnollClips = [];
+  let gnollNormScale = 1;
+  let gnollNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -96,6 +101,7 @@ export function initModel3dLayer(ctx) {
   let lavaReady = false;
   let lightReady = false;
   let jellyReady = false;
+  let gnollReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -120,6 +126,7 @@ export function initModel3dLayer(ctx) {
   const lavaGroups = new Map();       // monId -> entry (T5 용암 유령 · Lava Monster 골격 애니메이션)
   const lightGroups = new Map();      // monId -> entry (T15 광휘의 수호자 · Light Monster 고정형 골격 애니메이션)
   const jellyGroups = new Map();      // mobId -> entry (심연 해파리 · Stalked Jellyfish 2/3 이상 수면 아래 잠수)
+  const gnollGroups = new Map();      // monId -> entry (T3 놀 추적자 · knight strangled 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -525,6 +532,25 @@ export function initModel3dLayer(ctx) {
         jellyReady = true;
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] abyss_jelly.glb load failed:", e));
+
+      // 15) ⚔️ T3 놀 추적자 (knight strangled by s0vereignty · CC-BY-4.0 · 611KB · Mixamo 90채널 골격 애니메이션)
+      loader.load(GNOLL_KNIGHT_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.0 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        gnollNormScale = sc;
+        gnollNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+        gnollSourceScene = root;
+        gnollClips = gltf.animations || [];
+        gnollReady = true;
+        document.querySelectorAll(".ov-gnoll3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] gnoll_knight.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -2935,6 +2961,133 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.15) ⚔️ T3 놀 추적자 (knight strangled — Mixamo 90채널 골격 애니메이션)
+    if (gnollReady && gnollSourceScene && SkeletonUtils && map) {
+      const activeGnollIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "gnoll") continue;
+        activeGnollIds.add(m.id);
+        let ent = gnollGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(gnollSourceScene);
+          model.scale.setScalar(gnollNormScale);
+          model.position.copy(gnollNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = gnollClips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.75;
+            action.play();
+          }
+
+          const auraGeo = new THREE.RingGeometry(0.22, 0.34, 24);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0x94a3b8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.34;
+
+          const burstGeo = new THREE.RingGeometry(0.16, 0.32, 24);
+          const burstMat = new THREE.MeshBasicMaterial({
+            color: 0xf87171, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const burstRing = new THREE.Mesh(burstGeo, burstMat);
+          burstRing.rotation.x = -Math.PI / 2;
+          burstRing.position.y = -0.30;
+
+          tilt.add(spinner, aura, burstRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          gnollGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+
+        if (ent.action) {
+          ent.action.timeScale = isAtk ? 2.0 : (isWalk ? 1.35 : 0.75);
+        }
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0;
+        let dashX = 0, dashY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 14;
+            dashY = -(dy / len) * lunge * 14;
+          }
+        }
+
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        // T3 놀 추적자: 유저 캐릭터(42~58px) 비율에 맞춘 46px 기준 스케일
+        const monPx = Math.max(38, Math.min(58, 46 * Math.pow(1.08, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.20;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 6 + dashY, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
+
+        if (isAtk) {
+          ent.burstRing.material.opacity = Math.max(0, 0.85 * (1 - atkProg));
+          ent.burstRing.scale.setScalar(1 + atkProg * 1.8);
+        } else {
+          ent.burstRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of gnollGroups.entries()) {
+        if (!activeGnollIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          gnollGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -2955,7 +3108,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "gnoll"));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const need3d = Boolean(
       os?.hasShip
@@ -2991,6 +3144,7 @@ export function initModel3dLayer(ctx) {
     isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer),
     isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer),
     isLavaMonster3dActive: () => Boolean(lavaReady && lavaSourceScene && renderer),
-    isLightMonster3dActive: () => Boolean(lightReady && lightSourceScene && renderer)
+    isLightMonster3dActive: () => Boolean(lightReady && lightSourceScene && renderer),
+    isGnoll3dActive: () => Boolean(gnollReady && gnollSourceScene && renderer)
   };
 }
