@@ -28,6 +28,7 @@ const FALLBACK_BIOMES = [
     { name: "Australia_Outback", s: -31.0, n: -18.0, w: 118.0, e: 142.0 }
   ]},
   { code: "VOLCANIC",   name_ko: "화산·용암 지대", priority: 70, geo_boxes: [] },
+  { code: "WINTER_ZONE", name_ko: "겨울 기후대 · 중/고위도", priority: 55, geo_boxes: [] },
   { code: "FOREST",     name_ko: "숲·산림",        priority: 40, geo_boxes: [] },
   { code: "COASTAL",    name_ko: "해안",           priority: 30, geo_boxes: [] },
   { code: "URBAN",      name_ko: "일반 육지",      priority: 10, geo_boxes: [] }
@@ -61,6 +62,16 @@ const FALLBACK_RULES = [
   { monster_key: "elder_treant",   biome_code: "FOREST",     min_tier: 5, max_tier: 12, spawn_weight: 100 }
 ];
 
+// ❄️ 겨울이 있는 모든 위도 지역(|lat| >= 33°) 및 극지방(ARCTIC) 전용 3D 빙결 몬스터 5종 (DB 규칙과 무관하게 항상 병합 보장!)
+const WINTER_LATITUDE_MIN = 33.0;
+const WINTER_3D_RULES = [
+  { monster_key: "frostbear",     min_tier: 1, max_tier: 12, spawn_weight: 210 },
+  { monster_key: "ice_golem",     min_tier: 4, max_tier: 12, spawn_weight: 190 },
+  { monster_key: "ice_elemental", min_tier: 7, max_tier: 12, spawn_weight: 175 },
+  { monster_key: "icy_dragon",    min_tier: 8, max_tier: 12, spawn_weight: 165 },
+  { monster_key: "ice_king",      min_tier: 10, max_tier: 12, spawn_weight: 145 }
+];
+
 export function initBiomeSpawn(ctx) {
   const { supabase, MONSTER_TEMPLATES } = ctx;
 
@@ -76,6 +87,27 @@ export function initBiomeSpawn(ctx) {
       if (r.enabled === false) continue;
       if (!map.has(r.biome_code)) map.set(r.biome_code, []);
       map.get(r.biome_code).push(r);
+    }
+    // ARCTIC & WINTER_ZONE에 3D 빙결 몬스터 5종(frostbear/ice_golem/ice_elemental/icy_dragon/ice_king) 항상 병합
+    for (const bCode of ["ARCTIC", "WINTER_ZONE"]) {
+      if (!map.has(bCode)) map.set(bCode, []);
+      const list = map.get(bCode);
+      const existing = new Set(list.map((x) => x.monster_key));
+      for (const wr of WINTER_3D_RULES) {
+        if (!existing.has(wr.monster_key)) {
+          list.push({ ...wr, biome_code: bCode });
+        }
+      }
+      // WINTER_ZONE에는 기본 설원 몹(서리 늑대·서리 정령 등)도 소량 혼합
+      if (bCode === "WINTER_ZONE") {
+        for (const extra of [
+          { monster_key: "dire_wolf", min_tier: 1, max_tier: 12, spawn_weight: 90 },
+          { monster_key: "frost_wisp", min_tier: 1, max_tier: 12, spawn_weight: 90 },
+          { monster_key: "frost_giant", min_tier: 1, max_tier: 12, spawn_weight: 85 }
+        ]) {
+          if (!existing.has(extra.monster_key)) list.push({ ...extra, biome_code: bCode });
+        }
+      }
     }
     rulesByBiome = map;
   }
@@ -174,7 +206,12 @@ export function initBiomeSpawn(ctx) {
 
     if (osmHit) return osmHit;
 
-    // 4) Trigger async OSM check (non-blocking) for graveyard/volcano/desert/forest
+    // 4) 겨울이 있는 모든 중·고위도 지역(|lat| >= 33°: 한국·일본·유럽·북미·러시아·남반구 33°S 이하 등) → WINTER_ZONE!
+    if (Number.isFinite(lat) && Math.abs(lat) >= WINTER_LATITUDE_MIN) {
+      return "WINTER_ZONE";
+    }
+
+    // 5) Trigger async OSM check (non-blocking) for graveyard/volcano/desert/forest
     if (terr.bounds && !osmBiomeCache.has(tk)) {
       probeOsmBiome(tk, terr.bounds, onAsyncDetected);
     }

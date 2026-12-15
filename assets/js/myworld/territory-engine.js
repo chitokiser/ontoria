@@ -446,6 +446,37 @@ export const MONSTER_TEMPLATES = {
     path: `${IMG_ROOT}worldmap/monsters/q3d/elder_treant/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
+  // ❄️ 겨울 기후대(|lat| >= 33°) & 프리즌 어비스 전용 3D 빙결 몬스터 5종 (winterOnly: true → 열대/적도 일반 풀 제외)
+  frostbear: {
+    tier: 4, name: "T4 흑빙 프로스트베어", hp: 35000, atk: 1180, def: 440, exp: 540, gold: 390, gp: 50, size: 74,
+    winterOnly: true,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/frost_giant/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  ice_golem: {
+    tier: 7, name: "T7 빙결 아이스 골렘", hp: 128000, atk: 2980, def: 1220, exp: 1280, gold: 1020, gp: 125, size: 80,
+    winterOnly: true,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/crystal_golem/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  ice_elemental: {
+    tier: 10, name: "T10 빙결 대정령", hp: 355000, atk: 6050, def: 2520, exp: 2550, gold: 2120, gp: 265, size: 82,
+    winterOnly: true,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/frost_wisp/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  icy_dragon: {
+    tier: 11, name: "T11 아이스 드래곤", hp: 495000, atk: 7450, def: 3150, exp: 3450, gold: 2850, gp: 355, size: 86,
+    winterOnly: true,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/bone_drake/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
+  ice_king: {
+    tier: 12, name: "T12 아이스 킹", hp: 685000, atk: 9200, def: 3920, exp: 4900, gold: 4050, gp: 505, size: 88,
+    winterOnly: true,
+    path: `${IMG_ROOT}worldmap/monsters/q3d/wraith_knight/`, pad: 3, start: 0,
+    anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
+  },
   harpy_chief: {
     tier: 12, name: "T12 하피 족장", hp: 497000, atk: 8760, def: 3020, exp: 3400, gold: 2850, gp: 355, size: 78,
     path: `${IMG_ROOT}worldmap/monsters/q3d/harpy_chief/`, pad: 3, start: 0,
@@ -531,7 +562,7 @@ export function getCastleLevelMonsterTier(castleLevel) {
 
 export function pickFieldMonsterKey(tier, existingKeys = [], maxAllowedTier = null) {
   const t = Math.min(15, Math.max(1, Math.round(Number(tier) || 1)));
-  const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss && !MONSTER_TEMPLATES[k].seaOnly);
+  const fieldOf = (tt) => (TIER_MONSTERS[tt] || []).filter((k) => MONSTER_TEMPLATES[k] && !MONSTER_TEMPLATES[k].isBoss && !MONSTER_TEMPLATES[k].seaOnly && !MONSTER_TEMPLATES[k].winterOnly);
 
   // 레벨 적정 중심 티어(t)를 기준으로 주변 티어([t-1, t, t+1])를 골고루 혼합해 단조로운 단일 몹 리스폰 방지
   const capTier = Math.min(15, Math.max(t, Number(maxAllowedTier) || (t + 1)));

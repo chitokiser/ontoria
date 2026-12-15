@@ -25,6 +25,14 @@ const LIGHT_MONSTER_GLB_URL = "/assets/models/myworld/light_monster/light_monste
 const ALKONOST_GLB_URL = "/assets/models/myworld/alkonost_claw/alkonost_claw.glb?v=0.484";
 const ABYSS_JELLY_GLB_URL = "/assets/models/myworld/abyss_jelly/abyss_jelly.glb?v=0.478";
 const GNOLL_KNIGHT_GLB_URL = "/assets/models/myworld/gnoll_knight/gnoll_knight.glb?v=0.479";
+// ❄️ 겨울 기후대(|lat| >= 33°) 전용 3D 빙결 몬스터 5종 (온디맨드 lazy 로드)
+const ICE_FIELD_3D_SPECS = Object.freeze({
+  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",         basePx: 54, aura: 0x38bdf8, burst: 0x7dd3fc },
+  ice_golem:     { url: "/assets/models/myworld/ice_golem/ice_golem.glb?v=0.496",         basePx: 62, aura: 0x67e8f9, burst: 0xbae6fd },
+  ice_elemental: { url: "/assets/models/myworld/ice_elemental/ice_elemental.glb?v=0.495", basePx: 66, aura: 0x0ea5e9, burst: 0xe0f2fe },
+  icy_dragon:    { url: "/assets/models/myworld/icy_dragon/icy_dragon.glb?v=0.499",       basePx: 74, aura: 0x38bdf8, burst: 0x7dd3fc },
+  ice_king:      { url: "/assets/models/myworld/ice_king/ice_king.glb?v=0.497",           basePx: 68, aura: 0xa855f7, burst: 0x38bdf8 }
+});
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -147,6 +155,9 @@ export function initModel3dLayer(ctx) {
   const cathedralGroups = new Map();  // structId -> entry (⛪ 성당 · Stiftskirche St. Gallen 3D)
   const jellyGroups = new Map();      // mobId -> entry (심연 해파리 · Stalked Jellyfish 2/3 이상 수면 아래 잠수)
   const gnollGroups = new Map();      // monId -> entry (T3 놀 추적자 · knight strangled 골격 애니메이션)
+  const iceFieldModels = new Map();   // tplKey -> { status, scene, clips, scale, offset }
+  const iceFieldGroups = new Map();   // monId -> entry (겨울 기후대 3D 빙결 몬스터 5종)
+  let sharedGltfLoader = null;
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -309,6 +320,7 @@ export function initModel3dLayer(ctx) {
       draco.setDecoderPath(DRACO_DECODER_URL);
       const loader = new GLTFLoader();
       loader.setDRACOLoader(draco);
+      sharedGltfLoader = loader;
 
       // 1) 유저 범선 ship_t.glb
       loader.load(SHIP_GLB_URL, (gltf) => {
@@ -3556,6 +3568,147 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.16) ❄️ 겨울 기후대(|lat| >= 33°) 3D 빙결 몬스터 5종 (frostbear / ice_golem / ice_elemental / icy_dragon / ice_king)
+    if (sharedGltfLoader && SkeletonUtils && map) {
+      const activeIceIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead) continue;
+        const spec = ICE_FIELD_3D_SPECS[m.tplKey];
+        if (!spec) continue;
+        activeIceIds.add(m.id);
+
+        let mod = iceFieldModels.get(m.tplKey);
+        if (!mod) {
+          mod = { status: "loading" };
+          iceFieldModels.set(m.tplKey, mod);
+          const kKey = m.tplKey;
+          sharedGltfLoader.load(spec.url, (gltf) => {
+            const root = gltf.scene;
+            root.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(root);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+            const sc = 1.08 / maxDim;
+            mod.scene = root;
+            mod.clips = gltf.animations || [];
+            mod.scale = sc;
+            mod.offset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+            mod.status = "ready";
+            startRenderLoop();
+          }, undefined, (e) => { mod.status = "failed"; console.warn(`[model-3d-layer] ${kKey} load failed:`, e); });
+        }
+        if (mod.status !== "ready" || !mod.scene) continue;
+
+        let ent = iceFieldGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(mod.scene);
+          model.scale.setScalar(mod.scale);
+          model.position.copy(mod.offset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) obj.frustumCulled = false;
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = mod.clips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.85;
+            action.play();
+          }
+
+          const aura = new THREE.Mesh(
+            new THREE.RingGeometry(0.24, 0.38, 24),
+            new THREE.MeshBasicMaterial({ color: spec.aura, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+          );
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.34;
+
+          const burstRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.18, 0.36, 24),
+            new THREE.MeshBasicMaterial({ color: spec.burst, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+          );
+          burstRing.rotation.x = -Math.PI / 2;
+          burstRing.position.y = -0.30;
+
+          tilt.add(spinner, aura, burstRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          iceFieldGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+        if (ent.action) ent.action.timeScale = isAtk ? 1.95 : (isWalk ? 1.35 : 0.85);
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0, dashX = 0, dashY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x, dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 16;
+            dashY = -(dy / len) * lunge * 16;
+          }
+        }
+
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        const icePx = Math.max(40, Math.min(92, spec.basePx * Math.pow(1.08, zoom - 15)));
+        const hoverY = m.tplKey === "icy_dragon" ? (6 + Math.sin(nowSec * 3.2 + m.id.length) * 4) : 0;
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 4 + dashY + hoverY, 16);
+        ent.holder.scale.setScalar(icePx);
+
+        const targetH = m.flip ? -Math.PI * 0.45 : Math.PI * 0.45;
+        let diff = targetH - ent.headingRad;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ent.headingRad += diff * 0.16;
+        ent.spinner.rotation.y = ent.headingRad;
+
+        ent.aura.rotation.z = nowSec * 0.9;
+        if (isAtk) {
+          ent.burstRing.material.opacity = Math.sin(atkProg * Math.PI) * 0.72;
+          ent.burstRing.scale.setScalar(1 + atkProg * 2.0);
+        } else {
+          ent.burstRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of iceFieldGroups.entries()) {
+        if (!activeIceIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          iceFieldGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -3576,7 +3729,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll" || Boolean(ICE_FIELD_3D_SPECS[m.tplKey])));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const hasCathedral = (state.structures || []).some((s) => s && s.type === "CATHEDRAL");
     const need3d = Boolean(

@@ -6,7 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.498";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.499";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -91,6 +91,7 @@ const MONSTER_SPRITES = {
   ice_golem:     { dir: "q3d/crystal_golem", size: 130, is3d: true },
   ice_elemental: { dir: "q3d/frost_giant",   size: 136, is3d: true },
   ice_king:      { dir: "q3d/wraith_knight", size: 146, is3d: true },
+  icy_dragon:    { dir: "q3d/bone_drake",    size: 140, is3d: true },
   frostbear:     { dir: "q3d/frost_giant",   size: 102, is3d: true }
 };
 
@@ -112,6 +113,7 @@ const ARCHETYPE_MULT = {
   ice_golem:     { hp: 2.25, pot: 4.80, exp: 3.80 },
   ice_elemental: { hp: 2.40, pot: 5.80, exp: 4.50 },
   ice_king:      { hp: 2.85, pot: 7.50, exp: 6.00 },
+  icy_dragon:    { hp: 2.50, pot: 6.20, exp: 4.90 },
   frostbear:     { hp: 1.24, pot: 1.55, exp: 1.35 },
   yeti_lord:     { hp: 2.20, pot: 4.5,  exp: 3.5  },
   boss:          { hp: 2.25, pot: 5.2,  exp: 4.0  }
@@ -128,9 +130,9 @@ const FLOOR_MONSTER_POOLS = {
   7:  { normal: [["light_monster", "고대 룬 망령"], ["ogre_lord", "서리 오우거 로드"], ["frostbear", "룬 각인 흑빙 베어"]], elite: ["ogre_lord", "룬 각인 오우거"], danger: ["chimera", "빙결 키메라"] },
   8:  { normal: [["ogre_lord", "자수정 오우거 로드"], ["chimera", "빙결 키메라"], ["frostbear", "자수정 흑빙 베어"]], elite: ["chimera", "쌍두 서리 키메라"], danger: ["storm_giant", "심연 해골 기사"] },
   9:  { normal: [["chimera", "칠흑 빙결 키메라"], ["storm_giant", "심연 해골 기사"], ["frostbear", "칠흑 흑빙 프로스트베어"]], elite: ["storm_giant", "혹한 해골 군단장"], danger: ["solus_knight", "심연 기사단장"] },
-  10: { normal: [["storm_giant", "절대 지배 해골 기사"], ["solus_knight", "심연 기사단장"], ["frostbear", "심연 흑빙 프로스트베어"]], elite: ["solus_knight", "빙결 흑기사단장"], danger: ["alkonost_claw", "폭풍발톱 알코노스트"] },
-  11: { normal: [["solus_knight", "영겁의 심연 기사"], ["alkonost_claw", "폭풍발톱 알코노스트"], ["frostbear", "영겁의 흑빙 베어"]], elite: ["alkonost_claw", "혹한 알코노스트"], danger: ["solus_knight", "영겁의 흑기사단장"] },
-  12: { normal: [["solus_knight", "아이스 킹 친위기사"], ["alkonost_claw", "절대영도 알코노스트"], ["frostbear", "왕좌의 흑빙 프로스트베어"]], elite: ["alkonost_claw", "심연의 폭풍발톱"], danger: ["solus_knight", "왕좌 수호 기사단장"] }
+  10: { normal: [["storm_giant", "절대 지배 해골 기사"], ["solus_knight", "심연 기사단장"], ["frostbear", "심연 흑빙 프로스트베어"]], elite: ["solus_knight", "빙결 흑기사단장"], danger: ["icy_dragon", "혹한 아이스 드래곤"] },
+  11: { normal: [["solus_knight", "영겁의 심연 기사"], ["alkonost_claw", "폭풍발톱 알코노스트"], ["frostbear", "영겁의 흑빙 베어"]], elite: ["icy_dragon", "서리 비룡"], danger: ["icy_dragon", "절대영도 아이스 드래곤"] },
+  12: { normal: [["solus_knight", "아이스 킹 친위기사"], ["icy_dragon", "왕좌의 아이스 드래곤"], ["frostbear", "왕좌의 흑빙 프로스트베어"]], elite: ["icy_dragon", "심연의 빙결룡"], danger: ["ice_elemental", "왕좌 수호 빙결 대정령"] }
 };
 
 // 1F~12F (T1~T14) 층별 비주얼 테마 & 보스 정의 (고층 보스는 3D GLB 보스로 진화!)
@@ -145,7 +147,7 @@ const FLOOR_BOSS_DEFS = {
   8:  { kind: "ice_golem",     name: "자수정 빙결 골렘 로드 (8F T9 보스)" },
   9:  { kind: "ice_elemental", name: "칠흑의 빙결 정령왕 (9F T10 보스)" },
   10: { kind: "ice_elemental", name: "심연 빙결 대정령 군주 (10F T11 보스)" },
-  11: { kind: "ice_elemental", name: "절대 영도의 얼음 정령신 (11F T12 보스)" },
+  11: { kind: "icy_dragon",    name: "절대 영도의 아이스 드래곤 (11F T12 보스)" },
   12: { kind: "ice_king",      name: "아이스 킹 · 절대 영도의 군주 (12F T14 최종 보스)" }
 };
 

@@ -13,7 +13,7 @@ import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.498";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.499";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.492";
@@ -22,8 +22,8 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.492";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.492";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.489";
-import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.499";
+import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
 import { initMainStationEvent } from "./main-station-event.js?v=0.487";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -143,7 +143,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.490";
+} from "./territory-engine.js?v=0.499";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -5640,7 +5640,12 @@ export function initMyWorld() {
       || m.tplKey === "bugbear"
       || m.tplKey === "light_monster"
       || m.tplKey === "alkonost"
-      || m.tplKey === "gnoll";
+      || m.tplKey === "gnoll"
+      || m.tplKey === "frostbear"
+      || m.tplKey === "ice_golem"
+      || m.tplKey === "ice_elemental"
+      || m.tplKey === "icy_dragon"
+      || m.tplKey === "ice_king";
     if (!hideFor3d && img.getAttribute("src") !== url) img.src = url;
     const cls3d = m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img"
       : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img"
@@ -5718,7 +5723,7 @@ export function initMyWorld() {
           <div class="wm-unit band-${v.band} ground-${v.ground}${v.elem ? ` elem-${v.elem}` : ""}" style="--sz:${sz}px;--ph:-${monsterAnimPhase(m.id)}s;">
             <div class="wm-ground" aria-hidden="true"><span class="wm-decal"></span><span class="wm-contact"></span></div>
             <div class="wm-unit-body">
-              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : (m.tplKey === "gnoll" ? " ov-gnoll3d-2d-img" : "")))))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
+              <img class="wm-sprite-img ${frozenCls} ${hitCls} ${breatheCls}${m.goldGoblin ? " gold-goblin" : ""}${m.treasureCart ? " treasure-cart" : ""}${m.tplKey === "abyss_knight" ? " ov-abyss3d-2d-img" : (m.tplKey === "bone_drake" ? " ov-phoenix3d-2d-img" : (m.tplKey === "chimera" ? " ov-chimera3d-2d-img" : (m.tplKey === "storm_giant" ? " ov-storm3d-2d-img" : (m.tplKey === "ogre" ? " ov-ogre3d-2d-img" : (m.tplKey === "bugbear" ? " ov-lava3d-2d-img" : (m.tplKey === "light_monster" ? " ov-light3d-2d-img" : (m.tplKey === "gnoll" ? " ov-gnoll3d-2d-img" : "")))))))}" src="${(m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll" || m.tplKey === "frostbear" || m.tplKey === "ice_golem" || m.tplKey === "ice_elemental" || m.tplKey === "icy_dragon" || m.tplKey === "ice_king") ? "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" : url}" style="width:${sz}px;height:${sz}px;opacity:${(m.tplKey === "abyss_knight" && window.__mwIsAbyssKnight3dActive?.()) || (m.tplKey === "bone_drake" && window.__mwIsPhoenix3dActive?.()) || (m.tplKey === "chimera" && window.__mwIsChimera3dActive?.()) || (m.tplKey === "storm_giant" && window.__mwIsStormGiant3dActive?.()) || m.tplKey === "ogre" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll" || m.tplKey === "frostbear" || m.tplKey === "ice_golem" || m.tplKey === "ice_elemental" || m.tplKey === "icy_dragon" || m.tplKey === "ice_king" ? "0" : "1"};${flipStyle}" alt="${m.tpl.name}" />
             </div>
             ${buildMonsterVfxHtml(v.elem)}
           </div>

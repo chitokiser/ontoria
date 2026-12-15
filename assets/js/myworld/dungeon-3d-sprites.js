@@ -25,6 +25,7 @@ const DUNGEON_3D_MAP = Object.freeze({
   ice_golem: "ice_golem",
   ice_elemental: "ice_elemental",
   ice_king: "ice_king",
+  icy_dragon: "icy_dragon",
   frostbear: "frostbear",
   treasure_chest: "treasure_chest"
 });
@@ -93,6 +94,13 @@ const MODELS = Object.freeze({
     yaw: 0.65,
     targetSize: 1.12,
     speed: { idle: 0.9, walk: 1.35, attack: 1.85 }
+  },
+  icy_dragon: {
+    url: "/assets/models/myworld/icy_dragon/icy_dragon.glb?v=0.499",
+    yaw: 0.72,
+    fitMax: true,
+    targetSize: 1.18,
+    speed: { idle: 0.85, walk: 1.35, attack: 1.9 }
   },
   frostbear: {
     url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",
