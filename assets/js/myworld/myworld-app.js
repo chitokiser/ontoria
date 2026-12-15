@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
-import { initDragonLair } from "./dragon-lair.js?v=0.416";
+import { initDragonLair } from "./dragon-lair.js?v=0.491";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.488";
 import { initOceanNav } from "./ocean-nav.js?v=0.455";
@@ -22,7 +22,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.488";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.488";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.488";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.489";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
 import { initMainStationEvent } from "./main-station-event.js?v=0.487";
@@ -143,7 +143,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.484";
+} from "./territory-engine.js?v=0.490";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -4442,7 +4442,7 @@ export function initMyWorld() {
     } else if (s.type === "CATHEDRAL") {
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.cathedral}" style="width:62px;height:62px;filter:drop-shadow(0 0 12px rgba(250,204,21,0.85));" alt="성당" />
+          <img class="struct-img ov-cathedral3d-2d-img" src="${ASSETS.cathedral}" style="width:62px;height:62px;filter:drop-shadow(0 0 12px rgba(250,204,21,0.85));opacity:${window.__mwIsCathedral3dActive?.() ? 0 : 1};" alt="성당" />
           <div class="wm-name-plate ${isMine ? "player" : "boss"}">⛪ 성당 (축복 · 바르칸)</div>
         </div>
       `;
@@ -7805,7 +7805,7 @@ export function initMyWorld() {
       playTone,
       distMeters,
       getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
-      getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
+      getPlayerAnimUrl: (anim, tick) => getPlayerClassSpriteUrl(anim, tick), // v0.491: 필드와 동일한 직업 스프라이트
       onWarpToGate: (lat, lng, lookLat, lookLng) => {
         try {
           const ms = ensureMissionState();
@@ -7869,7 +7869,7 @@ export function initMyWorld() {
       playTone,
       distMeters,
       getPlayerSpriteUrl: () => getPlayerPortraitUrl(state.player),
-      getPlayerAnimUrl: (anim, tick) => getMapFrameUrl(state.player, anim, tick),
+      getPlayerAnimUrl: (anim, tick) => getPlayerClassSpriteUrl(anim, tick), // v0.491: 필드와 동일한 직업 스프라이트
       onWarpToGate: (lat, lng, lookLat, lookLng) => {
         try {
           const ms = ensureMissionState();
@@ -8181,6 +8181,7 @@ export function initMyWorld() {
     window.__mwIsStormGiant3dActive = () => Boolean(model3dApi?.isStormGiant3dActive?.());
     window.__mwIsLavaMonster3dActive = () => Boolean(model3dApi?.isLavaMonster3dActive?.());
     window.__mwIsLightMonster3dActive = () => Boolean(model3dApi?.isLightMonster3dActive?.());
+    window.__mwIsCathedral3dActive = () => Boolean(model3dApi?.isCathedral3dActive?.());
     window.__mwIsAlkonost3dActive = () => Boolean(model3dApi?.isAlkonost3dActive?.());
     window.__mwIsGnoll3dActive = () => Boolean(model3dApi?.isGnoll3dActive?.());
     // 💣 대포 발사 통합 (v0.482): 3D 선체 반동 + HD 포격 연출(포구 섬광·포연·포물선 포탄·물기둥) + 포성/착탄음

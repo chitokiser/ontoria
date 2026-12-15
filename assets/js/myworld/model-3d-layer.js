@@ -18,6 +18,7 @@ const OGRE_LORD_GLB_URL = "/assets/models/myworld/ogre_lord/ogre_lord.glb?v=0.46
 const CHIMERA_GLB_URL = "/assets/models/myworld/chimera/chimera.glb?v=0.470";
 const STORM_GIANT_GLB_URL = "/assets/models/myworld/storm_giant/storm_giant.glb?v=0.471";
 const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
+const CATHEDRAL_GLB_URL = "/assets/models/myworld/cathedral/cathedral.glb?v=0.489";
 const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.474";
 const LAVA_MONSTER_GLB_URL = "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475";
 const LIGHT_MONSTER_GLB_URL = "/assets/models/myworld/light_monster/light_monster.glb?v=0.477";
@@ -139,6 +140,11 @@ export function initModel3dLayer(ctx) {
   let alkNormOffset = null;
   let alkReady = false;
   const alkGroups = new Map();        // monId -> entry (T14 폭풍발톱 알코노스트 · Alkonost Claw 비행 골격 애니메이션)
+  let cathedralSourceScene = null;
+  let cathedralNormScale = 1;
+  let cathedralNormOffset = null;
+  let cathedralReady = false;
+  const cathedralGroups = new Map();  // structId -> entry (⛪ 성당 · Stiftskirche St. Gallen 3D)
   const jellyGroups = new Map();      // mobId -> entry (심연 해파리 · Stalked Jellyfish 2/3 이상 수면 아래 잠수)
   const gnollGroups = new Map();      // monId -> entry (T3 놀 추적자 · knight strangled 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
@@ -576,6 +582,24 @@ export function initModel3dLayer(ctx) {
         document.querySelectorAll(".ov-alkonost3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] alkonost_claw.glb load failed:", e));
+
+      // 13c) ⛪ 성당 (Stiftskirche St. Gallen by ishan.bs2015 · CC-BY-4.0 · 264KB · 쌍둥이 탑 바로크 수도원 성당)
+      loader.load(CATHEDRAL_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.0 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        cathedralNormScale = sc;
+        cathedralNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.3, -center.z * sc);
+        cathedralSourceScene = root;
+        cathedralReady = true;
+        document.querySelectorAll(".ov-cathedral3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] cathedral.glb load failed:", e));
 
       // 14) 🪼 심연 해파리 (Stalked Jellyfish Stauromedusae by n- · CC-BY-4.0 · 244KB · 50채널 유영 + 2/3 이상 수면 잠수)
       loader.load(ABYSS_JELLY_GLB_URL, (gltf) => {
@@ -2569,6 +2593,82 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.9b) ⛪ 성당 3D (Stiftskirche St. Gallen) — 쌍둥이 탑 정면이 화면을 향하게 고정 · 황금 성소 후광 링 + 떠오르는 빛 입자
+    if (cathedralReady && cathedralSourceScene && map) {
+      const activeCathIds = new Set();
+      const blessOn = Date.now() < Number(state.player?.cathedralBlessingUntil || 0);
+      for (const s of (state.structures || [])) {
+        if (!s || s.type !== "CATHEDRAL" || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+        const sid = s.id || `cath_${s.lat}_${s.lng}`;
+        activeCathIds.add(sid);
+        let ent = cathedralGroups.get(sid);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.5;
+          const spinner = new THREE.Group();
+          const model = cathedralSourceScene.clone(true);
+          model.scale.setScalar(cathedralNormScale);
+          model.position.copy(cathedralNormOffset);
+          model.rotation.y = Math.PI; // 쌍둥이 탑 파사드가 화면(남쪽)을 향하도록
+          model.traverse((obj) => { if (obj.isMesh) obj.frustumCulled = false; });
+          spinner.add(model);
+
+          const halo = new THREE.Mesh(
+            new THREE.RingGeometry(0.46, 0.6, 48),
+            new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+          );
+          halo.rotation.x = -Math.PI / 2;
+          halo.position.y = -0.29;
+
+          const moteCount = 16;
+          const motePos = new Float32Array(moteCount * 3);
+          const moteSeed = new Float32Array(moteCount * 2);
+          for (let i = 0; i < moteCount; i++) { moteSeed[i * 2] = Math.random() * Math.PI * 2; moteSeed[i * 2 + 1] = Math.random(); }
+          const moteGeo = new THREE.BufferGeometry();
+          moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+          const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff3c4, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+          motes.userData = { moteSeed, moteCount };
+          motes.frustumCulled = false;
+
+          tilt.add(spinner, halo, motes);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, halo, motes };
+          cathedralGroups.set(sid, ent);
+        }
+        const pt = map.latLngToContainerPoint([s.lat, s.lng]);
+        if (!pt || pt.x < -160 || pt.y < -160 || pt.x > w + 160 || pt.y > h + 160) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+        const px = Math.max(58, Math.min(112, 80 * Math.pow(1.1, zoom - 15)));
+        ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 4, 8);
+        ent.holder.scale.setScalar(px);
+        const pulse = 0.5 + 0.5 * Math.sin(nowSec * 1.6);
+        ent.halo.material.opacity = (blessOn ? 0.55 : 0.28) + pulse * 0.18;
+        ent.halo.scale.setScalar(1 + pulse * 0.06);
+        const { moteSeed, moteCount } = ent.motes.userData;
+        const mp = ent.motes.geometry.attributes.position;
+        for (let i = 0; i < moteCount; i++) {
+          const prog = (moteSeed[i * 2 + 1] + nowSec * 0.12) % 1;
+          const a = moteSeed[i * 2] + nowSec * 0.2;
+          const r = 0.3 + 0.18 * Math.sin(i * 1.7);
+          mp.setXYZ(i, Math.cos(a) * r, -0.25 + prog * 0.95, Math.sin(a) * r);
+        }
+        mp.needsUpdate = true;
+        ent.motes.material.opacity = (blessOn ? 0.95 : 0.6) * (0.7 + 0.3 * pulse);
+      }
+      for (const [id, ent] of cathedralGroups.entries()) {
+        if (!activeCathIds.has(id)) {
+          scene.remove(ent.holder);
+          cathedralGroups.delete(id);
+        }
+      }
+    }
+
     // 4.10) 🪨 공성 투석기 (Catapult — drive_animation 바퀴 이동 + shoot_animation 투석 발사!)
     if (catapultReady && catapultSourceScene && map) {
       const activeCatIds = new Set();
@@ -3478,11 +3578,13 @@ export function initModel3dLayer(ctx) {
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
     const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll"));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
+    const hasCathedral = (state.structures || []).some((s) => s && s.type === "CATHEDRAL");
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
       || hasField3dMob
       || hasCatapult
+      || hasCathedral
       || Boolean(window.__mwGetSteamTrainState?.()?.active || window.__mwGetMainStationTrainState?.()?.active)
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
@@ -3510,6 +3612,7 @@ export function initModel3dLayer(ctx) {
     isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer),
     isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer),
     isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer),
+    isCathedral3dActive: () => Boolean(cathedralReady && cathedralSourceScene && renderer),
     isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer),
     isLavaMonster3dActive: () => Boolean(lavaReady && lavaSourceScene && renderer),
     isLightMonster3dActive: () => Boolean(lightReady && lightSourceScene && renderer),

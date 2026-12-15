@@ -1,0 +1,11 @@
+Model Information:
+* title:	Stiftskirche st gallen
+* source:	https://sketchfab.com/3d-models/stiftskirche-st-gallen-afc214b647064308b7c80e10b5f2282b
+* author:	ishan.bs2015 (https://sketchfab.com/ishan.bs2015)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Stiftskirche st gallen" (https://sketchfab.com/3d-models/stiftskirche-st-gallen-afc214b647064308b7c80e10b5f2282b) by ishan.bs2015 (https://sketchfab.com/ishan.bs2015) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

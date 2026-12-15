@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.398";
+import { createDungeon3dSprites, getDungeon3dKind } from "./dungeon-3d-sprites.js?v=0.491";
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -275,6 +276,18 @@ export function initDragonLair(ctx) {
   // Indoor runtime state (1200×675 = 16:9 방 배경 아트 비율과 1:1 일치)
   const ROOM_W = 1200;
   const ROOM_H = 675;
+
+  // 📱 v0.491 카메라: 모바일은 방 높이를 화면에 채우도록 자동 확대 + 캐릭터 추적 · 핀치/휠/버튼 확대
+  const cam = { cx: ROOM_W / 2, cy: ROOM_H / 2, userZoom: null, snap: true };
+  const ZOOM_MIN = 1, ZOOM_MAX = 3.4;
+  // 🌋 필드 3D 몬스터와 동기화된 던전 몬스터 렌더러
+  const sprites3d = createDungeon3dSprites();
+  // 🕯️ 동적 조명 & 대기 효과
+  const lightCanvas = document.createElement("canvas");
+  lightCanvas.width = ROOM_W / 2;
+  lightCanvas.height = ROOM_H / 2;
+  const ambientEmbers = [];
+  let lastDrawAt = 0;
   let currentFloor = 0; // 0 = Basecamp, 1..18 = Puzzle/Combat Floors
   let playerPos = { x: ROOM_W / 2, y: 465, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
   let monsters = [];
@@ -395,6 +408,12 @@ export function initDragonLair(ctx) {
 
         <div class="dl-egg-tray" id="dlEggTray"></div>
 
+        <div class="dl-zoom-ctrl" id="dlZoomCtrl">
+          <button type="button" id="dlZoomIn" title="확대">＋</button>
+          <button type="button" id="dlZoomOut" title="축소">－</button>
+          <button type="button" id="dlZoomAuto" title="자동 맞춤 / 방 전체 보기">⤢</button>
+        </div>
+
         <div class="dl-mobile-bar" id="dlMobileBar">
           <button type="button" class="dl-btn dl-btn-gold" id="dlMobActionBtn">🔥 결계 돌파</button>
           <button type="button" class="dl-btn" id="dlMobFloorsBtn">📋 층/미션</button>
@@ -422,6 +441,24 @@ export function initDragonLair(ctx) {
       `;
       document.body.appendChild(stage);
 
+      stage.querySelector("#dlZoomIn").addEventListener("click", () => setLairZoom(getCurrentZoom() * 1.25));
+      stage.querySelector("#dlZoomOut").addEventListener("click", () => setLairZoom(getCurrentZoom() / 1.25));
+      stage.querySelector("#dlZoomAuto").addEventListener("click", () => {
+        // 자동 맞춤 ↔ 방 전체 보기 전환
+        cam.userZoom = cam.userZoom === null ? 1 : null;
+      });
+      if (!document.getElementById("dlZoomStyle")) {
+        const zs = document.createElement("style");
+        zs.id = "dlZoomStyle";
+        zs.textContent = `
+          .dl-zoom-ctrl { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 14; display: flex; flex-direction: column; gap: 6px; }
+          .dl-zoom-ctrl button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(251,146,60,0.55); background: rgba(18,8,8,0.82);
+            color: #fed7aa; font-size: 20px; font-weight: 900; line-height: 1; box-shadow: 0 4px 12px rgba(0,0,0,0.55); cursor: pointer; }
+          .dl-zoom-ctrl button:active { transform: scale(0.94); background: rgba(124,45,18,0.9); }
+          @media (min-width: 821px) { .dl-zoom-ctrl button { width: 34px; height: 34px; font-size: 17px; } }
+        `;
+        document.head.appendChild(zs);
+      }
       stage.querySelector("#dlBtnVargas").addEventListener("click", () => openVargasModal());
       stage.querySelector("#dlBtnKain").addEventListener("click", () => openKainModal());
       stage.querySelector("#dlBtnBasecamp").addEventListener("click", () => loadFloor(0));
@@ -552,6 +589,8 @@ export function initDragonLair(ctx) {
     const meta = ROOM_META[cfg.roomKey || "z1_hall"] || ROOM_META.z1_hall;
     const spawns = meta.spawns && meta.spawns.length ? meta.spawns : [{ x: 300, y: 260 }, { x: 900, y: 260 }, { x: 295, y: 505 }, { x: 905, y: 505 }, { x: 600, y: 215 }];
     if (cfg.q3dKey && cfg.q3dKey !== "dragon_boss") getQ3dAnim(cfg.q3dKey);
+    sprites3d.preload(cfg.q3dKey);
+    sprites3d.prune(new Set());
     monsters = [];
     for (let i = 0; i < cfg.mobCount; i++) {
       const isBoss = Boolean(cfg.isFinalBoss || (cfg.isZoneBoss && i === 0));
@@ -600,6 +639,7 @@ export function initDragonLair(ctx) {
       return;
     }
     currentFloor = floorNum;
+    cam.snap = true;
     playerPos = { x: ROOM_W / 2, y: floorNum === 0 ? 455 : 555, tx: null, ty: null, targetMobId: null, facing: 1, anim: "idle", attackUntil: 0, hurtUntil: 0 };
     document.getElementById("dlSidePanel")?.classList.remove("open");
     monsters = [];
@@ -1187,7 +1227,7 @@ export function initDragonLair(ctx) {
     if (mpCost > 0) state.player.mp = Math.max(0, (state.player.mp || 0) - mpCost);
     skillCooldowns[skillId] = now + cd;
     playerPos.anim = "attack";
-    playerPos.attackUntil = now + 380;
+    playerPos.attackUntil = now + 420; // 필드와 동일 공격 모션 길이
 
     const sLv = Math.max(1, Math.min(12, Math.floor(Number(state.player?.skillLevels?.[skillId] || 1))));
     const sScale = Number((1 + (sLv - 6) * 0.1).toFixed(2));
@@ -1221,27 +1261,43 @@ export function initDragonLair(ctx) {
 
   // ---------- 11. Canvas Input & Render Loop (모바일·PC 균일 비율 뷰포트) ----------
   function getViewportTransform(canvas) {
-    const w = canvas.width || window.innerWidth;
-    const h = canvas.height || window.innerHeight;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
     const isMobile = w <= 820;
-    const padTop = isMobile ? 128 : 66;
-    const padBottom = isMobile ? 168 : 138;
-    const padX = isMobile ? 6 : 16;
+    const padTop = isMobile ? 112 : 66;
+    const padBottom = isMobile ? 150 : 138;
+    const padX = isMobile ? 0 : 16;
     const availW = Math.max(200, w - padX * 2);
     const availH = Math.max(180, h - padTop - padBottom);
-    const scale = Math.min(availW / ROOM_W, availH / ROOM_H);
-    const offsetX = (w - ROOM_W * scale) * 0.5;
-    const offsetY = padTop + (availH - ROOM_H * scale) * 0.5;
-    return { scale, offsetX, offsetY, isMobile };
+    const fit = Math.min(availW / ROOM_W, availH / ROOM_H);
+    // 모바일 세로 화면: 방 높이가 화면 높이를 채우도록 자동 확대 (가로로 긴 방은 캐릭터를 따라 스크롤)
+    const autoZoom = isMobile ? Math.max(1, Math.min(2.8, (availH / ROOM_H) / fit * 0.96)) : 1;
+    const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.userZoom ?? autoZoom));
+    const scale = fit * zoom;
+    const viewW = availW / scale, viewH = availH / scale;
+    let cx = cam.cx, cy = cam.cy;
+    cx = viewW >= ROOM_W ? ROOM_W / 2 : Math.max(viewW / 2, Math.min(ROOM_W - viewW / 2, cx));
+    cy = viewH >= ROOM_H ? ROOM_H / 2 : Math.max(viewH / 2, Math.min(ROOM_H - viewH / 2, cy));
+    const offsetX = padX + availW / 2 - cx * scale;
+    const offsetY = padTop + availH / 2 - cy * scale;
+    return { scale, offsetX, offsetY, isMobile, zoom, autoZoom };
+  }
+
+  function setLairZoom(z) {
+    cam.userZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+  }
+  function getCurrentZoom() {
+    const c = document.getElementById("dragonLairCanvas");
+    return c ? getViewportTransform(c).zoom : 1;
   }
 
   function bindCanvasEvents(canvas) {
-    canvas.addEventListener("pointerdown", (e) => {
+    const handleTap = (e) => {
       if (mode !== "tower_interior") return;
       document.getElementById("dlSidePanel")?.classList.remove("open");
       const rect = canvas.getBoundingClientRect();
-      const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
-      const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
       const vp = getViewportTransform(canvas);
       const sx = (px - vp.offsetX) / vp.scale;
       const sy = (py - vp.offsetY) / vp.scale;
@@ -1288,7 +1344,48 @@ export function initDragonLair(ctx) {
       clampToStoneFloor(dest, getActiveRoomKey());
       playerPos.tx = dest.x;
       playerPos.ty = dest.y;
+    };
+
+    // 탭(이동·공격·상호작용) vs 두 손가락 핀치 확대 구분
+    const ptrs = new Map();
+    let pinch = null;
+    let pinchedThisGesture = false;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (mode !== "tower_interior") return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (e.pointerType === "mouse") { handleTap(e); ptrs.delete(e.pointerId); return; }
+      if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()];
+        pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: getCurrentZoom() };
+        pinchedThisGesture = true;
+      }
     });
+    canvas.addEventListener("pointermove", (e) => {
+      const p = ptrs.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      if (pinch && ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()];
+        setLairZoom(pinch.z0 * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0));
+      }
+    });
+    const endPtr = (e) => {
+      const p = ptrs.get(e.pointerId);
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinch = null;
+      if (!p) return;
+      const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
+      if (!pinchedThisGesture && moved < 14 && e.type === "pointerup") handleTap(e);
+      if (ptrs.size === 0) pinchedThisGesture = false;
+    };
+    canvas.addEventListener("pointerup", endPtr);
+    canvas.addEventListener("pointercancel", endPtr);
+    canvas.addEventListener("wheel", (e) => {
+      if (mode !== "tower_interior") return;
+      e.preventDefault();
+      setLairZoom(getCurrentZoom() * Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
 
     window.addEventListener("keydown", (e) => {
       if (mode !== "tower_interior") return;
@@ -1362,6 +1459,11 @@ export function initDragonLair(ctx) {
     }
   }
 
+  // 필드와 동일: 평소엔 걷기, 초록 물약(질주) 버프 중엔 달리기
+  function moveAnimName() {
+    return Date.now() < Number(state.player?.greenBuffUntil || 0) ? "run" : "walk";
+  }
+
   function update(dt, now) {
     tickCount++;
     const speed = 265;
@@ -1378,7 +1480,7 @@ export function initDragonLair(ctx) {
       playerPos.y += (dy / len) * speed * dt;
       playerPos.tx = null; playerPos.ty = null; playerPos.targetMobId = null;
       if (dx !== 0) playerPos.facing = dx > 0 ? 1 : -1;
-      if (now > playerPos.attackUntil) playerPos.anim = "run";
+      if (now > playerPos.attackUntil) playerPos.anim = moveAnimName();
     } else if (playerPos.targetMobId) {
       const tm = monsters.find((m) => m.id === playerPos.targetMobId && !m.dead);
       if (!tm) {
@@ -1396,7 +1498,7 @@ export function initDragonLair(ctx) {
           playerPos.x += (mx / dist) * speed * dt;
           playerPos.y += (my / dist) * speed * dt;
           if (Math.abs(mx) > 2) playerPos.facing = mx > 0 ? 1 : -1;
-          if (now > playerPos.attackUntil) playerPos.anim = "run";
+          if (now > playerPos.attackUntil) playerPos.anim = moveAnimName();
         }
       }
     } else if (playerPos.tx !== null && playerPos.ty !== null) {
@@ -1410,7 +1512,7 @@ export function initDragonLair(ctx) {
         playerPos.x += (mx / dist) * speed * dt;
         playerPos.y += (my / dist) * speed * dt;
         if (Math.abs(mx) > 2) playerPos.facing = mx > 0 ? 1 : -1;
-        if (now > playerPos.attackUntil) playerPos.anim = "run";
+        if (now > playerPos.attackUntil) playerPos.anim = moveAnimName();
       }
     } else if (now > playerPos.attackUntil) {
       playerPos.anim = "idle";
@@ -1438,7 +1540,8 @@ export function initDragonLair(ctx) {
           m.atkAnimUntil = now + 520;
           const dmg = Math.max(5, Math.round(m.atk - (st.def || 0) * 0.4));
           state.player.hp = Math.max(1, (state.player.hp || 100) - dmg);
-          playerPos.hurtUntil = now + 260;
+          playerPos.hurtUntil = now + 280;
+          if (now > playerPos.attackUntil) { playerPos.anim = "hit"; playerPos.attackUntil = now + 280; } // 필드와 동일 피격 모션
           addFloat(playerPos.x, playerPos.y - 36, `-${dmg}`, "#f87171");
           if (state.player.hp <= 1) {
             state.player.hp = Math.round((st.maxHp || 1000) * 0.6);
@@ -1555,12 +1658,25 @@ export function initDragonLair(ctx) {
   function draw(now) {
     const canvas = document.getElementById("dragonLairCanvas");
     if (!canvas) return;
-    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+    // 고해상도 화면 선명하게 (DPR) — 좌표계는 CSS 픽셀 유지
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = window.innerWidth, cssH = window.innerHeight;
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
     }
     const g = canvas.getContext("2d");
-    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, cssW, cssH);
+    const frameDt = lastDrawAt ? Math.min(0.05, (now - lastDrawAt) / 1000) : 0.016;
+    lastDrawAt = now;
+    // 카메라가 캐릭터를 부드럽게 따라감
+    if (cam.snap) { cam.cx = playerPos.x; cam.cy = playerPos.y; cam.snap = false; }
+    else {
+      const k = Math.min(1, frameDt * 5);
+      cam.cx += (playerPos.x - cam.cx) * k;
+      cam.cy += (playerPos.y - 40 - cam.cy) * k;
+    }
     const vp = getViewportTransform(canvas);
     g.save();
     g.translate(vp.offsetX, vp.offsetY);
@@ -1637,6 +1753,9 @@ export function initDragonLair(ctx) {
     }
     g.restore();
 
+    // 3.5 🕯️ 동적 조명: 캐릭터 횃불·용암·수정·용암폭포만 밝고 나머지는 어둠 + 용암 열기 일렁임
+    drawLairLighting(g, now, rMeta, cfg);
+
     // 4. Interactive Room Markers & Basecamp NPCs
     if (currentFloor === 0) {
       const pulse = 0.55 + 0.45 * Math.sin(now * 0.004);
@@ -1683,6 +1802,18 @@ export function initDragonLair(ctx) {
       if (m.dead && deathElapsed > 900) continue;
 
       const sz = m.isBoss ? 128 : 88;
+      const kind3d = getDungeon3dKind(m.q3dKey);
+      // 용암 몬스터 발밑 용암빛
+      if (!m.dead && kind3d) {
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        const ug = g.createRadialGradient(m.x, m.y + sz * 0.36, 2, m.x, m.y + sz * 0.36, sz * 0.7);
+        ug.addColorStop(0, `rgba(255, 140, 40, ${0.45 + 0.15 * Math.sin(now * 0.005 + m.x)})`);
+        ug.addColorStop(1, "rgba(255, 80, 20, 0)");
+        g.fillStyle = ug;
+        g.beginPath(); g.ellipse(m.x, m.y + sz * 0.36, sz * 0.7, sz * 0.26, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
       // Ground shadow
       if (!m.dead) {
         g.save();
@@ -1718,10 +1849,18 @@ export function initDragonLair(ctx) {
           }
         }
       }
+      // 🌋 필드와 같은 3D 용암 유령 모델 (준비 전이면 기존 2D 스프라이트)
+      let fr3d = null;
+      if (kind3d) {
+        fr3d = sprites3d.frame(m.id, kind3d, now < m.atkAnimUntil ? "attack" : (m.moving ? "walk" : "idle"), now);
+      }
       if (m.hitFlash > 0 && !m.dead) g.filter = "brightness(2.1) saturate(1.8)";
       else if (!m.dead && m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(249,115,22,0.85))";
 
-      if (fr?.complete && fr.naturalWidth > 0) {
+      if (fr3d) {
+        const D = sz * 1.8;
+        g.drawImage(fr3d, -D / 2, sz * 0.36 - D * 0.81, D, D);
+      } else if (fr?.complete && fr.naturalWidth > 0) {
         g.drawImage(fr, -sz / 2, -sz / 2, sz, sz);
       } else {
         const sp = m.spriteUrl ? loadImg(m.spriteUrl) : null;
@@ -1749,12 +1888,20 @@ export function initDragonLair(ctx) {
     g.restore();
 
     g.save();
-    const pUrl = (typeof getPlayerAnimUrl === "function" ? getPlayerAnimUrl(playerPos.anim, Math.floor(tickCount / 6)) : null)
+    // 필드와 동일: 90ms 프레임 틱 · 같은 직업 스프라이트 함수
+    const pUrl = (typeof getPlayerAnimUrl === "function" ? getPlayerAnimUrl(playerPos.anim, Math.floor(now / 90)) : null)
       || (typeof getPlayerSpriteUrl === "function" ? getPlayerSpriteUrl() : null);
     const pImg = pUrl ? loadImg(pUrl) : null;
     if (now < playerPos.hurtUntil) g.filter = "brightness(1.8) sepia(1) hue-rotate(-50deg)";
     g.translate(playerPos.x, playerPos.y);
     g.scale(playerPos.facing, 1);
+    if (playerPos.anim === "idle") {
+      // 필드의 대기 숨쉬기(alive-breathe)와 같은 미세한 상하 호흡
+      const br = 1 + Math.sin(now * 0.0042) * 0.022;
+      g.translate(0, 32);
+      g.scale(1 / Math.sqrt(br), br);
+      g.translate(0, -32);
+    }
     if (pImg?.complete && pImg.naturalWidth > 0) {
       g.drawImage(pImg, -38, -44, 76, 76);
     } else {
@@ -1813,11 +1960,100 @@ export function initDragonLair(ctx) {
       g.fillText(fireworkBanner.text, 0, 0);
       g.restore();
     }
+    drawAmbientEmbers(g, now, frameDt, cfg);
     for (const ft of floatTexts) {
       g.globalAlpha = Math.max(0, ft.life);
       drawLabel(g, ft.x, ft.y, ft.text, ft.color);
     }
     g.globalAlpha = 1;
+    g.restore();
+  }
+
+  // 🕯️ 동적 조명 (반해상도 라이트맵: 어둠을 깔고 광원 자리만 지움)
+  function drawLairLighting(g, now, rMeta, cfg) {
+    const lc = lightCanvas;
+    const lg = lc.getContext("2d");
+    const k = 0.5;
+    const zone = cfg?.zone || 0;
+    const dark = [0.26, 0.42, 0.5, 0.58][zone] ?? 0.45;
+    lg.globalCompositeOperation = "source-over";
+    lg.clearRect(0, 0, lc.width, lc.height);
+    lg.fillStyle = `rgba(14, 5, 3, ${dark})`;
+    lg.fillRect(0, 0, lc.width, lc.height);
+    lg.globalCompositeOperation = "destination-out";
+    const hole = (x, y, r, a) => {
+      const gr = lg.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`);
+      gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.6})`);
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      lg.fillStyle = gr;
+      lg.beginPath(); lg.arc(x * k, y * k, r * k, 0, Math.PI * 2); lg.fill();
+    };
+    const flick = 0.93 + 0.07 * Math.sin(now * 0.013) * Math.sin(now * 0.0071);
+    hole(playerPos.x, playerPos.y - 10, 255 * flick, 1);
+    for (const pl of rMeta.pools || []) hole(pl.x, pl.y, Math.max(pl.rx, pl.ry) * 2.2 + 50, 0.9);
+    for (const cr of rMeta.crystals || []) hole(cr.x, cr.y, cr.r * 4 + 20, 0.75);
+    for (const f of rMeta.falls || []) hole(f.x, (f.y1 + f.y2) / 2, 95, 0.75);
+    for (const m of monsters) if (!m.dead && getDungeon3dKind(m.q3dKey)) hole(m.x, m.y, 120, 0.65);
+    if (currentFloor > 0) hole(ROOM_W / 2, 360, 140 + 10 * Math.sin(now * 0.002), 0.55);
+    else { hole(185, 345, 150, 0.7); hole(1015, 345, 150, 0.7); hole(ROOM_W / 2, 140, 150, 0.6); }
+    g.drawImage(lc, 0, 0, ROOM_W, ROOM_H);
+
+    // 용암 위 열기 일렁임 (얇은 빛의 물결)
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < (rMeta.pools || []).length; i++) {
+      const pl = rMeta.pools[i];
+      for (let j = 0; j < 3; j++) {
+        const yy = pl.y - pl.ry - 8 - j * 12 - ((now * 0.02 + j * 9 + i * 5) % 30);
+        const a = 0.09 * (1 - j / 3);
+        g.strokeStyle = `rgba(255, 190, 110, ${a})`;
+        g.lineWidth = 2;
+        g.beginPath();
+        for (let x = -pl.rx; x <= pl.rx; x += 6) {
+          const y = yy + Math.sin((x + now * 0.09 + j * 40) * 0.08) * 2.4;
+          if (x === -pl.rx) g.moveTo(pl.x + x, y); else g.lineTo(pl.x + x, y);
+        }
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  // 🔥 떠오르는 불티와 재 (구역이 깊을수록 많이)
+  function drawAmbientEmbers(g, now, dt, cfg) {
+    const target = [26, 40, 60, 90][cfg?.zone || 0] ?? 40;
+    while (ambientEmbers.length < target) {
+      const hot = Math.random() < 0.7;
+      ambientEmbers.push({
+        x: Math.random() * ROOM_W, y: ROOM_H + Math.random() * 60,
+        vx: (Math.random() - 0.5) * 14, vy: -(22 + Math.random() * 46),
+        sz: hot ? 1.2 + Math.random() * 2.2 : 1.6 + Math.random() * 2.6,
+        hot, life: 0, max: 5 + Math.random() * 7, ph: Math.random() * 6.28
+      });
+    }
+    g.save();
+    for (let i = ambientEmbers.length - 1; i >= 0; i--) {
+      const e = ambientEmbers[i];
+      e.life += dt;
+      e.x += (e.vx + Math.sin(now * 0.0015 + e.ph) * 10) * dt;
+      e.y += e.vy * dt;
+      if (e.life > e.max || e.y < -20) { ambientEmbers.splice(i, 1); continue; }
+      const f = e.life / e.max;
+      const a = Math.min(1, e.life * 2) * (1 - f);
+      if (e.hot) {
+        g.globalCompositeOperation = "lighter";
+        const fl = 0.6 + 0.4 * Math.sin(now * 0.02 + e.ph);
+        g.fillStyle = `rgba(255, ${150 + Math.round(70 * fl)}, 60, ${a * 0.9})`;
+        g.beginPath(); g.arc(e.x, e.y, e.sz, 0, Math.PI * 2); g.fill();
+        g.fillStyle = `rgba(255, 120, 40, ${a * 0.18})`;
+        g.beginPath(); g.arc(e.x, e.y, e.sz * 3.2, 0, Math.PI * 2); g.fill();
+      } else {
+        g.globalCompositeOperation = "source-over";
+        g.fillStyle = `rgba(120, 110, 104, ${a * 0.45})`;
+        g.beginPath(); g.arc(e.x, e.y, e.sz, 0, Math.PI * 2); g.fill();
+      }
+    }
     g.restore();
   }
 

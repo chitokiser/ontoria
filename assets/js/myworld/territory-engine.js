@@ -925,7 +925,8 @@ export const MAX_CASTLE_LEVEL = 10;
 //  kind: "castle" | "archer" | "cannon"  →  assets/images/worldmap/levels/{kind}_lv{N}.webp
 export function getLevelBuildingImage(kind, level = 1) {
   const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
-  return `${IMG_ROOT}worldmap/levels/${kind}_lv${lv}.webp`;
+  // v0.490: T1 캐슬 이미지 교체(나무 방책 전초 요새) — 캐시 무효화용 버전
+  return `${IMG_ROOT}worldmap/levels/${kind}_lv${lv}.webp?v=0.490`;
 }
 // 레벨이 오를수록 지도 아이콘도 조금씩 커지도록 (Lv1 = 1.0 → Lv10 = maxScale)
 export function getLevelBuildingScale(level = 1, maxScale = 1.3) {
