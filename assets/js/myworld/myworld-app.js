@@ -22,7 +22,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.503";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.504";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.487";
 import { initMainStationEvent } from "./main-station-event.js?v=0.487";
@@ -4595,20 +4595,9 @@ export function initMyWorld() {
       extraMarker = L.marker([startLat, startLng], { icon: mIcon, interactive: false, zIndexOffset: 430 }).addTo(map);
       minerState = { lat: startLat, lng: startLng, flip: false, phase: "MINING", phaseUntil: Date.now() + 3000 + Math.random() * 1500 };
     } else if (s.type === "HARBOR") {
-      // 배는 반드시 100% 실제 물(강/해안) 좌표열(waterRoute) 위에서만 운항!
+      // ⛵ 항구 정박 3D 범선(model-3d-layer.js)이 물 위 정박 좌표를 쓰도록 수로 좌표만 1회 확보 (2D 왕복 이동선 제거)
       const route = Array.isArray(s.waterRoute) && s.waterRoute.length >= 2 ? s.waterRoute : null;
-      if (route) {
-        const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
-        const sIcon = L.divIcon({
-          className: "",
-          html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
-          iconSize: [88, 88],
-          iconAnchor: [44, 44]
-        });
-        extraMarker = L.marker([route[0].lat, route[0].lng], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
-        shipState = { route, idx: 0, dir: 1, lat: route[0].lat, lng: route[0].lng };
-      } else {
-        // 기존 설치된 항구에 수로 경로가 없으면 비동기로 실제 수로 좌표를 찾아 배를 물 위에 배치
+      if (!route) {
         const terr = state.territories[s.tileKey];
         if (terr?.bounds) {
           fetchTileWaterPaths(terr.bounds).then((paths) => {
@@ -4616,18 +4605,6 @@ export function initMyWorld() {
             if (match.route.length >= 2 && match.distM <= 180) {
               s.waterRoute = match.route;
               saveLocal();
-              const ent = structMarkers.get(s.id);
-              if (ent && !ent.extraMarker) {
-                const shipSrc = ASSETS.ships[Math.floor(Math.random() * ASSETS.ships.length)];
-                const sIcon = L.divIcon({
-                  className: "",
-                  html: `<div class="wm-marker"><img class="ship-img" src="${shipSrc}" alt="무역선" /></div>`,
-                  iconSize: [42, 42],
-                  iconAnchor: [21, 21]
-                });
-                ent.extraMarker = L.marker([match.route[0].lat, match.route[0].lng], { icon: sIcon, interactive: false, zIndexOffset: 435 }).addTo(map);
-                ent.shipState = { route: match.route, idx: 0, dir: 1, lat: match.route[0].lat, lng: match.route[0].lng };
-              }
             }
           });
         }
@@ -10624,27 +10601,6 @@ export function initMyWorld() {
             iconSize: [38, 44],
             iconAnchor: [19, 34]
           }));
-        }
-      } else if (s.type === "HARBOR" && entry.extraMarker && entry.shipState) {
-        // 무역선은 실제 강/해안선 수로 좌표열(waterRoute) 위에서만 100% 물에 접하여 왕복 운항!
-        const ss = entry.shipState;
-        const nextIdx = ss.idx + ss.dir;
-        if (nextIdx >= ss.route.length || nextIdx < 0) {
-          ss.dir *= -1;
-        } else {
-          const target = ss.route[nextIdx];
-          const d = distMeters(ss.lat, ss.lng, target.lat, target.lng);
-          const shipStepM = 2.8; // 부드러운 선박 운항 속도
-          if (d <= shipStepM + 2) {
-            ss.lat = target.lat;
-            ss.lng = target.lng;
-            ss.idx = nextIdx;
-          } else {
-            const ratio = shipStepM / d;
-            ss.lat += (target.lat - ss.lat) * ratio;
-            ss.lng += (target.lng - ss.lng) * ratio;
-          }
-          entry.extraMarker.setLatLng([ss.lat, ss.lng]);
         }
       } else if (isAllyCombatUnit(s.type)) {
         const isOwnUnit = (u) => {

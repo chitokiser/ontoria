@@ -130,6 +130,7 @@ export function initModel3dLayer(ctx) {
   let krakenWrapAt = 0;
   let krakenWrapUntil = 0;
   const otherShipGroups = new Map();  // uid -> THREE.Group
+  const harborShipGroups = new Map(); // harborId -> THREE.Group (항구 정박 3D 범선 · 깃발 흔들림 연출)
   const pliosaurGroups = new Map();   // mobId -> entry
   const pirateGroups = new Map();     // id -> entry
   const krakenGroups = new Map();     // id -> entry
@@ -1538,6 +1539,52 @@ export function initModel3dLayer(ctx) {
       }
       for (const [uid, g] of otherShipGroups.entries()) {
         if (!activeOthers.has(uid)) { scene.remove(g); otherShipGroups.delete(uid); }
+      }
+
+      // 1.5) ⚓ 항구 옆 정박 중인 3D 범선 (이동 없이 잔잔히 정박 + 깃발 바람에 흔들림!)
+      const activeHarbors = new Set();
+      let hIdx = 1;
+      for (const s of (state.structures || [])) {
+        if (!s || s.type !== "HARBOR" || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+        activeHarbors.add(s.id);
+        let g = harborShipGroups.get(s.id);
+        if (!g) {
+          g = makeShipHolder(true);
+          if (g.userData?.mastFlag) g.userData.mastFlag.userData.phase = hIdx * 1.1;
+          scene.add(g);
+          harborShipGroups.set(s.id, g);
+        }
+        const isMineHarbor = s.ownerId === state.userId || s.ownerId === "local_player";
+        if (isMineHarbor) {
+          syncMyShipFlag(g);
+        } else if (g.userData?.sailFront && g.userData.lastFlagKey !== "__HARBOR_TRADE__") {
+          g.userData.lastFlagKey = "__HARBOR_TRADE__";
+          const sailTex = createPlayerFlagTexture("", "⚓", true);
+          const mastTex = createPlayerFlagTexture("", "⛵", false);
+          g.userData.sailFront.material.map = sailTex; g.userData.sailFront.material.needsUpdate = true;
+          g.userData.sailBack.material.map = sailTex; g.userData.sailBack.material.needsUpdate = true;
+          g.userData.mastFlag.material.map = mastTex; g.userData.mastFlag.material.needsUpdate = true;
+          g.userData.sailFront.visible = true; g.userData.sailBack.visible = true;
+          g.userData.mastFlag.visible = true; g.userData.mastPole.visible = true;
+        }
+        if (g.userData?.mastFlag?.visible) {
+          animateClothFlag(g.userData.mastFlag, nowSec);
+        }
+        // 항구 아이콘과 겹치지 않는 정박 수면 좌표 (waterRoute[0] 우선, 없으면 항구 남동쪽 ~48m 수면)
+        let hLat = s.lat - 0.00022;
+        let hLng = s.lng + 0.00044 / Math.max(0.25, Math.cos((s.lat * Math.PI) / 180));
+        if (Array.isArray(s.waterRoute) && s.waterRoute.length >= 1 && Number.isFinite(s.waterRoute[0]?.lat)) {
+          const r0 = s.waterRoute[0];
+          const d0 = distMeters ? distMeters(s.lat, s.lng, r0.lat, r0.lng) : 45;
+          if (d0 >= 25 && d0 <= 160) { hLat = r0.lat; hLng = r0.lng; }
+        }
+        if (placeShipAtLatLng(g, hLat, hLng, Math.PI * 0.35, pxSize * 0.88, hIdx * 1.7)) {
+          anyVisible = true;
+        }
+        hIdx++;
+      }
+      for (const [hid, g] of harborShipGroups.entries()) {
+        if (!activeHarbors.has(hid)) { scene.remove(g); harborShipGroups.delete(hid); }
       }
     }
 
@@ -3733,12 +3780,14 @@ export function initModel3dLayer(ctx) {
     const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear" || m.tplKey === "light_monster" || m.tplKey === "alkonost" || m.tplKey === "gnoll" || Boolean(ICE_FIELD_3D_SPECS[m.tplKey])));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const hasCathedral = (state.structures || []).some((s) => s && s.type === "CATHEDRAL");
+    const hasHarbor = (state.structures || []).some((s) => s && s.type === "HARBOR");
     const need3d = Boolean(
       os?.hasShip
       || mobs.length > 0
       || hasField3dMob
       || hasCatapult
       || hasCathedral
+      || hasHarbor
       || Boolean(window.__mwGetSteamTrainState?.()?.active || window.__mwGetMainStationTrainState?.()?.active)
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
