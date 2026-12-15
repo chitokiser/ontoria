@@ -1584,6 +1584,9 @@ export function initModel3dLayer(ctx) {
     const zoom = map?.getZoom?.() ?? 15;
     // ⛵ 캐릭터(~50px) 비례 대형화: 범선·해적선·유령선·현상수배선·해양 거대 몬스터 스케일 기준 (~1.48x 상향)
     const pxSize = Math.max(92, Math.min(186, 142 * Math.pow(1.12, zoom - 15)));
+    // v0.514: 건물·시설(항구 정박선·성당 등)은 2D 건물과 같이 지도와 완전 동기화 (줌 17 기준 2^(z-17))
+    const mapSync = Math.max(0.0625, Math.min(4, Math.pow(2, zoom - 17)));
+    const pxSize17 = Math.max(92, Math.min(186, 142 * Math.pow(1.12, 2)));
     let anyVisible = false;
 
     const shipPt = (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng))
@@ -1698,7 +1701,7 @@ export function initModel3dLayer(ctx) {
           const d0 = distMeters ? distMeters(s.lat, s.lng, r0.lat, r0.lng) : 45;
           if (d0 >= 25 && d0 <= 160) { hLat = r0.lat; hLng = r0.lng; }
         }
-        if (placeShipAtLatLng(g, hLat, hLng, Math.PI * 0.35, pxSize * 0.88, hIdx * 1.7)) {
+        if (placeShipAtLatLng(g, hLat, hLng, Math.PI * 0.35, pxSize17 * 0.88 * mapSync, hIdx * 1.7)) {
           anyVisible = true;
         }
         hIdx++;
@@ -2825,7 +2828,7 @@ export function initModel3dLayer(ctx) {
         }
         ent.holder.visible = true;
         anyVisible = true;
-        const px = Math.max(58, Math.min(112, 80 * Math.pow(1.1, zoom - 15)));
+        const px = 80 * Math.pow(1.1, 2) * mapSync; // 줌 17 크기 기준 지도 동기화
         ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 4, 8);
         ent.holder.scale.setScalar(px);
         const pulse = 0.5 + 0.5 * Math.sin(nowSec * 1.6);
@@ -3077,7 +3080,10 @@ export function initModel3dLayer(ctx) {
           let pxPerM = 0;
           const aheadPx = ptAhead ? Math.hypot(ptAhead.x - pt.x, ptAhead.y - pt.y) : 0;
           if (aheadPx > 0.2) {
-            headingRad = Math.atan2(ptAhead.x - pt.x, ptAhead.y - pt.y);
+            // v0.515: 기울어진 시점(tilt≈0.56) 보정 — 화면 진행 방향(dx,dy)을 정확히 따르는 3D 회전각
+            //  모델 전방 (sin h, cos h) → 화면 (sin h, cos h·sin tilt) 이므로 h = atan2(dx·sin tilt, dy)
+            const tiltS = Math.sin(ent.tilt.rotation.x || 0.56);
+            headingRad = Math.atan2((ptAhead.x - pt.x) * tiltS, ptAhead.y - pt.y);
             pxPerM = aheadPx / 4;
           } else {
             headingRad = ((90 - (car.angleDeg || 0)) * Math.PI) / 180;

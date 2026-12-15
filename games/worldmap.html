@@ -693,6 +693,14 @@
     .wm-marker { position: relative; display: flex; flex-direction: column; align-items: center; }
     /* 🔍 지도 줌 연동 오브젝트 비례 축소/확대 (v0.317) */
     #realMap .leaflet-marker-pane .leaflet-marker-icon > * { scale: var(--wm-zoom-scale, 1); transform-origin: center center; transition: scale 0.14s ease-out; }
+    /* 🏰 v0.514: 건물·시설·랜드마크는 지도와 완전 동기화 (줌 17 기준 2^(z-17)) · 앵커 지점 기준 확대/축소 */
+    #realMap .leaflet-marker-pane .leaflet-marker-icon > .wm-zsync { scale: var(--wm-map-scale, 1); }
+    #realMap .leaflet-marker-pane .leaflet-marker-icon.fa-landmark-wrap > * { scale: var(--wm-map-scale, 1); transform-origin: 105px 236px; }
+    #realMap .leaflet-marker-pane .leaflet-marker-icon.dl-landmark-wrap > * { scale: var(--wm-map-scale, 1); transform-origin: 84px 188px; }
+    #realMap .leaflet-marker-pane .leaflet-marker-icon.st-station-wrap > * { scale: var(--wm-map-scale, 1); transform-origin: 55px 16px; }
+    #realMap .leaflet-marker-pane .leaflet-marker-icon.ocean-isl-wrap > * { scale: var(--wm-map-scale, 1); transform-origin: 55px 34px; }
+    #realMap .leaflet-marker-pane .leaflet-marker-icon.ti-wrap > * { scale: 1; } /* 보물섬은 실제 미터 크기로 이미 동기화 */
+    #realMap.wm-zs-far .wm-zsync .wm-name-plate, #realMap.wm-zs-far .fa-landmark-plate { display: none; }
     .wm-hp-bar { width: 44px; height: 4px; background: rgba(0,0,0,0.75); border-radius: 99px; overflow: hidden; margin-bottom: 2px; border: 1px solid rgba(255,255,255,0.2); }
     .wm-hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); }
     .wm-hp-fill.ally { background: linear-gradient(90deg, #10b981, #34d399); }
@@ -1876,7 +1884,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.512</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.515</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2425,7 +2433,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.512";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.515";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.479";
     initMyWorld();

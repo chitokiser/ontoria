@@ -3,7 +3,7 @@
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.492";
-import { initWeatherFx } from "./weather-fx.js?v=0.511";
+import { initWeatherFx } from "./weather-fx.js?v=0.513";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.511";
 import { initAutoPlay } from "./auto-play.js?v=0.486";
@@ -14,7 +14,8 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
-import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, TREASURE_ISLE } from "./treasure-isle.js?v=0.511";
+import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.515";
+import { initPirateCasino } from "./pirate-casino.js?v=0.515";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -23,7 +24,7 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.507";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.512";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.514";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.512";
 import { initMainStationEvent } from "./main-station-event.js?v=0.512";
@@ -538,6 +539,12 @@ export function initMyWorld() {
       : Math.min(1.55, 1 + (z - 15) * 0.18);
     const el = map.getContainer?.();
     if (el) el.style.setProperty("--wm-zoom-scale", s.toFixed(3));
+    // v0.514: 건물·시설·랜드마크는 지도와 완전 동기화 (줌 17에서 원래 크기, 한 단계마다 2배)
+    const ms = Math.max(0.0625, Math.min(4, Math.pow(2, z - 17)));
+    if (el) {
+      el.style.setProperty("--wm-map-scale", ms.toFixed(4));
+      el.classList.toggle("wm-zs-far", ms < 0.36); // 너무 작아지면 건물 이름표 숨김
+    }
   };
   map.on("zoom", updateMapZoomScale);
   map.on("zoomend", updateMapZoomScale);
@@ -3810,7 +3817,7 @@ export function initMyWorld() {
     }
     let castleMarker = null;
     if (!(terr.terrainType === "SEA" && !terr.ownerId)) {
-      const castleIcon = L.divIcon({ className: "", html: castleHtml, iconSize: [104, 114], iconAnchor: [52, 68] });
+      const castleIcon = L.divIcon({ className: "", html: `<div class="wm-zsync" style="transform-origin:52px 68px;">${castleHtml}</div>`, iconSize: [104, 114], iconAnchor: [52, 68] });
       castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
       castleMarker.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
@@ -4545,7 +4552,9 @@ export function initMyWorld() {
       `;
     }
 
-    const icon = L.divIcon({ className: "", html, iconSize: size, iconAnchor: [size[0] / 2, size[1] - 8] });
+    // v0.514: 경비병·공성병기(이동 유닛) 외 건물·시설은 지도 줌과 완전 동기화 (앵커 기준으로 확대·축소)
+    const zsHtml = isAllyCombatUnit(s.type) ? html : `<div class="wm-zsync" style="transform-origin:${size[0] / 2}px ${size[1] - 8}px;">${html}</div>`;
+    const icon = L.divIcon({ className: "", html: zsHtml, iconSize: size, iconAnchor: [size[0] / 2, size[1] - 8] });
 
     const markerPos = s.type === "NIGHTCLUB" ? [s.lat + (104 / 111320) * 0.96, s.lng] : [s.lat, s.lng];
     if (existing) {
@@ -7759,6 +7768,23 @@ export function initMyWorld() {
   // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · v0.368 필드 완전 동기화)
   // 🏴‍☠️ 제주도 ↔ 대마도 사이 해골 보물섬 랜드마크 (v0.509)
   try { initTreasureIsle({ map, L, showBanner, distMeters, state }); } catch (e) { console.warn("[treasure-isle] init failed:", e); }
+  // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
+  try {
+    initPirateCasino({
+      state, map, L, showBanner, notifyError, SFX, playTone, distMeters,
+      getSupabase: () => supabase,
+      getCaveLatLng: getTreasureIsleCaveLatLng,
+      flushGpDeltaToDb: (force) => flushGpDeltaToDb(force),
+      onGoldSynced: (gold) => {
+        state.gpBalance = gold;
+        state.gpJournal = [];
+        state.pendingGpDelta = 0;
+        try { saveGpJournalToStorage(); } catch (_) {}
+        updateHUD?.();
+        saveLocal?.();
+      }
+    });
+  } catch (e) { console.warn("[pirate-casino] init failed:", e); }
   var frozenAbyssApi = null;
   try {
     frozenAbyssApi = initFrozenAbyss({
@@ -13615,7 +13641,20 @@ export function initMyWorld() {
     const adminGrantBtn = $("adminGrantTestGoldBtn");
     if (adminGrantBtn && state.isAdmin) {
       adminGrantBtn.onclick = async () => {
-        creditGp(10000000, "admin_test_grant", "관리자 테스트용 골드 지급");
+        // v0.515: 골드는 서버에서 직접 가산 (일반 저장은 1회 +5,000·하루 +50,000 상한이라 화면에서만 늘리면 재접속 시 사라짐)
+        if (state.authenticated && supabase) {
+          await flushGpDeltaToDb(true); // 지금까지의 잔액 먼저 저장
+          const { data: gr, error: ge } = await supabase.rpc("myworld_admin_grant_gold", { p_amount: 10000000, p_reason: "admin_test_grant" });
+          if (ge || !gr?.ok) {
+            return notifyError(`골드 서버 지급 실패: ${ge?.message || gr?.error || "오류"} (서버에 myworld_admin_grant_gold 함수가 필요합니다)`);
+          }
+          state.gpBalance = Number(gr.goldBalance);
+          state.gpJournal = [];
+          state.pendingGpDelta = 0;
+          try { saveGpJournalToStorage(); } catch (_) {}
+        } else {
+          creditGp(10000000, "admin_test_grant", "관리자 테스트용 골드 지급");
+        }
         if (!state.player.consumables) state.player.consumables = {};
         if (state.authenticated && supabase) {
           const { data: sr } = await supabase.rpc("myworld_admin_grant_magic_stone", { p_amount: 5000, p_reason: "admin_test_grant" });

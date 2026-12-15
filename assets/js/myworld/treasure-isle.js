@@ -47,18 +47,18 @@ export function isTreasureIsleNight() {
 export function getTreasureIsleLights() {
   const out = [];
   const c = isleToLatLng(0.48, 0.72);
-  out.push({ lat: c.lat, lng: c.lng, radiusM: 300, strength: 0.62, rgb: [255, 196, 120] });
+  out.push({ lat: c.lat, lng: c.lng, radiusM: 430, strength: 0.66, rgb: [255, 196, 120] });
   for (const [fx, fy] of BEACH_TORCHES) {
     const p = isleToLatLng(fx, fy);
-    out.push({ lat: p.lat, lng: p.lng, radiusM: 55, strength: 1, flicker: true, rgb: [255, 170, 80] });
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 135, strength: 0.6, flicker: true, rgb: [255, 170, 80] });
   }
   for (const [fx, fy] of TORCHES) {
     const p = isleToLatLng(fx, fy);
-    out.push({ lat: p.lat, lng: p.lng, radiusM: 38, strength: 0.8, flicker: true, rgb: [255, 160, 70] });
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 95, strength: 0.5, flicker: true, rgb: [255, 160, 70] });
   }
   for (const [fx, fy] of EYES) {
     const p = isleToLatLng(fx, fy);
-    out.push({ lat: p.lat, lng: p.lng, radiusM: 42, strength: 0.55, flicker: true, rgb: [74, 222, 128] });
+    out.push({ lat: p.lat, lng: p.lng, radiusM: 80, strength: 0.4, flicker: true, rgb: [74, 222, 128] });
   }
   return out;
 }
@@ -73,6 +73,8 @@ export function isTreasureIsleLand(lat, lng) {
   if (inPoly(fx, fy, ISLE_BEACH)) return true;
   return ISLE_LAND.some((e) => ((fx - e.fx) / e.rx) ** 2 + ((fy - e.fy) / e.ry) ** 2 <= 1);
 }
+// 🕳️ 해골 아래 검은 동굴 입구 (해적 카지노 입장 지점)
+export function getTreasureIsleCaveLatLng() { return isleToLatLng(0.567, 0.335); }
 // 워프 도착 지점: 난파선 옆 모래 해변
 export function getTreasureIsleWarpPoint() { return isleToLatLng(0.44, 0.70); }
 
@@ -90,7 +92,7 @@ function injectStyle() {
   const css = document.createElement("style");
   css.textContent = `
     .ti-wrap { background: none !important; border: none !important; }
-    .ti-isle { position: relative; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
+    .ti-isle { position: relative; width: 100%; height: 100%; pointer-events: none; }
     .ti-isle img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
       filter: drop-shadow(0 10px 18px rgba(2,12,30,0.55)); user-select: none; -webkit-user-drag: none;
       animation: tiBob 7s ease-in-out infinite; }
@@ -98,8 +100,8 @@ function injectStyle() {
     .ti-isle .ti-under { position: absolute; left: -12%; top: -14%; width: 124%; height: 128%; pointer-events: none; }
     .ti-plate { position: absolute; left: 50%; bottom: -6px; transform: translate(-50%, 100%);
       white-space: nowrap; padding: 3px 10px; border-radius: 999px; font: 900 11px 'Noto Sans KR', sans-serif;
-      color: #fde68a; background: rgba(15,23,42,0.82); border: 1px solid rgba(250,204,21,0.65);
-      box-shadow: 0 0 12px rgba(250,204,21,0.35); text-shadow: 0 1px 2px #000; pointer-events: none; }
+      color: #fde68a; background: rgba(15,23,42,0.82); border: 1px solid rgba(250,204,21,0.65); cursor: pointer;
+      box-shadow: 0 0 12px rgba(250,204,21,0.35); text-shadow: 0 1px 2px #000; pointer-events: auto; }
     .ti-plate small { color: #94a3b8; font-weight: 700; margin-left: 4px; }
     @keyframes tiBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-0.6%); } }
   `;
@@ -269,11 +271,12 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     for (let i = 0; i < BEACH_TORCHES.length; i++) {
       const [x, y] = P(BEACH_TORCHES[i][0], BEACH_TORCHES[i][1]);
       const fl = 0.85 + 0.15 * Math.sin(t * 9 + i * 1.9);
-      const R = (night ? 0.085 : 0.05) * cssW * fl;
+      const R = (night ? 0.15 : 0.07) * cssW * fl;
       g.save(); g.translate(x, y); g.scale(1, 0.55);
       const pg = g.createRadialGradient(0, 0, 1, 0, 0, R);
-      pg.addColorStop(0, `rgba(255,190,110,${(night ? 0.42 : 0.16) * fl})`);
-      pg.addColorStop(0.5, `rgba(251,146,60,${(night ? 0.16 : 0.06) * fl})`);
+      pg.addColorStop(0, `rgba(255,190,110,${(night ? 0.30 : 0.12) * fl})`);
+      pg.addColorStop(0.35, `rgba(251,160,80,${(night ? 0.16 : 0.06) * fl})`);
+      pg.addColorStop(0.7, `rgba(251,146,60,${(night ? 0.05 : 0.02) * fl})`);
       pg.addColorStop(1, "rgba(251,146,60,0)");
       g.fillStyle = pg; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
       g.restore();
@@ -379,13 +382,15 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     if (!marker) return;
     marker.setIcon(buildIcon());
     bindCanvases();
+    bindPlate();
     updateVisibility();
   }
 
-  marker = L.marker([T.lat, T.lng], { icon: buildIcon(), zIndexOffset: 650, keyboard: false, riseOnHover: false }).addTo(map);
+  // 섬 그림은 클릭을 막지 않음(모래사장 클릭 = 이동) · 이름표만 클릭하면 설명
+  marker = L.marker([T.lat, T.lng], { icon: buildIcon(), zIndexOffset: 650, keyboard: false, riseOnHover: false, interactive: false }).addTo(map);
   bindCanvases();
-  marker.on("click", (e) => {
-    try { L.DomEvent.stopPropagation(e); } catch (_) {}
+  function onPlateClick(e) {
+    try { L.DomEvent.stop(e); } catch (_) {}
     let distTxt = "";
     try {
       const p = state?.pos;
@@ -395,7 +400,16 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
       }
     } catch (_) {}
     showBanner?.(`🏴‍☠️ ${T.name} — 제주도와 대마도 사이 대한해협에 숨겨진 해적들의 은신처. 해골 바위 동굴 속에 전설의 보물이 잠들어 있다는 소문이...${distTxt}`, 5200);
-  });
+  }
+  function bindPlate() {
+    const plate = marker?.getElement()?.querySelector(".ti-plate");
+    if (plate && !plate._tiBound) {
+      plate._tiBound = true;
+      plate.addEventListener("click", onPlateClick);
+      try { L.DomEvent.disableClickPropagation(plate); } catch (_) {}
+    }
+  }
+  bindPlate();
   map.on("zoomend", rebuild);
   map.on("moveend", updateVisibility);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { visible = false; updateVisibility(); } });

@@ -1,0 +1,548 @@
+// 🏴‍☠️ 해골섬 해적 카지노 (v0.515)
+//  - 입장: 해골섬 해골 아래 검은 동굴 입구(지도 표식) 클릭 → 220m 이내면 카지노 방 입장
+//  - 환전 NPC: 골드 → 칩 구매 / 칩 → 골드 환전 (1칩 = 100골드, 수수료 없음)
+//  - 3D 룰렛 테이블(Roulette Table by Dudzy · CC-BY-4.0): 휠 회전 + 공이 서버 결과 칸에 정확히 안착
+//  - 칩 잔액·결과·지급은 서버(myworld_casino_*)가 결정 — 브라우저는 연출만 담당
+
+const IMG_ROOT = "../assets/images/worldmap/casino/";
+const ROULETTE_GLB = "/assets/models/myworld/roulette_table/roulette.glb?v=0.515";
+const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
+const CHIP_RATE = 100; // 1칩 = 100골드
+const MAX_BET = 100000;
+// 휠 텍스처의 칸 순서(위에서 볼 때 시계 방향) — 유럽식
+const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const POCKET0_DEG = -19.5;          // 0번 칸 중심: -Z(화면 위)에서 시계 방향 각도
+const POCKET_STEP = 360 / 37;
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const CHIP_VALUES = [1, 5, 10, 50, 100, 500];
+const BET_LABEL = { red: "빨강", black: "검정", odd: "홀수", even: "짝수", low: "1-18", high: "19-36", d1: "1st 12", d2: "2nd 12", d3: "3rd 12", c1: "2to1", c2: "2to1", c3: "2to1" };
+
+function fmt(n) { return Math.round(Number(n) || 0).toLocaleString(); }
+function colorOf(n) { return n === 0 ? "green" : REDS.has(n) ? "red" : "black"; }
+
+let styleDone = false;
+function injectStyle() {
+  if (styleDone) return;
+  styleDone = true;
+  const css = document.createElement("style");
+  css.textContent = `
+  #pcStage { position: fixed; inset: 0; z-index: 9500; background: #050302; display: none; font-family: 'Noto Sans KR', sans-serif; color: #f8fafc; }
+  #pcStage.open { display: block; }
+  #pcRoom { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; }
+  #pcRoom .pc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) brightness(0.92); }
+  #pcRoom .pc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }
+  #pcRoom .pc-npc { position: absolute; left: 64.5%; bottom: 13%; height: 46%; cursor: pointer; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.7)); transition: filter .2s, transform .2s; transform-origin: 50% 100%; animation: pcBreath 4s ease-in-out infinite; }
+  #pcRoom .pc-npc:hover { filter: drop-shadow(0 0 16px rgba(250,204,21,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.7)); }
+  @keyframes pcBreath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
+  #pcRoom .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  #pcTable { position: absolute; left: 10%; top: 42%; width: 56%; height: 56%; cursor: pointer; }
+  #pcTop { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: linear-gradient(180deg, rgba(10,6,2,0.85), rgba(10,6,2,0)); z-index: 3; flex-wrap: wrap; }
+  #pcTop .pc-title { font-weight: 900; color: #fde68a; font-size: clamp(12px, 1.4vw, 17px); margin-right: auto; text-shadow: 0 2px 4px #000; }
+  .pc-pill { padding: 5px 10px; border-radius: 999px; background: rgba(15,23,42,0.85); border: 1px solid rgba(250,204,21,0.45); font-weight: 900; font-size: 12px; white-space: nowrap; }
+  .pc-btn { min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(250,204,21,0.6); background: linear-gradient(135deg, #78350f, #b45309); color: #fff7ed; font-weight: 900; cursor: pointer; font-size: 13px; }
+  .pc-btn.gray { background: rgba(30,41,59,0.9); border-color: #475569; color: #e2e8f0; }
+  .pc-btn.green { background: linear-gradient(135deg, #065f46, #10b981); border-color: #34d399; }
+  .pc-btn:disabled { opacity: 0.45; cursor: default; }
+  .pc-modal { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+  .pc-modal.open { display: flex; }
+  .pc-card { width: min(420px, 94vw); max-height: 92vh; overflow: auto; background: linear-gradient(160deg, #1c1208, #0b0f1a); border: 1px solid rgba(250,204,21,0.55); border-radius: 16px; padding: 14px; box-shadow: 0 0 40px rgba(0,0,0,0.7); }
+  .pc-card h3 { margin: 0 0 6px; color: #fde68a; font-size: 17px; }
+  .pc-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .pc-input { flex: 1; min-width: 90px; min-height: 38px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; padding: 0 10px; font-weight: 800; }
+  #pcBet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(980px, 100vw); z-index: 9600; display: none; background: linear-gradient(180deg, rgba(6,40,22,0.96), rgba(3,20,12,0.98)); border: 1px solid rgba(250,204,21,0.55); border-bottom: none; border-radius: 16px 16px 0 0; padding: 8px 8px 10px; box-shadow: 0 -10px 30px rgba(0,0,0,0.6); }
+  #pcBet.open { display: block; }
+  .pc-board { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr) 1.2fr; grid-template-rows: repeat(3, minmax(30px, 5.2vh)) minmax(28px, 4.6vh) minmax(28px, 4.6vh); gap: 3px; user-select: none; }
+  .pc-cell { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 900; font-size: clamp(11px, 1.5vw, 15px); cursor: pointer; border: 1px solid rgba(255,255,255,0.22); color: #fff; text-shadow: 0 1px 2px #000; }
+  .pc-cell.red { background: #b91c1c; } .pc-cell.black { background: #111827; } .pc-cell.green { background: #047857; }
+  .pc-cell.out { background: rgba(6,78,59,0.9); font-size: clamp(10px, 1.25vw, 13px); }
+  .pc-cell:hover { outline: 2px solid #fde68a; }
+  .pc-cell.win { box-shadow: 0 0 0 3px #fde047, 0 0 18px #fde047; z-index: 2; }
+  .pc-chip { position: absolute; right: -4px; top: -6px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px; background: radial-gradient(circle at 35% 30%, #fde68a, #b45309); border: 2px dashed #fff7ed; color: #1c1917; font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; text-shadow: none; z-index: 3; }
+  .pc-chips-sel { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .pc-csel { width: 40px; height: 40px; border-radius: 999px; border: 3px dashed rgba(255,255,255,0.85); font-weight: 900; font-size: 12px; cursor: pointer; color: #fff; text-shadow: 0 1px 2px #000; }
+  .pc-csel.on { box-shadow: 0 0 0 3px #fde047, 0 0 14px #fde047; transform: translateY(-2px); }
+  .pc-hist { display: flex; gap: 3px; flex-wrap: wrap; }
+  .pc-hist b { min-width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+  .pc-result { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; z-index: 4; padding: 14px 26px; border-radius: 18px; font-weight: 900; text-align: center; background: rgba(10,6,2,0.85); border: 2px solid #fde047; box-shadow: 0 0 40px rgba(250,204,21,0.5); transition: transform .35s cubic-bezier(.2,1.4,.4,1), opacity .25s; pointer-events: none; }
+  .pc-result.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  .pc-result .num { font-size: clamp(34px, 6vw, 64px); line-height: 1; }
+  @media (max-width: 640px) { .pc-board { grid-template-rows: repeat(3, 34px) 30px 30px; } .pc-cell { font-size: 11px; } .pc-csel { width: 34px; height: 34px; font-size: 11px; } }
+  `;
+  document.head.appendChild(css);
+}
+
+export function initPirateCasino(ctx) {
+  const { state, map, L, showBanner, notifyError, SFX, playTone } = ctx;
+  const sb = () => ctx.getSupabase?.();
+  let active = false;
+  let chips = 0;
+  let recent = [];
+  let bets = new Map();      // "n:17" | "red" ... -> chips
+  let lastBets = null;
+  let chipVal = 10;
+  let spinning = false;
+  // 3D
+  let THREE = null, renderer = null, scene = null, camera = null, wheel = null, ball = null, rafId = 0, three3dReady = false;
+  let wheelRot = 0;          // 라디안 (휠 로컬 z = 월드 y 회전)
+  let ballLocalDeg = null;   // 휠 기준 공 각도(시계 방향, 도) — 안착 후
+  let spinAnim = null;       // { t0, T, phi0, wTot, lamF, B, res, resolve }
+  let lastTs = 0;
+
+  injectStyle();
+
+  // ---------- DOM ----------
+  const stage = document.createElement("div");
+  stage.id = "pcStage";
+  stage.innerHTML = `
+    <div id="pcRoom">
+      <img class="pc-bg" src="${IMG_ROOT}casino_bg.webp?v=0.515" alt="" draggable="false" />
+      <canvas id="pcTable" title="룰렛 테이블 (클릭해서 배팅)"></canvas>
+      <img class="pc-npc" id="pcNpc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="환전상" draggable="false" title="환전상 (칩 구매·환전)" />
+      <div class="pc-tag" style="left:70.5%;top:41%;">🪙 환전상 · 칩 구매/환전</div>
+      <div class="pc-tag" style="left:38%;top:50%;">🎡 해적 룰렛 (클릭)</div>
+      <div class="pc-vignette"></div>
+      <div class="pc-result" id="pcResult"></div>
+    </div>
+    <div id="pcTop">
+      <span class="pc-title">🏴‍☠️ 해적 카지노 · 망자의 금고</span>
+      <span class="pc-pill">🪙 칩 <b id="pcChips">0</b></span>
+      <span class="pc-pill">💰 골드 <b id="pcGold">0</b></span>
+      <button class="pc-btn" id="pcOpenEx" type="button">🪙 환전</button>
+      <button class="pc-btn green" id="pcOpenBet" type="button">🎡 룰렛</button>
+      <button class="pc-btn gray" id="pcExit" type="button">🚪 나가기</button>
+    </div>
+    <div class="pc-modal" id="pcEx">
+      <div class="pc-card">
+        <h3>🪙 환전상 "외눈 바르톨로"</h3>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.6;">"골드를 칩으로 바꿔 주지. <b>1칩 = ${CHIP_RATE}골드</b>, 수수료는 없어. 남은 칩은 언제든 다시 골드로 바꿔 가라고."</div>
+        <div class="pc-row" style="justify-content:space-between;margin-top:8px;"><span class="pc-pill">💰 골드 <b id="pcExGold">0</b></span><span class="pc-pill">🪙 칩 <b id="pcExChips">0</b></span></div>
+        <div style="font-weight:900;color:#fde68a;margin-top:10px;">칩 구매</div>
+        <div class="pc-row">${[10, 50, 100, 500, 1000, 5000].map((n) => `<button class="pc-btn gray" type="button" data-buy="${n}">${fmt(n)}칩</button>`).join("")}</div>
+        <div class="pc-row"><input class="pc-input" id="pcBuyN" type="number" min="1" max="1000000" placeholder="칩 개수" /><button class="pc-btn" id="pcBuyBtn" type="button">구매</button></div>
+        <div style="font-size:11px;color:#94a3b8;" id="pcBuyCost">구매 비용: 0골드</div>
+        <div style="font-weight:900;color:#fde68a;margin-top:12px;">칩 → 골드 환전</div>
+        <div class="pc-row"><input class="pc-input" id="pcCashN" type="number" min="1" placeholder="칩 개수" /><button class="pc-btn" id="pcCashBtn" type="button">환전</button><button class="pc-btn green" id="pcCashAll" type="button">전부 환전</button></div>
+        <div class="pc-row" style="justify-content:flex-end;"><button class="pc-btn gray" id="pcExClose" type="button">닫기</button></div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(stage);
+
+  const betEl = document.createElement("div");
+  betEl.id = "pcBet";
+  betEl.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+      <div class="pc-chips-sel" id="pcChipSel"></div>
+      <div class="pc-hist" id="pcHist"></div>
+    </div>
+    <div class="pc-board" id="pcBoard"></div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap;">
+      <span class="pc-pill">총 배팅 🪙 <b id="pcBetTotal">0</b></span>
+      <span class="pc-pill">보유 🪙 <b id="pcBetChips">0</b></span>
+      <span style="margin-left:auto;"></span>
+      <button class="pc-btn gray" id="pcClear" type="button">지우기</button>
+      <button class="pc-btn gray" id="pcRebet" type="button">이전 배팅</button>
+      <button class="pc-btn gray" id="pcDouble" type="button">2배</button>
+      <button class="pc-btn green" id="pcSpin" type="button" style="min-width:110px;">🎡 스핀!</button>
+      <button class="pc-btn gray" id="pcBetClose" type="button">▼</button>
+    </div>
+  `;
+  document.body.appendChild(betEl);
+
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 배팅판 ----------
+  function buildBoard() {
+    const bd = $("pcBoard");
+    let html = `<div class="pc-cell green" data-bet="n:0" style="grid-column:1;grid-row:1 / span 3;">0</div>`;
+    for (let col = 0; col < 12; col++) {
+      for (let row = 0; row < 3; row++) {
+        const n = col * 3 + (3 - row);
+        html += `<div class="pc-cell ${colorOf(n)}" data-bet="n:${n}" style="grid-column:${col + 2};grid-row:${row + 1};">${n}</div>`;
+      }
+    }
+    html += `<div class="pc-cell out" data-bet="c3" style="grid-column:14;grid-row:1;">2to1</div>`;
+    html += `<div class="pc-cell out" data-bet="c2" style="grid-column:14;grid-row:2;">2to1</div>`;
+    html += `<div class="pc-cell out" data-bet="c1" style="grid-column:14;grid-row:3;">2to1</div>`;
+    html += `<div class="pc-cell out" data-bet="d1" style="grid-column:2 / span 4;grid-row:4;">1st 12</div>`;
+    html += `<div class="pc-cell out" data-bet="d2" style="grid-column:6 / span 4;grid-row:4;">2nd 12</div>`;
+    html += `<div class="pc-cell out" data-bet="d3" style="grid-column:10 / span 4;grid-row:4;">3rd 12</div>`;
+    const evens = [["low", "1-18"], ["even", "짝수"], ["red", "🔴 빨강"], ["black", "⚫ 검정"], ["odd", "홀수"], ["high", "19-36"]];
+    evens.forEach(([k, t], i) => { html += `<div class="pc-cell out" data-bet="${k}" style="grid-column:${2 + i * 2} / span 2;grid-row:5;">${t}</div>`; });
+    bd.innerHTML = html;
+    bd.querySelectorAll("[data-bet]").forEach((c) => {
+      c.addEventListener("click", () => addBet(c.dataset.bet, 1));
+      c.addEventListener("contextmenu", (e) => { e.preventDefault(); addBet(c.dataset.bet, -1); });
+    });
+    const sel = $("pcChipSel");
+    const chipColors = { 1: "#64748b", 5: "#dc2626", 10: "#2563eb", 50: "#16a34a", 100: "#111827", 500: "#7c3aed" };
+    sel.innerHTML = `<span style="font-size:11px;font-weight:900;color:#fde68a;margin-right:2px;">칩 선택</span>` + CHIP_VALUES.map((v) => `<button type="button" class="pc-csel ${v === chipVal ? "on" : ""}" data-cv="${v}" style="background:${chipColors[v]};">${v}</button>`).join("")
+      + `<span style="font-size:10.5px;color:#a7f3d0;margin-left:4px;">클릭: 놓기 · 우클릭: 빼기</span>`;
+    sel.querySelectorAll("[data-cv]").forEach((b) => b.addEventListener("click", () => {
+      chipVal = Number(b.dataset.cv);
+      sel.querySelectorAll(".pc-csel").forEach((x) => x.classList.toggle("on", x === b));
+      tone(660, 0.05);
+    }));
+  }
+  function totalBet() { let s = 0; for (const v of bets.values()) s += v; return s; }
+  function addBet(key, dir) {
+    if (spinning) return;
+    const cur = bets.get(key) || 0;
+    let next = dir > 0 ? cur + chipVal : Math.max(0, cur - chipVal);
+    if (dir > 0 && totalBet() - cur + next > Math.min(chips, MAX_BET)) {
+      return notifyError?.(chips <= 0 ? "칩이 없습니다! 환전상에게서 칩을 먼저 구매하세요." : `보유 칩(${fmt(chips)})보다 많이 걸 수 없습니다.`);
+    }
+    if (next > 0) bets.set(key, next); else bets.delete(key);
+    tone(dir > 0 ? 880 : 440, 0.04);
+    renderBets();
+  }
+  function renderBets() {
+    document.querySelectorAll("#pcBoard [data-bet]").forEach((c) => {
+      c.querySelector(".pc-chip")?.remove();
+      const v = bets.get(c.dataset.bet);
+      if (v) { const s = document.createElement("span"); s.className = "pc-chip"; s.textContent = v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v; c.appendChild(s); }
+    });
+    $("pcBetTotal").textContent = fmt(totalBet());
+    $("pcBetChips").textContent = fmt(chips);
+    $("pcSpin").disabled = spinning || totalBet() <= 0;
+  }
+  function renderHist() {
+    $("pcHist").innerHTML = recent.slice(0, 12).map((n) => `<b style="background:${n === 0 ? "#047857" : REDS.has(n) ? "#b91c1c" : "#111827"};border:1px solid rgba(255,255,255,0.25);">${n}</b>`).join("");
+  }
+  function renderTop() {
+    $("pcChips").textContent = fmt(chips);
+    $("pcGold").textContent = fmt(state.gpBalance);
+    $("pcExGold").textContent = fmt(state.gpBalance);
+    $("pcExChips").textContent = fmt(chips);
+    $("pcBetChips").textContent = fmt(chips);
+  }
+
+  // ---------- 사운드 ----------
+  function tone(f, d, type = "sine", vol = 0.06) { try { playTone?.(f, d, type, vol, 0, f); } catch (_) {} }
+  function tick() { try { playTone?.(1800 + Math.random() * 300, 0.018, "square", 0.025, 0, 1500); } catch (_) {} }
+
+  // ---------- 서버 ----------
+  function rpcErr(error, data) {
+    const code = error?.code || "";
+    if (code === "PGRST202" || /Could not find the function/i.test(error?.message || "")) return "카지노 서버 기능이 아직 설치되지 않았습니다. (관리자 서버 설정 필요)";
+    const e = data?.error || error?.message || "오류";
+    return ({
+      AUTH_REQUIRED: "로그인 후 이용할 수 있습니다.", NOT_ENOUGH_GOLD: `골드가 부족합니다. (필요 ${fmt(data?.need)}골드)`,
+      NOT_ENOUGH_CHIPS: "칩이 부족합니다.", INVALID_AMOUNT: "수량이 올바르지 않습니다.", BET_LIMIT: `1회 최대 배팅은 ${fmt(MAX_BET)}칩입니다.`,
+      TOO_FAST: "휠이 아직 돌고 있습니다. 잠시 후 다시!", PROFILE_MISSING: "캐릭터 정보가 없습니다."
+    })[e] || e;
+  }
+  async function syncGoldFromServer(gold) {
+    if (!Number.isFinite(Number(gold))) return;
+    ctx.onGoldSynced?.(Number(gold));
+    renderTop();
+  }
+  async function loadState() {
+    const c = sb();
+    if (!c || !state.authenticated) return false;
+    const { data, error } = await c.rpc("myworld_casino_state");
+    if (error || !data?.ok) { notifyError?.(rpcErr(error, data)); return false; }
+    chips = Number(data.chips || 0);
+    recent = Array.isArray(data.recent) ? data.recent.map(Number) : [];
+    await syncGoldFromServer(data.goldBalance);
+    renderTop(); renderHist(); renderBets();
+    return true;
+  }
+  async function buy(n) {
+    n = Math.floor(Number(n));
+    if (!(n >= 1)) return notifyError?.("구매할 칩 개수를 입력하세요.");
+    if (n * CHIP_RATE > Number(state.gpBalance || 0)) return notifyError?.(`골드가 부족합니다. (필요 ${fmt(n * CHIP_RATE)}골드)`);
+    const c = sb(); if (!c) return;
+    try { await ctx.flushGpDeltaToDb?.(true); } catch (_) {}
+    const { data, error } = await c.rpc("myworld_casino_buy_chips", { p_chips: n });
+    if (error || !data?.ok) { if (data?.goldBalance != null) syncGoldFromServer(data.goldBalance); return notifyError?.(rpcErr(error, data)); }
+    chips = Number(data.chips);
+    await syncGoldFromServer(data.goldBalance);
+    try { SFX?.coin?.(); } catch (_) {}
+    for (let i = 0; i < 5; i++) setTimeout(() => tone(1200 + i * 140, 0.06, "triangle", 0.05), i * 60);
+    showBanner?.(`🪙 칩 ${fmt(n)}개 구매! (-${fmt(n * CHIP_RATE)}골드)`, 2600, "ok");
+    renderTop(); renderBets();
+  }
+  async function cashout(n) {
+    const c = sb(); if (!c) return;
+    const body = n == null ? { p_chips: null } : { p_chips: Math.floor(Number(n)) };
+    if (n != null && !(body.p_chips >= 1)) return notifyError?.("환전할 칩 개수를 입력하세요.");
+    if (chips <= 0) return notifyError?.("환전할 칩이 없습니다.");
+    try { await ctx.flushGpDeltaToDb?.(true); } catch (_) {}
+    const { data, error } = await c.rpc("myworld_casino_cashout", body);
+    if (error || !data?.ok) return notifyError?.(rpcErr(error, data));
+    chips = Number(data.chips);
+    await syncGoldFromServer(data.goldBalance);
+    try { SFX?.coin?.(); } catch (_) {}
+    showBanner?.(`💰 칩 ${fmt(data.cashed)}개 → ${fmt(data.cashed * CHIP_RATE)}골드 환전 완료!`, 3000, "ok");
+    renderTop(); renderBets();
+  }
+  async function spin() {
+    if (spinning) return;
+    const total = totalBet();
+    if (total <= 0) return notifyError?.("배팅판에 칩을 먼저 올리세요.");
+    if (total > chips) return notifyError?.("칩이 부족합니다.");
+    const c = sb(); if (!c) return;
+    const payload = [...bets.entries()].map(([k, a]) => k.startsWith("n:") ? { k: "n", v: Number(k.slice(2)), a } : { k, a });
+    spinning = true; renderBets();
+    document.querySelectorAll("#pcBoard .pc-cell.win").forEach((x) => x.classList.remove("win"));
+    const { data, error } = await c.rpc("myworld_casino_spin", { p_bets: payload });
+    if (error || !data?.ok) { spinning = false; renderBets(); return notifyError?.(rpcErr(error, data)); }
+    lastBets = new Map(bets);
+    chips = Math.max(0, chips - total); renderTop();
+    const reopenBet = betEl.classList.contains("open");
+    betEl.classList.remove("open"); // 휠이 보이도록 배팅판을 잠시 내림
+    tone(220, 0.25, "triangle", 0.07);
+    await animateSpin(Number(data.result));
+    // 결과 공개
+    const res = Number(data.result);
+    recent.unshift(res); recent = recent.slice(0, 12);
+    chips = Number(data.chips);
+    const won = Number(data.payout || 0);
+    document.querySelectorAll("#pcBoard [data-bet]").forEach((cell) => {
+      const k = cell.dataset.bet;
+      if (k === `n:${res}` || (res !== 0 && betWins(k, res))) cell.classList.add("win");
+    });
+    const r = $("pcResult");
+    const col = colorOf(res);
+    r.innerHTML = `<div class="num" style="color:${col === "red" ? "#f87171" : col === "green" ? "#34d399" : "#e5e7eb"};">${res}</div>
+      <div style="font-size:14px;margin-top:4px;">${col === "red" ? "🔴 빨강" : col === "black" ? "⚫ 검정" : "🟢 제로"}${res ? ` · ${res % 2 ? "홀수" : "짝수"}` : ""}</div>
+      <div style="font-size:16px;margin-top:6px;color:${won > 0 ? "#fde047" : "#94a3b8"};">${won > 0 ? `🎉 +${fmt(won)}칩 당첨!` : `배팅 ${fmt(total)}칩 · 꽝`}</div>`;
+    r.classList.add("show");
+    setTimeout(() => r.classList.remove("show"), 3200);
+    if (won > 0) {
+      try { SFX?.coin?.(); } catch (_) {}
+      [0, 1, 2, 3, 4, 5].forEach((i) => setTimeout(() => tone(880 + i * 110, 0.09, "triangle", 0.06), i * 90));
+    } else tone(180, 0.3, "sawtooth", 0.04);
+    bets = new Map();
+    spinning = false;
+    renderTop(); renderHist(); renderBets();
+    if (reopenBet) setTimeout(() => { if (active && !spinning) betEl.classList.add("open"); }, 2600);
+  }
+  function betWins(k, res) {
+    switch (k) {
+      case "red": return REDS.has(res);
+      case "black": return !REDS.has(res);
+      case "odd": return res % 2 === 1;
+      case "even": return res % 2 === 0;
+      case "low": return res >= 1 && res <= 18;
+      case "high": return res >= 19;
+      case "d1": return res <= 12;
+      case "d2": return res >= 13 && res <= 24;
+      case "d3": return res >= 25;
+      case "c1": return res % 3 === 1;
+      case "c2": return res % 3 === 2;
+      case "c3": return res % 3 === 0;
+      default: return false;
+    }
+  }
+
+  // ---------- 3D 룰렛 ----------
+  async function init3d() {
+    if (three3dReady || THREE) return;
+    try {
+      const [three, gltfMod, dracoMod] = await Promise.all([
+        import("https://esm.sh/three@0.169.0"),
+        import("https://esm.sh/three@0.169.0/examples/jsm/loaders/GLTFLoader.js"),
+        import("https://esm.sh/three@0.169.0/examples/jsm/loaders/DRACOLoader.js")
+      ]);
+      THREE = three;
+      const canvas = $("pcTable");
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.92;
+      scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight(0xffe7c2, 0x2a1a0c, 1.5));
+      const lamp = new THREE.PointLight(0xffc46b, 260, 90, 1.6); lamp.position.set(4, 26, 6); scene.add(lamp);
+      const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(-14, 30, 22); scene.add(key);
+      camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
+      const draco = new dracoMod.DRACOLoader(); draco.setDecoderPath(DRACO_DECODER_URL);
+      const loader = new gltfMod.GLTFLoader(); loader.setDRACOLoader(draco);
+      const gltf = await loader.loadAsync(ROULETTE_GLB);
+      const root = gltf.scene;
+      root.traverse((o) => {
+        if (o.isMesh) {
+          o.frustumCulled = false;
+          if (o.material?.metalness !== undefined) o.material.metalness = Math.min(0.35, o.material.metalness);
+          if (o.material?.name === "lambert2SG" || o.name === "Object_4") wheel = o;
+        }
+      });
+      scene.add(root);
+      // 바닥 그림자
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.scale.set(25, 15, 1); sh.position.set(12, -7.8, -3.8); scene.add(sh);
+      // 공
+      ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.25, emissive: 0x222222 }));
+      scene.add(ball);
+      ballLocalDeg = POCKET0_DEG; // 처음엔 0번 칸에
+      placeBall(3.1, 1.66, ballLocalDeg - rad2deg(wheelRot));
+      camera.position.set(12, 42, 44);
+      camera.lookAt(11.5, -2.5, -4);
+      three3dReady = true;
+      resize();
+    } catch (e) {
+      console.warn("[pirate-casino] 3D 룰렛 로드 실패:", e);
+    }
+  }
+  const rad2deg = (r) => (r * 180) / Math.PI;
+  function placeBall(r, y, worldCwDeg) {
+    if (!ball) return;
+    const a = (worldCwDeg * Math.PI) / 180;
+    ball.position.set(r * Math.sin(a), y, -r * Math.cos(a));
+  }
+  function resize() {
+    if (!renderer) return;
+    const c = $("pcTable");
+    const w = c.clientWidth || 600, h = c.clientHeight || 340;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", () => { if (active) resize(); });
+
+  function animateSpin(res) {
+    return new Promise((resolve) => {
+      const idx = WHEEL_ORDER.indexOf(res);
+      const lamF = POCKET0_DEG + idx * POCKET_STEP; // 휠 기준 목표 칸 각도
+      spinAnim = { t0: performance.now(), T: 6200, phi0: wheelRot, wTot: Math.PI * 2 * (1.6 + Math.random() * 0.4), lamF, B: 360 * (5 + Math.floor(Math.random() * 2)) + Math.random() * 60, resolve, lastTickDeg: 0 };
+      if (!three3dReady) setTimeout(() => { spinAnim = null; resolve(); }, 1500);
+    });
+  }
+  const easeOutCubic = (u) => 1 - Math.pow(1 - u, 3);
+  const easeOutQuart = (u) => 1 - Math.pow(1 - u, 4);
+  function loop(ts) {
+    rafId = requestAnimationFrame(loop);
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    if (!three3dReady) return;
+    if (spinAnim) {
+      const s = spinAnim;
+      const u = Math.min(1, (ts - s.t0) / s.T);
+      wheelRot = s.phi0 + s.wTot * easeOutCubic(u);
+      // 휠 기준 공 각도: 처음엔 반대 방향으로 빠르게 → 목표 칸으로 감속 안착
+      const lam = s.lamF - s.B * (1 - easeOutQuart(u));
+      const worldDeg = lam - rad2deg(wheelRot);
+      // 바깥 트랙 → 칸으로 떨어지며 통통 튐
+      let r = 4.02, y = 1.86;
+      if (u > 0.68) {
+        const k = Math.min(1, (u - 0.68) / 0.22);
+        const bounce = u < 0.92 ? Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k) * 0.35 : 0;
+        r = 4.02 - (4.02 - 3.1) * k + bounce;
+        y = 1.86 - (1.86 - 1.66) * k + bounce * 0.4;
+      }
+      placeBall(r, y, worldDeg);
+      // 칸을 지날 때 딸깍 소리
+      const pocketPass = Math.floor(lam / POCKET_STEP);
+      if (u > 0.55 && pocketPass !== s.lastTickDeg && u < 0.97) { s.lastTickDeg = pocketPass; tick(); }
+      if (u >= 1) {
+        ballLocalDeg = s.lamF;
+        spinAnim = null;
+        s.resolve();
+      }
+    } else {
+      wheelRot += dt * 0.25; // 대기 중 천천히 회전
+      if (ballLocalDeg != null) placeBall(3.1, 1.66, ballLocalDeg - rad2deg(wheelRot));
+    }
+    if (wheel) wheel.rotation.z = wheelRot;
+    renderer.render(scene, camera);
+  }
+
+  // ---------- 열기/닫기 ----------
+  async function open() {
+    if (active) return;
+    if (!state.player?.created) return showBanner?.("캐릭터 생성 후 입장할 수 있습니다.");
+    active = true;
+    stage.classList.add("open");
+    document.body.classList.add("pc-casino-open");
+    buildBoard(); renderTop(); renderHist(); renderBets();
+    tone(330, 0.3, "triangle", 0.05);
+    showBanner?.("🏴‍☠️ 해적 카지노에 입장했습니다! 환전상에게 칩을 사서 룰렛을 즐기세요.", 3800, "ok");
+    await init3d();
+    resize();
+    if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+    await loadState();
+  }
+  function close() {
+    if (spinning) return notifyError?.("휠이 멈출 때까지 기다리세요!");
+    active = false;
+    stage.classList.remove("open");
+    betEl.classList.remove("open");
+    $("pcEx").classList.remove("open");
+    document.body.classList.remove("pc-casino-open");
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (chips > 0) showBanner?.(`🪙 남은 칩 ${fmt(chips)}개는 보관됩니다. 다음에 환전상에게서 골드로 바꿀 수 있어요.`, 3800);
+  }
+
+  // ---------- 이벤트 ----------
+  const openEx = () => { renderTop(); $("pcEx").classList.add("open"); tone(520, 0.08); };
+  $("pcNpc").addEventListener("click", openEx);
+  $("pcOpenEx").addEventListener("click", openEx);
+  $("pcExClose").addEventListener("click", () => $("pcEx").classList.remove("open"));
+  $("pcEx").addEventListener("click", (e) => { if (e.target.id === "pcEx") $("pcEx").classList.remove("open"); });
+  stage.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => buy(b.dataset.buy)));
+  $("pcBuyN").addEventListener("input", () => { $("pcBuyCost").textContent = `구매 비용: ${fmt((Number($("pcBuyN").value) || 0) * CHIP_RATE)}골드`; });
+  $("pcBuyBtn").addEventListener("click", () => buy($("pcBuyN").value));
+  $("pcCashBtn").addEventListener("click", () => cashout($("pcCashN").value));
+  $("pcCashAll").addEventListener("click", () => cashout(null));
+  const openBet = () => { betEl.classList.add("open"); renderBets(); };
+  $("pcTable").addEventListener("click", openBet);
+  $("pcOpenBet").addEventListener("click", openBet);
+  $("pcBetClose").addEventListener("click", () => betEl.classList.remove("open"));
+  $("pcExit").addEventListener("click", close);
+  $("pcClear").addEventListener("click", () => { if (!spinning) { bets = new Map(); renderBets(); } });
+  $("pcRebet").addEventListener("click", () => {
+    if (spinning || !lastBets) return;
+    let t = 0; for (const v of lastBets.values()) t += v;
+    if (t > chips) return notifyError?.("칩이 부족해 이전 배팅을 다시 걸 수 없습니다.");
+    bets = new Map(lastBets); renderBets();
+  });
+  $("pcDouble").addEventListener("click", () => {
+    if (spinning) return;
+    const t = totalBet() * 2;
+    if (t > Math.min(chips, MAX_BET)) return notifyError?.("칩이 부족합니다.");
+    for (const [k, v] of bets) bets.set(k, v * 2);
+    renderBets();
+  });
+  $("pcSpin").addEventListener("click", spin);
+  window.addEventListener("keydown", (e) => { if (active && e.key === "Escape") { if ($("pcEx").classList.contains("open")) $("pcEx").classList.remove("open"); else close(); } });
+
+  // ---------- 지도: 해골 동굴 입구 표식 ----------
+  let caveMarker = null;
+  function mountCave() {
+    const p = ctx.getCaveLatLng?.();
+    if (!map || !L || !p || caveMarker) return;
+    const icon = L.divIcon({
+      className: "pc-cave-wrap",
+      html: `<div class="pc-cave"><span class="pc-cave-ring"></span><span class="pc-cave-lbl">🕳️ 해적 카지노</span></div>`,
+      iconSize: [120, 60], iconAnchor: [60, 30]
+    });
+    caveMarker = L.marker([p.lat, p.lng], { icon, zIndexOffset: 760, keyboard: false }).addTo(map);
+    caveMarker.on("click", (e) => {
+      try { L.DomEvent.stopPropagation(e); } catch (_) {}
+      const d = ctx.distMeters?.(state.pos.lat, state.pos.lng, p.lat, p.lng) ?? 0;
+      if (!state.isAdmin && d > 220) {
+        return showBanner?.(`🕳️ 해골 아래 검은 동굴(해적 카지노) 입구까지 ${Math.round(d)}m — 섬에 상륙해 동굴 앞까지 걸어가세요! (220m 이내)`, 4200);
+      }
+      open();
+    });
+    const css = document.createElement("style");
+    css.textContent = `
+      .pc-cave-wrap { background: none !important; border: none !important; }
+      .pc-cave { position: relative; width: 120px; height: 60px; cursor: pointer; }
+      .pc-cave-ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%;
+        background: radial-gradient(ellipse, rgba(250,204,21,0.38), rgba(250,204,21,0) 70%); border: 2px solid rgba(253,224,71,0.75); animation: pcCave 1.8s ease-in-out infinite; }
+      .pc-cave-lbl { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; font: 900 11px 'Noto Sans KR', sans-serif;
+        color: #fde68a; background: rgba(15,10,4,0.85); border: 1px solid rgba(250,204,21,0.7); text-shadow: 0 1px 2px #000; }
+      @keyframes pcCave { 0%,100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.75; } 50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } }
+    `;
+    document.head.appendChild(css);
+    const vis = () => { const el = caveMarker?.getElement(); if (el) el.style.display = map.getZoom() >= 14 ? "" : "none"; };
+    map.on("zoomend", vis); vis();
+  }
+  mountCave();
+
+  return { open, close, isActive: () => active };
+}

@@ -360,16 +360,20 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
           const nPt = map.latLngToContainerPoint([lt.lat + (lt.radiusM || 40) / 111320, lt.lng]);
           const rr = Math.max(10, Math.hypot(nPt.x - cPt.x, nPt.y - cPt.y));
           if (lx + rr * 1.3 < 0 || lx - rr * 1.3 > W || ly + rr * 1.3 < 0 || ly - rr * 1.3 > H) continue;
-          const flick = lt.flicker ? 0.9 + 0.1 * Math.sin(tNow * 11 + lx * 0.03) + 0.05 * Math.sin(tNow * 23 + ly) : 1;
+          const flick = lt.flicker ? 0.94 + 0.04 * Math.sin(tNow * 7 + lx * 0.03) + 0.02 * Math.sin(tNow * 17 + ly) : 1;
           const k = Math.max(0, Math.min(1, (lt.strength ?? 1) * flick));
           visibleExtra.push({ lx, ly, rr, k, rgb: lt.rgb || [255, 180, 90] });
-          const eGrad = ctx2d.createRadialGradient(lx, ly, rr * 0.35, lx, ly, rr * 1.15);
+          // 부드러운 감쇠(가장자리 경계선 없이 서서히 어둠으로)
+          const eGrad = ctx2d.createRadialGradient(lx, ly, 0, lx, ly, rr * 1.25);
           eGrad.addColorStop(0, `rgba(0,0,0,${k})`);
-          eGrad.addColorStop(0.6, `rgba(0,0,0,${k * 0.7})`);
+          eGrad.addColorStop(0.22, `rgba(0,0,0,${k * 0.93})`);
+          eGrad.addColorStop(0.45, `rgba(0,0,0,${k * 0.68})`);
+          eGrad.addColorStop(0.68, `rgba(0,0,0,${k * 0.36})`);
+          eGrad.addColorStop(0.86, `rgba(0,0,0,${k * 0.12})`);
           eGrad.addColorStop(1, "rgba(0,0,0,0)");
           ctx2d.fillStyle = eGrad;
           ctx2d.beginPath();
-          ctx2d.arc(lx, ly, rr * 1.18, 0, Math.PI * 2);
+          ctx2d.arc(lx, ly, rr * 1.25, 0, Math.PI * 2);
           ctx2d.fill();
         } catch (_) {}
       }
@@ -379,13 +383,14 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     ctx2d.globalCompositeOperation = "source-over";
     for (const ex of visibleExtra) {
       const [r0, g0, b0] = ex.rgb;
-      const xg = ctx2d.createRadialGradient(ex.lx, ex.ly, 1, ex.lx, ex.ly, ex.rr * 0.9);
-      xg.addColorStop(0, `rgba(${r0},${g0},${b0},${0.30 * ex.k})`);
-      xg.addColorStop(0.45, `rgba(${r0},${g0},${b0},${0.12 * ex.k})`);
+      const xg = ctx2d.createRadialGradient(ex.lx, ex.ly, 0, ex.lx, ex.ly, ex.rr * 1.1);
+      xg.addColorStop(0, `rgba(${r0},${g0},${b0},${0.20 * ex.k})`);
+      xg.addColorStop(0.3, `rgba(${r0},${g0},${b0},${0.12 * ex.k})`);
+      xg.addColorStop(0.65, `rgba(${r0},${g0},${b0},${0.045 * ex.k})`);
       xg.addColorStop(1, `rgba(${r0},${g0},${b0},0)`);
       ctx2d.fillStyle = xg;
       ctx2d.beginPath();
-      ctx2d.arc(ex.lx, ex.ly, ex.rr * 0.9, 0, Math.PI * 2);
+      ctx2d.arc(ex.lx, ex.ly, ex.rr * 1.1, 0, Math.PI * 2);
       ctx2d.fill();
     }
     // 가로등 따뜻한 황금 불빛 헤일로
