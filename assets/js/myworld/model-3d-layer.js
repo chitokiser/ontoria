@@ -29,6 +29,7 @@ export function initModel3dLayer(ctx) {
   let pistosaurClips = [];
   let pistosaurNormScale = 1;
   let pistosaurNormOffset = null;
+  let pistosaurNormHeight = 0.36;
   let solusSourceScene = null;
   let solusClips = [];
   let solusNormScale = 1;
@@ -266,6 +267,7 @@ export function initModel3dLayer(ctx) {
         const center = new THREE.Vector3();
         box.getCenter(center);
         pistosaurNormScale = sc;
+        pistosaurNormHeight = Math.max(0.24, size.y * sc);
         pistosaurNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc, -center.z * sc);
         pistosaurSourceScene = root;
         pistosaurClips = gltf.animations || [];
@@ -1048,8 +1050,9 @@ export function initModel3dLayer(ctx) {
       }
       const evBoss = window.__mwGetActiveSeaEvent?.();
       if (evBoss && evBoss.id === "kraken_lord" && Number.isFinite(evBoss.lat)) {
+        const lordAggro = Boolean((evBoss.hp < evBoss.maxHp) || (nowPerf < krakenWrapUntil));
         krakenTargets.push({
-          id: "ev_kraken_lord", lat: evBoss.lat, lng: evBoss.lng, isLord: true, aggro: true,
+          id: "ev_kraken_lord", lat: evBoss.lat, lng: evBoss.lng, isLord: true, aggro: lordAggro,
           grappleAt: krakenWrapAt, grappleUntil: krakenWrapUntil, scale: 1.72
         });
       }
@@ -1111,21 +1114,30 @@ export function initModel3dLayer(ctx) {
         const mobPx = pxSize * kt.scale * (1 + wrapFrac * 0.18);
         const baseScreenY = h / 2 - curY;
 
-        const bob = Math.sin(nowSec * 2.2) * 3.5;
-        const holderY = baseScreenY - mobPx * 0.14 * (1 - ent.emerge) + wrapFrac * 16 + bob;
-        ent.holder.position.set(curX - w / 2, holderY, 14);
+        const bob = Math.sin(nowSec * 2.2) * 3.0;
+        const holderZ = 14;
+        const tiltX = 0.52 + wrapFrac * 0.22;
+        ent.holder.position.set(curX - w / 2, baseScreenY + bob, holderZ);
         ent.holder.scale.setScalar(mobPx);
         ent.spinner.rotation.y = ent.headingRad;
-        ent.tilt.rotation.x = 0.52 + wrapFrac * 0.22;
+        ent.tilt.rotation.x = tiltX;
 
-        // 수면 클리핑: 평소에는 수면 위 유영, 교전·돌진 시 전신 100% 노출!
-        const clipCutY = ent.emerge > 0.25 ? (holderY - mobPx * 2.5) : (baseScreenY - mobPx * 0.04);
-        ent.clipPlane.constant = -clipCutY;
+        // 🌊 실제 3D 수면(tilt 로컬 y=0) 기준 반잠수:
+        //  - 공격 전(emerge=0): 몸통 높이의 52%를 수면 아래로 잠기게 배치 → 정확히 상반신(반)만 수면 위로 노출!
+        //  - 교전/돌진(emerge→1): 수면 위로 완전히 솟구쳐 전신 100% 노출!
+        ent.spinner.position.y = -pistosaurNormHeight * 0.54 * (1 - ent.emerge) + wrapFrac * 0.22;
+
+        // tilt 수면 평면의 월드 법선 (0, cos(tiltX), sin(tiltX))으로 수면 아래(y<0)를 정확히 클리핑!
+        const ny = Math.cos(tiltX);
+        const nz = Math.sin(tiltX);
+        ent.clipPlane.normal.set(0, ny, nz);
+        const waterPlaneOffset = ent.emerge > 0.88 ? -mobPx * 2.0 : 0;
+        ent.clipPlane.constant = -(ny * (baseScreenY + bob + waterPlaneOffset) + nz * holderZ);
 
         const rp = 1 + Math.sin(nowSec * (kt.aggro ? 5.5 : 2.0)) * 0.16 + wrapFrac * 0.45;
         ent.rippleRing.scale.setScalar((0.75 + ent.emerge * 0.55) * rp);
-        ent.rippleRing.material.opacity = 0.30 + ent.emerge * 0.28 + wrapFrac * 0.32;
-        ent.rippleRing.position.y = 0.02;
+        ent.rippleRing.material.opacity = 0.34 + ent.emerge * 0.26 + wrapFrac * 0.32;
+        ent.rippleRing.position.y = 0.0;
       }
       for (const [id, ent] of krakenGroups.entries()) {
         if (!activeKrakenIds.has(id)) {
