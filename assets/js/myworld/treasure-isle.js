@@ -14,6 +14,29 @@ export const TREASURE_ISLE = {
   aspect: 772 / 1400
 };
 
+// 섬 이미지 좌표(fx, fy) ↔ 실제 지도 좌표 (이미지 앵커 = fx 0.5, fy 0.62, 가로 widthMeters)
+function isleToLatLng(fx, fy) {
+  const T = TREASURE_ISLE, W = T.widthMeters, H = W * T.aspect;
+  const dx = (fx - 0.5) * W, dy = -(fy - 0.62) * H;
+  return { lat: T.lat + dy / 111320, lng: T.lng + dx / (111320 * Math.cos((T.lat * Math.PI) / 180)) };
+}
+// 상륙 가능한 섬 땅: 해변·절벽 타원 + 정글·해골바위 타원
+const ISLE_LAND = [
+  { fx: 0.47, fy: 0.66, rx: 0.40, ry: 0.22 },
+  { fx: 0.62, fy: 0.40, rx: 0.25, ry: 0.22 }
+];
+export function isTreasureIsleLand(lat, lng) {
+  const T = TREASURE_ISLE, W = T.widthMeters, H = W * T.aspect;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  const dx = (lng - T.lng) * 111320 * Math.cos((T.lat * Math.PI) / 180);
+  const dy = (lat - T.lat) * 111320;
+  if (Math.abs(dx) > W || Math.abs(dy) > H) return false;
+  const fx = 0.5 + dx / W, fy = 0.62 - dy / H;
+  return ISLE_LAND.some((e) => ((fx - e.fx) / e.rx) ** 2 + ((fy - e.fy) / e.ry) ** 2 <= 1);
+}
+// 워프 도착 지점: 난파선 옆 모래 해변
+export function getTreasureIsleWarpPoint() { return isleToLatLng(0.44, 0.70); }
+
 // 이미지 기준(0~1) 특징점 위치
 const TORCHES = [[0.360, 0.360], [0.513, 0.345], [0.381, 0.523], [0.496, 0.485], [0.300, 0.470]];
 const EYES = [[0.546, 0.178], [0.604, 0.181]];

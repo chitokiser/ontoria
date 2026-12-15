@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
-import { initTreasureIsle } from "./treasure-isle.js?v=0.509";
+import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, TREASURE_ISLE } from "./treasure-isle.js?v=0.510";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -7814,6 +7814,14 @@ export function initMyWorld() {
         try { map.setView([lookLat ?? lat, lookLng ?? lng], 17, { animate: true }); } catch (_) {}
       }
     });
+    const tiBtn = $("openTreasureIsleBtn");
+    if (tiBtn) {
+      tiBtn.addEventListener("click", () => {
+        document.querySelectorAll(".tool-tray.open").forEach((t) => t.classList.remove("open"));
+        document.querySelectorAll(".tool-group-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+        warpToTreasureIsle();
+      });
+    }
     const faBtn = $("openFrozenAbyssBtn");
     if (faBtn) {
       faBtn.addEventListener("click", () => {
@@ -7824,6 +7832,31 @@ export function initMyWorld() {
     }
   } catch (e) { console.warn("frozen abyss init failed", e); }
 
+  // 🏴‍☠️ 이벤트 그룹 → 해골 보물섬 즉시 워프 (v0.510)
+  function warpToTreasureIsle() {
+    if (!state.player?.created) { showBanner("캐릭터 생성 후 워프할 수 있습니다."); return; }
+    if (state.isDead || Number(state.player?.hp || 0) <= 0) { notifyError("사망 상태에서는 워프할 수 없습니다. 먼저 부활하세요!"); return; }
+    if (frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()) { notifyError("던전 안에서는 보물섬으로 워프할 수 없습니다. 먼저 던전에서 나오세요!"); return; }
+    const pt = getTreasureIsleWarpPoint();
+    try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
+    state.player.sailing = false;
+    state.pos.lat = pt.lat;
+    state.pos.lng = pt.lng;
+    state.pos.depth = "land";
+    state.pos.depthLat = pt.lat;
+    state.pos.depthLng = pt.lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pendingTarget = null;
+    ensurePlayerMarker();
+    playerMarker?.setLatLng?.([pt.lat, pt.lng]);
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    ensureSurroundingTerritories(pt.lat, pt.lng);
+    try { map.setView([pt.lat + 0.0012, pt.lng + 0.0004], 16, { animate: true }); } catch (_) {}
+    try { SFX?.warp?.(); } catch (_) {}
+    saveLocal?.();
+    showBanner(`🏴‍☠️ [${TREASURE_ISLE.name}] 난파선 해변에 상륙했습니다! (섬 밖 바다는 범선으로만 항해 가능)`, 5200, "ok");
+  }
   // 🌋 Dragon's Lair & Flame Forge (브로모 화산 12F 방탈출 화염 던전 · v0.388)
   var dragonLairApi = null;
   try {
@@ -8885,6 +8918,8 @@ export function initMyWorld() {
   // 수심 시스템 (얕은 물=도보·기마 통과 / 깊은 물=배 전용) — 적용자: Claude
   // ============================================================
   function getDepthAtPoint(lat, lng) {
+    // 🏴‍☠️ 해골 보물섬은 바다 한가운데지만 상륙 가능한 땅으로 취급
+    if (isTreasureIsleLand(lat, lng)) return "land";
     const key = latLngToTile(lat, lng, TILE_ZOOM).key;
     const terr = state.territories[key];
     return getWaterDepthAt(getCachedWaterPaths(key), lat, lng, terr?.terrainType || "LAND");
