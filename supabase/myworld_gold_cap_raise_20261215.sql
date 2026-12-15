@@ -1,0 +1,6 @@
+-- v0.516 (2026-12-15 적용): 일반 유저 인게임 골드 증가 상한 상향
+--  하루 50,000 → 100,000,000 (1억) · 1회 저장 5,000 → 10,000,000 (1,000만) · 5초 쿨다운 유지
+--  본문은 security_hardening_2026_12_08.sql 의 myworld_save_gold_balance 와 같고 상수 두 개만 변경
+--  (실서버 Supabase onetoria 에 migration "myworld_gold_cap_raise_100m" 으로 적용됨)
+-- v_per_call_cap constant bigint := 10000000;
+-- v_daily_cap    constant bigint := 100000000;

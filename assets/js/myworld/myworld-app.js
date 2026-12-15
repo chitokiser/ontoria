@@ -7768,6 +7768,31 @@ export function initMyWorld() {
   // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · v0.368 필드 완전 동기화)
   // 🏴‍☠️ 제주도 ↔ 대마도 사이 해골 보물섬 랜드마크 (v0.509)
   try { initTreasureIsle({ map, L, showBanner, distMeters, state }); } catch (e) { console.warn("[treasure-isle] init failed:", e); }
+  // 📢 업데이트 공지 (v0.516): 접속 후 1회 (공지 ID별 localStorage)
+  const UPDATE_NOTICE_ID = "mw_notice_20261215_goldcap";
+  function showUpdateNoticeOnce() {
+    try { if (localStorage.getItem(UPDATE_NOTICE_ID) === "1") return; } catch (_) {}
+    if (!state.player?.created) return;
+    const gn = window.__mwGlobalNotify;
+    if (!gn?.openStepGuideModal) return;
+    try { localStorage.setItem(UPDATE_NOTICE_ID, "1"); } catch (_) {}
+    gn.openStepGuideModal({
+      steps: [
+        { title: "📢 업데이트 공지 · 골드 획득 상한 상향", html: `<div style="line-height:1.7;font-size:13.5px;">
+          <b style="color:#fde047;">하루 골드 획득 상한이 크게 올랐습니다!</b><br/>
+          • 하루 최대 획득 골드: <b>50,000 → 1억(100,000,000)</b><br/>
+          • 한 번에 저장되는 골드: <b>5,000 → 1,000만</b><br/>
+          <span style="color:#94a3b8;font-size:12px;">그동안 무역·진상품 수레 등 큰 보상이 다시 접속하면 줄어들던 문제가 해결되었습니다. (하루 기준: 태국/베트남 시간 자정)</span></div>` },
+        { title: "🆕 새 콘텐츠", html: `<div style="line-height:1.7;font-size:13.5px;">
+          • 🏴‍☠️ <b>해골섬 · 망자의 보물섬</b> — 제주도와 대마도 사이 (이벤트 메뉴 → 보물섬 워프)<br/>
+          • 🎰 <b>해적 카지노</b> — 해골 아래 검은 동굴 입장 · 환전상에게 칩 구매(1칩=100골드) · 3D 룰렛<br/>
+          • ⛵ <b>범선 외형 진화</b> — Lv.5 · 10 · 15 마다 새 3D 범선<br/>
+          • 🐋 <b>새 대왕고래</b> · ❄️ <b>프리즌 어비스 난이도 상향(권장 Lv.40+) · 피격 경고·사망 원인 분석</b></div>`, confirmLabel: "확인" }
+      ]
+    });
+  }
+  setTimeout(showUpdateNoticeOnce, 6000);
+  setTimeout(showUpdateNoticeOnce, 20000); // 캐릭터 로딩이 늦은 경우 재시도
   // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
   try {
     initPirateCasino({
