@@ -11,6 +11,7 @@ import { initAmbientWater } from "./ambient-water.js?v=0.330";
 import { initMap3dController } from "./map-3d-layer.js?v=0.422";
 import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
+import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.415";
 import { initDragonLair } from "./dragon-lair.js?v=0.416";
@@ -292,6 +293,40 @@ const SFX = {
   meteor:    () => { playTone(160, 0.34, "sawtooth", 0.2, 0, 36); playTone(95, 0.4, "square", 0.16, 0.05, 28); },
   tower:     () => { playTone(860, 0.04, "square", 0.09, 0, 520); },
   cannon:    () => { playTone(95, 0.35, "sine", 0.24, 0, 30); playTone(150, 0.2, "sawtooth", 0.14, 0, 42); },
+  // 🏰 캐슬 업그레이드 시네마틱 (v0.485)
+  castleStart: () => {
+    playTone(196, 0.5, "triangle", 0.12, 0.00, 196);
+    playTone(294, 0.5, "triangle", 0.10, 0.10, 294);
+    playTone(392, 0.7, "triangle", 0.11, 0.20, 392);
+  },
+  // 옛 성이 무너져 가라앉는 땅울림
+  castleRumble: () => {
+    playNoiseBurst(1.2, 160, 0.7, 0.32, 0.00, "lowpass");
+    playTone(48, 1.1, "sine", 0.30, 0.00, 30);
+    playNoiseBurst(0.5, 900, 0.8, 0.12, 0.10, "bandpass");
+    playNoiseBurst(0.35, 600, 1.0, 0.10, 0.45, "bandpass");
+  },
+  // 새 성 건설: 망치질 깡·깡 + 돌 쌓는 둔탁음 + 상승 화음
+  castleBuild: () => {
+    for (let i = 0; i < 9; i++) {
+      const d = i * 0.21;
+      playTone(1650 + (i % 3) * 140, 0.07, "triangle", 0.10, d, 1250);
+      playNoiseBurst(0.06, 2400, 1.6, 0.07, d, "bandpass");
+      if (i % 2 === 0) playTone(120, 0.12, "sine", 0.14, d + 0.03, 70);
+    }
+    [262, 330, 392, 523].forEach((f, i) => playTone(f, 0.5, "sine", 0.05, 0.4 + i * 0.4, f * 1.01));
+  },
+  // 완공: 축포 쾅 + 황금 팡파르
+  castleComplete: () => {
+    playTone(70, 0.6, "sine", 0.30, 0.00, 32);
+    playNoiseBurst(0.5, 400, 0.7, 0.22, 0.00, "lowpass");
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.55, "triangle", 0.13, 0.08 + i * 0.09));
+    [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => playTone(f, 0.7, "sine", 0.07, 0.48 + i * 0.07));
+    [0.55, 0.8, 1.05, 1.3].forEach((d, i) => {
+      playNoiseBurst(0.25, 3000, 0.8, 0.10, d, "highpass");
+      playTone(1500 + i * 260, 0.25, "sine", 0.06, d + 0.02, 2600);
+    });
+  },
   // 💣 범선 대포 발사 (v0.482): 포구 파열음 + 초저역 붐 + 폭연 럼블 + 원거리 메아리 + 포탄 비행 휘파람
   cannonFire: (o = {}) => {
     const v = o.hostile ? 0.6 : 1;
@@ -13396,6 +13431,7 @@ export function initMyWorld() {
 
       const upgCastleBtn = $("upgradeCastleBtn");
       if (upgCastleBtn) {
+        try { prefetchCastleUpgradeModels(state.territories[curKey]?.castleLevel || 1); } catch (_) {}
         upgCastleBtn.onclick = async () => {
           const res = upgradeCastleOnTile(state, curKey, state.userId);
           if (!res.ok) return notifyError(res.error);
@@ -13408,6 +13444,23 @@ export function initMyWorld() {
           if (state.authenticated && supabase) {
             syncCastleStateToDb(curKey);
           }
+          // 🏰 업그레이드 시네마틱 (v0.485): 옛 성 해체 → 새 성 건설 → 완공 각인 → 지도 위 캐슬 팝
+          try {
+            const upTerr = state.territories[curKey];
+            playCastleUpgradeCinematic({
+              fromLevel: res.newLevel - 1,
+              toLevel: res.newLevel,
+              castleName: upTerr?.cityName || (upTerr?.isCapital ? "나의 수도" : "나의 캐슬"),
+              maxHp: res.newMaxHp,
+              sfx: { start: SFX.castleStart, rumble: SFX.castleRumble, build: SFX.castleBuild, complete: SFX.castleComplete },
+              onDone: () => {
+                const el = tileLayers.get(curKey)?.castleMarker?.getElement?.()?.querySelector?.(".castle-marker");
+                if (!el) return;
+                el.classList.remove("cu-pop"); void el.offsetWidth; el.classList.add("cu-pop");
+                setTimeout(() => el.classList.remove("cu-pop"), 1200);
+              }
+            });
+          } catch (_) {}
         };
       }
 

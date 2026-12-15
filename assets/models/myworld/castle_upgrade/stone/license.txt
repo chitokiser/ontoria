@@ -1,0 +1,11 @@
+Model Information:
+* title:	Medieval Stone Castle - Hunyuan 3D vs SupaVoxel
+* source:	https://sketchfab.com/3d-models/medieval-stone-castle-hunyuan-3d-vs-supavoxel-7aa66054cf3c4bfdb6bf637cea0ba4d6
+* author:	Simon Schulz (https://sketchfab.com/simonschulz)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Medieval Stone Castle - Hunyuan 3D vs SupaVoxel" (https://sketchfab.com/3d-models/medieval-stone-castle-hunyuan-3d-vs-supavoxel-7aa66054cf3c4bfdb6bf637cea0ba4d6) by Simon Schulz (https://sketchfab.com/simonschulz) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
