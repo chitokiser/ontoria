@@ -19,6 +19,7 @@ const CHIMERA_GLB_URL = "/assets/models/myworld/chimera/chimera.glb?v=0.470";
 const STORM_GIANT_GLB_URL = "/assets/models/myworld/storm_giant/storm_giant.glb?v=0.471";
 const CATAPULT_GLB_URL = "/assets/models/myworld/catapult/catapult.glb?v=0.472";
 const BR52_LOCO_GLB_URL = "/assets/models/myworld/br52_loco/br52_loco.glb?v=0.474";
+const LAVA_MONSTER_GLB_URL = "/assets/models/myworld/lava_monster/lava_monster.glb?v=0.475";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 
 export function initModel3dLayer(ctx) {
@@ -62,6 +63,10 @@ export function initModel3dLayer(ctx) {
   let br52Clips = [];
   let br52NormScale = 1;
   let br52NormOffset = null;
+  let lavaSourceScene = null;
+  let lavaClips = [];
+  let lavaNormScale = 1;
+  let lavaNormOffset = null;
   let jollyTexNormal = null;
   let jollyTexGhost = null;
 
@@ -77,6 +82,7 @@ export function initModel3dLayer(ctx) {
   let stormReady = false;
   let catapultReady = false;
   let br52Ready = false;
+  let lavaReady = false;
 
   let canvas = null;
   let renderer = null;
@@ -98,6 +104,7 @@ export function initModel3dLayer(ctx) {
   const stormGroups = new Map();      // monId -> entry (T10 뇌운 거인 · Skeleton Animated 골격 애니메이션)
   const catapultGroups = new Map();   // structId -> entry (공성 투석기 · drive/shoot 애니메이션)
   const trainCarGroups = new Map();   // carIdx (0=BR52기관차, 1~4=빈티지 객차) -> entry
+  const lavaGroups = new Map();       // monId -> entry (T5 용암 유령 · Lava Monster 골격 애니메이션)
   const shipRecoils = new Map();      // key ("me" | mobId) -> { at, until }
   const cannonFxList = [];            // active 3D cannonballs & smoke/muzzle/impact particles
 
@@ -446,6 +453,25 @@ export function initModel3dLayer(ctx) {
         }
         startRenderLoop();
       }, undefined, (e) => console.warn("[model-3d-layer] br52_loco.glb load failed:", e));
+
+      // 12) 🌋 T5 용암 유령 (lava monster by Satwik.Bandi · CC-BY-4.0 · 0.68MB · Mixamo 72채널 골격 애니메이션)
+      loader.load(LAVA_MONSTER_GLB_URL, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const sc = 1.0 / maxDim;
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        lavaNormScale = sc;
+        lavaNormOffset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+        lavaSourceScene = root;
+        lavaClips = gltf.animations || [];
+        lavaReady = true;
+        document.querySelectorAll(".ov-lava3d-2d-img").forEach((el) => { el.style.opacity = "0"; });
+        startRenderLoop();
+      }, undefined, (e) => console.warn("[model-3d-layer] lava_monster.glb load failed:", e));
     } catch (e) {
       console.warn("[model-3d-layer] Three.js init failed:", e);
     }
@@ -2498,6 +2524,134 @@ export function initModel3dLayer(ctx) {
       }
     }
 
+    // 4.12) 🌋 T5 용암 유령 (Lava Monster — Mixamo 72채널 골격 애니메이션 + 용암 분출 충격파)
+    if (lavaReady && lavaSourceScene && SkeletonUtils && map) {
+      const activeLavaIds = new Set();
+      for (const m of (state.monsters || [])) {
+        if (!m || m.dead || m.tplKey !== "bugbear") continue;
+        activeLavaIds.add(m.id);
+        let ent = lavaGroups.get(m.id);
+        if (!ent) {
+          const holder = new THREE.Group();
+          const tilt = new THREE.Group();
+          tilt.rotation.x = 0.42;
+          const spinner = new THREE.Group();
+
+          const model = SkeletonUtils.clone(lavaSourceScene);
+          model.scale.setScalar(lavaNormScale);
+          model.position.copy(lavaNormOffset);
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh || obj.isMesh) {
+              obj.frustumCulled = false;
+            }
+          });
+          spinner.add(model);
+
+          const mixer = new THREE.AnimationMixer(model);
+          const clip = lavaClips[0] || null;
+          let action = null;
+          if (clip) {
+            action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.timeScale = 0.75;
+            action.play();
+          }
+
+          const auraGeo = new THREE.RingGeometry(0.24, 0.38, 28);
+          const auraMat = new THREE.MeshBasicMaterial({
+            color: 0xf97316, transparent: true, opacity: 0.50, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const aura = new THREE.Mesh(auraGeo, auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = -0.34;
+
+          const burstGeo = new THREE.RingGeometry(0.16, 0.34, 28);
+          const burstMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          const burstRing = new THREE.Mesh(burstGeo, burstMat);
+          burstRing.rotation.x = -Math.PI / 2;
+          burstRing.position.y = -0.30;
+
+          tilt.add(spinner, aura, burstRing);
+          holder.add(tilt);
+          scene.add(holder);
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          lavaGroups.set(m.id, ent);
+        }
+
+        const pt = map.latLngToContainerPoint([m.lat, m.lng]);
+        if (!pt || pt.x < -140 || pt.y < -140 || pt.x > w + 140 || pt.y > h + 140) {
+          ent.holder.visible = false;
+          continue;
+        }
+        ent.holder.visible = true;
+        anyVisible = true;
+
+        const isAtk = m.anim === "attack" && nowMs < (m.animUntil || 0);
+        const isHit = m.anim === "hit" && nowMs < (m.animUntil || 0);
+        const isWalk = m.anim === "walk";
+        if (isAtk && m.animUntil !== ent.lastAtkUntil) {
+          ent.lastAtkUntil = m.animUntil;
+          ent.atkStartAt = nowMs;
+        }
+
+        if (ent.action) {
+          ent.action.timeScale = isAtk ? 2.1 : (isWalk ? 1.35 : 0.75);
+        }
+        ent.mixer?.update(dtSec);
+
+        let atkProg = 0;
+        let dashX = 0, dashY = 0;
+        if (isAtk) {
+          const dur = Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt);
+          atkProg = Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / dur));
+          const lunge = Math.sin(atkProg * Math.PI);
+          if (shipPt) {
+            const dx = shipPt.x - pt.x;
+            const dy = shipPt.y - pt.y;
+            const len = Math.hypot(dx, dy) || 1;
+            dashX = (dx / len) * lunge * 14;
+            dashY = -(dy / len) * lunge * 14;
+          }
+        }
+
+        const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
+        // T5 용암 유령: 유저 캐릭터(42~58px) 비율에 맞춘 50px 기준 스케일
+        const monPx = Math.max(40, Math.min(62, 50 * Math.pow(1.08, zoom - 15)));
+
+        if (shipPt && (m.aggro || isAtk)) {
+          const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
+          let diff = targetH - ent.headingRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.headingRad += diff * 0.20;
+        } else {
+          ent.headingRad = m.flip ? -Math.PI * 0.35 : Math.PI * 0.35;
+        }
+
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 6 + dashY, 16);
+        ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
+        ent.spinner.rotation.y = ent.headingRad;
+        ent.tilt.rotation.x = isWalk ? 0.45 : 0.42;
+        ent.aura.scale.setScalar(1 + Math.sin(nowSec * 4.4) * 0.14 + (isAtk ? 0.28 : 0));
+
+        if (isAtk) {
+          ent.burstRing.material.opacity = Math.max(0, 0.90 * (1 - atkProg));
+          ent.burstRing.scale.setScalar(1 + atkProg * 1.9);
+        } else {
+          ent.burstRing.material.opacity = 0;
+        }
+      }
+      for (const [id, ent] of lavaGroups.entries()) {
+        if (!activeLavaIds.has(id)) {
+          ent.mixer?.stopAllAction?.();
+          scene.remove(ent.holder);
+          lavaGroups.delete(id);
+        }
+      }
+    }
+
     // 5) 💣 3D 대포 발사·포탄·폭발 이펙트 업데이트
     if (cannonFxList.length > 0) {
       anyVisible = true;
@@ -2518,7 +2672,7 @@ export function initModel3dLayer(ctx) {
   function tick() {
     const os = state.player?.oceanState;
     const mobs = oceanVoyageApi?.getActiveSeaMobs?.() || [];
-    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant"));
+    const hasField3dMob = (state.monsters || []).some((m) => m && !m.dead && (m.tplKey === "abyss_knight" || m.tplKey === "bone_drake" || m.tplKey === "ogre" || m.tplKey === "chimera" || m.tplKey === "storm_giant" || m.tplKey === "bugbear"));
     const hasCatapult = Object.values(state.territories || {}).some((t) => (t?.structures || []).some((s) => s && !s.isWreck && s.type === "CATAPULT"));
     const need3d = Boolean(
       os?.hasShip
@@ -2552,6 +2706,7 @@ export function initModel3dLayer(ctx) {
     isChimera3dActive: () => Boolean(chimeraReady && chimeraSourceScene && renderer),
     isStormGiant3dActive: () => Boolean(stormReady && stormSourceScene && renderer),
     isCatapult3dActive: () => Boolean(catapultReady && catapultSourceScene && renderer),
-    isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer)
+    isSteamTrain3dActive: () => Boolean(br52Ready && br52SourceScene && renderer),
+    isLavaMonster3dActive: () => Boolean(lavaReady && lavaSourceScene && renderer)
   };
 }

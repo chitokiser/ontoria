@@ -125,7 +125,7 @@ export const MONSTER_TEMPLATES = {
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
   bugbear: {
-    tier: 5, name: "T5 버그베어 집행자", hp: 54000, atk: 1620, def: 620, exp: 720, gold: 520, gp: 66, size: 52,
+    tier: 5, name: "T5 용암 유령", hp: 54000, atk: 1620, def: 620, exp: 720, gold: 520, gp: 66, size: 52,
     path: `${IMG_ROOT}worldmap/monsters/openmmo/bugbear/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }
   },
