@@ -2400,9 +2400,9 @@ export function initModel3dLayer(ctx) {
       }
     }
 
-    // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 낭만 빈티지 객차 4량 편성 (실제 철로 곡선 연동!)
+    // 4.11) 🚂 월드맵 3D BR52 증기기관차 + 낭만 빈티지 객차 4량 편성 (실제 철로 곡선 & 메인역 정차 연동!)
     if (br52Ready && br52SourceScene && SkeletonUtils && map) {
-      const trState = window.__mwGetSteamTrainState?.();
+      const trState = window.__mwGetSteamTrainState?.() || window.__mwGetMainStationTrainState?.();
       const activeCarIdxs = new Set();
       if (trState && trState.active && Array.isArray(trState.cars)) {
         const trainPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
@@ -2679,7 +2679,7 @@ export function initModel3dLayer(ctx) {
       || mobs.length > 0
       || hasField3dMob
       || hasCatapult
-      || Boolean(window.__mwGetSteamTrainState?.()?.active)
+      || Boolean(window.__mwGetSteamTrainState?.()?.active || window.__mwGetMainStationTrainState?.()?.active)
       || window.__mwGetActiveSeaEvent?.()
       || window.__mwGetWantedNpcShip?.()
       || (state.otherPlayers || []).some((op) => op?.ocean_state?.hasShip)

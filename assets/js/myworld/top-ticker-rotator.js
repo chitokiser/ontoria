@@ -9,6 +9,7 @@ const TICKER_SPECS = [
   { id: "worldBossBar",        isActive: (el) => el.classList.contains("open") },
   { id: "nightclubLivePill",   isActive: (el) => el.classList.contains("show") },
   { id: "oceanEventTickerBar", isActive: (el) => el.style.display !== "none" && el.innerHTML.trim().length > 0 },
+  { id: "mainStationTickerBar",isActive: (el) => el.style.display !== "none" && el.innerHTML.trim().length > 0 },
   { id: "globalAdBar",         isActive: (el) => el.classList.contains("open") }
 ];
 
@@ -20,7 +21,7 @@ export function initTopTickerRotator() {
   st.id = "mwTickerRotatorStyle";
   st.textContent = `
     .mw-ticker-hidden { display: none !important; }
-    #worldBossBar, #globalAdBar, #nightclubLivePill, #oceanEventTickerBar {
+    #worldBossBar, #globalAdBar, #nightclubLivePill, #oceanEventTickerBar, #mainStationTickerBar {
       top: calc(54px + env(safe-area-inset-top)) !important;
     }
   `;

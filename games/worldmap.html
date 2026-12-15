@@ -1873,7 +1873,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.475</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.476</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -1988,6 +1988,10 @@
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-crimson" id="openBossRaidBtn" type="button" title="정시 월드 보스 레이드 (12시 · 20시 · 22시)" aria-label="보스레이드"><span class="mw-ic-host" data-hud-icon="boss_raid"></span><span class="slot-badge" id="bossRaidBadge" style="display:none;">!</span></button>
             <span class="tool-tray-lbl">보스레이드</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn btn-accent-gold" id="openMainStationBtn" type="button" title="글로벌 메인역 황금 특급열차 정차 이벤트 (매시 30~35분)" aria-label="메인역특급" style="font-size:18px;">🚂</button>
+            <span class="tool-tray-lbl">메인역특급</span>
           </div>
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-gold" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" aria-label="경기장"><span class="mw-ic-host" data-hud-icon="relay"></span></button>
@@ -2414,9 +2418,9 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.475";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.476";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
-    import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.444";
+    import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.476";
     initMyWorld();
     initHelpChatbot();
     initTopTickerRotator();

@@ -21,9 +21,10 @@ import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.442";
 import { initOceanEvents } from "./ocean-events.js?v=0.462";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.454";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.475";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.476";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.468";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.474";
+import { initMainStationEvent } from "./main-station-event.js?v=0.476";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -7867,6 +7868,38 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("steam train init failed", e); }
 
+  // 🚂 글로벌 메인역 황금 특급열차 정차 이벤트 (main-station-event.js · v0.476)
+  var mainStationApi = null;
+  try {
+    mainStationApi = initMainStationEvent({
+      state,
+      map,
+      L,
+      distMeters,
+      calcStats: () => calcDerivedStats(state.player, isInGpsLocalBuff(), getWalkBuffMult()),
+      updateHUD,
+      saveLocal,
+      showBanner,
+      floatText,
+      spawnBurst,
+      isSoundOn: () => soundOn,
+      isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()),
+      warpPlayerTo: (lat, lng, msg) => {
+        try { oceanVoyageApi?.anchorShipBeforeWarp?.(); } catch (_) {}
+        state.pos.lat = lat;
+        state.pos.lng = lng;
+        state.pos.targetLat = lat;
+        state.pos.targetLng = lng;
+        state.pos.moving = false;
+        if (valkyrieMarker) valkyrieMarker.setLatLng([lat, lng]);
+        map.setView([lat, lng], Math.max(16, map.getZoom() || 16), { animate: true });
+        if (msg) showBanner(msg, 3600, "ok");
+      }
+    });
+    const msBtn = document.getElementById("openMainStationBtn");
+    if (msBtn) msBtn.addEventListener("click", () => mainStationApi?.openStationModal?.());
+  } catch (e) { console.warn("main station event init failed", e); }
+
   // 🏦 수도 영지 캐슬 창고 시스템 (castle-warehouse.js · v0.370)
   var castleWarehouseApi = null;
   try {
@@ -9399,7 +9432,8 @@ export function initMyWorld() {
       || nearAnchoredShip
       || onMyDeclaredWarTile
     );
-    if (!isOceanSailing && !sameLandedTile && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
+    const nearMainStation = Boolean(window.__mwIsNearMainStation?.(lat, lng));
+    if (!isOceanSailing && !sameLandedTile && !nearActiveRaid && !nearNightclub && !nearRoyalConvoy && !nearMainStation && !canMoveToTile(targetTile.key, state.territories, state.userId, state.gps.tileKey, curTile.key, state.isAdmin, state.guildAllyIds, getActiveRaidTileKey(), getActiveGuildSiegeRallyTileKey())) {
       notifyError("내 영지·동맹 영지 또는 인접한 영지로만 이동할 수 있습니다! (내 위치로 이동하려면 우측 📡 GPS 버튼을 누르세요)");
       return;
     }
@@ -9931,6 +9965,7 @@ export function initMyWorld() {
       try { oceanVoyageApi?.tick?.(0.09); } catch (_) {}
       try { oceanNavApi?.tick?.(Date.now()); } catch (_) {}
       try { oceanEventsApi?.tick?.(Date.now()); } catch (_) {}
+      try { mainStationApi?.tick?.(); } catch (_) {}
       try { oceanPvpTollApi?.tick?.(Date.now()); } catch (_) {}
       try { model3dApi?.tick?.(); } catch (_) {}
       // 🌊 3D 바다 타일이 로드될 때마다 수면 위에 잘못 남아있는 미점령 AI 성·타워·육상 몬스터 즉시 청소 (2.5초 주기)

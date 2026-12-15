@@ -10,7 +10,7 @@
   const GROUPS = [
     { head: "openTerrBtn", tabs: [["openTerrBtn", "🏰 영지 관리"], ["openEmpireBtn", "👑 내 영지 목록"], ["openArmyBtn", "🪖 소환·귀환"]] },
     { head: "openRpgBtn", tabs: [["openRpgBtn", "⚔️ 캐릭터"], ["openMarketBtn", "🏪 거래소"]] },
-    { head: "openMissionBtn", tabs: [["openMissionBtn", "🎯 미션"], ["openBossRaidBtn", "🐉 보스 레이드"], ["openSeasonBtn", "🏆 시즌 랭킹"]] },
+    { head: "openMissionBtn", tabs: [["openMissionBtn", "🎯 미션"], ["openBossRaidBtn", "🐉 보스 레이드"], ["openMainStationBtn", "🚂 메인역 특급"], ["openSeasonBtn", "🏆 시즌 랭킹"]] },
     { head: "openGuildBtn", tabs: [["openGuildBtn", "🤝 길드"], ["openBountyBtn", "💀 현상수배"], ["openCombatLogBtn", "📜 전투 기록"]] }
   ];
   const SETTINGS = [["gpsBtn", "GPS 위치 동기화"], ["layerBtn", "지도 종류 전환"], ["soundBtn", "효과음 켜기/끄기"], ["openGuideBtn", "게임 가이드"]];
