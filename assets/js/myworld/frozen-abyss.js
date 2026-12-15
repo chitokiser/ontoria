@@ -6,6 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.493";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -71,42 +72,73 @@ const FIELD_ITEM_SPRITES = {
 };
 
 const MONSTER_SPRITES = {
-  yeti:      { dir: "q3d/frost_giant",   size: 86 },
-  yeti_lord: { dir: "q3d/frost_giant",   size: 120 },
-  wolf:      { dir: "q3d/dire_wolf",     size: 72 },
-  wisp:      { dir: "q3d/frost_wisp",    size: 68 },
-  golem:     { dir: "q3d/crystal_golem", size: 88 },
-  skeleton:  { dir: "q3d/skeleton",      size: 74 },
-  knight:    { dir: "q3d/abyss_knight",  size: 94 },
-  boss:      { dir: "q3d/wraith_knight", size: 126 }
+  yeti:          { dir: "q3d/frost_giant",   size: 86 },
+  yeti_lord:     { dir: "q3d/frost_giant",   size: 120 },
+  wolf:          { dir: "q3d/dire_wolf",     size: 72 },
+  wisp:          { dir: "q3d/frost_wisp",    size: 68 },
+  golem:         { dir: "q3d/crystal_golem", size: 88 },
+  skeleton:      { dir: "q3d/skeleton",      size: 74 },
+  knight:        { dir: "q3d/abyss_knight",  size: 94 },
+  boss:          { dir: "q3d/wraith_knight", size: 126 },
+  // 3D GLB 고티어 몬스터 (로드 전 2D 폴백 경로 포함)
+  gnoll_knight:  { dir: "q3d/skeleton",      size: 92,  is3d: true },
+  light_monster: { dir: "q3d/frost_wisp",    size: 98,  is3d: true },
+  ogre_lord:     { dir: "q3d/frost_giant",   size: 108, is3d: true },
+  chimera:       { dir: "q3d/crystal_golem", size: 112, is3d: true },
+  storm_giant:   { dir: "q3d/abyss_knight",  size: 112, is3d: true },
+  solus_knight:  { dir: "q3d/wraith_knight", size: 118, is3d: true },
+  alkonost_claw: { dir: "q3d/wraith_knight", size: 122, is3d: true }
 };
 
-// 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T12 티어와 100% 동일 적용!)
+// 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T14 티어와 동기화!)
 const ARCHETYPE_MULT = {
-  wolf:      { hp: 0.90, pot: 1.0,  exp: 0.95 },
-  wisp:      { hp: 0.92, pot: 1.1,  exp: 1.05 },
-  skeleton:  { hp: 0.96, pot: 1.0,  exp: 1.0  },
-  yeti:      { hp: 1.06, pot: 1.2,  exp: 1.1  },
-  golem:     { hp: 1.12, pot: 1.3,  exp: 1.18 },
-  knight:    { hp: 1.35, pot: 1.8,  exp: 1.5  },
-  yeti_lord: { hp: 2.20, pot: 4.5,  exp: 3.5  },
-  boss:      { hp: 2.25, pot: 5.2,  exp: 4.0  }
+  wolf:          { hp: 0.90, pot: 1.0,  exp: 0.95 },
+  wisp:          { hp: 0.92, pot: 1.1,  exp: 1.05 },
+  skeleton:      { hp: 0.96, pot: 1.0,  exp: 1.0  },
+  yeti:          { hp: 1.06, pot: 1.2,  exp: 1.1  },
+  golem:         { hp: 1.12, pot: 1.3,  exp: 1.18 },
+  knight:        { hp: 1.35, pot: 1.8,  exp: 1.5  },
+  gnoll_knight:  { hp: 1.18, pot: 1.45, exp: 1.28 },
+  light_monster: { hp: 1.25, pot: 1.65, exp: 1.42 },
+  ogre_lord:     { hp: 1.38, pot: 1.95, exp: 1.60 },
+  chimera:       { hp: 1.44, pot: 2.15, exp: 1.72 },
+  storm_giant:   { hp: 1.52, pot: 2.40, exp: 1.88 },
+  solus_knight:  { hp: 1.65, pot: 2.80, exp: 2.10 },
+  alkonost_claw: { hp: 1.72, pot: 3.10, exp: 2.25 },
+  yeti_lord:     { hp: 2.20, pot: 4.5,  exp: 3.5  },
+  boss:          { hp: 2.25, pot: 5.2,  exp: 4.0  }
 };
 
-// 1F~12F (T1~T12) 층별 비주얼 테마 & 보스 정의
+// 1F~12F 층별 몬스터 진화 로스터 (층이 올라갈수록 일반/정예/위험방 몬스터의 종족·3D 모델·티어가 단계적으로 상승!)
+const FLOOR_MONSTER_POOLS = {
+  1:  { normal: [["skeleton", "서리 해골 병사"], ["wolf", "설원 서리 늑대"], ["yeti", "설원 예티"]], elite: ["golem", "빙결 수정 골렘"], danger: ["knight", "서리 기사단장"] },
+  2:  { normal: [["wolf", "설원 서리 늑대"], ["yeti", "설원 예티"], ["golem", "빙결 수정 골렘"]], elite: ["wisp", "블리자드 정령"], danger: ["knight", "서리 기사단장"] },
+  3:  { normal: [["gnoll_knight", "서리 놀 기사"], ["golem", "빙결 수정 골렘"], ["wisp", "블리자드 정령"]], elite: ["gnoll_knight", "혹한 놀 창병"], danger: ["knight", "서리 기사단장"] },
+  4:  { normal: [["gnoll_knight", "서리 놀 기사"], ["yeti", "혹한 설원 예티"], ["golem", "빙정 수호 골렘"]], elite: ["knight", "서리 폭풍 기사"], danger: ["gnoll_knight", "빙벽 놀 지휘관"] },
+  5:  { normal: [["knight", "서리 폭풍 기사"], ["wisp", "심연 블리자드 정령"], ["gnoll_knight", "암흑 놀 기사"]], elite: ["golem", "암흑 수정 골렘"], danger: ["light_monster", "얼어붙은 빛의 망령"] },
+  6:  { normal: [["light_monster", "얼어붙은 빛의 망령"], ["knight", "동결 감옥 간수"], ["yeti", "어둠의 설원 예티"]], elite: ["light_monster", "심연 광휘 망령"], danger: ["ogre_lord", "서리 오우거 로드"] },
+  7:  { normal: [["light_monster", "고대 룬 망령"], ["ogre_lord", "서리 오우거 로드"], ["golem", "고대 빙정 골렘"]], elite: ["ogre_lord", "룬 각인 오우거"], danger: ["chimera", "빙결 키메라"] },
+  8:  { normal: [["ogre_lord", "자수정 오우거 로드"], ["chimera", "빙결 키메라"], ["knight", "자수정 성소 기사"]], elite: ["chimera", "쌍두 서리 키메라"], danger: ["storm_giant", "심연 해골 기사"] },
+  9:  { normal: [["chimera", "칠흑 빙결 키메라"], ["storm_giant", "심연 해골 기사"], ["light_monster", "칠흑 성광 망령"]], elite: ["storm_giant", "혹한 해골 군단장"], danger: ["solus_knight", "심연 기사단장"] },
+  10: { normal: [["storm_giant", "절대 지배 해골 기사"], ["solus_knight", "심연 기사단장"], ["chimera", "심연 키메라"]], elite: ["solus_knight", "빙결 흑기사단장"], danger: ["alkonost_claw", "폭풍발톱 알코노스트"] },
+  11: { normal: [["solus_knight", "영겁의 심연 기사"], ["alkonost_claw", "폭풍발톱 알코노스트"], ["storm_giant", "절대영도 해골 기사"]], elite: ["alkonost_claw", "혹한 알코노스트"], danger: ["solus_knight", "영겁의 흑기사단장"] },
+  12: { normal: [["solus_knight", "아이스 킹 친위기사"], ["alkonost_claw", "절대영도 알코노스트"], ["storm_giant", "왕좌의 해골 기사"]], elite: ["alkonost_claw", "심연의 폭풍발톱"], danger: ["solus_knight", "왕좌 수호 기사단장"] }
+};
+
+// 1F~12F (T1~T14) 층별 비주얼 테마 & 보스 정의 (고층 보스는 3D GLB 보스로 진화!)
 const FLOOR_BOSS_DEFS = {
-  1:  { kind: "yeti_lord", name: "고대 설원 예티 군주 (1F T1 보스)" },
-  2:  { kind: "boss",      name: "빙결의 감시자 (2F T2 보스)" },
-  3:  { kind: "golem",     name: "수정 골렘 대장군 (3F T3 보스)" },
-  4:  { kind: "knight",    name: "서리 폭풍 기사단장 (4F T4 보스)" },
-  5:  { kind: "boss",      name: "혹한의 망령 기사 (5F T5 보스)" },
-  6:  { kind: "yeti_lord", name: "어둠의 설원 군주 (6F T6 보스)" },
-  7:  { kind: "boss",      name: "빙결 대마도사 망령 (7F T7 보스)" },
-  8:  { kind: "golem",     name: "고대 빙정 수호자 (8F T8 보스)" },
-  9:  { kind: "knight",    name: "심연의 흑기사단장 (9F T9 보스)" },
-  10: { kind: "boss",      name: "심연 빙결 군주 (10F T10 보스)" },
-  11: { kind: "boss",      name: "절대 영도의 사신 (11F T11 보스)" },
-  12: { kind: "boss",      name: "아이스 킹 · 절대 지배자 (12F T12 최종 보스)" }
+  1:  { kind: "yeti_lord",     name: "고대 설원 예티 군주 (1F 보스)" },
+  2:  { kind: "boss",          name: "빙결의 감시자 (2F 보스)" },
+  3:  { kind: "gnoll_knight",  name: "수정 빙하 놀 대장군 (3F 보스)" },
+  4:  { kind: "knight",        name: "서리 폭풍 기사단장 (4F 보스)" },
+  5:  { kind: "boss",          name: "혹한의 망령 기사 (5F 보스)" },
+  6:  { kind: "light_monster", name: "동결 성광의 지배자 (6F 보스)" },
+  7:  { kind: "ogre_lord",     name: "고대 룬 오우거 군주 (7F 보스)" },
+  8:  { kind: "chimera",       name: "자수정 빙결 키메라 군주 (8F 보스)" },
+  9:  { kind: "storm_giant",   name: "칠흑의 해골 기사단장 (9F 보스)" },
+  10: { kind: "solus_knight",  name: "심연 빙결 기사 군주 (10F 보스)" },
+  11: { kind: "alkonost_claw", name: "절대 영도의 알코노스트 (11F 보스)" },
+  12: { kind: "solus_knight",  name: "아이스 킹 · 절대 지배자 (12F 최종 보스)" }
 };
 
 const FLOOR_BAND_PALETTES = [
@@ -146,9 +178,9 @@ for (let fl = 1; fl <= 12; fl++) {
   };
 }
 
-// 필드 MONSTER_TEMPLATES에서 해당 티어(T1~T12)의 정확한 평균 스탯(HP·ATK·DEF·EXP·Gold)을 동적 추출
+// 필드 MONSTER_TEMPLATES에서 해당 티어(T1~T14)의 정확한 평균 스탯(HP·ATK·DEF·EXP·Gold)을 동적 추출
 function getFieldTierBaseline(tier, templates) {
-  const t = Math.min(12, Math.max(1, Math.round(Number(tier) || 1)));
+  const t = Math.min(14, Math.max(1, Math.round(Number(tier) || 1)));
   if (templates && typeof templates === "object") {
     const allTier = Object.values(templates).filter((m) => m && Number(m.tier) === t);
     const nonBoss = allTier.filter((m) => !m.isBoss);
@@ -156,6 +188,20 @@ function getFieldTierBaseline(tier, templates) {
     if (list.length > 0) {
       const avg = (k) => Math.round(list.reduce((s, x) => s + (Number(x[k]) || 0), 0) / list.length);
       return { tier: t, hp: avg("hp"), atk: avg("atk"), def: avg("def"), exp: avg("exp"), gp: avg("gp"), gold: avg("gold") };
+    }
+    // T13·T14처럼 템플릿 최고 티어를 초과하는 고층 보스/위험방은 최고 티어 기준 지수 스케일링
+    if (t > 12) {
+      const base12 = getFieldTierBaseline(12, templates);
+      const diff = t - 12;
+      return {
+        tier: t,
+        hp: Math.round(base12.hp * Math.pow(1.34, diff)),
+        atk: Math.round(base12.atk * Math.pow(1.24, diff)),
+        def: Math.round(base12.def * Math.pow(1.22, diff)),
+        exp: Math.round(base12.exp * Math.pow(1.32, diff)),
+        gp: Math.round((base12.gp || 460) * Math.pow(1.28, diff)),
+        gold: Math.round((base12.gold || 3700) * Math.pow(1.30, diff))
+      };
     }
   }
   const FALLBACK = [
@@ -171,7 +217,9 @@ function getFieldTierBaseline(tier, templates) {
     { hp: 251571, atk: 4817, def: 1971, exp: 1900, gp: 198, gold: 1580 },
     { hp: 332400, atk: 5726, def: 2380, exp: 2350, gp: 245, gold: 1960 },
     { hp: 474000, atk: 7174, def: 3016, exp: 3200, gp: 330, gold: 2650 },
-    { hp: 636750, atk: 8780, def: 3698, exp: 4500, gp: 460, gold: 3700 }
+    { hp: 636750, atk: 8780, def: 3698, exp: 4500, gp: 460, gold: 3700 },
+    { hp: 853245, atk: 10887, def: 4512, exp: 5940, gp: 589, gold: 4810 },
+    { hp: 1143348, atk: 13500, def: 5504, exp: 7840, gp: 754, gold: 6253 }
   ];
   return { tier: t, ...(FALLBACK[t] || FALLBACK[1]) };
 }
@@ -286,6 +334,10 @@ function createRoomDef(id, gx, gy, name, doors, opts = {}) {
 function buildFloorLabyrinth(floorNum, templates) {
   const floorTier = Math.min(12, Math.max(1, Number(floorNum) || 1));
   const tierBase = getFieldTierBaseline(floorTier, templates);
+  const dangerTierBase = getFieldTierBaseline(Math.min(14, floorTier + 1), templates);
+  const bossTierNum = floorTier >= 12 ? 14 : Math.min(13, floorTier + 1);
+  const bossTierBase = getFieldTierBaseline(bossTierNum, templates);
+  const pool = FLOOR_MONSTER_POOLS[floorTier] || FLOOR_MONSTER_POOLS[12];
   const deck = createShuffledDeck();
   const rooms = {};
   const add = (r) => { rooms[r.id] = r; };
@@ -350,9 +402,20 @@ function buildFloorLabyrinth(floorNum, templates) {
         bonusTool: sp.danger ? "clairvoyance" : null
       }
     });
-    const mobs = sp.mobs.map(([kind, nm], mi) =>
-      makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, tierBase)
-    );
+    // 층별 진화 로스터 적용: 일반방=floorTier, 깊은/위험방=floorTier+1(최대 T13)으로 단계 상승!
+    const roomTierBase = sp.danger ? dangerTierBase : tierBase;
+    const mobs = sp.mobs.map((_, mi) => {
+      let pick;
+      if (sp.danger && mi === 0) {
+        pick = pool.danger;
+      } else if ((sp.chest || sp.altar || sp.key === "r8") && mi === 0) {
+        pick = pool.elite;
+      } else {
+        pick = pool.normal[(idx + mi) % pool.normal.length];
+      }
+      const [kind, nm] = pick;
+      return makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, roomTierBase);
+    });
     const hasCard = cardRoomSet.has(idx);
     const rm = createRoomDef(id, sp.gx, sp.gy, sp.name, sp.doors, {
       decors: sp.decors || [],
@@ -366,9 +429,9 @@ function buildFloorLabyrinth(floorNum, templates) {
     add(rm);
   });
 
-  // 최종 보스 방 (카드 7장 수집 전까지 잠김!) — 1F(T1) ~ 12F(T12) 각 층 고유 보스
-  const bDef = FLOOR_BOSS_DEFS[floorNum] || { kind: "boss", name: `심연 수호자 (${floorNum}F T${floorTier} 보스)` };
-  const bossMob = makeMob(`${fPfx}_boss_m`, bDef.name, bDef.kind, 550, 310, tierBase, { isBoss: true });
+  // 최종 보스 방 (카드 7장 수집 전까지 잠김!) — 층 보스는 층 기본 티어보다 +1~+2 상위 티어 적용!
+  const bDef = FLOOR_BOSS_DEFS[floorNum] || { kind: "boss", name: `심연 수호자 (${floorNum}F 보스)` };
+  const bossMob = makeMob(`${fPfx}_boss_m`, bDef.name, bDef.kind, 550, 310, bossTierBase, { isBoss: true });
 
   add(createRoomDef(`${fPfx}_boss`, 0, -3, `${floorNum}F (${tTag}) 최종 보스 성소`, { S: `${fPfx}_r8` }, {
     roomType: "boss", tag: "boss",
@@ -420,6 +483,7 @@ export function initFrozenAbyss(ctx) {
   };
 
   let mode = "overworld";
+  const dungeon3d = createDungeon3dSprites({ theme: "ice" });
   let currentFloor = 1;
   let floorLab = null;
   let currentRoom = null;
@@ -1235,12 +1299,24 @@ export function initFrozenAbyss(ctx) {
       else if (fromDir === "E") { sx = Math.round(th.roomW * 0.78); sy = cy; }
 
       // 방 진입 시 난간 밖이나 내부 구덩이에 놓인 몬스터가 없도록 안전한 석재 바닥으로 자동 보정
+      const alive3dIds = new Set();
       for (const m of currentRoom.monsters) {
         if (!m.dead && !isWalkable(m.x, m.y, Math.max(12, m.r * 0.6), true)) {
           const safe = snapToSafeFloor(m.x, m.y, Math.max(12, m.r * 0.6));
           m.x = safe.x; m.y = safe.y;
         }
+        if (!m.dead && getDungeon3dKind(m.kind)) {
+          alive3dIds.add(m.id);
+          dungeon3d.preload(m.kind);
+        }
       }
+      for (const pr of currentRoom.props || []) {
+        if (pr.kind === "chest") {
+          alive3dIds.add(pr.id);
+          dungeon3d.preload("treasure_chest");
+        }
+      }
+      dungeon3d.prune(alive3dIds);
 
       towerPos = { x: sx, y: sy, floor: currentFloor, roomId, facing: 1, vx: 0 };
       moveTarget = null;
@@ -2493,17 +2569,43 @@ export function initFrozenAbyss(ctx) {
     if (currentRoom.doors.W) drawDoor(Math.round(th.roomW * 0.03), doorCy - 58, 44, 116, currentRoom.doors.W, { x: Math.round(th.roomW * 0.12), y: doorCy + 4 });
     if (currentRoom.doors.E) drawDoor(Math.round(th.roomW * 0.93), doorCy - 58, 44, 116, currentRoom.doors.E, { x: Math.round(th.roomW * 0.88), y: doorCy + 4 });
 
-    // Frost Rune Traps (free frost_trap.svg)
-    const trapImg = getCachedImg(ABYSS_PROP_SPRITES.frost_trap);
+    // Frost Rune Traps (실감나는 균열 얼음 룬 함정 + 서리 가시 + 냉기 안개)
     for (const tr of currentRoom.traps || []) {
+      const trPulse = 0.65 + 0.35 * Math.sin(ts * 0.005 + tr.x * 0.01);
       g.save();
       g.translate(tr.x, tr.y);
-      g.strokeStyle = "rgba(125,211,252,0.5)"; g.fillStyle = "rgba(56,189,248,0.12)"; g.lineWidth = 1.6;
-      g.beginPath(); g.arc(0, 0, tr.r, 0, Math.PI * 2); g.fill(); g.stroke();
-      if (trapImg && trapImg.complete && trapImg.naturalWidth > 0) {
-        g.rotate(ts * 0.0008);
-        g.globalAlpha = 0.72;
-        g.drawImage(trapImg, -tr.r * 0.72, -tr.r * 0.72, tr.r * 1.44, tr.r * 1.44);
+      const tg = g.createRadialGradient(0, 0, 4, 0, 0, tr.r * 1.2);
+      tg.addColorStop(0, `rgba(186,230,253,${0.26 * trPulse})`);
+      tg.addColorStop(0.65, `rgba(56,189,248,${0.18 * trPulse})`);
+      tg.addColorStop(1, "rgba(14,116,144,0)");
+      g.fillStyle = tg;
+      g.beginPath(); g.arc(0, 0, tr.r * 1.2, 0, Math.PI * 2); g.fill();
+      // 바닥 얼음 균열 + 회전 룬 링
+      g.strokeStyle = `rgba(125,211,252,${0.7 * trPulse})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.ellipse(0, 0, tr.r, tr.r * 0.72, 0, 0, Math.PI * 2); g.stroke();
+      g.save();
+      g.scale(1, 0.72);
+      g.rotate(ts * 0.0011);
+      g.setLineDash([7, 5]);
+      g.strokeStyle = "#e0f2fe";
+      g.lineWidth = 1.6;
+      g.beginPath(); g.arc(0, 0, tr.r * 0.68, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        g.strokeStyle = "rgba(186,230,253,0.55)";
+        g.beginPath(); g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); g.lineTo(Math.cos(a) * tr.r * 0.92, Math.sin(a) * tr.r * 0.92); g.stroke();
+      }
+      g.restore();
+      // 가장자리 날카로운 얼음 가시 결정 4개
+      for (let s = 0; s < 4; s++) {
+        const a = (s * Math.PI) / 2 + 0.4;
+        const sx = Math.cos(a) * tr.r * 0.74, sy = Math.sin(a) * tr.r * 0.52;
+        g.fillStyle = "#bae6fd";
+        g.beginPath(); g.moveTo(sx, sy - 11); g.lineTo(sx - 4, sy + 2); g.lineTo(sx + 4, sy + 2); g.closePath(); g.fill();
+        g.fillStyle = "#0284c7";
+        g.beginPath(); g.moveTo(sx, sy - 11); g.lineTo(sx + 4, sy + 2); g.lineTo(sx, sy + 2); g.closePath(); g.fill();
       }
       g.restore();
     }
@@ -2541,22 +2643,51 @@ export function initFrozenAbyss(ctx) {
     }
     for (const p of currentRoom.props) drawProp(g, p, ts);
 
-    // Crystal Pillars (얼음 수정 기둥 + 반짝이는 별빛 플레어)
-    const pillarImg = getCachedImg(ABYSS_PROP_SPRITES.ice_pillar);
+    // Crystal Pillars (다면체 3D 음영 얼음 수정 기둥 군집 + 석재 받침 + 반짝이는 별빛 플레어)
     for (let pi = 0; pi < currentRoom.pillars.length; pi++) {
       const pl = currentRoom.pillars[pi];
       const glint = Math.pow(0.5 + 0.5 * Math.sin(ts * 0.007 + pi * 1.9), 4);
-      const rg = g.createRadialGradient(pl.x, pl.y, 6, pl.x, pl.y, 125 * pulse);
-      rg.addColorStop(0, `rgba(186,230,253,${0.28 + glint * 0.35})`); rg.addColorStop(1, "rgba(56,189,248,0)");
-      g.fillStyle = rg; g.beginPath(); g.arc(pl.x, pl.y, 125, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "rgba(2,6,18,0.65)"; g.beginPath(); g.ellipse(pl.x, pl.y + 12, pl.r + 5, pl.r * 0.55, 0, 0, Math.PI * 2); g.fill();
-      if (pillarImg && pillarImg.complete && pillarImg.naturalWidth > 0) {
-        g.drawImage(pillarImg, pl.x - 30, pl.y - 38, 60, 60);
-      } else {
-        g.fillStyle = "#1e3a5f"; g.strokeStyle = "#7dd3fc"; g.lineWidth = 2;
-        g.beginPath(); g.arc(pl.x, pl.y - 6, pl.r * 0.78, 0, Math.PI * 2); g.fill(); g.stroke();
-      }
-      drawIceStar(pl.x, pl.y - 18, 7 + glint * 16, ts * 0.0014 + pi, "#ffffff", 0.35 + glint * 0.65);
+      const rg = g.createRadialGradient(pl.x, pl.y, 6, pl.x, pl.y, 118 * pulse);
+      rg.addColorStop(0, `rgba(186,230,253,${0.26 + glint * 0.34})`); rg.addColorStop(1, "rgba(56,189,248,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(pl.x, pl.y, 118, 0, Math.PI * 2); g.fill();
+
+      g.save();
+      g.translate(pl.x, pl.y);
+      // 바닥 투사 그림자 + 서리 낀 석재 받침대
+      g.fillStyle = "rgba(2,6,18,0.72)";
+      g.beginPath(); g.ellipse(4, 15, pl.r + 8, pl.r * 0.52, 0, 0, Math.PI * 2); g.fill();
+      const baseG = g.createLinearGradient(-pl.r, 0, pl.r, 16);
+      baseG.addColorStop(0, "#334155"); baseG.addColorStop(0.5, "#1e293b"); baseG.addColorStop(1, "#0f172a");
+      g.fillStyle = baseG;
+      g.beginPath(); g.ellipse(0, 10, pl.r * 0.92, pl.r * 0.44, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(125,211,252,0.45)"; g.lineWidth = 1.2; g.stroke();
+
+      // 보조 측면 수정 파편 2개
+      const drawShard = (ox, oy, w, h, tilt) => {
+        g.save();
+        g.translate(ox, oy);
+        g.rotate(tilt);
+        // 왼쪽 밝은 면
+        const lg = g.createLinearGradient(-w, -h, 0, 0);
+        lg.addColorStop(0, "#f0f9ff"); lg.addColorStop(0.45, "#7dd3fc"); lg.addColorStop(1, "#0284c7");
+        g.fillStyle = lg;
+        g.beginPath(); g.moveTo(0, -h); g.lineTo(-w, -h * 0.25); g.lineTo(-w * 0.72, 4); g.lineTo(0, 8); g.closePath(); g.fill();
+        // 오른쪽 음영 면
+        const dg = g.createLinearGradient(0, -h, w, 0);
+        dg.addColorStop(0, "#bae6fd"); dg.addColorStop(0.5, "#0369a1"); dg.addColorStop(1, "#0c4a6e");
+        g.fillStyle = dg;
+        g.beginPath(); g.moveTo(0, -h); g.lineTo(w, -h * 0.28); g.lineTo(w * 0.72, 4); g.lineTo(0, 8); g.closePath(); g.fill();
+        // 중앙 능선 하이라이트
+        g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(0, -h); g.lineTo(0, 7); g.stroke();
+        g.restore();
+      };
+      drawShard(-13, 6, 9, 32, -0.26);
+      drawShard(14, 7, 8, 28, 0.28);
+      drawShard(0, 6, 14, 52, 0.02);
+      g.restore();
+
+      drawIceStar(pl.x - 2, pl.y - 36, 7 + glint * 18, ts * 0.0014 + pi, "#ffffff", 0.38 + glint * 0.62);
     }
 
     for (const m of currentRoom.monsters) {
@@ -2740,19 +2871,27 @@ export function initFrozenAbyss(ctx) {
   function drawProp(g, p, ts) {
     g.save();
     if (p.kind === "portal") {
-      const ang = ts * 0.0025;
-      const rg = g.createRadialGradient(p.x, p.y, 6, p.x, p.y, 50);
-      rg.addColorStop(0, "rgba(224,242,254,0.88)"); rg.addColorStop(0.55, "rgba(56,189,248,0.42)"); rg.addColorStop(1, "rgba(14,116,144,0)");
-      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 50, 0, Math.PI * 2); g.fill();
-      const img = getCachedImg(ABYSS_PROP_SPRITES.abyss_portal);
-      if (img && img.complete && img.naturalWidth > 0) {
-        g.save(); g.translate(p.x, p.y); g.rotate(ang);
-        g.drawImage(img, -34, -34, 68, 68);
-        g.restore();
-      } else {
-        g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.5; g.setLineDash([8, 6]);
-        g.beginPath(); g.arc(p.x, p.y, 28, ang, ang + Math.PI * 2); g.stroke(); g.setLineDash([]);
-      }
+      // 실감나는 고대 석조 룬 아치 + 이중 역회전 냉기 포털
+      const ang = ts * 0.0028;
+      const rg = g.createRadialGradient(p.x, p.y, 6, p.x, p.y, 58);
+      rg.addColorStop(0, "rgba(224,242,254,0.92)"); rg.addColorStop(0.5, "rgba(56,189,248,0.45)"); rg.addColorStop(1, "rgba(14,116,144,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 58, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(2,6,18,0.65)";
+      g.beginPath(); g.ellipse(p.x, p.y + 24, 34, 12, 0, 0, Math.PI * 2); g.fill();
+      // 석조 룬 링
+      g.strokeStyle = "#1e293b"; g.lineWidth = 9;
+      g.beginPath(); g.arc(p.x, p.y, 31, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = "#7dd3fc"; g.lineWidth = 2.2; g.setLineDash([7, 6]);
+      g.save(); g.translate(p.x, p.y); g.rotate(ang);
+      g.beginPath(); g.arc(0, 0, 31, 0, Math.PI * 2); g.stroke();
+      g.rotate(-ang * 2.2);
+      g.strokeStyle = "#e0f2fe"; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      const coreG = g.createRadialGradient(0, 0, 2, 0, 0, 22);
+      coreG.addColorStop(0, "#ffffff"); coreG.addColorStop(0.5, "rgba(56,189,248,0.85)"); coreG.addColorStop(1, "rgba(12,74,110,0.4)");
+      g.fillStyle = coreG; g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.fill();
+      g.restore();
     } else if (p.kind === "merchant") {
       const rg = g.createRadialGradient(p.x, p.y, 8, p.x, p.y, 76);
       rg.addColorStop(0, "rgba(192,132,252,0.45)"); rg.addColorStop(0.6, "rgba(56,189,248,0.18)"); rg.addColorStop(1, "rgba(15,23,42,0)");
@@ -2769,82 +2908,176 @@ export function initFrozenAbyss(ctx) {
       g.fillStyle = "#e9d5ff";
       g.fillText("🕯️ 어비스 상인 (클릭)", p.x, p.y - 72);
     } else if (p.kind === "altar") {
-      const rg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 56);
-      rg.addColorStop(0, "rgba(125,211,252,0.45)"); rg.addColorStop(1, "rgba(56,189,248,0)");
-      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 56, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "rgba(125,211,252,0.65)"; g.lineWidth = 1.8; g.setLineDash([6, 5]);
-      g.beginPath(); g.arc(p.x, p.y, 38, ts * 0.001, ts * 0.001 + Math.PI * 2); g.stroke(); g.setLineDash([]);
-      const img = getCachedImg(ABYSS_PROP_SPRITES.frozen_altar);
-      if (img && img.complete && img.naturalWidth > 0) {
-        g.drawImage(img, p.x - 32, p.y - 34, 64, 64);
-      } else {
-        g.fillStyle = "#1e3a5f"; g.fillRect(p.x - 18, p.y - 12, 36, 24);
+      // 실감나는 고딕 석조 얼음 제단 + 공중 부유 수정 오브 + 치유 빛줄기
+      const floatY = Math.sin(ts * 0.0035) * 5;
+      const rg = g.createRadialGradient(p.x, p.y - 8, 6, p.x, p.y, 68);
+      rg.addColorStop(0, "rgba(186,230,253,0.6)"); rg.addColorStop(0.55, "rgba(56,189,248,0.22)"); rg.addColorStop(1, "rgba(56,189,248,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 68, 0, Math.PI * 2); g.fill();
+      // 바닥 회전 룬 마법진
+      g.save(); g.translate(p.x, p.y + 12); g.scale(1, 0.55); g.rotate(ts * 0.0012);
+      g.strokeStyle = "rgba(125,211,252,0.72)"; g.lineWidth = 2; g.setLineDash([8, 5]);
+      g.beginPath(); g.arc(0, 0, 44, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      g.restore();
+      // 계단식 석조 제단 본체
+      g.fillStyle = "rgba(2,6,18,0.7)";
+      g.beginPath(); g.ellipse(p.x, p.y + 20, 34, 13, 0, 0, Math.PI * 2); g.fill();
+      const pedG = g.createLinearGradient(p.x - 24, p.y - 10, p.x + 24, p.y + 18);
+      pedG.addColorStop(0, "#475569"); pedG.addColorStop(0.5, "#1e3a5f"); pedG.addColorStop(1, "#0f172a");
+      g.fillStyle = pedG;
+      g.fillRect(p.x - 26, p.y + 4, 52, 13);
+      g.fillRect(p.x - 19, p.y - 12, 38, 17);
+      g.strokeStyle = "#7dd3fc"; g.lineWidth = 1.4;
+      g.strokeRect(p.x - 19, p.y - 12, 38, 17);
+      // 부유하는 얼음 성수 수정 오브
+      const orbG = g.createRadialGradient(p.x - 3, p.y - 29 + floatY, 2, p.x, p.y - 26 + floatY, 13);
+      orbG.addColorStop(0, "#ffffff"); orbG.addColorStop(0.45, "#7dd3fc"); orbG.addColorStop(1, "#0284c7");
+      g.fillStyle = orbG;
+      g.beginPath(); g.arc(p.x, p.y - 26 + floatY, 12, 0, Math.PI * 2); g.fill();
+      // 상승 치유 빛 입자
+      g.fillStyle = "rgba(224,242,254,0.75)";
+      for (let k = 0; k < 4; k++) {
+        const prog = ((ts * 0.0008 + k * 0.25) % 1);
+        const px = p.x + Math.sin(ts * 0.003 + k * 2) * 16;
+        const py = p.y + 6 - prog * 46;
+        g.beginPath(); g.arc(px, py, 2.2 * (1 - prog * 0.5), 0, Math.PI * 2); g.fill();
       }
     } else if (p.kind === "chest") {
-      // 필드 보물상자 애니메이션 스프라이트(chest_000..007.png) 완전 동기화!
-      const glowCol = p.isDangerChest ? "rgba(250,204,21,0.42)" : "rgba(56,189,248,0.42)";
+      // 3D PBR 보물상자 (treasure_chest.glb · CC-BY-4.0 by Mike) 오프스크린 WebGL 실시간 렌더!
+      const isDanger = Boolean(p.isDangerChest);
+      const glowCol = isDanger ? "rgba(250,204,21,0.52)" : "rgba(56,189,248,0.48)";
+      const openElapsed = p.opened ? Math.max(0, ts - (p.openedAt || 0)) : -1;
+      const openProg = p.opened && openElapsed < 700 ? openElapsed / 700 : -1;
+
       if (!p.opened) {
-        const rg = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 46);
-        rg.addColorStop(0, glowCol); rg.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 46, 0, Math.PI * 2); g.fill();
+        const pulseC = 0.8 + 0.2 * Math.sin(ts * 0.005);
+        const rg = g.createRadialGradient(p.x, p.y - 4, 4, p.x, p.y, 58 * pulseC);
+        rg.addColorStop(0, glowCol); rg.addColorStop(0.55, isDanger ? "rgba(245,158,11,0.18)" : "rgba(14,165,233,0.16)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, 58 * pulseC, 0, Math.PI * 2); g.fill();
+      } else if (openProg >= 0) {
+        // 개봉 순간 황금 빛기둥 연출!
+        const beamAlpha = Math.sin(openProg * Math.PI) * 0.85;
+        const bg = g.createLinearGradient(p.x, p.y + 8, p.x, p.y - 110);
+        bg.addColorStop(0, `rgba(254,240,138,${beamAlpha})`);
+        bg.addColorStop(0.5, `rgba(250,204,21,${beamAlpha * 0.45})`);
+        bg.addColorStop(1, "rgba(250,204,21,0)");
+        g.fillStyle = bg;
+        g.fillRect(p.x - 24, p.y - 110, 48, 118);
       }
-      g.fillStyle = "rgba(2,6,18,0.6)"; g.beginPath(); g.ellipse(p.x, p.y + 18, 24, 9, 0, 0, Math.PI * 2); g.fill();
-      const frame = p.opened ? Math.min(7, Math.floor(((ts - (p.openedAt || 0)) / 450) * 7)) : 0;
-      const cImg = getCachedImg(FIELD_CHEST_FRAMES[frame]);
-      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+      g.fillStyle = "rgba(2,6,18,0.7)";
+      g.beginPath(); g.ellipse(p.x, p.y + 19, 30, 11, 0, 0, Math.PI * 2); g.fill();
+
+      const chestAnim = p.opened ? "opened" : (isDanger ? "danger" : "idle");
+      const chest3d = dungeon3d.frame(p.id, "treasure_chest", chestAnim, ts, openProg);
+      if (chest3d) {
+        const drawSz = 98;
         g.save();
-        if (!p.opened && !p.isDangerChest) g.filter = "hue-rotate(170deg) saturate(1.15) brightness(1.08)";
-        else if (p.opened) g.filter = "brightness(0.75) saturate(0.7)";
-        g.drawImage(cImg, p.x - 28, p.y - 30, 56, 56);
+        if (p.opened) g.filter = "brightness(0.68) saturate(0.6)";
+        else if (!isDanger) g.filter = "drop-shadow(0 0 8px rgba(56,189,248,0.55))";
+        else g.filter = "drop-shadow(0 0 11px rgba(250,204,21,0.75))";
+        g.drawImage(chest3d, p.x - drawSz / 2, p.y + 20 - drawSz * SPRITE_FOOT_FRAC, drawSz, drawSz);
         g.restore();
       } else {
-        g.fillStyle = p.opened ? "#334155" : "#0284c7";
-        g.strokeStyle = p.opened ? "#64748b" : "#fde047"; g.lineWidth = 2.2;
-        g.fillRect(p.x - 18, p.y - 13, 36, 26); g.strokeRect(p.x - 18, p.y - 13, 36, 26);
+        const frame = p.opened ? Math.min(7, Math.floor(((ts - (p.openedAt || 0)) / 450) * 7)) : 0;
+        const cImg = getCachedImg(FIELD_CHEST_FRAMES[frame]);
+        if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+          g.save();
+          if (!p.opened && !isDanger) g.filter = "hue-rotate(170deg) saturate(1.15) brightness(1.08)";
+          else if (p.opened) g.filter = "brightness(0.75) saturate(0.7)";
+          g.drawImage(cImg, p.x - 30, p.y - 32, 60, 60);
+          g.restore();
+        }
+      }
+      // 미개봉 보물상자 주변 황금/얼음 반짝임 먼지
+      if (!p.opened) {
+        g.fillStyle = isDanger ? "#fef08a" : "#bae6fd";
+        for (let s = 0; s < 4; s++) {
+          const prog = ((ts * 0.0009 + s * 0.25) % 1);
+          const sx = p.x + Math.sin(ts * 0.003 + s * 1.9) * 24;
+          const sy = p.y + 6 - prog * 40;
+          g.globalAlpha = Math.sin(prog * Math.PI) * 0.9;
+          g.beginPath(); g.arc(sx, sy, 2.2, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
       }
     }
-    g.font = "800 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center"; g.fillStyle = "#e0f2fe";
-    g.fillText(p.opened ? `${p.label} (완료)` : p.label, p.x, p.y + p.r + 18);
+    g.font = "800 11px 'Noto Sans KR', sans-serif"; g.textAlign = "center";
+    g.lineWidth = 3; g.strokeStyle = "rgba(2,6,18,0.9)";
+    const pLabel = p.opened ? `${p.label} (완료)` : p.label;
+    g.strokeText(pLabel, p.x, p.y + p.r + 18);
+    g.fillStyle = p.kind === "chest" && p.isDangerChest && !p.opened ? "#fef08a" : "#e0f2fe";
+    g.fillText(pLabel, p.x, p.y + p.r + 18);
     g.restore();
   }
 
   function drawMonster(g, m, ts) {
     const isHit = m.hitFlash > ts, isFrozen = m.frozenUntil > Date.now();
     const spec = MONSTER_SPRITES[m.kind] || MONSTER_SPRITES.yeti;
-    const frameIdx = Math.floor(ts / 140) % 6;
     const animKey = m.anim === "attack" ? "attack" : m.anim === "walk" ? "walk" : "idle";
-    const img = getCachedImg(`../assets/images/worldmap/monsters/${spec.dir}/${animKey}_00${frameIdx}.png`);
     const mx = m.x + (m.knockX || 0);
     const my = m.y + (m.knockY || 0);
     g.save();
     g.fillStyle = "rgba(0,0,0,0.62)"; g.beginPath(); g.ellipse(mx, my + m.r * 0.72, m.r * 0.95, m.r * 0.36, 0, 0, Math.PI * 2); g.fill();
     if (m.id === targetMobId) { g.strokeStyle = "#fde047"; g.lineWidth = 2; g.beginPath(); g.ellipse(mx, my + m.r * 0.65, m.r + 8, m.r * 0.45 + 4, 0, 0, Math.PI * 2); g.stroke(); }
-    if (img && img.complete && img.naturalWidth > 0) {
-      g.save(); g.translate(mx, my);
+
+    const kind3d = getDungeon3dKind(m.kind);
+    const frame3d = kind3d ? dungeon3d.frame(m.id, kind3d, animKey, ts) : null;
+    if (frame3d) {
+      const targetH = (m.isBoss ? 128 : spec.size) * 0.96;
+      const drawSz = targetH / SPRITE_HEIGHT_FRAC;
+      const footY = my + m.r * 0.74;
+      g.save();
+      g.translate(mx, footY);
       if (m.facing < 0) g.scale(-1, 1);
-      if (isHit) g.filter = "brightness(2.4)";
+      if (isHit) g.filter = "brightness(2.2)";
       else if (isFrozen) g.filter = "hue-rotate(170deg) brightness(1.3)";
-      else if (m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(250,204,21,0.85))";
-      g.drawImage(img, -spec.size / 2, -spec.size * 0.62, spec.size, spec.size);
+      else if (m.isBoss) g.filter = "drop-shadow(0 0 14px rgba(250,204,21,0.85))";
+      g.drawImage(frame3d, -drawSz / 2, -drawSz * SPRITE_FOOT_FRAC, drawSz, drawSz);
       g.restore();
     } else {
-      g.fillStyle = isHit ? "#fff" : "#38bdf8"; g.beginPath(); g.arc(mx, my, m.r, 0, Math.PI * 2); g.fill();
+      const frameIdx = Math.floor(ts / 140) % 6;
+      const img = getCachedImg(`../assets/images/worldmap/monsters/${spec.dir}/${animKey}_00${frameIdx}.png`);
+      if (img && img.complete && img.naturalWidth > 0) {
+        g.save(); g.translate(mx, my);
+        if (m.facing < 0) g.scale(-1, 1);
+        if (isHit) g.filter = "brightness(2.4)";
+        else if (isFrozen) g.filter = "hue-rotate(170deg) brightness(1.3)";
+        else if (m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(250,204,21,0.85))";
+        g.drawImage(img, -spec.size / 2, -spec.size * 0.62, spec.size, spec.size);
+        g.restore();
+      } else {
+        g.fillStyle = isHit ? "#fff" : "#38bdf8"; g.beginPath(); g.arc(mx, my, m.r, 0, Math.PI * 2); g.fill();
+      }
     }
-    const bw = Math.max(52, m.r * 2.2), bx = mx - bw / 2, by = my - m.r - 22;
-    g.fillStyle = "rgba(2,6,18,0.85)"; g.fillRect(bx, by, bw, 5);
-    g.fillStyle = m.isBoss ? "#f43f5e" : "#38bdf8"; g.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);
 
-    // 필드 동기화 티어 배지(T1 / T2 / BOSS) + 네임플레이트
-    const tierTxt = `T${m.tier || currentFloor}`;
+    const bw = Math.max(54, m.r * 2.2), bx = mx - bw / 2, by = my - m.r - 24;
+    g.fillStyle = "rgba(2,6,18,0.85)"; g.fillRect(bx, by, bw, 5);
+    g.fillStyle = m.isBoss ? "#f43f5e" : (m.tier >= 10 ? "#f59e0b" : m.tier >= 7 ? "#a855f7" : "#38bdf8");
+    g.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);
+
+    // 층별 티어 배지(T1~T14) 색상 등급화 + 네임플레이트
+    const tierNum = Number(m.tier || currentFloor);
+    const tierTxt = `T${tierNum}`;
     const label = `${tierTxt} ${m.name}`;
     g.font = m.isBoss ? "900 12px 'Noto Sans KR', sans-serif" : "800 10.5px 'Noto Sans KR', sans-serif";
     const tw = g.measureText(label).width;
     const pillX = mx - tw / 2 - 8, pillY = by - 18, pillW = tw + 16, pillH = 15;
-    g.fillStyle = m.isBoss ? "rgba(159,18,57,0.86)" : (m.tier >= 2 ? "rgba(30,58,138,0.84)" : "rgba(15,23,42,0.84)");
-    g.strokeStyle = m.isBoss ? "#fde047" : (m.tier >= 2 ? "#7dd3fc" : "#94a3b8");
-    g.lineWidth = 1;
+    const pillBg = m.isBoss ? "rgba(159,18,57,0.9)"
+      : tierNum >= 12 ? "rgba(127,29,29,0.88)"
+      : tierNum >= 9  ? "rgba(120,53,15,0.88)"
+      : tierNum >= 6  ? "rgba(88,28,135,0.86)"
+      : tierNum >= 3  ? "rgba(30,58,138,0.86)"
+      : "rgba(15,23,42,0.86)";
+    const pillStroke = m.isBoss ? "#fde047"
+      : tierNum >= 12 ? "#fb7185"
+      : tierNum >= 9  ? "#facc15"
+      : tierNum >= 6  ? "#c084fc"
+      : tierNum >= 3  ? "#7dd3fc"
+      : "#94a3b8";
+    g.fillStyle = pillBg;
+    g.strokeStyle = pillStroke;
+    g.lineWidth = 1.1;
     g.fillRect(pillX, pillY, pillW, pillH); g.strokeRect(pillX, pillY, pillW, pillH);
-    g.textAlign = "center"; g.fillStyle = m.isBoss ? "#fde047" : "#f1f5f9";
+    g.textAlign = "center"; g.fillStyle = m.isBoss || tierNum >= 9 ? "#fef08a" : "#f1f5f9";
     g.fillText(label, mx, by - 6.5);
     g.restore();
   }

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Treasure Chest
+* source:	https://sketchfab.com/3d-models/treasure-chest-cece9be19f644b2da6eca2aa69a15fe9
+* author:	Mike (https://sketchfab.com/yuchun1108)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Treasure Chest" (https://sketchfab.com/3d-models/treasure-chest-cece9be19f644b2da6eca2aa69a15fe9) by Mike (https://sketchfab.com/yuchun1108) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
