@@ -517,24 +517,25 @@ export function initPirateCasino(ctx) {
     const icon = L.divIcon({
       className: "pc-cave-wrap",
       html: `<div class="pc-cave"><span class="pc-cave-ring"></span><span class="pc-cave-lbl">🕳️ 해적 카지노</span></div>`,
-      iconSize: [120, 60], iconAnchor: [60, 30]
+      iconSize: [150, 96], iconAnchor: [75, 52]
     });
-    caveMarker = L.marker([p.lat, p.lng], { icon, zIndexOffset: 760, keyboard: false }).addTo(map);
+    // 섬 그림(화면상 더 아래 앵커)보다 항상 위에 그려지도록 큰 zIndexOffset
+    caveMarker = L.marker([p.lat, p.lng], { icon, zIndexOffset: 20000, keyboard: false }).addTo(map);
     caveMarker.on("click", (e) => {
       try { L.DomEvent.stopPropagation(e); } catch (_) {}
       const d = ctx.distMeters?.(state.pos.lat, state.pos.lng, p.lat, p.lng) ?? 0;
-      if (!state.isAdmin && d > 220) {
-        return showBanner?.(`🕳️ 해골 아래 검은 동굴(해적 카지노) 입구까지 ${Math.round(d)}m — 섬에 상륙해 동굴 앞까지 걸어가세요! (220m 이내)`, 4200);
+      if (!state.isAdmin && d > 700) {
+        return showBanner?.(`🕳️ 해적 카지노(해골 동굴)까지 ${Math.round(d)}m — 해골섬에 상륙한 뒤 입장할 수 있습니다! (이벤트 메뉴 → 🏴‍☠️ 보물섬 워프)`, 4600);
       }
       open();
     });
     const css = document.createElement("style");
     css.textContent = `
       .pc-cave-wrap { background: none !important; border: none !important; }
-      .pc-cave { position: relative; width: 120px; height: 60px; cursor: pointer; }
-      .pc-cave-ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%;
+      .pc-cave { position: relative; width: 150px; height: 96px; cursor: pointer; }
+      .pc-cave-ring { position: absolute; left: 50%; top: 50%; width: 70px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%;
         background: radial-gradient(ellipse, rgba(250,204,21,0.38), rgba(250,204,21,0) 70%); border: 2px solid rgba(253,224,71,0.75); animation: pcCave 1.8s ease-in-out infinite; }
-      .pc-cave-lbl { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; font: 900 11px 'Noto Sans KR', sans-serif;
+      .pc-cave-lbl { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; font: 900 11px 'Noto Sans KR', sans-serif;
         color: #fde68a; background: rgba(15,10,4,0.85); border: 1px solid rgba(250,204,21,0.7); text-shadow: 0 1px 2px #000; }
       @keyframes pcCave { 0%,100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.75; } 50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } }
     `;

@@ -176,7 +176,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     }
     for (let i = 0; i < 14; i++) parts.motes.push({ x: cssW * (0.3 + Math.random() * 0.4), y: cssH * (0.25 + Math.random() * 0.45), vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 4, ph: Math.random() * 6.28, sz: (1 + Math.random() * 1.6) * s });
     for (let i = 0; i < 5; i++) parts.gulls.push({ cx: 0.35 + Math.random() * 0.4, cy: 0.05 + Math.random() * 0.25, r: 0.08 + Math.random() * 0.12, ph: Math.random() * 6.28, sp: 0.18 + Math.random() * 0.2, dir: Math.random() < 0.5 ? 1 : -1, flap: Math.random() * 6.28 });
-    for (let i = 0; i < 4; i++) parts.mist.push({ x: Math.random() * cssW, y: cssH * (0.15 + Math.random() * 0.45), w: cssW * (0.12 + Math.random() * 0.08), sp: cssW * (0.006 + Math.random() * 0.008), a: 0.07 + Math.random() * 0.06 });
+    for (let i = 0; i < 4; i++) parts.mist.push({ x: Math.random() * cssW, y: cssH * (0.5 + Math.random() * 0.4), w: cssW * (0.12 + Math.random() * 0.08), sp: cssW * (0.006 + Math.random() * 0.008), a: 0.03 + Math.random() * 0.025 });
     for (let i = 0; i < 3; i++) parts.foam.push({ t: i / 3 });
   }
 
@@ -190,13 +190,13 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
       }
     }
     // 해골 입 동굴 연기
-    if (Math.random() < dt * 3.2) {
+    if (Math.random() < dt * 1.6) {
       const [x, y] = P(MOUTH[0], MOUTH[1]);
       parts.smoke.push({ x: x + (Math.random() - 0.5) * 8 * s, y, vx: (4 + Math.random() * 6) * s, vy: -(8 + Math.random() * 7) * s, life: 0, ttl: 3.2 + Math.random() * 1.8, sz: (5 + Math.random() * 5) * s });
     }
     for (const e of parts.embers) { e.life += dt; e.x += (e.vx + Math.sin(t * 3 + e.y) * 6 * s) * dt; e.y += e.vy * dt; e.vy *= 0.985; }
     parts.embers = parts.embers.filter((e) => e.life < e.ttl).slice(-220);
-    for (const m of parts.smoke) { m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.sz += 6 * s * dt; }
+    for (const m of parts.smoke) { m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.sz += 3 * s * dt; }
     parts.smoke = parts.smoke.filter((m) => m.life < m.ttl).slice(-40);
     for (const m of parts.motes) {
       m.x += (m.vx + Math.sin(t * 0.7 + m.ph) * 5) * dt * s; m.y += m.vy * dt * s;
@@ -250,7 +250,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     }
     // 동굴 연기
     for (const m of parts.smoke) {
-      const k = m.life / m.ttl, a = Math.sin(k * Math.PI) * 0.22;
+      const k = m.life / m.ttl, a = Math.sin(k * Math.PI) * 0.09;
       g.fillStyle = `rgba(148,163,184,${a})`; g.beginPath(); g.arc(m.x, m.y, m.sz, 0, Math.PI * 2); g.fill();
     }
 
