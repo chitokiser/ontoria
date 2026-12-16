@@ -28,7 +28,8 @@ import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.514";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.527";
-import { initMainStationEvent } from "./main-station-event.js?v=0.526";
+import { initMainStationEvent } from "./main-station-event.js?v=0.532";
+import { fetchTileDensity, stationCandidates, perpFromRailM } from "./station-foothold.js?v=0.532";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -8137,11 +8138,8 @@ export function initMyWorld() {
   //  - 확보한 영지는 isTrainFoothold 표시 → 내 영지와 떨어져 있어도 이동·공성 가능, 고아 AI 정리 대상에서 제외
   async function prepareTrainFoothold(st, opts = {}) {
     if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) return { ok: false, error: "역 정보가 없습니다." };
-    const stTile = latLngToTile(st.lat, st.lng, TILE_ZOOM);
-    const cands = getSurroundingTiles(stTile.x, stTile.y, 2, TILE_ZOOM)
-      .map((b) => ({ b, d: distMeters(st.lat, st.lng, b.centerLat, b.centerLng) }))
-      .sort((a, c) => a.d - c.d)
-      .map((o) => o.b);
+    // v0.532: 역(철길) 한가운데가 아니라 역 반경 5km 안에서 "건물이 가장 적은" 육지 타일부터 공략
+    const cands = stationCandidates(st, { latLngToTile, tileToBounds, distMeters, zoom: TILE_ZOOM });
     // 다른 유저가 서버에 보유한 타일은 제외 (로컬에 아직 안 불러온 영지 포함)
     const remoteOwned = new Set();
     if (supabase) {
@@ -8151,19 +8149,30 @@ export function initMyWorld() {
         (data || []).forEach((r) => remoteOwned.add(r.tile_key));
       } catch (_) {}
     }
-    const usable = (b) => {
+    const free = (b) => {
       const t = state.territories[b.key];
       if (remoteOwned.has(b.key) || (t && t.ownerId)) return false;
-      if (getCachedOrDefaultTerrain(b.key) === "SEA" && !t) return false;
       if (map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true) return false;
       return true;
     };
+    let density = null;
+    try { density = await fetchTileDensity(st.id, cands); } catch (_) { density = null; }
+    let ranked;
+    if (density) {
+      // 육지(도로 3개 이상) · 성 자리 150m 안에 물/철로 없음 → 건물 수 적은 순 (같으면 역에서 가까운 순)
+      ranked = cands
+        .filter((b) => free(b) && density[b.key] && density[b.key].r >= 3 && density[b.key].wr === 0)
+        .sort((x, y) => (density[x.key].b - density[y.key].b) || (x.dist - y.dist));
+    } else {
+      // 조회 실패 대체: 철로 축에서 수직으로 800m 이상 떨어진 육지 타일, 가까운 순
+      ranked = cands
+        .filter((b) => free(b) && getCachedOrDefaultTerrain(b.key) !== "SEA" && perpFromRailM(st, b.centerLat, b.centerLng) >= 800)
+        .sort((x, y) => x.dist - y.dist);
+    }
     let pick = null;
-    if (opts.tileKey) pick = cands.find((b) => b.key === opts.tileKey && usable(b)) || null;
-    if (!pick) pick = cands.find((b) => usable(b) && (state.territories[b.key]?.tier || 0) === 1) || null; // 기존 T1 우선
-    if (!pick) pick = cands.find((b) => usable(b) && !state.territories[b.key]) || null; // 빈 타일에 새로 생성
-    if (!pick) pick = cands.find((b) => usable(b)) || null; // 다른 티어 AI 영지 → T1로 재생성
-    if (!pick) return { ok: false, error: `${st.name} 근처에 진출 가능한 영지가 없습니다. (모두 다른 영주 소유)` };
+    if (opts.tileKey) pick = ranked.find((b) => b.key === opts.tileKey) || null;
+    if (!pick) pick = ranked[0] || null;
+    if (!pick) return { ok: false, error: `${st.name} 근처 5km 안에 진출 가능한 빈 영지가 없습니다. (모두 다른 영주 소유이거나 물·철로 위)` };
     if (opts.dryRun) return { ok: true, tileKey: pick.key };
 
     // 이전에 확보했던(아직 점령 못한) 해외 거점 표시 해제

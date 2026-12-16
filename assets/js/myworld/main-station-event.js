@@ -682,7 +682,7 @@ export function initMainStationEvent(ctx) {
     }
     if (!window.confirm(`🎫 ${dest.flag} ${dest.name} 행 해외 진출 특급에 탑승할까요?\n💎 마정석 ${TRAIN_TICKET_STONES}개가 차감됩니다.`)) return;
     boarding = true;
-    setModalStatus(`🚂 ${dest.name} 근처 T1 영지를 찾는 중...`, "info");
+    setModalStatus(`🚂 ${dest.name} 반경 5km에서 건물이 가장 적은 빈 땅을 찾는 중... (처음 한 번은 최대 30초)`, "info");
     renderModalContent();
     try {
       // 1) 목적지 후보 영지 먼저 확인 (실패 시 마정석을 쓰지 않음)
@@ -792,7 +792,7 @@ export function initMainStationEvent(ctx) {
           <span>🎫 해외 진출 특급 탑승</span>
           <span style="color:#7dd3fc;">💎 ${TRAIN_TICKET_STONES}개 · 보유 ${Math.floor(Number(state.player?.consumables?.magicStone || 0)).toLocaleString()}개</span>
         </div>
-        <div style="font-size:11.5px;color:#ddd6fe;margin-bottom:8px;line-height:1.45;">원하는 역을 고르면 그 역 근처 <b>AI T1 영지</b> 성 앞으로 워프합니다. (T1 영지가 없으면 새로 생성) 선전 포고 → 10분 뒤 공성 → 점령!</div>
+        <div style="font-size:11.5px;color:#ddd6fe;margin-bottom:8px;line-height:1.45;">원하는 역을 고르면 역 반경 5km 안에서 <b>건물이 가장 적은 빈 땅</b>의 <b>AI T1 영지</b> 성 앞으로 워프합니다. (선로·역 위는 제외) 선전 포고 → 10분 뒤 공성 → 점령!</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           ${GLOBAL_MAIN_STATIONS.filter((s2) => s2.id !== ev.station.id).map((s2) => `
             <button type="button" class="ms-board-btn" data-id="${s2.id}" ${boarding ? "disabled" : ""} style="min-height:44px;border-radius:10px;border:1px solid rgba(192,132,252,0.7);background:linear-gradient(135deg,#6d28d9,#9333ea);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">
