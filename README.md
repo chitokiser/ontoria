@@ -31,6 +31,41 @@
 
 ---
 
+## 📸 게임 스크린샷
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/01_capital_kingdom.jpg" alt="👑 내 위치 1km 수도 — 성·타워·광산이 들어선 나의 왕국" width="100%" /><br/><sub>👑 내 위치 1km 수도 — 성·타워·광산이 들어선 나의 왕국</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/02_castle_upgrade.jpg" alt="🏰 캐슬 업그레이드 시네마틱 (Lv.6 → Lv.7)" width="100%" /><br/><sub>🏰 캐슬 업그레이드 시네마틱 (Lv.6 → Lv.7)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/03_my_island.jpg" alt="🏝️ 마이 아일랜드 — 풍력발전소·바다목장이 있는 나만의 섬" width="100%" /><br/><sub>🏝️ 마이 아일랜드 — 풍력발전소·바다목장이 있는 나만의 섬</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/04_skull_treasure_isle.jpg" alt="☠️ 망자의 보물섬 — 해골섬 해적 카지노 입구" width="100%" /><br/><sub>☠️ 망자의 보물섬 — 해골섬 해적 카지노 입구</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/05_pirate_casino_roulette.jpg" alt="🎡 해적 카지노 · 3D 룰렛방" width="100%" /><br/><sub>🎡 해적 카지노 · 3D 룰렛방</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/06_pirate_board_game.jpg" alt="🎲 해적 카지노 · 해골 보드게임방" width="100%" /><br/><sub>🎲 해적 카지노 · 해골 보드게임방</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/07_dragons_nest_entrance.jpg" alt="🐉 용의 둥지 — 방탈출 던전 입구" width="100%" /><br/><sub>🐉 용의 둥지 — 방탈출 던전 입구</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/08_dragon_egg_puzzle.jpg" alt="🥚 용의 둥지 7F · 드래곤 에그 퍼즐" width="100%" /><br/><sub>🥚 용의 둥지 7F · 드래곤 에그 퍼즐</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/09_prison_abyss.jpg" alt="❄️ 프리즌 어비스 — 얼음 감옥 심연" width="100%" /><br/><sub>❄️ 프리즌 어비스 — 얼음 감옥 심연</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/10_prison_abyss_battle.jpg" alt="🃏 프리즌 어비스 · 카드 7장 수집 전투" width="100%" /><br/><sub>🃏 프리즌 어비스 · 카드 7장 수집 전투</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/11_harbor_and_galleon.jpg" alt="⚓ 항구 성채와 대양 범선" width="100%" /><br/><sub>⚓ 항구 성채와 대양 범선</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/12_legendary_whale.jpg" alt="🐋 대항해 · T16 전설 대왕고래 조우" width="100%" /><br/><sub>🐋 대항해 · T16 전설 대왕고래 조우</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/13_pirate_ship_battle.jpg" alt="🏴‍☠️ 대항해 · 전설 카리브 해적선 습격" width="100%" /><br/><sub>🏴‍☠️ 대항해 · 전설 카리브 해적선 습격</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/14_express_train_tokyo.jpg" alt="🚂 특급열차 이벤트 · 도쿄역 정차" width="100%" /><br/><sub>🚂 특급열차 이벤트 · 도쿄역 정차</sub></td>
+  </tr>
+</table>
+
+---
+
 ## 🎮 핵심 플레이 흐름
 
 1. **내 위치가 곧 내 수도 (1km × 1km)** — 접속하면 내 실제 위치 중심 1km × 1km가 내 영지(수도)가 됩니다.
