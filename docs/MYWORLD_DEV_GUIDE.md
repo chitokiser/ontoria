@@ -678,6 +678,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-15 | `v0.518` | 🎡 룰렛 테이블 구도 맞춤 | 배경 원형 돌바닥(타원비 ≈0.41 → 앙각 약 25°)에 맞춰 카메라 앙각 43°→26°, 테이블을 원형 바닥 중앙에 배치(캔버스 22%/47%·56×46%), NPC를 오른쪽(70%)으로 옮겨 겹침 해소, 노출 0.8·따뜻한 반구광, 가장자리 흐린 바닥 그림자 |
 | 2026-12-15 | `v0.519` | 🎩 룰렛 딜러 루비 | 여성 해적 딜러 이미지를 머리~골반만 잘라(아래 70px 페이드) `casino/casino_dealer.webp`(581×620, 63KB). 배경과 3D 테이블 캔버스 사이 층에 배치해 허리 아래는 테이블 몸체에 가려짐(다리 안 보임). 원근상 앞쪽 환전상 대비 약 0.8배(방 높이 21.6%). 대기 중 숨쉬기, 스핀 시 휠 쪽으로 몸을 기울이는 동작 |
 | 2026-12-16 | `v0.520` | 🃏 카지노 2번 방 바카라 | 룰렛방 해적 깃발 아래 아치 출구(`#pcToBac`) 클릭 → 페이드·발소리와 함께 "선장의 밀실"(`#pcRoom2`)로 이동, 상단 `🃏 바카라방`/`🎡 룰렛방` 버튼으로도 전환. 새 모듈 `pirate-baccarat.js`: 테이블+딜러 마리나 그림(`casino/baccarat_table.webp`)을 나침반 바닥 중앙에 배치, 슈→테이블 카드 미끄럼 + 상단 공개판 카드 뒤집기, 세 번째 카드 쪼기, 비드 로드, 손익 통계, 여성 딜러 음성. 칩은 룰렛과 같은 `casino_chips` 공유. 서버 `myworld_casino_baccarat(p_bets)`: 표준 푼토 방코 서드카드 룰, P 1:1 · B 0.95:1 · T 8:1(타이 시 P/B 반환) · 페어 11:1, 배팅 한도 10만칩, 4초 연타 방지. `myworld_casino_spins`에 `game`/`detail` 컬럼 추가, 상태 RPC에 `bacRecent` (SQL: `supabase/myworld_pirate_baccarat.sql`) |
+| 2026-12-16 | `v0.521` | 🏴‍☠️ 카지노 문지기·환전소 | 지도: 해골섬 동굴 입구에 애꾸눈 바르톨로(`casino_npc.webp`)를 기본 캐릭터 비율(키 33px, `--wm-zoom-scale` 연동)로 세움. 클릭 → 통행료 모달(`#pcGate`) → `spendMagicStoneViaCloud(50, "casino_entry")` 성공 시 입장(입장할 때마다 부과, 방 이동은 무료). 룰렛방: 따로 세운 환전상 그림 제거, 배경 칠판 오른쪽 철창 부스(`.pc-booth`, 클릭 시 환전 모달)로 교체. 서버: `myworld_spend_magic_stone` 허용 사유에 `casino_entry` 추가 (`supabase/myworld_casino_entry_fee.sql`) |
 
 ---
 

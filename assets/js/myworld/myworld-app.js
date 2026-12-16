@@ -15,7 +15,7 @@ import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castl
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.518";
-import { initPirateCasino } from "./pirate-casino.js?v=0.520";
+import { initPirateCasino } from "./pirate-casino.js?v=0.521";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -7794,11 +7794,13 @@ export function initMyWorld() {
   setTimeout(showUpdateNoticeOnce, 6000);
   setTimeout(showUpdateNoticeOnce, 20000); // 캐릭터 로딩이 늦은 경우 재시도
   // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
+  //   v0.521: 입구 문지기 애꾸눈 바르톨로 클릭 → 💎마정석 50개 통행료 후 입장
   try {
     initPirateCasino({
       state, map, L, showBanner, notifyError, SFX, playTone, distMeters,
       getSupabase: () => supabase,
       getCaveLatLng: getTreasureIsleCaveLatLng,
+      spendMagicStone: (n, reason) => spendMagicStoneViaCloud(n, reason), // 💎 입장료 (v0.521)
       flushGpDeltaToDb: (force) => flushGpDeltaToDb(force),
       onGoldSynced: (gold) => {
         state.gpBalance = gold;

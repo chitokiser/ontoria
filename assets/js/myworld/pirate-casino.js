@@ -11,6 +11,7 @@ const ROULETTE_GLB = "/assets/models/myworld/roulette_table/roulette.glb?v=0.515
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 const CHIP_RATE = 100; // 1칩 = 100골드
 const MAX_BET = 100000;
+const ENTRY_FEE_STONES = 50; // 💎 입장료 (애꾸눈 환전상에게 지불)
 // 휠 텍스처의 칸 순서(위에서 볼 때 시계 방향) — 유럽식
 const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const POCKET0_DEG = -19.5;          // 0번 칸 중심: -Z(화면 위)에서 시계 방향 각도
@@ -45,8 +46,10 @@ function injectStyle() {
   #pcFade.on { opacity: 1; pointer-events: auto; }
   #pcRoom .pc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) brightness(0.92); }
   #pcRoom .pc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }
-  #pcRoom .pc-npc { position: absolute; left: 70%; bottom: 12%; height: 46%; cursor: pointer; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.7)); transition: filter .2s, transform .2s; transform-origin: 50% 100%; animation: pcBreath 4s ease-in-out infinite; }
-  #pcRoom .pc-npc:hover { filter: drop-shadow(0 0 16px rgba(250,204,21,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.7)); }
+  /* 🪙 환전소: 배경 칠판 오른쪽 철창 부스(안에 환전상) 클릭 영역 */
+  #pcRoom .pc-booth { position: absolute; left: 62.6%; top: 30.6%; width: 15.8%; height: 25.2%; cursor: pointer; z-index: 1; border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 45%, rgba(250,204,21,0.14), rgba(250,204,21,0) 65%); animation: pcExitGlow 2.6s ease-in-out infinite; transition: box-shadow .2s, background .2s; }
+  #pcRoom .pc-booth:hover { background: radial-gradient(ellipse at 50% 45%, rgba(250,204,21,0.34), rgba(250,204,21,0) 70%); box-shadow: inset 0 0 0 2px rgba(253,224,71,0.6), 0 0 18px rgba(250,204,21,0.35); }
   @keyframes pcBreath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
   #pcRoom .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
   /* 🎩 딜러: 배경과 3D 테이블 사이 층 — 허리 아래는 테이블 몸체에 가려짐 (원근 비율: 앞쪽 환전상 대비 약 0.8배) */
@@ -85,6 +88,14 @@ function injectStyle() {
   .pc-result { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; z-index: 4; padding: 14px 26px; border-radius: 18px; font-weight: 900; text-align: center; background: rgba(10,6,2,0.85); border: 2px solid #fde047; box-shadow: 0 0 40px rgba(250,204,21,0.5); transition: transform .35s cubic-bezier(.2,1.4,.4,1), opacity .25s; pointer-events: none; }
   .pc-result.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   .pc-result .num { font-size: clamp(34px, 6vw, 64px); line-height: 1; }
+  #pcGate { position: fixed; inset: 0; z-index: 9700; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); font-family: 'Noto Sans KR', sans-serif; color: #f8fafc; }
+  #pcGate.open { display: flex; }
+  .pc-gate-card { display: flex; gap: 12px; align-items: flex-end; width: min(460px, 94vw); background: linear-gradient(160deg, #1c1208, #0b0f1a); border: 1px solid rgba(250,204,21,0.6); border-radius: 16px; padding: 12px 14px 14px; box-shadow: 0 0 40px rgba(0,0,0,0.7); }
+  .pc-gate-card img { height: 190px; flex: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.7)); margin-bottom: -4px; }
+  .pc-gate-card h3 { margin: 0 0 6px; color: #fde68a; font-size: 16px; }
+  .pc-gate-say { font-size: 12.5px; line-height: 1.6; color: #e2e8f0; }
+  .pc-gate-bal { margin-top: 8px; font-size: 12px; font-weight: 900; color: #67e8f9; }
+  @media (max-width: 420px) { .pc-gate-card img { height: 130px; } }
   @media (max-width: 640px) { .pc-board { grid-template-rows: repeat(3, 34px) 30px 30px; } .pc-cell { font-size: 11px; } .pc-csel { width: 34px; height: 34px; font-size: 11px; } }
   `;
   document.head.appendChild(css);
@@ -124,8 +135,8 @@ export function initPirateCasino(ctx) {
       <img class="pc-dealer" id="pcDealer" src="${IMG_ROOT}casino_dealer.webp?v=0.519" alt="딜러 루비" draggable="false" />
       <div class="pc-exit" id="pcToBac" style="left:33.4%;top:19%;width:10.2%;height:23.5%;" title="해적 깃발 아래 출구 → 바카라방"></div>
       <canvas id="pcTable" title="룰렛 테이블 (클릭해서 배팅)"></canvas>
-      <img class="pc-npc" id="pcNpc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="환전상" draggable="false" title="환전상 (칩 구매·환전)" />
-      <div class="pc-tag" style="left:76%;top:42%;">🪙 환전상 · 칩 구매/환전</div>
+      <div class="pc-booth" id="pcNpc" title="환전소 (칩 구매·환전)"></div>
+      <div class="pc-tag" style="left:70.5%;top:30.5%;">🪙 환전소 · 칩 구매/환전 (클릭)</div>
       <div class="pc-tag" style="left:37%;top:63%;">🎡 해적 룰렛 (클릭)</div>
       <div class="pc-tag" style="left:38.5%;top:26%;">🚪 바카라방 (클릭)</div>
       <div class="pc-tag" style="left:46.5%;top:46%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 루비</div>
@@ -147,9 +158,9 @@ export function initPirateCasino(ctx) {
     </div>
     <div class="pc-modal" id="pcEx">
       <div class="pc-card">
-        <h3>🪙 환전상 "외눈 바르톨로"</h3>
+        <h3>🪙 환전소 · 애꾸눈 바르톨로</h3>
         <div style="font-size:11px;color:#a7f3d0;margin-bottom:4px;">🎡 룰렛방 · 🃏 바카라방 모두 같은 칩을 사용합니다.</div>
-        <div style="font-size:12px;color:#cbd5e1;line-height:1.6;">"골드를 칩으로 바꿔 주지. <b>1칩 = ${CHIP_RATE}골드</b>, 수수료는 없어. 남은 칩은 언제든 다시 골드로 바꿔 가라고."</div>
+        <div style="font-size:12px;color:#cbd5e1;line-height:1.6;">(철창 너머에서) "골드를 칩으로 바꿔 주지. <b>1칩 = ${CHIP_RATE}골드</b>, 수수료는 없어. 남은 칩은 언제든 다시 골드로 바꿔 가라고."</div>
         <div class="pc-row" style="justify-content:space-between;margin-top:8px;"><span class="pc-pill">💰 골드 <b id="pcExGold">0</b></span><span class="pc-pill">🪙 칩 <b id="pcExChips">0</b></span></div>
         <div style="font-weight:900;color:#fde68a;margin-top:10px;">칩 구매</div>
         <div class="pc-row">${[10, 50, 100, 500, 1000, 5000].map((n) => `<button class="pc-btn gray" type="button" data-buy="${n}">${fmt(n)}칩</button>`).join("")}</div>
@@ -163,6 +174,25 @@ export function initPirateCasino(ctx) {
     </div>
   `;
   document.body.appendChild(stage);
+
+  // ---------- 🚪 입구 문지기: 애꾸눈 환전상 (입장료 💎50) ----------
+  const gate = document.createElement("div");
+  gate.id = "pcGate";
+  gate.innerHTML = `
+    <div class="pc-gate-card">
+      <img src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="애꾸눈 바르톨로" draggable="false" />
+      <div class="pc-gate-body">
+        <h3>🏴‍☠️ 애꾸눈 바르톨로</h3>
+        <div class="pc-gate-say">"흐흐… 망자의 금고에 들어가려면 <b>통행료 💎 마정석 ${ENTRY_FEE_STONES}개</b>를 내야지. 안에선 룰렛이든 바카라든 마음껏 즐기라고."</div>
+        <div class="pc-gate-bal">보유 💎 <b id="pcGateStones">0</b>개</div>
+        <div class="pc-row" style="margin-top:10px;">
+          <button class="pc-btn" id="pcGatePay" type="button">💎 ${ENTRY_FEE_STONES}개 내고 입장</button>
+          <button class="pc-btn gray" id="pcGateNo" type="button">그만두기</button>
+        </div>
+        <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">※ 입장할 때마다 통행료가 듭니다. 안에서 룰렛방 ↔ 바카라방 이동은 무료.</div>
+      </div>
+    </div>`;
+  document.body.appendChild(gate);
 
   const betEl = document.createElement("div");
   betEl.id = "pcBet";
@@ -818,35 +848,82 @@ export function initPirateCasino(ctx) {
     }
   }
 
-  // ---------- 지도: 해골 동굴 입구 표식 ----------
+  // ---------- 지도: 해골 동굴 입구 + 문지기 애꾸눈 환전상 ----------
   let caveMarker = null;
+  let gateBusy = false;
+  function nearCave() {
+    const p = ctx.getCaveLatLng?.();
+    if (!p) return { ok: false, d: Infinity };
+    const d = ctx.distMeters?.(state.pos.lat, state.pos.lng, p.lat, p.lng) ?? 0;
+    return { ok: state.isAdmin || d <= 700, d };
+  }
+  function openGate() {
+    if (active) return;
+    if (!state.player?.created) return showBanner?.("캐릭터 생성 후 입장할 수 있습니다.");
+    const n = nearCave();
+    if (!n.ok) return showBanner?.(`🕳️ 해적 카지노(해골 동굴)까지 ${Math.round(n.d)}m — 해골섬에 상륙한 뒤 입구의 애꾸눈 바르톨로에게 말을 거세요! (이벤트 메뉴 → 🏴‍☠️ 보물섬 워프)`, 4600);
+    $("pcGateStones").textContent = fmt(state.player?.consumables?.magicStone || 0);
+    gate.classList.add("open");
+    ping(196, 0.3, 0.04, "triangle");
+  }
+  async function payAndEnter() {
+    if (gateBusy) return;
+    const have = Number(state.player?.consumables?.magicStone || 0);
+    if (have < ENTRY_FEE_STONES) return notifyError?.(`💎 마정석이 부족합니다! (통행료 ${ENTRY_FEE_STONES}개 · 보유 ${fmt(have)}개)`);
+    gateBusy = true;
+    $("pcGatePay").disabled = true;
+    try {
+      const r = ctx.spendMagicStone ? await ctx.spendMagicStone(ENTRY_FEE_STONES, "casino_entry") : { ok: false, error: "마정석 차감 기능을 찾을 수 없습니다." };
+      if (!r?.ok) { notifyError?.(r?.error || "💎 통행료 결제 실패"); return; }
+      gate.classList.remove("open");
+      sfxCoins(6, 0.4);
+      showBanner?.(`💎 통행료 ${ENTRY_FEE_STONES}개 지불 — 애꾸눈 바르톨로가 철문을 열어 줍니다.`, 2600, "ok");
+      await open();
+    } finally {
+      gateBusy = false;
+      $("pcGatePay").disabled = false;
+    }
+  }
+  $("pcGatePay").addEventListener("click", payAndEnter);
+  $("pcGateNo").addEventListener("click", () => gate.classList.remove("open"));
+  gate.addEventListener("click", (e) => { if (e.target.id === "pcGate") gate.classList.remove("open"); });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && gate.classList.contains("open")) gate.classList.remove("open"); });
+
   function mountCave() {
     const p = ctx.getCaveLatLng?.();
     if (!map || !L || !p || caveMarker) return;
+    // 동굴 입구(링) 바로 오른쪽에 문지기 환전상 — 기본 캐릭터(발키리 실제 키 약 29px)와 같은 비율(33px), 줌에 따라 캐릭터와 함께 확대/축소
     const icon = L.divIcon({
       className: "pc-cave-wrap",
-      html: `<div class="pc-cave"><span class="pc-cave-ring"></span><span class="pc-cave-lbl">🎰 해적 카지노 입구</span></div>`,
-      iconSize: [150, 96], iconAnchor: [75, 52]
+      html: `<div class="pc-cave">
+          <span class="pc-cave-ring"></span>
+          <img class="pc-cave-npc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="애꾸눈 바르톨로" draggable="false" />
+          <span class="pc-cave-plate">🪙 애꾸눈 바르톨로</span>
+          <span class="pc-cave-lbl">🎰 해적 카지노 입구 · 💎${ENTRY_FEE_STONES}</span>
+        </div>`,
+      iconSize: [170, 110], iconAnchor: [85, 66]
     });
     // 섬 그림(화면상 더 아래 앵커)보다 항상 위에 그려지도록 큰 zIndexOffset
     caveMarker = L.marker([p.lat, p.lng], { icon, zIndexOffset: 20000, keyboard: false }).addTo(map);
     caveMarker.on("click", (e) => {
       try { L.DomEvent.stopPropagation(e); } catch (_) {}
-      const d = ctx.distMeters?.(state.pos.lat, state.pos.lng, p.lat, p.lng) ?? 0;
-      if (!state.isAdmin && d > 700) {
-        return showBanner?.(`🕳️ 해적 카지노(해골 동굴)까지 ${Math.round(d)}m — 해골섬에 상륙한 뒤 입장할 수 있습니다! (이벤트 메뉴 → 🏴‍☠️ 보물섬 워프)`, 4600);
-      }
-      open();
+      openGate();
     });
     const css = document.createElement("style");
     css.textContent = `
       .pc-cave-wrap { background: none !important; border: none !important; }
-      .pc-cave { position: relative; width: 150px; height: 96px; cursor: pointer; }
-      .pc-cave-ring { position: absolute; left: 50%; top: 50%; width: 70px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%;
-        background: radial-gradient(ellipse, rgba(250,204,21,0.38), rgba(250,204,21,0) 70%); border: 2px solid rgba(253,224,71,0.75); animation: pcCave 1.8s ease-in-out infinite; }
+      .pc-cave { position: relative; width: 170px; height: 110px; cursor: pointer; }
+      .pc-cave-ring { position: absolute; left: 50%; top: 60%; width: 64px; height: 40px; transform: translate(-50%, -50%); border-radius: 50%;
+        background: radial-gradient(ellipse, rgba(250,204,21,0.34), rgba(250,204,21,0) 70%); border: 2px solid rgba(253,224,71,0.7); animation: pcCave 1.8s ease-in-out infinite; }
+      .pc-cave-npc { position: absolute; left: calc(50% + 20px); bottom: 34px; height: 33px; width: auto; transform-origin: 50% 100%;
+        filter: drop-shadow(0 3px 4px rgba(0,0,0,0.75)); animation: pcNpcIdle 3.6s ease-in-out infinite; transition: filter .15s; }
+      .pc-cave:hover .pc-cave-npc { filter: drop-shadow(0 0 8px rgba(250,204,21,0.95)) drop-shadow(0 3px 4px rgba(0,0,0,0.75)); }
+      .pc-cave-plate { position: absolute; left: calc(50% + 34px); bottom: 18px; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; border-radius: 6px;
+        font: 800 9.5px 'Noto Sans KR', sans-serif; color: #fde68a; background: rgba(15,10,4,0.8); border: 1px solid rgba(250,204,21,0.5); }
       .pc-cave-lbl { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; font: 900 11px 'Noto Sans KR', sans-serif;
         color: #fde68a; background: rgba(15,10,4,0.85); border: 1px solid rgba(250,204,21,0.7); text-shadow: 0 1px 2px #000; }
       @keyframes pcCave { 0%,100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.75; } 50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } }
+      @keyframes pcNpcIdle { 0%,100% { transform: scaleY(1) rotate(0deg); } 50% { transform: scaleY(1.02) rotate(-1deg); } }
     `;
     document.head.appendChild(css);
     const vis = () => { const el = caveMarker?.getElement(); if (el) el.style.display = map.getZoom() >= 14 ? "" : "none"; };
@@ -854,5 +931,5 @@ export function initPirateCasino(ctx) {
   }
   mountCave();
 
-  return { open, close, isActive: () => active };
+  return { open, openGate, close, isActive: () => active };
 }
