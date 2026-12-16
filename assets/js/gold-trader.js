@@ -10,7 +10,8 @@
   const STORAGE_KEY = "onetoria.gold-paper-account.v1";
   const ACCOUNT_SCHEMA = 3;
   const STARTING_BALANCE_CENTS = 0;
-  const PENDING_DEPOSIT_KEY = "onetoria.gold-paper-pending-deposit.v1";
+  const PENDING_DEPOSIT_KEY = "onetoria.gold-paper-pending-deposit.v2-gold"; // v0.525: 골드 충전 (1,000골드 = 1P)
+  const GOLD_PER_POINT = 1000;
   const MARGIN_CALL_LEVEL = 100;
   const STOP_OUT_LEVEL = 50;
   const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@
   let candles = [];
   let supabase = null;
   let user = null;
-  let stoneBalance = 0;
+  let stoneBalance = 0; // v0.525: 서버 골드 잔액(gold_balance) — 마정석 충전은 골드로 일원화
   let goldAccount = null;
   let fundingReady = false;
   let pendingDeposit = null;
@@ -719,16 +720,17 @@
 
   function updateFundingEstimate() {
     const amount = Number($("stoneAmount").value);
-    const valid = Number.isSafeInteger(amount) && amount > 0;
+    const valid = Number.isSafeInteger(amount) && amount >= GOLD_PER_POINT && amount % GOLD_PER_POINT === 0;
+    const pts = valid ? amount / GOLD_PER_POINT : 0;
     const retryingOwnRequest = pendingDeposit?.userId === user?.id;
     const pendingForAnotherUser = Boolean(pendingDeposit?.userId && user && pendingDeposit.userId !== user.id);
     const hasEnoughStones = retryingOwnRequest || amount <= stoneBalance;
-    $("fundingPreview").textContent = valid ? `${amount.toLocaleString("en-US")}P · ${money(amount / 100)}` : "수량을 입력해 주세요";
-    $("fundingStoneRequirement").textContent = valid ? `마정석 ${amount.toLocaleString("en-US")}개 필요` : "필요 마정석 수량";
+    $("fundingPreview").textContent = valid ? `${pts.toLocaleString("en-US")}P · ${money(pts / 100)}` : "1,000골드 단위로 입력해 주세요";
+    $("fundingStoneRequirement").textContent = valid ? `골드 ${amount.toLocaleString("en-US")}G 필요` : "필요 골드 (1,000골드 = 1P)";
     const btn = $("fundingButton");
-    btn.disabled = !fundingReady || !user || stoneBalance < 1 || !valid || !hasEnoughStones || pendingForAnotherUser;
+    btn.disabled = !fundingReady || !user || stoneBalance < GOLD_PER_POINT || !valid || !hasEnoughStones || pendingForAnotherUser;
     if (btn.textContent !== "처리 중…") {
-      btn.textContent = goldAccount ? "💎 마정석 추가 충전" : "💎 마정석으로 계좌 개설";
+      btn.textContent = goldAccount ? "🪙 골드로 추가 충전" : "🪙 골드로 계좌 개설";
     }
     $("stoneAmount").disabled = Boolean(pendingDeposit);
     document.querySelectorAll("[data-funding-stones]").forEach((button) => {
@@ -740,9 +742,10 @@
     });
     const maxBtn = $("fundingMaxBtn");
     if (maxBtn) {
-      const isMax = valid && stoneBalance > 0 && amount === stoneBalance;
+      const maxGold = Math.floor(stoneBalance / GOLD_PER_POINT) * GOLD_PER_POINT;
+      const isMax = valid && maxGold > 0 && amount === maxGold;
       maxBtn.classList.toggle("active", isMax);
-      maxBtn.disabled = Boolean(pendingDeposit) || stoneBalance < 1;
+      maxBtn.disabled = Boolean(pendingDeposit) || maxGold < GOLD_PER_POINT;
     }
   }
 
@@ -761,7 +764,7 @@
       user = sessionData?.session?.user || null;
       if (!user) {
         setStoneBalanceDisplay("로그인 필요");
-        setFundingStatus("마정석 충전은 로그인 후 이용할 수 있습니다.", "./myworld.html");
+        setFundingStatus("골드 충전은 로그인 후 이용할 수 있습니다.", "./myworld.html");
         return;
       }
 
@@ -769,7 +772,7 @@
       if (error) {
         if (error.code === "PGRST202" || error.code === "42883") {
           setStoneBalanceDisplay("기능 설치 필요");
-          setFundingStatus("마정석 충전 기능을 아직 설치하지 않았습니다. Supabase에 myworld_gold_demo.sql을 적용해 주세요.");
+          setFundingStatus("골드 충전 기능을 아직 설치하지 않았습니다.");
         } else {
           throw error;
         }
@@ -781,22 +784,22 @@
           ? "마이월드 캐릭터를 먼저 생성해 주세요."
           : data?.error === "login"
             ? "로그인 후 이용해 주세요."
-            : `마정석 잔액 조회 실패: ${data?.error || "알 수 없는 오류"}`);
+            : `골드 잔액 조회 실패: ${data?.error || "알 수 없는 오류"}`);
         return;
       }
 
-      stoneBalance = Number(data.stoneBalance);
+      stoneBalance = Number(data.goldBalance);
       goldAccount = data.accountOpened && data.account ? data.account : null;
-      if (!Number.isSafeInteger(stoneBalance) || stoneBalance < 0) throw new Error("마정석 잔액 응답이 올바르지 않습니다.");
-      if (stoneBalance > 0 && stoneBalance < Number($("stoneAmount").value)) {
-        $("stoneAmount").value = String(stoneBalance);
+      if (!Number.isSafeInteger(stoneBalance) || stoneBalance < 0) throw new Error("골드 잔액 응답이 올바르지 않습니다.");
+      if (stoneBalance >= GOLD_PER_POINT && stoneBalance < Number($("stoneAmount").value)) {
+        $("stoneAmount").value = String(Math.floor(stoneBalance / GOLD_PER_POINT) * GOLD_PER_POINT);
       }
       try {
         const savedRequest = JSON.parse(localStorage.getItem(PENDING_DEPOSIT_KEY) || "null");
         if (savedRequest && (typeof savedRequest.requestId !== "string" ||
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(savedRequest.requestId) ||
             typeof savedRequest.userId !== "string" ||
-            !Number.isSafeInteger(savedRequest.stones) || savedRequest.stones < 1)) {
+            !Number.isSafeInteger(savedRequest.stones) || savedRequest.stones < GOLD_PER_POINT)) {
           throw new Error("저장된 충전 요청 형식이 올바르지 않습니다.");
         }
         pendingDeposit = savedRequest;
@@ -808,7 +811,7 @@
       renderFundingStatus();
     } catch (error) {
       fundingReady = false;
-      console.error("마정석 충전 초기화 실패", error);
+      console.error("골드 충전 초기화 실패", error);
       setStoneBalanceDisplay("조회 실패");
       setFundingStatus(`계정 연결 실패: ${error.message || "다시 시도해 주세요."}`);
     } finally {
@@ -817,41 +820,41 @@
   }
 
   function renderFundingStatus() {
-    setStoneBalanceDisplay(`${stoneBalance.toLocaleString("en-US")}개`);
+    setStoneBalanceDisplay(`${stoneBalance.toLocaleString("en-US")}G`);
     const badge = $("goldAccountBadge");
     const titleEl = $("fundingTitle");
     const subEl = $("fundingSubtitle");
     const previewSub = $("fundingPreviewSub");
     if (goldAccount) {
       if (badge) badge.textContent = `✅ ${goldAccount.accountNo}`;
-      if (titleEl) titleEl.textContent = `💎 마정석 → USD 포인트 추가 충전 (${goldAccount.accountNo})`;
-      if (subEl) subEl.textContent = `개설 완료 · 누적 입금 ${Number(goldAccount.totalDepositedStones || 0).toLocaleString("en-US")} 마정석 (${money(Number(goldAccount.totalCreditedPoints || 0) / 100)})`;
+      if (titleEl) titleEl.textContent = `🪙 골드 → USD 포인트 추가 충전 (${goldAccount.accountNo})`;
+      if (subEl) subEl.textContent = `개설 완료 · 누적 입금 ${Number(goldAccount.totalDepositedGold ?? Number(goldAccount.totalDepositedStones || 0) * GOLD_PER_POINT).toLocaleString("en-US")}G (${money(Number(goldAccount.totalCreditedPoints || 0) / 100)})`;
       if (previewSub) previewSub.textContent = "추가 충전 후 USD 포인트";
     } else {
-      if (badge) badge.textContent = user ? "미개설 (마정석 입금 시 개설)" : "로그인 필요";
-      if (titleEl) titleEl.textContent = "💎 내 마정석으로 금 모의투자 계좌 개설";
-      if (subEl) subEl.textContent = "보유한 마정석으로 나만의 금 모의투자 계좌를 개설하고 바로 주문할 수 있습니다";
+      if (badge) badge.textContent = user ? "미개설 (골드 입금 시 개설)" : "로그인 필요";
+      if (titleEl) titleEl.textContent = "🪙 내 골드로 금 모의투자 계좌 개설";
+      if (subEl) subEl.textContent = "마이월드 골드로 나만의 금 모의투자 계좌를 개설하고 바로 주문할 수 있습니다";
       if (previewSub) previewSub.textContent = "계좌 개설 시 입금될 USD 포인트";
     }
 
     if (pendingDeposit?.userId === user?.id) {
       $("stoneAmount").value = String(pendingDeposit.stones);
-      setFundingStatus(`마정석 ${pendingDeposit.stones.toLocaleString("en-US")}개 입금 요청이 확인 대기 중입니다. 같은 요청으로 재시도합니다.`);
+      setFundingStatus(`골드 ${pendingDeposit.stones.toLocaleString("en-US")}G 입금 요청이 확인 대기 중입니다. 같은 요청으로 재시도합니다.`);
     } else if (pendingDeposit?.userId && user && pendingDeposit.userId !== user.id) {
       setFundingStatus("다른 계정의 입금 요청이 대기 중입니다. 해당 계정으로 로그인해 먼저 확인해 주세요.");
     } else if (goldAccount) {
-      setFundingStatus(`계좌번호 ${goldAccount.accountNo} 개설됨 · 보유 마정석 ${stoneBalance.toLocaleString("en-US")}개`);
-    } else if (stoneBalance > 0) {
-      setFundingStatus(`보유 마정석 ${stoneBalance.toLocaleString("en-US")}개로 지금 바로 금 모의투자 계좌를 개설할 수 있습니다.`);
+      setFundingStatus(`계좌번호 ${goldAccount.accountNo} 개설됨 · 보유 골드 ${stoneBalance.toLocaleString("en-US")}G`);
+    } else if (stoneBalance >= GOLD_PER_POINT) {
+      setFundingStatus(`보유 골드 ${stoneBalance.toLocaleString("en-US")}G로 지금 바로 금 모의투자 계좌를 개설할 수 있습니다.`);
     } else {
-      setFundingStatus("보유 마정석이 없습니다. 마이월드 사냥·레이드에서 마정석을 획득한 뒤 계좌를 개설해 주세요.", "./myworld.html");
+      setFundingStatus("골드가 부족합니다 (최소 1,000골드). 마이월드에서 골드를 모은 뒤 계좌를 개설해 주세요.", "./myworld.html");
     }
     updateFundingEstimate();
   }
 
   async function chargeUsdPoints() {
     if (!user || !supabase) {
-      setFundingStatus("마정석 충전은 로그인 후 이용할 수 있습니다.", "./myworld.html");
+      setFundingStatus("골드 충전은 로그인 후 이용할 수 있습니다.", "./myworld.html");
       return;
     }
     if (pendingDeposit?.userId && pendingDeposit.userId !== user.id) {
@@ -860,16 +863,17 @@
     }
     let request = pendingDeposit?.userId === user.id ? pendingDeposit : null;
     const amount = request ? request.stones : Number($("stoneAmount").value);
-    if (!Number.isSafeInteger(amount) || amount < 1) {
-      setFundingStatus("충전 수량은 1개 이상의 정수로 입력해 주세요.");
+    if (!Number.isSafeInteger(amount) || amount < GOLD_PER_POINT || amount % GOLD_PER_POINT !== 0) {
+      setFundingStatus("충전 골드는 1,000골드 단위로 입력해 주세요.");
       return;
     }
     if (!request && amount > stoneBalance) {
-      setFundingStatus(`마정석이 부족합니다. 보유량 ${stoneBalance.toLocaleString("en-US")}개`);
+      setFundingStatus(`골드가 부족합니다. 보유 ${stoneBalance.toLocaleString("en-US")}G`);
       return;
     }
     const actionLabel = goldAccount ? "추가 충전" : "계좌 개설";
-    if (!window.confirm(`마정석 ${amount.toLocaleString("en-US")}개를 사용해 USD 포인트 ${amount.toLocaleString("en-US")}P ($${(amount / 100).toFixed(2)})로 금 모의투자 ${actionLabel}을 진행할까요? 이 작업은 취소할 수 없습니다.`)) return;
+    const pts = amount / GOLD_PER_POINT;
+    if (!window.confirm(`골드 ${amount.toLocaleString("en-US")}G를 사용해 USD 포인트 ${pts.toLocaleString("en-US")}P ($${(pts / 100).toFixed(2)})로 금 모의투자 ${actionLabel}을 진행할까요? 이 작업은 취소할 수 없습니다.`)) return;
 
     if (!request) {
       request = { requestId: crypto.randomUUID(), userId: user.id, stones: amount };
@@ -886,28 +890,28 @@
     const button = $("fundingButton");
     button.disabled = true;
     button.textContent = "처리 중…";
-    setFundingStatus(goldAccount ? "마정석 차감 및 USD 포인트 추가 충전을 확인하고 있습니다…" : "마정석 차감 및 금 모의투자 계좌 개설을 처리하고 있습니다…");
+    setFundingStatus(goldAccount ? "골드 차감 및 USD 포인트 추가 충전을 확인하고 있습니다…" : "골드 차감 및 금 모의투자 계좌 개설을 처리하고 있습니다…");
     try {
-      const { data, error } = await supabase.rpc("myworld_gold_demo_deposit", {
-        p_stones: request.stones,
+      const { data, error } = await supabase.rpc("myworld_gold_demo_deposit_gold", {
+        p_gold: request.stones,
         p_request_id: request.requestId
       });
       if (error) throw error;
       if (!data?.ok) {
-        if (data?.error === "insufficient_stones") {
-          stoneBalance = Number(data.stoneBalance) || 0;
+        if (data?.error === "insufficient_gold") {
+          stoneBalance = Number(data.goldBalance) || 0;
           pendingDeposit = null;
           localStorage.removeItem(PENDING_DEPOSIT_KEY);
           renderFundingStatus();
-          setFundingStatus(`마정석이 부족합니다. 현재 보유량 ${stoneBalance.toLocaleString("en-US")}개`);
+          setFundingStatus(`골드가 부족합니다. 현재 보유 ${stoneBalance.toLocaleString("en-US")}G`);
           return;
         }
         throw new Error(data?.error === "profile_missing" ? "마이월드 캐릭터가 없습니다." : data?.error || "충전에 실패했습니다.");
       }
 
       const creditedPoints = Number(data.creditedPoints);
-      const newStoneBalance = Number(data.stoneBalance);
-      if (data.requestId !== request.requestId || creditedPoints !== request.stones ||
+      const newStoneBalance = Number(data.goldBalance);
+      if (data.requestId !== request.requestId || creditedPoints !== request.stones / GOLD_PER_POINT ||
           !Number.isSafeInteger(newStoneBalance) || newStoneBalance < 0) {
         throw new Error("충전 확인 응답이 올바르지 않습니다. 재충전하지 말고 다시 확인해 주세요.");
       }
@@ -933,7 +937,7 @@
       pendingDeposit = null;
       localStorage.removeItem(PENDING_DEPOSIT_KEY);
       const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("onetoria_gold_demo_magicstone") : null;
-      channel?.postMessage({ type: "magicstone-debited", userId: user.id, stoneBalance });
+      channel?.postMessage({ type: "gold-debited", userId: user.id, goldBalance: stoneBalance });
       channel?.close();
       render();
       renderFundingStatus();
@@ -947,7 +951,7 @@
       console.error("USD 포인트 충전 실패", error);
       setFundingStatus(`충전 확인 실패: ${error.message || "같은 요청으로 다시 시도해 주세요."}`);
     } finally {
-      button.textContent = goldAccount ? "💎 마정석 추가 충전" : "💎 마정석으로 계좌 개설";
+      button.textContent = goldAccount ? "🪙 골드로 추가 충전" : "🪙 골드로 계좌 개설";
       updateFundingEstimate();
     }
   }
@@ -959,7 +963,7 @@
     }
     const metrics = getMetrics();
     if (account.balanceCents < 1 || metrics.freeMargin <= 0) {
-      showMessage("먼저 마정석을 USD 포인트로 충전한 뒤 모의 주문할 수 있습니다.", true);
+      showMessage("먼저 골드를 USD 포인트로 충전한 뒤 모의 주문할 수 있습니다.", true);
       return;
     }
     if (metrics.marginLevel !== null && metrics.marginLevel <= MARGIN_CALL_LEVEL) {
@@ -1686,7 +1690,7 @@
   document.querySelectorAll("[data-funding-stones]").forEach((button) => {
     button.addEventListener("click", () => {
       const amount = Number(button.dataset.fundingStones);
-      if (!Number.isSafeInteger(amount) || amount < 1) return;
+      if (!Number.isSafeInteger(amount) || amount < GOLD_PER_POINT) return;
       $("stoneAmount").value = String(amount);
       updateFundingEstimate();
     });
@@ -1694,8 +1698,9 @@
   const fundingMaxBtn = $("fundingMaxBtn");
   if (fundingMaxBtn) {
     fundingMaxBtn.addEventListener("click", () => {
-      if (stoneBalance < 1) return;
-      $("stoneAmount").value = String(stoneBalance);
+      const maxGold = Math.floor(stoneBalance / GOLD_PER_POINT) * GOLD_PER_POINT;
+      if (maxGold < GOLD_PER_POINT) return;
+      $("stoneAmount").value = String(maxGold);
       updateFundingEstimate();
     });
   }
@@ -1743,7 +1748,7 @@
     if (button) cancelPendingOrder(button.dataset.cancelOrderId);
   });
   $("resetAccount").addEventListener("click", () => {
-    if (!window.confirm("모의 계좌를 초기화할까요? USD 포인트, 포지션, 예약 주문과 거래 내역이 삭제됩니다. 사용한 마정석은 반환되지 않습니다.")) return;
+    if (!window.confirm("모의 계좌를 초기화할까요? USD 포인트, 포지션, 예약 주문과 거래 내역이 삭제됩니다. 사용한 골드는 반환되지 않습니다.")) return;
     const previousAccount = account;
     account = createEmptyAccount();
     account.appliedDepositIds = [...previousAccount.appliedDepositIds];

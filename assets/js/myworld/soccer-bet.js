@@ -2,7 +2,7 @@
 // ⚽ 마이월드 사커리그 — 캐릭터 축구 응원(배팅) & 5v5 라이브 애니메이션 (v0.235)
 //  - 이어달리기 경기장 중앙 잔디 구장을 업그레이드해 함께 사용
 //  - 매 1시간 정각 킥오프 · 전반 1분(60초) · 하프타임 휴식 15초 · 후반 1분(60초) = 총 135초
-//  - 승(홈) / 무 / 패(원정) 💎 마정석 제로섬 배당 · 영주 세금 10% · 적중자 없으면 이월
+//  - 승(홈) / 무 / 패(원정) 🪙 골드(v0.525~, 단위 1 = 1,000골드) 제로섬 배당 · 영주 세금 10% · 적중자 없으면 이월
 //  - 8개 구단 리그 성적 + 홈 어드밴티지 반영 (성적이 좋은 팀이 홈일수록 배당률 낮음)
 // ============================================================
 
@@ -12,6 +12,9 @@ const HALFTIME_SEC = 15;      // 휴식 15초
 const HALF2_SEC = 60;         // 후반 1분
 const MATCH_TOTAL_SEC = HALF1_SEC + HALFTIME_SEC + HALF2_SEC; // 135초
 const BET_CLOSE_BEFORE = 60;  // 킥오프 1분 전 응원 마감
+// 🪙 v0.525: 응원(배팅)은 골드로 일원화 — 서버 정산 단위 1 = 1,000골드
+const GOLD_PER_UNIT = 1000;
+const gU = (u) => `${(Math.round(Number(u) || 0) * GOLD_PER_UNIT).toLocaleString()}G`;
 
 export const SOCCER_CLUBS = [
   {
@@ -1172,55 +1175,46 @@ export function initSoccerLeague(ctx, bridge) {
       }
       const { data } = await s.rpc("myworld_soccer_claim");
       if (data?.ok && Number(data.total || 0) > 0) {
-        const total = Number(data.total);
+        // v0.525: 서버가 골드로 지급 (정산 단위 × 1,000골드)
         const items = data.items || [];
-        const winS = items.filter((i) => i.kind === "win").reduce((a, b) => a + Number(b.amount || 0), 0);
-        const taxS = items.filter((i) => i.kind === "tax").reduce((a, b) => a + Number(b.amount || 0), 0);
-        if (state.player) {
-          if (!state.player.consumables) state.player.consumables = {};
-          const nextStones = Number.isFinite(Number(data.stoneBalance))
-            ? Number(data.stoneBalance)
-            : Number(state.player.consumables.magicStone || 0) + total;
-          state.player.consumables.magicStone = nextStones;
-          state.cloudMagicStone = nextStones;
-          ctx.syncProfile?.();
-        }
+        const g = (x) => Number(x.gold ?? Number(x.amount || 0) * GOLD_PER_UNIT);
+        const win = items.filter((i) => i.kind === "win").reduce((a, b) => a + g(b), 0);
+        const tax = items.filter((i) => i.kind === "tax").reduce((a, b) => a + g(b), 0);
+        if (Number.isFinite(Number(data.goldBalance))) ctx.onGoldSynced?.(Number(data.goldBalance));
         ctx.SFX.enchantOk();
         const parts = [];
-        if (winS > 0) parts.push(`⚽ 사커 응원 적중 +💎${winS.toLocaleString()}`);
-        if (taxS > 0) parts.push(`👑 사커 영주 세금(10%) +💎${taxS.toLocaleString()}`);
-        if (winS > 0) ctx.launchEnchantFireworks(`⚽ 사커리그 적중!! +💎${winS.toLocaleString()}`);
-        ctx.showBanner(parts.join(" · "), 6500, "ok");
+        if (win > 0) parts.push(`⚽ 사커 응원 적중 +${win.toLocaleString()}G`);
+        if (tax > 0) parts.push(`👑 사커 영주 세금(10%) +${tax.toLocaleString()}G`);
+        if (win > 0) ctx.launchEnchantFireworks(`⚽ 사커리그 적중!! +${win.toLocaleString()} 골드`);
+        if (parts.length) ctx.showBanner(parts.join(" · "), 6500, "ok");
         ctx.updateHUD();
         ctx.saveLocal();
       }
     } catch (_) {}
   }
 
-  async function placeSoccerBet(st, matchNo, pick, amt) {
+  async function placeSoccerBet(st, matchNo, pick, amt, isGoldInput = false) {
+    // v0.525: 🪙 골드 응원 (버튼 5만/20만/100만 · 직접 입력은 골드)
     amt = Math.floor(Number(amt || 0));
-    if (!amt || amt < 1 || amt > 10000) return ctx.notifyError("💎 마정석 1~10,000개 사이로 응원하세요.");
-    const stones = Number(state.player?.consumables?.magicStone || 0);
-    if (stones < amt) return ctx.notifyError(`💎 마정석이 부족합니다 (보유 ${stones.toLocaleString()}개)`);
+    if (isGoldInput) amt = Math.floor(amt / GOLD_PER_UNIT);
+    if (!amt || amt < 1 || amt > 10000) return ctx.notifyError("🪙 1,000 ~ 10,000,000골드 사이로 응원하세요. (1,000골드 단위)");
     const s = sb();
     if (!s) return ctx.notifyError("로그인이 필요합니다.");
-    try { await ctx.syncProfile?.(); } catch (_) {} // 사냥 등으로 획득한 마정석을 서버에 최신 반영 후 응원
-    const { data, error } = await s.rpc("myworld_soccer_bet_stone", {
+    try { await ctx.flushGpDeltaToDb?.(true); } catch (_) {} // 사냥 등으로 번 골드를 서버에 먼저 반영
+    const have = Math.floor(Number(state.gpBalance || 0));
+    if (have < amt * GOLD_PER_UNIT) return ctx.notifyError(`골드가 부족합니다 (필요 ${gU(amt)} / 보유 ${have.toLocaleString()}G)`);
+    const { data, error } = await s.rpc("myworld_soccer_bet_gold", {
       p_stadium: st.id, p_match: matchNo, p_pick: pick, p_amount: amt
     });
     if (error || !data?.ok) {
+      if (Number.isFinite(Number(data?.goldBalance))) ctx.onGoldSynced?.(Number(data.goldBalance));
       return ctx.notifyError(`⚽ 응원 실패: ${data?.error || error?.message || "서버 오류"}`);
     }
+    if (Number.isFinite(Number(data.goldBalance))) ctx.onGoldSynced?.(Number(data.goldBalance));
     participatedMatches.add(`${st.id}:${matchNo}`);
-    const nextStones = Number.isFinite(Number(data.stoneBalance))
-      ? Number(data.stoneBalance)
-      : Math.max(0, stones - amt);
-    state.player.consumables.magicStone = nextStones;
-    state.cloudMagicStone = nextStones;
-    ctx.syncProfile?.();
     ctx.SFX.coin();
     const pickLabel = ["🏠 홈 승", "🤝 무승부", "✈️ 원정 승"][pick];
-    ctx.showBanner(`⚽ [${pickLabel}] 💎${amt.toLocaleString()}개 응원 완료! 킥오프까지 ${fmtMS(soccerStartSec(matchNo) - nowSec())}`, 4500, "ok");
+    ctx.showBanner(`⚽ [${pickLabel}] 🪙 ${gU(amt)} 응원 완료! 킥오프까지 ${fmtMS(soccerStartSec(matchNo) - nowSec())}`, 4500, "ok");
     ctx.updateHUD();
     ctx.saveLocal();
     bridge.rerenderModal();
@@ -1356,7 +1350,7 @@ export function initSoccerLeague(ctx, bridge) {
       c.font = "900 9px sans-serif";
       c.textAlign = "left";
       c.textBaseline = "middle";
-      const ledTxt = `★ ONETORIA SOCCER LEAGUE ★ ${matchInfo.home.emoji} ${matchInfo.home.name} vs ${matchInfo.away.emoji} ${matchInfo.away.name} ★ 💎 ZERO-SUM LIVE ★   `;
+      const ledTxt = `★ ONETORIA SOCCER LEAGUE ★ ${matchInfo.home.emoji} ${matchInfo.home.name} vs ${matchInfo.away.emoji} ${matchInfo.away.name} ★ 🪙 ZERO-SUM LIVE ★   `;
       const ledOff = -((t * 42) % 360);
       c.fillText(ledTxt + ledTxt, 28 + ledOff, ledY + ledH / 2);
       c.restore();
@@ -1778,15 +1772,15 @@ export function initSoccerLeague(ctx, bridge) {
           <div class="odds-share-bar"><i style="width:${sharePct}%"></i></div>
           <div class="odds-stat-pills">
             <span>승률 ${Math.round(o.prob * 100)}%</span>
-            <span>유저 💎${pAmt.toLocaleString()}</span>
+            <span>유저 🪙${gU(pAmt)}</span>
             ${seed > 0 ? `<span style="color:#93c5fd;">+🏦${seed.toLocaleString()}</span>` : ""}
-            ${myAmt ? `<span class="osp-me">내 응원 💎${myAmt.toLocaleString()}</span>` : ""}
+            ${myAmt ? `<span class="osp-me">내 응원 🪙${gU(myAmt)}</span>` : ""}
           </div>
           ${canBet ? `<div class="rt-cheer-bar">
-            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="50" type="button">💎50</button>
-            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="200" type="button">💎200</button>
-            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="1000" type="button">💎1,000</button>
-            <input type="number" class="rt-custom-amt" data-samt="${o.pick}" min="1" max="10000" value="100" aria-label="직접 입력" />
+            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="50" type="button">🪙5만</button>
+            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="200" type="button">🪙20만</button>
+            <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="1000" type="button">🪙100만</button>
+            <input type="number" class="rt-custom-amt" data-samt="${o.pick}" min="1000" max="10000000" step="1000" value="100000" aria-label="골드 직접 입력" />
             <button class="m-mini soccer-bet-btn" data-pick="${o.pick}" data-amt="custom" type="button">응원</button>
           </div>` : ""}
         </div>`;
@@ -1819,7 +1813,7 @@ export function initSoccerLeague(ctx, bridge) {
         <td>${hc?.emoji || ""}${esc(hc?.short || h.home_team)} vs ${ac?.emoji || ""}${esc(ac?.short || h.away_team)}</td>
         <td><b>${h.home_goals} : ${h.away_goals}</b></td>
         <td>${resBadge}</td>
-        <td>💎${poolAmt.toLocaleString()}<br><small>${winCnt > 0 ? `<span class="ht-ok">${winCnt}명 적중</span>` : `<span class="ht-carry">이월</span>`}</small></td>
+        <td>🪙${gU(poolAmt)}<br><small>${winCnt > 0 ? `<span class="ht-ok">${winCnt}명 적중</span>` : `<span class="ht-carry">이월</span>`}</small></td>
       </tr>`;
     }).join("");
 
@@ -1827,7 +1821,7 @@ export function initSoccerLeague(ctx, bridge) {
       ${tabBarHtml}
       <div class="relay-top">
         <div><strong>⚽ 마이월드 사커리그</strong><br><small>${esc(st.name)} · 매 1시간 정각 킥오프 · 전반 1분 / 휴식 15초 / 후반 1분 · 영주 세금 10%</small></div>
-        <div class="relay-jack">💰 통합 이월 풀<br><b>💎${combinedJackpot.toLocaleString()}</b><small style="display:block;font-size:10px;color:#fde68a;margin-top:1px;">🏃${relayJackpot.toLocaleString()} + ⚽${jackpot.toLocaleString()}</small></div>
+        <div class="relay-jack">💰 통합 이월 풀<br><b>🪙${gU(combinedJackpot)}</b><small style="display:block;font-size:10px;color:#fde68a;margin-top:1px;">🏃${gU(relayJackpot)} + ⚽${gU(jackpot)}</small></div>
       </div>
 
       <div class="soccer-matchup-box">
@@ -1866,8 +1860,8 @@ export function initSoccerLeague(ctx, bridge) {
       ${!isLive ? `
         <div class="soccer-summary-bar">
           <div class="ss-cell"><small>${canBet ? "⏰ 응원 마감" : "🔒 상태"}</small><b id="soccerCloseIn" style="color:${canBet ? "#fde047" : "#fca5a5"};">${canBet ? fmtMS(closeIn) : "마감"}</b></div>
-          <div class="ss-cell"><small>💎 총 풀 (${data?.bettors || 0}명)</small><b>💎${totalPool.toLocaleString()}</b></div>
-          <div class="ss-cell"><small>🏆 우승 상금 · 보유💎${stones.toLocaleString()}</small><b style="color:#6ee7b7;">💎${prize.toLocaleString()}</b></div>
+          <div class="ss-cell"><small>🪙 총 풀 (${data?.bettors || 0}명)</small><b>🪙${gU(totalPool)}</b></div>
+          <div class="ss-cell"><small>🏆 우승 상금 · 보유🪙${Math.floor(Number(state.gpBalance || 0)).toLocaleString()}G</small><b style="color:#6ee7b7;">🪙${gU(prize)}</b></div>
         </div>
       ` : ""}
 
@@ -1928,7 +1922,7 @@ export function initSoccerLeague(ctx, bridge) {
         const amt = b.dataset.amt === "custom"
           ? Number(body.querySelector(`[data-samt="${pick}"]`)?.value || 0)
           : Number(b.dataset.amt || 0);
-        placeSoccerBet(st, nxt, pick, amt);
+        placeSoccerBet(st, nxt, pick, amt, b.dataset.amt === "custom");
       };
     });
 

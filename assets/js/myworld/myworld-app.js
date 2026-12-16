@@ -2,7 +2,7 @@
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
-import { initRelayStadium } from "./relay-bet.js?v=0.492";
+import { initRelayStadium } from "./relay-bet.js?v=0.525";
 import { initWeatherFx } from "./weather-fx.js?v=0.513";
 import { initColosseumNightclub } from "./nightclub.js?v=0.314";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.511";
@@ -13,7 +13,7 @@ import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.525";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.523";
 import { initPirateCasino } from "./pirate-casino.js?v=0.522";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
@@ -650,6 +650,14 @@ export function initMyWorld() {
     const goldDemoChannel = new BroadcastChannel("onetoria_gold_demo_magicstone");
     goldDemoChannel.addEventListener("message", (event) => {
       const message = event.data;
+      // v0.525: 금 모의투자 충전이 골드로 바뀜 → 다른 탭에서 서버 골드가 차감되면 내 골드 표시를 맞춤 (아직 서버에 안 올린 변동분은 유지)
+      if (message?.type === "gold-debited" && state.authenticated && message.userId === state.userId &&
+          Number.isSafeInteger(message.goldBalance) && message.goldBalance >= 0) {
+        state.gpBalance = message.goldBalance + Math.round(Number(state.pendingGpDelta || 0));
+        saveLocal();
+        updateHUD();
+        return;
+      }
       if (message?.type !== "magicstone-debited" || !state.authenticated ||
           message.userId !== state.userId || !state.player ||
           !Number.isSafeInteger(message.stoneBalance) || message.stoneBalance < 0) return;
@@ -7920,6 +7928,13 @@ export function initMyWorld() {
       gainExp: (amt) => gainExp(state.player, amt),
       creditGp: (amt, reason, memo) => creditGp(amt, reason, memo),
       spendMagicStoneViaCloud,
+      flushGpDeltaToDb: (force) => flushGpDeltaToDb(force), // v0.525: 🪙 포커 배팅 골드 일원화
+      onGoldSynced: (gold) => {
+        if (!Number.isFinite(gold)) return;
+        state.gpBalance = gold; state.gpJournal = []; state.pendingGpDelta = 0;
+        try { saveGpJournalToStorage(); } catch (_) {}
+        updateHUD?.(); saveLocal?.();
+      },
       syncProfileToSupabase: () => syncProfileToSupabase(),
       trackMissionProgress: (kind, cnt) => { try { trackMissionProgress(kind, cnt); } catch (_) {} },
       addCombatLog: (entry) => { try { addCombatLog(entry); } catch (_) {} },
@@ -8565,7 +8580,14 @@ export function initMyWorld() {
     relayApi = initRelayStadium({
       $, state, map, L, getSupabase: () => supabase, distMeters, latLngToTile, TILE_ZOOM,
       creditGp, queueGpDelta, flushGpDeltaToDb, showBanner, notifyError, saveLocal, updateHUD, SFX, launchEnchantFireworks, floatText, teleportPlayerTo,
-      syncProfile: () => syncProfileToSupabase() // v0.227: 💎 마정석 응원 전 서버 보유량 맞춤
+      syncProfile: () => syncProfileToSupabase(), // v0.227: 💎 마정석 응원 전 서버 보유량 맞춤
+      // v0.525: 🪙 응원(배팅) 골드 일원화 — 서버가 gold_balance를 직접 증감하므로 응답 잔액으로 맞춤
+      onGoldSynced: (gold) => {
+        if (!Number.isFinite(gold)) return;
+        state.gpBalance = gold; state.gpJournal = []; state.pendingGpDelta = 0;
+        try { saveGpJournalToStorage(); } catch (_) {}
+        updateHUD?.(); saveLocal?.();
+      }
     });
   } catch (e) { console.warn("relay init", e); }
   if ($("crisisBtn")) $("crisisBtn").onclick = () => openCrisisModal(false);
