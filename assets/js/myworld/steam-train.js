@@ -15,7 +15,7 @@ const RAIL_CACHE_PREFIX = "onetoria_rail_v2_";
 const RAIL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const RAIL_FAIL_RETRY_MS = 60 * 1000;
 const OVERPASS_TIMEOUT_MS = 6500;
-const TRAIN_CAR_OFFSETS_M = Object.freeze([0, 26, 48, 70, 92]);
+const TRAIN_CAR_OFFSETS_M = Object.freeze([0]); // v0.527: 기관차 단독 편성 (객차 연결 없음)
 
 // T12 바르칸 군주(HP 850,000 / ATK 10,500 / DEF 4,400) × 10배
 export const TRAIN_STATS = Object.freeze({
@@ -539,8 +539,8 @@ export function initSteamTrainEvent(ctx) {
               }
             }
 
-            if (train.distAlong >= train.totalLen + 96) {
-              // 5량 편성(기관차+객차 4량) 모두 타일 통과 완료 → 다음 정기 운행 대기
+            if (train.distAlong >= train.totalLen + 20) {
+              // 기관차가 타일을 완전히 통과 → 다음 정기 운행 대기
               try { map.removeLayer(trainMarker); } catch (_) {}
               trainMarker = null;
               train = null;
@@ -590,7 +590,7 @@ export function initSteamTrainEvent(ctx) {
     if (!train || train.destroyed || !trainMarker || isIndoorActive?.() || isMainStationExpressActive()) return null;
     const now = Date.now();
     const stopped = train.stoppedUntil > now;
-    // 🚂 선두 BR52 증기기관차 + 낭만 빈티지 객차 4량 (총 5량 편성, 곡선 철로 따라 자연스럽게 연결!)
+    // 🚂 BR52 증기기관차 단독 편성 (v0.527 · 객차 연결 없음)
     const cars = [];
     for (let i = 0; i < TRAIN_CAR_OFFSETS_M.length; i++) {
       const d = train.distAlong - TRAIN_CAR_OFFSETS_M[i];
