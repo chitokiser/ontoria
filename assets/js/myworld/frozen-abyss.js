@@ -48,6 +48,18 @@ const ABYSS_ROOM_BGS = {
   west: "../assets/images/worldmap/abyss_rooms/room_ice_west.jpg?v=0.494",
   all:  "../assets/images/worldmap/abyss_rooms/room_ice_all.jpg?v=0.494"
 };
+// 🏰 층별 방 디자인 (v0.538): 1F는 위 얼음방 3종, 2F~10F는 층마다 다른 테마 방, 11F는 9번, 12F(최상층)는 옥좌방(8번)
+const ABYSS_FLOOR_ROOM_FILE = { 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 9, 12: 8 };
+// 방 그림 번호별 중앙 마법진 빛 색 [중심, 가장자리] (RGB)
+const ABYSS_ROOM_GLOW = {
+  2: [[224, 242, 254], [56, 189, 248]], 3: [[233, 213, 255], [139, 92, 246]], 4: [[204, 251, 241], [45, 212, 191]],
+  5: [[220, 252, 231], [74, 222, 128]], 6: [[237, 233, 254], [167, 139, 250]], 7: [[236, 252, 203], [163, 230, 53]],
+  8: [[243, 232, 255], [168, 85, 247]], 9: [[237, 233, 254], [139, 92, 246]], 10: [[243, 232, 255], [192, 132, 252]]
+};
+function abyssFloorRoomBg(floor) {
+  const n = ABYSS_FLOOR_ROOM_FILE[floor];
+  return n ? `../assets/images/worldmap/abyss_rooms/room_floor_${String(n).padStart(2, "0")}.webp?v=0.538` : null;
+}
 
 const FIELD_CHEST_FRAMES = Array.from({ length: 8 }, (_, i) => `../assets/images/worldmap/treasure/chest_00${i}.png`);
 const FIELD_ITEM_ROOT = "../assets/images/worldmap/item/";
@@ -2481,12 +2493,16 @@ export function initFrozenAbyss(ctx) {
     const bgVariant = (currentRoom.doors.E && !currentRoom.doors.W) ? "east"
       : (currentRoom.doors.W && !currentRoom.doors.E) ? "west"
       : "all";
-    const bgImg = getCachedImg(ABYSS_ROOM_BGS[bgVariant]);
+    const floorBgUrl = abyssFloorRoomBg(currentFloor);
+    if (currentFloor < FROZEN_ABYSS_LANDMARK.maxFloor) getCachedImg(abyssFloorRoomBg(currentFloor + 1)); // 다음 층 방 그림 미리 받기
+    let bgImg = floorBgUrl ? getCachedImg(floorBgUrl) : null;
+    const floorArtReady = Boolean(bgImg && bgImg.complete && bgImg.naturalWidth > 0);
+    if (!floorArtReady) bgImg = getCachedImg(ABYSS_ROOM_BGS[bgVariant]); // 층 전용 방 그림 로딩 전엔 얼음방으로
     const hasBgArt = Boolean(bgImg && bgImg.complete && bgImg.naturalWidth > 0);
     if (hasBgArt) {
       g.drawImage(bgImg, 0, 0, th.roomW, th.roomH);
-      // 심층(3F~12F)으로 갈수록 은은한 푸른/보라 심연 색감 오버레이
-      if (currentFloor >= 3) {
+      // 심층(3F~12F)으로 갈수록 은은한 푸른/보라 심연 색감 오버레이 (층 전용 그림은 이미 테마 색이라 생략)
+      if (currentFloor >= 3 && !floorArtReady) {
         const tint = currentFloor >= 9 ? "rgba(15, 10, 38, 0.24)"
           : currentFloor >= 7 ? "rgba(49, 18, 92, 0.18)"
           : currentFloor >= 5 ? "rgba(12, 32, 74, 0.16)"
@@ -2531,12 +2547,15 @@ export function initFrozenAbyss(ctx) {
       const rw = th.roomW, rh = th.roomH;
       // 중앙 서리 별빛 마법진 맥동
       const medPulse = 0.22 + 0.16 * Math.sin(ts * 0.003);
-      const medG = g.createRadialGradient(rw * 0.5, rh * 0.55, 8, rw * 0.5, rh * 0.55, rw * 0.16);
-      medG.addColorStop(0, `rgba(224, 242, 254, ${medPulse * 1.1})`);
-      medG.addColorStop(0.55, `rgba(56, 189, 248, ${medPulse * 0.65})`);
-      medG.addColorStop(1, "rgba(14, 165, 233, 0)");
+      // 층 전용 방 그림이면 그 방 마법진 색으로, 1F 얼음방은 기존 하늘색
+      const [gIn, gOut] = (floorArtReady && ABYSS_ROOM_GLOW[ABYSS_FLOOR_ROOM_FILE[currentFloor]]) || [[224, 242, 254], [56, 189, 248]];
+      const medY = floorArtReady ? 0.535 : 0.55;
+      const medG = g.createRadialGradient(rw * 0.5, rh * medY, 8, rw * 0.5, rh * medY, rw * 0.16);
+      medG.addColorStop(0, `rgba(${gIn.join(",")}, ${medPulse * 1.1})`);
+      medG.addColorStop(0.55, `rgba(${gOut.join(",")}, ${medPulse * 0.65})`);
+      medG.addColorStop(1, `rgba(${gOut.join(",")}, 0)`);
       g.fillStyle = medG;
-      g.beginPath(); g.ellipse(rw * 0.5, rh * 0.55, rw * 0.16, rh * 0.12, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(rw * 0.5, rh * medY, rw * 0.16, rh * 0.12, 0, 0, Math.PI * 2); g.fill();
 
       // 얼음 수정 군집 반짝임 포인트 (방 타입별 무너진 수정·구덩이 수정·코너 수정)
       const crystalSpots = [
@@ -2547,7 +2566,8 @@ export function initFrozenAbyss(ctx) {
       else if (bgVariant === "west") crystalSpots.push([0.90, 0.55, 42], [0.85, 0.58, 28], [0.06, 0.90, 36], [0.94, 0.90, 36]);
       else crystalSpots.push([0.06, 0.90, 38], [0.94, 0.90, 38], [0.22, 0.78, 24], [0.78, 0.78, 24]);
 
-      for (let i = 0; i < crystalSpots.length; i++) {
+      // 얼음 수정 반짝임은 1F 얼음방 그림 위치에 맞춘 것이라 층 전용 방에서는 생략
+      if (!floorArtReady) for (let i = 0; i < crystalSpots.length; i++) {
         const [rx, ry, cr] = crystalSpots[i];
         const cxp = rw * rx, cyp = rh * ry;
         const wave = 0.5 + 0.5 * Math.sin(ts * 0.0042 + i * 1.6);
@@ -2564,7 +2584,8 @@ export function initFrozenAbyss(ctx) {
 
       // 얼음 폭포 흐르는 물줄기 & 냉기 물보라 파티클
       const falls = [[0.10, 0.25, 0.43], [0.27, 0.14, 0.28], [0.73, 0.14, 0.28], [0.90, 0.25, 0.43]];
-      for (let f = 0; f < falls.length; f++) {
+      // 물줄기 위치도 1F 얼음방 그림 기준이라 층 전용 방에서는 생략 (그림 속 폭포가 있음)
+      if (!floorArtReady) for (let f = 0; f < falls.length; f++) {
         const [fx, fy1, fy2] = falls[f];
         for (let k = 0; k < 5; k++) {
           const prog = ((ts * 0.00055 + f * 0.23 + k * 0.2) % 1);
