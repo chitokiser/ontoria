@@ -21,7 +21,7 @@ import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWa
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
-import { initMyIsland } from "./my-island.js?v=0.528";
+import { initMyIsland } from "./my-island.js?v=0.529";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";

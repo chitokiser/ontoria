@@ -8,8 +8,11 @@
 //  - 모든 시간·재화 계산은 서버(myworld_island_*)가 결정
 
 import { TRADE_GOODS } from "./ocean-trade-parts.js?v=0.507";
+import { startIslandFx } from "./island-fx.js?v=0.529";
 
 const IMG = "../assets/images/worldmap/island/my_island.webp?v=0.524";
+const RANCH_IMG = "../assets/images/worldmap/island/sea_ranch.webp?v=0.529";
+const RANCH_AR = 756 / 1100;            // 바다목장 그림 세로/가로
 const WINDMILL_GLB = "/assets/models/myworld/windmill/windmill.glb?v=0.524";
 const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
 const ISLAND_W = 420;                       // 섬 가로 실제 크기(m)
@@ -18,7 +21,7 @@ const LAND = { fx: 0.493, fy: 0.516, rx: 0.43, ry: 0.31 };   // 걸을 수 있�
 const BEACH = [0.40, 0.76];                 // 상륙 지점
 const HOUSE = { l: 0.371, t: 0.136, w: 0.165, h: 0.27 };      // 휴양의 집 클릭 영역
 const WINDMILL = { fx: 0.632, fy: 0.40, w: 0.23, h: 0.46 };  // 풍차 바닥 위치·캔버스 크기(섬 그림 비율)
-const RANCH_OFFSET = { east: 285, south: 70, size: 95 };       // 바다목장(섬 중심 기준 m)
+const RANCH_OFFSET = { east: 320, south: 70, size: 160 };      // 바다목장(섬 중심 기준 m · 그림 가로 160m · v0.529)
 const RANCH_LOAD_RANGE_M = 140;
 const BUILD_MIN_FROM_TREASURE_M = 4000;
 const SEAFOOD_ID = "island_seafood";
@@ -44,6 +47,10 @@ function injectStyle() {
   #realMap .leaflet-marker-pane .leaflet-marker-icon.mi-wrap > *, #realMap .leaflet-marker-pane .leaflet-marker-icon.mi-ranch-wrap > * { scale: 1 !important; }
   .mi-wrap, .mi-ranch-wrap { background: none !important; border: none !important; pointer-events: none !important; }
   .mi-isle { position: relative; width: 100%; height: 100%; pointer-events: none; }
+  .mi-isle > canvas.mi-fx { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; pointer-events: none; }
+  .mi-ranch > img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 6px 10px rgba(0,30,60,0.4)); user-select: none; animation: miBob 5s ease-in-out infinite; }
+  .mi-ranch > canvas.mi-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  @keyframes miBob { 50% { transform: translateY(-1.5%); } }
   .mi-isle > img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 18px rgba(0,30,60,0.45)); user-select: none; }
   .mi-house { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 10px; transition: box-shadow .2s, background .2s; }
   .mi-house:hover { background: radial-gradient(ellipse, rgba(253,224,71,0.22), rgba(253,224,71,0) 70%); box-shadow: inset 0 0 0 2px rgba(253,224,71,0.55); }
@@ -93,6 +100,7 @@ export function initMyIsland(ctx) {
   const { state, map, L, showBanner, notifyError, distMeters } = ctx;
   if (!map || !L) return null;
   injectStyle();
+  startIslandFx(); // 🌊 파도 포말·반짝임·꽃가루 (v0.529)
   const sb = () => ctx.getSupabase?.();
 
   let island = null;           // 서버 상태(내 섬)
@@ -248,6 +256,7 @@ export function initMyIsland(ctx) {
     const own = !owner;
     return `<div class="mi-isle">
       <img src="${IMG}" alt="마이 아일랜드" draggable="false" />
+      <canvas class="mi-fx" data-kind="isle"></canvas>
       ${own ? `<div class="mi-house" style="left:${HOUSE.l * 100}%;top:${HOUSE.t * 100}%;width:${HOUSE.w * 100}%;height:${HOUSE.h * 100}%;" title="🏠 휴양의 집 (휴식 모드)"></div>` : ""}
       ${own && island?.windmill ? `<div class="mi-wm" style="left:${(WINDMILL.fx - WINDMILL.w / 2) * 100}%;top:${(WINDMILL.fy - WINDMILL.h * 0.93) * 100}%;width:${WINDMILL.w * 100}%;height:${WINDMILL.h * 100}%;"></div>
         <div class="mi-chip mi-wm-chip" style="left:${WINDMILL.fx * 100}%;top:${(WINDMILL.fy - WINDMILL.h * 0.9) * 100}%;"></div>` : ""}
@@ -280,20 +289,16 @@ export function initMyIsland(ctx) {
     // 바다목장
     if (island.ranch) {
       const rp = ranchLatLng(c);
-      const rs = Math.max(40, Math.round(RANCH_OFFSET.size / metersPerPixel()));
+      const rs = Math.max(60, Math.min(6000, Math.round(RANCH_OFFSET.size / metersPerPixel())));
+      const rh = Math.round(rs * RANCH_AR);
       const ricon = L.divIcon({
         className: "mi-ranch-wrap",
-        html: `<div class="mi-ranch" style="width:${rs}px;height:${rs}px;">
-          <svg viewBox="0 0 100 100">
-            <ellipse cx="50" cy="56" rx="44" ry="26" fill="rgba(14,116,144,0.35)" stroke="#a16207" stroke-width="3.5"/>
-            <ellipse cx="50" cy="56" rx="34" ry="19" fill="none" stroke="rgba(226,232,240,0.55)" stroke-width="1.2" stroke-dasharray="3 3"/>
-            ${[0, 60, 120, 180, 240, 300].map((a) => { const x = 50 + 44 * Math.cos((a * Math.PI) / 180), y = 56 + 26 * Math.sin((a * Math.PI) / 180); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${a % 120 ? "#f97316" : "#facc15"}" stroke="#1c1917" stroke-width="1"/>`; }).join("")}
-            <text class="fish" x="40" y="58" font-size="14">🐟</text><text class="fish" x="56" y="62" font-size="12" style="animation-delay:1.4s">🦐</text>
-            <text class="fish" x="47" y="50" font-size="12" style="animation-delay:2.3s">🦀</text>
-          </svg>
-          <div class="mi-chip mi-ranch-chip" style="left:50%;top:22%;"></div>
+        html: `<div class="mi-ranch" style="width:${rs}px;height:${rh}px;">
+          <img src="${RANCH_IMG}" alt="바다목장" draggable="false" />
+          <canvas class="mi-fx" data-kind="ranch"></canvas>
+          <div class="mi-chip mi-ranch-chip" style="left:50%;top:6%;"></div>
         </div>`,
-        iconSize: [rs, rs], iconAnchor: [rs / 2, rs / 2]
+        iconSize: [rs, rh], iconAnchor: [rs / 2, rh / 2]
       });
       if (!ranchMarker) ranchMarker = L.marker([rp.lat, rp.lng], { icon: ricon, interactive: false, keyboard: false, zIndexOffset: -400 }).addTo(map);
       else { ranchMarker.setLatLng([rp.lat, rp.lng]); ranchMarker.setIcon(ricon); }
