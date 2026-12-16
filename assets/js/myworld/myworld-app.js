@@ -14,7 +14,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
-import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.518";
+import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.523";
 import { initPirateCasino } from "./pirate-casino.js?v=0.522";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";

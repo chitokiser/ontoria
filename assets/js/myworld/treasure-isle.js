@@ -123,7 +123,9 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     return (156543.03392 * Math.cos((T.lat * Math.PI) / 180)) / Math.pow(2, z);
   }
   function islandPx() {
-    return Math.max(150, Math.min(1500, T.widthMeters / metersPerPixel()));
+    // v0.523: 상한 1500px → 9000px. 줌 17 이상에서 섬 그림이 실제 크기(1.9km)보다 작게 멈춰
+    //         좌표 기준 표식(카지노 입구·환전상·해변 걷기 영역·횃불 빛)이 그림과 어긋나 위로 뜨던 문제 수정
+    return Math.max(150, Math.min(9000, T.widthMeters / metersPerPixel()));
   }
 
   function buildIcon() {
@@ -150,7 +152,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
     under = el.querySelector("canvas.ti-under");
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const pw = cssW * 1.24, ph = cssH * 1.28;
-    const scale = Math.min(dpr, 1400 / Math.max(1, pw));
+    const scale = Math.min(dpr, 2000 / Math.max(1, pw));
     for (const c of [canvas, under]) {
       if (!c) continue;
       c.width = Math.max(1, Math.round(pw * scale));
