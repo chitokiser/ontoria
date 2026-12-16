@@ -1318,11 +1318,26 @@ export function seedAiCastleDefenses(state, terr, waterPaths = [], ownedCount = 
  * - AI 영지 점령 시: 소유자 각인 + 첫 영지면 수도 지정 + 기본 돈나무 5그루 & 금광 1개 자동 설치
  * - 타 유저 영지 점령 시: 소유자 변경 + 영지 내 모든 시설/자원 소유권을 새로운 영주로 이전!
  */
+export const MAX_TERRITORIES_PER_USER = 20;
+
+export function getOwnedTerritoryCount(territories, myOwnerId) {
+  if (!territories || !myOwnerId) return 0;
+  return Object.values(territories).filter((t) => t && t.ownerId === myOwnerId).length;
+}
+
+export function isTerritoryLimitReached(territories, myOwnerId, isAdmin = false) {
+  if (isAdmin) return false;
+  return getOwnedTerritoryCount(territories, myOwnerId) >= MAX_TERRITORIES_PER_USER;
+}
+
 export function applyConquest(state, tileKey, myOwnerId, myName) {
   const terr = state.territories[tileKey];
   if (!terr) return null;
 
-  const prevOwnedCount = Object.values(state.territories).filter((t) => t.ownerId === myOwnerId).length;
+  const prevOwnedCount = getOwnedTerritoryCount(state.territories, myOwnerId);
+  if (terr.ownerId !== myOwnerId && !state.isAdmin && prevOwnedCount >= MAX_TERRITORIES_PER_USER) {
+    return null;
+  }
   const isFirst = prevOwnedCount === 0;
   const wasOtherPlayer = Boolean(terr.ownerId && terr.ownerId !== myOwnerId);
 

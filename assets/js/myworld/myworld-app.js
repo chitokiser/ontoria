@@ -138,6 +138,9 @@ import {
   createTerritoryData,
   seedAiCastleDefenses,
   applyConquest,
+  MAX_TERRITORIES_PER_USER,
+  getOwnedTerritoryCount,
+  isTerritoryLimitReached,
   buildStructureOnTile,
   isSeaAdjacentTerritory,
   calcIncomePerMinute,
@@ -146,7 +149,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.526";
+} from "./territory-engine.js?v=0.530";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -2531,7 +2534,8 @@ export function initMyWorld() {
             missionState: state.missionState || null,
             castleWarehouse: ensureCastleWarehouse(p),
             abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
-            oceanState: ensureOceanState(p)
+            oceanState: ensureOceanState(p),
+            coastalFootholdClaimed: Boolean(p.coastalFootholdClaimed)
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2610,7 +2614,8 @@ export function initMyWorld() {
             abyssHeart: Math.max(0, Math.floor(Number(extra.abyssMaterials.abyssHeart || 0)))
           }
         : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
-      oceanState: (extra.oceanState && typeof extra.oceanState === "object") ? extra.oceanState : null
+      oceanState: (extra.oceanState && typeof extra.oceanState === "object") ? extra.oceanState : null,
+      coastalFootholdClaimed: Boolean(extra.coastalFootholdClaimed)
     };
   }
 
@@ -4020,6 +4025,11 @@ export function initMyWorld() {
   async function declareWarOnTile(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+      const cnt = getOwnedTerritoryCount(state.territories, state.userId);
+      notifyError(`⛔ 일반 유저는 최대 ${MAX_TERRITORIES_PER_USER}개까지만 영지를 보유할 수 있습니다! (현재 ${cnt}/${MAX_TERRITORIES_PER_USER}개)`);
+      return;
+    }
     if (isGuildAllyOwner(terr.ownerId)) {
       notifyError("🤝 같은 길드(연맹) 동맹의 영지에는 선전 포고할 수 없습니다!");
       return;
@@ -4324,6 +4334,13 @@ export function initMyWorld() {
     if (state.activeSiegeTileKey === tileKey) state.activeSiegeTileKey = null;
     state.pendingTarget = null;
     const prevOwnerId = state.territories[tileKey]?.ownerId || null;
+    if (prevOwnerId !== state.userId && isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+      const cnt = getOwnedTerritoryCount(state.territories, state.userId);
+      const tGuard = state.territories[tileKey];
+      if (tGuard) tGuard.castleHp = Math.max(1, tGuard.castleHp || 1);
+      notifyError(`⛔ 영지 보유 한도(${MAX_TERRITORIES_PER_USER}개)에 도달하여 더 이상 점령할 수 없습니다! (현재 ${cnt}/${MAX_TERRITORIES_PER_USER}개)`);
+      return;
+    }
     const res = applyConquest(state, tileKey, state.userId, state.player.charName);
     if (!res) return;
     if (prevOwnerId && prevOwnerId !== state.userId && /^[0-9a-f-]{36}$/i.test(prevOwnerId)) recordBountyEvent("invade", prevOwnerId);
@@ -13624,11 +13641,15 @@ export function initMyWorld() {
     const buildList = $("terrBuildList");
     if (!isMine) {
       const ws = getTerritoryWarStatus(terr);
-      const warBtnHtml = ws.state === "prep"
-        ? `<button class="m-btn" type="button" disabled style="margin-top:8px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fed7aa;">📯 선전 포고 준비 중 · ${formatCountdownMmSs(ws.remainMs)} 후 공성 개시</button>`
-        : ws.state === "active"
-          ? `<div class="info-box" style="margin-top:8px;border-color:#ef4444;color:#fecaca;">🔥 <strong>공성 개시 상태!</strong> 지금 캐슬을 공격하고 공성 병기·경비대를 소환할 수 있습니다!</div>`
-          : `<button class="m-btn gold" id="declareWarTileBtn" type="button" style="margin-top:8px;">📯 선전 포고하기 (10분 준비 후 공성 개시)</button>`;
+      const limitHit = isTerritoryLimitReached(state.territories, state.userId, state.isAdmin);
+      const ownedCntNow = getOwnedTerritoryCount(state.territories, state.userId);
+      const warBtnHtml = limitHit
+        ? `<button class="m-btn" type="button" disabled style="margin-top:8px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fecaca;">⛔ 영지 보유 한도 도달 (${ownedCntNow}/${MAX_TERRITORIES_PER_USER}개) · 추가 점령 불가</button>`
+        : ws.state === "prep"
+          ? `<button class="m-btn" type="button" disabled style="margin-top:8px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fed7aa;">📯 선전 포고 준비 중 · ${formatCountdownMmSs(ws.remainMs)} 후 공성 개시</button>`
+          : ws.state === "active"
+            ? `<div class="info-box" style="margin-top:8px;border-color:#ef4444;color:#fecaca;">🔥 <strong>공성 개시 상태!</strong> 지금 캐슬을 공격하고 공성 병기·경비대를 소환할 수 있습니다!</div>`
+            : `<button class="m-btn gold" id="declareWarTileBtn" type="button" style="margin-top:8px;">📯 선전 포고하기 (10분 준비 후 공성 개시)</button>`;
       buildList.innerHTML = `
         <div class="info-box">⚔️ 아직 내가 점령하지 않은 영지입니다. <strong>선전 포고 후 10분 뒤</strong>부터 캐슬을 공성해 점령할 수 있습니다! (AI 영지는 선전 포고 시 모든 몬스터가 성으로 집결해 방어합니다)</div>
         ${warBtnHtml}
@@ -13766,7 +13787,7 @@ export function initMyWorld() {
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     const inc = calcIncomePerMinute(state, state.userId);
     $("empireSummary").innerHTML = `
-      보유 영지: <strong style="color:#fde047;">${myTiles.length}개</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
+      보유 영지: <strong style="color:#fde047;">${myTiles.length}개${state.isAdmin ? " (👑 무제한)" : ` / 최대 ${MAX_TERRITORIES_PER_USER}개`}</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
       월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> (먼저 심은 나무일수록 가치·단계 상승!)
     `;
     const adminSectionHtml = state.isAdmin
@@ -14611,6 +14632,211 @@ export function initMyWorld() {
     }
   }
 
+  let coastalFootholdPromptedThisSession = false;
+  let coastalFootholdChecking = false;
+
+  async function claimCoastalFoothold(tileKey) {
+    if (!tileKey || !state.authenticated || !supabase || !state.userId) return;
+    if (state.player?.coastalFootholdClaimed) {
+      notifyError("이미 해안 거점 영지 무료 확보(계정당 1회)를 사용하셨습니다.");
+      return;
+    }
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+      const cnt = getOwnedTerritoryCount(state.territories, state.userId);
+      notifyError(`⛔ 일반 유저는 최대 ${MAX_TERRITORIES_PER_USER}개까지만 영지를 보유할 수 있습니다! (현재 ${cnt}/${MAX_TERRITORIES_PER_USER}개)`);
+      return;
+    }
+    const myOwned = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId);
+    if (myOwned.some((t) => isSeaAdjacentTerritory(t, state.territories))) {
+      notifyError("이미 바다 인접(해안) 영지를 보유하고 있습니다.");
+      return;
+    }
+    // 서버에서 여전히 주인 없는 빈 AI 영지인지 검증
+    try {
+      const { data: row } = await supabase
+        .from("myworld_territories")
+        .select("owner_id")
+        .eq("tile_key", tileKey)
+        .maybeSingle();
+      if (row && row.owner_id) {
+        notifyError("방금 다른 영주가 이 해안 영지를 차지했습니다. 근처 다른 해안에서 다시 시도해 주세요.");
+        return;
+      }
+    } catch (_) {}
+
+    const cp = parseTileKey(tileKey);
+    if (!cp) return;
+    if (!state.territories[tileKey]) {
+      const b = tileToBounds(cp.x, cp.y, cp.z);
+      state.territories[tileKey] = createTerritoryData(b, {
+        ownerId: null,
+        ownerName: "AI T1 수비군",
+        terrainType: "COASTAL",
+        tier: 1,
+        ownedCount: myOwned.length
+      });
+    } else {
+      state.territories[tileKey].terrainType = "COASTAL";
+    }
+
+    const res = applyConquest(state, tileKey, state.userId, state.player?.charName || "영주");
+    if (!res) {
+      notifyError("해안 거점 영지 확보에 실패했습니다.");
+      return;
+    }
+    res.territory.terrainType = "COASTAL";
+    state.player.coastalFootholdClaimed = true;
+
+    try {
+      await supabase.rpc("myworld_conquer_territory", {
+        p_tile_key: tileKey,
+        p_x: res.territory.x,
+        p_y: res.territory.y,
+        p_terrain: "COASTAL",
+        p_center_lat: res.territory.bounds.centerLat,
+        p_center_lng: res.territory.bounds.centerLng,
+        p_flag_preset: state.player?.flagPreset || "🚩",
+        p_flag_image: state.player?.flagImage || null,
+        p_owner_name: state.player?.charName || null
+      });
+    } catch (_) {}
+
+    const cLat = res.territory.castleLat ?? res.territory.bounds.centerLat;
+    const cLng = res.territory.castleLng ?? res.territory.bounds.centerLng;
+    state.pos.lat = cLat - 0.00018;
+    state.pos.lng = cLng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pendingTarget = null;
+    state.activeSiegeTileKey = null;
+    ensurePlayerMarker();
+    playerMarker.setLatLng([state.pos.lat, state.pos.lng]);
+    renderTerritoryTile(tileKey);
+    ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
+    renderAllStructures();
+    map.setView([cLat, cLng], 16, { animate: true });
+    updateHUD();
+    updateBannerDefault();
+    saveLocal();
+    syncProfileToSupabase().catch(() => {});
+
+    SFX.conquer();
+    SFX.enchantOk();
+    spawnBurst(cLat, cLng, "#38bdf8", 160);
+    launchEnchantFireworks("⚓ 해안 거점 영지 무료 확보 완료!! ⛵");
+    showBanner(`⚓ 해안 거점 영지 [${tileKey}] 무료 확보 완료! 이제 ⚓ 무역 항구를 건설하고 범선·해상 무역을 시작해 보세요!`, 8000, "ok");
+  }
+
+  async function checkCoastalFootholdOffer() {
+    if (coastalFootholdChecking || coastalFootholdPromptedThisSession) return;
+    if (!state.authenticated || !supabase || !state.userId || !state.player?.created) return;
+    if (state.player.coastalFootholdClaimed) return;
+    if (!state.gps?.active || !state.gps?.tileKey) return;
+
+    const myOwned = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId);
+    // 이미 수도(영지 1개 이상) 보유 + 해안 영지 0개 + 보유 상한 미도달
+    if (myOwned.length === 0) return;
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) return;
+    if (myOwned.some((t) => isSeaAdjacentTerritory(t, state.territories))) return;
+
+    const baseTile = parseTileKey(state.gps.tileKey);
+    if (!baseTile) return;
+
+    coastalFootholdChecking = true;
+    try {
+      // GPS 타일 + 8방향 인접 타일의 지형 판별 (공유 DB 캐시 → Overpass)
+      const tilesToCheck = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const nx = baseTile.x + dx;
+          const ny = baseTile.y + dy;
+          const key = `${baseTile.z}:${nx}:${ny}`;
+          tilesToCheck.push({ key, x: nx, y: ny, z: baseTile.z, dist2: dx * dx + dy * dy });
+        }
+      }
+      tilesToCheck.sort((a, b) => a.dist2 - b.dist2);
+
+      const terrainMap = new Map();
+      await Promise.all(
+        tilesToCheck.map(async (tc) => {
+          const existingT = state.territories[tc.key]?.terrainType;
+          if (existingT && existingT !== "LAND") {
+            terrainMap.set(tc.key, existingT);
+            return;
+          }
+          const b = tileToBounds(tc.x, tc.y, tc.z);
+          const detected = await classifyTileTerrain(b);
+          terrainMap.set(tc.key, detected || "LAND");
+        })
+      );
+
+      // 바다 인접 해안 영지 후보 선정 (COASTAL이거나 SEA와 인접한 LAND, 미점령 타일만)
+      const candidates = [];
+      for (const tc of tilesToCheck) {
+        const existing = state.territories[tc.key];
+        if (existing && existing.ownerId) continue;
+        const tt = terrainMap.get(tc.key) || "LAND";
+        if (tt === "SEA" || tt === "RIVER" || tt === "LAKE") continue;
+        let isSeaAdj = tt === "COASTAL";
+        if (!isSeaAdj) {
+          for (let dx = -1; dx <= 1 && !isSeaAdj; dx++) {
+            for (let dy = -1; dy <= 1 && !isSeaAdj; dy++) {
+              if (!dx && !dy) continue;
+              const nbKey = `${tc.z}:${tc.x + dx}:${tc.y + dy}`;
+              if (terrainMap.get(nbKey) === "SEA" || state.territories[nbKey]?.terrainType === "SEA") {
+                isSeaAdj = true;
+              }
+            }
+          }
+        }
+        if (isSeaAdj) candidates.push(tc);
+      }
+
+      if (candidates.length === 0) return;
+
+      // 서버 DB에서도 실제로 주인이 없는 빈 타일인지 확인
+      let pickedKey = null;
+      try {
+        const { data: rows } = await supabase
+          .from("myworld_territories")
+          .select("tile_key, owner_id")
+          .in("tile_key", candidates.map((c) => c.key));
+        const taken = new Set((rows || []).filter((r) => r.owner_id).map((r) => r.tile_key));
+        const free = candidates.find((c) => !taken.has(c.key));
+        if (free) pickedKey = free.key;
+      } catch (_) {
+        pickedKey = candidates[0].key;
+      }
+
+      if (!pickedKey) return;
+      coastalFootholdPromptedThisSession = true;
+
+      const limitNote = state.isAdmin
+        ? `현재 보유 영지: <strong>${myOwned.length}개</strong> (👑 관리자 무제한)`
+        : `현재 보유 영지: <strong>${myOwned.length} / ${MAX_TERRITORIES_PER_USER}개</strong>`;
+
+      showTerritoryAlertModal(
+        "⚓ 해안 거점 영지 무료 확보 가능!",
+        `<div style="line-height:1.6;">` +
+        `현재 내륙 영지만 보유 중이며, <strong>바다 인접 해안 지역</strong>에서 접속하셨습니다!<br>` +
+        `<div style="margin:8px 0;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,0.14);border:1px solid rgba(56,189,248,0.45);font-size:12px;">` +
+        `<div style="font-weight:900;color:#7dd3fc;margin-bottom:4px;">🌊 해양 콘텐츠 시작 혜택 (계정당 1회)</div>` +
+        `• 대상 해안 영지: <strong><code>${pickedKey}</code></strong> (빈 AI 해안 영지)<br>` +
+        `• 확보 후 <strong>⚓ 무역 항구 건설 → ⛵ 범선 제작 → 해상 항해·무역</strong>을 바로 시작할 수 있습니다.<br>` +
+        `• ${limitNote}` +
+        `</div>` +
+        `<div style="font-size:11.5px;color:#cbd5e1;">` +
+        `💡 닫기를 누르면 소모되지 않으며, 나중에 원하는 다른 해안에서 다시 받을 수 있습니다. (무료 돈나무·금광은 최초 수도 전용이므로 미지급)` +
+        `</div>` +
+        `</div>`,
+        pickedKey,
+        { isCoastalFootholdClaim: true, btnLabel: "⚓ 해안 거점 영지 무료 확보 (계정당 1회)" }
+      );
+    } finally {
+      coastalFootholdChecking = false;
+    }
+  }
+
   function syncRealGPS(centerMap = false) {
     if (!navigator.geolocation) {
       if (centerMap) {
@@ -14644,6 +14870,7 @@ export function initMyWorld() {
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
           updateHUD();
           updateBannerDefault();
+          checkCoastalFootholdOffer();
         }
       },
       () => {
@@ -14675,6 +14902,10 @@ export function initMyWorld() {
   $("alertJumpBtn").onclick = () => {
     $("alertModal").classList.remove("open");
     if (!alertModalTileKey) return;
+    if (alertModalWarpOpts?.isCoastalFootholdClaim) {
+      claimCoastalFoothold(alertModalTileKey);
+      return;
+    }
     if (alertModalWarpOpts?.isStarterWelcome) {
       const t = state.territories[alertModalTileKey];
       if (t?.bounds) {
@@ -17785,6 +18016,9 @@ export function initMyWorld() {
     updateBannerDefault();
     if (!justClaimedStarter && isInGpsLocalBuff()) {
       showBanner("⚡ [초보자 꿀팁] 현재 내 실제 GPS 위치 영지에서는 공격력이 2배(×2.0) 적용됩니다! 여기서 사냥·점령해 보세요!", 6500);
+    }
+    if (!justClaimedStarter) {
+      setTimeout(() => checkCoastalFootholdOffer(), 1800);
     }
     setTimeout(() => announceRetentionOnLogin(), 4200);
     setTimeout(() => {
