@@ -1134,6 +1134,9 @@ export function canMoveToTile(targetTileKey, territories, myOwnerId, gpsTileKey,
       }
     }
   }
+  // 🎫 기차 이벤트 해외 진출 거점(미점령 AI T1): 내 영지와 떨어져 있어도 이동·공성 가능 (v0.526)
+  const tgtTerr = territories[targetTileKey];
+  if (tgtTerr && tgtTerr.isTrainFoothold && !tgtTerr.ownerId) return true;
   const targetOwnerId = territories[targetTileKey]?.ownerId;
   if (guildAllyIds && targetOwnerId && guildAllyIds.has(targetOwnerId)) {
     return true; // 🤝 길드(연맹) 동맹 영지는 어디서든 무료 자유 이동!

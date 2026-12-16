@@ -21,14 +21,14 @@ import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWa
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
-import { initMyIsland } from "./my-island.js?v=0.524";
+import { initMyIsland } from "./my-island.js?v=0.526";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.514";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.512";
-import { initMainStationEvent } from "./main-station-event.js?v=0.512";
+import { initMainStationEvent } from "./main-station-event.js?v=0.526";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
   TILE_ZOOM,
@@ -146,7 +146,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.505";
+} from "./territory-engine.js?v=0.526";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -3234,6 +3234,8 @@ export function initMyWorld() {
         getSurroundingTiles(gt.x, gt.y, 1, TILE_ZOOM).forEach((nb) => active.add(nb.key));
       }
     }
+    // 🎫 기차 해외 진출 거점(아직 미점령)은 항상 표시 (v0.526)
+    Object.values(state.territories).forEach((t) => { if (t && t.isTrainFoothold && !t.ownerId) active.add(t.tileKey); });
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
     if (myTiles.length === 0) {
       // 처음 접속한 초보자도 시작 GPS 영지 + 주변 8방향 타일이 모두 보여 AI T1 영지를 골라 점령 가능!
@@ -3347,6 +3349,7 @@ export function initMyWorld() {
       const t = state.territories[tk];
       if (!t) continue;
       if (t.isOceanNewContinent) continue;
+      if (t.isTrainFoothold && !t.ownerId) continue; // 🎫 기차 해외 진출 거점 보호 (v0.526)
       const cLat = t.castleLat ?? t.bounds?.centerLat;
       const cLng = t.castleLng ?? t.bounds?.centerLng;
       const castleOn3dWater = t.ownerId === null && Number.isFinite(cLat) && Number.isFinite(cLng)
@@ -3494,6 +3497,7 @@ export function initMyWorld() {
       } else if (
         state.territories[b.key].ownerId === null
         && !state.territories[b.key].adminCustomTier
+        && !state.territories[b.key].isTrainFoothold
         && (
           (
             !state.isAdmin
@@ -7836,6 +7840,9 @@ export function initMyWorld() {
       getSupabase: () => supabase,
       isSailing: () => Boolean(oceanVoyageApi?.isSailing?.()),
       getDepthAtPoint: (lat, lng) => getDepthAtPoint(lat, lng),
+      // v0.526: 원양(해안선 데이터 없음) 판정용
+      hasWaterDataAt: (lat, lng) => getCachedWaterPaths(latLngToTile(lat, lng, TILE_ZOOM).key).length > 0,
+      isPointOnWater: (lat, lng) => map3dCtrl?.isPointOnWater?.(lat, lng),
       treasureIsleCenter: () => ({ lat: TREASURE_ISLE.lat, lng: TREASURE_ISLE.lng }),
       warpTo: (lat, lng, label) => warpToPoint(lat, lng, label),
       flushGpDeltaToDb: (force) => flushGpDeltaToDb(force),
@@ -8099,6 +8106,81 @@ export function initMyWorld() {
     });
   } catch (e) { console.warn("steam train init failed", e); }
 
+  // 🎫 기차 이벤트 해외 진출 (v0.526): 목적지 메인역 근처 AI T1 영지 확보(없으면 생성)
+  //  - dryRun: 후보만 고르고 아무것도 바꾸지 않음 (마정석 차감 전 확인용)
+  //  - 확보한 영지는 isTrainFoothold 표시 → 내 영지와 떨어져 있어도 이동·공성 가능, 고아 AI 정리 대상에서 제외
+  async function prepareTrainFoothold(st, opts = {}) {
+    if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lng)) return { ok: false, error: "역 정보가 없습니다." };
+    const stTile = latLngToTile(st.lat, st.lng, TILE_ZOOM);
+    const cands = getSurroundingTiles(stTile.x, stTile.y, 2, TILE_ZOOM)
+      .map((b) => ({ b, d: distMeters(st.lat, st.lng, b.centerLat, b.centerLng) }))
+      .sort((a, c) => a.d - c.d)
+      .map((o) => o.b);
+    // 다른 유저가 서버에 보유한 타일은 제외 (로컬에 아직 안 불러온 영지 포함)
+    const remoteOwned = new Set();
+    if (supabase) {
+      try {
+        const { data } = await supabase.from("myworld_territories").select("tile_key, owner_id")
+          .in("tile_key", cands.map((b) => b.key)).not("owner_id", "is", null);
+        (data || []).forEach((r) => remoteOwned.add(r.tile_key));
+      } catch (_) {}
+    }
+    const usable = (b) => {
+      const t = state.territories[b.key];
+      if (remoteOwned.has(b.key) || (t && t.ownerId)) return false;
+      if (getCachedOrDefaultTerrain(b.key) === "SEA" && !t) return false;
+      if (map3dCtrl?.isPointOnWater?.(b.centerLat, b.centerLng) === true) return false;
+      return true;
+    };
+    let pick = null;
+    if (opts.tileKey) pick = cands.find((b) => b.key === opts.tileKey && usable(b)) || null;
+    if (!pick) pick = cands.find((b) => usable(b) && (state.territories[b.key]?.tier || 0) === 1) || null; // 기존 T1 우선
+    if (!pick) pick = cands.find((b) => usable(b) && !state.territories[b.key]) || null; // 빈 타일에 새로 생성
+    if (!pick) pick = cands.find((b) => usable(b)) || null; // 다른 티어 AI 영지 → T1로 재생성
+    if (!pick) return { ok: false, error: `${st.name} 근처에 진출 가능한 영지가 없습니다. (모두 다른 영주 소유)` };
+    if (opts.dryRun) return { ok: true, tileKey: pick.key };
+
+    // 이전에 확보했던(아직 점령 못한) 해외 거점 표시 해제
+    Object.values(state.territories).forEach((t) => {
+      if (t && t.isTrainFoothold && !t.ownerId && t.tileKey !== pick.key) t.isTrainFoothold = false;
+    });
+    let terr = state.territories[pick.key];
+    if (!terr || (terr.tier || 1) !== 1) {
+      let terrain = getCachedOrDefaultTerrain(pick.key);
+      if (terrain === "SEA") terrain = "LAND";
+      terr = createTerritoryData(pick, {
+        ownerId: null,
+        ownerName: "AI T1 수비군",
+        terrainType: terrain,
+        tier: 1,
+        ownedCount: 0
+      });
+      state.territories[pick.key] = terr;
+      state.structures = state.structures.filter((s) => !(s.tileKey === pick.key && s.isAiDefense));
+      state.monsters = state.monsters.filter((m) => {
+        if (m.tileKey !== pick.key) return true;
+        const mk = monsterMarkers.get(m.id);
+        if (mk) map.removeLayer(mk);
+        monsterMarkers.delete(m.id);
+        return false;
+      });
+      try { seedAiCastleDefenses(state, terr, [], 0); } catch (_) {}
+    }
+    terr.isTrainFoothold = true;
+    terr.trainStationId = st.id;
+    terr.cityName = terr.cityName || `${st.name} 해외 거점`;
+    try { renderTerritoryTile(pick.key); } catch (_) {}
+    try { renderAllStructures(); } catch (_) {}
+    try { ensureTileMonsters(pick.key); } catch (_) {}
+    saveLocal();
+    const cLat = terr.castleLat ?? terr.bounds.centerLat;
+    const cLng = terr.castleLng ?? terr.bounds.centerLng;
+    // 성 바로 앞(남쪽 30m)에 도착 — 같은 타일 안일 때만, 아니면 성 위치
+    let wLat = cLat - 30 / 111320;
+    if (latLngToTile(wLat, cLng, TILE_ZOOM).key !== pick.key) wLat = cLat;
+    return { ok: true, tileKey: pick.key, lat: wLat, lng: cLng };
+  }
+
   // 🚂 글로벌 메인역 황금 특급열차 정차 이벤트 (main-station-event.js · v0.482)
   var mainStationApi = null;
   try {
@@ -8117,6 +8199,9 @@ export function initMyWorld() {
       spawnBurst,
       isSoundOn: () => soundOn,
       isIndoorActive: () => Boolean(frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()),
+      spendMagicStone: (n, reason) => spendMagicStoneViaCloud(n, reason), // 🎫 해외 진출 탑승권 (v0.526)
+      prepareTrainFoothold: (st, opts) => prepareTrainFoothold(st, opts),
+      openTerritoryModal: (k) => openTerritoryModal(k),
       warpPlayerTo: (lat, lng, msg) => {
         try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
         state.pos.lat = lat;

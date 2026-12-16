@@ -487,8 +487,12 @@ export function initMyIsland(ctx) {
   function buildCheck() {
     if (!state.player?.created) return "캐릭터 생성 후 건설할 수 있습니다.";
     if (!ctx.isSailing?.()) return "⛵ 범선을 타고 바다 한가운데로 나가야 건설할 수 있습니다.";
-    const dep = ctx.getDepthAtPoint?.(state.pos.lat, state.pos.lng);
-    if (dep && dep !== "deep") return "🌊 해안에서 더 멀리, 깊은 바다로 나가야 합니다.";
+    // v0.526: 원양(해안선 데이터 없는 먼 바다)은 기본 지형 "LAND"로 나와 건설이 막히던 버그 수정
+    const pLat = state.pos.lat, pLng = state.pos.lng;
+    const dep = ctx.getDepthAtPoint?.(pLat, pLng);
+    const hasCoastData = Boolean(ctx.hasWaterDataAt?.(pLat, pLng));
+    const openOcean = !hasCoastData && ctx.isPointOnWater?.(pLat, pLng) !== false;
+    if (dep === "shallow" || (dep && dep !== "deep" && !openOcean)) return "🌊 해안에서 더 멀리, 깊은 바다로 나가야 합니다.";
     const tc = ctx.treasureIsleCenter?.();
     if (tc && distMeters(state.pos.lat, state.pos.lng, tc.lat, tc.lng) < BUILD_MIN_FROM_TREASURE_M) return "🏴‍☠️ 해골섬과 너무 가깝습니다. (4km 이상 떨어진 곳)";
     return null;

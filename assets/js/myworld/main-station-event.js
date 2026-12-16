@@ -1,11 +1,10 @@
 // ============================================================
 // 🚂 글로벌 메인역 황금 특급열차 정차 이벤트 (Main Station Express Event · v0.476)
 //  - 매시 30분~35분 (5분간) 전 세계 6대 메인역 순환 정차 (전 유저 동일 시간 동기화)
-//  - 3D BR52 증기기관차 + 낭만 빈티지 객차 4량(총 5량) 플랫폼 진입·정차·출발 연출
+//  - 3D BR52 증기기관차(기관차 단독 편성 · v0.526) 플랫폼 진입·정차·출발 연출
 //  - 정차 3대 콘텐츠:
-//    1) ⚔️ 황금 화물칸 합동 공략 (타격당 골드 · 파괴 시 보너스 + 일일 상한 마정석)
 //    2) 🧳 특급 객차 한정 상점 (정차당 1회 특가 소모품·마법서)
-//    3) 🎫 대륙 횡단 무료 특급 탑승 (다음 세계 메인역으로 낭만 무료 워프!)
+//    3) 🎫 해외 진출 특급 탑승 (마정석 100개 · 원하는 메인역 선택 → 역 근처 T1 영지 앞으로 워프 → 선전포고·공성으로 점령)
 //  - 관리자(isAdmin)는 언제든 1클릭으로 5분 테스트 정차 시작 가능
 // ============================================================
 
@@ -32,13 +31,16 @@ const EXPRESS_SHOP_ITEMS = Object.freeze([
 ]);
 
 export function initMainStationEvent(ctx) {
+  const TRAIN_TICKET_STONES = 100;
   const {
     state, map, L, distMeters,
     calcStats, creditGp, queueGpDelta,
     updateHUD, saveLocal,
     showBanner, floatText, spawnBurst,
-    isSoundOn, isIndoorActive, warpPlayerTo
+    isSoundOn, isIndoorActive, warpPlayerTo,
+    spendMagicStone, prepareTrainFoothold, openTerritoryModal
   } = ctx;
+  let boarding = false;
 
   let testOverride = null; // { stationIdx, startMs, endMs, bucketKey }
   let activeBucketKey = null;
@@ -430,7 +432,7 @@ export function initMainStationEvent(ctx) {
       stopped = false;
     }
 
-    const offsetsM = [0, 26, 48, 70, 92];
+    const offsetsM = [0]; // v0.526: 기관차 단독 (뒤에 매달린 객차 삭제)
     const cars = offsetsM.map((off, idx) => {
       const p = stationPoint(st, leadAlongM - off);
       const pAhead = stationPoint(st, leadAlongM - off + 4);
@@ -521,7 +523,7 @@ export function initMainStationEvent(ctx) {
     });
 
     // 열차 클릭 영역 (보이지 않음 · 객차 중앙을 따라다님)
-    const pMid = stationPoint(st, -12);
+    const pMid = stationPoint(st, 36);
     const hitIcon = L.divIcon({
       className: "",
       html: `<div class="ms-train-hit" title="황금 특급열차 · 클릭하여 역 메뉴"></div>`,
@@ -575,83 +577,6 @@ export function initMainStationEvent(ctx) {
     warpPlayerTo?.(pLat, pLng, `${msgPrefix} ${st.flag} ${st.name} 메인 플랫폼에 도착했습니다!`);
     ensureStationMapVisuals(getActiveEventState());
     playWhistle();
-  }
-
-  function attackCargo() {
-    const now = Date.now();
-    const ev = getActiveEventState(now);
-    if (!state.player?.created) return;
-    if (isIndoorActive?.()) {
-      setModalStatus("던전 내부에서는 특급열차를 공격할 수 없습니다.", "warn");
-      renderModalContent();
-      return showBanner("던전 내부에서는 특급열차를 공격할 수 없습니다.", 2200);
-    }
-    if (state.isDead) {
-      setModalStatus("부활 후 황금 화물칸을 공격할 수 있습니다.", "warn");
-      renderModalContent();
-      return showBanner("부활 후 황금 화물칸을 공격할 수 있습니다.", 2200);
-    }
-    if (!ev.active) {
-      setModalStatus("현재 정차 중인 특급열차가 없습니다.", "warn");
-      renderModalContent();
-      return showBanner("현재 정차 중인 특급열차가 없습니다.", 2200);
-    }
-    resetBucketIfNeeded(ev);
-    if (cargoDestroyed) {
-      setModalStatus("🏆 이미 황금 화물칸을 완파했습니다! 객차 상점이나 무료 탑승을 이용해 보세요.", "ok");
-      renderModalContent();
-      return showBanner("🏆 이미 황금 화물칸을 완파했습니다! 객차 상점이나 무료 탑승을 이용해 보세요.", 2600);
-    }
-    if (now - lastAttackAt < 1100) return;
-
-    const d = distMeters(state.pos.lat, state.pos.lng, ev.station.lat, ev.station.lng);
-    if (d > 140) {
-      warpToStation(ev.station, "⚡");
-    }
-    lastAttackAt = now;
-
-    const st = calcStats();
-    const dmg = Math.max(800, Math.round(st.atk * (1.1 + Math.random() * 0.3)));
-    cargoHp = Math.max(0, cargoHp - dmg);
-
-    const remGoldCap = Math.max(0, EVENT_GOLD_CAP - eventGoldEarned);
-    const goldGain = Math.min(remGoldCap, Math.max(200, Math.min(800, Math.round(dmg * 0.08 + 200))));
-    if (goldGain > 0) {
-      eventGoldEarned += goldGain;
-      if (creditGp) creditGp(goldGain, "main_station_cargo", "메인역 황금 화물칸 타격");
-      else state.gpBalance = (state.gpBalance || 0) + goldGain;
-    }
-
-    spawnBurst?.(ev.station.lat, ev.station.lng, "#facc15", 75);
-    floatText?.(ev.station.lat, ev.station.lng, `🚂 -${dmg.toLocaleString()}${goldGain > 0 ? ` · +${goldGain}G` : ""}`, "#fde047");
-    setModalStatus(`⚔️ -${dmg.toLocaleString()} 피해!${goldGain > 0 ? ` +${goldGain.toLocaleString()}G 획득` : " (이번 정차 골드 상한 도달)"}`, "ok");
-
-    if (cargoHp <= 0) {
-      cargoDestroyed = true;
-      const bonusGold = 15000;
-      if (creditGp) creditGp(bonusGold, "main_station_clear", "메인역 황금 화물칸 완파");
-      else state.gpBalance = (state.gpBalance || 0) + bonusGold;
-
-      // 희귀 자원 정책 6.1 준수: 일 최대 3💎 상한 적용
-      const today = todayStr();
-      const extra = (state.player.stationEventState = state.player.stationEventState || {});
-      if (extra.day !== today) { extra.day = today; extra.stones = 0; }
-      const stoneGain = Math.max(0, Math.min(3, DAILY_STATION_STONE_CAP - (extra.stones || 0)));
-      if (stoneGain > 0) {
-        extra.stones = (extra.stones || 0) + stoneGain;
-        state.player.consumables = state.player.consumables || {};
-        state.player.consumables.magicStone = (state.player.consumables.magicStone || 0) + stoneGain;
-      }
-      spawnBurst?.(ev.station.lat, ev.station.lng, "#38bdf8", 140);
-      const clearMsg = `🏆 황금 화물칸 완파! +${bonusGold.toLocaleString()}G${stoneGain > 0 ? ` · 💎 마정석 +${stoneGain}` : ""}`;
-      setModalStatus(clearMsg, "ok");
-      showBanner(clearMsg, 5500, "ok");
-    }
-
-    syncBucketToPlayerState();
-    saveLocal?.();
-    updateHUD?.();
-    renderModalContent();
   }
 
   function buyExpressItem(itemId) {
@@ -741,6 +666,56 @@ export function initMainStationEvent(ctx) {
     return wrap;
   }
 
+  // 🎫 해외 진출 특급 탑승 (v0.526): 💎100 차감 → 목적지 역 근처 T1 영지(없으면 생성) 성 앞으로 워프
+  async function boardOverseas(stationId) {
+    if (boarding) return;
+    const dest = GLOBAL_MAIN_STATIONS.find((s2) => s2.id === stationId);
+    const ev = getActiveEventState();
+    if (!dest || !ev.active) return;
+    if (!state.player?.created) return;
+    if (isIndoorActive?.()) return showBanner("던전 내부에서는 특급열차에 탑승할 수 없습니다.", 2600);
+    if (state.isDead || (state.player?.hp ?? 1) <= 0) return showBanner("부활 후 탑승할 수 있습니다.", 2400);
+    const have = Math.floor(Number(state.player?.consumables?.magicStone || 0));
+    if (have < TRAIN_TICKET_STONES) {
+      setModalStatus(`💎 마정석이 부족합니다! (필요 ${TRAIN_TICKET_STONES}개 / 보유 ${have.toLocaleString()}개)`, "warn");
+      return renderModalContent();
+    }
+    if (!window.confirm(`🎫 ${dest.flag} ${dest.name} 행 해외 진출 특급에 탑승할까요?\n💎 마정석 ${TRAIN_TICKET_STONES}개가 차감됩니다.`)) return;
+    boarding = true;
+    setModalStatus(`🚂 ${dest.name} 근처 T1 영지를 찾는 중...`, "info");
+    renderModalContent();
+    try {
+      // 1) 목적지 후보 영지 먼저 확인 (실패 시 마정석을 쓰지 않음)
+      const plan = await prepareTrainFoothold?.(dest, { dryRun: true });
+      if (!plan?.ok) {
+        setModalStatus(plan?.error || "목적지 근처에 진출 가능한 영지가 없습니다.", "warn");
+        return;
+      }
+      // 2) 탑승권 차감 (서버 권위)
+      const paid = await spendMagicStone?.(TRAIN_TICKET_STONES, "train_ticket");
+      if (!paid?.ok) {
+        setModalStatus(paid?.error || "마정석 차감에 실패했습니다.", "warn");
+        return;
+      }
+      // 3) T1 영지 확보(없으면 생성) 후 워프
+      const fh = await prepareTrainFoothold?.(dest, { tileKey: plan.tileKey });
+      if (!fh?.ok) {
+        warpToStation(dest, "🎫 특급열차 탑승 완료!");
+        setModalStatus("역에는 도착했지만 T1 영지 준비에 실패했습니다.", "warn");
+        return;
+      }
+      warpPlayerTo?.(fh.lat, fh.lng, `🎫 ${dest.flag} ${dest.name} 도착! 근처 AI T1 영지 성 앞입니다 — 선전 포고 후 공성해 점령하세요!`);
+      playWhistle();
+      setModalStatus("");
+      closeStationModal();
+      setTimeout(() => { try { openTerritoryModal?.(fh.tileKey); } catch (_) {} }, 900);
+    } finally {
+      boarding = false;
+      const wrap = document.getElementById("mainStationModal");
+      if (wrap && wrap.style.display === "flex") renderModalContent();
+    }
+  }
+
   function renderModalContent() {
     const body = document.getElementById("mainStationModalBody");
     if (!body) return;
@@ -756,7 +731,7 @@ export function initMainStationEvent(ctx) {
       body.innerHTML = `
         <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.75);border:1px solid rgba(250,204,21,0.35);margin-bottom:12px;">
           <div style="font-size:13px;font-weight:800;color:#fef08a;margin-bottom:4px;">⏳ 다음 정차 예정: ${ev.station.flag} ${ev.station.name}</div>
-          <div style="font-size:12px;color:#cbd5e1;">매시 <b>30분~35분 (5분간)</b> 3D BR52 5량 황금 특급열차가 정차합니다.</div>
+          <div style="font-size:12px;color:#cbd5e1;">매시 <b>30분~35분 (5분간)</b> 3D BR52 황금 특급열차가 정차합니다. 정차 중 💎${TRAIN_TICKET_STONES}개로 원하는 해외 메인역에 진출할 수 있습니다.</div>
           <div id="msModalWaitTimer" style="margin-top:8px;font-size:18px;font-weight:900;color:#38bdf8;">남은 시간 ${mm}:${ss}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
@@ -777,7 +752,6 @@ export function initMainStationEvent(ctx) {
     const remSec = Math.ceil(ev.remMs / 1000);
     const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
     const ss = String(remSec % 60).padStart(2, "0");
-    const hpPct = Math.max(0, Math.min(100, (cargoHp / CARGO_MAX_HP) * 100)).toFixed(1);
     const myGold = Math.floor(Number(state.gpBalance || 0));
     const statusHtml = modalStatusMsg
       ? `<div id="msModalStatus" style="padding:8px 10px;border-radius:10px;margin-bottom:10px;font-size:12px;font-weight:800;border:1px solid ${modalStatusTone === "warn" ? "rgba(248,113,113,0.6)" : "rgba(52,211,153,0.6)"};background:${modalStatusTone === "warn" ? "rgba(127,29,29,0.45)" : "rgba(6,78,59,0.45)"};color:${modalStatusTone === "warn" ? "#fecaca" : "#a7f3d0"};">${modalStatusMsg}</div>`
@@ -789,23 +763,9 @@ export function initMainStationEvent(ctx) {
           <span>${ev.station.flag} ${ev.station.name} 정차 중</span>
           <span id="msModalTimer" style="color:#38bdf8;">남은 ${mm}:${ss}</span>
         </div>
-        <div style="font-size:11.5px;color:#e2e8f0;margin-top:4px;">3D BR52 증기기관차 + 낭만 객차 4량 · 특산: ${ev.station.specialty}</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:4px;">3D BR52 증기기관차 · 특산: ${ev.station.specialty}</div>
       </div>
       ${statusHtml}
-
-      <!-- 1. 황금 화물칸 합동 공략 -->
-      <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.78);border:1px solid rgba(248,113,113,0.4);margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#fca5a5;margin-bottom:6px;">
-          <span>⚔️ 황금 화물칸 공략</span>
-          <span>HP ${hpPct}% · 획득 ${eventGoldEarned.toLocaleString()}/${EVENT_GOLD_CAP.toLocaleString()}G</span>
-        </div>
-        <div style="height:8px;border-radius:999px;background:#1e293b;overflow:hidden;margin-bottom:8px;">
-          <div style="width:${hpPct}%;height:100%;background:linear-gradient(90deg,#ef4444,#f59e0b);"></div>
-        </div>
-        <button type="button" id="msAttackCargoBtn" ${cargoDestroyed ? "disabled" : ""} style="width:100%;min-height:46px;border-radius:12px;border:1px solid #f59e0b;background:${cargoDestroyed ? "#334155" : "linear-gradient(135deg,#dc2626,#ea580c)"};color:#fff;font-weight:900;cursor:pointer;">
-          ${cargoDestroyed ? "🏆 황금 화물칸 완파 완료!" : "⚔️ 황금 화물칸 공격 (타격마다 골드 드랍!)"}
-        </button>
-      </div>
 
       <!-- 2. 특급 객차 한정 상점 -->
       <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);margin-bottom:10px;">
@@ -826,24 +786,28 @@ export function initMainStationEvent(ctx) {
         </div>
       </div>
 
-      <!-- 3. 대륙 횡단 무료 특급 탑승 -->
-      <button type="button" id="msBoardNextBtn" style="width:100%;min-height:48px;border-radius:12px;border:1.5px solid #a855f7;background:linear-gradient(135deg,#6d28d9,#9333ea);color:#fff;font-size:13px;font-weight:900;cursor:pointer;">
-        🎫 무료 특급 탑승 → ${ev.nextStation.flag} ${ev.nextStation.name} 대륙 횡단!
-      </button>
+      <!-- 3. 해외 진출 특급 탑승 (v0.526 · 유료) -->
+      <div style="padding:10px 12px;border-radius:12px;background:rgba(46,16,101,0.55);border:1.5px solid #a855f7;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900;color:#e9d5ff;margin-bottom:4px;">
+          <span>🎫 해외 진출 특급 탑승</span>
+          <span style="color:#7dd3fc;">💎 ${TRAIN_TICKET_STONES}개 · 보유 ${Math.floor(Number(state.player?.consumables?.magicStone || 0)).toLocaleString()}개</span>
+        </div>
+        <div style="font-size:11.5px;color:#ddd6fe;margin-bottom:8px;line-height:1.45;">원하는 역을 고르면 그 역 근처 <b>AI T1 영지</b> 성 앞으로 워프합니다. (T1 영지가 없으면 새로 생성) 선전 포고 → 10분 뒤 공성 → 점령!</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          ${GLOBAL_MAIN_STATIONS.filter((s2) => s2.id !== ev.station.id).map((s2) => `
+            <button type="button" class="ms-board-btn" data-id="${s2.id}" ${boarding ? "disabled" : ""} style="min-height:44px;border-radius:10px;border:1px solid rgba(192,132,252,0.7);background:linear-gradient(135deg,#6d28d9,#9333ea);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">
+              ${s2.flag} ${s2.name}
+            </button>`).join("")}
+        </div>
+      </div>
     `;
 
-    const atkBtn = body.querySelector("#msAttackCargoBtn");
-    if (atkBtn) atkBtn.onclick = attackCargo;
     body.querySelectorAll(".ms-shop-btn").forEach((b) => {
       b.onclick = () => buyExpressItem(b.dataset.id);
     });
-    const boardBtn = body.querySelector("#msBoardNextBtn");
-    if (boardBtn) {
-      boardBtn.onclick = () => {
-        warpToStation(ev.nextStation, "🎫 특급열차 탑승 완료!");
-        closeStationModal();
-      };
-    }
+    body.querySelectorAll(".ms-board-btn").forEach((b) => {
+      b.onclick = () => boardOverseas(b.dataset.id);
+    });
   }
 
   function openStationModal() {
@@ -897,7 +861,7 @@ export function initMainStationEvent(ctx) {
   function isNearMainStation(lat, lng) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
     const ev = getActiveEventState();
-    // 현재 정차역 + 다음 대륙 횡단 도착역 모두 자유 이동 허용 (무료 특급 탑승 후 고립 방지)
+    // 현재 정차역 + 다음 정차 예정역 주변 자유 이동 허용
     if (ev.station && distMeters(lat, lng, ev.station.lat, ev.station.lng) <= 220) return true;
     if (ev.nextStation && distMeters(lat, lng, ev.nextStation.lat, ev.nextStation.lng) <= 220) return true;
     return false;
@@ -916,7 +880,7 @@ export function initMainStationEvent(ctx) {
     if (ev.active && trainHitMarker) {
       const trState = getMainStationTrainState();
       if (trState && Number.isFinite(trState.leadAlongM)) {
-        const pMid = stationPoint(ev.station, trState.leadAlongM - 48);
+        const pMid = stationPoint(ev.station, trState.leadAlongM);
         trainHitMarker.setLatLng([pMid.lat, pMid.lng]);
       }
     }
