@@ -312,7 +312,11 @@ export function initColosseumNightclub(ctx) {
   function ensureAudioCtx() {
     if (localStorage.getItem("onetoria_myworld_sound") === "off") return null;
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // 🎚️ 클럽 음악은 BGM 볼륨을 따름 (v0.534)
+        try { window.__mwSound?.tagAudioContext?.(audioCtx, "bgm"); } catch (_) {}
+      }
       if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
       return audioCtx;
     } catch (_) { return null; }
@@ -327,6 +331,7 @@ export function initColosseumNightclub(ctx) {
 
   function stopDjAudio() {
     djPlaying = false;
+    try { window.__mwSound?.setExternalMusic?.("club", false); } catch (_) {}
     if (synthTimer) { clearInterval(synthTimer); synthTimer = 0; }
     if (audioEl) {
       try { audioEl.pause(); audioEl.currentTime = 0; } catch (_) {}
@@ -404,6 +409,7 @@ export function initColosseumNightclub(ctx) {
     if (synthTimer) { clearInterval(synthTimer); synthTimer = 0; }
     if (audioEl) { try { audioEl.pause(); } catch (_) {} }
     djPlaying = true;
+    try { window.__mwSound?.setExternalMusic?.("club", true); } catch (_) {}
 
     if (track.isUploaded && track.audio_url) {
       if (!audioEl) {

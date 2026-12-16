@@ -68,7 +68,11 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
     function ensureCtx() {
       if (!isSoundOn()) return null;
       try {
-        if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (!ac) {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          // 🎚️ 바깥 환경음: 던전·카지노 등 실내에서는 사운드 믹서가 자동 음소거 (v0.534)
+          try { window.__mwSound?.tagAudioContext?.(ac, "amb"); } catch (_) {}
+        }
         if (ac.state === "suspended") ac.resume().catch(() => {});
         return ac;
       } catch (_) { return null; }

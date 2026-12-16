@@ -72,6 +72,7 @@ export function initMainStationEvent(ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         audioCtx = new AC();
+        try { window.__mwSound?.tagAudioContext?.(audioCtx, "amb"); } catch (_) {}
       }
       if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
       return audioCtx;

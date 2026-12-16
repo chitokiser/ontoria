@@ -1,10 +1,12 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
+// 🎚️ 사운드 믹서는 다른 모듈보다 먼저 로드 (AudioContext 출력 버스 연결 · v0.534)
+import { initSoundMixer, notifyMasterChanged as notifySoundMaster, toggleVolumePanel } from "./sound-mixer.js?v=0.534";
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.525";
-import { initWeatherFx } from "./weather-fx.js?v=0.513";
-import { initColosseumNightclub } from "./nightclub.js?v=0.314";
+import { initWeatherFx } from "./weather-fx.js?v=0.534";
+import { initColosseumNightclub } from "./nightclub.js?v=0.534";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.511";
 import { initAutoPlay } from "./auto-play.js?v=0.486";
 import { initAmbientWater } from "./ambient-water.js?v=0.330";
@@ -27,8 +29,8 @@ import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.514";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
-import { initSteamTrainEvent } from "./steam-train.js?v=0.527";
-import { initMainStationEvent } from "./main-station-event.js?v=0.532";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.534";
+import { initMainStationEvent } from "./main-station-event.js?v=0.534";
 import { fetchTileDensity, stationCandidates, perpFromRailM } from "./station-foothold.js?v=0.532";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
 import {
@@ -17561,8 +17563,25 @@ export function initMyWorld() {
     soundOn = !soundOn;
     localStorage.setItem("onetoria_myworld_sound", soundOn ? "on" : "off");
     renderSoundBtnIcon();
+    try { notifySoundMaster(); } catch (_) {}
   };
   renderSoundBtnIcon();
+
+  // 🎵 BGM · 효과음 볼륨 (v0.534 · 적용자: Claude): 장면별 배경음악 + 실내 환경음 차단
+  try {
+    initSoundMixer({
+      getScene: () => {
+        try { if (oceanVoyageApi?.isSailing?.() || state.player?.sailing) return "sea"; } catch (_) {}
+        try {
+          const pos = state.pos;
+          if (pos && Number.isFinite(pos.lat) && myIslandApi?.isNearAnyIsland?.(pos.lat, pos.lng, 1200)) return "island";
+        } catch (_) {}
+        return "world";
+      }
+    });
+  } catch (e) { console.warn("sound mixer init failed", e); }
+  const volumeBtn = $("volumeBtn");
+  if (volumeBtn) volumeBtn.onclick = (e) => { e.stopPropagation(); toggleVolumePanel(); };
 
   map3dCtrl = initMap3dController({
     map,
