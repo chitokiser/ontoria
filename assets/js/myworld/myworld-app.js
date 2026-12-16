@@ -20,7 +20,8 @@ import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
-import { initOceanTradeAndParts } from "./ocean-trade-parts.js?v=0.507";
+import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
+import { initMyIsland } from "./my-island.js?v=0.524";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -1252,7 +1253,7 @@ export function initMyWorld() {
     if (row.user_id === state.userId) return; // PvP 피격은 myworld_combat_logs 실시간 이벤트로 정확히 수신!
     if (row.last_lat == null || row.last_lng == null) return;
     if (row.extra_state && typeof row.extra_state === "object") {
-      row = { ...row, dragon_mounted: row.extra_state.dragonMounted === true };
+      row = { ...row, dragon_mounted: row.extra_state.dragonMounted === true, island_hidden: row.extra_state.islandHidden === true };
       delete row.extra_state; // 실시간 행의 큰 확장 데이터는 보관하지 않음
     }
     const idx = state.otherPlayers.findIndex((p) => p.user_id === row.user_id);
@@ -1641,7 +1642,7 @@ export function initMyWorld() {
         .gte("updated_at", cutoff)
         .not("last_lat", "is", null)
         .limit(40);
-      let { data: others, error: othersErr } = await othersQuery("user_id, char_name, char_class, gender, level, hp, max_hp, last_lat, last_lng, is_mounted, dragon_mounted:extra_state->dragonMounted, ocean_state:extra_state->oceanState, updated_at");
+      let { data: others, error: othersErr } = await othersQuery("user_id, char_name, char_class, gender, level, hp, max_hp, last_lat, last_lng, is_mounted, dragon_mounted:extra_state->dragonMounted, island_hidden:extra_state->islandHidden, ocean_state:extra_state->oceanState, updated_at");
       if (othersErr) ({ data: others } = await othersQuery("user_id, char_name, level, hp, max_hp, last_lat, last_lng, is_mounted, updated_at"));
 
       if (Array.isArray(others)) mergeOtherPlayersList(others);
@@ -1661,6 +1662,12 @@ export function initMyWorld() {
       const lat = op.displayLat ?? op.last_lat;
       const lng = op.displayLng ?? op.last_lng;
       if (lat == null || lng == null) return;
+      // 🏝️ 마이 아일랜드: 휴양의 집 안에 있는 유저 · 내 '나만 보기' 섬 주변 유저는 그리지 않음 (v0.524)
+      if (op.island_hidden === true || op.island_hidden === "true" || myIslandApi?.hidesOtherAt?.(lat, lng)) {
+        const ex = otherPlayerMarkers.get(op.user_id);
+        if (ex) { map.removeLayer(ex); otherPlayerMarkers.delete(op.user_id); }
+        return;
+      }
       const pct = Math.max(0, Math.min(100, ((op.hp || 100) / (op.max_hp || 1000)) * 100));
       const isMoving = distMeters(lat, lng, op.last_lat, op.last_lng) > 3;
       if (isMoving) {
@@ -2511,6 +2518,7 @@ export function initMyWorld() {
             walkDayM: Math.round(p.walkDayM || 0),
             hasDragonReins: Boolean(p.hasDragonReins),
             dragonMounted: Boolean(p.dragonMounted),
+            islandHidden: Boolean(p.islandHidden), // 🏝️ 휴양의 집 휴식 중 (다른 유저에게 안 보임)
             expCurveV: Number(p.expCurveV || 0),
             missionState: state.missionState || null,
             castleWarehouse: ensureCastleWarehouse(p),
@@ -7793,6 +7801,82 @@ export function initMyWorld() {
   }
   setTimeout(showUpdateNoticeOnce, 6000);
   setTimeout(showUpdateNoticeOnce, 20000); // 캐릭터 로딩이 늦은 경우 재시도
+  // 🏝️ 마이 아일랜드 · 해상 개인 영지 (v0.524)
+  function warpToPoint(lat, lng, label) {
+    if (!state.player?.created) { showBanner("캐릭터 생성 후 워프할 수 있습니다."); return; }
+    if (state.isDead || Number(state.player?.hp || 0) <= 0) { notifyError("사망 상태에서는 워프할 수 없습니다. 먼저 부활하세요!"); return; }
+    if (frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()) { notifyError("던전 안에서는 워프할 수 없습니다. 먼저 던전에서 나오세요!"); return; }
+    try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
+    state.player.sailing = false;
+    state.pos.lat = lat; state.pos.lng = lng;
+    state.pos.depth = "land"; state.pos.depthLat = lat; state.pos.depthLng = lng;
+    state.pos.targetLat = null; state.pos.targetLng = null;
+    state.pendingTarget = null;
+    ensurePlayerMarker();
+    playerMarker?.setLatLng?.([lat, lng]);
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    ensureSurroundingTerritories(lat, lng);
+    try { map.setView([lat + 0.0006, lng], 17, { animate: true }); } catch (_) {}
+    try { SFX?.warp?.(); } catch (_) {}
+    saveLocal?.();
+    showBanner(`🏝️ [${label}] 해변에 상륙했습니다! (범선은 원래 자리에 정박 · ⛵ 내 범선 타기로 다시 승선)`, 5200, "ok");
+  }
+  var myIslandApi = null;
+  try {
+    myIslandApi = initMyIsland({
+      state, map, L, showBanner, notifyError, SFX, distMeters, spawnBurst,
+      getSupabase: () => supabase,
+      isSailing: () => Boolean(oceanVoyageApi?.isSailing?.()),
+      getDepthAtPoint: (lat, lng) => getDepthAtPoint(lat, lng),
+      treasureIsleCenter: () => ({ lat: TREASURE_ISLE.lat, lng: TREASURE_ISLE.lng }),
+      warpTo: (lat, lng, label) => warpToPoint(lat, lng, label),
+      flushGpDeltaToDb: (force) => flushGpDeltaToDb(force),
+      onGoldSynced: (gold) => {
+        state.gpBalance = gold; state.gpJournal = []; state.pendingGpDelta = 0;
+        try { saveGpJournalToStorage(); } catch (_) {}
+        updateHUD?.(); saveLocal?.();
+      },
+      syncStonesFirst: () => syncEarnedMagicStonesToCloud(),
+      onStonesSynced: (bal) => {
+        if (!Number.isFinite(bal) || !state.player) return;
+        if (!state.player.consumables) state.player.consumables = {};
+        state.player.consumables.magicStone = bal; state.cloudMagicStone = bal;
+        updateHUD?.(); saveLocal?.();
+      },
+      getCargoSpace: () => {
+        const os = ensureOceanState(state.player);
+        const cap = Number(getShipPartBonuses(os)?.cargoCap || 30);
+        const used = (os.cargo || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+        return Math.max(0, cap - used);
+      },
+      addCargo: (goodId, qty, origin) => {
+        const os = ensureOceanState(state.player);
+        if (!Array.isArray(os.cargo)) os.cargo = [];
+        const ex = os.cargo.find((c) => c.goodId === goodId && c.originName === origin.name);
+        if (ex) ex.qty += qty;
+        else os.cargo.push({ goodId, qty, buyPrice: 0, originLat: origin.lat, originLng: origin.lng, originName: origin.name });
+        try { oceanVoyageApi?.updateOceanHudBar?.(); } catch (_) {}
+        saveLocal?.(); syncProfileToSupabase?.();
+      },
+      setPlayerHidden: (hidden) => {
+        if (!state.player) return;
+        state.player.islandHidden = Boolean(hidden);
+        ensurePlayerMarker();
+        try { playerMarker?.setOpacity?.(hidden ? 0 : 1); } catch (_) {}
+        saveLocal?.(); syncProfileToSupabase?.();
+      },
+      stopAuto: () => { try { if (autoPlayApi?.isOn?.()) autoPlayApi.setOn(false); } catch (_) {} },
+      afterRewards: () => { updateHUD?.(); saveLocal?.(); syncProfileToSupabase?.(); }
+    });
+    const miBtn = $("openMyIslandBtn");
+    if (miBtn) {
+      miBtn.addEventListener("click", () => {
+        document.querySelectorAll(".tool-tray.open").forEach((t) => t.classList.remove("open"));
+        document.querySelectorAll(".tool-group-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+        myIslandApi?.openPanel();
+      });
+    }
+  } catch (e) { console.warn("[my-island] init failed:", e); }
   // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
   //   v0.521: 입구 문지기 애꾸눈 바르톨로 클릭 → 💎마정석 50개 통행료 후 입장
   try {
@@ -8811,6 +8895,9 @@ export function initMyWorld() {
 
     // 몬스터 드롭 테이블 (물약 · 골드 토큰 · 마정석 · 강화서 · 보호 주문서 · 일반/보스 레이드 전용 장비)
     const drops = rollMonsterDrop(m.tpl.tier || 1, Boolean(m.tpl?.isBoss));
+    if ((myIslandApi?.blessMult?.() || 1) > 1) { // 🌊 바다의 축복: 아이템 드랍 2배 (v0.524)
+      for (const k of ["potions", "magicStones", "weaponScrolls", "armorScrolls", "protectScrolls"]) if (drops[k] > 0) drops[k] *= 2;
+    }
     const urbanFx = map3dCtrl?.getTerrainFeatureAt?.(m.lat, m.lng);
     const urbanGoldMult = urbanFx?.goldMult || 1.0;
     const totalRawGp = Math.round(((m.tpl.gp || 0) + (drops.bonusGpToken || 0)) * urbanGoldMult);
@@ -8903,7 +8990,7 @@ export function initMyWorld() {
     else if (m.treasureCart) { onTreasureCartLooted(m); maybeDropTreasureMap(m, 0.04); }
     else if (!m.isClubMonster) { maybeSpawnGoldGoblin(m); maybeSpawnTreasureCart(m); maybeDropTreasureMap(m); }
     try { oceanVoyageApi?.onPirateKilled?.(m); } catch (_) {}
-    const lvUp = gainExp(state.player, m.tpl.exp);
+    const lvUp = gainExp(state.player, m.tpl.exp * (myIslandApi?.blessMult?.() || 1)); // 🌊 바다의 축복 2배 (v0.524)
     SFX.kill();
     spawnBurst(m.lat, m.lng, "#fde047", 75);
     try { fxKill(m.lat, m.lng, m.tpl.isBoss ? "#f97316" : "#fde047", m.tpl.isBoss ? 12 : 5); } catch (_) {}
@@ -8976,6 +9063,8 @@ export function initMyWorld() {
   function getDepthAtPoint(lat, lng) {
     // 🏴‍☠️ 해골 보물섬은 바다 한가운데지만 상륙 가능한 땅으로 취급
     if (isTreasureIsleLand(lat, lng)) return "land";
+    // 🏝️ 마이 아일랜드(내 섬·방문 허용한 길드원 섬)도 상륙 가능한 땅 (v0.524)
+    if (myIslandApi?.isIslandLand?.(lat, lng)) return "land";
     const key = latLngToTile(lat, lng, TILE_ZOOM).key;
     const terr = state.territories[key];
     return getWaterDepthAt(getCachedWaterPaths(key), lat, lng, terr?.terrainType || "LAND");
@@ -9881,6 +9970,7 @@ export function initMyWorld() {
 
   map.on("click", (e) => {
     if (frozenAbyssApi?.isActive() || dragonLairApi?.isActive()) return;
+    if (myIslandApi?.isResting?.()) { myIslandApi.notifyResting(); return; } // 🛌 휴양의 집 휴식 중 (v0.524)
     if (dupSessionBlocked || !state.player?.created || state.isDead || state.player.hp <= 0) return;
     if (frozenAbyssApi && !frozenAbyssApi.checkOutdoorMoveAllowed(e.latlng.lat, e.latlng.lng)) return;
     if (dragonLairApi && !dragonLairApi.checkOutdoorMoveAllowed(e.latlng.lat, e.latlng.lng)) return;

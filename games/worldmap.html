@@ -1884,7 +1884,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.523</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.524</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2007,6 +2007,10 @@
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-gold" id="openTreasureIsleBtn" type="button" title="제주도·대마도 사이 해골 보물섬 즉시 워프" aria-label="보물섬 워프" style="font-size:18px;">🏴‍☠️</button>
             <span class="tool-tray-lbl">보물섬</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn btn-accent-gold" id="openMyIslandBtn" type="button" title="마이 아일랜드 · 해상 개인 영지" aria-label="마이 아일랜드" style="font-size:18px;">🏝️</button>
+            <span class="tool-tray-lbl">내 섬</span>
           </div>
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-gold" id="openRelayBtn" type="button" title="몬스터 이어달리기 응원 경기장 (10분마다 경기)" aria-label="경기장"><span class="mw-ic-host" data-hud-icon="relay"></span></button>
@@ -2433,7 +2437,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.523";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.524";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.479";
     initMyWorld();
