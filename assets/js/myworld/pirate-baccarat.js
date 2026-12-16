@@ -107,6 +107,7 @@ export function createBaccaratRoom(api) {
   roomEl.innerHTML = `
     <img class="pc-bg" src="${IMG_ROOT}baccarat_bg.webp?v=0.520" alt="" draggable="false" />
     <div class="pc-exit" id="pbExit" style="left:16%;top:17%;width:20%;height:42%;" title="룰렛방으로 돌아가기"></div>
+    <div class="pc-exit" id="pbVault" style="left:64.6%;top:20.5%;width:9%;height:31%;border-radius:6px;" title="금고 철문 → 보드게임방"></div>
     <div class="pb-lamp"></div>
     <div class="pb-shadow"></div>
     <div class="pb-tablewrap" id="pbTable" title="바카라 테이블 (클릭해서 배팅)">
@@ -114,6 +115,7 @@ export function createBaccaratRoom(api) {
       <div id="pbTCards"></div>
     </div>
     <div class="pc-tag" style="left:24.5%;top:33%;">🚪 룰렛방으로 (클릭)</div>
+    <div class="pc-tag" style="left:69%;top:20.5%;">🔐 금고 철문 · 보드게임방 (클릭)</div>
     <div class="pc-tag" style="left:50%;top:41%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 마리나</div>
     <div class="pc-tag" style="left:50%;top:94%;">🃏 바카라 테이블 (클릭)</div>
     <div id="pbShow" class="idle">
@@ -326,6 +328,7 @@ export function createBaccaratRoom(api) {
   const openBet = () => { renderBets(); renderRoad(); renderStats(); betEl.classList.add("open"); };
   $("pbTable").addEventListener("click", openBet);
   $("pbExit").addEventListener("click", () => api.onExit());
+  $("pbVault").addEventListener("click", () => api.onVault?.());
   $("pbBetClose").addEventListener("click", () => betEl.classList.remove("open"));
   document.querySelectorAll("#pbSpots [data-k]").forEach((el) => {
     el.addEventListener("click", () => addBet(el.dataset.k, 1));

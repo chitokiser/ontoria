@@ -15,7 +15,7 @@ import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castl
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.508";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.518";
-import { initPirateCasino } from "./pirate-casino.js?v=0.521";
+import { initPirateCasino } from "./pirate-casino.js?v=0.522";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -7801,6 +7801,7 @@ export function initMyWorld() {
       getSupabase: () => supabase,
       getCaveLatLng: getTreasureIsleCaveLatLng,
       spendMagicStone: (n, reason) => spendMagicStoneViaCloud(n, reason), // 💎 입장료 (v0.521)
+      getShipMarkerUrl: () => getShipSpriteUrl("right", 0, state.player?.oceanState?.shipLevel || 1), // 🎲 보드게임 말 = 내 해적선 (v0.522)
       flushGpDeltaToDb: (force) => flushGpDeltaToDb(force),
       onGoldSynced: (gold) => {
         state.gpBalance = gold;
