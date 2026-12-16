@@ -1,5 +1,5 @@
 // ============================================================
-// 🎚️ 마이월드 사운드 믹서 (v0.534 · 적용자: Claude)
+// 🎚️ 마이월드 사운드 믹서 (v0.534~0.535 · 적용자: Claude)
 //  - 모든 Web Audio 컨텍스트의 출력을 카테고리 버스(sfx / amb / bgm)로 묶어 볼륨 조절
 //  - 장면별 BGM (월드 · 바다 · 내 섬 · 카지노 · 용의 둥지 · 프리즌 어비스 · 보스전) 크로스페이드
 //  - 던전·카지노 등 실내에 들어가면 비·천둥·기차 같은 바깥 환경음(amb)을 자동 음소거
@@ -37,17 +37,17 @@ const SCENE_LABELS = {
   lair: "용의 둥지", tower: "프리즌 어비스", boss: "보스전", silent: "BGM 쉼 (클럽 음악 재생 중이거나 소리 꺼짐)"
 };
 const INDOOR_SCENES = new Set(["casino", "lair", "tower", "boss"]);
-const BGM_BASE_GAIN = 0.55; // 음원 마스터링이 커서 효과음 대비 한 단계 낮춤
+const BGM_BASE_GAIN = 0.8; // 음원 마스터링이 커서 효과음 대비 한 단계 낮춤
 
 // ---------- 볼륨 설정 ----------
 function loadVol() {
   try {
     const v = JSON.parse(localStorage.getItem(VOL_KEY) || "{}");
     return {
-      bgm: Number.isFinite(v.bgm) ? clamp01(v.bgm) : 0.6,
+      bgm: Number.isFinite(v.bgm) ? clamp01(v.bgm) : 0.7,
       sfx: Number.isFinite(v.sfx) ? clamp01(v.sfx) : 0.85
     };
-  } catch (_) { return { bgm: 0.6, sfx: 0.85 }; }
+  } catch (_) { return { bgm: 0.7, sfx: 0.85 }; }
 }
 function clamp01(x) { return Math.max(0, Math.min(1, Number(x) || 0)); }
 const vol = loadVol();
@@ -129,17 +129,25 @@ export function setExternalMusic(key, on) {
 
 export function isIndoor() { return indoor; }
 
-// ---------- BGM 플레이어 (HTMLAudio → Web Audio 게인: iOS에서도 볼륨 적용) ----------
+// ---------- BGM 플레이어 (v0.535: HTMLAudio 볼륨 직접 제어 · iOS만 Web Audio 게인) ----------
+// v0.534는 모든 기기에서 Web Audio를 거쳤는데, 컨텍스트가 멈춰 있으면 소리가 안 나는 문제가 있어
+// 데스크톱·안드로이드는 audio.volume으로 직접 페이드하고, 클릭할 때마다 재생을 다시 시도한다.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let bgmCtx = null;
 let bgmBus = null;
 let unlocked = false;
-let active = null;          // { el, gain, key, scene }
+let active = null;          // { el, key, scene, level, gain? }
+const fading = new Set();   // 페이드 아웃 중인 곡
 const plIndex = {};         // 장면별 다음 곡 위치
 let getOutdoorScene = () => "world";
 let started = false;
 let lastFailAt = 0;
+let lastError = "";
+
+function bgmLevel() { return masterOn() ? curve(vol.bgm) * BGM_BASE_GAIN : 0; }
 
 function ensureBgmCtx() {
+  if (!IS_IOS) return null;
   if (bgmCtx) return bgmCtx;
   try {
     bgmCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -151,6 +159,34 @@ function ensureBgmCtx() {
   return bgmCtx;
 }
 
+function setEntryVolume(entry) {
+  const lv = Math.max(0, Math.min(1, entry.level));
+  if (entry.gain) { try { entry.gain.gain.value = lv; } catch (_) {} }
+  else { try { entry.el.volume = Math.max(0, Math.min(1, lv * bgmLevel())); } catch (_) {} }
+}
+
+// 모든 곡의 level(0~1)을 목표값으로 부드럽게 이동 (곡 볼륨 = level × BGM 볼륨)
+let fadeTimer = 0;
+function tickFades() {
+  let busy = false;
+  const step = 0.05;
+  if (active) {
+    if (active.level < 1) { active.level = Math.min(1, active.level + step * (active.fadeIn || 1)); busy = true; }
+    setEntryVolume(active);
+  }
+  fading.forEach((e) => {
+    e.level = Math.max(0, e.level - step * (e.fadeOut || 1));
+    setEntryVolume(e);
+    if (e.level <= 0) {
+      fading.delete(e);
+      try { e.el.pause(); e.el.removeAttribute("src"); e.el.load(); } catch (_) {}
+      try { e.src?.disconnect(); e.gain?.disconnect(); } catch (_) {}
+    } else busy = true;
+  });
+  if (!busy) { clearInterval(fadeTimer); fadeTimer = 0; }
+}
+function kickFades() { if (!fadeTimer) fadeTimer = setInterval(tickFades, 60); }
+
 function nextTrackKey(scene) {
   const list = PLAYLISTS[scene];
   if (!list || !list.length) return null;
@@ -160,55 +196,54 @@ function nextTrackKey(scene) {
   return key;
 }
 
-function fadeOutAndDrop(entry, sec = 1.4) {
+function dropEntry(entry, fast = false) {
   if (!entry) return;
-  try {
-    const t = bgmCtx.currentTime;
-    entry.gain.gain.cancelScheduledValues(t);
-    entry.gain.gain.setValueAtTime(entry.gain.gain.value, t);
-    entry.gain.gain.linearRampToValueAtTime(0.0001, t + sec);
-  } catch (_) {}
-  setTimeout(() => {
-    try { entry.el.pause(); entry.el.removeAttribute("src"); entry.el.load(); } catch (_) {}
-    try { entry.src.disconnect(); entry.gain.disconnect(); } catch (_) {}
-  }, sec * 1000 + 120);
+  entry.fadeOut = fast ? 4 : 0.75;
+  fading.add(entry);
+  kickFades();
+}
+
+function tryPlay(entry) {
+  if (bgmCtx && bgmCtx.state === "suspended") bgmCtx.resume().catch(() => {});
+  const p = entry.el.play();
+  if (!p || !p.then) return;
+  p.then(() => { lastError = ""; updatePanel(); }).catch((err) => {
+    lastFailAt = Date.now();
+    lastError = err?.name === "NotAllowedError" ? "브라우저가 자동재생을 막음 — 화면을 한 번 클릭하세요" : `재생 실패 (${err?.name || "오류"})`;
+    updatePanel();
+  });
 }
 
 function startTrack(scene) {
-  const ctx = ensureBgmCtx();
-  if (!ctx) return;
   const key = nextTrackKey(scene);
   if (!key) return;
   const el = new Audio();
   el.preload = "auto";
   el.loop = (PLAYLISTS[scene] || []).length <= 1;
   el.src = `${AUDIO_BASE}${key}.mp3`;
-  let src;
-  try { src = ctx.createMediaElementSource(el); } catch (_) { return; }
-  const gain = ctx.createGain();
-  gain.gain.value = 0.0001;
-  src.connect(gain);
-  gain.connect(bgmBus);
-  const entry = { el, gain, src, key, scene };
+  el.volume = 0;
+  const entry = { el, key, scene, level: 0, fadeIn: 0.6 };
+  const ctx = ensureBgmCtx();
+  if (ctx) {
+    try {
+      entry.src = ctx.createMediaElementSource(el);
+      entry.gain = ctx.createGain();
+      entry.gain.gain.value = 0;
+      entry.src.connect(entry.gain);
+      entry.gain.connect(bgmBus);
+      el.volume = 1;
+    } catch (_) { entry.src = null; entry.gain = null; }
+  }
+  el.onerror = () => { lastError = `음원 로드 실패 (${key})`; lastFailAt = Date.now(); if (active === entry) active = null; updatePanel(); };
   el.onended = () => {
     // 같은 장면이면 다음 곡으로 자연스럽게 이어짐
-    if (active === entry) { active = null; fadeOutAndDrop(entry, 0.2); refresh(true); }
+    if (active === entry) { active = null; dropEntry(entry, true); refresh(true); }
   };
   const old = active;
   active = entry;
-  fadeOutAndDrop(old, 1.4);
-  el.play().then(() => {
-    try {
-      const t = ctx.currentTime;
-      gain.gain.cancelScheduledValues(t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(1, t + (old ? 1.6 : 2.2));
-    } catch (_) {}
-  }).catch(() => {
-    // 자동재생 차단·로드 실패: 잠시 뒤 재시도 (매 틱마다 새로 만들지 않도록 8초 대기)
-    lastFailAt = Date.now();
-    if (active === entry) { active = null; try { src.disconnect(); gain.disconnect(); } catch (_) {} }
-  });
+  dropEntry(old);
+  kickFades();
+  tryPlay(entry);
   updatePanel();
 }
 
@@ -216,12 +251,14 @@ function stopBgm() {
   if (!active) return;
   const old = active;
   active = null;
-  fadeOutAndDrop(old, 1.2);
+  dropEntry(old);
   updatePanel();
 }
 
 function computeScene() {
-  if (!masterOn() || document.hidden || externalMusic.size) return "silent";
+  if (!masterOn() || document.hidden) return "silent";
+  // 나이트클럽 DJ 음악은 클럽 창이 열려 있을 때만 BGM을 양보
+  if (externalMusic.has("club") && document.querySelector("#nightclubModal.open")) return "silent";
   const has = (sel) => !!document.querySelector(sel);
   const bossOn = (id) => {
     const el = document.getElementById(id);
@@ -240,22 +277,27 @@ function refresh(forceNext = false) {
   const nowIndoor = INDOOR_SCENES.has(scene);
   if (nowIndoor !== indoor) { indoor = nowIndoor; applyAll(); }
   if (!unlocked) { currentScene = scene; updatePanel(); return; }
-  if (bgmCtx && bgmCtx.state === "suspended" && scene !== "silent") bgmCtx.resume().catch(() => {});
   if (scene === "silent") { currentScene = scene; stopBgm(); return; }
   if (forceNext || scene !== currentScene || !active) {
     if (!active && !forceNext && scene === currentScene && Date.now() - lastFailAt < 8000) return;
     currentScene = scene;
     if (!forceNext && active && active.scene === scene) return;
     startTrack(scene);
+    return;
   }
+  // 재생 중이어야 하는데 멈춰 있으면(자동재생 차단 등) 다시 시도
+  if (active && active.el.paused && Date.now() - lastFailAt > 8000) tryPlay(active);
 }
 
-function unlock() {
-  if (unlocked) return;
+// 클릭·키 입력마다: 멈춘 BGM을 사용자 동작 안에서 다시 재생 (자동재생 정책 대응)
+function onUserGesture() {
   unlocked = true;
   ensureBgmCtx();
-  if (bgmCtx?.state === "suspended") bgmCtx.resume().catch(() => {});
-  refresh();
+  if (bgmCtx && bgmCtx.state === "suspended") bgmCtx.resume().catch(() => {});
+  const scene = computeScene();
+  if (scene === "silent") { refresh(); return; }
+  if (!active || scene !== currentScene) { lastFailAt = 0; refresh(); return; }
+  if (active.el.paused) tryPlay(active);
 }
 
 /** myworld-app에서 1회 호출: 바깥 장면 판별 함수 연결 + BGM 시작 */
@@ -263,19 +305,12 @@ export function initSoundMixer({ getScene } = {}) {
   if (typeof getScene === "function") getOutdoorScene = getScene;
   if (started) return api;
   started = true;
-  const onInput = () => {
-    unlock();
-    if (unlocked) {
-      window.removeEventListener("pointerdown", onInput, true);
-      window.removeEventListener("keydown", onInput, true);
-      window.removeEventListener("touchend", onInput, true);
-    }
-  };
-  window.addEventListener("pointerdown", onInput, true);
-  window.addEventListener("keydown", onInput, true);
-  window.addEventListener("touchend", onInput, true);
+  window.addEventListener("pointerdown", onUserGesture, true);
+  window.addEventListener("keydown", onUserGesture, true);
+  window.addEventListener("touchend", onUserGesture, true);
+  window.addEventListener("click", onUserGesture, true);
   document.addEventListener("visibilitychange", () => refresh());
-  setInterval(() => refresh(), 700);
+  setInterval(() => { refresh(); if (panelEl?.classList.contains("open")) updatePanel(); }, 700);
   refresh();
   return api;
 }
@@ -330,7 +365,7 @@ function buildPanel() {
   bgmIn.value = Math.round(vol.bgm * 100);
   sfxIn.value = Math.round(vol.sfx * 100);
   const save = () => { try { localStorage.setItem(VOL_KEY, JSON.stringify(vol)); } catch (_) {} };
-  bgmIn.addEventListener("input", () => { vol.bgm = clamp01(bgmIn.value / 100); applyAll(); updatePanel(); save(); });
+  bgmIn.addEventListener("input", () => { vol.bgm = clamp01(bgmIn.value / 100); applyAll(); if (active) setEntryVolume(active); fading.forEach(setEntryVolume); updatePanel(); save(); });
   let lastPing = 0;
   sfxIn.addEventListener("input", () => {
     vol.sfx = clamp01(sfxIn.value / 100); applyAll(); updatePanel(); save();
@@ -373,13 +408,14 @@ function updatePanel() {
   panelEl.querySelector("#mwVolOff").style.display = masterOn() ? "none" : "block";
   const np = panelEl.querySelector("#mwVolNp");
   const sceneLbl = SCENE_LABELS[currentScene] || currentScene;
-  const title = active ? (TRACK_TITLES[active.key] || active.key) : (unlocked ? "재생 대기" : "화면을 한 번 터치하면 재생");
-  np.innerHTML = `📍 장면: <b>${sceneLbl}</b>${indoor ? " · 실내 (바깥 비·바람 소리 꺼짐)" : ""}<br>🎶 재생 중: <b>${title}</b>`;
+  const title = active ? (TRACK_TITLES[active.key] || active.key) : (unlocked ? "재생 대기" : "화면을 한 번 클릭하면 재생");
+  const st = active ? (active.el.paused ? "⏸ 멈춤" : `▶ ${Math.floor(active.el.currentTime)}초`) : "";
+  np.innerHTML = `📍 장면: <b>${sceneLbl}</b>${indoor ? " · 실내 (바깥 비·바람 소리 꺼짐)" : ""}<br>🎶 재생 중: <b>${title}</b> ${st}${lastError ? `<br><span style="color:#fca5a5">⚠️ ${lastError}</span>` : ""}`;
 }
 
 export function openVolumePanel() {
   buildPanel();
-  unlock();
+  onUserGesture();
   updatePanel();
   panelEl.classList.add("open");
 }
@@ -391,5 +427,10 @@ export function toggleVolumePanel() {
 /** 전체 소리 ON/OFF가 바뀌었을 때 호출 */
 export function notifyMasterChanged() { applyAll(); refresh(); updatePanel(); }
 
-const api = { tagAudioContext, setExternalMusic, isIndoor, openVolumePanel, closeVolumePanel, toggleVolumePanel, notifyMasterChanged };
+export function debugSound() {
+  return { scene: currentScene, unlocked, indoor, master: masterOn(), vol: { ...vol }, ios: IS_IOS, ctx: bgmCtx?.state || null, external: [...externalMusic],
+    track: active ? { key: active.key, paused: active.el.paused, t: active.el.currentTime, volume: active.el.volume, ready: active.el.readyState, err: active.el.error?.code || null } : null, lastError };
+}
+
+const api = { debugSound, tagAudioContext, setExternalMusic, isIndoor, openVolumePanel, closeVolumePanel, toggleVolumePanel, notifyMasterChanged };
 try { window.__mwSound = api; } catch (_) {}

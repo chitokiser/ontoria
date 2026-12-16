@@ -1,7 +1,7 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 // 🎚️ 사운드 믹서는 다른 모듈보다 먼저 로드 (AudioContext 출력 버스 연결 · v0.534)
-import { initSoundMixer, notifyMasterChanged as notifySoundMaster, toggleVolumePanel } from "./sound-mixer.js?v=0.534";
+import { initSoundMixer, notifyMasterChanged as notifySoundMaster, toggleVolumePanel } from "./sound-mixer.js?v=0.535";
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.525";
