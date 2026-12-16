@@ -21,7 +21,7 @@ import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWa
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
-import { initMyIsland } from "./my-island.js?v=0.526";
+import { initMyIsland } from "./my-island.js?v=0.528";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -3348,10 +3348,15 @@ export function initMyWorld() {
     for (const tk of Object.keys(state.territories)) {
       const t = state.territories[tk];
       if (!t) continue;
-      if (t.isOceanNewContinent) continue;
       if (t.isTrainFoothold && !t.ownerId) continue; // 🎫 기차 해외 진출 거점 보호 (v0.526)
       const cLat = t.castleLat ?? t.bounds?.centerLat;
       const cLng = t.castleLng ?? t.bounds?.centerLng;
+      // 🏝️ 마이 아일랜드 주변 바다의 미점령 AI 영지(성)는 신대륙 판정이어도 제거 (v0.528)
+      if (t.ownerId === null && Number.isFinite(cLat) && myIslandApi?.isNearAnyIsland?.(cLat, cLng)) {
+        purgeSeaAiTerritory(tk);
+        continue;
+      }
+      if (t.isOceanNewContinent) continue;
       const castleOn3dWater = t.ownerId === null && Number.isFinite(cLat) && Number.isFinite(cLng)
         && map3dCtrl?.isPointOnWater?.(cLat, cLng) === true;
       const isDetachedAi = t.ownerId === null && !t.fromDbRemote && !keepAiKeys.has(tk);
@@ -3403,6 +3408,8 @@ export function initMyWorld() {
       try { oceanVoyageApi.spawnOceanMobsAround(centerLat, centerLng); } catch (_) {}
       return;
     }
+    // 🏝️ 마이 아일랜드(내 섬·길드원 섬) 위·주변 바다에서는 섬만 존재 — AI 영지 자동 생성 안 함 (v0.528)
+    if (myIslandApi?.isNearAnyIsland?.(centerLat, centerLng)) return;
     const playerTile = latLngToTile(centerLat, centerLng, TILE_ZOOM);
     const ownedList = state.userId
       ? Object.values(state.territories).filter((t) => t && t.ownerId && t.ownerId === state.userId)
@@ -7892,6 +7899,8 @@ export function initMyWorld() {
       });
     }
   } catch (e) { console.warn("[my-island] init failed:", e); }
+  // 🏝️ 섬 정보 로드 후 섬 주변 바다에 남아 있던 AI 성 정리 (v0.528)
+  setTimeout(() => { try { purgeAllSeaAiTerritories(); } catch (_) {} }, 6000);
   // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
   //   v0.521: 입구 문지기 애꾸눈 바르톨로 클릭 → 💎마정석 50개 통행료 후 입장
   try {
@@ -13181,7 +13190,7 @@ export function initMyWorld() {
     const curKey = tileKey || latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
     state.selectedTileKey = curKey;
     let terr = state.territories[curKey];
-    if (!terr && (state.isAdmin || (!oceanVoyageApi?.isSailing?.() && map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true))) {
+    if (!terr && !myIslandApi?.isNearAnyIsland?.(state.pos.lat, state.pos.lng) && (state.isAdmin || (!oceanVoyageApi?.isSailing?.() && map3dCtrl?.isPointOnWater?.(state.pos.lat, state.pos.lng) !== true))) {
       const p = parseTileKey(curKey);
       const b = tileToBounds(p.x, p.y, TILE_ZOOM);
       const cachedT = getCachedOrDefaultTerrain(b.key);

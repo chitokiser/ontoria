@@ -617,6 +617,12 @@ export function initMyIsland(ctx) {
       if (island && onLandOf(island, lat, lng)) return true;
       return guildIslands.some((g) => onLandOf(g, lat, lng));
     },
+    // v0.528: 섬 주변 바다에는 AI 영지(성)를 만들지 않도록 — 내 섬·길드원 섬 r미터 이내인지
+    isNearAnyIsland(lat, lng, r = 2500) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+      if (island && distMeters(lat, lng, island.lat, island.lng) < r) return true;
+      return guildIslands.some((g) => Number.isFinite(Number(g.lat)) && distMeters(lat, lng, Number(g.lat), Number(g.lng)) < r);
+    },
     // 다른 유저 숨김: 내 섬이 '나만 보기'면 섬 주변(400m)의 다른 유저를 그리지 않음 (차원 분리)
     hidesOtherAt(lat, lng) {
       if (!island || island.visitOpen) return false;

@@ -685,6 +685,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-16 | `v0.525` | 🪙 모든 배팅 골드 일원화 | 이어달리기·사커리그·프리즌 어비스 포커·금 모의투자(gold-trader) 충전을 마정석 → 골드로 통일. 환산 기존 마정석 1개 = 1,000골드. 서버 정산·배당은 기존 단위 그대로, 내고 받을 때만 단위×1,000골드로 `gold_balance` 직접 증감(`myworld_gold_bet_ledger` 기록). 새 RPC `myworld_relay_bet_gold`·`myworld_soccer_bet_gold`·`myworld_prison_abyss_bet_gold`·`myworld_prison_abyss_bet_payout_gold`·`myworld_gold_demo_deposit_gold`, 수령 `myworld_relay_claim`·`myworld_soccer_claim`은 골드 지급(미수령 마정석 정산분도 ×1,000). 옛 마정석 배팅 RPC는 `use_gold` 반환, `myworld_spend_magic_stone`에서 배팅 사유 제거. 화면: 응원 버튼 5만/20만/100만G·직접 입력 골드, 풀·배당·정산 카드 골드 표기, 어비스 층별 1만·2만·4만G…, gold-trader 1,000G=1P(프리셋 10만~1억G). 경기장 개설비·클럽 입장료 등 수수료는 마정석 유지. SQL: `supabase/myworld_bets_gold_unify.sql` |
 | 2026-12-16 | `v0.526` | 🎫 기차 해외 진출 + 마이아일랜드 원양 건설 수정 | 메인역 특급열차: 황금 화물칸 공격 삭제, 기관차 단독 편성(객차 삭제), 탑승 유료화(💎100 · `train_ticket`) + 목적지 역 선택(서울·하노이·도쿄·런던·파리·뉴욕) → 역 근처 AI T1 영지(없으면 생성, `isTrainFoothold`) 성 앞으로 워프 → 선전포고·공성으로 점령. 마이아일랜드: 해안선 데이터 없는 원양을 육지로 오판해 건설이 막히던 버그 수정. SQL: `supabase/myworld_train_ticket.sql` |
 | 2026-12-16 | `v0.527` | 🚂 영지 증기기관차 단독 편성 | `steam-train.js` 정기 증기기관차도 객차 4량 삭제 → 기관차만 운행 (`TRAIN_CAR_OFFSETS_M = [0]`). 모든 열차는 객차를 연결하지 않음. |
+| 2026-12-16 | `v0.528` | 🏝️ 섬 주변 AI 성 생성 금지 | 마이 아일랜드(내 섬·길드원 섬) 2.5km 이내 바다에는 AI 영지 자동 생성·신대륙 영지 생성을 막고, 이미 생긴 미점령 AI 성은 정리 (`myIslandApi.isNearAnyIsland`). |
 
 ---
 
