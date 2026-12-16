@@ -6,6 +6,7 @@
 
 import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.522";
 import { createBoardRoom } from "./pirate-board.js?v=0.536";
+import { initCasinoZoom } from "./casino-zoom.js?v=0.537";
 import { initPirateVault } from "./pirate-vault.js?v=0.531";
 
 const IMG_ROOT = "../assets/images/worldmap/casino/";
@@ -186,6 +187,12 @@ export function initPirateCasino(ctx) {
     </div>
   `;
   document.body.appendChild(stage);
+  // 🔍 방 확대/이동 (모바일 핀치 · 휠 · ＋－⤢ 버튼) (v0.537)
+  let zoomFactor = 1;
+  const roomZoom = initCasinoZoom(stage, {
+    getRoomEl: () => document.getElementById(stage.classList.contains("room-baccarat") ? "pcRoom2" : stage.classList.contains("room-board") ? "pcRoom3" : "pcRoom"),
+    onZoomChange: (z) => { zoomFactor = z; if (active && room === "roulette") resize(); }
+  });
 
   // ---------- 🚪 입구 문지기: 애꾸눈 환전상 (입장료 💎50) ----------
   const gate = document.createElement("div");
@@ -669,7 +676,8 @@ export function initPirateCasino(ctx) {
     if (!renderer) return;
     const c = $("pcTable");
     const w = c.clientWidth || 600, h = c.clientHeight || 340;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // 확대하면 3D 룰렛도 더 높은 해상도로 그려 선명하게 (최대 3배)
+    renderer.setPixelRatio(Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, zoomFactor)));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -861,6 +869,7 @@ export function initPirateCasino(ctx) {
     $("pcOpenBet").textContent = name === "baccarat" ? "🃏 바카라" : name === "board" ? "🎲 보드게임" : "🎡 룰렛";
     $("pcSwitch").textContent = name === "roulette" ? "🃏 바카라방" : name === "baccarat" ? "🎲 보드게임방" : "🎡 룰렛방";
     if (name === "roulette" && !instant) resize();
+    requestAnimationFrame(() => roomZoom.reset());
   }
   async function goRoom(name) {
     if (!active || switching || room === name) return;
