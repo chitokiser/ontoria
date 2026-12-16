@@ -14736,8 +14736,8 @@ export function initMyWorld() {
     showBanner(`⚓ 해안 거점 영지 [${tileKey}] 무료 확보 완료! 이제 ⚓ 무역 항구를 건설하고 범선·해상 무역을 시작해 보세요!`, 8000, "ok");
   }
 
-  async function checkCoastalFootholdOffer() {
-    if (coastalFootholdChecking || coastalFootholdPromptedThisSession) return;
+  async function checkCoastalFootholdOffer(force = false) {
+    if (coastalFootholdChecking || (!force && coastalFootholdPromptedThisSession)) return;
     if (!state.authenticated || !supabase || !state.userId || !state.player?.created) return;
     if (state.player.coastalFootholdClaimed) return;
     if (!state.gps?.active || !state.gps?.tileKey) return;
@@ -14879,8 +14879,8 @@ export function initMyWorld() {
         ensureSurroundingTerritories(state.pos.lat, state.pos.lng);
           updateHUD();
           updateBannerDefault();
-          checkCoastalFootholdOffer();
         }
+        checkCoastalFootholdOffer(Boolean(centerMap));
       },
       () => {
         if (centerMap) {
