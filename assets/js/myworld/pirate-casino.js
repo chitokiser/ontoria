@@ -6,6 +6,7 @@
 
 import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.522";
 import { createBoardRoom } from "./pirate-board.js?v=0.522";
+import { initPirateVault } from "./pirate-vault.js?v=0.531";
 
 const IMG_ROOT = "../assets/images/worldmap/casino/";
 const ROULETTE_GLB = "/assets/models/myworld/roulette_table/roulette.glb?v=0.515";
@@ -132,6 +133,8 @@ export function initPirateCasino(ctx) {
   let lastTs = 0;
 
   injectStyle();
+  // 🏦 환전상 금고 예치 (원금×2 · 365일 분할 지급 · v0.531)
+  const vault = initPirateVault(ctx);
 
   // ---------- DOM ----------
   const stage = document.createElement("div");
@@ -176,6 +179,7 @@ export function initPirateCasino(ctx) {
         <div style="font-size:11px;color:#94a3b8;" id="pcBuyCost">구매 비용: 0골드</div>
         <div style="font-weight:900;color:#fde68a;margin-top:12px;">칩 → 골드 환전</div>
         <div class="pc-row"><input class="pc-input" id="pcCashN" type="number" min="1" placeholder="칩 개수" /><button class="pc-btn" id="pcCashBtn" type="button">환전</button><button class="pc-btn green" id="pcCashAll" type="button">전부 환전</button></div>
+        <div class="pc-row" style="margin-top:10px;"><button class="pc-btn green" id="pcOpenVault" type="button" style="flex:1;">🏦 망자의 금고 · 골드 예치 (원금×2를 365일 매일 지급)</button></div>
         <div id="pcExStats" style="margin-top:10px;font-size:12px;line-height:1.7;background:rgba(15,23,42,0.6);border-radius:10px;padding:8px 10px;"></div>
         <div class="pc-row" style="justify-content:flex-end;"><button class="pc-btn gray" id="pcExClose" type="button">닫기</button></div>
       </div>
@@ -196,6 +200,9 @@ export function initPirateCasino(ctx) {
         <div class="pc-row" style="margin-top:10px;">
           <button class="pc-btn" id="pcGatePay" type="button">💎 ${ENTRY_FEE_STONES}개 내고 입장</button>
           <button class="pc-btn gray" id="pcGateNo" type="button">그만두기</button>
+        </div>
+        <div class="pc-row">
+          <button class="pc-btn green" id="pcGateVault" type="button">🏦 금고에 골드 맡기기 (원금×2 · 365일 · 통행료 없음)</button>
         </div>
         <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">※ 입장할 때마다 통행료가 듭니다. 안에서 룰렛방 ↔ 바카라방 이동은 무료.</div>
       </div>
@@ -920,6 +927,8 @@ export function initPirateCasino(ctx) {
   }
   $("pcGatePay").addEventListener("click", payAndEnter);
   $("pcGateNo").addEventListener("click", () => gate.classList.remove("open"));
+  $("pcGateVault").addEventListener("click", () => { gate.classList.remove("open"); vault.open(); });
+  $("pcOpenVault").addEventListener("click", () => vault.open());
   gate.addEventListener("click", (e) => { if (e.target.id === "pcGate") gate.classList.remove("open"); });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && gate.classList.contains("open")) gate.classList.remove("open"); });
 

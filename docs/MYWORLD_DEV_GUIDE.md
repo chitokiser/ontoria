@@ -687,6 +687,7 @@ const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / M
 | 2026-12-16 | `v0.527` | 🚂 영지 증기기관차 단독 편성 | `steam-train.js` 정기 증기기관차도 객차 4량 삭제 → 기관차만 운행 (`TRAIN_CAR_OFFSETS_M = [0]`). 모든 열차는 객차를 연결하지 않음. |
 | 2026-12-16 | `v0.528` | 🏝️ 섬 주변 AI 성 생성 금지 | 마이 아일랜드(내 섬·길드원 섬) 2.5km 이내 바다에는 AI 영지 자동 생성·신대륙 영지 생성을 막고, 이미 생긴 미점령 AI 성은 정리 (`myIslandApi.isNearAnyIsland`). |
 | 2026-12-16 | `v0.529` | 🌊 마이 아일랜드 생동감 FX + 바다목장 에셋 | 신규 `island-fx.js`: 해안선(160점)을 따라 밀려와 부서지는 파도 포말·거품 방울, 물결 반짝임, 연두빛 꽃가루·반딧불, 날리는 야자잎 (화면에 보이는 캔버스만 30fps). 바다목장을 일러스트 에셋 `images/worldmap/island/sea_ranch.webp`(가로 160m, 섬 동쪽 320m)로 교체 + 물고기 점프 물보라·잔물결·반짝임. |
+| 2026-12-16 | `v0.531` | 🏦 망자의 금고 (환전상 골드 예치) | 신규 `pirate-vault.js` + `supabase/myworld_casino_vault.sql`: 골드 1~10,000,000 예치 → 원금×2를 365일 매일 분할 지급(누적 방식이라 못 받은 날 몫은 이월·다음에 한꺼번에 수령). KST 자정 기준·다음 날부터 1일차. 진행 중 예치 원금 합계 계정당 최대 1천만. 카지노 입구 문지기(통행료 없이)·환전소 모달에서 열기. RPC `myworld_vault_state/deposit/claim`. |
 
 ---
 
