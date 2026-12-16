@@ -15,7 +15,7 @@
 --       27 문어 : 내 카드 중 가장 좋은 4장만 남기고 삭제
 --       31 해골 : 공용 잭팟 × 단위 / 1000 획득 (최대 잭팟의 50%)
 --   - 40칸을 넘으면 해골 입(GOAL) 골인 → 유저·딜러 각각 베스트 5장 포커 족보 비교
---       유저 승: 적립금 전액 회수(딜러 대납분 포함) · 무승부: 적립금 반환 · 유저 패: 적립금 전부 공용 잭팟으로
+--       유저 승: 적립금 2배 지급(딜러 대납분 포함, v0.536)  · 무승부: 적립금 반환 · 유저 패: 적립금 전부 공용 잭팟으로
 --       (v0.522 밸런스: 2배 지급 시 유저 기대수익 +55% → 반환 방식으로 약 +7% 수준)
 --  카드: 0~51 (rank = c % 13 + 1 → 1=A … 13=K, suit = c / 13 → 0♠ 1♥ 2♦ 3♣)
 -- ============================================================
@@ -261,7 +261,7 @@ begin
     select score, hand into us, uh from public.myworld_poker_best(b.ucards, 5);
     select score, hand into ds, dh from public.myworld_poker_best(b.dcards, 5);
     us := coalesce(us, 0); ds := coalesce(ds, 0);
-    if us > ds then v_res := 1; v_settle := b.pot;          -- 승리: 적립금 전액 회수
+    if us > ds then v_res := 1; v_settle := b.pot * 2;      -- 승리: 적립금 2배 지급 (v0.536)
     elsif us = ds then v_res := 2; v_settle := b.pot;
     else
       v_res := 0; v_settle := 0;

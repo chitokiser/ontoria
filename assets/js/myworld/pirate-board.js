@@ -105,7 +105,7 @@ function injectStyle() {
   @keyframes pgRoll { 0% { transform: translateY(-34px) rotate(0deg); } 40% { transform: translateY(4px) rotate(420deg); } 70% { transform: translateY(-8px) rotate(640deg); } 100% { transform: none; } }
   .pg-deck { position: absolute; left: 52%; top: 2%; transform: translateX(-50%); width: 34px; aspect-ratio: 5 / 7; border-radius: 5px; background: repeating-linear-gradient(45deg, #7f1d1d 0 4px, #991b1b 4px 8px); border: 2px solid #fde68a; box-shadow: 2px 2px 0 #5b1212, 4px 4px 0 #3b0b0b, 0 6px 10px rgba(0,0,0,0.6); }
   .pg-deck span { position: absolute; left: 50%; top: 110%; transform: translateX(-50%); font-size: 10px; font-weight: 900; color: #fde68a; white-space: nowrap; }
-  .pg-ship { position: absolute; width: 6.4%; aspect-ratio: 1; transform: translate(-50%, -78%); transition: left .16s ease-in-out, top .16s ease-in-out; z-index: 3; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.7)); }
+  .pg-ship { position: absolute; width: 5.2%; aspect-ratio: 1; transform: translate(-50%, -64%); transition: left .16s ease-in-out, top .16s ease-in-out; z-index: 3; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.7)); }
   .pg-ship img { width: 100%; height: 100%; object-fit: contain; }
   .pg-ship.hop img { animation: pgHop .16s ease-in-out; }
   @keyframes pgHop { 50% { transform: translateY(-28%); } }
@@ -183,7 +183,7 @@ export function createBoardRoom(api) {
           <div class="pg-pot"><div class="pg-stack" id="pgStack"></div><span class="pg-potlbl" id="pgPot">적립금 0칩</span></div>
           <div class="pg-dice"><div class="pg-die" id="pgDie1"></div><div class="pg-die red" id="pgDie2"></div></div>
         </div>
-        <div class="pg-ship" id="pgShip"><img src="${api.shipUrl?.() || IMG_ROOT.replace("casino/", "ocean/") + "ship_stage2.webp"}" alt="내 해적선" /></div>
+        <div class="pg-ship" id="pgShip"><img src="${IMG_ROOT}board_pirate_ship.webp?v=0.536" alt="내 해적선" /></div>
         <div class="pg-toast" id="pgToast"></div>
       </div>
       <div class="pg-side" id="pgUserSide"><h4>🏴‍☠️ 내 카드</h4><div class="pg-hname" id="pgUName"></div><div class="pg-cards" id="pgUCards"></div></div>
@@ -272,7 +272,7 @@ export function createBoardRoom(api) {
       🎲 주사위 2개 합만큼 전진 · 합×단위 칩을 적립(칩이 없으면 적립 없이 진행) · 더블이면 한 번 더 ·
       ♠♣♥♦ 칸: 그 무늬 카드 1장(딜러는 랜덤 1장) · 📦⚔️ 딜러가 적립금 대신 냄 · ⛓️ 감옥 적립금 2배 ·
       🪙 잭팟×단위/2000(최대 25%) · 💀 잭팟×단위/1000(최대 50%) · 🧭 나온 수만큼 후퇴 · 🐙 베스트 4장만 남김 ·
-      🏁 골인 시 베스트 5장 족보 비교 → <b style="color:#4ade80;">이기면 적립금 전액 회수</b>(딜러 대납분 포함) · 비기면 반환 · <b style="color:#f87171;">지면 적립금 전부 잭팟으로</b>`;
+      🏁 골인 시 베스트 5장 족보 비교 → <b style="color:#4ade80;">이기면 적립금 2배 지급</b>(딜러 대납분 포함) · 비기면 반환 · <b style="color:#f87171;">지면 적립금 전부 잭팟으로</b>`;
     $("pgRules").querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => { unit = Number(b.dataset.unit); snd.tone(660, 0.05); renderRules(); }));
   }
   function toast(html, ms = 1300) {
@@ -409,7 +409,7 @@ export function createBoardRoom(api) {
     const net = Number(f.settle) + Number(f.jpWon || 0) - Number(f.paid);
     sess.games += 1; sess.bet += Number(f.paid); sess.won += Number(f.settle); sess.best = Math.max(sess.best, Number(f.settle));
     lastFinal = f;
-    if (win) { toast(`🏆 승리! ${f.userName} > ${f.dealerName}<br/><span style="color:#4ade80;">적립금 회수 +${fmt(f.settle)}칩</span>`, 4200); snd.sfxCoins(50, 2); sfxGood(); snd.say("축하합니다! 승리입니다", true); flyChips(10, false); renderStack(0); }
+    if (win) { toast(`🏆 승리! ${f.userName} > ${f.dealerName}<br/><span style="color:#4ade80;">적립금 ${fmt(f.pot)}칩 × 2 = +${fmt(f.settle)}칩</span>`, 4200); snd.sfxCoins(50, 2); sfxGood(); snd.say("축하합니다! 승리입니다", true); flyChips(10, false); renderStack(0); }
     else if (tie) { toast(`🤝 무승부 — 적립금 ${fmt(f.settle)}칩 반환`, 3600); renderStack(0); }
     else { toast(`☠️ 패배… ${f.userName} < ${f.dealerName}<br/><span style="color:#f87171;">적립금 ${fmt(f.pot)}칩 → 공용 잭팟</span>`, 4200); sfxBad(); snd.say("아쉽네요. 적립금은 잭팟으로 갑니다", true); renderStack(0); }
     api.showBanner?.(`🎲 보드게임 결과: ${win ? "승리" : tie ? "무승부" : "패배"} · 낸 칩 ${fmt(f.paid)} · 받은 칩 ${fmt(Number(f.settle) + Number(f.jpWon || 0))} → ${signed(net)}칩`, 5200, net >= 0 ? "ok" : null);

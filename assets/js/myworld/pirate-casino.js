@@ -5,7 +5,7 @@
 //  - 칩 잔액·결과·지급은 서버(myworld_casino_*)가 결정 — 브라우저는 연출만 담당
 
 import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.522";
-import { createBoardRoom } from "./pirate-board.js?v=0.522";
+import { createBoardRoom } from "./pirate-board.js?v=0.536";
 import { initPirateVault } from "./pirate-vault.js?v=0.531";
 
 const IMG_ROOT = "../assets/images/worldmap/casino/";
