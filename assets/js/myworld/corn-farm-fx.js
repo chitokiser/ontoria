@@ -60,8 +60,8 @@ function drawCanvas(cv, nowSec) {
   if (rect.width < 16 || rect.height < 16) return;
   if (rect.right < 0 || rect.bottom < 0 || rect.left > window.innerWidth || rect.top > window.innerHeight) return;
 
-  const w = Math.min(260, Math.max(120, Math.round(rect.width)));
-  const h = Math.min(260, Math.max(120, Math.round(rect.height)));
+  const w = Math.min(560, Math.max(140, Math.round(rect.width)));
+  const h = Math.min(560, Math.max(140, Math.round(rect.height)));
   if (cv.width !== w || cv.height !== h) {
     cv.width = w;
     cv.height = h;

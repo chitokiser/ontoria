@@ -24,7 +24,7 @@ import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, get
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
 import { initMyIsland } from "./my-island.js?v=0.544";
-import { startCornFarmFx } from "./corn-farm-fx.js?v=0.546";
+import { startCornFarmFx } from "./corn-farm-fx.js?v=0.547";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -153,7 +153,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.546";
+} from "./territory-engine.js?v=0.547";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -557,7 +557,10 @@ export function initMyWorld() {
     }
   };
   map.on("zoom", updateMapZoomScale);
-  map.on("zoomend", updateMapZoomScale);
+  map.on("zoomend", () => {
+    updateMapZoomScale();
+    if (state.structures?.some((s) => s.type === "CORN_FARM")) renderAllStructures();
+  });
   updateMapZoomScale();
   // v0.176: 지도를 옮기거나 확대/축소하면 화면 안 다른 유저 시설 표시를 갱신
   let structViewTimer = null;
@@ -4512,25 +4515,22 @@ export function initMyWorld() {
     } else if (s.type === "CORN_FARM") {
       startCornFarmFx();
       const cfSeed = Math.abs(String(s.id || "1").split("").reduce((a, c) => ((a * 31) + c.charCodeAt(0)) | 0, 7)) % 997 + 1;
-      const cfPx = 186;
+      const mPerPx = (156543.03392 * Math.cos(((s.lat || 0) * Math.PI) / 180)) / Math.pow(2, map.getZoom());
+      const fxPx = Math.max(120, Math.min(900, Math.round(480 / Math.max(0.2, mPerPx))));
       html = `
-        <div class="wm-marker">
-          <div style="position:relative;width:${cfPx}px;height:${cfPx}px;display:flex;align-items:center;justify-content:center;">
-            <img class="struct-img" src="${ASSETS.cornFarm}" style="width:${cfPx}px;height:${cfPx}px;max-width:none;max-height:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,0.62));" alt="옥수수 농장" />
-            <canvas class="cf-fx-canvas" data-seed="${cfSeed}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
-          </div>
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#facc15;color:#fef08a;">🌽 옥수수 농장 (1일 500~1,000kg)</div>
+        <div class="wm-marker" style="pointer-events:none;position:relative;width:${fxPx}px;height:${fxPx}px;display:flex;align-items:flex-start;justify-content:center;">
+          <canvas class="cf-fx-canvas" data-seed="${cfSeed}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="pointer-events:auto;cursor:pointer;position:relative;z-index:2;margin-top:-10px;border-color:#facc15;color:#fef08a;padding:3px 10px;font-size:11px;box-shadow:0 3px 10px rgba(0,0,0,0.65);">🌽 옥수수 농장 (1일 500~1,000kg)</div>
         </div>
       `;
-      size = [cfPx + 10, cfPx + 22];
+      size = [fxPx, fxPx];
     } else if (s.type === "OIL_RIG") {
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.oilRig}" style="width:132px;height:132px;max-width:none;max-height:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,0.72));" alt="두바이유 시추선" />
-          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#38bdf8;color:#e0f2fe;background:rgba(15,23,42,0.92);">🛢️ 두바이유 시추선 (1일 3~7만 배럴)</div>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#38bdf8;color:#e0f2fe;background:rgba(15,23,42,0.92);padding:3px 10px;font-size:11px;box-shadow:0 3px 10px rgba(0,0,0,0.65);">🛢️ 두바이유 시추선 (1일 3~7만 배럴)</div>
         </div>
       `;
-      size = [142, 148];
+      size = [210, 28];
     } else if (s.type === "STREETLIGHT") {
       html = `
         <div class="wm-marker" title="🏮 가로등 (야간 반경 10m 조명)">
@@ -4632,24 +4632,57 @@ export function initMyWorld() {
     const zsHtml = isAllyCombatUnit(s.type) ? html : `<div class="wm-zsync" style="transform-origin:${size[0] / 2}px ${size[1] - 8}px;">${html}</div>`;
     const icon = L.divIcon({ className: "", html: zsHtml, iconSize: size, iconAnchor: [size[0] / 2, size[1] - 8] });
 
-    const markerPos = s.type === "NIGHTCLUB" ? [s.lat + (104 / 111320) * 0.96, s.lng] : [s.lat, s.lng];
+    const markerPos = s.type === "NIGHTCLUB"
+      ? [s.lat + (104 / 111320) * 0.96, s.lng]
+      : s.type === "OIL_RIG"
+        ? [s.lat + (105 / 111320) * 0.96, s.lng]
+        : [s.lat, s.lng];
     if (existing) {
       existing.marker.setIcon(icon);
       existing.marker.setLatLng(markerPos);
+      if (s.type === "CORN_FARM") {
+        const el = existing.marker.getElement?.();
+        if (el) el.style.pointerEvents = "none";
+      }
       return;
     }
 
-    const marker = L.marker(markerPos, { icon, zIndexOffset: s.type === "NIGHTCLUB" ? 455 : 420 }).addTo(map);
+    const marker = L.marker(markerPos, {
+      icon,
+      zIndexOffset: s.type === "NIGHTCLUB" ? 455 : s.type === "CORN_FARM" ? 360 : s.type === "OIL_RIG" ? 450 : 420
+    }).addTo(map);
+    if (s.type === "CORN_FARM") {
+      const el = marker.getElement?.();
+      if (el) el.style.pointerEvents = "none";
+    }
     marker.on("click", (ev) => {
       L.DomEvent.stopPropagation(ev);
       onStructureClick(s);
     });
 
-    // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor, Stadium-sized Arena for Nightclub
+    // Extra animated companion: Miner (villager) for Gold Mine, Trade Ship for Harbor, Stadium-sized Arena for Nightclub, World-scale Overlay for Corn Farm & Oil Rig
     let extraMarker = null;
     let minerState = null;
     let shipState = null;
-    if (s.type === "NIGHTCLUB") {
+    if (s.type === "CORN_FARM") {
+      // 실제 지형 비율 대농장 (±240m × ±240m = 480m×480m · 캐릭터와 1:1 비율 · 바닥 클릭 통과로 농장 내부 자유 보행!)
+      const dLat = 240 / 111320;
+      const dLng = 240 / (111320 * Math.cos((s.lat * Math.PI) / 180));
+      extraMarker = L.imageOverlay(
+        ASSETS.cornFarm,
+        [[s.lat - dLat, s.lng - dLng], [s.lat + dLat, s.lng + dLng]],
+        { interactive: false, className: "cf-farm-overlay", zIndex: 312 }
+      ).addTo(map);
+    } else if (s.type === "OIL_RIG") {
+      // 실제 해상 플랫폼 비율 시추선 (±105m × ±105m = 210m×210m · 캐릭터·범선과 자연스러운 비율)
+      const dLat = 105 / 111320;
+      const dLng = 105 / (111320 * Math.cos((s.lat * Math.PI) / 180));
+      extraMarker = L.imageOverlay(
+        ASSETS.oilRig,
+        [[s.lat - dLat, s.lng - dLng], [s.lat + dLat, s.lng + dLng]],
+        { interactive: false, className: "oil-rig-overlay", zIndex: 314 }
+      ).addTo(map);
+    } else if (s.type === "NIGHTCLUB") {
       // 경기장 사이즈(±185m × ±104m · 370m×208m 16:9) 콜로세움 나이트클럽 항시 설치!
       // interactive: false → 바닥 클릭을 가로채지 않아 캐릭터가 클럽 내부·무대·바를 자유롭게 걸어다닐 수 있음 (v0.267)
       const dLat = 104 / 111320;
