@@ -1210,6 +1210,16 @@ export function initMyWorld() {
             });
           }
           renderAllStructures();
+          // 🛢️ 시추선 · 🌽 옥수수 농장이 동기화된 영지는 즉시 성 마커와 몬스터를 제거
+          const specialTiles = new Set(
+            state.structures
+              .filter((s) => s && (s.type === "OIL_RIG" || s.type === "CORN_FARM") && s.tileKey)
+              .map((s) => s.tileKey)
+          );
+          specialTiles.forEach((tk) => {
+            purgeMonstersOnTile(tk);
+            if (state.territories[tk]) renderTerritoryTile(tk);
+          });
         }
       }
 
@@ -3834,9 +3844,12 @@ export function initMyWorld() {
     `;
     const castleLat = terr.castleLat ?? b.centerLat;
     const castleLng = terr.castleLng ?? b.centerLng;
-    // 저장된 영지 데이터의 "SEA"가 캐시/고정 육지 판정과 다르면 즉시 보정하고, 구버전 인공 섬(waterIsland)은 완전 제거
+    const hasOilRig = (state.structures || []).some((s) => s && s.tileKey === tileKey && s.type === "OIL_RIG");
+    const hasCornFarm = (state.structures || []).some((s) => s && s.tileKey === tileKey && s.type === "CORN_FARM");
+    const isSpecialAsset = hasOilRig || hasCornFarm;
+    // 저장된 영지 데이터의 "SEA"가 캐시/고정 육지 판정과 다르면 즉시 보정 (단, 해상 시추선 타일은 SEA 유지!)
     const seaVerified = getCachedOrDefaultTerrain(tileKey) === "SEA";
-    if (terr.terrainType === "SEA" && !seaVerified) {
+    if (terr.terrainType === "SEA" && !seaVerified && !hasOilRig) {
       terr.terrainType = getCachedOrDefaultTerrain(tileKey);
       try { oceanVoyageApi?.purgeOceanMobsForTile?.(tileKey); } catch (_) {}
     }
@@ -3844,9 +3857,9 @@ export function initMyWorld() {
       delete terr.waterIsland;
     }
 
-    // 내 영지 / 동맹 영지 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 표시 (구버전 연두색/노란색 인공 섬 렌더링 제거)
+    // 내 영지 / 동맹 영지 캐슬 중심 반경 100m 몬스터 접근 금지 안전지대 표시 (시추선·옥수수 농장 전용 타일은 생략)
     const islandLayers = [];
-    if ((isMine || isGuildAlly) && !(terr.terrainType === "SEA" && !terr.ownerId)) {
+    if ((isMine || isGuildAlly) && !(terr.terrainType === "SEA" && !terr.ownerId) && !isSpecialAsset) {
       islandLayers.push(
         L.circle([castleLat, castleLng], {
           radius: 100,
@@ -3861,12 +3874,13 @@ export function initMyWorld() {
     }
 
     // 순수 바다(SEA) 미점령 타일 또는 3D 벡터 맵 수면 위에는 AI 캐슬을 절대 띄우지 않음!
-    if (!terr.ownerId && !terr.isOceanNewContinent && map3dCtrl?.isPointOnWater?.(castleLat, castleLng) === true) {
+    if (!terr.ownerId && !terr.isOceanNewContinent && !hasOilRig && map3dCtrl?.isPointOnWater?.(castleLat, castleLng) === true) {
       purgeSeaAiTerritory(tileKey);
       return;
     }
     let castleMarker = null;
-    if (!(terr.terrainType === "SEA" && !terr.ownerId)) {
+    // 🛢️ 시추선 · 🌽 옥수수 농장 전용 영지에는 성(Castle) 마커를 생성하지 않음!
+    if (!(terr.terrainType === "SEA" && !terr.ownerId) && !isSpecialAsset) {
       const castleIcon = L.divIcon({ className: "", html: `<div class="wm-zsync" style="transform-origin:52px 68px;">${castleHtml}</div>`, iconSize: [104, 114], iconAnchor: [52, 68] });
       castleMarker = L.marker([castleLat, castleLng], { icon: castleIcon, zIndexOffset: 680 }).addTo(map);
       castleMarker.on("click", (ev) => {
@@ -5691,9 +5705,31 @@ export function initMyWorld() {
     }
   }
 
+  function isSpecialAssetTile(tileKey) {
+    return (state.structures || []).some((s) => s && s.tileKey === tileKey && (s.type === "OIL_RIG" || s.type === "CORN_FARM"));
+  }
+
+  function purgeMonstersOnTile(tileKey) {
+    state.monsters = (state.monsters || []).filter((m) => {
+      if (m.tileKey !== tileKey) return true;
+      const mk = monsterMarkers.get(m.id);
+      if (mk) {
+        try { map.removeLayer(mk); } catch (_) {}
+        monsterMarkers.delete(m.id);
+      }
+      return false;
+    });
+    try { oceanVoyageApi?.purgeOceanMobsForTile?.(tileKey); } catch (_) {}
+  }
+
   function ensureTileMonsters(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr) return;
+    // 🛢️ 두바이유 시추선 · 🌽 옥수수 농장 전용 영지에는 몬스터 생성 원천 차단!
+    if (isSpecialAssetTile(tileKey)) {
+      purgeMonstersOnTile(tileKey);
+      return;
+    }
     // 🌊 바다 타일에는 육상 몬스터 생성 원천 차단! (해양 몬스터는 ocean-voyage.js가 바다 전용으로 스폰)
     purgeWaterStrandedLandMonsters(tileKey);
     if (terr.terrainType === "SEA") {
@@ -10179,8 +10215,8 @@ export function initMyWorld() {
       updateHUD();
     };
 
-    // 육상 시설(무역항 제외)은 물 위에 배치 차단!
-    if (type !== "HARBOR") {
+    // 육상 시설(무역항·해상 시추선 제외)은 물 위에 배치 차단!
+    if (type !== "HARBOR" && type !== "OIL_RIG") {
       const paths = getCachedWaterPaths(clickedTile.key);
       if (paths.length > 0 && isPointInWater(paths, lat, lng, 45)) {
         rollbackBuild();
@@ -10241,6 +10277,10 @@ export function initMyWorld() {
         // 통신 오류: 일단 배치하고, 나중 동기화에서 거절되면 그때 돌려줄 금액을 표시해 둔다
         builtStruct.pendingCostGp = res.costGp;
       }
+    }
+    if (type === "OIL_RIG" || type === "CORN_FARM") {
+      purgeMonstersOnTile(clickedTile.key);
+      renderTerritoryTile(clickedTile.key);
     }
 
     if (res.costGp > 0) {
@@ -14480,6 +14520,7 @@ export function initMyWorld() {
         if (rigRes.structure && state.authenticated && supabase) {
           await syncStructureStateToDb(rigRes.structure);
         }
+        purgeMonstersOnTile(b.key);
         renderTerritoryTile(b.key);
         renderAllStructures();
         updateHUD();
