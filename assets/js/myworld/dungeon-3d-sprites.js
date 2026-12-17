@@ -1,5 +1,5 @@
 // ============================================================
-// 🌋 던전 3D 몬스터 스프라이트 (v0.491)
+// 🌋 던전 3D 몬스터 스프라이트 (v0.491 · v0.542 공격 동작 보강: 몸 전체 예비→타격→회복 + 프로스트베어 창 찌르기)
 //  - 필드 3D 레이어와 같은 GLB·애니메이션을 오프스크린 WebGL로 렌더해 2D 던전 캔버스에 그림
 //  - 용의 둥지 용암 계열 몬스터(불씨 슬라임·마그마 골렘)를 필드의 「T5 용암 유령」(lava_monster.glb)과 동기화
 //  - 모델은 첫 사용 시 한 번만 불러오고, 몬스터마다 독립 애니메이션(대기·이동·공격 가속)
@@ -106,7 +106,14 @@ const MODELS = Object.freeze({
     url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",
     yaw: 0.72,
     targetSize: 1.04,
-    speed: { idle: 0.85, walk: 1.35, attack: 1.95 }
+    // 공격 시 원본 루프를 빠르게 돌리면 타격 순간과 어긋나므로 대기 속도 유지 + 뼈 합성 공격 (v0.542)
+    speed: { idle: 0.85, walk: 1.35, attack: 0.85 },
+    // v0.542: 원본 클립은 대기(창 흔들기)뿐 → 창을 뒤로 젖혔다가(예비) 앞으로 내지르는 찌르기 합성
+    strike: [
+      { bone: "Staff_Bn", axis: "y", wind: -0.9, hit: 1.7 },
+      { bone: "Spine_Bn", axis: "x", wind: -0.3, hit: 0.28 },
+      { bone: "Head_Bn", axis: "x", wind: -0.18, hit: 0.18 }
+    ]
   },
   treasure_chest: {
     url: "/assets/models/myworld/treasure_chest/treasure_chest.glb?v=0.493",
@@ -225,6 +232,13 @@ export function createDungeon3dSprites(opts = {}) {
     return { arms, lean };
   }
 
+  // v0.542: 예비(0~0.42) → 타격(0.42~0.6) → 회복 곡선. wind/hit 값 사이를 보간
+  function strikeCurve(p, wind, hit) {
+    if (p < 0.42) return wind * easeIO(p / 0.42);
+    if (p < 0.6) { const e = (p - 0.42) / 0.18; return wind + (hit - wind) * (1 - (1 - e) * (1 - e)); }
+    return hit * (1 - easeIO((p - 0.6) / 0.4));
+  }
+
   function frame(monId, kind, anim, now, atkProg = -1) {
     const m = ensureModel(kind);
     if (!m || m.status !== "ready" || !renderer) return null;
@@ -235,7 +249,10 @@ export function createDungeon3dSprites(opts = {}) {
       model.scale.setScalar(m.scale);
       model.position.copy(m.offset);
       const pivot = new THREE.Group();
-      pivot.add(model);
+      // v0.542: 공격 때 몸 전체를 앞뒤로 기울이고 타격 순간 살짝 찌그러뜨리는 그룹 (발 기준)
+      const body = new THREE.Group();
+      body.add(model);
+      pivot.add(body);
       pivot.rotation.y = spec.yaw;
       model.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
       const mixer = new THREE.AnimationMixer(model);
@@ -251,9 +268,10 @@ export function createDungeon3dSprites(opts = {}) {
       const findBone = (name) => { let f = null; if (name) model.traverse((o) => { if (!f && o.isBone && o.name.replace(/[:_]\d+$/, "").replace(":", "") === name) f = o; }); return f; };
       const sm = spec.smash || {};
       const bones = { ra: findBone(sm.rightArm), la: findBone(sm.leftArm), sp: findBone(sm.spine) };
+      (spec.strike || []).forEach((st, i) => { bones[`st${i}`] = findBone(st.bone); });
       const rest = {};
       for (const [k, b] of Object.entries(bones)) if (b) rest[k] = b.rotation.clone();
-      e = { kind, pivot, mixer, action, canvas, ctx: canvas.getContext("2d"), lastAt: now, bones, rest };
+      e = { kind, pivot, body, mixer, action, canvas, ctx: canvas.getContext("2d"), lastAt: now, bones, rest };
       ents.set(monId, e);
     }
     const dt = Math.min(0.1, Math.max(0, (now - e.lastAt) / 1000));
@@ -262,11 +280,36 @@ export function createDungeon3dSprites(opts = {}) {
     // 애니메이션이 안 건드리는 뼈도 매 프레임 기준 자세로 되돌린 뒤 공격 포즈를 더함 (누적 방지)
     for (const [k, b] of Object.entries(e.bones)) if (b && e.rest[k]) b.rotation.copy(e.rest[k]);
     e.mixer.update(dt);
-    if (atkProg >= 0 && atkProg <= 1 && spec.smash) {
+    const attacking = atkProg >= 0 && atkProg <= 1 && !spec.isProp;
+    if (attacking && spec.smash) {
       const { arms, lean } = smashPose(atkProg);
       if (e.bones.ra) e.bones.ra.rotation.z += spec.smash.rSign * arms;
       if (e.bones.la) e.bones.la.rotation.z += spec.smash.lSign * arms;
       if (e.bones.sp) e.bones.sp.rotation.x += lean;
+    }
+    if (attacking && spec.strike) {
+      // 원본 클립이 같은 뼈를 계속 흔들고 있으므로, 공격 동안은 클립 자세 → 고정 공격 자세로 섞어 매번 같은 동작이 되게 함
+      const w = atkProg < 0.12 ? easeIO(atkProg / 0.12) : atkProg > 0.8 ? 1 - easeIO((atkProg - 0.8) / 0.2) : 1;
+      spec.strike.forEach((st, i) => {
+        const b = e.bones[`st${i}`], r0 = e.rest[`st${i}`];
+        if (!b || !r0) return;
+        for (const ax of ["x", "y", "z"]) {
+          const target = r0[ax] + (ax === st.axis ? strikeCurve(atkProg, st.wind, st.hit) : 0);
+          b.rotation[ax] = b.rotation[ax] * (1 - w) + target * w;
+        }
+      });
+    }
+    // 몸 전체: 예비 동작에 뒤로 젖힘 → 타격 순간 앞으로 숙이며 납작 → 회복 (모든 3D 몬스터 공통)
+    if (e.body) {
+      if (attacking) {
+        const lean = strikeCurve(atkProg, -0.16, 0.24);
+        const squash = atkProg > 0.4 && atkProg < 0.75 ? Math.sin(((atkProg - 0.4) / 0.35) * Math.PI) : 0;
+        e.body.rotation.x = lean;
+        e.body.scale.set(1 + squash * 0.07, 1 - squash * 0.09, 1 + squash * 0.07);
+      } else {
+        e.body.rotation.x = 0;
+        e.body.scale.set(1, 1, 1);
+      }
     }
     if (spec.isProp) {
       // 보물상자 3D 연출: 미개봉 시 은은한 황금빛 회전 반짝임, 개봉 시 통통 튀며 살짝 기울어지는 연출

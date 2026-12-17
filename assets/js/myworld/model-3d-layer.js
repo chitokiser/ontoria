@@ -38,8 +38,16 @@ const ALKONOST_GLB_URL = "/assets/models/myworld/alkonost_claw/alkonost_claw.glb
 const ABYSS_JELLY_GLB_URL = "/assets/models/myworld/abyss_jelly/abyss_jelly.glb?v=0.478";
 const GNOLL_KNIGHT_GLB_URL = "/assets/models/myworld/gnoll_knight/gnoll_knight.glb?v=0.479";
 // ❄️ 겨울 기후대(|lat| >= 33°) 전용 3D 빙결 몬스터 5종 (온디맨드 lazy 로드)
+// 🔍 v0.542 줌 배율 통일: 유저 캐릭터·2D 몬스터와 같은 곡선 (myworld-app updateMapZoomScale 의 --wm-zoom-scale 과 동일)
+//   예전 3D 몬스터·배는 1.08^(줌-15)에 상·하한을 걸어 거의 고정 크기 → 확대/축소해도 크기가 안 변하던 문제
+export function entityZoomScale(z) {
+  return z <= 15 ? Math.max(0.32, Math.pow(2, (z - 15) * 0.85)) : Math.min(1.55, 1 + (z - 15) * 0.18);
+}
+
 const ICE_FIELD_3D_SPECS = Object.freeze({
-  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",         basePx: 54, aura: 0x38bdf8, burst: 0x7dd3fc },
+  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",         basePx: 54, aura: 0x38bdf8, burst: 0x7dd3fc,
+                   // v0.542: 원본 클립은 대기뿐 → 창을 뒤로 젖혔다 앞으로 내지르는 찌르기 합성 (던전과 같은 값)
+                   strike: [{ bone: "Staff_Bn", axis: "y", wind: -0.9, hit: 1.7 }, { bone: "Spine_Bn", axis: "x", wind: -0.3, hit: 0.28 }, { bone: "Head_Bn", axis: "x", wind: -0.18, hit: 0.18 }] },
   ice_golem:     { url: "/assets/models/myworld/ice_golem/ice_golem.glb?v=0.496",         basePx: 62, aura: 0x67e8f9, burst: 0xbae6fd },
   ice_elemental: { url: "/assets/models/myworld/ice_elemental/ice_elemental.glb?v=0.495", basePx: 66, aura: 0x0ea5e9, burst: 0xe0f2fe },
   icy_dragon:    { url: "/assets/models/myworld/icy_dragon/icy_dragon.glb?v=0.499",       basePx: 74, aura: 0x38bdf8, burst: 0x7dd3fc },
@@ -1583,10 +1591,10 @@ export function initModel3dLayer(ctx) {
     const h = window.innerHeight;
     const zoom = map?.getZoom?.() ?? 15;
     // ⛵ 캐릭터(~50px) 비례 대형화: 범선·해적선·유령선·현상수배선·해양 거대 몬스터 스케일 기준 (~1.48x 상향)
-    const pxSize = Math.max(92, Math.min(186, 142 * Math.pow(1.12, zoom - 15)));
+    const pxSize = (142 * entityZoomScale(zoom));
     // v0.514: 건물·시설(항구 정박선·성당 등)은 2D 건물과 같이 지도와 완전 동기화 (줌 17 기준 2^(z-17))
     const mapSync = Math.max(0.0625, Math.min(4, Math.pow(2, zoom - 17)));
-    const pxSize17 = Math.max(92, Math.min(186, 142 * Math.pow(1.12, 2)));
+    const pxSize17 = 142 * entityZoomScale(17);
     let anyVisible = false;
 
     const shipPt = (Number.isFinite(state.pos?.lat) && Number.isFinite(state.pos?.lng))
@@ -2142,7 +2150,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // 일반 필드 몬스터(비보스)는 유저 캐릭터(42~58px) 비율에 맞춰 58px 기준 스케일
-        const monPx = Math.max(46, Math.min(72, 58 * Math.pow(1.08, zoom - 15)));
+        const monPx = (58 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2278,7 +2286,7 @@ export function initModel3dLayer(ctx) {
         const hoverY = Math.sin(nowSec * 3.4 + (m.lat * 1000)) * 5.0;
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 날개폭 포함 62px
-        const monPx = Math.max(48, Math.min(76, 62 * Math.pow(1.08, zoom - 15)));
+        const monPx = (62 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2450,7 +2458,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // T10 해골 기사: 유저 캐릭터(도보 42px · 오픈MMO 58px) 비율에 딱 맞춘 48px 기준 스케일
-        const monPx = Math.max(40, Math.min(60, 48 * Math.pow(1.08, zoom - 15)));
+        const monPx = (48 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2615,7 +2623,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // 일반 필드 몬스터(비보스) 비율 준수: 유저 캐릭터(42~58px) 기준 60px
-        const monPx = Math.max(46, Math.min(74, 60 * Math.pow(1.08, zoom - 15)));
+        const monPx = (60 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2743,7 +2751,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // T10 해골 기사: 유저 캐릭터(도보 42px · 오픈MMO 58px) 비율에 딱 맞춘 48px 기준 스케일
-        const monPx = Math.max(40, Math.min(60, 48 * Math.pow(1.08, zoom - 15)));
+        const monPx = (48 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -2950,7 +2958,7 @@ export function initModel3dLayer(ctx) {
           }
           ent.mixer.update(dtSec);
 
-          const catPx = Math.max(46, Math.min(76, 58 * Math.pow(1.08, zoom - 15)));
+          const catPx = (58 * entityZoomScale(zoom));
           ent.holder.position.set(pt.x - w / 2, h / 2 - pt.y + 8, 15);
           ent.holder.scale.setScalar(catPx);
           ent.spinner.rotation.y = ent.headingRad;
@@ -2974,7 +2982,7 @@ export function initModel3dLayer(ctx) {
       const trState = window.__mwGetMainStationTrainState?.() || window.__mwGetSteamTrainState?.();
       const activeCarIdxs = new Set();
       if (trState && trState.active && Array.isArray(trState.cars)) {
-        const fallbackPx = Math.max(54, Math.min(118, 86 * Math.pow(1.12, zoom - 15)));
+        const fallbackPx = (86 * entityZoomScale(zoom));
         const totalCars = trState.cars.length;
         const moving = !trState.stopped;
         // v0.512: 캐릭터(약 62px)와 비례 맞춘 고정 픽셀 편성 — 줌과 무관하게 기관차 ≈ 캐릭터 3.6배, 객차 ≈ 3배 길이
@@ -3264,7 +3272,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // T5 용암 유령: 유저 캐릭터(42~58px) 비율에 맞춘 50px 기준 스케일
-        const monPx = Math.max(40, Math.min(62, 50 * Math.pow(1.08, zoom - 15)));
+        const monPx = (50 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -3385,7 +3393,7 @@ export function initModel3dLayer(ctx) {
         const hoverY = Math.sin(nowSec * 2.4 + (m.lat * 1000)) * 4.0;
         const hitShake = isHit ? Math.sin(nowSec * 48) * 3.5 : 0;
         // T15 고정 수호자: 위엄 있는 66px 기준 스케일 (줌 연동)
-        const monPx = Math.max(52, Math.min(84, 66 * Math.pow(1.08, zoom - 15)));
+        const monPx = (66 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -3516,7 +3524,7 @@ export function initModel3dLayer(ctx) {
         const dive = isAtk ? Math.sin(atkProg * Math.PI) * 8 : 0;
         const alt = hoverY - dive;
         const hitShake = isHit ? Math.sin(nowSec * 48) * 3.5 : 0;
-        const monPx = Math.max(56, Math.min(92, 72 * Math.pow(1.08, zoom - 15)));
+        const monPx = (72 * entityZoomScale(zoom));
 
         ent.holder.position.set(pt.x - w / 2 + hitShake, h / 2 - pt.y + 12 + alt, 17);
         ent.holder.scale.setScalar(monPx * (isAtk ? 1.08 : 1.0));
@@ -3744,7 +3752,7 @@ export function initModel3dLayer(ctx) {
 
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         // T3 놀 추적자: 유저 캐릭터(42~58px) 비율에 맞춘 46px 기준 스케일
-        const monPx = Math.max(38, Math.min(58, 46 * Math.pow(1.08, zoom - 15)));
+        const monPx = (46 * entityZoomScale(zoom));
 
         if (shipPt && (m.aggro || isAtk)) {
           const targetH = Math.atan2(shipPt.x - pt.x, shipPt.y - pt.y);
@@ -3853,7 +3861,13 @@ export function initModel3dLayer(ctx) {
           tilt.add(spinner, aura, burstRing);
           holder.add(tilt);
           scene.add(holder);
-          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0 };
+          // 합성 공격용 뼈 (이름 끝 _숫자 무시)
+          const strikeBones = (spec.strike || []).map((st) => {
+            let b = null;
+            model.traverse((o) => { if (!b && o.isBone && o.name.replace(/[:_]\d+$/, "").replace(":", "") === st.bone) b = o; });
+            return b ? { st, b, rest: b.rotation.clone() } : null;
+          }).filter(Boolean);
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0, strikeBones };
           iceFieldGroups.set(m.id, ent);
         }
 
@@ -3872,7 +3886,8 @@ export function initModel3dLayer(ctx) {
           ent.lastAtkUntil = m.animUntil;
           ent.atkStartAt = nowMs;
         }
-        if (ent.action) ent.action.timeScale = isAtk ? 1.95 : (isWalk ? 1.35 : 0.85);
+        // 합성 공격이 있는 모델은 원본 루프를 빨리 돌리지 않음 (타격 순간과 어긋남)
+        if (ent.action) ent.action.timeScale = isAtk ? (ent.strikeBones?.length ? 0.85 : 1.95) : (isWalk ? 1.35 : 0.85);
         ent.mixer?.update(dtSec);
 
         let atkProg = 0, dashX = 0, dashY = 0;
@@ -3888,8 +3903,24 @@ export function initModel3dLayer(ctx) {
           }
         }
 
+        if (ent.strikeBones?.length) {
+          // 공격 동안 클립 자세 → 고정 공격 자세로 섞기: 예비(0~0.42) → 타격(0.42~0.6) → 회복
+          const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+          const curve = (p, wd, ht) => p < 0.42 ? wd * ease(p / 0.42)
+            : p < 0.6 ? wd + (ht - wd) * (1 - Math.pow(1 - (p - 0.42) / 0.18, 2))
+            : ht * (1 - ease((p - 0.6) / 0.4));
+          const wgt = !isAtk ? 0 : atkProg < 0.12 ? ease(atkProg / 0.12) : atkProg > 0.8 ? 1 - ease((atkProg - 0.8) / 0.2) : 1;
+          if (wgt > 0) {
+            for (const { st, b, rest } of ent.strikeBones) {
+              for (const ax of ["x", "y", "z"]) {
+                const target = rest[ax] + (ax === st.axis ? curve(atkProg, st.wind, st.hit) : 0);
+                b.rotation[ax] = b.rotation[ax] * (1 - wgt) + target * wgt;
+              }
+            }
+          }
+        }
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
-        const icePx = Math.max(40, Math.min(92, spec.basePx * Math.pow(1.08, zoom - 15)));
+        const icePx = (spec.basePx * entityZoomScale(zoom));
         const hoverY = m.tplKey === "icy_dragon" ? (6 + Math.sin(nowSec * 3.2 + m.id.length) * 4) : 0;
         ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 4 + dashY + hoverY, 16);
         ent.holder.scale.setScalar(icePx);

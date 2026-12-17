@@ -6,7 +6,11 @@
 // ============================================================================
 
 import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.398";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.499";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.542";
+
+// 📏 v0.542 몬스터 크기 정규화 (유저 캐릭터 = 1.0)
+const DL_PLAYER_VIS_H = 52;                                  // 유저 캐릭터 실제 키 (76px 이미지 × 캐릭터 비율 0.68)
+const DL_MON_REL = { magma_slime: 0.75, lava_golem: 1.5 };   // 소형 0.6~0.8 · 대형 1.4~1.8
 
 const SPRITE_BASE = "../assets/images/monsters/dragon/sprites/";
 const DRAGON_ANIM_BASE = "../assets/images/monsters/dragon/";
@@ -1802,17 +1806,21 @@ export function initDragonLair(ctx) {
       const deathElapsed = m.dead ? (now - (m.deadAt || 0)) : 0;
       if (m.dead && deathElapsed > 900) continue;
 
-      const sz = m.isBoss ? 128 : 88;
+      // 📏 v0.542 크기 정규화: 유저 캐릭터 실제 키(76px × 0.68 ≈ 52px) = 1.0 기준
+      //   불씨 슬라임 0.75(소형) · 마그마 골렘 1.5(대형) · 나머지 일반 몬스터·보스는 기존 크기 유지
+      const monRel = m.isBoss ? null : DL_MON_REL[m.q3dKey];
+      const sz = m.isBoss ? 128 : monRel ? Math.round(DL_PLAYER_VIS_H * monRel / 0.72) : 88;
+      const footOff = m.isBoss ? 46 : 31;   // 몬스터 중심 → 발(그림자) 위치
       const kind3d = getDungeon3dKind(m.q3dKey);
       // 용암 몬스터 발밑 용암빛
       if (!m.dead && kind3d) {
         g.save();
         g.globalCompositeOperation = "lighter";
-        const ug = g.createRadialGradient(m.x, m.y + sz * 0.36, 2, m.x, m.y + sz * 0.36, sz * 0.7);
+        const ug = g.createRadialGradient(m.x, m.y + footOff, 2, m.x, m.y + footOff, sz * 0.7);
         ug.addColorStop(0, `rgba(255, 140, 40, ${0.45 + 0.15 * Math.sin(now * 0.005 + m.x)})`);
         ug.addColorStop(1, "rgba(255, 80, 20, 0)");
         g.fillStyle = ug;
-        g.beginPath(); g.ellipse(m.x, m.y + sz * 0.36, sz * 0.7, sz * 0.26, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(m.x, m.y + footOff, sz * 0.7, sz * 0.26, 0, 0, Math.PI * 2); g.fill();
         g.restore();
       }
       // Ground shadow
@@ -1820,7 +1828,7 @@ export function initDragonLair(ctx) {
         g.save();
         g.fillStyle = "rgba(0, 0, 0, 0.52)";
         g.beginPath();
-        g.ellipse(m.x, m.y + sz * 0.36, sz * 0.34, sz * 0.13, 0, 0, Math.PI * 2);
+        g.ellipse(m.x, m.y + footOff, sz * 0.34, sz * 0.13, 0, 0, Math.PI * 2);
         g.fill();
         g.restore();
       }
@@ -1870,26 +1878,28 @@ export function initDragonLair(ctx) {
 
       if (fr3d) {
         // 실제 움직임 기준 틀: 발이 그림자 위에 정확히 서고 팔·머리가 잘리지 않음
-        const H = sz * 1.2;
+        const H = DL_PLAYER_VIS_H * (monRel || 1.15);
         const D = H / SPRITE_HEIGHT_FRAC;
         const lunge = atkP >= 0 ? Math.sin(Math.PI * Math.max(0, Math.min(1, (atkP - 0.3) / 0.45))) * 16 : 0;
-        g.drawImage(fr3d, -D / 2 + lunge, sz * 0.36 - SPRITE_FOOT_FRAC * D, D, D);
+        g.drawImage(fr3d, -D / 2 + lunge, footOff - SPRITE_FOOT_FRAC * D, D, D);
       } else if (fr?.complete && fr.naturalWidth > 0) {
-        g.drawImage(fr, -sz / 2, -sz / 2, sz, sz);
+        g.drawImage(fr, -sz / 2, footOff + 4 - sz, sz, sz);   // 2D 프레임 발(아래 끝)을 그림자에 맞춤
       } else {
         const sp = m.spriteUrl ? loadImg(m.spriteUrl) : null;
-        if (sp?.complete && sp.naturalWidth > 0) g.drawImage(sp, -sz / 2, -sz / 2, sz, sz);
+        if (sp?.complete && sp.naturalWidth > 0) g.drawImage(sp, -sz / 2, footOff + 4 - sz, sz, sz);
         else { g.fillStyle = "#ef4444"; g.beginPath(); g.arc(0, 0, sz * 0.32, 0, Math.PI * 2); g.fill(); }
       }
       g.restore();
 
       if (!m.dead) {
         const bw = m.isBoss ? 102 : 68;
+        // HP 바는 그려진 몬스터 머리 위, 이름표는 발 아래 (크기와 무관하게 몸에 붙음)
+        const headY = m.y + (fr3d ? footOff - DL_PLAYER_VIS_H * (monRel || 1.15) * 1.05 : footOff + 4 - sz * 0.8);
         g.fillStyle = "rgba(0,0,0,0.75)";
-        g.fillRect(m.x - bw / 2, m.y - sz / 2 - 12, bw, 7);
+        g.fillRect(m.x - bw / 2, headY - 12, bw, 7);
         g.fillStyle = m.isBoss ? "#ef4444" : "#f97316";
-        g.fillRect(m.x - bw / 2, m.y - sz / 2 - 12, bw * Math.max(0, m.hp / m.maxHp), 7);
-        drawLabel(g, m.x, m.y + sz / 2 + 12, `T${m.tier} ${m.name}`, m.isBoss ? "#fde047" : "#fed7aa");
+        g.fillRect(m.x - bw / 2, headY - 12, bw * Math.max(0, m.hp / m.maxHp), 7);
+        drawLabel(g, m.x, m.y + footOff + 16, `T${m.tier} ${m.name}`, m.isBoss ? "#fde047" : "#fed7aa");
       }
     }
 

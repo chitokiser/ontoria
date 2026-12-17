@@ -1,4 +1,4 @@
-// 🎲 해골섬 해적 카지노 · 3번 방 "선장의 옥좌실" 해골 보드게임 (v0.522)
+// 🎲 해골섬 해적놀이터 · 3번 방 "선장의 옥좌실" 해골 보드게임 (v0.522)
 //  - 룰렛·바카라와 같은 칩 사용, 진행 상황·주사위·카드·잭팟은 서버(myworld_casino_board_*)가 결정
 //  - 여기서는 보드·해적선 이동·주사위·칩 쌓기·카드 딜링·족보 판정 연출만 담당
 
@@ -268,15 +268,21 @@ export function createBoardRoom(api) {
   }
   function renderRules() {
     const playing = !!game?.active;
-    const units = UNITS.map((u) => `<button type="button" class="pc-csel ${u === unit ? "on" : ""}" data-unit="${u}" style="background:${UNIT_COLORS[u]};" ${playing || busy ? "disabled" : ""}>${u}</button>`).join("");
+    // v0.541: 판 진행 중에는 더블이 나왔을 때만 단위 변경 가능
+    const canChange = playing && !!game.canChangeUnit && !(game.pos >= 41);
+    const units = UNITS.map((u) => `<button type="button" class="pc-csel ${u === unit ? "on" : ""}" data-unit="${u}" style="background:${UNIT_COLORS[u]};${canChange ? "box-shadow:0 0 0 2px #facc15,0 0 12px rgba(250,204,21,0.7);" : ""}" ${(playing && !canChange) || busy ? "disabled" : ""}>${u}</button>`).join("");
     $("pgRules").innerHTML = `
       <div class="pg-units"><b style="color:#fde68a;">배팅 단위</b> ${units}
-        <span class="pg-msg">${playing ? `진행 중 · 단위 ${game.unit}칩 · ${game.pos >= 41 ? "골인" : `${game.pos}번 칸`}` : "단위를 고르고 ▶ 게임 시작"}</span></div>
-      🎲 주사위 2개 합만큼 전진 · 합×단위 칩을 적립(칩이 없으면 적립 없이 진행) · 더블이면 한 번 더 ·
+        <span class="pg-msg">${canChange ? `<b style="color:#facc15;">🎲 더블! 배팅 단위를 바꾸고 한 번 더 던지세요</b> (지금 ${game.unit}칩)` : playing ? `진행 중 · 단위 ${game.unit}칩 · ${game.pos >= 41 ? "골인" : `${game.pos}번 칸`}` : "단위를 고르고 ▶ 게임 시작"}</span></div>
+      🎲 주사위 2개 합만큼 전진 · 합×단위 칩을 적립(칩이 없으면 적립 없이 진행) · <b style="color:#facc15;">더블이 나오면 배팅 단위를 바꾸고 한 번 더 던지기</b> ·
       ♠♣♥♦ 칸: 그 무늬 카드 1장(딜러는 랜덤 1장) · 📦⚔️ 딜러가 적립금 대신 냄 · ⛓️ 감옥 적립금 2배 ·
       🪙 잭팟×단위/20(최대 25%) · 💀 잭팟×단위/10(최대 50%) · 🧭 나온 수만큼 후퇴 · 🐙 베스트 4장만 남김 ·
       🏁 골인 시 베스트 5장 족보 비교 → <b style="color:#4ade80;">이기면 적립금 2배 지급</b>(딜러 대납분 포함) · 비기면 반환 · <b style="color:#f87171;">지면 적립금 전부 잭팟으로</b>`;
-    $("pgRules").querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => { unit = Number(b.dataset.unit); snd.tone(660, 0.05); renderRules(); }));
+    $("pgRules").querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => {
+      const u = Number(b.dataset.unit);
+      if (canChange) return setUnit(u);
+      unit = u; snd.tone(660, 0.05); renderRules();
+    }));
   }
   function toast(html, ms = 1300) {
     const t = $("pgToast");
@@ -328,6 +334,20 @@ export function createBoardRoom(api) {
     snd.say(`배팅 단위 ${unit}칩, 게임을 시작합니다`, true);
     toast(`⚓ 출항! 배팅 단위 ${fmt(unit)}칩`);
   }
+  // 더블이 나온 뒤에만: 다음 던지기의 배팅 단위 변경 (서버가 허용 여부 판단)
+  async function setUnit(u) {
+    if (busy || !game?.active || u === game.unit) return;
+    const c = api.sb(); if (!c) return;
+    busy = true; renderBar();
+    const { data, error } = await c.rpc("myworld_casino_board_set_unit", { p_unit: u });
+    busy = false;
+    if (error || !data?.ok) { if (data?.error === "UNIT_LOCKED") game = { ...game, canChangeUnit: false }; renderBar(); return notifyError?.(api.rpcErr(error, data)); }
+    unit = Number(data.unit);
+    game = { ...game, unit, canChangeUnit: true };
+    snd.tone(660, 0.05); setTimeout(() => snd.tone(990, 0.06, "triangle", 0.05), 80);
+    toast(`🎲 배팅 단위 <b style="color:#fff;">${fmt(unit)}칩</b>으로 변경 — 주사위를 던지세요!`, 1600);
+    renderBar();
+  }
   async function roll() {
     if (busy) return;
     if (!game?.active) return start();
@@ -338,9 +358,14 @@ export function createBoardRoom(api) {
     try {
       for (let i = 0; i < data.steps.length; i++) await playStep(data.steps[i], i, data.steps.length);
     } catch (e) { console.warn("[pirate-board] step anim", e); }
-    game = { ...game, ...data, active: !data.final };
+    game = { ...game, ...data, active: !data.final, canChangeUnit: !data.final && !!data.canChangeUnit };
+    if (data.unit != null) unit = Number(data.unit);
     jackpot = Number(data.jackpot || jackpot);
     if (data.final) await playFinal(data.final, data);
+    else if (game.canChangeUnit) {
+      toast("🎲 더블! 배팅 단위를 바꾸고 한 번 더 던지세요", 2000);
+      snd.say("더블! 배팅 단위를 바꿀 수 있어요", true);
+    }
     busy = false;
     syncState(data);
   }

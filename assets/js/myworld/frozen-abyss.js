@@ -6,7 +6,7 @@
 // - 스킬 효과·버프(_skillBuff)·정탄·마법력·사운드·VFX 필드 완전 동기화 + 무료 CC BY 3.0 던전 오브젝트 에셋 적용
 
 import { createShuffledDeck, evaluateBestHand, compareHands, cardHtml } from "./poker-eval.js?v=0.360";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.499";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.542";
 
 export const FROZEN_ABYSS_LANDMARK = Object.freeze({
   id: "frozen_abyss",
@@ -106,6 +106,23 @@ const MONSTER_SPRITES = {
   icy_dragon:    { dir: "q3d/bone_drake",    size: 140, is3d: true },
   frostbear:     { dir: "q3d/frost_giant",   size: 102, is3d: true }
 };
+
+// 📏 v0.542 몬스터 크기 정규화: 유저 캐릭터 실제 키(이미지 62px × 캐릭터 비율 0.68 ≈ 42px)를 1.0으로
+//   소형 0.6~0.8 · 일반 0.9~1.2 · 정예/대형 1.4~1.8 · 보스 2.0~2.5 (엔티티 비례 가이드)
+const ABYSS_PLAYER_VIS_H = 42;
+const ABYSS_SPRITE_VIS_FRAC = 0.75;   // 2D q3d 프레임 안에서 몬스터가 차지하는 높이 비율(실측 0.70~0.84)
+const ABYSS_MON_REL = {
+  wolf: 0.85, wisp: 0.8, skeleton: 1.0, yeti: 1.2, golem: 1.4, knight: 1.15,
+  frostbear: 1.2, gnoll_knight: 1.1, light_monster: 1.0, ogre_lord: 1.5, chimera: 1.45, storm_giant: 1.3,
+  solus_knight: 1.15, alkonost_claw: 1.2, ice_golem: 1.5, ice_elemental: 1.35, ice_king: 1.6, icy_dragon: 1.6
+};
+function abyssMonVisH(m) {
+  if (m.isBoss || m.kind === "boss" || m.kind === "yeti_lord") return ABYSS_PLAYER_VIS_H * 2.3;
+  let rel = ABYSS_MON_REL[m.kind] || 1.1;
+  if (m.rank === "elite") rel *= 1.2;
+  else if (m.rank === "danger") rel *= 1.3;
+  return ABYSS_PLAYER_VIS_H * Math.min(1.8, rel);
+}
 
 // 몬스터 종족별 HP/보상 배율 (공격력·방어력은 필드 T1~T14 티어와 동기화!)
 const ARCHETYPE_MULT = {
@@ -445,7 +462,9 @@ function buildFloorLabyrinth(floorNum, templates) {
         pick = pool.normal[(idx + mi) % pool.normal.length];
       }
       const [kind, nm] = pick;
-      return makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, roomTierBase);
+      const mob = makeMob(`${id}_m${mi}`, nm, kind, 400 + mi * 170, 280 + (mi % 2) * 140, roomTierBase);
+      mob.rank = pick === pool.danger ? "danger" : pick === pool.elite ? "elite" : "normal"; // 크기 등급 (v0.542)
+      return mob;
     });
     const hasCard = cardRoomSet.has(idx);
     const rm = createRoomDef(id, sp.gx, sp.gy, sp.name, sp.doors, {
@@ -2316,7 +2335,7 @@ export function initFrozenAbyss(ctx) {
         continue;
       }
       if (m.isBoss && dist < 360 && now - m.lastSkillAt > 4600) {
-        m.lastSkillAt = now; m.anim = "attack"; m.animUntil = ts + 450;
+        m.lastSkillAt = now; m.anim = "attack"; m.animUntil = ts + 450; m.atkDur = 450;
         if (Math.random() < 0.55) {
           m.telegraph = { x: towerPos.x, y: towerPos.y, r: 105, born: ts, fireAt: ts + 1100 };
           addFloat(m.x, m.y - 44, "서리 파동 시전!", "#7dd3fc", true);
@@ -2329,7 +2348,7 @@ export function initFrozenAbyss(ctx) {
       if (dist < 380 && dist > m.r + 24) {
         m.anim = "walk"; tryMoveEntity(m, (dx / dist) * m.speed * dt, (dy / dist) * m.speed * dt, m.r * 0.65, true);
       } else if (dist <= m.r + 30 && now - m.lastAtkAt > (m.isBoss ? 1200 : 1400)) {
-        m.lastAtkAt = now; m.anim = "attack"; m.animUntil = ts + 640;
+        m.lastAtkAt = now; m.anim = "attack"; m.animUntil = ts + 640; m.atkDur = 640;
         m.windupBorn = ts; m.windupAt = ts + (m.isBoss ? 420 : 340);
       } else if (ts > m.animUntil) m.anim = "idle";
     }
@@ -3189,9 +3208,13 @@ export function initFrozenAbyss(ctx) {
     if (m.id === targetMobId) { g.strokeStyle = "#fde047"; g.lineWidth = 2; g.beginPath(); g.ellipse(mx, my + m.r * 0.65, m.r + 8, m.r * 0.45 + 4, 0, 0, Math.PI * 2); g.stroke(); }
 
     const kind3d = getDungeon3dKind(m.kind);
-    const frame3d = kind3d ? dungeon3d.frame(m.id, kind3d, animKey, ts) : null;
+    // v0.542: 공격 진행도(0~1)를 넘겨 3D 몬스터가 예비→타격→회복 동작을 하도록
+    const atkProg = m.anim === "attack" && ts < (m.animUntil || 0) ? Math.max(0, Math.min(1, 1 - (m.animUntil - ts) / (m.atkDur || 640))) : -1;
+    const frame3d = kind3d ? dungeon3d.frame(m.id, kind3d, animKey, ts, atkProg) : null;
+    const visH = abyssMonVisH(m);
+    const spr2d = visH / ABYSS_SPRITE_VIS_FRAC;
     if (frame3d) {
-      const targetH = (m.isBoss ? 128 : spec.size) * 0.96;
+      const targetH = visH;
       const drawSz = targetH / SPRITE_HEIGHT_FRAC;
       const footY = my + m.r * 0.74;
       g.save();
@@ -3211,14 +3234,16 @@ export function initFrozenAbyss(ctx) {
         if (isHit) g.filter = "brightness(2.4)";
         else if (isFrozen) g.filter = "hue-rotate(170deg) brightness(1.3)";
         else if (m.isBoss) g.filter = "drop-shadow(0 0 12px rgba(250,204,21,0.85))";
-        g.drawImage(img, -spec.size / 2, -spec.size * 0.62, spec.size, spec.size);
+        g.drawImage(img, -spr2d / 2, -spr2d * 0.62, spr2d, spr2d);
         g.restore();
       } else {
         g.fillStyle = isHit ? "#fff" : "#38bdf8"; g.beginPath(); g.arc(mx, my, m.r, 0, Math.PI * 2); g.fill();
       }
     }
 
-    const bw = Math.max(54, m.r * 2.2), bx = mx - bw / 2, by = my - m.r - 24;
+    // HP 바·이름표는 그려진 몬스터 머리 위 (크기 정규화에 맞춰 위치 계산)
+    const headY = frame3d ? (my + m.r * 0.74 - visH) : (my - spr2d * 0.62 + spr2d * 0.12);
+    const bw = Math.max(54, m.r * 2.2), bx = mx - bw / 2, by = Math.min(my - m.r - 10, headY - 10);
     g.fillStyle = "rgba(2,6,18,0.85)"; g.fillRect(bx, by, bw, 5);
     g.fillStyle = m.isBoss ? "#f43f5e" : (m.tier >= 10 ? "#f59e0b" : m.tier >= 7 ? "#a855f7" : "#38bdf8");
     g.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);

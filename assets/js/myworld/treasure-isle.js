@@ -73,7 +73,7 @@ export function isTreasureIsleLand(lat, lng) {
   if (inPoly(fx, fy, ISLE_BEACH)) return true;
   return ISLE_LAND.some((e) => ((fx - e.fx) / e.rx) ** 2 + ((fy - e.fy) / e.ry) ** 2 <= 1);
 }
-// 🕳️ 해적 카지노 입구: 해변 뒤 절벽 아래 횃불 켜진 동굴 (v0.518 — 해골 입 동굴에서 이동)
+// 🕳️ 해적놀이터 입구: 해변 뒤 절벽 아래 횃불 켜진 동굴 (v0.518 — 해골 입 동굴에서 이동)
 export function getTreasureIsleCaveLatLng() { return isleToLatLng(0.533, 0.505); }
 // 워프 도착 지점: 난파선 옆 모래 해변
 export function getTreasureIsleWarpPoint() { return isleToLatLng(0.44, 0.70); }
@@ -124,7 +124,7 @@ export function initTreasureIsle({ map, L, showBanner, distMeters, state } = {})
   }
   function islandPx() {
     // v0.523: 상한 1500px → 9000px. 줌 17 이상에서 섬 그림이 실제 크기(1.9km)보다 작게 멈춰
-    //         좌표 기준 표식(카지노 입구·환전상·해변 걷기 영역·횃불 빛)이 그림과 어긋나 위로 뜨던 문제 수정
+    //         좌표 기준 표식(놀이터 입구·환전상·해변 걷기 영역·횃불 빛)이 그림과 어긋나 위로 뜨던 문제 수정
     return Math.max(150, Math.min(9000, T.widthMeters / metersPerPixel()));
   }
 

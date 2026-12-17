@@ -1,13 +1,13 @@
-// 🏴‍☠️ 해골섬 해적 카지노 (v0.515)
-//  - 입장: 해골섬 해골 아래 검은 동굴 입구(지도 표식) 클릭 → 220m 이내면 카지노 방 입장
+// 🏴‍☠️ 해골섬 해적놀이터 (v0.515)
+//  - 입장: 해골섬 해골 아래 검은 동굴 입구(지도 표식) 클릭 → 220m 이내면 놀이터 방 입장
 //  - 환전 NPC: 골드 → 칩 구매 / 칩 → 골드 환전 (1칩 = 10,000골드 · v0.539, 수수료 없음)
 //  - 3D 룰렛 테이블(Roulette Table by Dudzy · CC-BY-4.0): 휠 회전 + 공이 서버 결과 칸에 정확히 안착
 //  - 칩 잔액·결과·지급은 서버(myworld_casino_*)가 결정 — 브라우저는 연출만 담당
 
-import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.522";
-import { createBoardRoom } from "./pirate-board.js?v=0.539";
-import { createBilliardsRoom } from "./pirate-billiards.js?v=0.539";
-import { initCasinoZoom } from "./casino-zoom.js?v=0.539";
+import { createBaccaratRoom } from "./pirate-baccarat.js?v=0.540";
+import { createBoardRoom } from "./pirate-board.js?v=0.541";
+import { createBilliardsRoom } from "./pirate-billiards.js?v=0.540";
+import { initCasinoZoom } from "./casino-zoom.js?v=0.540";
 import { initPirateVault } from "./pirate-vault.js?v=0.531";
 
 const IMG_ROOT = "../assets/images/worldmap/casino/";
@@ -62,7 +62,7 @@ function injectStyle() {
   @keyframes pcBreath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
   #pcRoom .pc-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 1.1vw, 13px); white-space: nowrap; background: rgba(20,12,4,0.82); border: 1px solid rgba(250,204,21,0.7); color: #fde68a; pointer-events: none; text-shadow: 0 1px 2px #000; }
   /* 🎩 딜러: 배경과 3D 테이블 사이 층 — 허리 아래는 테이블 몸체에 가려짐 (원근 비율: 앞쪽 환전상 대비 약 0.8배) */
-  #pcRoom .pc-dealer { position: absolute; left: 46.5%; top: 45.3%; height: 21.6%; transform: translateX(-50%); transform-origin: 50% 100%; filter: brightness(0.86) saturate(0.95) drop-shadow(0 6px 10px rgba(0,0,0,0.6)); pointer-events: none; animation: pcDealerIdle 5s ease-in-out infinite; }
+  #pcRoom .pc-dealer { position: absolute; left: 46.5%; top: 50.9%; height: 16%; /* v0.540: 룰렛 테이블과 비례 맞춤 (21.6%→16%, 발 위치 66.9% 유지) */ transform: translateX(-50%); transform-origin: 50% 100%; filter: brightness(0.86) saturate(0.95) drop-shadow(0 6px 10px rgba(0,0,0,0.6)); pointer-events: none; animation: pcDealerIdle 5s ease-in-out infinite; }
   #pcRoom .pc-dealer.spin { animation: pcDealerSpin 1.3s ease-in-out 1; }
   @keyframes pcDealerIdle { 0%,100% { transform: translateX(-50%) rotate(0deg) scaleY(1); } 50% { transform: translateX(-50%) rotate(-0.6deg) scaleY(1.008); } }
   @keyframes pcDealerSpin { 0% { transform: translateX(-50%) rotate(0deg); } 35% { transform: translateX(-52%) rotate(-3.5deg) translateY(2%); } 100% { transform: translateX(-50%) rotate(0deg); } }
@@ -152,7 +152,7 @@ export function initPirateCasino(ctx) {
       <div class="pc-tag" style="left:70.5%;top:30.5%;">🪙 환전소 · 칩 구매/환전 (클릭)</div>
       <div class="pc-tag" style="left:37%;top:63%;">🎡 해적 룰렛 (클릭)</div>
       <div class="pc-tag" style="left:38.5%;top:26%;">🚪 바카라방 (클릭)</div>
-      <div class="pc-tag" style="left:46.5%;top:46%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 루비</div>
+      <div class="pc-tag" style="left:46.5%;top:51.2%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 루비</div>
       <div class="pc-vignette"></div>
       <div class="pc-result" id="pcResult"></div>
     </div>
@@ -161,7 +161,7 @@ export function initPirateCasino(ctx) {
     <div id="pcRoom4"></div>
     <div id="pcFade"></div>
     <div id="pcTop">
-      <span class="pc-title" id="pcTitle">🏴‍☠️ 해적 카지노 · 망자의 금고</span>
+      <span class="pc-title" id="pcTitle">🏴‍☠️ 해적놀이터 · 망자의 금고</span>
       <span class="pc-pill">🪙 칩 <b id="pcChips">0</b></span>
       <span class="pc-pill">💰 골드 <b id="pcGold">0</b></span>
       <span class="pc-pill" id="pcNetPill" title="이번 입장 손익">📊 이번 입장 <b id="pcNet">0</b></span>
@@ -492,12 +492,13 @@ export function initPirateCasino(ctx) {
   // ---------- 서버 ----------
   function rpcErr(error, data) {
     const code = error?.code || "";
-    if (code === "PGRST202" || /Could not find the function/i.test(error?.message || "")) return "카지노 서버 기능이 아직 설치되지 않았습니다. (관리자 서버 설정 필요)";
+    if (code === "PGRST202" || /Could not find the function/i.test(error?.message || "")) return "놀이터 서버 기능이 아직 설치되지 않았습니다. (관리자 서버 설정 필요)";
     const e = data?.error || error?.message || "오류";
     return ({
       AUTH_REQUIRED: "로그인 후 이용할 수 있습니다.", NOT_ENOUGH_GOLD: `골드가 부족합니다. (필요 ${fmt(data?.need)}골드)`,
       NOT_ENOUGH_CHIPS: "칩이 부족합니다.", INVALID_BETS: "배팅이 올바르지 않습니다.", GAME_IN_PROGRESS: "이미 진행 중인 보드게임이 있습니다.", NO_GAME: "진행 중인 보드게임이 없습니다. 먼저 시작하세요.", INVALID_AMOUNT: "수량이 올바르지 않습니다.", BET_LIMIT: `1회 최대 배팅은 ${fmt(MAX_BET)}칩입니다.`,
       TOO_FAST: "아직 진행 중입니다. 잠시 후 다시!", PROFILE_MISSING: "캐릭터 정보가 없습니다.",
+      UNIT_LOCKED: "더블이 나왔을 때만 배팅 단위를 바꿀 수 있습니다.",
       RATE_CHANGED: "칩 환율이 바뀌었습니다 (1칩 = 10,000골드). 페이지를 새로고침해 주세요.",
       INVALID_MODE: "당구 모드가 올바르지 않습니다.", ACTIVE_SESSION: "이미 시작된 당구 판이 있습니다. 잠시 후 다시 시도하세요.",
       DAILY_LIMIT: `오늘 당구 순이익 한도(${fmt(data?.cap)}칩)에 도달해 이 판돈으로는 시작할 수 없습니다. (남은 한도 ${fmt(data?.remaining)}칩)`,
@@ -773,7 +774,7 @@ export function initPirateCasino(ctx) {
     ambientStart();
     ping(196, 0.6, 0.05, "triangle"); ping(294, 0.6, 0.04, "triangle", 0.12);
     loadHistoryStats();
-    showBanner?.("🏴‍☠️ 해적 카지노에 입장했습니다! 환전상에게 칩을 사서 룰렛을 즐기세요. 해적 깃발 아래 출구로 가면 바카라방이 있습니다.", 4200, "ok");
+    showBanner?.("🏴‍☠️ 해적놀이터에 입장했습니다! 환전상에게 칩을 사서 룰렛을 즐기세요. 해적 깃발 아래 출구로 가면 바카라방이 있습니다.", 4200, "ok");
     await init3d();
     resize();
     if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
@@ -894,7 +895,7 @@ export function initPirateCasino(ctx) {
     stage.classList.toggle("room-baccarat", name === "baccarat");
     stage.classList.toggle("room-board", name === "board");
     stage.classList.toggle("room-billiards", name === "billiards");
-    $("pcTitle").textContent = name === "baccarat" ? "🏴‍☠️ 해적 카지노 · 선장의 밀실 (바카라)" : name === "board" ? "🏴‍☠️ 해적 카지노 · 선장의 옥좌실 (해골 보드게임)" : name === "billiards" ? "🏴‍☠️ 해적 카지노 · 해적 당구장" : "🏴‍☠️ 해적 카지노 · 망자의 금고";
+    $("pcTitle").textContent = name === "baccarat" ? "🏴‍☠️ 해적놀이터 · 선장의 밀실 (바카라)" : name === "board" ? "🏴‍☠️ 해적놀이터 · 선장의 옥좌실 (해골 보드게임)" : name === "billiards" ? "🏴‍☠️ 해적놀이터 · 해적 당구장" : "🏴‍☠️ 해적놀이터 · 망자의 금고";
     $("pcOpenBet").textContent = name === "baccarat" ? "🃏 바카라" : name === "board" ? "🎲 보드게임" : name === "billiards" ? "🎱 당구" : "🎡 룰렛";
     $("pcSwitch").textContent = name === "roulette" ? "🃏 바카라방" : name === "baccarat" ? "🎲 보드게임방" : name === "board" ? "🎱 당구장" : "🎡 룰렛방";
     if (name === "roulette" && !instant) resize();
@@ -945,7 +946,7 @@ export function initPirateCasino(ctx) {
     if (active) return;
     if (!state.player?.created) return showBanner?.("캐릭터 생성 후 입장할 수 있습니다.");
     const n = nearCave();
-    if (!n.ok) return showBanner?.(`🕳️ 해적 카지노(해골 동굴)까지 ${Math.round(n.d)}m — 해골섬에 상륙한 뒤 입구의 애꾸눈 바르톨로에게 말을 거세요! (이벤트 메뉴 → 🏴‍☠️ 보물섬 워프)`, 4600);
+    if (!n.ok) return showBanner?.(`🕳️ 해적놀이터(해골 동굴)까지 ${Math.round(n.d)}m — 해골섬에 상륙한 뒤 입구의 애꾸눈 바르톨로에게 말을 거세요! (이벤트 메뉴 → 🏴‍☠️ 보물섬 워프)`, 4600);
     $("pcGateStones").textContent = fmt(state.player?.consumables?.magicStone || 0);
     gate.classList.add("open");
     ping(196, 0.3, 0.04, "triangle");
@@ -985,7 +986,7 @@ export function initPirateCasino(ctx) {
           <span class="pc-cave-ring"></span>
           <img class="pc-cave-npc" src="${IMG_ROOT}casino_npc.webp?v=0.515" alt="애꾸눈 바르톨로" draggable="false" />
           <span class="pc-cave-plate">🪙 애꾸눈 바르톨로</span>
-          <span class="pc-cave-lbl">🎰 해적 카지노 입구 · 💎${ENTRY_FEE_STONES}</span>
+          <span class="pc-cave-lbl">🏴‍☠️ 해적놀이터 입구 · 💎${ENTRY_FEE_STONES}</span>
         </div>`,
       iconSize: [170, 110], iconAnchor: [85, 66]
     });

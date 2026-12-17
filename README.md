@@ -40,11 +40,11 @@
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/03_my_island.jpg" alt="🏝️ 마이 아일랜드 — 풍력발전소·바다목장이 있는 나만의 섬" width="100%" /><br/><sub>🏝️ 마이 아일랜드 — 풍력발전소·바다목장이 있는 나만의 섬</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/04_skull_treasure_isle.jpg" alt="☠️ 망자의 보물섬 — 해골섬 해적 카지노 입구" width="100%" /><br/><sub>☠️ 망자의 보물섬 — 해골섬 해적 카지노 입구</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/04_skull_treasure_isle.jpg" alt="☠️ 망자의 보물섬 — 해골섬 해적놀이터 입구" width="100%" /><br/><sub>☠️ 망자의 보물섬 — 해골섬 해적놀이터 입구</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/05_pirate_casino_roulette.jpg" alt="🎡 해적 카지노 · 3D 룰렛방" width="100%" /><br/><sub>🎡 해적 카지노 · 3D 룰렛방</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/06_pirate_board_game.jpg" alt="🎲 해적 카지노 · 해골 보드게임방" width="100%" /><br/><sub>🎲 해적 카지노 · 해골 보드게임방</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/05_pirate_casino_roulette.jpg" alt="🎡 해적놀이터 · 3D 룰렛방" width="100%" /><br/><sub>🎡 해적놀이터 · 3D 룰렛방</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/06_pirate_board_game.jpg" alt="🎲 해적놀이터 · 해골 보드게임방" width="100%" /><br/><sub>🎲 해적놀이터 · 해골 보드게임방</sub></td>
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/07_dragons_nest_entrance.jpg" alt="🐉 용의 둥지 — 방탈출 던전 입구" width="100%" /><br/><sub>🐉 용의 둥지 — 방탈출 던전 입구</sub></td>

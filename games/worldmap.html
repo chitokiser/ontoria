@@ -701,6 +701,10 @@
     #realMap .leaflet-marker-pane .leaflet-marker-icon.ocean-isl-wrap > * { scale: var(--wm-map-scale, 1); transform-origin: 55px 34px; }
     #realMap .leaflet-marker-pane .leaflet-marker-icon.ti-wrap > * { scale: 1; } /* 보물섬은 실제 미터 크기로 이미 동기화 */
     #realMap.wm-zs-far .wm-zsync .wm-name-plate, #realMap.wm-zs-far .fa-landmark-plate { display: none; }
+    /* 🏷️ v0.542: 건물(성) 위 이름표·HP바·배지는 지도 배율에서 분리 — 확대해도 화면 기준 최대 1.15배 (축소 때는 기존처럼 같이 작아짐) */
+    #realMap .leaflet-marker-pane .wm-zsync :is(.wm-name-plate, .wm-hp-bar, .lord-flag, .champ-flag, .wanted-tag, .gps-2x-tag) { scale: var(--wm-zsync-ui, 1); }
+    #realMap .leaflet-marker-pane .wm-zsync .wm-name-plate { transform-origin: 50% 0%; }
+    #realMap .leaflet-marker-pane .wm-zsync :is(.wm-hp-bar, .lord-flag, .champ-flag, .wanted-tag, .gps-2x-tag) { transform-origin: 50% 100%; }
     .wm-hp-bar { width: 44px; height: 4px; background: rgba(0,0,0,0.75); border-radius: 99px; overflow: hidden; margin-bottom: 2px; border: 1px solid rgba(255,255,255,0.2); }
     .wm-hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); }
     .wm-hp-fill.ally { background: linear-gradient(90deg, #10b981, #34d399); }
@@ -1884,7 +1888,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.539</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.542</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2441,7 +2445,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.539";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.542";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.479";
     initMyWorld();

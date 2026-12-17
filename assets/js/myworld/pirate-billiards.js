@@ -1,5 +1,5 @@
 // ============================================================
-// 🎱 해골섬 해적 카지노 · 4번 방 "해적 당구장" (v0.539 · 적용자: Claude)
+// 🎱 해골섬 해적놀이터 · 4번 방 "해적 당구장" (v0.539 · 적용자: Claude)
 //  - 해골 보드게임방(옥좌 뒤 커튼)에서 들어옴, 왼쪽 아치로 돌아감
 //  - 당구대 클릭 → 모드·판돈(10~1,000칩) 선택 → 서버가 1회용 세션 발급(판돈 선차감)
 //  - 3D 당구 엔진(billiards-game, tailuge · GPL-3.0)을 화면 전체 iframe 오버레이로 띄우고,
@@ -9,7 +9,7 @@
 //  - 게임 중에는 뒤쪽 마이월드 렌더 루프를 멈추고(render-pause.js), 끝나면 iframe을 지우고 재개
 // ============================================================
 
-import { pauseMainRender, resumeMainRender } from "./render-pause.js?v=0.539";
+import { pauseMainRender, resumeMainRender } from "./render-pause.js?v=0.540";
 
 const ENGINE_URL = "../billiards-game/index.html";
 const MODES = [

@@ -1,11 +1,11 @@
 // 마이월드 (My World) — Main Application Orchestrator
 // Google Maps (Leaflet) + Zoom 15 Territory Grid + Valkyrie + OpenMMO RPG + Defense & Economy
 // 🎚️ 사운드 믹서는 다른 모듈보다 먼저 로드 (AudioContext 출력 버스 연결 · v0.534)
-import { initSoundMixer, notifyMasterChanged as notifySoundMaster, toggleVolumePanel } from "./sound-mixer.js?v=0.535";
+import { initSoundMixer, notifyMasterChanged as notifySoundMaster, toggleVolumePanel } from "./sound-mixer.js?v=0.540";
 import { supabase, isConfigured } from "../supabase-init.js";
 import { supabaseConfig } from "../supabase-config.js";
 import { initRelayStadium } from "./relay-bet.js?v=0.525";
-import { initWeatherFx } from "./weather-fx.js?v=0.534";
+import { initWeatherFx } from "./weather-fx.js?v=0.540";
 import { initColosseumNightclub } from "./nightclub.js?v=0.534";
 import { initRoyalConvoy } from "./royal-convoy.js?v=0.511";
 import { initAutoPlay } from "./auto-play.js?v=0.486";
@@ -15,10 +15,10 @@ import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.538";
-import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.523";
-import { initPirateCasino } from "./pirate-casino.js?v=0.539";
-import { initDragonLair } from "./dragon-lair.js?v=0.492";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.542";
+import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.540";
+import { initPirateCasino } from "./pirate-casino.js?v=0.541";
+import { initDragonLair } from "./dragon-lair.js?v=0.542";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
@@ -27,7 +27,7 @@ import { initMyIsland } from "./my-island.js?v=0.529";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.514";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.542";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.534";
 import { initMainStationEvent } from "./main-station-event.js?v=0.534";
@@ -550,6 +550,8 @@ export function initMyWorld() {
     const ms = Math.max(0.0625, Math.min(4, Math.pow(2, z - 17)));
     if (el) {
       el.style.setProperty("--wm-map-scale", ms.toFixed(4));
+      // v0.542: 성 이름표·HP바·배지는 확대해도 화면 기준 0.85~1.15배로 고정 (축소 때는 건물과 같이 작아짐)
+      el.style.setProperty("--wm-zsync-ui", (Math.min(1, Math.max(0.85, Math.min(1.15, s)) / ms)).toFixed(4));
       el.classList.toggle("wm-zs-far", ms < 0.36); // 너무 작아지면 건물 이름표 숨김
     }
   };
@@ -7832,7 +7834,7 @@ export function initMyWorld() {
           <span style="color:#94a3b8;font-size:12px;">그동안 무역·진상품 수레 등 큰 보상이 다시 접속하면 줄어들던 문제가 해결되었습니다. (하루 기준: 태국/베트남 시간 자정)</span></div>` },
         { title: "🆕 새 콘텐츠", html: `<div style="line-height:1.7;font-size:13.5px;">
           • 🏴‍☠️ <b>해골섬 · 망자의 보물섬</b> — 제주도와 대마도 사이 (이벤트 메뉴 → 보물섬 워프)<br/>
-          • 🎰 <b>해적 카지노</b> — 해골 아래 검은 동굴 입장 · 환전상에게 칩 구매(1칩=10,000골드) · 3D 룰렛·바카라·해골 보드게임·해적 당구장<br/>
+          • 🏴‍☠️ <b>해적놀이터</b> — 해골 아래 검은 동굴 입장 · 환전상에게 칩 구매(1칩=10,000골드) · 3D 룰렛·바카라·해골 보드게임·해적 당구장<br/>
           • ⛵ <b>범선 외형 진화</b> — Lv.5 · 10 · 15 마다 새 3D 범선<br/>
           • 🐋 <b>새 대왕고래</b> · ❄️ <b>프리즌 어비스 난이도 상향(권장 Lv.40+) · 피격 경고·사망 원인 분석</b></div>`, confirmLabel: "확인" }
       ]
@@ -7921,7 +7923,7 @@ export function initMyWorld() {
   } catch (e) { console.warn("[my-island] init failed:", e); }
   // 🏝️ 섬 정보 로드 후 섬 주변 바다에 남아 있던 AI 성 정리 (v0.528)
   setTimeout(() => { try { purgeAllSeaAiTerritories(); } catch (_) {} }, 6000);
-  // 🎰 해골섬 해적 카지노 (v0.515): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
+  // 🏴‍☠️ 해골섬 해적놀이터 (v0.515 · v0.540 이름 변경): 해골 아래 동굴 입구 클릭 → 환전상(골드↔칩) · 3D 룰렛 (칩·결과·지급은 서버 결정)
   //   v0.521: 입구 문지기 애꾸눈 바르톨로 클릭 → 💎마정석 50개 통행료 후 입장
   try {
     initPirateCasino({

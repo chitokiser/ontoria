@@ -70,7 +70,7 @@ export function initWeatherFx({ state, map, showBanner, getStadiums, getStreetli
       try {
         if (!ac) {
           ac = new (window.AudioContext || window.webkitAudioContext)();
-          // 🎚️ 바깥 환경음: 던전·카지노 등 실내에서는 사운드 믹서가 자동 음소거 (v0.534)
+          // 🎚️ 바깥 환경음: 던전·해적놀이터 등 실내에서는 사운드 믹서가 자동 음소거 (v0.534)
           try { window.__mwSound?.tagAudioContext?.(ac, "amb"); } catch (_) {}
         }
         if (ac.state === "suspended") ac.resume().catch(() => {});
