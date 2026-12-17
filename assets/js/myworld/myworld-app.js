@@ -17,7 +17,7 @@ import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castl
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.542";
 import { initTradePlaza, getTradePlazaWarpPoint, TRADE_PLAZA } from "./trade-plaza.js?v=0.553";
-import { initCityForms } from "./city-forms.js?v=0.554";
+import { initCityForms } from "./city-forms.js?v=0.555";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.540";
 import { initPirateCasino } from "./pirate-casino.js?v=0.541";
 import { initDragonLair } from "./dragon-lair.js?v=0.542";
@@ -595,8 +595,8 @@ export function initMyWorld() {
   try {
     cityFormsApi = initCityForms({
       map, L,
+      // v0.555: 영지 장식은 모듈이 직접 관리 → 여기서는 시설 위치만 한 번 갱신 (영지 전체 재그리기 = 깜빡임 원인)
       onTileReady: () => {
-        try { Object.keys(state.territories).forEach((k) => { if (tileLayers.has(k)) renderTerritoryTile(k); }); } catch (e) { console.warn("[city-forms] territory refresh", e); }
         try { renderAllStructures(); } catch (e) { console.warn("[city-forms] structure refresh", e); }
       }
     });

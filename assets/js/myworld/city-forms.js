@@ -326,9 +326,8 @@ function injectStyle() {
   styled = true;
   const css = document.createElement("style");
   css.textContent = `
-    path.cf-keep { filter: drop-shadow(0 0 4px var(--cfc, #facc15)) drop-shadow(0 0 10px var(--cfc, #facc15)); animation: cfKeep 2.6s ease-in-out infinite; }
+    path.cf-keep { filter: drop-shadow(0 0 4px var(--cfc, #facc15)) drop-shadow(0 0 10px var(--cfc, #facc15)); }
     path.cf-tower { filter: drop-shadow(0 0 3px var(--cfc, #facc15)); }
-    @keyframes cfKeep { 0%,100% { fill-opacity: .34; } 50% { fill-opacity: .5; } }
     .leaflet-marker-icon.cf-urban .castle-marker .wm-struct-ground { display: none !important; }
     .leaflet-marker-icon.cf-urban .castle-marker { transform: translateY(34px); }
     .cf-tw { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; line-height: 1;
@@ -339,23 +338,36 @@ function injectStyle() {
 const COLORS = { mine: "#facc15", capital: "#fde047", ally: "#34d399", rival: "#f43f5e", ai: "#60a5fa" };
 
 // ───────────────────────── 공개 API ─────────────────────────
+//  v0.555: 깜빡임 수정 — 본진·방어탑 레이어는 이 모듈이 영지별로 계속 들고 있다가 내용이 바뀔 때만 다시 그림
+//          (영지 마커는 수시로 다시 그려지므로 그때마다 지우고 새로 그리면 깜빡였음)
+//          화면 근처 영지만 지도 데이터를 받음 (관리자는 전 세계 영지를 그리므로 전부 받으면 캐시가 계속 밀려나며 무한 재그리기)
 export function initCityForms({ map, L, onTileReady } = {}) {
   if (!map || !L) return null;
   injectStyle();
-  const results = new Map(); // tileKey -> analysis (castle 지점 포함 키)
+  const results = new Map(); // "tileKey|castle" -> analysis
   const pending = new Set();
+  const deco = new Map(); // tileKey -> { sig, layers, args }
+  let structRefreshT = 0;
+  const posMemo = new Map();
+
+  function nearView(lat, lng, pad = 0.6) {
+    try { return map.getZoom() >= 13 && map.getBounds().pad(pad).contains([lat, lng]); } catch (_) { return false; }
+  }
 
   function ensure(lat, lng) {
     const [x, y] = z14Of(lat, lng), k = x + ":" + y;
-    if (readyIdx.has(k) || pending.has(k)) return readyIdx.get(k) || null;
+    if (readyIdx.has(k)) return readyIdx.get(k);
+    if (pending.has(k)) return null;
     pending.add(k);
     getIndex(x, y).then((idx) => {
       pending.delete(k);
       if (!idx) return;
       readyIdx.set(k, idx);
-      while (readyIdx.size > 12) readyIdx.delete(readyIdx.keys().next().value);
-      results.clear();
-      try { onTileReady?.(k); } catch (e) { console.warn(e); }
+      while (readyIdx.size > 16) readyIdx.delete(readyIdx.keys().next().value);
+      applyAll();
+      // 시설 위치 갱신은 묶어서 한 번만
+      clearTimeout(structRefreshT);
+      structRefreshT = setTimeout(() => { try { onTileReady?.(k); } catch (e) { console.warn(e); } }, 250);
     });
     return null;
   }
@@ -367,47 +379,77 @@ export function initCityForms({ map, L, onTileReady } = {}) {
     if (!idx) return null;
     const a = analyzeTerritory(idx, b, castleLat, castleLng);
     results.set(ck, a);
+    if (results.size > 400) results.delete(results.keys().next().value);
     return a;
   }
 
-  // 영지 렌더 직후 호출 → 추가로 그린 레이어 배열 반환 (영지 다시 그릴 때 함께 제거)
-  function decorateTerritory({ tileKey, bounds, castleLat, castleLng, castleMarker, role }) {
-    const layers = [];
-    if (!bounds || !Number.isFinite(castleLat)) return layers;
-    const a = analysisFor(tileKey, bounds, castleLat, castleLng);
-    if (!a) return layers;
-    const col = COLORS[role] || COLORS.ai;
-    if (a.kind === "urban") {
-      const keep = L.polygon(a.keep.ll, { color: col, weight: 2.2, fillColor: col, fillOpacity: 0.38, className: "cf-keep", interactive: false }).addTo(map);
-      layers.push(keep);
-      for (const t of a.towers) {
-        layers.push(L.polygon(t.ll, { color: col, weight: 1.8, dashArray: "5 4", fillColor: col, fillOpacity: 0.16, className: "cf-tower", interactive: false }).addTo(map));
-        layers.push(L.marker(t.center, { icon: L.divIcon({ className: "", html: `<div class="cf-tw" style="--cfc:${col}">🗼</div>`, iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: -300 }).addTo(map));
-      }
-      for (const l of layers) { const el = l.getElement?.(); if (el) el.style.setProperty("--cfc", col); }
-      if (castleMarker) {
-        castleMarker.setLatLng(a.keep.center);
-        const el = castleMarker.getElement?.();
-        if (el) el.classList.add("cf-urban");
-        else castleMarker.once?.("add", () => castleMarker.getElement?.()?.classList.add("cf-urban"));
-      }
-    } else if (a.castleSpot && castleMarker) {
-      castleMarker.setLatLng(a.castleSpot);
-    }
-    return layers;
+  function clearDeco(tileKey) {
+    const d = deco.get(tileKey);
+    if (!d) return;
+    for (const l of d.layers) try { map.removeLayer(l); } catch (_) {}
+    d.layers = []; d.sig = "";
   }
 
-  // 시설 표시 위치: 건물·물·도로·철길 위면 가장 가까운 공터 (데이터 없으면 원래 좌표)
+  function apply(tileKey) {
+    const d = deco.get(tileKey);
+    if (!d) return;
+    const { bounds, castleLat, castleLng, castleMarker, role } = d.args;
+    // 영지 마커가 지도에서 빠졌으면(영지 삭제·바다 정리 등) 장식도 제거
+    if (castleMarker && !map.hasLayer(castleMarker)) { clearDeco(tileKey); deco.delete(tileKey); return; }
+    if (!nearView(castleLat, castleLng)) return;
+    const a = analysisFor(tileKey, bounds, castleLat, castleLng);
+    if (!a) return;
+    const col = COLORS[role] || COLORS.ai;
+    // 성 마커는 매번 새로 만들어지므로 위치·클래스는 항상 적용 (같은 프레임이라 깜빡이지 않음)
+    if (castleMarker) {
+      if (a.kind === "urban") {
+        castleMarker.setLatLng(a.keep.center);
+        castleMarker.getElement?.()?.classList.add("cf-urban");
+      } else if (a.castleSpot) castleMarker.setLatLng(a.castleSpot);
+    }
+    const sig = `${a.kind}|${role}|${a.keep ? a.keep.center.join(",") : ""}`;
+    if (d.sig === sig) return; // 같은 그림이면 그대로 둠
+    clearDeco(tileKey);
+    d.sig = sig;
+    if (a.kind !== "urban") return;
+    const layers = d.layers;
+    layers.push(L.polygon(a.keep.ll, { color: col, weight: 2.2, fillColor: col, fillOpacity: 0.4, className: "cf-keep", interactive: false }).addTo(map));
+    for (const t of a.towers) {
+      layers.push(L.polygon(t.ll, { color: col, weight: 1.8, dashArray: "5 4", fillColor: col, fillOpacity: 0.16, className: "cf-tower", interactive: false }).addTo(map));
+      layers.push(L.marker(t.center, { icon: L.divIcon({ className: "", html: `<div class="cf-tw" style="--cfc:${col}">🗼</div>`, iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: -300 }).addTo(map));
+    }
+    for (const l of layers) { const el = l.getElement?.(); if (el) el.style.setProperty("--cfc", col); }
+  }
+  function applyAll() { for (const k of [...deco.keys()]) apply(k); }
+  map.on("moveend zoomend", applyAll);
+
+  // 영지 렌더 직후 호출. 장식은 이 모듈이 관리하므로 빈 배열 반환 (기존 호출부 호환)
+  function decorateTerritory({ tileKey, bounds, castleLat, castleLng, castleMarker, role }) {
+    if (!tileKey || !bounds || !Number.isFinite(castleLat)) return [];
+    let d = deco.get(tileKey);
+    if (!d) deco.set(tileKey, (d = { sig: "", layers: [], args: null }));
+    const prev = d.args;
+    d.args = { bounds, castleLat, castleLng, castleMarker, role };
+    if (prev && (prev.castleLat !== castleLat || prev.castleLng !== castleLng)) clearDeco(tileKey);
+    apply(tileKey);
+    return [];
+  }
+
+  // 시설 표시 위치: 건물·물·도로·철길 위면 가장 가까운 공터 (화면 근처만 · 데이터 없으면 원래 좌표)
   function displayPos(lat, lng) {
+    if (!nearView(lat, lng, 0.3)) return null;
     const idx = ensure(lat, lng);
     if (!idx) return null;
+    const mk = idx.tx + ":" + idx.ty + "|" + lat.toFixed(6) + "," + lng.toFixed(6);
+    if (posMemo.has(mk)) return posMemo.get(mk);
     const [x, y] = idx.fromLL(lat, lng);
-    if (!idx.blockedAt(x, y, 2)) return null;
-    const p = nearestOpen(idx, x, y, 2, 120);
-    return p ? idx.toLL(p[0], p[1]) : null;
+    const p = idx.blockedAt(x, y, 2) ? nearestOpen(idx, x, y, 2, 120) : null;
+    const out = p ? idx.toLL(p[0], p[1]) : null;
+    posMemo.set(mk, out);
+    if (posMemo.size > 2000) posMemo.delete(posMemo.keys().next().value);
+    return out;
   }
 
-  // 새 배치 가능 여부 (2단계용 · 지금은 정보 제공만)
   function spotReason(lat, lng) {
     const idx = readyIndexAt(lat, lng);
     if (!idx) return null;
