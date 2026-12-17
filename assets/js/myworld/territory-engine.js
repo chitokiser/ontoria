@@ -623,6 +623,7 @@ export const STRUCTURE_SPECS = {
   STREETLIGHT:   { type: "STREETLIGHT",   name: "가로등",          icon: "🏮", maxPerTile: 30, costGp: 0, magicStoneCost: 50,    lightRadiusM: 10, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 최대 30개 · 💎마정석 50개] 내 영지에 가로등을 설치하면 밤에 반경 10m를 환하게 밝혀줍니다" },
   NIGHTCLUB:     { type: "NIGHTCLUB",     name: "콜로세움 나이트클럽", icon: "🪩", maxPerTile: 1, costGp: 0, magicStoneCost: 500000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 500,000개] 밤 22:00~새벽 06:00 영업 · 레이저·사이킥·쥬피터 조명 · 입장료 💎50 · 동일 스탯 PvP(승리당 풀 5%×연승) · 칵테일(1,000골드: 공↑/방↓) · 몬스터 DJ 영주 플레이리스트" },
   CORN_FARM:     { type: "CORN_FARM",     name: "옥수수 농장",     icon: "🌽", maxPerTile: 4,  costGp: 0, gpPerMin: 0, goldPerMin: 0, adminOnly: true, desc: "[관리자 설치 전용 · 영지 거래 시 소유권 이전] 농장 1개당 1일 500~1,000kg 랜덤 자동 생산 (추후 농산물 거래소에서 골드 판매 가능)" },
+  WINDMILL:      { type: "WINDMILL",      name: "농장 풍차 (풍력발전소)", icon: "🌬️", maxPerTile: 2, costGp: 200000, gpPerMin: 25, goldPerMin: 0, farmOnly: true, desc: "[옥수수 농장 영지 전용 · 영지당 최대 2기 · 200,000 골드] 내 섬과 동일한 3D 회전 풍차! 시간당 1,500 골드(분당 +25 골드) 자동 생산" },
   OIL_RIG:       { type: "OIL_RIG",       name: "두바이유 시추선", icon: "🛢️", maxPerTile: 2,  costGp: 0, gpPerMin: 0, goldPerMin: 0, adminOnly: true, seaAllowed: true, desc: "[관리자 설치 전용 · 바다 설치 가능 · 영지 거래 시 소유권 이전] 시추선 1개당 1일 두바이유 30,000~70,000배럴 랜덤 자동 생산 (추후 원자재 거래소에서 골드 판매 가능)" }
 };
 
@@ -1446,6 +1447,13 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
 
   if (spec.adminOnly && !state.isAdmin) {
     return { ok: false, error: `${spec.icon} ${spec.name}은(는) 관리자만 설치할 수 있습니다!` };
+  }
+
+  if (spec.farmOnly) {
+    const hasFarm = (state.structures || []).some((s) => s && s.tileKey === tileKey && s.type === "CORN_FARM");
+    if (!hasFarm) {
+      return { ok: false, error: `${spec.icon} ${spec.name}은(는) 옥수수 농장이 있는 내 영지에서만 설치할 수 있습니다!` };
+    }
   }
 
   // 🌊 바다 타일에는 해상 전용 시설(시추선 등 seaAllowed) 외 모든 육상 시설물 설치 차단!

@@ -162,3 +162,110 @@ export function startCornFarmFx() {
   }
   requestAnimationFrame(tick);
 }
+
+// 🌬️ 농장 풍차 3D 회전 렌더러 (v0.551 · my-island.js와 동일한 windmill.glb 공유 오프스크린 렌더 → 모든 .farm-wm-canvas에 30fps 복사)
+const WINDMILL_GLB = "/assets/models/myworld/windmill/windmill.glb?v=0.524";
+const DRACO_DECODER_URL = "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
+const fwm = { loading: false, ready: false, raf: 0, last: 0, canvas: null, renderer: null, scene: null, camera: null, mixer: null };
+
+async function ensureFarmWindmill3d() {
+  if (fwm.ready || fwm.loading) return;
+  fwm.loading = true;
+  try {
+    const [THREE, gltfMod, dracoMod] = await Promise.all([
+      import("https://esm.sh/three@0.169.0"),
+      import("https://esm.sh/three@0.169.0/examples/jsm/loaders/GLTFLoader.js"),
+      import("https://esm.sh/three@0.169.0/examples/jsm/loaders/DRACOLoader.js")
+    ]);
+    fwm.canvas = document.createElement("canvas");
+    fwm.canvas.width = 256;
+    fwm.canvas.height = 256;
+    fwm.renderer = new THREE.WebGLRenderer({ canvas: fwm.canvas, alpha: true, antialias: true });
+    fwm.renderer.setClearColor(0x000000, 0);
+    fwm.renderer.setPixelRatio(1);
+    fwm.renderer.setSize(256, 256, false);
+    fwm.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    fwm.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    fwm.renderer.toneMappingExposure = 1.9;
+
+    fwm.scene = new THREE.Scene();
+    fwm.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a8a4a, 2.4));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+    sun.position.set(-6, 12, 8);
+    fwm.scene.add(sun);
+
+    const draco = new dracoMod.DRACOLoader();
+    draco.setDecoderPath(DRACO_DECODER_URL);
+    const loader = new gltfMod.GLTFLoader();
+    loader.setDRACOLoader(draco);
+    const gltf = await loader.loadAsync(WINDMILL_GLB);
+    const root = gltf.scene;
+    let box = new THREE.Box3().setFromObject(root);
+    const s0 = 7 / Math.max(1e-6, box.getSize(new THREE.Vector3()).y);
+    root.scale.multiplyScalar(s0);
+    root.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(root);
+    const c = box.getCenter(new THREE.Vector3());
+    root.position.x -= c.x;
+    root.position.z -= c.z;
+    root.position.y -= box.min.y;
+    root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    fwm.scene.add(root);
+    if (gltf.animations?.length) {
+      fwm.mixer = new THREE.AnimationMixer(root);
+      fwm.mixer.clipAction(gltf.animations[0]).play();
+    }
+
+    const yaw = 1.25, el = (30 * Math.PI) / 180, D = 40;
+    fwm.camera = new THREE.OrthographicCamera(-4.1, 4.1, 4.6, -3.6, 0.1, 200);
+    fwm.camera.position.set(Math.sin(yaw) * Math.cos(el) * D, 3.5 + Math.sin(el) * D, Math.cos(yaw) * Math.cos(el) * D);
+    fwm.camera.lookAt(0, 3.5, 0);
+    fwm.ready = true;
+    if (!fwm.raf) fwm.raf = requestAnimationFrame(farmWmLoop);
+  } catch (e) {
+    console.warn("[corn-farm-fx] 농장 풍차 3D 로드 실패:", e);
+  } finally {
+    fwm.loading = false;
+  }
+}
+
+function farmWmLoop(ts) {
+  fwm.raf = requestAnimationFrame(farmWmLoop);
+  if (!fwm.ready || document.hidden) { fwm.last = ts; return; }
+  if (ts - fwm.last < 33) return; // ~30fps
+  const dt = Math.min(0.1, Math.max(0.001, (ts - (fwm.last || ts)) / 1000));
+  fwm.last = ts;
+  const slots = document.querySelectorAll("canvas.farm-wm-canvas");
+  if (!slots.length) return;
+
+  let anyVisible = false;
+  for (let i = 0; i < slots.length; i++) {
+    const r = slots[i].getBoundingClientRect();
+    if (r.width >= 16 && r.right >= 0 && r.bottom >= 0 && r.left <= window.innerWidth && r.top <= window.innerHeight) {
+      anyVisible = true;
+      break;
+    }
+  }
+  if (!anyVisible) return;
+
+  fwm.mixer?.update(dt);
+  fwm.renderer.render(fwm.scene, fwm.camera);
+
+  for (let i = 0; i < slots.length; i++) {
+    const cv = slots[i];
+    const r = cv.getBoundingClientRect();
+    if (r.width < 16 || r.right < 0 || r.bottom < 0 || r.left > window.innerWidth || r.top > window.innerHeight) continue;
+    const w = Math.min(256, Math.max(64, Math.round(r.width)));
+    const h = Math.min(256, Math.max(64, Math.round(r.height)));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(fwm.canvas, 0, 0, w, h);
+    }
+  }
+}
+
+export function startFarmWindmillFx() {
+  ensureFarmWindmill3d();
+}

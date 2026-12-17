@@ -24,7 +24,7 @@ import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, get
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
 import { initMyIsland } from "./my-island.js?v=0.544";
-import { startCornFarmFx } from "./corn-farm-fx.js?v=0.547";
+import { startCornFarmFx, startFarmWindmillFx } from "./corn-farm-fx.js?v=0.551";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -153,7 +153,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.549";
+} from "./territory-engine.js?v=0.551";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -559,7 +559,7 @@ export function initMyWorld() {
   map.on("zoom", updateMapZoomScale);
   map.on("zoomend", () => {
     updateMapZoomScale();
-    if (state.structures?.some((s) => s.type === "CORN_FARM")) renderAllStructures();
+    if (state.structures?.some((s) => s.type === "CORN_FARM" || s.type === "WINDMILL")) renderAllStructures();
   });
   updateMapZoomScale();
   // v0.176: 지도를 옮기거나 확대/축소하면 화면 안 다른 유저 시설 표시를 갱신
@@ -4543,6 +4543,17 @@ export function initMyWorld() {
         </div>
       `;
       size = [fxPx, fxPx];
+    } else if (s.type === "WINDMILL") {
+      startFarmWindmillFx();
+      const mPerPx = (156543.03392 * Math.cos(((s.lat || 0) * Math.PI) / 180)) / Math.pow(2, map.getZoom());
+      const wmPx = Math.max(64, Math.min(220, Math.round(115 / Math.max(0.2, mPerPx))));
+      html = `
+        <div class="wm-marker">
+          <canvas class="farm-wm-canvas" style="width:${wmPx}px;height:${wmPx}px;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.45));"></canvas>
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#4ade80;color:#bbf7d0;">🌬️ 풍차 (+25골드/분)</div>
+        </div>
+      `;
+      size = [wmPx + 8, wmPx + 20];
     } else if (s.type === "OIL_RIG") {
       html = `
         <div class="wm-marker">
@@ -5166,8 +5177,18 @@ export function initMyWorld() {
         </div>
       `;
       if (s.ownerId === state.userId || (s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId)) {
+        const wmCnt = state.structures.filter((x) => x.tileKey === s.tileKey && x.type === "WINDMILL").length;
         actionsHtml += `<button class="m-btn gold" id="harvestCornFarmBtn" type="button" style="margin-bottom:6px;">🌽 옥수수 자동 생산 정산 · 수확 확인</button>`;
+        actionsHtml += `<button class="m-btn" id="buildFarmWindmillBtn" type="button" ${wmCnt >= 2 ? "disabled" : ""} style="margin-bottom:6px;background:rgba(16,185,129,0.22);border:1px solid #10b981;color:#a7f3d0;">${wmCnt >= 2 ? "🌬️ 농장 풍차 최대 설치 완료 (2/2기)" : `🌬️ 농장 풍차(풍력발전소) 설치 (${wmCnt}/2기 · 200,000 골드 · 시간당 +1,500G)`}</button>`;
       }
+    } else if (s.type === "WINDMILL") {
+      infoHtml = `
+        <div>시설: <strong style="color:#86efac;">🌬️ 농장 풍차 (3D 회전 풍력발전소)</strong></div>
+        <div>자동 수익: <strong style="color:#fde047;">시간당 +1,500 골드 (분당 +25 골드)</strong></div>
+        <div style="margin-top:6px;font-size:11.5px;color:#cbd5e1;">
+          내 섬(마이 아일랜드)과 동일한 3D 회전 풍차로, 옥수수 농장 영지에 최대 2기까지 설치해 골드를 자동 생산합니다.
+        </div>
+      `;
     } else if (s.type === "OIL_RIG") {
       const myOilBbl = Math.max(0, Math.floor(Number(state.player?.dubaiOilBbl || 0)));
       const myRigs = state.structures.filter((x) => x.ownerId === state.userId && x.type === "OIL_RIG").length;
@@ -5208,6 +5229,13 @@ export function initMyWorld() {
         harvestCornFarmBtn.disabled = true;
         await syncCornFarmHarvest(true);
         openStructureDetailModal(s);
+      };
+    }
+    const buildFarmWindmillBtn = $("buildFarmWindmillBtn");
+    if (buildFarmWindmillBtn) {
+      buildFarmWindmillBtn.onclick = () => {
+        $("structDetailModal")?.classList.remove("open");
+        enterPlacementMode("WINDMILL");
       };
     }
     const harvestOilRigBtn = $("harvestOilRigBtn");
@@ -13468,7 +13496,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, CORN_FARM: 0, OIL_RIG: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, CORN_FARM: 0, WINDMILL: 0, OIL_RIG: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -13922,6 +13950,7 @@ export function initMyWorld() {
         const blockedBySea = isSeaTile && !sp.seaAllowed;
         const disabledHarbor = sp.type === "HARBOR" && !isSeaAdjacentTerritory(terr, state.territories);
         const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
+        const disabledFarmOnly = Boolean(sp.farmOnly && (counts.CORN_FARM || 0) <= 0);
         const isMax = isTower ? (towerTotal >= MAX_TOWERS_PER_TILE) : (curCnt >= sp.maxPerTile);
         const cntLabel = isTower ? `${curCnt} · 타워 ${towerTotal}/${MAX_TOWERS_PER_TILE}` : `${curCnt}/${sp.maxPerTile}`;
         const priceLabel = isMax
@@ -13933,9 +13962,9 @@ export function initMyWorld() {
           <div class="gear-row">
             <div>
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
-              <small>${blockedBySea ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
+              <small>${blockedBySea ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledFarmOnly ? "🌽 옥수수 농장이 있는 내 영지 전용 시설" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || blockedBySea || disabledHarbor || disabledCapital) ? "disabled" : ""}>${priceLabel}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || blockedBySea || disabledHarbor || disabledCapital || disabledFarmOnly) ? "disabled" : ""}>${priceLabel}</button>
           </div>
         `;
       }).join("") + stadiumRowHtml;
@@ -15517,6 +15546,7 @@ export function initMyWorld() {
     const labelMap = {
       OIL_RIG: "🛢️시추선",
       CORN_FARM: "🌽옥수수농장",
+      WINDMILL: "🌬️풍차",
       HARBOR: "⚓항구",
       TREE: "🌳돈나무",
       MINE: "⛏️금광",
