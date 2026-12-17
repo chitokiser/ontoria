@@ -106,7 +106,8 @@ const MODELS = Object.freeze({
     // v0.556: 새 모델 (Artist · 언월도 든 여우귀 전사, CC-BY 4.0) — 원본 2분 모션에서 대기(1.9초)·공격(1.1초) 클립을 잘라 씀
     url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.556",
     yaw: 0.72,
-    targetSize: 1.3, // 키보다 높이 세운 언월도까지 포함된 높이 기준 → 몸이 너무 작아지지 않게 보정
+    targetSize: 1.0,
+    fitExclude: /^wp_/, // v0.557: 키는 몸 기준(세운 언월도 제외) → 유저 캐릭터 대비 비율(ABYSS_MON_REL)이 그대로 맞음
     speed: { idle: 1, walk: 1.25, attack: 1 },
     atkClip: "attack" // 공격 진행도(0~1)에 맞춰 공격 클립 시간을 직접 맞춤
   },
@@ -187,13 +188,14 @@ export function createDungeon3dSprites(opts = {}) {
         const root = gltf.scene;
         // 실제 움직이는 자세 기준 크기(스키닝 반영) — 바인드 포즈 기준이면 몸통이 잘림
         const box = new THREE.Box3();
-        const clip = (gltf.animations || [])[0];
+        const clip = (gltf.animations || []).find((c) => c.name === "idle") || (gltf.animations || [])[0];
         const tmpMixer = clip ? new THREE.AnimationMixer(root) : null;
         if (tmpMixer) tmpMixer.clipAction(clip).play();
         for (let k = 0; k < (clip ? 10 : 1); k++) {
           if (tmpMixer) tmpMixer.setTime((clip.duration * k) / 10);
           root.updateMatrixWorld(true);
           root.traverse((o) => {
+            if (spec.fitExclude && o.isMesh && spec.fitExclude.test(String(o.material?.name || ""))) return;
             if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
             else if (o.isMesh) { box.expandByObject(o); }
           });

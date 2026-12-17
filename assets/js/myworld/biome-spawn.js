@@ -65,7 +65,7 @@ const FALLBACK_RULES = [
 // ❄️ 겨울이 있는 모든 위도 지역(|lat| >= 33°) 및 극지방(ARCTIC) 전용 3D 빙결 몬스터 5종 (DB 규칙과 무관하게 항상 병합 보장!)
 const WINTER_LATITUDE_MIN = 33.0;
 const WINTER_3D_RULES = [
-  { monster_key: "frostbear",     min_tier: 1, max_tier: 12, spawn_weight: 210 },
+  { monster_key: "frostbear",     min_tier: 3, max_tier: 12, spawn_weight: 210, tier_bonus: 3 }, // v0.557 설호 검희: 영지보다 3티어 높게 (최대 T12)
   { monster_key: "ice_golem",     min_tier: 4, max_tier: 12, spawn_weight: 190 },
   { monster_key: "ice_elemental", min_tier: 7, max_tier: 12, spawn_weight: 175 },
   { monster_key: "icy_dragon",    min_tier: 8, max_tier: 12, spawn_weight: 165 },
@@ -275,7 +275,7 @@ export function initBiomeSpawn(ctx) {
     if (!rawTpl) return null;
     return {
       tplKey: chosen.monster_key,
-      tpl: adaptTemplateToTier(rawTpl, spawnTier),
+      tpl: adaptTemplateToTier(rawTpl, Math.min(12, spawnTier + (Number(chosen.tier_bonus) || 0))),
       biomeCode
     };
   }

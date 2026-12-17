@@ -46,7 +46,7 @@ export function entityZoomScale(z) {
 
 const ICE_FIELD_3D_SPECS = Object.freeze({
   // v0.556: 새 모델 (Artist · 언월도 여우귀 전사) — 대기·공격 클립 분리, 공격은 진행도로 클립 시간 지정
-  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.556",         basePx: 66, aura: 0x38bdf8, burst: 0x7dd3fc, atkClip: "attack", poseFit: true },
+  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.556",         basePx: 50, aura: 0x38bdf8, burst: 0x7dd3fc, atkClip: "attack", poseFit: true, fitExclude: /^wp_/, liftPx: 12 },
   ice_golem:     { url: "/assets/models/myworld/ice_golem/ice_golem.glb?v=0.496",         basePx: 62, aura: 0x67e8f9, burst: 0xbae6fd },
   ice_elemental: { url: "/assets/models/myworld/ice_elemental/ice_elemental.glb?v=0.495", basePx: 66, aura: 0x0ea5e9, burst: 0xe0f2fe },
   icy_dragon:    { url: "/assets/models/myworld/icy_dragon/icy_dragon.glb?v=0.499",       basePx: 74, aura: 0x38bdf8, burst: 0x7dd3fc },
@@ -3813,6 +3813,8 @@ export function initModel3dLayer(ctx) {
               root.updateMatrixWorld(true);
               box = new THREE.Box3();
               root.traverse((o) => {
+                // v0.557: 몸만 재기 (키보다 높이 세운 무기 제외) → 유저 캐릭터와 같은 키 기준
+                if (spec.fitExclude && o.isMesh && spec.fitExclude.test(String(o.material?.name || ""))) return;
                 if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
                 else if (o.isMesh) box.expandByObject(o);
               });
@@ -3827,7 +3829,8 @@ export function initModel3dLayer(ctx) {
             mod.scene = root;
             mod.clips = gltf.animations || [];
             mod.scale = sc;
-            mod.offset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - 0.34, -center.z * sc);
+            // v0.557: poseFit 모델은 발을 기준점에 (아래로 0.34 내리면 다리·망토가 이름표를 가림)
+            mod.offset = new THREE.Vector3(-center.x * sc, -box.min.y * sc - (spec.poseFit ? 0 : 0.34), -center.z * sc);
             mod.status = "ready";
             startRenderLoop();
           }, undefined, (e) => { mod.status = "failed"; console.warn(`[model-3d-layer] ${kKey} load failed:`, e); });
@@ -3873,14 +3876,14 @@ export function initModel3dLayer(ctx) {
             new THREE.MeshBasicMaterial({ color: spec.aura, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
           );
           aura.rotation.x = -Math.PI / 2;
-          aura.position.y = -0.34;
+          aura.position.y = spec.poseFit ? 0.01 : -0.34;
 
           const burstRing = new THREE.Mesh(
             new THREE.RingGeometry(0.18, 0.36, 24),
             new THREE.MeshBasicMaterial({ color: spec.burst, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
           );
           burstRing.rotation.x = -Math.PI / 2;
-          burstRing.position.y = -0.30;
+          burstRing.position.y = spec.poseFit ? 0.04 : -0.30;
 
           tilt.add(spinner, aura, burstRing);
           holder.add(tilt);
@@ -3955,7 +3958,9 @@ export function initModel3dLayer(ctx) {
         const hitShake = isHit ? Math.sin(nowSec * 48) * 4 : 0;
         const icePx = (spec.basePx * entityZoomScale(zoom));
         const hoverY = m.tplKey === "icy_dragon" ? (6 + Math.sin(nowSec * 3.2 + m.id.length) * 4) : 0;
-        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 4 + dashY + hoverY, 16);
+        // v0.557: liftPx — 발을 이름표 위로 올려 3D 모델이 이름표를 가리지 않게
+        const liftY = (spec.liftPx || 0) * entityZoomScale(zoom);
+        ent.holder.position.set(pt.x - w / 2 + dashX + hitShake, h / 2 - pt.y + 4 + dashY + hoverY + liftY, 16);
         ent.holder.scale.setScalar(icePx);
 
         const targetH = m.flip ? -Math.PI * 0.45 : Math.PI * 0.45;

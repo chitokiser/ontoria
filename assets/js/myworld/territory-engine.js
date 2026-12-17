@@ -450,7 +450,7 @@ export const MONSTER_TEMPLATES = {
   },
   // ❄️ 겨울 기후대(|lat| >= 33°) & 프리즌 어비스 전용 3D 빙결 몬스터 5종 (winterOnly: true → 열대/적도 일반 풀 제외)
   frostbear: {
-    tier: 4, name: "T4 흑빙 프로스트베어", hp: 35000, atk: 1180, def: 440, exp: 540, gold: 390, gp: 50, size: 74,
+    tier: 8, name: "T8 설호 검희", hp: 172000, atk: 3760, def: 1500, exp: 1540, gold: 1220, gp: 152, size: 74, // v0.557: T4 → T8, 새 모델(언월도 여우귀 전사)에 맞춰 이름 변경
     winterOnly: true,
     path: `${IMG_ROOT}worldmap/monsters/q3d/frost_giant/`, pad: 3, start: 0,
     anims: { idle: { prefix: "idle_", frames: 6 }, walk: { prefix: "walk_", frames: 6 }, attack: { prefix: "attack_", frames: 6 }, hit: { prefix: "hit_", frames: 3 }, death: { prefix: "death_", frames: 6 } }

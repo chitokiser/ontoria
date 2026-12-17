@@ -15,12 +15,12 @@ import { createBuildingCollider } from "./building-collision.js?v=0.415";
 import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerHurt, fxSkillCast, fxKill, fxHitstop, fxSwordQi, fxBowArrow, fxMountedAttack, fxSkillHit, fxSlashMark, fxCastPose, fxCannonShot, CANNON_FLIGHT_MS } from "./combat-fx.js?v=0.482";
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
-import { initFrozenAbyss } from "./frozen-abyss.js?v=0.556";
+import { initFrozenAbyss } from "./frozen-abyss.js?v=0.557";
 import { initTradePlaza, getTradePlazaWarpPoint, TRADE_PLAZA } from "./trade-plaza.js?v=0.553";
 import { initCityForms } from "./city-forms.js?v=0.555";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.540";
 import { initPirateCasino } from "./pirate-casino.js?v=0.541";
-import { initDragonLair } from "./dragon-lair.js?v=0.556";
+import { initDragonLair } from "./dragon-lair.js?v=0.557";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
@@ -30,8 +30,8 @@ import { startCornFarmFx, startFarmWindmillFx } from "./corn-farm-fx.js?v=0.551"
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
-import { initModel3dLayer } from "./model-3d-layer.js?v=0.556";
-import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
+import { initModel3dLayer } from "./model-3d-layer.js?v=0.557";
+import { initBiomeSpawn } from "./biome-spawn.js?v=0.557";
 import { initSteamTrainEvent } from "./steam-train.js?v=0.553";
 import { initMainStationEvent } from "./main-station-event.js?v=0.534";
 import { fetchTileDensity, stationCandidates, perpFromRailM } from "./station-foothold.js?v=0.532";
@@ -155,7 +155,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.551";
+} from "./territory-engine.js?v=0.557";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 

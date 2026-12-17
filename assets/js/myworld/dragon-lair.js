@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { generateFloorPuzzleInstance, renderHardcorePuzzleModal } from "./dragon-puzzles.js?v=0.398";
-import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.556";
+import { createDungeon3dSprites, getDungeon3dKind, SPRITE_FOOT_FRAC, SPRITE_HEIGHT_FRAC } from "./dungeon-3d-sprites.js?v=0.557";
 
 // 📏 v0.542 몬스터 크기 정규화 (유저 캐릭터 = 1.0)
 const DL_PLAYER_VIS_H = 52;                                  // 유저 캐릭터 실제 키 (76px 이미지 × 캐릭터 비율 0.68)
