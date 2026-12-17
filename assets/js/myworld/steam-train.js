@@ -11,10 +11,10 @@ const OVERPASS_URLS = [
   "https://overpass.kumi.systems/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
-const RAIL_CACHE_PREFIX = "onetoria_rail_v2_";
+const RAIL_CACHE_PREFIX = "onetoria_rail_v3_";
 const RAIL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const RAIL_FAIL_RETRY_MS = 60 * 1000;
-const OVERPASS_TIMEOUT_MS = 6500;
+const RAIL_FAIL_RETRY_MS = 15 * 1000;
+const OVERPASS_TIMEOUT_MS = 9000;
 const TRAIN_CAR_OFFSETS_M = Object.freeze([0]); // v0.527: 기관차 단독 편성 (객차 연결 없음)
 
 // T12 바르칸 군주(HP 850,000 / ATK 10,500 / DEF 4,400) × 10배
@@ -490,17 +490,20 @@ export function initSteamTrainEvent(ctx) {
     if (!isIndoorActive?.() && state.player?.created && Number.isFinite(state.pos?.lat)) {
       const mainExpressActive = isMainStationExpressActive();
       const curKey = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM).key;
-      if (curKey !== activeTileKey && fetchingTile !== curKey) {
+      const cachedCur = railCache.get(curKey);
+      const retryFailed = Boolean(cachedCur && cachedCur.failed && Date.now() - cachedCur.ts >= RAIL_FAIL_RETRY_MS);
+      if ((curKey !== activeTileKey || retryFailed) && fetchingTile !== curKey) {
         activeTileKey = curKey;
         fetchingTile = curKey;
         const mySeq = ++fetchSeq;
-        clearRailVisuals();
+        if (!retryFailed) clearRailVisuals();
         updateHudPill();
         fetchTileRailways(curKey).then((data) => {
           if (mySeq !== fetchSeq) return;
           fetchingTile = null;
           if (activeTileKey !== curKey) return;
           if (data.tracks.length > 0) {
+            clearRailVisuals();
             renderTileRailways(data);
             // 철도 영지 첫 진입 시 3초 뒤 즉시 기차 출현 (이후 5분 정기 운행)
             nextSpawnAt = Date.now() + 3000;

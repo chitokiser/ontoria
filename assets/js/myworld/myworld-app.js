@@ -30,7 +30,7 @@ import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
 import { initModel3dLayer } from "./model-3d-layer.js?v=0.542";
 import { initBiomeSpawn } from "./biome-spawn.js?v=0.499";
-import { initSteamTrainEvent } from "./steam-train.js?v=0.534";
+import { initSteamTrainEvent } from "./steam-train.js?v=0.549";
 import { initMainStationEvent } from "./main-station-event.js?v=0.534";
 import { fetchTileDensity, stationCandidates, perpFromRailM } from "./station-foothold.js?v=0.532";
 import { openOpenmmoCharCreate, renderCharacterPanelHTML, renderBagHTML, bindBag, getPlayerPortraitUrl, getMapFrameUrl, getRiderFrameUrl, getAvatarStyle, getDragonRiderUrl, getItemIconUrl } from "./openmmo-ui.js?v=16";
@@ -153,7 +153,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.547";
+} from "./territory-engine.js?v=0.549";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -1145,27 +1145,32 @@ export function initMyWorld() {
         let pubStructs = [];
         let structFailed = false;
         for (let i = 0; i < structTileArr.length; i += 60) {
-          let structQuery = supabase
+          // v0.549: 거래소로 구매했거나 다른 기기에서 설치한 '내 소유(owner_id = state.userId)' 시설도 함께 불러와 누락 방지!
+          const { data: part, error: partErr } = await supabase
             .from("myworld_structures")
             .select("id, tile_key, owner_id, struct_type, lat, lng, level, hp, max_hp, plant_order, reserve_max_gp, reserve_remain_gp, miners, is_deleted")
             .in("tile_key", structTileArr.slice(i, i + 60))
             .eq("is_deleted", false)
             .limit(600);
-          if (state.authenticated && /^[0-9a-f-]{36}$/i.test(String(state.userId || ""))) {
-            structQuery = structQuery.neq("owner_id", state.userId);
-          }
-          const { data: part, error: partErr } = await structQuery;
           if (partErr || !Array.isArray(part)) { structFailed = true; break; }
           pubStructs = pubStructs.concat(part);
         }
         if (structFailed) pubStructs = null;
         if (Array.isArray(pubStructs)) {
-          // 기존 DB 동기화 타 유저 시설 갱신 (내 영지 안의 이전 영주 시설은 즉시 내 소유로 귀속!)
+          // 기존 DB 동기화 타 유저 시설 갱신 (내 영지 안의 이전 영주 시설 + 거래소 구매 내 소유 시설 모두 즉시 반영!)
           state.structures = state.structures.filter((s) => !s.fromDbRemote);
           const tilesToClaim = new Set();
           pubStructs.forEach((row) => {
             const inMyTerr = Boolean(state.territories[row.tile_key]?.ownerId === state.userId);
-            if (!state.structures.some((x) => x.id === row.id || x.dbId === row.id)) {
+            const isMineRow = row.owner_id === state.userId || inMyTerr;
+            const dup = state.structures.find((x) =>
+              x.id === row.id
+              || x.dbId === row.id
+              || (isMineRow && x.tileKey === row.tile_key && x.type === row.struct_type && Math.abs((x.lat || 0) - (row.lat || 0)) < 0.00004 && Math.abs((x.lng || 0) - (row.lng || 0)) < 0.00004)
+            );
+            if (dup) {
+              if (!dup.dbId) dup.dbId = row.id;
+            } else {
               const rLv = row.level || 1;
               let rHp = row.hp || 1200;
               let rMaxHp = row.max_hp || 1200;
@@ -1181,7 +1186,7 @@ export function initMyWorld() {
                 id: row.id,
                 dbId: row.id,
                 tileKey: row.tile_key,
-                ownerId: inMyTerr ? state.userId : row.owner_id,
+                ownerId: isMineRow ? state.userId : row.owner_id,
                 type: row.struct_type,
                 lat: row.lat,
                 lng: row.lng,
@@ -1192,7 +1197,7 @@ export function initMyWorld() {
                 reserveMaxGp: row.reserve_max_gp,
                 reserveRemainGp: row.reserve_remain_gp,
                 miners: row.miners || 1,
-                fromDbRemote: !inMyTerr
+                fromDbRemote: !isMineRow
               });
             }
             if (inMyTerr && row.owner_id !== state.userId) {
