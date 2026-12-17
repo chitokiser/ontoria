@@ -306,7 +306,7 @@ export function initSteamTrainEvent(ctx) {
         html: `<div class="st-station-pin"><b>${st.name}</b><small>10초 정차</small></div>`,
         iconSize: [110, 32], iconAnchor: [55, 16]
       });
-      stationMarkers.push(L.marker([st.lat, st.lng], { icon, interactive: false, zIndexOffset: 420 }).addTo(map));
+      stationMarkers.push(L.marker([st.lat, st.lng], { icon, interactive: false, zIndexOffset: -600 }).addTo(map)); // v0.553: 캐릭터·몬스터 뒤로
     }
   }
 
@@ -570,6 +570,8 @@ export function initSteamTrainEvent(ctx) {
                 rot.style.transform = `rotate(${pt.angleDeg.toFixed(1)}deg)${flipY}`;
               }
               if (el) el.classList.toggle("is-stopped", stopped);
+              // v0.553: 거래소 광장 같은 대형 오브젝트 그림 안으로 들어가면 기차 숨김
+              if (el) el.classList.toggle("st-occluded", !!window.__mwIsOccluded?.(pt.lat, pt.lng));
 
               // 근접 사운드 (280m 이내 거리 비례 칙칙폭폭)
               const dPlayer = distMeters(state.pos.lat, state.pos.lng, pt.lat, pt.lng);

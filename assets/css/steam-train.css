@@ -2,6 +2,8 @@
    중세 복고풍 증기 기관차 정기 이벤트 (steam-train.css · v0.363)
    ========================================================================== */
 
+.st-train-wrap { transition: opacity 0.35s ease; }
+.st-train-wrap.st-occluded { opacity: 0 !important; pointer-events: none !important; } /* v0.553: 오브젝트 안에서는 숨김 */
 .st-train-wrap,
 .st-station-wrap {
   background: transparent !important;
@@ -108,6 +110,7 @@
   font-family: Georgia, 'Noto Serif KR', 'Times New Roman', serif;
   white-space: nowrap;
   line-height: 1.1;
+  opacity: 0.88; /* v0.553: 지도에 녹아들게 */
 }
 .st-station-pin b { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
 .st-station-pin small {

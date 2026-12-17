@@ -46,6 +46,27 @@ export const PLAZA_HALLS = {
   }
 };
 
+// 광장 그림 바닥 외곽(그림 비율 좌표) — 기차 등이 이 안으로 들어오면 숨김 (v0.553)
+const PLAZA_FOOTPRINT = [[0.823,0.035],[0.752,0.037],[0.747,0.060],[0.692,0.041],[0.538,0.106],[0.441,0.114],[0.376,0.000],[0.358,0.161],[0.137,0.209],[0.111,0.262],[0.057,0.255],[0.051,0.281],[0.000,0.292],[0.000,0.336],[0.312,0.999],[0.376,0.999],[0.514,0.949],[0.515,0.922],[0.740,0.864],[0.791,0.879],[0.999,0.830],[0.978,0.764],[0.999,0.663],[0.960,0.642],[0.949,0.493],[0.893,0.370],[0.908,0.300]];
+export function isInTradePlaza(lat, lng) {
+  const T = TRADE_PLAZA;
+  if (!(lat <= T.nw[0] && lat >= T.se[0] && lng >= T.nw[1] && lng <= T.se[1])) return false;
+  const x = (lng - T.nw[1]) / (T.se[1] - T.nw[1]), y = (T.nw[0] - lat) / (T.nw[0] - T.se[0]);
+  let c = false;
+  for (let i = 0, j = PLAZA_FOOTPRINT.length - 1; i < PLAZA_FOOTPRINT.length; j = i++) {
+    const [xi, yi] = PLAZA_FOOTPRINT[i], [xj, yj] = PLAZA_FOOTPRINT[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+// 🧱 공용 가림 판정: 대형 오브젝트 그림 안에 있는 이동체(기차 등)를 숨길 때 사용
+export function registerMapOccluder(fn) {
+  const w = window;
+  if (!Array.isArray(w.__mwOccluders)) w.__mwOccluders = [];
+  if (!w.__mwOccluders.includes(fn)) w.__mwOccluders.push(fn);
+  if (!w.__mwIsOccluded) w.__mwIsOccluded = (lat, lng) => { try { return w.__mwOccluders.some((f) => f(lat, lng)); } catch (_) { return false; } };
+}
+
 export function getTradePlazaWarpPoint() {
   return { lat: TRADE_PLAZA.warp[0], lng: TRADE_PLAZA.warp[1] };
 }
@@ -146,6 +167,7 @@ const rgbOf = (h) => h.glowRgb;
 export function initTradePlaza({ map, L, openMarketModal, showBanner } = {}) {
   if (!map || !L) return null;
   injectStyle();
+  registerMapOccluder(isInTradePlaza);
   const T = TRADE_PLAZA;
   let marker = null;
 

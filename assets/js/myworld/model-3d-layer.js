@@ -3079,6 +3079,8 @@ export function initModel3dLayer(ctx) {
             ent.holder.visible = false;
             continue;
           }
+          // v0.553: 거래소 광장 등 대형 오브젝트 그림 안에 들어간 차량은 숨김 (차량별로 하나씩 사라짐)
+          if (window.__mwIsOccluded?.(car.lat, car.lng)) { ent.holder.visible = false; continue; }
           ent.holder.visible = true;
           anyVisible = true;
 
