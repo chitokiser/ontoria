@@ -17551,6 +17551,135 @@ export function initMyWorld() {
   document.querySelector(".hud-tl")?.addEventListener("click", () => focusMyCharacter());
 
   $("gpsBtn").onclick = () => syncRealGPS(true);
+
+  // 🧭 지도 좌표 이동 (v0.543 · 모든 유저 지도 시점 이동 / 일반 유저는 조건 미달 시 캐릭터 이동 차단, 관리자는 즉시 워프 가능)
+  let coordJumpMarker = null;
+  let coordJumpTimer = null;
+  function parseLatLngInput(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]+\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!m) return null;
+    const lat = Number(m[1]);
+    const lng = Number(m[2]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (lat < -85 || lat > 85 || lng < -180 || lng > 180) return null;
+    return { lat, lng };
+  }
+  function clearCoordJumpMarker() {
+    if (coordJumpTimer) { clearTimeout(coordJumpTimer); coordJumpTimer = null; }
+    if (coordJumpMarker) {
+      try { map.removeLayer(coordJumpMarker); } catch (_) {}
+      coordJumpMarker = null;
+    }
+  }
+  function showCoordJumpMarker(lat, lng) {
+    clearCoordJumpMarker();
+    const label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    coordJumpMarker = L.marker([lat, lng], {
+      zIndexOffset: 900,
+      icon: L.divIcon({
+        className: "",
+        html: `<div style="transform:translate(-50%,-100%);display:inline-flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;" title="클릭하면 핀 제거">
+          <div style="padding:4px 9px;border-radius:999px;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#e0f2fe;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.55);font-family:'JetBrains Mono',monospace;">📍 ${label}</div>
+          <div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #38bdf8;margin-top:-1px;"></div>
+        </div>`,
+        iconSize: [0, 0]
+      })
+    }).addTo(map);
+    coordJumpMarker.on("click", () => clearCoordJumpMarker());
+    coordJumpTimer = setTimeout(clearCoordJumpMarker, 30000);
+  }
+  function jumpMapToCoords(lat, lng, wantMoveChar = false) {
+    const targetTile = latLngToTile(lat, lng, TILE_ZOOM);
+    const curTile = latLngToTile(state.pos.lat, state.pos.lng, TILE_ZOOM);
+    try { map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true }); } catch (_) {}
+    showCoordJumpMarker(lat, lng);
+    try { spawnBurst(lat, lng, "#38bdf8", 90); } catch (_) {}
+    try { SFX.click(); } catch (_) {}
+
+    if (!wantMoveChar) {
+      showBanner(`🧭 좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)}) 지도로 이동했습니다! (캐릭터 위치 유지 · 좌상단 프로필 클릭 시 복귀)`, 5000, "ok");
+      return;
+    }
+    if (state.isAdmin) {
+      adminInstantWarpTo(lat, lng, `좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+      return;
+    }
+    const allowed = canMoveToTile(
+      targetTile.key,
+      state.territories,
+      state.userId,
+      state.gps.tileKey,
+      curTile.key,
+      false,
+      state.guildAllyIds,
+      getActiveRaidTileKey(),
+      getActiveGuildSiegeRallyTileKey()
+    );
+    if (!allowed) {
+      notifyError(`⛔ 이동 조건(내 영지·인접·길드 동맹·실제 GPS 위치)에 맞지 않아 캐릭터를 이동할 수 없습니다. 지도에서 장소만 확인할 수 있습니다.`);
+      return;
+    }
+    const isSailingNow = Boolean(oceanVoyageApi?.isSailing?.());
+    if (!isSailingNow && map3dCtrl?.isPointOnWater?.(lat, lng) === true) {
+      notifyError("🌊 바다 위 좌표는 범선 탑승 상태에서만 캐릭터가 이동할 수 있습니다. 지도에서 장소만 확인해 주세요.");
+      return;
+    }
+    state.pos.targetLat = lat;
+    state.pos.targetLng = lng;
+    state.pendingTarget = null;
+    showBanner(`🚶 이동 조건 충족! 좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)}) 방향으로 캐릭터 이동을 시작합니다.`, 4200, "ok");
+  }
+  const openCoordJumpModal = () => {
+    closeRightToolTrays();
+    const modal = $("coordJumpModal");
+    const inp = $("coordJumpInput");
+    const hint = $("coordJumpCurrentHint");
+    const mvBtn = $("coordJumpMoveBtn");
+    if (!modal || !inp) return;
+    const c = map.getCenter();
+    if (hint) {
+      hint.innerHTML = `현재 지도 중앙: <code style="color:#7dd3fc;">${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}</code> · 내 캐릭터: <code style="color:#fde047;">${Number(state.pos.lat || 0).toFixed(4)}, ${Number(state.pos.lng || 0).toFixed(4)}</code>`;
+    }
+    if (mvBtn) {
+      mvBtn.textContent = state.isAdmin ? "⚡ 즉시 워프 (ADMIN)" : "🚶 캐릭터 이동";
+    }
+    modal.classList.add("open");
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  };
+  const coordJumpBtn = $("coordJumpBtn");
+  if (coordJumpBtn) coordJumpBtn.onclick = openCoordJumpModal;
+  const closeCoordJumpBtn = $("closeCoordJumpBtn");
+  if (closeCoordJumpBtn) closeCoordJumpBtn.onclick = () => $("coordJumpModal")?.classList.remove("open");
+  const runCoordJump = (wantMoveChar) => {
+    const inp = $("coordJumpInput");
+    const parsed = parseLatLngInput(inp?.value || "");
+    if (!parsed) {
+      notifyError("올바른 좌표를 입력해 주세요! (예: 42.0667, -93.4000 · 위도 -85~85, 경도 -180~180)");
+      return;
+    }
+    $("coordJumpModal")?.classList.remove("open");
+    jumpMapToCoords(parsed.lat, parsed.lng, wantMoveChar);
+  };
+  const coordJumpViewBtn = $("coordJumpViewBtn");
+  if (coordJumpViewBtn) coordJumpViewBtn.onclick = () => runCoordJump(false);
+  const coordJumpMoveBtn = $("coordJumpMoveBtn");
+  if (coordJumpMoveBtn) coordJumpMoveBtn.onclick = () => runCoordJump(true);
+  const coordJumpBackBtn = $("coordJumpBackBtn");
+  if (coordJumpBackBtn) coordJumpBackBtn.onclick = () => {
+    $("coordJumpModal")?.classList.remove("open");
+    clearCoordJumpMarker();
+    focusMyCharacter();
+  };
+  const coordJumpInput = $("coordJumpInput");
+  if (coordJumpInput) {
+    coordJumpInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        runCoordJump(false);
+      }
+    });
+  }
   const renderSoundBtnIcon = () => {
     const sb = $("soundBtn");
     if (!sb) return;

@@ -1888,7 +1888,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.542</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.543</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2073,6 +2073,10 @@
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-cyan" id="gpsBtn" type="button" title="실제 GPS 위치 동기화 (2배 버프)" aria-label="GPS"><span class="mw-ic-host" data-hud-icon="gps"></span></button>
             <span class="tool-tray-lbl">GPS</span>
+          </div>
+          <div class="tool-tray-item">
+            <button class="round-btn btn-accent-gold" id="coordJumpBtn" type="button" title="위도, 경도 좌표로 지도 이동 (예: 42.0667, -93.4000)" aria-label="좌표이동" style="font-size:18px;">🧭</button>
+            <span class="tool-tray-lbl">좌표이동</span>
           </div>
           <div class="tool-tray-item">
             <button class="round-btn btn-accent-cyan" id="map3dBtn" type="button" title="OpenFreeMap 3D 건물·도로 게임 맵 전환 (무료)" aria-label="3D맵"><span class="mw-ic-host" data-hud-icon="map3d"></span><span class="slot-badge blue" style="display:none;font-size:9px;">3D</span></button>
@@ -2350,6 +2354,25 @@
     </div>
   </div>
 
+  <!-- Coord Jump Modal (v0.543 · 좌표 지도 보기 / 조건 충족 시 이동) -->
+  <div class="modal-bg" id="coordJumpModal">
+    <div class="modal-card" style="border-color:#38bdf8;max-width:420px;">
+      <h3 style="color:#7dd3fc;">🧭 지도 좌표 이동</h3>
+      <div class="info-box" style="font-size:12px;line-height:1.55;margin-bottom:10px;">
+        위도, 경도를 입력하면 해당 장소로 <strong>지도 시점</strong>을 이동해 확인할 수 있습니다.<br>
+        <span style="color:#94a3b8;">• 형식 예시: <code>42.0667, -93.4000</code> 또는 <code>37.5665 126.9780</code><br>• 일반 유저는 이동 조건(내 영지·인접·길드 동맹·GPS)에 맞지 않으면 캐릭터 이동이 제한됩니다.</span>
+      </div>
+      <div id="coordJumpCurrentHint" style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;"></div>
+      <input type="text" id="coordJumpInput" class="input-box" placeholder="예: 42.0667, -93.4000" autocomplete="off" style="margin-bottom:10px;font-family:'JetBrains Mono',monospace;" />
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <button class="m-btn gold" id="coordJumpViewBtn" type="button" style="flex:1;margin-top:0;">🗺️ 지도에서 보기</button>
+        <button class="m-btn" id="coordJumpMoveBtn" type="button" style="flex:1;margin-top:0;background:rgba(56,189,248,0.22);border:1px solid #38bdf8;color:#e0f2fe;">🚶 캐릭터 이동</button>
+      </div>
+      <button class="m-btn" id="coordJumpBackBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#a7f3d0;">📍 내 캐릭터 위치로 돌아가기</button>
+      <button class="m-btn ghost" id="closeCoordJumpBtn" type="button" style="margin-top:0;">닫기</button>
+    </div>
+  </div>
+
   <!-- Urgent Territory Under Attack / Conquered Alert Modal -->
   <div class="modal-bg" id="alertModal">
     <div class="modal-card" style="border-color:#ef4444;">
@@ -2445,7 +2468,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.542";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.543";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.479";
     initMyWorld();
