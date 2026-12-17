@@ -15559,6 +15559,8 @@ export function initMyWorld() {
 
       const sellOptions = [];
       myTiles.forEach((t) => {
+        // 👑 수도(본진) 영지는 관리자 포함 누구도 거래소 매물로 등록 불가 (실수 매각 원천 차단)
+        if (t.isCapital) return;
         const sc = state.structures.filter((s) => s.tileKey === t.tileKey && !s.isAiDefense).length;
         const cf = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "CORN_FARM").length;
         const or = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "OIL_RIG").length;
@@ -15566,7 +15568,7 @@ export function initMyWorld() {
         const cLng = t.castleLng ?? t.bounds?.centerLng ?? 0;
         sellOptions.push({
           val: `territory|${t.tileKey}`,
-          label: `${t.isCapital ? "👑 " : or > 0 ? "🛢️ " : "🏰 "}${t.cityName || t.tileKey} (시설 ${sc}개${or > 0 ? ` · 🛢️시추선 ${or}` : ""}${cf > 0 ? ` · 🌽농장 ${cf}` : ""})`,
+          label: `${or > 0 ? "🛢️ " : cf > 0 ? "🌽 " : "🏰 "}${t.cityName || t.tileKey} [${cLat.toFixed(2)}, ${cLng.toFixed(2)}] (시설 ${sc}개${or > 0 ? ` · 🛢️시추선 ${or}` : ""}${cf > 0 ? ` · 🌽농장 ${cf}` : ""})`,
           lat: cLat,
           lng: cLng,
           title: t.cityName || `영지 ${t.tileKey}`
@@ -15589,6 +15591,7 @@ export function initMyWorld() {
             ? `<div style="font-size:12px;color:#94a3b8;">등록 가능한 영지 또는 바다 개인섬이 없습니다.</div>`
             : `
               <select id="terrMktSelect" class="input-box" style="margin-bottom:6px;">
+                <option value="">-- 매각할 영지·섬을 직접 선택하세요 (수도 제외) --</option>
                 ${sellOptions.map((o) => `<option value="${escHtmlMarket(o.val)}">${escHtmlMarket(o.label)}</option>`).join("")}
               </select>
               <input type="text" id="terrMktTitle" class="input-box" placeholder="매물 이름 (선택 · 비우면 기본 이름 사용)" maxlength="40" style="margin-bottom:6px;" />
@@ -15696,12 +15699,15 @@ export function initMyWorld() {
         subBtn.onclick = async () => {
           if (!state.authenticated || !supabase) return notifyError("로그인 후 이용할 수 있습니다.");
           const selVal = $("terrMktSelect")?.value || "";
+          if (!selVal) return notifyError("매각할 영지 또는 바다 개인섬을 먼저 목록에서 선택해 주세요!");
           const [kind, key] = selVal.split("|");
           const opt = sellOptions.find((o) => o.val === selVal);
           const priceGp = Math.floor(Number($("terrMktPrice")?.value || 0));
           if (!Number.isFinite(priceGp) || priceGp < 100) return notifyError("판매 가격은 최소 100 골드 이상이어야 합니다.");
           const title = ($("terrMktTitle")?.value || "").trim() || opt?.title || "";
           const adMsg = ($("terrMktAd")?.value || "").trim();
+          const coordText = opt ? `${Number(opt.lat || 0).toFixed(4)}, ${Number(opt.lng || 0).toFixed(4)}` : "-";
+          if (!confirm(`아래 영지/섬을 거래소에 등록할까요?\n\n• 대상: ${opt?.label || title}\n• 타일/좌표: ${kind === "territory" ? key : "마이 아일랜드"} (${coordText})\n• 판매 가격: ${priceGp.toLocaleString()} 골드\n• 표시 제목: ${title}`)) return;
           subBtn.disabled = true;
           const { data, error } = await supabase.rpc("myworld_list_territory_for_sale", {
             p_asset_kind: kind,
