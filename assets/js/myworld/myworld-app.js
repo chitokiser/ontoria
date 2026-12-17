@@ -152,7 +152,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.544";
+} from "./territory-engine.js?v=0.545";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -2541,7 +2541,8 @@ export function initMyWorld() {
             abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
             oceanState: ensureOceanState(p),
             coastalFootholdClaimed: Boolean(p.coastalFootholdClaimed),
-            cornKg: Math.max(0, Math.floor(Number(p.cornKg || 0)))
+            cornKg: Math.max(0, Math.floor(Number(p.cornKg || 0))),
+            dubaiOilBbl: Math.max(0, Math.floor(Number(p.dubaiOilBbl || 0)))
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2622,7 +2623,8 @@ export function initMyWorld() {
         : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
       oceanState: (extra.oceanState && typeof extra.oceanState === "object") ? extra.oceanState : null,
       coastalFootholdClaimed: Boolean(extra.coastalFootholdClaimed),
-      cornKg: Math.max(0, Math.floor(Number(extra.cornKg || 0)))
+      cornKg: Math.max(0, Math.floor(Number(extra.cornKg || 0))),
+      dubaiOilBbl: Math.max(0, Math.floor(Number(extra.dubaiOilBbl || 0)))
     };
   }
 
@@ -3647,7 +3649,7 @@ export function initMyWorld() {
     // 2. 해당 타일의 육상 시설(무역항 제외)이 물 위라면 안전한 육지로 이동
     let movedStruct = false;
     state.structures.forEach((s) => {
-      if (s.tileKey !== tileKey || s.type === "HARBOR") return;
+      if (s.tileKey !== tileKey || s.type === "HARBOR" || s.type === "OIL_RIG") return;
       if (isPointInWater(paths, s.lat, s.lng, 55)) {
         const safe = findSafeLandPoint(b, paths, terr.castleLat ?? b.centerLat, terr.castleLng ?? b.centerLng, 65);
         s.lat = safe.lat + (Math.random() - 0.5) * 0.0005;
@@ -4514,6 +4516,14 @@ export function initMyWorld() {
         </div>
       `;
       size = [126, 134];
+    } else if (s.type === "OIL_RIG") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.oilRig}" style="width:132px;height:132px;max-width:none;max-height:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,0.72));" alt="두바이유 시추선" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#38bdf8;color:#e0f2fe;background:rgba(15,23,42,0.92);">🛢️ 두바이유 시추선 (1일 3~7만 배럴)</div>
+        </div>
+      `;
+      size = [142, 148];
     } else if (s.type === "STREETLIGHT") {
       html = `
         <div class="wm-marker" title="🏮 가로등 (야간 반경 10m 조명)">
@@ -4819,6 +4829,37 @@ export function initMyWorld() {
     }
   }
 
+  let oilHarvestBusy = false;
+  async function syncOilRigHarvest(manual = false) {
+    if (oilHarvestBusy || !state.authenticated || !supabase || !state.player?.created) return null;
+    oilHarvestBusy = true;
+    try {
+      const { data, error } = await supabase.rpc("myworld_oil_harvest");
+      if (error || !data?.ok) {
+        if (manual) notifyError(data?.error || error?.message || "두바이유 시추선 생산 정산에 실패했습니다.");
+        return null;
+      }
+      const harvested = Math.max(0, Math.floor(Number(data.harvestedBbl || 0)));
+      const totalOil = Math.max(0, Math.floor(Number(data.totalOilBbl || 0)));
+      state.player.dubaiOilBbl = totalOil;
+      saveLocal();
+      if (harvested > 0) {
+        SFX.enchantOk();
+        showBanner(`🛢️ 두바이유 시추선 자동 생산 수확! +${harvested.toLocaleString()} 배럴 (총 보유: ${totalOil.toLocaleString()} 배럴 · 추후 원자재 거래소 판매 가능)`, 6500, "ok");
+      } else if (manual) {
+        const remSec = Math.max(0, Number(data.nextReadyInSec || 0));
+        const h = Math.floor(remSec / 3600);
+        const m = Math.floor((remSec % 3600) / 60);
+        showBanner(`🛢️ 현재 보유 두바이유: ${totalOil.toLocaleString()} 배럴 · 다음 자동 생산까지 약 ${h}시간 ${m}분`, 4500, "ok");
+      }
+      return data;
+    } catch (_) {
+      return null;
+    } finally {
+      oilHarvestBusy = false;
+    }
+  }
+
   async function donateAtCathedral(s) {
     if (!state.player?.created) return;
     if (state.gpBalance < CATHEDRAL_DONATE_GOLD) {
@@ -5068,6 +5109,23 @@ export function initMyWorld() {
       if (s.ownerId === state.userId || (s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId)) {
         actionsHtml += `<button class="m-btn gold" id="harvestCornFarmBtn" type="button" style="margin-bottom:6px;">🌽 옥수수 자동 생산 정산 · 수확 확인</button>`;
       }
+    } else if (s.type === "OIL_RIG") {
+      const myOilBbl = Math.max(0, Math.floor(Number(state.player?.dubaiOilBbl || 0)));
+      const myRigs = state.structures.filter((x) => x.ownerId === state.userId && x.type === "OIL_RIG").length;
+      infoHtml = `
+        <div style="text-align:center;margin-bottom:8px;">
+          <img src="${ASSETS.oilRig}" alt="두바이유 시추선" style="width:130px;height:130px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.65));" />
+        </div>
+        <div>유종 · 생산량: <strong style="color:#7dd3fc;">두바이유 · 시추선 1개당 1일 30,000 ~ 70,000 배럴 랜덤 자동 생산</strong></div>
+        <div>내 보유 시추선: <strong style="color:#6ee7b7;">${myRigs}기</strong> · 내 보유 두바이유: <strong style="color:#fde047;">🛢️ ${myOilBbl.toLocaleString()} 배럴</strong></div>
+        <div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);font-size:11.5px;color:#bae6fd;">
+          🏪 생산된 두바이유는 추후 <strong>원자재 거래소(구축 예정)</strong>에서 골드를 받고 판매할 수 있습니다.<br>
+          🔒 신규 설치는 관리자 전용이며, 영지 거래소 매매 시 소유권이 구매자에게 함께 이전됩니다.
+        </div>
+      `;
+      if (s.ownerId === state.userId || (s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId)) {
+        actionsHtml += `<button class="m-btn gold" id="harvestOilRigBtn" type="button" style="margin-bottom:6px;">🛢️ 두바이유 자동 생산 정산 · 수확 확인</button>`;
+      }
     } else {
       infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} 골드/분</strong></div>`;
     }
@@ -5090,6 +5148,14 @@ export function initMyWorld() {
       harvestCornFarmBtn.onclick = async () => {
         harvestCornFarmBtn.disabled = true;
         await syncCornFarmHarvest(true);
+        openStructureDetailModal(s);
+      };
+    }
+    const harvestOilRigBtn = $("harvestOilRigBtn");
+    if (harvestOilRigBtn) {
+      harvestOilRigBtn.onclick = async () => {
+        harvestOilRigBtn.disabled = true;
+        await syncOilRigHarvest(true);
         openStructureDetailModal(s);
       };
     }
@@ -13317,7 +13383,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, CORN_FARM: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, CORN_FARM: 0, OIL_RIG: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -13768,6 +13834,7 @@ export function initMyWorld() {
         const curCnt = counts[sp.type] || 0;
         const isTower = sp.type === "ARCHER" || sp.type === "CANNON";
         const isSeaTile = terr.terrainType === "SEA";
+        const blockedBySea = isSeaTile && !sp.seaAllowed;
         const disabledHarbor = sp.type === "HARBOR" && !isSeaAdjacentTerritory(terr, state.territories);
         const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
         const isMax = isTower ? (towerTotal >= MAX_TOWERS_PER_TILE) : (curCnt >= sp.maxPerTile);
@@ -13781,9 +13848,9 @@ export function initMyWorld() {
           <div class="gear-row">
             <div>
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
-              <small>${isSeaTile ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
+              <small>${blockedBySea ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || isSeaTile || disabledHarbor || disabledCapital) ? "disabled" : ""}>${priceLabel}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || blockedBySea || disabledHarbor || disabledCapital) ? "disabled" : ""}>${priceLabel}</button>
           </div>
         `;
       }).join("") + stadiumRowHtml;
@@ -13872,10 +13939,11 @@ export function initMyWorld() {
     const hasIsl = Boolean(myIslandApi?.hasIsland?.());
     const totalOwnedTerr = myTiles.length + (hasIsl ? 1 : 0);
     const myCornKg = Math.max(0, Math.floor(Number(state.player?.cornKg || 0)));
+    const myOilBbl = Math.max(0, Math.floor(Number(state.player?.dubaiOilBbl || 0)));
     const inc = calcIncomePerMinute(state, state.userId);
     $("empireSummary").innerHTML = `
       보유 영지: <strong style="color:#fde047;">${totalOwnedTerr}개${hasIsl ? " (🏝️섬 포함)" : ""}${state.isAdmin ? " (👑 무제한)" : ` / 최대 ${MAX_TERRITORIES_PER_USER}개`}</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
-      월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> · 🌽 보유 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong>
+      월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> · 🌽 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong> · 🛢️ 두바이유: <strong style="color:#7dd3fc;">${myOilBbl.toLocaleString()} 배럴</strong>
     `;
     const adminSectionHtml = state.isAdmin
       ? (() => {
@@ -13912,6 +13980,7 @@ export function initMyWorld() {
                 <button class="m-btn gold" id="adminWarpMapCenterBtn" type="button" style="flex:1;margin-top:0;">⚡ 지도 중앙 워프</button>
                 <button class="m-btn" id="adminCreateAtMapCenterBtn" type="button" style="flex:1;margin-top:0;background:rgba(16,185,129,0.25);border:1px solid #10b981;color:#6ee7b7;">🏗️ 지도 중앙 내 영지 생성(T1)</button>
               </div>
+              <button class="m-btn" id="adminCreateOilRigAtCenterBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(14,165,233,0.25);border:1px solid #38bdf8;color:#e0f2fe;font-weight:900;">🛢️ [ADMIN] 지도 중앙 바다에 두바이유 시추선 설치 (1일 3~7만 배럴)</button>
               <button class="m-btn" id="adminRestoreAiAtMapCenterBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#bae6fd;">♻️ 지도 중앙에 T1 AI 영지 복원 · 생성 (삭제된 육지 복구)</button>
               <button class="m-btn" id="adminGrantTestGoldBtn" type="button" style="margin-top:0;margin-bottom:6px;background:rgba(250,204,21,0.2);border:1px solid #facc15;color:#fef08a;">🪙 [ADMIN] 테스트용 +1,000만 골드 · 💎+5,000 마정석 지급</button>
               <div style="margin-bottom:6px;padding:7px 8px;border-radius:10px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.45);">
@@ -14310,6 +14379,71 @@ export function initMyWorld() {
         const c = map.getCenter();
         $("empireModal").classList.remove("open");
         await adminClaimTileAt(c.lat, c.lng);
+      };
+    }
+
+    const adminCreateOilRigBtn = $("adminCreateOilRigAtCenterBtn");
+    if (adminCreateOilRigBtn && state.isAdmin) {
+      adminCreateOilRigBtn.onclick = async () => {
+        const c = map.getCenter();
+        const t = latLngToTile(c.lat, c.lng, TILE_ZOOM);
+        const b = tileToBounds(t.x, t.y, TILE_ZOOM);
+        $("empireModal").classList.remove("open");
+
+        let terr = state.territories[b.key];
+        if (terr && terr.ownerId && terr.ownerId !== state.userId) {
+          return notifyError("이미 다른 영주가 소유한 영지입니다. 빈 바다로 지도 중앙을 이동해 주세요.");
+        }
+        if (!terr) {
+          terr = createTerritoryData(b, {
+            ownerId: null,
+            ownerName: "해상 유전",
+            terrainType: "SEA",
+            tier: 1,
+            ownedCount: getOwnedTerritoryCount(state.territories, state.userId)
+          });
+          terr.castleLat = c.lat;
+          terr.castleLng = c.lng;
+          state.territories[b.key] = terr;
+        }
+        if (terr.ownerId !== state.userId) {
+          const res = applyConquest(state, b.key, state.userId, state.player?.charName || "영주");
+          if (!res) return notifyError("해상 유전 영지 생성에 실패했습니다.");
+          terr.terrainType = "SEA";
+          terr.cityName = terr.cityName || "🛢️ 두바이유 해상 유전";
+          terr.castleLat = c.lat;
+          terr.castleLng = c.lng;
+          if (state.authenticated && supabase) {
+            try {
+              await supabase.rpc("myworld_conquer_territory", {
+                p_tile_key: b.key,
+                p_x: terr.x,
+                p_y: terr.y,
+                p_terrain: "SEA",
+                p_center_lat: c.lat,
+                p_center_lng: c.lng,
+                p_flag_preset: state.player?.flagPreset || "🚩",
+                p_flag_image: state.player?.flagImage || null,
+                p_owner_name: state.player?.charName || null
+              });
+              await supabase.rpc("myworld_set_city_name", { p_tile_key: b.key, p_city_name: terr.cityName });
+            } catch (_) {}
+          }
+        }
+        const rigRes = buildStructureOnTile(state, b.key, "OIL_RIG", c.lat, c.lng, state.userId);
+        if (!rigRes.ok) return notifyError(rigRes.error || "시추선 설치에 실패했습니다.");
+        if (rigRes.structure && state.authenticated && supabase) {
+          await syncStructureStateToDb(rigRes.structure);
+        }
+        renderTerritoryTile(b.key);
+        renderAllStructures();
+        updateHUD();
+        saveLocal();
+        SFX.conquer();
+        SFX.enchantOk();
+        spawnBurst(c.lat, c.lng, "#38bdf8", 160);
+        launchEnchantFireworks("🛢️ 두바이유 해상 시추선 설치 완료!!");
+        showBanner(`🛢️ [ADMIN] 바다 좌표 (${c.lat.toFixed(4)}, ${c.lng.toFixed(4)})에 두바이유 시추선을 설치했습니다! (1일 3~7만 배럴 · 거래소 매매 가능)`, 6500, "ok");
       };
     }
 
@@ -15295,6 +15429,7 @@ export function initMyWorld() {
     badges.push(`🏰 Lv.${sum.castleLevel || 1}`);
     const st = (sum.structures && typeof sum.structures === "object") ? sum.structures : {};
     const labelMap = {
+      OIL_RIG: "🛢️시추선",
       CORN_FARM: "🌽옥수수농장",
       HARBOR: "⚓항구",
       TREE: "🌳돈나무",
@@ -15321,6 +15456,7 @@ export function initMyWorld() {
       const myIsl = myIslandApi?.getIsland?.() || null;
       const totalOwned = myTiles.length + (myIsl ? 1 : 0);
       const myCornKg = Math.max(0, Math.floor(Number(p?.cornKg || 0)));
+      const myOilBbl = Math.max(0, Math.floor(Number(p?.dubaiOilBbl || 0)));
       const limitTag = state.isAdmin
         ? `보유 영지·섬: <strong>${totalOwned}개</strong> (👑 관리자 무제한)`
         : `보유 영지·섬: <strong style="color:${totalOwned >= MAX_TERRITORIES_PER_USER ? "#fca5a5" : "#fde047"};">${totalOwned} / ${MAX_TERRITORIES_PER_USER}개</strong> (마이 아일랜드 포함)`;
@@ -15328,17 +15464,20 @@ export function initMyWorld() {
       const topHtml = `
         <div class="info-box" style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>🏝️ <strong>영지 · 바다 개인섬 거래소</strong> (설치 시설 일괄 이전 · 구매 즉시 워프)</span>
+            <span>🏝️ <strong>영지 · 바다 개인섬 · 시추선 거래소</strong> (설치 시설 일괄 이전 · 구매 즉시 워프)</span>
             <button class="m-mini" id="refreshTerrMktBtn" type="button">🔄 새로고침</button>
           </div>
           <div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">${limitTag}</div>
         </div>
         <div class="info-box" style="margin-bottom:10px;border-color:rgba(250,204,21,0.45);background:rgba(250,204,21,0.08);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div style="font-size:12px;">
-            🌽 내 보유 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong><br>
-            <small style="color:#cbd5e1;">농산물 거래소 구축 예정 — 추후 골드로 판매 가능 (농장 1개당 1일 500~1,000kg 자동 생산)</small>
+          <div style="font-size:12px;line-height:1.5;">
+            🌽 보유 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong> · 🛢️ 보유 두바이유: <strong style="color:#7dd3fc;">${myOilBbl.toLocaleString()} 배럴</strong><br>
+            <small style="color:#cbd5e1;">원자재·농산물 거래소 구축 예정 — 추후 골드로 판매 가능</small>
           </div>
-          <button class="m-mini" id="terrMktCornHarvestBtn" type="button" style="border-color:#facc15;color:#fef08a;">🌽 수확 확인</button>
+          <div style="display:flex;gap:5px;">
+            <button class="m-mini" id="terrMktCornHarvestBtn" type="button" style="border-color:#facc15;color:#fef08a;">🌽 수확</button>
+            <button class="m-mini" id="terrMktOilHarvestBtn" type="button" style="border-color:#38bdf8;color:#bae6fd;">🛢️ 수확</button>
+          </div>
         </div>
       `;
 
@@ -15382,11 +15521,12 @@ export function initMyWorld() {
       myTiles.forEach((t) => {
         const sc = state.structures.filter((s) => s.tileKey === t.tileKey && !s.isAiDefense).length;
         const cf = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "CORN_FARM").length;
+        const or = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "OIL_RIG").length;
         const cLat = t.castleLat ?? t.bounds?.centerLat ?? 0;
         const cLng = t.castleLng ?? t.bounds?.centerLng ?? 0;
         sellOptions.push({
           val: `territory|${t.tileKey}`,
-          label: `${t.isCapital ? "👑 " : "🏰 "}${t.cityName || t.tileKey} (시설 ${sc}개${cf > 0 ? ` · 🌽농장 ${cf}` : ""})`,
+          label: `${t.isCapital ? "👑 " : or > 0 ? "🛢️ " : "🏰 "}${t.cityName || t.tileKey} (시설 ${sc}개${or > 0 ? ` · 🛢️시추선 ${or}` : ""}${cf > 0 ? ` · 🌽농장 ${cf}` : ""})`,
           lat: cLat,
           lng: cLng,
           title: t.cityName || `영지 ${t.tileKey}`
@@ -15426,6 +15566,8 @@ export function initMyWorld() {
 
       const cornBtn = $("terrMktCornHarvestBtn");
       if (cornBtn) cornBtn.onclick = async () => { await syncCornFarmHarvest(true); renderMarketModalBody(); };
+      const oilBtn = $("terrMktOilHarvestBtn");
+      if (oilBtn) oilBtn.onclick = async () => { await syncOilRigHarvest(true); renderMarketModalBody(); };
 
       body.querySelectorAll("[data-tm-view]").forEach((btn) => {
         btn.onclick = () => {
@@ -18533,6 +18675,7 @@ export function initMyWorld() {
       setTimeout(() => checkCoastalFootholdOffer(), 1800);
     }
     setTimeout(() => syncCornFarmHarvest(false), 3200);
+    setTimeout(() => syncOilRigHarvest(false), 3800);
     setTimeout(() => announceRetentionOnLogin(), 4200);
     setTimeout(() => {
       try { normalizeMyStructures(); } catch (e) { console.warn("structure normalize failed", e); }
