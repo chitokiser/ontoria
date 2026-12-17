@@ -16,6 +16,7 @@ import { initCombatFx, fxDamageNumber, fxImpact, fxKnockback, fxLunge, fxPlayerH
 import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castle-upgrade-fx.js?v=0.485";
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.542";
+import { initTradePlaza, getTradePlazaWarpPoint, TRADE_PLAZA } from "./trade-plaza.js?v=0.552";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.540";
 import { initPirateCasino } from "./pirate-casino.js?v=0.541";
 import { initDragonLair } from "./dragon-lair.js?v=0.542";
@@ -8058,6 +8059,9 @@ export function initMyWorld() {
   // ❄️ Frozen Abyss (프리즌 어비스) 독립 실내 던전 모드 (mode: "tower_interior" · v0.368 필드 완전 동기화)
   // 🏴‍☠️ 제주도 ↔ 대마도 사이 해골 보물섬 랜드마크 (v0.509)
   try { initTreasureIsle({ map, L, showBanner, distMeters, state }); } catch (e) { console.warn("[treasure-isle] init failed:", e); }
+  // 🏛️ 리스본 코메르시우 거래소 광장 (v0.552)
+  var tradePlazaApi = null;
+  try { tradePlazaApi = initTradePlaza({ map, L, openMarketModal: (tab) => openMarketModal(tab), showBanner }); } catch (e) { console.warn("[trade-plaza] init failed:", e); }
   // 📢 업데이트 공지 (v0.516): 접속 후 1회 (공지 ID별 localStorage)
   const UPDATE_NOTICE_ID = "mw_notice_20261215_goldcap";
   function showUpdateNoticeOnce() {
@@ -8288,6 +8292,32 @@ export function initMyWorld() {
     try { SFX?.warp?.(); } catch (_) {}
     saveLocal?.();
     showBanner(`🏴‍☠️ [${TREASURE_ISLE.name}] 난파선 해변에 상륙했습니다! (섬 밖 바다는 범선으로만 항해 가능)`, 5200, "ok");
+  }
+  // 🏛️ 이벤트 > 거래소 → 리스본 코메르시우 거래소 광장 워프 (v0.552)
+  function warpToTradePlaza() {
+    if (!state.player?.created) { showBanner("캐릭터 생성 후 워프할 수 있습니다."); return; }
+    if (state.isDead || Number(state.player?.hp || 0) <= 0) { notifyError("사망 상태에서는 워프할 수 없습니다. 먼저 부활하세요!"); return; }
+    if (frozenAbyssApi?.isActive?.() || dragonLairApi?.isActive?.()) { notifyError("던전 안에서는 거래소 광장으로 워프할 수 없습니다. 먼저 던전에서 나오세요!"); return; }
+    const pt = getTradePlazaWarpPoint();
+    try { oceanVoyageApi?.anchorShipBeforeWarp?.(false); } catch (_) {}
+    state.player.sailing = false;
+    state.pos.lat = pt.lat;
+    state.pos.lng = pt.lng;
+    state.pos.depth = "land";
+    state.pos.depthLat = pt.lat;
+    state.pos.depthLng = pt.lng;
+    state.pos.targetLat = null;
+    state.pos.targetLng = null;
+    state.pendingTarget = null;
+    ensurePlayerMarker();
+    playerMarker?.setLatLng?.([pt.lat, pt.lng]);
+    if (playerMarker) playerMarker.setIcon(buildPlayerIcon());
+    ensureSurroundingTerritories(pt.lat, pt.lng);
+    const z = window.innerWidth >= 700 ? 18 : 17;
+    try { map.setView(TRADE_PLAZA.statue, z, { animate: true }); } catch (_) {}
+    try { SFX?.warp?.(); } catch (_) {}
+    saveLocal?.();
+    showBanner(`🏛️ [${TRADE_PLAZA.name}] 도착! 건물을 눌러 장비물품거래소 · 영지·섬매매거래소에 입장하세요.`, 5200, "ok");
   }
   // 🌋 Dragon's Lair & Flame Forge (브로모 화산 12F 방탈출 화염 던전 · v0.388)
   var dragonLairApi = null;
@@ -18086,7 +18116,11 @@ export function initMyWorld() {
 
   $("openGuideBtn").onclick = () => $("guideModal").classList.add("open");
   $("closeGuideBtn").onclick = () => $("guideModal").classList.remove("open");
-  $("openMarketBtn").onclick = () => openMarketModal("browse");
+  $("openMarketBtn").onclick = () => {
+    document.querySelectorAll(".tool-tray.open").forEach((t) => t.classList.remove("open"));
+    document.querySelectorAll(".tool-group-btn.group-open").forEach((b) => b.classList.remove("group-open"));
+    warpToTradePlaza();
+  };
   $("closeMarketBtn").onclick = () => $("marketModal").classList.remove("open");
   $("marketTabs")?.querySelectorAll("[data-mkt]").forEach((btn) => {
     btn.onclick = () => openMarketModal(btn.dataset.mkt);
