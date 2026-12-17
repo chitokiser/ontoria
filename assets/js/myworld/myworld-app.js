@@ -17,6 +17,7 @@ import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castl
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.542";
 import { initTradePlaza, getTradePlazaWarpPoint, TRADE_PLAZA } from "./trade-plaza.js?v=0.553";
+import { initCityForms } from "./city-forms.js?v=0.554";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.540";
 import { initPirateCasino } from "./pirate-casino.js?v=0.541";
 import { initDragonLair } from "./dragon-lair.js?v=0.542";
@@ -589,6 +590,18 @@ export function initMyWorld() {
   });
   const playerSteerMemo = {};
   try { window.__bldg = bldg; } catch (_) {}
+  // 🏙️ 도시형 영지(실제 건물 = 본진·방어탑) / 개척형 영지 판정 · 시설 공터 표시 (v0.554 · 화면 표시만)
+  var cityFormsApi = null;
+  try {
+    cityFormsApi = initCityForms({
+      map, L,
+      onTileReady: () => {
+        try { Object.keys(state.territories).forEach((k) => { if (tileLayers.has(k)) renderTerritoryTile(k); }); } catch (e) { console.warn("[city-forms] territory refresh", e); }
+        try { renderAllStructures(); } catch (e) { console.warn("[city-forms] structure refresh", e); }
+      }
+    });
+    window.__cityForms = cityFormsApi;
+  } catch (e) { console.warn("[city-forms] init failed", e); }
 
   // 수로 데이터 공유 캐시 (Supabase myworld_tile_water) — Overpass 의존 감소 · 적용자: Claude (v0.141)
   if (isConfigured && supabase) {
@@ -3890,6 +3903,13 @@ export function initMyWorld() {
       });
     }
 
+    // 🏙️ v0.554: 건물이 있는 영지는 성 그림 대신 실제 건물(본진·방어탑)을 영주 색으로 칠함 (표시만)
+    try {
+      if (castleMarker && cityFormsApi) {
+        const cfRole = isMine ? (terr.isCapital ? "capital" : "mine") : isGuildAlly ? "ally" : isRival ? "rival" : "ai";
+        islandLayers.push(...cityFormsApi.decorateTerritory({ tileKey, bounds: b, castleLat, castleLng, castleMarker, role: cfRole }));
+      }
+    } catch (e) { console.warn("[city-forms] decorate", e); }
     tileLayers.set(tileKey, { rect, castleMarker, islandLayers });
   }
 
@@ -4667,7 +4687,7 @@ export function initMyWorld() {
       ? [s.lat + (104 / 111320) * 0.96, s.lng]
       : s.type === "OIL_RIG"
         ? [s.lat + (105 / 111320) * 0.96, s.lng]
-        : [s.lat, s.lng];
+        : ((!isAllyCombatUnit(s.type) && !["CATHEDRAL", "CORN_FARM"].includes(s.type) && cityFormsApi?.displayPos?.(s.lat, s.lng)) || [s.lat, s.lng]); // v0.554: 건물·물·길 위면 가까운 공터에 표시
     if (existing) {
       existing.marker.setIcon(icon);
       existing.marker.setLatLng(markerPos);
