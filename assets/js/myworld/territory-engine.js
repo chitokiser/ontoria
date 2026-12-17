@@ -61,7 +61,7 @@ export const ASSETS = {
   archerTower: `${IMG_ROOT}towers/tower.png`,
   cannonTower: `${IMG_ROOT}towers/tower2.png`,
   harbor: `${IMG_ROOT}worldmap/shops/dock.png?v=0.505`,
-  cornFarm: `${IMG_ROOT}worldmap/shops/corn_farm.png?v=0.544`,
+  cornFarm: `${IMG_ROOT}worldmap/shops/corn_farm.png?v=0.546`,
   oilRig: `${IMG_ROOT}worldmap/shops/oil_rig.png?v=0.545`,
   ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
   horseReins: `${IMG_ROOT}worldmap/mounts/horse_reins.png`,

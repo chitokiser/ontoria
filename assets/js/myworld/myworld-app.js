@@ -24,6 +24,7 @@ import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, get
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
 import { initMyIsland } from "./my-island.js?v=0.544";
+import { startCornFarmFx } from "./corn-farm-fx.js?v=0.546";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -152,7 +153,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.545";
+} from "./territory-engine.js?v=0.546";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -4509,13 +4510,19 @@ export function initMyWorld() {
       `;
       size = [68, 76];
     } else if (s.type === "CORN_FARM") {
+      startCornFarmFx();
+      const cfSeed = Math.abs(String(s.id || "1").split("").reduce((a, c) => ((a * 31) + c.charCodeAt(0)) | 0, 7)) % 997 + 1;
+      const cfPx = 186;
       html = `
         <div class="wm-marker">
-          <img class="struct-img" src="${ASSETS.cornFarm}" style="width:118px;height:118px;max-width:none;max-height:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.65));" alt="옥수수 농장" />
+          <div style="position:relative;width:${cfPx}px;height:${cfPx}px;display:flex;align-items:center;justify-content:center;">
+            <img class="struct-img" src="${ASSETS.cornFarm}" style="width:${cfPx}px;height:${cfPx}px;max-width:none;max-height:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,0.62));" alt="옥수수 농장" />
+            <canvas class="cf-fx-canvas" data-seed="${cfSeed}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+          </div>
           <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#facc15;color:#fef08a;">🌽 옥수수 농장 (1일 500~1,000kg)</div>
         </div>
       `;
-      size = [126, 134];
+      size = [cfPx + 10, cfPx + 22];
     } else if (s.type === "OIL_RIG") {
       html = `
         <div class="wm-marker">
