@@ -48,15 +48,14 @@
       <div style="font-size:2.4rem;">🎱⚡</div>
       <h2 style="font-size:1.2rem; margin:6px 0;">당구 파워 +50% 부스터</h2>
       <ul style="padding-left:18px; color:var(--text-secondary); font-size:0.86rem; line-height:1.7;">
-        <li>3D 당구장의 모든 샷 파워가 50% 증가합니다.</li>
+        <li>마이월드 망자의 보물섬 <strong class="text-gold">해적 당구장</strong>의 모든 샷 파워가 50% 증가합니다.</li>
         <li>영구 보유 · 계정당 1회 구매</li>
-        <li>연습, GP 보상 도전, <strong class="text-gold">대회</strong>에 모두 자동 적용됩니다.</li>
+        <li>해적 당구장(칩 판돈)에 자동 적용됩니다.</li>
         <li>파워 표시가 최대 150%까지 올라갑니다. 끄는 기능은 없습니다.</li>
       </ul>
       <p class="font-mono text-gold" style="font-size:1.3rem; font-weight:800; margin:12px 0;">500 ONUT</p>
       <button class="btn btn-gold" id="buyBtn" type="button" style="width:100%;">구매하기</button>
       <div class="form-feedback" id="feedback"></div>
-      <p style="margin-top:10px;"><a href="./games/billiards.html" class="text-gold">당구장으로 가기 →</a></p>
     </article>
 
     <article class="card card-gold" style="max-width:440px; margin-top:18px;">
@@ -80,7 +79,7 @@
     const ONUT_TOKEN = "0x35F5Bc9c759C4C81212260021f0a9D2A1096e07B";
     const ONUT_BURN = "0x33EC71284dc3735A891A960F2d311f58c29D646B";
     const PRODUCTS = [
-      { id: "billiards_power_50", name: "당구 파워 +50% 부스터", price: 500n, btn: "buyBtn", fb: "feedback", done: "당구장에서 바로 적용됩니다." },
+      { id: "billiards_power_50", name: "당구 파워 +50% 부스터", price: 500n, btn: "buyBtn", fb: "feedback", done: "마이월드 해적 당구장에서 바로 적용됩니다." },
       { id: "suika_item_x2", name: "수이카 아이템 부스터 X2", price: 200n, btn: "buySuikaBtn", fb: "suikaFeedback", done: "수이카 게임에서 바로 적용됩니다." }
     ];
 

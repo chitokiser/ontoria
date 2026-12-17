@@ -17,7 +17,7 @@ import { playCastleUpgradeCinematic, prefetchCastleUpgradeModels } from "./castl
 import { applyHudIcons, getHudIconSvg, getSkillIconMeta } from "./hud-icons.js?v=0.358";
 import { initFrozenAbyss } from "./frozen-abyss.js?v=0.538";
 import { initTreasureIsle, isTreasureIsleLand, getTreasureIsleWarpPoint, getTreasureIsleLights, getTreasureIsleCaveLatLng, TREASURE_ISLE } from "./treasure-isle.js?v=0.523";
-import { initPirateCasino } from "./pirate-casino.js?v=0.537";
+import { initPirateCasino } from "./pirate-casino.js?v=0.539";
 import { initDragonLair } from "./dragon-lair.js?v=0.492";
 import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWarehouseUsedSlots } from "./castle-warehouse.js?v=0.370";
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
@@ -7832,7 +7832,7 @@ export function initMyWorld() {
           <span style="color:#94a3b8;font-size:12px;">그동안 무역·진상품 수레 등 큰 보상이 다시 접속하면 줄어들던 문제가 해결되었습니다. (하루 기준: 태국/베트남 시간 자정)</span></div>` },
         { title: "🆕 새 콘텐츠", html: `<div style="line-height:1.7;font-size:13.5px;">
           • 🏴‍☠️ <b>해골섬 · 망자의 보물섬</b> — 제주도와 대마도 사이 (이벤트 메뉴 → 보물섬 워프)<br/>
-          • 🎰 <b>해적 카지노</b> — 해골 아래 검은 동굴 입장 · 환전상에게 칩 구매(1칩=100골드) · 3D 룰렛<br/>
+          • 🎰 <b>해적 카지노</b> — 해골 아래 검은 동굴 입장 · 환전상에게 칩 구매(1칩=10,000골드) · 3D 룰렛·바카라·해골 보드게임·해적 당구장<br/>
           • ⛵ <b>범선 외형 진화</b> — Lv.5 · 10 · 15 마다 새 3D 범선<br/>
           • 🐋 <b>새 대왕고래</b> · ❄️ <b>프리즌 어비스 난이도 상향(권장 Lv.40+) · 피격 경고·사망 원인 분석</b></div>`, confirmLabel: "확인" }
       ]

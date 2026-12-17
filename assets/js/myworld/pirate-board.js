@@ -4,8 +4,9 @@
 
 const SUITS = ["♠", "♥", "♦", "♣"];
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-const UNITS = [1, 5, 10, 50, 100, 500];
-const UNIT_COLORS = { 1: "#64748b", 5: "#dc2626", 10: "#2563eb", 50: "#16a34a", 100: "#111827", 500: "#7c3aed" };
+// v0.539: 1칩 = 10,000골드 — 단위 1칩이 예전 100칩과 같은 골드 가치
+const UNITS = [1, 2, 3, 5];
+const UNIT_COLORS = { 1: "#64748b", 2: "#dc2626", 3: "#2563eb", 5: "#7c3aed" };
 // 칸 정보 (서버 myworld_board_square 와 동일)
 const SPECIAL = {
   1: { k: "start", icon: "⚓", name: "출발" },
@@ -132,7 +133,7 @@ export function createBoardRoom(api) {
   injectStyle();
   let game = null;       // 서버 상태
   let jackpot = 0;
-  let unit = 10;
+  let unit = 1;
   let busy = false;
   let sess = { games: 0, bet: 0, won: 0, best: 0 };
   let lastFinal = null;
@@ -140,12 +141,14 @@ export function createBoardRoom(api) {
   roomEl.innerHTML = `
     <img class="pc-bg" src="${IMG_ROOT}board_bg.webp?v=0.522" alt="" draggable="false" />
     <div class="pc-exit" id="pgExit" style="left:15.5%;top:17%;width:20%;height:42%;" title="바카라방으로 돌아가기"></div>
+    <div class="pc-exit" id="pgToBil" style="left:63.5%;top:14%;width:12%;height:30%;" title="옥좌 뒤 비밀 커튼 → 해적 당구장"></div>
     <div class="pg-shadow"></div>
     <div class="pg-tablewrap" id="pgTable" title="해골 보드게임 (클릭해서 시작)">
       <img src="${IMG_ROOT}board_table.webp?v=0.522" alt="해골 보드게임 테이블과 딜러" draggable="false" />
     </div>
     <div class="pg-jp" id="pgJpRoom">💰 공용 잭팟 0칩</div>
     <div class="pc-tag" style="left:24.5%;top:33%;">🚪 바카라방으로 (클릭)</div>
+    <div class="pc-tag" style="left:69.5%;top:13.5%;">🎱 옥좌 뒤 커튼 → 해적 당구장</div>
     <div class="pc-tag" style="left:50%;top:41.5%;font-size:clamp(9px,0.95vw,12px);">🎩 딜러 세라</div>
     <div class="pc-tag" style="left:50%;top:96%;">🎲 해골 보드게임 (클릭)</div>
     <div class="pc-vignette"></div>
@@ -271,7 +274,7 @@ export function createBoardRoom(api) {
         <span class="pg-msg">${playing ? `진행 중 · 단위 ${game.unit}칩 · ${game.pos >= 41 ? "골인" : `${game.pos}번 칸`}` : "단위를 고르고 ▶ 게임 시작"}</span></div>
       🎲 주사위 2개 합만큼 전진 · 합×단위 칩을 적립(칩이 없으면 적립 없이 진행) · 더블이면 한 번 더 ·
       ♠♣♥♦ 칸: 그 무늬 카드 1장(딜러는 랜덤 1장) · 📦⚔️ 딜러가 적립금 대신 냄 · ⛓️ 감옥 적립금 2배 ·
-      🪙 잭팟×단위/2000(최대 25%) · 💀 잭팟×단위/1000(최대 50%) · 🧭 나온 수만큼 후퇴 · 🐙 베스트 4장만 남김 ·
+      🪙 잭팟×단위/20(최대 25%) · 💀 잭팟×단위/10(최대 50%) · 🧭 나온 수만큼 후퇴 · 🐙 베스트 4장만 남김 ·
       🏁 골인 시 베스트 5장 족보 비교 → <b style="color:#4ade80;">이기면 적립금 2배 지급</b>(딜러 대납분 포함) · 비기면 반환 · <b style="color:#f87171;">지면 적립금 전부 잭팟으로</b>`;
     $("pgRules").querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => { unit = Number(b.dataset.unit); snd.tone(660, 0.05); renderRules(); }));
   }
@@ -432,6 +435,7 @@ export function createBoardRoom(api) {
   const openPanel = async () => { panel.classList.add("open"); renderBar(); requestAnimationFrame(() => placeShip(game?.pos || 1)); };
   $("pgTable").addEventListener("click", openPanel);
   $("pgExit").addEventListener("click", () => api.onExit());
+  $("pgToBil").addEventListener("click", () => api.onBilliards?.());
   $("pgRoll").addEventListener("click", roll);
   $("pgForfeit").addEventListener("click", forfeit);
   $("pgClose").addEventListener("click", () => { if (!busy) panel.classList.remove("open"); });

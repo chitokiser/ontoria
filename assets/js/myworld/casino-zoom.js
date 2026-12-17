@@ -18,8 +18,8 @@ export function initCasinoZoom(stage, { getRoomEl, onZoomChange } = {}) {
     const st = document.createElement("style");
     st.id = "pcZoomStyle";
     st.textContent = `
-      #pcRoom, #pcRoom2, #pcRoom3 { touch-action: none; transform-origin: 50% 50%; will-change: transform; }
-      #pcStage.pc-zooming #pcRoom, #pcStage.pc-zooming #pcRoom2, #pcStage.pc-zooming #pcRoom3 { transition: none !important; }
+      #pcRoom, #pcRoom2, #pcRoom3, #pcRoom4 { touch-action: none; transform-origin: 50% 50%; will-change: transform; }
+      #pcStage.pc-zooming #pcRoom, #pcStage.pc-zooming #pcRoom2, #pcStage.pc-zooming #pcRoom3, #pcStage.pc-zooming #pcRoom4 { transition: none !important; }
       #pcStage.pc-panning, #pcStage.pc-panning * { cursor: grabbing !important; }
       .pc-zoom-ctrl { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 4; display: flex; flex-direction: column; gap: 6px; }
       .pc-zoom-ctrl button { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(250,204,21,0.6); background: rgba(20,12,4,0.82);
@@ -87,7 +87,7 @@ export function initCasinoZoom(stage, { getRoomEl, onZoomChange } = {}) {
   }
   function reset() {
     // 다른 방의 남은 transform 정리
-    ["pcRoom", "pcRoom2", "pcRoom3"].forEach((id) => { const e = document.getElementById(id); if (e && e !== room()) e.style.transform = ""; });
+    ["pcRoom", "pcRoom2", "pcRoom3", "pcRoom4"].forEach((id) => { const e = document.getElementById(id); if (e && e !== room()) e.style.transform = ""; });
     cam.userZoom = null;
     cam.z = autoZoom();
     cam.x = 0; cam.y = 0;
