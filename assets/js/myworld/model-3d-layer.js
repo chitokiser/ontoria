@@ -45,9 +45,8 @@ export function entityZoomScale(z) {
 }
 
 const ICE_FIELD_3D_SPECS = Object.freeze({
-  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",         basePx: 54, aura: 0x38bdf8, burst: 0x7dd3fc,
-                   // v0.542: 원본 클립은 대기뿐 → 창을 뒤로 젖혔다 앞으로 내지르는 찌르기 합성 (던전과 같은 값)
-                   strike: [{ bone: "Staff_Bn", axis: "y", wind: -0.9, hit: 1.7 }, { bone: "Spine_Bn", axis: "x", wind: -0.3, hit: 0.28 }, { bone: "Head_Bn", axis: "x", wind: -0.18, hit: 0.18 }] },
+  // v0.556: 새 모델 (Artist · 언월도 여우귀 전사) — 대기·공격 클립 분리, 공격은 진행도로 클립 시간 지정
+  frostbear:     { url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.556",         basePx: 66, aura: 0x38bdf8, burst: 0x7dd3fc, atkClip: "attack", poseFit: true },
   ice_golem:     { url: "/assets/models/myworld/ice_golem/ice_golem.glb?v=0.496",         basePx: 62, aura: 0x67e8f9, burst: 0xbae6fd },
   ice_elemental: { url: "/assets/models/myworld/ice_elemental/ice_elemental.glb?v=0.495", basePx: 66, aura: 0x0ea5e9, burst: 0xe0f2fe },
   icy_dragon:    { url: "/assets/models/myworld/icy_dragon/icy_dragon.glb?v=0.499",       basePx: 74, aura: 0x38bdf8, burst: 0x7dd3fc },
@@ -3804,12 +3803,26 @@ export function initModel3dLayer(ctx) {
           sharedGltfLoader.load(spec.url, (gltf) => {
             const root = gltf.scene;
             root.updateMatrixWorld(true);
-            const box = new THREE.Box3().setFromObject(root);
+            let box = new THREE.Box3().setFromObject(root);
+            // v0.556: 바인드 포즈가 누워 있는 모델(스케치팹 Z-up 스킨)은 대기 클립 자세(스키닝 반영)로 크기·발 위치 측정
+            const fitClip = spec.poseFit ? ((gltf.animations || []).find((c) => c.name === "idle") || (gltf.animations || [])[0]) : null;
+            if (fitClip) {
+              const tmp = new THREE.AnimationMixer(root);
+              tmp.clipAction(fitClip).play();
+              tmp.setTime(0);
+              root.updateMatrixWorld(true);
+              box = new THREE.Box3();
+              root.traverse((o) => {
+                if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
+                else if (o.isMesh) box.expandByObject(o);
+              });
+              tmp.stopAllAction(); tmp.uncacheRoot(root);
+            }
             const size = new THREE.Vector3();
             const center = new THREE.Vector3();
             box.getSize(size);
             box.getCenter(center);
-            const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+            const maxDim = spec.poseFit ? Math.max(size.y, 0.001) : Math.max(size.x, size.y, size.z, 0.001);
             const sc = 1.08 / maxDim;
             mod.scene = root;
             mod.clips = gltf.animations || [];
@@ -3837,8 +3850,17 @@ export function initModel3dLayer(ctx) {
           spinner.add(model);
 
           const mixer = new THREE.AnimationMixer(model);
-          const clip = mod.clips[0] || null;
-          let action = null;
+          const clip = mod.clips.find((c) => c.name === "idle") || mod.clips[0] || null;
+          let action = null, atkAction = null;
+          const atkClipObj = spec.atkClip ? mod.clips.find((c) => c.name === spec.atkClip) : null;
+          if (atkClipObj) {
+            atkAction = mixer.clipAction(atkClipObj);
+            atkAction.setLoop(THREE.LoopOnce, 1);
+            atkAction.clampWhenFinished = true;
+            atkAction.play();
+            atkAction.paused = true;
+            atkAction.setEffectiveWeight(0);
+          }
           if (clip) {
             action = mixer.clipAction(clip);
             action.setLoop(THREE.LoopRepeat, Infinity);
@@ -3869,7 +3891,7 @@ export function initModel3dLayer(ctx) {
             model.traverse((o) => { if (!b && o.isBone && o.name.replace(/[:_]\d+$/, "").replace(":", "") === st.bone) b = o; });
             return b ? { st, b, rest: b.rotation.clone() } : null;
           }).filter(Boolean);
-          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0, strikeBones };
+          ent = { holder, tilt, spinner, aura, burstRing, mixer, action, atkAction, headingRad: 0, lastAtkUntil: 0, atkStartAt: 0, strikeBones };
           iceFieldGroups.set(m.id, ent);
         }
 
@@ -3889,7 +3911,16 @@ export function initModel3dLayer(ctx) {
           ent.atkStartAt = nowMs;
         }
         // 합성 공격이 있는 모델은 원본 루프를 빨리 돌리지 않음 (타격 순간과 어긋남)
-        if (ent.action) ent.action.timeScale = isAtk ? (ent.strikeBones?.length ? 0.85 : 1.95) : (isWalk ? 1.35 : 0.85);
+        if (ent.action) ent.action.timeScale = ent.atkAction ? (isWalk ? 1.25 : 1) : isAtk ? (ent.strikeBones?.length ? 0.85 : 1.95) : (isWalk ? 1.35 : 0.85);
+        if (ent.atkAction) {
+          // v0.556: 공격 클립을 진행도에 맞춰 직접 재생 (앞 10% 섞여 들어가고 끝 15% 대기로 복귀)
+          const ap = isAtk ? Math.max(0, Math.min(1, (nowMs - ent.atkStartAt) / Math.max(260, (m.animUntil || nowMs + 420) - ent.atkStartAt))) : 0;
+          const e2 = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+          const aw = !isAtk ? 0 : ap < 0.1 ? e2(ap / 0.1) : ap > 0.85 ? 1 - e2((ap - 0.85) / 0.15) : 1;
+          ent.atkAction.time = ap * ent.atkAction.getClip().duration;
+          ent.atkAction.setEffectiveWeight(aw);
+          if (ent.action) ent.action.setEffectiveWeight(1 - aw);
+        }
         ent.mixer?.update(dtSec);
 
         let atkProg = 0, dashX = 0, dashY = 0;

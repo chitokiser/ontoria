@@ -103,17 +103,12 @@ const MODELS = Object.freeze({
     speed: { idle: 0.85, walk: 1.35, attack: 1.9 }
   },
   frostbear: {
-    url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.498",
+    // v0.556: 새 모델 (Artist · 언월도 든 여우귀 전사, CC-BY 4.0) — 원본 2분 모션에서 대기(1.9초)·공격(1.1초) 클립을 잘라 씀
+    url: "/assets/models/myworld/frostbear/frostbear.glb?v=0.556",
     yaw: 0.72,
-    targetSize: 1.04,
-    // 공격 시 원본 루프를 빠르게 돌리면 타격 순간과 어긋나므로 대기 속도 유지 + 뼈 합성 공격 (v0.542)
-    speed: { idle: 0.85, walk: 1.35, attack: 0.85 },
-    // v0.542: 원본 클립은 대기(창 흔들기)뿐 → 창을 뒤로 젖혔다가(예비) 앞으로 내지르는 찌르기 합성
-    strike: [
-      { bone: "Staff_Bn", axis: "y", wind: -0.9, hit: 1.7 },
-      { bone: "Spine_Bn", axis: "x", wind: -0.3, hit: 0.28 },
-      { bone: "Head_Bn", axis: "x", wind: -0.18, hit: 0.18 }
-    ]
+    targetSize: 1.3, // 키보다 높이 세운 언월도까지 포함된 높이 기준 → 몸이 너무 작아지지 않게 보정
+    speed: { idle: 1, walk: 1.25, attack: 1 },
+    atkClip: "attack" // 공격 진행도(0~1)에 맞춰 공격 클립 시간을 직접 맞춤
   },
   treasure_chest: {
     url: "/assets/models/myworld/treasure_chest/treasure_chest.glb?v=0.493",
@@ -256,12 +251,23 @@ export function createDungeon3dSprites(opts = {}) {
       pivot.rotation.y = spec.yaw;
       model.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
       const mixer = new THREE.AnimationMixer(model);
-      let action = null;
-      if (m.clips[0]) {
-        action = mixer.clipAction(m.clips[0]);
+      let action = null, atkAction = null;
+      const idleClip = m.clips.find((c) => c.name === "idle") || m.clips[0];
+      if (idleClip) {
+        action = mixer.clipAction(idleClip);
         action.setLoop(THREE.LoopRepeat, Infinity);
         action.play();
-        action.time = Math.random() * m.clips[0].duration;
+        action.time = Math.random() * idleClip.duration;
+      }
+      // v0.556: 전용 공격 클립이 있으면 진행도로 시간을 직접 지정 (재생 속도와 무관하게 타격 순간 일치)
+      const atkClip = spec.atkClip ? m.clips.find((c) => c.name === spec.atkClip) : null;
+      if (atkClip) {
+        atkAction = mixer.clipAction(atkClip);
+        atkAction.setLoop(THREE.LoopOnce, 1);
+        atkAction.clampWhenFinished = true;
+        atkAction.play();
+        atkAction.paused = true;
+        atkAction.setEffectiveWeight(0);
       }
       const canvas = document.createElement("canvas");
       canvas.width = RT; canvas.height = RT;
@@ -271,7 +277,7 @@ export function createDungeon3dSprites(opts = {}) {
       (spec.strike || []).forEach((st, i) => { bones[`st${i}`] = findBone(st.bone); });
       const rest = {};
       for (const [k, b] of Object.entries(bones)) if (b) rest[k] = b.rotation.clone();
-      e = { kind, pivot, body, mixer, action, canvas, ctx: canvas.getContext("2d"), lastAt: now, bones, rest };
+      e = { kind, pivot, body, mixer, action, atkAction, canvas, ctx: canvas.getContext("2d"), lastAt: now, bones, rest };
       ents.set(monId, e);
     }
     const dt = Math.min(0.1, Math.max(0, (now - e.lastAt) / 1000));
@@ -279,8 +285,15 @@ export function createDungeon3dSprites(opts = {}) {
     if (e.action) e.action.timeScale = spec.speed[anim] ?? spec.speed.idle;
     // 애니메이션이 안 건드리는 뼈도 매 프레임 기준 자세로 되돌린 뒤 공격 포즈를 더함 (누적 방지)
     for (const [k, b] of Object.entries(e.bones)) if (b && e.rest[k]) b.rotation.copy(e.rest[k]);
-    e.mixer.update(dt);
     const attacking = atkProg >= 0 && atkProg <= 1 && !spec.isProp;
+    if (e.atkAction) {
+      // 대기 → 공격 클립: 앞 10%에서 섞여 들어가고 끝 15%에서 대기로 돌아옴
+      const w = !attacking ? 0 : atkProg < 0.1 ? easeIO(atkProg / 0.1) : atkProg > 0.85 ? 1 - easeIO((atkProg - 0.85) / 0.15) : 1;
+      e.atkAction.time = Math.max(0, Math.min(1, attacking ? atkProg : 0)) * e.atkAction.getClip().duration;
+      e.atkAction.setEffectiveWeight(w);
+      if (e.action) e.action.setEffectiveWeight(1 - w);
+    }
+    e.mixer.update(dt);
     if (attacking && spec.smash) {
       const { arms, lean } = smashPose(atkProg);
       if (e.bones.ra) e.bones.ra.rotation.z += spec.smash.rSign * arms;

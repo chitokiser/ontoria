@@ -1,11 +1,11 @@
 Model Information:
-* title:	Black Ice Frostbear Haywire
-* source:	https://sketchfab.com/3d-models/black-ice-frostbear-haywire-872eca01b4b945c3bc981bfcdb67da87
-* author:	OrangeSauceu (https://sketchfab.com/orangesauceu)
+* title:	Artist
+* source:	https://sketchfab.com/3d-models/artist-b3a6dedb1f7f472f92d85243386ef2a1
+* author:	Vasian-Digital3D (https://sketchfab.com/Vasian-Digital3D)
 
 Model License:
 * license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 * requirements:	Author must be credited. Commercial use is allowed.
 
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
-This work is based on "Black Ice Frostbear Haywire" (https://sketchfab.com/3d-models/black-ice-frostbear-haywire-872eca01b4b945c3bc981bfcdb67da87) by OrangeSauceu (https://sketchfab.com/orangesauceu) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+This work is based on "Artist" (https://sketchfab.com/3d-models/artist-b3a6dedb1f7f472f92d85243386ef2a1) by Vasian-Digital3D (https://sketchfab.com/Vasian-Digital3D) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
