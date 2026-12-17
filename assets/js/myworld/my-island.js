@@ -614,6 +614,8 @@ export function initMyIsland(ctx) {
   return {
     openPanel,
     reload: load,
+    hasIsland: () => Boolean(island),
+    getIsland: () => island,
     isResting,
     blessMult,
     notifyResting: () => { showBanner?.("🛌 휴식 중에는 움직일 수 없습니다. 위쪽 [휴식 끝내기]를 눌러 집에서 나오세요.", 3200); renderRest(); },

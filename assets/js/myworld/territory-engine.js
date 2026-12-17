@@ -61,6 +61,7 @@ export const ASSETS = {
   archerTower: `${IMG_ROOT}towers/tower.png`,
   cannonTower: `${IMG_ROOT}towers/tower2.png`,
   harbor: `${IMG_ROOT}worldmap/shops/dock.png?v=0.505`,
+  cornFarm: `${IMG_ROOT}worldmap/shops/corn_farm.png?v=0.544`,
   ships: [1, 2, 3, 4].map((n) => `${IMG_ROOT}worldmap/shops/ship/${n}.png`),
   horseReins: `${IMG_ROOT}worldmap/mounts/horse_reins.png`,
   warhorse: `${IMG_ROOT}worldmap/mounts/warhorse.png`,
@@ -619,7 +620,8 @@ export const STRUCTURE_SPECS = {
   CATAPULT:      { type: "CATAPULT",      name: "공성용 투석기",   icon: "🪨", maxPerTile: 3,  costGp: 12000, magicStoneCost: 50, gpPerMin: 0,   goldPerMin: 0,   dmg: 1080, cooldownMs: 3600, rangeM: 100, capitalOnly: true, desc: "[본진 전용 · 💎마정석 50개 필수(사냥 전용)] 공성 시 100m 원거리에서 불타는 거석 투척 (성 피해 ×2.5)" },
   CATHEDRAL:     { type: "CATHEDRAL",     name: "성당",            icon: "⛪", maxPerTile: 1,  costGp: 0, magicStoneCost: 50000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 50,000개] 유저가 5,000 골드 기부 시 5분간 공격력·방어력 ×1.2 축복 (수익 10%=500골드 영주 세금) · 5일 1회 💀 바르칸 군주 소환" },
   STREETLIGHT:   { type: "STREETLIGHT",   name: "가로등",          icon: "🏮", maxPerTile: 30, costGp: 0, magicStoneCost: 50,    lightRadiusM: 10, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 최대 30개 · 💎마정석 50개] 내 영지에 가로등을 설치하면 밤에 반경 10m를 환하게 밝혀줍니다" },
-  NIGHTCLUB:     { type: "NIGHTCLUB",     name: "콜로세움 나이트클럽", icon: "🪩", maxPerTile: 1, costGp: 0, magicStoneCost: 500000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 500,000개] 밤 22:00~새벽 06:00 영업 · 레이저·사이킥·쥬피터 조명 · 입장료 💎50 · 동일 스탯 PvP(승리당 풀 5%×연승) · 칵테일(1,000골드: 공↑/방↓) · 몬스터 DJ 영주 플레이리스트" }
+  NIGHTCLUB:     { type: "NIGHTCLUB",     name: "콜로세움 나이트클럽", icon: "🪩", maxPerTile: 1, costGp: 0, magicStoneCost: 500000, gpPerMin: 0, goldPerMin: 0, desc: "[영지당 1개 · 💎마정석 500,000개] 밤 22:00~새벽 06:00 영업 · 레이저·사이킥·쥬피터 조명 · 입장료 💎50 · 동일 스탯 PvP(승리당 풀 5%×연승) · 칵테일(1,000골드: 공↑/방↓) · 몬스터 DJ 영주 플레이리스트" },
+  CORN_FARM:     { type: "CORN_FARM",     name: "옥수수 농장",     icon: "🌽", maxPerTile: 4,  costGp: 0, gpPerMin: 0, goldPerMin: 0, adminOnly: true, desc: "[관리자 설치 전용 · 영지 거래 시 소유권 이전] 농장 1개당 1일 500~1,000kg 랜덤 자동 생산 (추후 농산물 거래소에서 골드 판매 가능)" }
 };
 
 // ⛪ 성당 기부 축복 상수 (v0.234)
@@ -1325,9 +1327,9 @@ export function getOwnedTerritoryCount(territories, myOwnerId) {
   return Object.values(territories).filter((t) => t && t.ownerId === myOwnerId).length;
 }
 
-export function isTerritoryLimitReached(territories, myOwnerId, isAdmin = false) {
+export function isTerritoryLimitReached(territories, myOwnerId, isAdmin = false, extraOwnedCount = 0) {
   if (isAdmin) return false;
-  return getOwnedTerritoryCount(territories, myOwnerId) >= MAX_TERRITORIES_PER_USER;
+  return (getOwnedTerritoryCount(territories, myOwnerId) + Math.max(0, Number(extraOwnedCount || 0))) >= MAX_TERRITORIES_PER_USER;
 }
 
 export function applyConquest(state, tileKey, myOwnerId, myName) {
@@ -1443,6 +1445,10 @@ export function buildStructureOnTile(state, tileKey, structType, lat, lng, myOwn
   }
   const spec = STRUCTURE_SPECS[structType];
   if (!spec) return { ok: false, error: "알 수 없는 시설입니다." };
+
+  if (spec.adminOnly && !state.isAdmin) {
+    return { ok: false, error: `${spec.icon} ${spec.name}은(는) 관리자만 설치할 수 있습니다!` };
+  }
 
   if (spec.capitalOnly && !terr.isCapital) {
     return { ok: false, error: `${spec.name}은(는) 내 본진(수도) 영지에서만 생산할 수 있습니다!` };

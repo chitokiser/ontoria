@@ -1888,7 +1888,7 @@
     <div class="hud-title">
       <span id="hudName">발키리 · LV.1</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
-        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.543</span>
+        <span id="appVersionTag" style="font-size:10px;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-weight:800;">v0.544</span>
         <button class="hud-help-btn" id="hudHelpBtn" type="button" title="💬 마이월드 도우미 채팅 열기" onclick="event.stopPropagation();document.getElementById('guideModal')?.classList.add('open');">?</button>
       </span>
     </div>
@@ -2316,10 +2316,11 @@
   <!-- Global Gear Marketplace & Ad Modal -->
   <div class="modal-bg" id="marketModal">
     <div class="modal-card">
-      <h3>🏪 글로벌 장비 거래소 &amp; 광고</h3>
+      <h3>🏪 글로벌 거래소 (장비 · 영지 · 섬)</h3>
       <div class="tab-row" id="marketTabs">
-        <button class="rpg-tab active" data-mkt="browse" type="button">🛒 글로벌 매물</button>
-        <button class="rpg-tab" data-mkt="sell" type="button">📢 내 장비 광고·등록</button>
+        <button class="rpg-tab active" data-mkt="browse" type="button">🛒 장비·물품</button>
+        <button class="rpg-tab" data-mkt="territory" type="button">🏝️ 영지·섬 매매</button>
+        <button class="rpg-tab" data-mkt="sell" type="button">📢 물품 등록</button>
       </div>
       <div id="marketModalBody" style="max-height:58vh;overflow-y:auto;"></div>
       <button class="m-btn ghost" id="closeMarketBtn" type="button">닫기</button>
@@ -2468,7 +2469,7 @@
   </div>
 
   <script type="module">
-    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.543";
+    import { initMyWorld } from "../assets/js/myworld/myworld-app.js?v=0.544";
     import { initHelpChatbot } from "../assets/js/myworld/help-chatbot.js?v=0.352";
     import { initTopTickerRotator } from "../assets/js/myworld/top-ticker-rotator.js?v=0.479";
     initMyWorld();

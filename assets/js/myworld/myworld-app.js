@@ -23,7 +23,7 @@ import { initCastleWarehouse, ensureCastleWarehouse, getWarehouseCapacity, getWa
 import { initOceanVoyage, ensureOceanState, calcShipStats, getShipCondition, getShipStageMeta, getShipSpriteUrl, OCEAN_CONFIG } from "./ocean-voyage.js?v=0.508";
 import { initOceanNav } from "./ocean-nav.js?v=0.502";
 import { initOceanTradeAndParts, getShipPartBonuses } from "./ocean-trade-parts.js?v=0.507";
-import { initMyIsland } from "./my-island.js?v=0.529";
+import { initMyIsland } from "./my-island.js?v=0.544";
 import { initOceanEvents } from "./ocean-events.js?v=0.502";
 import { initOceanPvpAndToll } from "./ocean-pvp-toll.js?v=0.502";
 import { initGlobalNotify } from "./global-notify.js?v=0.448";
@@ -152,7 +152,7 @@ import {
   CATHEDRAL_TAX_RATE,
   CATHEDRAL_BLESS_DURATION_MS,
   CATHEDRAL_BLESS_MULT
-} from "./territory-engine.js?v=0.530";
+} from "./territory-engine.js?v=0.544";
 
 const SAVE_KEY = "onetoria_myworld_v2";
 
@@ -2540,7 +2540,8 @@ export function initMyWorld() {
             castleWarehouse: ensureCastleWarehouse(p),
             abyssMaterials: p.abyssMaterials || { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
             oceanState: ensureOceanState(p),
-            coastalFootholdClaimed: Boolean(p.coastalFootholdClaimed)
+            coastalFootholdClaimed: Boolean(p.coastalFootholdClaimed),
+            cornKg: Math.max(0, Math.floor(Number(p.cornKg || 0)))
           },
           lastLat: state.pos?.lat || null,
           lastLng: state.pos?.lng || null
@@ -2620,7 +2621,8 @@ export function initMyWorld() {
           }
         : { iceCrystal: 0, frozenSoul: 0, abyssHeart: 0 },
       oceanState: (extra.oceanState && typeof extra.oceanState === "object") ? extra.oceanState : null,
-      coastalFootholdClaimed: Boolean(extra.coastalFootholdClaimed)
+      coastalFootholdClaimed: Boolean(extra.coastalFootholdClaimed),
+      cornKg: Math.max(0, Math.floor(Number(extra.cornKg || 0)))
     };
   }
 
@@ -4030,7 +4032,7 @@ export function initMyWorld() {
   async function declareWarOnTile(tileKey) {
     const terr = state.territories[tileKey];
     if (!terr || terr.ownerId === state.userId) return;
-    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin, myIslandApi?.hasIsland?.() ? 1 : 0)) {
       const cnt = getOwnedTerritoryCount(state.territories, state.userId);
       notifyError(`⛔ 일반 유저는 최대 ${MAX_TERRITORIES_PER_USER}개까지만 영지를 보유할 수 있습니다! (현재 ${cnt}/${MAX_TERRITORIES_PER_USER}개)`);
       return;
@@ -4339,7 +4341,7 @@ export function initMyWorld() {
     if (state.activeSiegeTileKey === tileKey) state.activeSiegeTileKey = null;
     state.pendingTarget = null;
     const prevOwnerId = state.territories[tileKey]?.ownerId || null;
-    if (prevOwnerId !== state.userId && isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+    if (prevOwnerId !== state.userId && isTerritoryLimitReached(state.territories, state.userId, state.isAdmin, myIslandApi?.hasIsland?.() ? 1 : 0)) {
       const cnt = getOwnedTerritoryCount(state.territories, state.userId);
       const tGuard = state.territories[tileKey];
       if (tGuard) tGuard.castleHp = Math.max(1, tGuard.castleHp || 1);
@@ -4504,6 +4506,14 @@ export function initMyWorld() {
         </div>
       `;
       size = [68, 76];
+    } else if (s.type === "CORN_FARM") {
+      html = `
+        <div class="wm-marker">
+          <img class="struct-img" src="${ASSETS.cornFarm}" style="width:118px;height:118px;max-width:none;max-height:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.65));" alt="옥수수 농장" />
+          <div class="wm-name-plate ${isMine ? "player" : "boss"}" style="border-color:#facc15;color:#fef08a;">🌽 옥수수 농장 (1일 500~1,000kg)</div>
+        </div>
+      `;
+      size = [126, 134];
     } else if (s.type === "STREETLIGHT") {
       html = `
         <div class="wm-marker" title="🏮 가로등 (야간 반경 10m 조명)">
@@ -4778,6 +4788,37 @@ export function initMyWorld() {
     }
   }
 
+  let cornHarvestBusy = false;
+  async function syncCornFarmHarvest(manual = false) {
+    if (cornHarvestBusy || !state.authenticated || !supabase || !state.player?.created) return null;
+    cornHarvestBusy = true;
+    try {
+      const { data, error } = await supabase.rpc("myworld_corn_harvest");
+      if (error || !data?.ok) {
+        if (manual) notifyError(data?.error || error?.message || "옥수수 농장 생산 정산에 실패했습니다.");
+        return null;
+      }
+      const harvested = Math.max(0, Math.floor(Number(data.harvestedKg || 0)));
+      const totalCorn = Math.max(0, Math.floor(Number(data.totalCornKg || 0)));
+      state.player.cornKg = totalCorn;
+      saveLocal();
+      if (harvested > 0) {
+        SFX.enchantOk();
+        showBanner(`🌽 옥수수 농장 자동 생산 수확! +${harvested.toLocaleString()} kg (총 보유: ${totalCorn.toLocaleString()} kg · 추후 농산물 거래소 판매 가능)`, 6500, "ok");
+      } else if (manual) {
+        const remSec = Math.max(0, Number(data.nextReadyInSec || 0));
+        const h = Math.floor(remSec / 3600);
+        const m = Math.floor((remSec % 3600) / 60);
+        showBanner(`🌽 현재 보유 옥수수: ${totalCorn.toLocaleString()} kg · 다음 자동 생산까지 약 ${h}시간 ${m}분`, 4500, "ok");
+      }
+      return data;
+    } catch (_) {
+      return null;
+    } finally {
+      cornHarvestBusy = false;
+    }
+  }
+
   async function donateAtCathedral(s) {
     if (!state.player?.created) return;
     if (state.gpBalance < CATHEDRAL_DONATE_GOLD) {
@@ -5010,6 +5051,23 @@ export function initMyWorld() {
           ${s.isWreck ? "🔧 수리 후 업그레이드 가능" : cs.level >= MAX_GUARD_LEVEL ? "👑 최대 업그레이드 완료 (Lv.10)" : `⬆️ ${spec.name} 업그레이드 (Lv.${cs.level} → Lv.${cs.level + 1} · ${cs.upgradeCostGp.toLocaleString()} 골드)`}
         </button>
       `;
+    } else if (s.type === "CORN_FARM") {
+      const myCornKg = Math.max(0, Math.floor(Number(state.player?.cornKg || 0)));
+      const myFarms = state.structures.filter((x) => x.ownerId === state.userId && x.type === "CORN_FARM").length;
+      infoHtml = `
+        <div style="text-align:center;margin-bottom:8px;">
+          <img src="${ASSETS.cornFarm}" alt="옥수수 농장" style="width:120px;height:120px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.55));" />
+        </div>
+        <div>생산량: <strong style="color:#fde047;">농장 1개당 1일 500 ~ 1,000 kg 랜덤 자동 생산</strong></div>
+        <div>내 보유 옥수수 농장: <strong style="color:#6ee7b7;">${myFarms}개</strong> · 내 보유 옥수수: <strong style="color:#fef08a;">🌽 ${myCornKg.toLocaleString()} kg</strong></div>
+        <div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:rgba(250,204,21,0.12);border:1px solid rgba(250,204,21,0.35);font-size:11.5px;color:#fde68a;">
+          🏪 생산된 옥수수는 추후 <strong>농산물 거래소(구축 예정)</strong>에서 골드를 받고 판매할 수 있습니다.<br>
+          🔒 신규 설치는 관리자 전용이며, 영지 거래소 매매 시 소유권이 구매자에게 함께 이전됩니다.
+        </div>
+      `;
+      if (s.ownerId === state.userId || (s.tileKey && state.territories[s.tileKey]?.ownerId === state.userId)) {
+        actionsHtml += `<button class="m-btn gold" id="harvestCornFarmBtn" type="button" style="margin-bottom:6px;">🌽 옥수수 자동 생산 정산 · 수확 확인</button>`;
+      }
     } else {
       infoHtml = `<div>${spec.desc}</div><div>분당 수익: <strong>${spec.gpPerMin} 골드/분</strong></div>`;
     }
@@ -5026,6 +5084,14 @@ export function initMyWorld() {
     const donateCathedralBtn = $("donateCathedralBtn");
     if (donateCathedralBtn) {
       donateCathedralBtn.onclick = () => donateAtCathedral(s);
+    }
+    const harvestCornFarmBtn = $("harvestCornFarmBtn");
+    if (harvestCornFarmBtn) {
+      harvestCornFarmBtn.onclick = async () => {
+        harvestCornFarmBtn.disabled = true;
+        await syncCornFarmHarvest(true);
+        openStructureDetailModal(s);
+      };
     }
     const harborBoardMyShipBtn = $("harborBoardMyShipBtn");
     if (harborBoardMyShipBtn) {
@@ -13251,7 +13317,7 @@ export function initMyWorld() {
     const tMeta = TERRAIN_META[terr.terrainType || "LAND"];
     const lenM = Math.round(terr.bounds.lengthM);
 
-    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
+    const counts = { TREE: 0, MINE: 0, HARBOR: 0, CATHEDRAL: 0, STREETLIGHT: 0, NIGHTCLUB: 0, CORN_FARM: 0, ARCHER: 0, CANNON: 0, GUARD: 0, GUARD_AXE: 0, GUARD_PALADIN: 0, MOBILE_CANNON: 0, CATAPULT: 0 };
     state.structures.filter((s) => s.tileKey === curKey).forEach((s) => {
       if (counts[s.type] !== undefined) counts[s.type]++;
     });
@@ -13654,7 +13720,7 @@ export function initMyWorld() {
     const buildList = $("terrBuildList");
     if (!isMine) {
       const ws = getTerritoryWarStatus(terr);
-      const limitHit = isTerritoryLimitReached(state.territories, state.userId, state.isAdmin);
+      const limitHit = isTerritoryLimitReached(state.territories, state.userId, state.isAdmin, myIslandApi?.hasIsland?.() ? 1 : 0);
       const ownedCntNow = getOwnedTerritoryCount(state.territories, state.userId);
       const warBtnHtml = limitHit
         ? `<button class="m-btn" type="button" disabled style="margin-top:8px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fecaca;">⛔ 영지 보유 한도 도달 (${ownedCntNow}/${MAX_TERRITORIES_PER_USER}개) · 추가 점령 불가</button>`
@@ -13698,21 +13764,26 @@ export function initMyWorld() {
             : `<button class="m-mini" id="buildStadiumFromTerrBtn" type="button">💎500,000</button>`}
         </div>
       `;
-      buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).map((sp) => {
-        const curCnt = counts[sp.type];
+      buildList.innerHTML = castleUpgHtml + Object.values(STRUCTURE_SPECS).filter((sp) => !sp.adminOnly || state.isAdmin).map((sp) => {
+        const curCnt = counts[sp.type] || 0;
         const isTower = sp.type === "ARCHER" || sp.type === "CANNON";
         const isSeaTile = terr.terrainType === "SEA";
         const disabledHarbor = sp.type === "HARBOR" && !isSeaAdjacentTerritory(terr, state.territories);
         const disabledCapital = Boolean(sp.capitalOnly && !terr.isCapital);
         const isMax = isTower ? (towerTotal >= MAX_TOWERS_PER_TILE) : (curCnt >= sp.maxPerTile);
         const cntLabel = isTower ? `${curCnt} · 타워 ${towerTotal}/${MAX_TOWERS_PER_TILE}` : `${curCnt}/${sp.maxPerTile}`;
+        const priceLabel = isMax
+          ? "MAX"
+          : sp.adminOnly && !sp.costGp && !sp.magicStoneCost
+            ? "👑 관리자 설치"
+            : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`);
         return `
           <div class="gear-row">
             <div>
               <strong>${sp.icon} ${sp.name} (${cntLabel})</strong><br>
               <small>${isSeaTile ? "🌊 바다 타일에는 육상 시설물 설치 불가" : disabledCapital ? "👑 내 본진(수도) 영지 전용 생산" : disabledHarbor ? "⚓ 바다 인접 해안 영지 전용 (강·하천·내륙 불가)" : sp.desc}</small>
             </div>
-            <button class="m-mini" data-build="${sp.type}" ${(isMax || isSeaTile || disabledHarbor || disabledCapital) ? "disabled" : ""}>${isMax ? "MAX" : (sp.costGp > 0 ? `${sp.costGp.toLocaleString()} 골드${sp.magicStoneCost ? ` + 💎${sp.magicStoneCost.toLocaleString()}` : ""}` : `💎${(sp.magicStoneCost || 0).toLocaleString()}`)}</button>
+            <button class="m-mini" data-build="${sp.type}" ${(isMax || isSeaTile || disabledHarbor || disabledCapital) ? "disabled" : ""}>${priceLabel}</button>
           </div>
         `;
       }).join("") + stadiumRowHtml;
@@ -13798,10 +13869,13 @@ export function initMyWorld() {
 
   function openEmpireModal() {
     const myTiles = Object.values(state.territories).filter((t) => t.ownerId === state.userId);
+    const hasIsl = Boolean(myIslandApi?.hasIsland?.());
+    const totalOwnedTerr = myTiles.length + (hasIsl ? 1 : 0);
+    const myCornKg = Math.max(0, Math.floor(Number(state.player?.cornKg || 0)));
     const inc = calcIncomePerMinute(state, state.userId);
     $("empireSummary").innerHTML = `
-      보유 영지: <strong style="color:#fde047;">${myTiles.length}개${state.isAdmin ? " (👑 무제한)" : ` / 최대 ${MAX_TERRITORIES_PER_USER}개`}</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
-      월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> (먼저 심은 나무일수록 가치·단계 상승!)
+      보유 영지: <strong style="color:#fde047;">${totalOwnedTerr}개${hasIsl ? " (🏝️섬 포함)" : ""}${state.isAdmin ? " (👑 무제한)" : ` / 최대 ${MAX_TERRITORIES_PER_USER}개`}</strong> · 분당 총 수익: <strong style="color:#6ee7b7;">+${inc.gpPerMin} 골드 / +${inc.goldPerMin} G</strong><br>
+      월드 누적 돈나무: <strong>${state.globalTreeCount}그루</strong> · 🌽 보유 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong>
     `;
     const adminSectionHtml = state.isAdmin
       ? (() => {
@@ -14654,7 +14728,7 @@ export function initMyWorld() {
       notifyError("이미 해안 거점 영지 무료 확보(계정당 1회)를 사용하셨습니다.");
       return;
     }
-    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) {
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin, myIslandApi?.hasIsland?.() ? 1 : 0)) {
       const cnt = getOwnedTerritoryCount(state.territories, state.userId);
       notifyError(`⛔ 일반 유저는 최대 ${MAX_TERRITORIES_PER_USER}개까지만 영지를 보유할 수 있습니다! (현재 ${cnt}/${MAX_TERRITORIES_PER_USER}개)`);
       return;
@@ -14749,7 +14823,7 @@ export function initMyWorld() {
     const myOwned = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId);
     // 이미 수도(영지 1개 이상) 보유 + 해안 영지 0개 + 보유 상한 미도달
     if (myOwned.length === 0) return;
-    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin)) return;
+    if (isTerritoryLimitReached(state.territories, state.userId, state.isAdmin, myIslandApi?.hasIsland?.() ? 1 : 0)) return;
     if (myOwned.some((t) => isSeaAdjacentTerritory(t, state.territories))) return;
 
     const baseTile = parseTileKey(state.gps.tileKey);
@@ -15188,10 +15262,285 @@ export function initMyWorld() {
     } catch (_) {}
   }
 
+  let territoryMarketListings = [];
+  async function fetchTerritoryMarketListings() {
+    if (!state.authenticated || !supabase) {
+      territoryMarketListings = [];
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from("myworld_territory_market")
+        .select("*")
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(60);
+      if (!error && Array.isArray(data)) {
+        territoryMarketListings = data;
+      }
+    } catch (_) {}
+  }
+
+  function formatTerritoryMarketSummaryBadges(item) {
+    const sum = (item && typeof item.summary === "object") ? item.summary : {};
+    const badges = [];
+    if (item.asset_kind === "island") {
+      badges.push("🏝️ 바다 개인섬");
+      if (sum.windmill) badges.push("⚡ 풍력발전소");
+      if (sum.ranch) badges.push("🦞 바다목장");
+      return badges.join(" · ");
+    }
+    const tMeta = TERRAIN_META[sum.terrainType || "LAND"] || TERRAIN_META.LAND;
+    badges.push(`${tMeta.icon} ${tMeta.label}`);
+    badges.push(`🏰 Lv.${sum.castleLevel || 1}`);
+    const st = (sum.structures && typeof sum.structures === "object") ? sum.structures : {};
+    const labelMap = {
+      CORN_FARM: "🌽옥수수농장",
+      HARBOR: "⚓항구",
+      TREE: "🌳돈나무",
+      MINE: "⛏️금광",
+      CATHEDRAL: "⛪성당",
+      NIGHTCLUB: "🪩클럽",
+      ARCHER: "🏹아처",
+      CANNON: "💣캐논"
+    };
+    Object.entries(labelMap).forEach(([k, lbl]) => {
+      const n = Number(st[k] || 0);
+      if (n > 0) badges.push(`${lbl}×${n}`);
+    });
+    return badges.join(" · ");
+  }
+
   function renderMarketModalBody() {
     const body = $("marketModalBody");
     if (!body) return;
     const p = state.player;
+
+    if (activeMarketTab === "territory") {
+      const myTiles = Object.values(state.territories).filter((t) => t && t.ownerId === state.userId);
+      const myIsl = myIslandApi?.getIsland?.() || null;
+      const totalOwned = myTiles.length + (myIsl ? 1 : 0);
+      const myCornKg = Math.max(0, Math.floor(Number(p?.cornKg || 0)));
+      const limitTag = state.isAdmin
+        ? `보유 영지·섬: <strong>${totalOwned}개</strong> (👑 관리자 무제한)`
+        : `보유 영지·섬: <strong style="color:${totalOwned >= MAX_TERRITORIES_PER_USER ? "#fca5a5" : "#fde047"};">${totalOwned} / ${MAX_TERRITORIES_PER_USER}개</strong> (마이 아일랜드 포함)`;
+
+      const topHtml = `
+        <div class="info-box" style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>🏝️ <strong>영지 · 바다 개인섬 거래소</strong> (설치 시설 일괄 이전 · 구매 즉시 워프)</span>
+            <button class="m-mini" id="refreshTerrMktBtn" type="button">🔄 새로고침</button>
+          </div>
+          <div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">${limitTag}</div>
+        </div>
+        <div class="info-box" style="margin-bottom:10px;border-color:rgba(250,204,21,0.45);background:rgba(250,204,21,0.08);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12px;">
+            🌽 내 보유 옥수수: <strong style="color:#fef08a;">${myCornKg.toLocaleString()} kg</strong><br>
+            <small style="color:#cbd5e1;">농산물 거래소 구축 예정 — 추후 골드로 판매 가능 (농장 1개당 1일 500~1,000kg 자동 생산)</small>
+          </div>
+          <button class="m-mini" id="terrMktCornHarvestBtn" type="button" style="border-color:#facc15;color:#fef08a;">🌽 수확 확인</button>
+        </div>
+      `;
+
+      const listHtml = !territoryMarketListings.length
+        ? `<div class="info-box" style="text-align:center;color:#94a3b8;margin-bottom:10px;">현재 등록된 영지·섬 매물이 없습니다. 아래에서 내 영지나 바다 개인섬을 등록해 보세요!</div>`
+        : territoryMarketListings.map((l) => {
+            const isMine = l.seller_user_id === state.userId;
+            const badges = formatTerritoryMarketSummaryBadges(l);
+            const coordStr = (Number.isFinite(Number(l.lat)) && Number.isFinite(Number(l.lng)) && (l.lat !== 0 || l.lng !== 0))
+              ? `${Number(l.lat).toFixed(4)}, ${Number(l.lng).toFixed(4)}`
+              : (l.tile_key || "-");
+            const adLine = l.ad_message
+              ? `<div style="margin-top:4px;padding:4px 7px;border-radius:6px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;font-size:0.75rem;">📢 "${escHtmlMarket(l.ad_message)}"</div>`
+              : "";
+            return `
+              <div class="gear-row" style="align-items:flex-start;flex-direction:column;gap:6px;border-color:${l.asset_kind === "island" ? "rgba(56,189,248,0.5)" : "rgba(250,204,21,0.38)"};">
+                <div style="width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong>${l.asset_kind === "island" ? "🏝️" : "🏰"} ${escHtmlMarket(l.title || l.tile_key || "영지")}</strong>
+                    <small style="color:#94a3b8;"> · 판매자: ${escHtmlMarket(l.seller_name || "영주")}</small><br>
+                    <small style="color:#6ee7b7;">${badges}</small><br>
+                    <small style="color:#7dd3fc;">📍 ${coordStr}</small>
+                    ${adLine}
+                  </div>
+                  <div style="text-align:right;white-space:nowrap;">
+                    <div style="font-weight:900;color:#fde047;font-size:0.95rem;">🪙 ${Number(l.price_gp || 0).toLocaleString()}</div>
+                    <small style="color:#94a3b8;">골드</small>
+                  </div>
+                </div>
+                <div style="width:100%;display:flex;gap:6px;">
+                  <button class="m-mini" data-tm-view="${l.id}" type="button" style="flex:1;">🗺️ 위치 보기</button>
+                  ${isMine
+                    ? `<button class="m-mini" data-tm-cancel="${l.id}" type="button" style="flex:1;border-color:#ef4444;color:#fca5a5;">❌ 매물 취소</button>`
+                    : `<button class="m-mini" data-tm-buy="${l.id}" type="button" style="flex:1.4;background:rgba(16,185,129,0.25);border-color:#10b981;color:#6ee7b7;font-weight:900;">💰 구매 &amp; 즉시 워프</button>`}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+      const sellOptions = [];
+      myTiles.forEach((t) => {
+        const sc = state.structures.filter((s) => s.tileKey === t.tileKey && !s.isAiDefense).length;
+        const cf = state.structures.filter((s) => s.tileKey === t.tileKey && s.type === "CORN_FARM").length;
+        const cLat = t.castleLat ?? t.bounds?.centerLat ?? 0;
+        const cLng = t.castleLng ?? t.bounds?.centerLng ?? 0;
+        sellOptions.push({
+          val: `territory|${t.tileKey}`,
+          label: `${t.isCapital ? "👑 " : "🏰 "}${t.cityName || t.tileKey} (시설 ${sc}개${cf > 0 ? ` · 🌽농장 ${cf}` : ""})`,
+          lat: cLat,
+          lng: cLng,
+          title: t.cityName || `영지 ${t.tileKey}`
+        });
+      });
+      if (myIsl) {
+        sellOptions.push({
+          val: `island|MY_ISLAND`,
+          label: `🏝️ 바다 개인섬 (마이 아일랜드${myIsl.windmill ? " · ⚡풍력" : ""}${myIsl.ranch ? " · 🦞바다목장" : ""})`,
+          lat: Number(myIsl.lat || 0),
+          lng: Number(myIsl.lng || 0),
+          title: "🏝️ 바다 개인섬 (마이 아일랜드)"
+        });
+      }
+
+      const sellFormHtml = `
+        <div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(15,23,42,0.75);border:1px solid rgba(250,204,21,0.35);">
+          <div style="font-weight:900;color:#fde047;margin-bottom:6px;">📢 내 영지 · 바다 개인섬 매물 등록</div>
+          ${sellOptions.length === 0
+            ? `<div style="font-size:12px;color:#94a3b8;">등록 가능한 영지 또는 바다 개인섬이 없습니다.</div>`
+            : `
+              <select id="terrMktSelect" class="input-box" style="margin-bottom:6px;">
+                ${sellOptions.map((o) => `<option value="${escHtmlMarket(o.val)}">${escHtmlMarket(o.label)}</option>`).join("")}
+              </select>
+              <input type="text" id="terrMktTitle" class="input-box" placeholder="매물 이름 (선택 · 비우면 기본 이름 사용)" maxlength="40" style="margin-bottom:6px;" />
+              <input type="number" id="terrMktPrice" class="input-box" placeholder="판매 가격 (골드 · 예: 500000)" min="100" max="100000000000" value="500000" style="margin-bottom:6px;" />
+              <input type="text" id="terrMktAd" class="input-box" placeholder="홍보 문구 (예: 옥수수 농장 2개 포함 특급 영지!)" maxlength="100" style="margin-bottom:8px;" />
+              <button class="m-btn gold" id="submitTerrMktBtn" type="button" style="margin-top:0;">📢 영지·섬 거래소 매물 등록 (설치 시설 포함)</button>
+            `}
+        </div>
+      `;
+
+      body.innerHTML = topHtml + listHtml + sellFormHtml;
+
+      const refBtn = $("refreshTerrMktBtn");
+      if (refBtn) refBtn.onclick = async () => { await fetchTerritoryMarketListings(); renderMarketModalBody(); };
+
+      const cornBtn = $("terrMktCornHarvestBtn");
+      if (cornBtn) cornBtn.onclick = async () => { await syncCornFarmHarvest(true); renderMarketModalBody(); };
+
+      body.querySelectorAll("[data-tm-view]").forEach((btn) => {
+        btn.onclick = () => {
+          const item = territoryMarketListings.find((x) => x.id === btn.dataset.tmView);
+          if (!item) return;
+          let lat = Number(item.lat || 0), lng = Number(item.lng || 0);
+          if ((!lat && !lng) && item.tile_key) {
+            const tp = parseTileKey(item.tile_key);
+            if (tp) { const b = tileToBounds(tp.x, tp.y, tp.z); lat = b.centerLat; lng = b.centerLng; }
+          }
+          if (!lat && !lng) return notifyError("이 매물의 위치 좌표 정보가 없습니다.");
+          $("marketModal")?.classList.remove("open");
+          jumpMapToCoords(lat, lng, false);
+        };
+      });
+
+      body.querySelectorAll("[data-tm-cancel]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!state.authenticated || !supabase) return;
+          btn.disabled = true;
+          const { data, error } = await supabase.rpc("myworld_cancel_territory_listing", { p_listing_id: btn.dataset.tmCancel });
+          if (error || !data?.ok) {
+            btn.disabled = false;
+            return notifyError(data?.error || error?.message || "매물 취소에 실패했습니다.");
+          }
+          showBanner("매물 등록을 취소했습니다.", 3500, "ok");
+          await fetchTerritoryMarketListings();
+          renderMarketModalBody();
+        };
+      });
+
+      body.querySelectorAll("[data-tm-buy]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!state.authenticated || !supabase) return notifyError("로그인 후 이용할 수 있습니다.");
+          const item = territoryMarketListings.find((x) => x.id === btn.dataset.tmBuy);
+          if (!item) return;
+          if (!confirm(`"${item.title || item.tile_key}"을(를) ${Number(item.price_gp || 0).toLocaleString()} 골드에 구매하고 즉시 워프할까요?\n(설치된 모든 시설이 내 소유로 이전됩니다)`)) return;
+          btn.disabled = true;
+          const { data, error } = await supabase.rpc("myworld_buy_territory_listing", {
+            p_listing_id: item.id,
+            p_buyer_name: p?.charName || "영주"
+          });
+          if (error || !data?.ok) {
+            btn.disabled = false;
+            return notifyError(data?.error || error?.message || "매물 구매에 실패했습니다.");
+          }
+          if (typeof data.new_gp_balance === "number") {
+            state.gpBalance = Number(data.new_gp_balance);
+          }
+          $("marketModal")?.classList.remove("open");
+          await syncPublicTerritoriesAndAlerts();
+          await myIslandApi?.reload?.();
+
+          let wLat = Number(data.lat || 0);
+          let wLng = Number(data.lng || 0);
+          if ((!wLat && !wLng) && data.tile_key) {
+            const tp = parseTileKey(data.tile_key);
+            if (tp) { const b = tileToBounds(tp.x, tp.y, tp.z); wLat = b.centerLat; wLng = b.centerLng; }
+          }
+          if (wLat || wLng) {
+            state.pos.lat = wLat;
+            state.pos.lng = wLng;
+            state.pos.targetLat = null;
+            state.pos.targetLng = null;
+            state.pendingTarget = null;
+            state.activeSiegeTileKey = null;
+            ensurePlayerMarker();
+            playerMarker.setLatLng([wLat, wLng]);
+            map.setView([wLat, wLng], 16, { animate: true });
+            ensureSurroundingTerritories(wLat, wLng);
+            spawnBurst(wLat, wLng, "#facc15", 160);
+          }
+          renderAllStructures();
+          updateHUD();
+          updateBannerDefault();
+          saveLocal();
+          SFX.conquer();
+          SFX.enchantOk();
+          launchEnchantFireworks(`🎉 [${data.title || "새 영지"}] 거래소 매입 · 즉시 워프 완료!!`);
+          showBanner(`🏝️ [${data.title || data.tile_key}] 구매 완료! (-${Number(data.price_gp || 0).toLocaleString()} 골드 · 시설 ${Number(data.transferred_structures || 0)}개 포함 이전 · 즉시 워프)`, 7000, "ok");
+        };
+      });
+
+      const subBtn = $("submitTerrMktBtn");
+      if (subBtn) {
+        subBtn.onclick = async () => {
+          if (!state.authenticated || !supabase) return notifyError("로그인 후 이용할 수 있습니다.");
+          const selVal = $("terrMktSelect")?.value || "";
+          const [kind, key] = selVal.split("|");
+          const opt = sellOptions.find((o) => o.val === selVal);
+          const priceGp = Math.floor(Number($("terrMktPrice")?.value || 0));
+          if (!Number.isFinite(priceGp) || priceGp < 100) return notifyError("판매 가격은 최소 100 골드 이상이어야 합니다.");
+          const title = ($("terrMktTitle")?.value || "").trim() || opt?.title || "";
+          const adMsg = ($("terrMktAd")?.value || "").trim();
+          subBtn.disabled = true;
+          const { data, error } = await supabase.rpc("myworld_list_territory_for_sale", {
+            p_asset_kind: kind,
+            p_tile_key: kind === "territory" ? key : null,
+            p_price_gp: priceGp,
+            p_title: title,
+            p_ad_message: adMsg,
+            p_summary: { lat: opt?.lat || 0, lng: opt?.lng || 0 }
+          });
+          if (error || !data?.ok) {
+            subBtn.disabled = false;
+            return notifyError(data?.error || error?.message || "매물 등록에 실패했습니다.");
+          }
+          SFX.enchantOk();
+          showBanner(`📢 [${title}] 거래소 매물 등록 완료! (${priceGp.toLocaleString()} 골드)`, 5500, "ok");
+          await fetchTerritoryMarketListings();
+          renderMarketModalBody();
+        };
+      }
+      return;
+    }
 
     if (activeMarketTab === "browse") {
       const headerHtml = `
@@ -15570,7 +15919,11 @@ export function initMyWorld() {
     });
     $("marketModal").classList.add("open");
     renderMarketModalBody();
-    await fetchGlobalMarketListings(false);
+    if (tab === "territory") {
+      await fetchTerritoryMarketListings();
+    } else {
+      await fetchGlobalMarketListings(false);
+    }
     renderMarketModalBody();
   }
 
@@ -18179,6 +18532,7 @@ export function initMyWorld() {
     if (!justClaimedStarter) {
       setTimeout(() => checkCoastalFootholdOffer(), 1800);
     }
+    setTimeout(() => syncCornFarmHarvest(false), 3200);
     setTimeout(() => announceRetentionOnLogin(), 4200);
     setTimeout(() => {
       try { normalizeMyStructures(); } catch (e) { console.warn("structure normalize failed", e); }
